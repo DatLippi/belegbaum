@@ -68,16 +68,16 @@ registerMessages('settings', {
 
     // E-Rechnung
     'einvoice.title': 'E-Rechnung',
-    'einvoice.intro_a': 'Mit ZUGFeRD ist das Rechnungs-PDF zugleich eine E-Rechnung: Die Rechnungsdaten stecken maschinenlesbar im PDF (PDF/A-3 mit eingebetteter Datei',
-    'einvoice.intro_b': ', Profil EN 16931). Das gilt für Download, E-Mail-Versand, Kundenportal und öffentlichen Link. Die reine XRechnung (XML) gibt es weiterhin über den Knopf „XRechnung“ an der Rechnung.',
+    'einvoice.intro_a': 'Mit ZUGFeRD ist das Rechnungs-PDF zugleich eine E-Rechnung. Die Rechnungsdaten stecken maschinenlesbar im PDF. Technisch: PDF/A-3 mit eingebetteter Datei',
+    'einvoice.intro_b': ', Profil EN 16931. Das gilt für Download, E-Mail, Kundenportal und öffentlichen Link. Die reine XRechnung (XML) liefert weiterhin der Knopf „XRechnung“ an der Rechnung.',
     'einvoice.zugferd': 'Rechnungs-PDFs als ZUGFeRD / Factur-X erzeugen',
-    'einvoice.hint': 'Fehlen Pflichtangaben (z. B. PLZ/Ort, USt-IdNr. oder Steuernummer), entsteht das normale PDF ohne eingebettete E-Rechnung – die Rechnungsansicht zeigt dann, was fehlt.',
+    'einvoice.hint': 'Fehlen Pflichtangaben wie PLZ, Ort oder Steuernummer, entsteht ein normales PDF ohne E-Rechnung. Was fehlt, zeigt die Rechnungsansicht.',
     'einvoice.toast.on': 'ZUGFeRD eingeschaltet',
     'einvoice.toast.off': 'ZUGFeRD ausgeschaltet',
 
     // E-Rechnungs-Postfach
     'inbox.title': 'E-Rechnungs-Postfach',
-    'inbox.intro': 'Ruft E-Rechnungen (XRechnung-XML oder ZUGFeRD-PDF als Anhang) regelmäßig aus einem IMAP-Postfach ab und erfasst sie wie beim Upload als Ausgabe. Nur Benutzername/Passwort (kein OAuth) – bei Gmail/Office 365 ein App-Passwort verwenden. Ein eigener Ordner nur für Eingangsrechnungen vermeidet unnötige Fehlschläge durch andere Mail.',
+    'inbox.intro': 'Holt E-Rechnungen regelmäßig aus einem IMAP-Postfach und erfasst sie als Ausgabe. Erkannt werden XRechnung-XML und ZUGFeRD-PDF im Anhang. Die Anmeldung läuft nur mit Benutzername und Passwort, bei Gmail oder Office 365 mit einem App-Passwort. Ein eigener Ordner nur für Eingangsrechnungen erspart Fehlschläge durch andere Mail.',
     'inbox.enabled': 'Aktiviert',
     'inbox.host': 'Server (IMAP)',
     'inbox.host_ph': 'z. B. imap.firma.de',
@@ -109,7 +109,7 @@ registerMessages('settings', {
 
     'prices.title': 'Preise',
     'prices.lock': 'Preise sperren',
-    'prices.hint': 'Bei Produktpositionen in Rechnungen, Angeboten und Vorlagen gilt dann der Preis für den Kunden (Kundenpreis, Gruppenpreis bzw. Listenpreis abzüglich Gruppenrabatt), ohne Positionsrabatt. Abweichen dürfen nur Eigentümer und Administratoren; freie Positionen ohne Produkt sind nicht betroffen.',
+    'prices.hint': 'Produktpositionen in Rechnungen, Angeboten und Vorlagen bekommen dann den Preis des Kunden, ohne Positionsrabatt. Das ist der Kundenpreis, der Gruppenpreis oder der Listenpreis abzüglich Gruppenrabatt. Abweichen dürfen nur Eigentümer und Administratoren. Freie Positionen ohne Produkt bleiben frei.',
     'prices.toast.on': 'Preise gesperrt',
     'prices.toast.off': 'Preissperre aufgehoben',
 
@@ -603,16 +603,16 @@ registerMessages('settings', {
 
     // E-invoice
     'einvoice.title': 'E-invoice',
-    'einvoice.intro_a': 'With ZUGFeRD, the invoice PDF is also an e-invoice: the invoice data is embedded in the PDF in machine-readable form (PDF/A-3 with the embedded file',
-    'einvoice.intro_b': ', profile EN 16931). This applies to download, email dispatch, client portal and public link. The pure XRechnung (XML) is still available via the "XRechnung" button on the invoice.',
+    'einvoice.intro_a': 'With ZUGFeRD, the invoice PDF is also an e-invoice. The invoice data sits inside the PDF in machine-readable form. Technically: PDF/A-3 with the embedded file',
+    'einvoice.intro_b': ', profile EN 16931. This applies to download, email, client portal and public link. The pure XRechnung (XML) still comes from the "XRechnung" button on the invoice.',
     'einvoice.zugferd': 'Generate invoice PDFs as ZUGFeRD / Factur-X',
-    'einvoice.hint': 'If mandatory details are missing (e.g. postcode/city, VAT ID or tax number), the normal PDF is created without an embedded e-invoice – the invoice view then shows what is missing.',
+    'einvoice.hint': 'If mandatory details such as postcode, city or tax number are missing, a normal PDF without e-invoice is created. The invoice view shows what is missing.',
     'einvoice.toast.on': 'ZUGFeRD switched on',
     'einvoice.toast.off': 'ZUGFeRD switched off',
 
     // E-invoice mailbox
     'inbox.title': 'E-invoice mailbox',
-    'inbox.intro': 'Regularly fetches e-invoices (XRechnung XML or ZUGFeRD PDF as an attachment) from an IMAP mailbox and records them as an expense, same as the upload. Username/password only (no OAuth) – use an app password for Gmail/Office 365. A dedicated folder for incoming invoices avoids unnecessary failures from other mail.',
+    'inbox.intro': 'Regularly fetches e-invoices from an IMAP mailbox and records them as expenses. It reads XRechnung XML and ZUGFeRD PDF attachments. Sign-in works only with username and password, for Gmail or Office 365 with an app password. A dedicated folder for incoming invoices avoids failures from other mail.',
     'inbox.enabled': 'Enabled',
     'inbox.host': 'Server (IMAP)',
     'inbox.host_ph': 'e.g. imap.company.com',
@@ -644,7 +644,7 @@ registerMessages('settings', {
 
     'prices.title': 'Prices',
     'prices.lock': 'Lock prices',
-    'prices.hint': 'Product lines in invoices, quotes and templates then use the price for the client (client price, group price or list price minus group discount), without a line discount. Only owners and administrators may deviate; free lines without a product are not affected.',
+    'prices.hint': 'Product lines in invoices, quotes and templates then get the client\'s price, without a line discount. That is the client price, the group price or the list price minus the group discount. Only owners and administrators may deviate. Free lines without a product stay free.',
     'prices.toast.on': 'Prices locked',
     'prices.toast.off': 'Price lock removed',
 

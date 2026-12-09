@@ -142,7 +142,11 @@ a:hover { text-decoration: underline; }
 ::selection { background: #f2c230; color: #1e2a24; }
 :root[data-look="klassisch"] ::selection { background: var(--primary-soft); color: var(--text); }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.boot { display: grid; place-items: center; height: 100vh; color: var(--muted); }
+.boot { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100vh; color: var(--muted); }
+.boot .boot-name { font-weight: 800; font-size: 22px; color: var(--text); letter-spacing: -0.01em; }
+.boot .logo { width: 48px; height: 48px; }
+/* Fokus auf der dunklen Seitenleiste: helle Kontur statt der dunklen Primärfarbe */
+.sidebar :focus-visible { outline-color: var(--sidebar-text); outline-offset: -2px; }
 
 /* ---------- Layout ---------- */
 .layout { display: flex; min-height: 100vh; }

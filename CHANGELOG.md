@@ -27,6 +27,12 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - Demo data from `npm run seed` uses the business date of the instance instead of the UTC date.
 - Touch screens: checkbox rows in the settings, the file picker and the select-all box of the document lists are
   44 px tall tap targets; table headers and chart labels are no smaller than 12 px on phones and 11 px elsewhere.
+- First minute: the loading screen shows the logo, the name and what Belegbaum is for; a company without a single
+  invoice sees a start card with "Create first invoice" above the dashboard figures; on a local demo instance the
+  sign-in page has a button that fills in the demo access.
+- Keyboard focus on the dark sidebar uses a light outline in both looks.
+- Shorter help texts in the settings (ZUGFeRD, mailbox, price lock).
+- The invitation page checks the sign-in first, so a signed-out visitor no longer causes a 401 in the browser console.
 
 ### Security
 

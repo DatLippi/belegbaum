@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, money, date, statusBadge, monthLabel, STATUS_LABEL, html } from '../ui.js';
+import { $, money, date, statusBadge, monthLabel, STATUS_LABEL, html, emptyState } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dashboard.js';
 
@@ -68,7 +68,18 @@ export async function renderDashboard(container, ctx) {
         )
     : html`<tr><td colspan="4" class="muted">${at('dashboard.payments.empty')}</td></tr>`;
 
+  // Neue Firma ohne eine einzige Rechnung: statt leerer Kennzahlen zuerst der Weg zur ersten Rechnung
+  const noInvoicesYet = !d.hidden.includes('invoices') && !d.statusCounts.length && !d.recentInvoices.length;
+  const start = noInvoicesYet
+    ? html`<div class="card" style="margin-bottom:16px">${emptyState(at('dashboard.start.title'), {
+        illustration: 'invoice',
+        valueProp: at('dashboard.start.value'),
+        actionHtml: html`<a href="#/invoices/new" class="btn primary">${at('dashboard.start.action')}</a>`,
+      })}</div>`
+    : '';
+
   container.innerHTML = html`
+    ${start}
     <div class="grid cols-4">
       <div class="card kpi accent"><div class="label">${at('dashboard.kpi.revenue_total')}</div><div class="value">${km(k.totalRevenue)}</div><div class="sub">${at('dashboard.kpi.revenue_month', { amount: km(k.revenueMonth) })}</div></div>
       <div class="card kpi warning"><div class="label">${at('dashboard.kpi.open')}</div><div class="value">${km(k.openBalance)}</div><div class="sub">${at('dashboard.kpi.clients', { n: k.clientCount == null ? '–' : k.clientCount })}</div></div>

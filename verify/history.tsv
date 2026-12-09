@@ -411,3 +411,6 @@ ts	id	event	commit	hash	note	result
 2026-12-09T14:53:29Z	seed-force-nur-demo	run	391f9ae	ac5be3cf89e77c56	exit 0, 32.3 s	holds
 2026-12-09T14:58:55Z	seed-force-nur-demo	mutate	391f9ae	ac5be3cf89e77c56	killed 15, survived 1, invalid 0. 16 planted of 28 possible, seed 1. Report in verify/mutation/seed-force-nur-demo.txt	killed 15 of 16
 2026-12-09T14:59:10Z	seed-force-nur-demo	run	391f9ae	ac5be3cf89e77c56	exit 0, 32 s	holds
+2026-12-09T19:29:24Z	waived-public-js-views-invite-js	waive	999090f		Nur Darstellung und Weiche im Browser; die Regeln der Einladung (nur das eingeladene Konto, Zustimmung, Link zurückhalten) liegen im Server und prüfen die Integrationstests http-einladung. Ohne Anmeldung belegt der Screenshot-Lauf: kein 401 mehr, nur der erwartete 404 für einen ungültigen Link	waived
+2026-12-09T19:29:43Z	waived-public-js-views-invite-js	retire	999090f		Grund nannte einen falschen Testnamen; neu begründet	retired
+2026-12-09T19:29:43Z	waived-public-js-views-invite-js	waive	999090f		Nur Darstellung und Weiche im Browser; die Regeln der Einladung (nur das eingeladene Konto, Zustimmung, Link zurückhalten) liegen im Server und prüft test/integration/http-team-invite.integration.test.js. Ohne Anmeldung belegt der Screenshot-Lauf: kein 401 mehr, nur der erwartete 404 für einen ungültigen Link	waived

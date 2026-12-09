@@ -38,7 +38,8 @@ export function renderAuth(container, onSuccess) {
               : html`${at('auth.switch.to_login')} <a href="#" data-switch>${at('auth.switch.to_login_link')}</a>`}
           </div>`}
           ${mode === 'login' && info.password_reset ? html`<div class="auth-switch"><a href="#/password-forgot" id="auth-forgot">${at('auth.forgot.link')}</a></div>` : ''}
-          ${mode === 'login' && showDemoHint(info) ? html`<div class="auth-switch muted" style="font-size:12px">${at('auth.demo')}</div>` : ''}
+          ${mode === 'login' && showDemoHint(info) ? html`<div class="auth-switch"><button type="button" class="btn sm" id="auth-demo">${at('auth.demo_fill')}</button>
+            <div class="muted" style="font-size:12px">${at('auth.demo')}</div></div>` : ''}
           <div class="auth-switch">
             <select id="auth-lang" aria-label="${at('auth.language')}" class="lang-switch">
               ${SUPPORTED_LOCALES.map((l) => html`<option value="${l}" ${l === getAdminLocale() ? 'selected' : ''}>${LOCALE_NAMES[l]}</option>`)}
@@ -63,6 +64,14 @@ export function renderAuth(container, onSuccess) {
       draw();
     };
 
+    // Demo-Zugang (nur lokal, siehe showDemoHint): füllt die Felder, angemeldet wird erst mit dem Knopf
+    const demoBtn = $('#auth-demo', container);
+    if (demoBtn) demoBtn.onclick = () => {
+      const f = /** @type {HTMLFormElement} */ ($('#auth-form', container));
+      /** @type {HTMLInputElement} */ (f.elements.namedItem('email')).value = 'demo@example.org';
+      /** @type {HTMLInputElement} */ (f.elements.namedItem('password')).value = 'demo1234';
+      /** @type {HTMLButtonElement} */ (f.querySelector('button[type=submit]')).focus();
+    };
     $('#auth-form', container).onsubmit = async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');

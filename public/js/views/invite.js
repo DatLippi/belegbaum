@@ -55,8 +55,16 @@ export async function renderInvite(container, token) {
   const card = (inner) => {
     container.innerHTML = html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>${inner}</div></div>`;
   };
+  // Ohne Anmeldung gleich zur Vorschau: `/auth/me?optional=1` antwortet ohne 401, die Konsole bleibt sauber
+  let signedIn = true;
+  try {
+    signedIn = !!(await api.get('/auth/me?optional=1')).user;
+  } catch (_) {
+    /* unklar: wie bisher über /invite/info entscheiden */
+  }
   let info;
   try {
+    if (!signedIn) throw Object.assign(new Error('Nicht angemeldet'), { status: 401 });
     info = (await api.post('/auth/invite/info', { token })).data;
   } catch (e) {
     if (e.status === 401) {
