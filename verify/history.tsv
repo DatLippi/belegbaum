@@ -414,3 +414,31 @@ ts	id	event	commit	hash	note	result
 2026-12-09T19:29:24Z	waived-public-js-views-invite-js	waive	999090f		Nur Darstellung und Weiche im Browser; die Regeln der Einladung (nur das eingeladene Konto, Zustimmung, Link zurückhalten) liegen im Server und prüfen die Integrationstests http-einladung. Ohne Anmeldung belegt der Screenshot-Lauf: kein 401 mehr, nur der erwartete 404 für einen ungültigen Link	waived
 2026-12-09T19:29:43Z	waived-public-js-views-invite-js	retire	999090f		Grund nannte einen falschen Testnamen; neu begründet	retired
 2026-12-09T19:29:43Z	waived-public-js-views-invite-js	waive	999090f		Nur Darstellung und Weiche im Browser; die Regeln der Einladung (nur das eingeladene Konto, Zustimmung, Link zurückhalten) liegen im Server und prüft test/integration/http-team-invite.integration.test.js. Ohne Anmeldung belegt der Screenshot-Lauf: kein 401 mehr, nur der erwartete 404 für einen ungültigen Link	waived
+2026-12-09T20:23:19Z	login-sprache	run	b3cb384	993f4534969d6309	exit 0, 0.8 s	holds
+2026-12-09T20:23:20Z	sitzung-optional	run	b3cb384	339c85fd6303fd47	exit 0, 0.8 s	holds
+2026-12-09T20:23:28Z	login-sprache	sync	b3cb384	993f4534969d6309	src/routes/auth.js gelesen: neu sind die Sprache bei Registrierung und Einladung (konto-sprache) und POST /invite/preview?optional=1 (200 statt 404/410 nur mit Schalter); Login-Sprache und /me?optional=1 unverändert, Prüfung grün auf b3cb384	holds
+2026-12-09T20:23:28Z	sitzung-optional	sync	b3cb384	339c85fd6303fd47	src/routes/auth.js gelesen: neu sind die Sprache bei Registrierung und Einladung (konto-sprache) und POST /invite/preview?optional=1 (200 statt 404/410 nur mit Schalter); Login-Sprache und /me?optional=1 unverändert, Prüfung grün auf b3cb384	holds
+2026-12-09T20:23:28Z	waived-public-js-i18n-locales-auth-js	waive	b3cb384		Wörterbücher (Text DE/EN), keine Logik; Parität prüft node scripts/i18n-check.mjs	waived
+2026-12-09T20:23:28Z	waived-public-js-i18n-locales-dashboard-js	waive	b3cb384		Wörterbücher (Text DE/EN), keine Logik; Parität prüft node scripts/i18n-check.mjs	waived
+2026-12-09T20:23:40Z	vorpruefung-schreibt-nicht	run	b3cb384	ab6a8ee793aa8765	exit 0, 1.2 s	holds
+2026-12-09T20:23:42Z	kette-unveraendert	run	b3cb384	ab6a8ee793aa8765	exit 0, 1 s	holds
+2026-12-09T20:23:43Z	exit-ehrlich	run	b3cb384	4ddb4a521f74d15f	exit 0, 2.6 s	holds
+2026-12-09T20:23:45Z	start-geschuetzt	run	b3cb384	4aaf24d9d5d85a24	exit 0, 2 s	holds
+2026-12-09T20:23:47Z	archiv-tiefenpruefung	run	b3cb384	d97f9065859d2c34	exit 0, 0.7 s	holds
+2026-12-09T20:23:48Z	sicherung-restore-manifest	run	b3cb384	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-09T20:23:48Z	rueckweg-ohne-server	run	b3cb384	bca8f1780c161f07	exit 0, 3 s	holds
+2026-12-09T20:23:51Z	bestand-erhalten	run	b3cb384	ab6a8ee793aa8765	exit 0, 1.1 s	holds
+2026-12-09T20:23:52Z	rueckweg-nennt-verluste	run	b3cb384	7f61b8aa6876e943	exit 0, 4.5 s	holds
+2026-12-09T20:23:57Z	fortsetzung-prueft-siegel	run	b3cb384	4ddb4a521f74d15f	exit 0, 7.7 s	holds
+2026-12-09T20:24:04Z	compose-rolle-eingaben	run	b3cb384	b57a4b0efe4637bd	exit 0, 0.2 s	holds
+2026-12-09T20:24:05Z	compose-rolle-verbindung	run	b3cb384	31ac05dad49a208d	exit 0, 0.1 s	holds
+2026-12-09T20:24:05Z	demo-hinweis-nur-mit-konto	run	b3cb384	d841741fceb53284	exit 0, 0.7 s	holds
+2026-12-09T20:24:05Z	auslieferung-punktordner	run	b3cb384	109ec6b5350861d4	exit 0, 2.2 s	holds
+2026-12-09T20:24:08Z	login-sprache	run	b3cb384	993f4534969d6309	exit 0, 0.8 s	holds
+2026-12-09T20:24:08Z	sitzung-ohne-anmeldebremse	run	b3cb384	2021762f85fe6df7	exit 0, 1.1 s	holds
+2026-12-09T20:24:10Z	mail-firmensprache	run	b3cb384	ff66570d111c7b25	exit 0, 1.4 s	holds
+2026-12-09T20:24:11Z	sitzung-optional	run	b3cb384	339c85fd6303fd47	exit 0, 0.9 s	holds
+2026-12-09T20:24:12Z	seed-force-nur-demo	run	b3cb384	ac5be3cf89e77c56	exit 0, 32.1 s	holds
+2026-12-09T20:24:44Z	konto-sprache	run	b3cb384	d723894340d838fa	exit 0, 1.3 s	holds
+2026-12-09T20:37:03Z	waived-public-js-views-time-js	waive	9da7c60		Geändert ist nur Markup (Trefferfläche und Beschriftung der Auswahlkästchen); das Abrechnen ausgewählter Zeiten prüft der Server (POST /api/time/invoice) mit den Integrationstests	waived
+2026-12-09T20:37:03Z	waived-public-js-i18n-locales-time-js	waive	9da7c60		Geändert ist nur Markup (Trefferfläche und Beschriftung der Auswahlkästchen); das Abrechnen ausgewählter Zeiten prüft der Server (POST /api/time/invoice) mit den Integrationstests	waived
