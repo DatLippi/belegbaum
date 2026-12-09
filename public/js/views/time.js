@@ -45,7 +45,7 @@ export async function renderTime(container, ctx) {
         <tbody>${rows.length ? rows.map((t) => {
           const billable = t.billable && !t.invoiced_invoice_id;
           return html`<tr>
-            <td>${billable ? html`<input type="checkbox" data-pick="${t.id}" style="width:auto">` : ''}</td>
+            <td>${billable ? html`<label class="check-hit"><input type="checkbox" data-pick="${t.id}" style="width:auto" aria-label="${at('time.list.pick', { date: date(t.entry_date) })}"></label>` : ''}</td>
             <td>${date(t.entry_date)}</td>
             <td>${t.project_name || '–'}</td>
             <td>${t.description}</td>

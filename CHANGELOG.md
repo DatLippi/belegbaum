@@ -35,6 +35,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   numbers in the document lists no longer wrap. On touch screens the sidebar's footer links are 44 px tap targets and
   its small labels 12 px.
 - Shorter help texts in the settings (ZUGFeRD, mailbox, price lock).
+- Very narrow phones and foldables (280–320 px): the help button keeps its 44 px, long page titles such as
+  "Wiederkehrende Rechnungen" no longer break inside a word, and the time-entry checkboxes are 44 px tap targets.
 - The invitation page checks the sign-in first and asks `POST /api/auth/invite/preview?optional=1`, which answers an
   invalid or expired link with `200 { data: null, error, status }` instead of 404/410; without the switch the API
   answers as before. Opening any invitation link leaves the browser console clean.

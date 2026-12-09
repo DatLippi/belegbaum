@@ -966,6 +966,11 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 @media (max-width: 340px) {
   .topbar { padding-inline: 8px; gap: 4px; }
   .topbar .lang-switch { max-width: 80px; }
-  .topbar #help-btn { padding-inline: 12px; }
+  .topbar #help-btn { padding-inline: 12px; min-width: 44px; flex: none; }
   .topbar #page-title { font-size: 15px; }
+}
+/* Faltgeräte unter 300 px: Sprachwahl schmaler, Titel kleiner, damit „Einstellungen“ und „Zeiterfassung“ ganz bleiben */
+@media (max-width: 300px) {
+  .topbar .lang-switch { max-width: 46px; padding-inline: 2px; }
+  .topbar #page-title { font-size: 13px; overflow-wrap: normal; }
 }

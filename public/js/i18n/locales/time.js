@@ -3,6 +3,7 @@ import { registerMessages } from '../admin.js';
 
 registerMessages('time', {
   de: {
+    'list.pick': 'Eintrag vom {date} zum Abrechnen auswählen',
     'timer.no_project': 'Ohne Projekt',
     'timer.project_description': '{project} – {description}',
     'timer.discard': 'Verwerfen',
@@ -40,6 +41,7 @@ registerMessages('time', {
     'invoice.toast_created': 'Rechnung {number} erstellt',
   },
   en: {
+    'list.pick': 'Select entry from {date} for invoicing',
     'timer.no_project': 'No project',
     'timer.project_description': '{project} – {description}',
     'timer.discard': 'Discard',
