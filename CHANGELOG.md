@@ -11,7 +11,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   `POST /api/auth/password/reset`, pages `#/password-forgot` and `#/password-reset/<token>`. The link goes out as a
   system mail of the instance (`BELEGBAUM_SMTP_HOST`), is valid for 60 minutes and once, ends all sessions of the
   account and keeps two-factor sign-in. The request answers the same for known and unknown addresses. Without
-  `BELEGBAUM_SMTP_HOST` the function is off (`GET /api/instance` reports `password_reset`).
+  `BELEGBAUM_SMTP_HOST`, or in production without an HTTPS address in `BELEGBAUM_PUBLIC_URL`, the function is off
+  (`GET /api/instance` reports `password_reset`). Links in system mails never come from the request's Host header;
+  a test keeps it that way.
 
 ### Changed
 

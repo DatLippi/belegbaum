@@ -10,6 +10,9 @@
  * - Der Link (`#/password-reset/<token>`) gilt `RESET_MINUTES` Minuten und genau einmal; gespeichert wird nur der
  *   SHA-256 des Tokens (`user_tokens`, purpose `reset`). Ein neuer Link entwertet ältere.
  * - Je Adresse höchstens `PER_ADDRESS_MAX` Mails je Stunde (darüber gleiche Antwort, aber keine Mail).
+ * - Der Link baut auf `BELEGBAUM_PUBLIC_URL` auf, nie auf dem Host-Header (`portalLogin.portalBaseUrl` →
+ *   `onlinePayments.baseUrl`). In Produktion ohne gültige HTTPS-Adresse ist die Funktion deshalb aus, statt mit 503 zu
+ *   scheitern; die Anmeldeseite zeigt den Link dann nicht.
  * - Nach dem Setzen enden alle Sitzungen des Kontos (`bumpTokenVersion`), offene Reset-Links verfallen, das Konto
  *   bekommt einen Hinweis per Mail. Zwei-Faktor-Anmeldung bleibt unverändert und wird beim nächsten Login verlangt.
  */
@@ -56,7 +59,22 @@ const TEXTS = {
 
 /** Passwort vergessen ist nur mit eigenem Mailserver der Instanz verfügbar. */
 function enabled(env = process.env) {
-  return accountVerify.systemMailConfigured(env);
+  return accountVerify.systemMailConfigured(env) && linkBaseAvailable(env);
+}
+
+/**
+ * Gibt es eine Basis-Adresse für den Link? In Produktion nur eine gültige HTTPS-URL in `BELEGBAUM_PUBLIC_URL` – dieselbe
+ * Prüfung wie `onlinePayments.baseUrl`; außerhalb der Produktion genügt der lokale Ersatz.
+ * @param {NodeJS.ProcessEnv} env
+ */
+function linkBaseAvailable(env) {
+  if (env.NODE_ENV !== 'production') return true;
+  try {
+    const url = new URL(String(env.BELEGBAUM_PUBLIC_URL || '').trim());
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+  } catch (_) {
+    return false;
+  }
 }
 
 /** Antwort der Endpunkte ohne Mailserver der Instanz (404 mit `password_reset: false`). */

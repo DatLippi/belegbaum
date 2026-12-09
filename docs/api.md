@@ -22,7 +22,7 @@ Namen und entwertet ältere Links. `POST /api/auth/verify` braucht `{ token, pas
 **und** dem Passwort der letzten Registrierung. Falsche Zugangsdaten und ein noch nicht bestätigtes Konto beantwortet
 der Login gleich (401).
 
-Passwort vergessen (nur mit `BELEGBAUM_SMTP_HOST`, sonst 404 mit `password_reset: false`; `GET /api/instance` meldet
+Passwort vergessen (nur mit `BELEGBAUM_SMTP_HOST` und, in Produktion, einer HTTPS-Adresse in `BELEGBAUM_PUBLIC_URL`; sonst 404 mit `password_reset: false`; `GET /api/instance` meldet
 `password_reset`): `POST /api/auth/password/forgot` mit `{ email }` antwortet immer `{ ok: true }`, ob es das Konto
 gibt oder nicht, und schickt den Link `#/password-reset/<token>` (60 Minuten, einmal; ein neuer entwertet ältere; je
 Adresse höchstens drei Mails je Stunde). `POST /api/auth/password/reset` mit `{ token, password }` setzt das Passwort

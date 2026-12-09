@@ -160,7 +160,9 @@ Mit `BELEGBAUM_SMTP_HOST` hat die Instanz einen eigenen Mailserver des Betreiber
 
 `BELEGBAUM_OFFLINE=1` sperrt nur den Mailversand der Firmen, IMAP, Zahlungen, Push und Webhooks; Systemmails gehen
 weiter raus. Ohne `_HOST` stehen Systemmails nur im Log (Entwicklung), und „Passwort vergessen“ ist aus: Die Anmeldung
-zeigt den Link nicht (`GET /api/instance` meldet `password_reset: false`), der Endpunkt antwortet 404.
+zeigt den Link nicht (`GET /api/instance` meldet `password_reset: false`), der Endpunkt antwortet 404. Dasselbe gilt
+in Produktion ohne gültige HTTPS-Adresse in `BELEGBAUM_PUBLIC_URL`: Links in Systemmails bauen nur auf ihr auf, nie auf
+dem Host-Header der Anfrage, damit ein gefälschter Host keinen Reset-Link auf eine fremde Domain lenkt.
 
 Typischer Mailserver mit Anmeldung über STARTTLS auf Port 587:
 
