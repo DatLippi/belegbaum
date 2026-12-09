@@ -442,3 +442,4 @@ ts	id	event	commit	hash	note	result
 2026-12-09T20:24:44Z	konto-sprache	run	b3cb384	d723894340d838fa	exit 0, 1.3 s	holds
 2026-12-09T20:37:03Z	waived-public-js-views-time-js	waive	9da7c60		Geändert ist nur Markup (Trefferfläche und Beschriftung der Auswahlkästchen); das Abrechnen ausgewählter Zeiten prüft der Server (POST /api/time/invoice) mit den Integrationstests	waived
 2026-12-09T20:37:03Z	waived-public-js-i18n-locales-time-js	waive	9da7c60		Geändert ist nur Markup (Trefferfläche und Beschriftung der Auswahlkästchen); das Abrechnen ausgewählter Zeiten prüft der Server (POST /api/time/invoice) mit den Integrationstests	waived
+2026-12-09T20:42:59Z	waived-scripts-readme-sprachen-py	waive	f71fad7		Hilfsskript, das Übersetzungsstempel der READMEs schreibt; keine Produktlogik, Prüfung über ablage-check	waived
