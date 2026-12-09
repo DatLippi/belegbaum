@@ -775,6 +775,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 .onboard-tooltip-content {
   padding: var(--spacing-sm) var(--spacing-md);
+  padding-inline-end: 28px; /* Platz für den Schließen-Knopf, sonst läuft der Text unter das × */
 }
 .onboard-tooltip-dismiss {
   position: absolute;

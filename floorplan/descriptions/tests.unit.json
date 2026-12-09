@@ -39,6 +39,10 @@
     "test/seed.test.js": {
       "name": "Demo-Daten: Schutzregel",
       "description": "Prüft die Regel, wann der Demo-Reset abgelehnt wird (Produktion, fremde Konten oder Firmen), und dass die Demo-Daten vom Geschäftsdatum ausgehen."
+    },
+    "test/onboardTooltip.test.js": {
+      "name": "Test: Einführungshinweise schließen",
+      "description": "Prüft, dass die Hinweise in der Seitenleiste beim Überfahren erscheinen und wieder verschwinden, sobald die Maus weiterzieht, statt sich zu stapeln."
     }
   }
 }

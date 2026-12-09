@@ -244,7 +244,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
 ## Estrutura do projeto
 
 <!-- readme-ai:struktur:start -->
-<details><summary>Project structure</summary>
+<details><summary>Estrutura do projeto</summary>
 
 ```sh
 └── belegbaum/
@@ -254,13 +254,16 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── dependabot.yml
     │   └── workflows
     ├── AGENTS.md
+    ├── CHANGELOG.md
     ├── CONTRIBUTING.md
     ├── DESIGN.md
     ├── Dockerfile
     ├── LICENSE
     ├── PRODUCT.md
     ├── README.de.md
+    ├── README.es.md
     ├── README.md
+    ├── README.pt-BR.md
     ├── ROADMAP.md
     ├── SECURITY.md
     ├── THIRD_PARTY_NOTICES.md
@@ -303,6 +306,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   └── vendor
     ├── scripts
     │   ├── db-app-role.sql
+    │   ├── docker-db-init.sh
     │   ├── docker-start.sh
     │   ├── einvoice-samples.js
     │   ├── i18n-check.mjs
@@ -312,6 +316,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── perf-seed.js
     │   ├── readme-bereiche
     │   ├── readme_bereiche.py
+    │   ├── readme_sprachen.py
     │   ├── reset-2fa.js
     │   ├── restart.sh
     │   ├── smoke.sh
@@ -356,6 +361,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── openapi.js
     │   ├── ownership.js
     │   ├── pagination.js
+    │   ├── passwordReset.js
     │   ├── payments.js
     │   ├── pdf.js
     │   ├── pdfService.js
@@ -398,6 +404,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── auth.test.js
     │   ├── backup.test.js
     │   ├── csv.test.js
+    │   ├── dockerScripts.test.js
     │   ├── dunning.test.js
     │   ├── einvoiceImport.test.js
     │   ├── einvoiceInbox.test.js
@@ -406,17 +413,20 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── exports.test.js
     │   ├── feedback.test.js
     │   ├── fixtures
+    │   ├── floorplanPrivacy.test.js
     │   ├── helpers
     │   ├── http.test.js
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
     │   ├── migrations.test.js
     │   ├── monitoring.test.js
     │   ├── netGuard.test.js
     │   ├── offline.test.js
+    │   ├── onboardTooltip.test.js
     │   ├── onlinePayments.test.js
     │   ├── openapi.test.js
     │   ├── pagination.test.js
@@ -436,6 +446,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── statements.test.js
     │   ├── stripe.test.js
     │   ├── sync.test.js
+    │   ├── systemMail.test.js
     │   ├── totp.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js

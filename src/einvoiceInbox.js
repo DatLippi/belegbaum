@@ -164,33 +164,40 @@ async function checkInbox(company) {
       if (uidValidity && mailboxUidValidity !== uidValidity) lastUid = 0;
       uidValidity = mailboxUidValidity;
 
-      let seen = 0;
       let maxUid = lastUid;
+      // Erst die Kopfdaten aller neuen Nachrichten einsammeln, dann die Anhänge laden: Solange `fetch()` läuft,
+      // verträgt die Verbindung keinen zweiten Befehl (`download()` darin bricht am echten Server mit „Connection not
+      // available“ ab; die Bibliothek arbeitet Befehle nacheinander ab).
+      /** @type {{ uid: number, envelope: any, bodyStructure: any }[]} */
+      const pending = [];
       if (mailbox.exists > 0) {
         for await (const msg of client.fetch(`${lastUid + 1}:*`, { uid: true, envelope: true, bodyStructure: true }, { uid: true })) {
           if (msg.uid <= lastUid) continue; // IMAP liefert bei offenem Bereich auch die letzte bekannte UID erneut
-          // Grenze erreicht: diese Nachricht nicht als verarbeitet zählen (maxUid unverändert), damit der nächste
-          // Lauf genau hier fortsetzt statt sie zu überspringen
-          if (++seen > MAX_MESSAGES_PER_RUN) break;
-          maxUid = Math.max(maxUid, msg.uid);
-          const parts = findAttachmentParts(msg.bodyStructure);
-          if (!parts.length) {
-            summary.skipped += 1;
-            continue;
-          }
-          const result = await processMessage(client, company, msg, parts);
-          if (result.outcome === 'imported') summary.imported += 1;
-          else if (result.outcome === 'duplicate') summary.duplicates += 1;
-          else {
-            summary.failed += 1;
-            newFailures.push({
-              subject: String((msg.envelope && msg.envelope.subject) || '').slice(0, 300),
-              from: String((msg.envelope && msg.envelope.from && msg.envelope.from[0] && msg.envelope.from[0].address) || '').slice(0, 300),
-              received_at: msg.envelope && msg.envelope.date ? new Date(msg.envelope.date).toISOString() : null,
-              error: String((result.error && result.error.message) || 'Unbekannter Fehler').slice(0, 500),
-              at: new Date().toISOString(),
-            });
-          }
+          pending.push({ uid: msg.uid, envelope: msg.envelope, bodyStructure: msg.bodyStructure });
+        }
+      }
+      // Grenze je Lauf: die ältesten zuerst; was darüber liegt, zählt nicht als verarbeitet (maxUid unverändert), damit
+      // der nächste Lauf genau dort fortsetzt statt es zu überspringen
+      pending.sort((a, b) => a.uid - b.uid);
+      for (const msg of pending.slice(0, MAX_MESSAGES_PER_RUN)) {
+        maxUid = Math.max(maxUid, msg.uid);
+        const parts = findAttachmentParts(msg.bodyStructure);
+        if (!parts.length) {
+          summary.skipped += 1;
+          continue;
+        }
+        const result = await processMessage(client, company, msg, parts);
+        if (result.outcome === 'imported') summary.imported += 1;
+        else if (result.outcome === 'duplicate') summary.duplicates += 1;
+        else {
+          summary.failed += 1;
+          newFailures.push({
+            subject: String((msg.envelope && msg.envelope.subject) || '').slice(0, 300),
+            from: String((msg.envelope && msg.envelope.from && msg.envelope.from[0] && msg.envelope.from[0].address) || '').slice(0, 300),
+            received_at: msg.envelope && msg.envelope.date ? new Date(msg.envelope.date).toISOString() : null,
+            error: String((result.error && result.error.message) || 'Unbekannter Fehler').slice(0, 500),
+            at: new Date().toISOString(),
+          });
         }
       }
       lastUid = maxUid;

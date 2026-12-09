@@ -6,7 +6,8 @@
  * IMAP-Verbindung (`imapflow`): Anhang wird erkannt, als Ausgabe erfasst, ein zweiter Lauf erkennt die Dublette.
  * Die Verbindung selbst (TCP/TLS/IMAP-Protokoll) ist Sache der Bibliothek – hier wird nur die eigene Logik geprüft
  * (Anhang-Erkennung, Erfassen, Cursor, Fehlerprotokoll), ebenso wie bei anderen Anbietern mit Fake-Treiber
- * (`test/integration/http-pay.integration.test.js`).
+ * (`test/integration/http-pay.integration.test.js`). Der Stub hält eine Regel der echten Bibliothek nach: Während
+ * `fetch()` läuft, scheitert jeder weitere Befehl (siehe `docs/berichte/2026-12-09-imap-live-probe.md`).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,7 +57,9 @@ function plainMessage(uid) {
 /**
  * `ImapFlow` für die Dauer eines Tests durch eine gestubbte Verbindung ersetzen: `connect()`/`logout()` sind No-ops,
  * `getMailboxLock()` setzt `mailbox` (uidValidity/exists), `fetch()` liefert die übergebenen Nachrichten, `download()`
- * deren Anhänge. Gibt eine Funktion zum Zurücksetzen zurück.
+ * deren Anhänge. Wie die echte Bibliothek verträgt die Verbindung keinen zweiten Befehl, solange `fetch()` noch
+ * läuft: `download()` mitten in der Fetch-Schleife scheitert (am echten Postfach mit „Connection not available“).
+ * Gibt eine Funktion zum Zurücksetzen zurück.
  */
 function stubImap(messages, { uidValidity = 1 } = {}) {
   // Nur für den Test: Methoden-Signaturen der Bibliothek lose nachbilden (`any`), eigene Logik prüfen, nicht deren Typen.
@@ -67,10 +70,17 @@ function stubImap(messages, { uidValidity = 1 } = {}) {
     this.mailbox = { path, exists: messages.length, uidValidity };
     return { release() {} };
   };
+  let fetching = false;
   proto.fetch = async function* () {
-    for (const m of messages) yield m;
+    fetching = true;
+    try {
+      for (const m of messages) yield m;
+    } finally {
+      fetching = false;
+    }
   };
   proto.download = async function (uid, part) {
+    if (fetching) throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' });
     const msg = messages.find((m) => m.uid === uid);
     const buf = (msg && msg.attachments[part]) || Buffer.alloc(0);
     return { meta: {}, content: Readable.from([buf]) };
