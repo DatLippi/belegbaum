@@ -569,6 +569,16 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* Unterschriftsfeld im Kundenportal */
 .sig-canvas { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; }
 
+/* Schublade statt fester Seitenleiste schon unter 1200 px: Tablets quer (1024–1180 px) behalten so die volle Breite
+   für Tabellen; die übrigen Umbrüche kommen erst unter 900 px */
+@media (max-width: 1199px) {
+  /* Geschlossenes Menü ist auch für Tastatur und Screenreader weg (visibility), nicht nur aus dem Bild geschoben */
+  .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
+  .sidebar.open { transform: translateX(0); visibility: visible; }
+  .main { margin-inline-start: 0; }
+  .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
+}
+
 @media (max-width: 900px) {
   .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Rechte Kachel jeder Zeile ohne Überstand, sonst ragt sie 1 px über den Rand */
@@ -577,11 +587,6 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   .grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
   .kb-board { grid-template-columns: 1fr; }
   .form-row,.form-row-3 { grid-template-columns: 1fr; }
-  /* Geschlossenes Menü ist auch für Tastatur und Screenreader weg (visibility), nicht nur aus dem Bild geschoben */
-  .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
-  .sidebar.open { transform: translateX(0); visibility: visible; }
-  .main { margin-inline-start: 0; }
-  .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .topbar { padding: 0 16px; gap: 10px; }
   .topbar .search, .topbar .chip { display: none; }
   .topbar { min-height: 60px; }
@@ -596,7 +601,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 
 /* Sprachumschalter (Topbar, Anmeldeseite) und RTL-Feinheiten (nur Infrastruktur, siehe i18n/admin.js) */
 .lang-switch { width: auto; padding: 6px 8px; font-size: 13px; }
-@media (max-width: 900px) {
+@media (max-width: 1199px) {
   :root[dir="rtl"] .sidebar { transform: translateX(100%); }
   :root[dir="rtl"] .sidebar.open { transform: translateX(0); }
 }
@@ -933,7 +938,12 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 .nowrap { white-space: nowrap; }
 /* Touch: Navigationszeilen mindestens 44 px hoch */
-@media (pointer: coarse) { .nav a { min-height: 44px; } }
+@media (pointer: coarse) {
+  .nav a { min-height: 44px; }
+  .nav .group, .sidebar .foot .who-sub, .item-head { font-size: 12px; }
+  /* Fußlinks der Seitenleiste (Kundenportal, API-Doku) als volle Tippziele */
+  .sidebar .foot .foot-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; font-size: 12px; }
+}
 /* Sehr schmale Handys (iPhone SE, Fold): Kennzahlen untereinander, damit Beträge in die Karte passen */
 @media (max-width: 340px) { .grid.cols-4 { grid-template-columns: 1fr; } }
 /* Rechnungspositionen auf dem Handy: Beschreibung und Betrag oben, Menge, Preis und USt. beschriftet darunter –

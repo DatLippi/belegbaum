@@ -251,7 +251,7 @@ Raster aus 2, 3 oder 4 Spalten mit 16 px Abstand; `cols-auto` füllt Kacheln ab 
 
 Rhythmus: 4 / 8 / 14 / 16 / 20 / 24 / 28 px. Felder stehen 14 px auseinander, Karten haben 20 px Innenabstand, Tabellenzellen 11 × 14 px.
 
-Unter 900 px fährt die Seitenleiste als Schublade herein (Menüknopf im Band), Suche und Chip im Band entfallen, das Band schrumpft auf 60 px, Raster fallen auf eine Spalte (Kennzahlen auf zwei), Formularzeilen werden einspaltig, der Inhalt hat 16 px Rand. Logische Eigenschaften (`inset-inline-start`, `margin-inline`) halten das Gerüst für RTL bereit.
+Unter 1200 px fährt die Seitenleiste als Schublade herein (Menüknopf im Band), damit Tablets quer die volle Breite für Tabellen haben. Unter 900 px entfallen Suche und Chip im Band, das Band schrumpft auf 60 px, Raster fallen auf eine Spalte (Kennzahlen auf zwei), Formularzeilen werden einspaltig, der Inhalt hat 16 px Rand. Logische Eigenschaften (`inset-inline-start`, `margin-inline`) halten das Gerüst für RTL bereit.
 
 ## Elevation & Depth
 

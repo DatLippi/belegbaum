@@ -192,7 +192,7 @@ function docRow(d, kind, cur) {
   const base = KIND[kind].base;
   return html`<tr class="row-link" data-href="#${base}/${d.id}">
     <td><label class="check-hit" data-stop><input type="checkbox" data-check="${d.id}" aria-label="${d.number}"></label></td>
-    <td><strong>${d.number}</strong></td>
+    <td class="nowrap"><strong>${d.number}</strong></td>
     <td>${d.client_name}</td>
     <td>${date(d.invoice_date || d.quote_date)}</td>
     <td>${date(d.due_date || d.valid_until)}</td>

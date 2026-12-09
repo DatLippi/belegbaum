@@ -31,6 +31,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   invoice sees a start card with "Create first invoice" above the dashboard figures; on a local demo instance the
   sign-in page has a button that fills in the demo access.
 - Keyboard focus on the dark sidebar uses a light outline in both looks.
+- Below 1200 px the sidebar becomes a drawer, so tablets in landscape keep the full width for tables; invoice
+  numbers in the document lists no longer wrap. On touch screens the sidebar's footer links are 44 px tap targets and
+  its small labels 12 px.
 - Shorter help texts in the settings (ZUGFeRD, mailbox, price lock).
 - The invitation page checks the sign-in first, so a signed-out visitor no longer causes a 401 in the browser console.
 
