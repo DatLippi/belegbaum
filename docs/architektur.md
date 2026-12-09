@@ -237,7 +237,7 @@ in der Oberfläche `state.limit/offset` wie in `public/js/views/documents.js`.
 |---|---|---|
 | HTTP 423 bei Beleg, Zahlung oder Ausgabe | Periodensperre | Gewollt. Stichtag prüfen; ein späteres Sperrdatum geht immer, früher nur als Eigentümer binnen 24 h. |
 | Nur „Interner Serverfehler“ mit `request_id` | 5xx werden maskiert | *Einstellungen → System & Fehler* (Instanz-Admin) oder das Log nach der `request_id` durchsuchen. |
-| `ERROR: … belegbaum_worm_…` | `UPDATE`/`DELETE`/`TRUNCATE` auf den WORM-Tabellen | Verboten. Ursache beheben und neu buchen; Reset der Demo-Daten nur mit `node src/seed.js --force`. |
+| `ERROR: … belegbaum_worm_…` | `UPDATE`/`DELETE`/`TRUNCATE` auf den WORM-Tabellen | Verboten. Ursache beheben und neu buchen; Reset der Demo-Daten nur mit `node src/seed.js --force`, und nur in einer reinen Demo-Datenbank außerhalb der Produktion. |
 | Server startet in Produktion nicht | `BELEGBAUM_SECRET` fehlt, ist zu kurz oder ein Beispielwert | `openssl rand -hex 32` setzen, siehe [`betrieb.md`](betrieb.md#belegbaum_secret). |
 | 2FA oder gespeicherte Zugangsdaten nach Secret-Wechsel unlesbar | Mit altem Schlüssel verschlüsselt | Altes Secret zurück oder 2FA mit `node scripts/reset-2fa.js <email>` zurücksetzen und Zugangsdaten neu eintragen. |
 | Webhook, SMTP oder IMAP: „internes Ziel“ | SSRF-Schutz | Ziel per `BELEGBAUM_OUTBOUND_ALLOW` freigeben. |

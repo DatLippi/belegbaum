@@ -73,16 +73,17 @@ router.post('/register', loginThrottle, async (req, res) => {
       // Noch unbestätigtes Konto: Es gelten die Zugangsdaten der letzten Registrierung, ältere Links verfallen.
       // Bestätigt wird nur mit Link und diesem Passwort – wer die Adresse vorab registriert, übernimmt so kein Konto.
       await db.run(
-        'UPDATE users SET password_hash=?, name=?, token_version=token_version+1 WHERE id=? AND email_verified_at IS NULL',
+        'UPDATE users SET password_hash=?, name=?, locale=?, token_version=token_version+1 WHERE id=? AND email_verified_at IS NULL',
         await hashPassword(String(password)),
         name || '',
+        mailLang,
         known.id
       );
       if (company_name) await db.run('UPDATE companies SET name=? WHERE user_id=?', company_name, known.id);
       await verify.revokeVerifications(known.id);
       await verify.sendVerification({ id: known.id, email: addr }, base, mailLang);
     } else {
-      const user = await register(addr, String(password), name);
+      const user = await register(addr, String(password), name, mailLang);
       await db.run('UPDATE users SET email_verified_at=NULL WHERE id=?', user.id);
       if (company_name) await db.run('UPDATE companies SET name=? WHERE user_id=?', company_name, user.id);
       await verify.sendVerification(user, base, mailLang);
@@ -91,7 +92,7 @@ router.post('/register', loginThrottle, async (req, res) => {
   }
   // Fehler laufen über den zentralen Handler: „bereits registriert“ bleibt 400, DB-Meldungen (z. B. der eindeutige
   // Index bei gleichzeitiger Registrierung → 409) gelangen nicht ungefiltert zum Client.
-  const user = await register(addr, String(password), name);
+  const user = await register(addr, String(password), name, require('../errorMessages').errorLocale(req));
   if (company_name) await db.run('UPDATE companies SET name=? WHERE user_id=?', company_name, user.id);
   const token = signToken(user);
   setCookie(res, COOKIE, token, SESSION_MAX_AGE);
@@ -286,7 +287,8 @@ router.post('/invite/preview', loginThrottle, async (req, res) => {
  */
 router.post('/invite/register', loginThrottle, async (req, res) => {
   const { token, password, name } = req.body || {};
-  const result = await require('../teamInvites').registerViaInvite(token, { password, name });
+  const locale = require('../errorMessages').errorLocale(req);
+  const result = await require('../teamInvites').registerViaInvite(token, { password, name, locale });
   setCookie(res, COOKIE, signToken(result.user), SESSION_MAX_AGE);
   setCookie(res, COMPANY_COOKIE, String(result.company_id), SESSION_MAX_AGE);
   res.status(201).json({

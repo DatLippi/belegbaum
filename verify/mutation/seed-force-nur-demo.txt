@@ -1,0 +1,35 @@
+$ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/seed.test.js test/integration/seed-force.integration.test.js
+mutate seed-force-nur-demo
+files src/seed.js (lines 11 to 48)
+planted 20 of 25 possible edits (sampled, seed 1, at most 20).
+killed    20. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     20 of 20 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    src/seed.js:23  condition: env.NODE_ENV === 'production' becomes false. exit 1
+  killed    src/seed.js:23  compare: === becomes !==. exit 1
+  killed    src/seed.js:23  word: 'production' becomes '--force'. exit 1
+  killed    src/seed.js:24  condition: otherUsers > 0 || otherCompanies > 0 becomes true. exit 1
+  killed    src/seed.js:24  condition: otherUsers > 0 || otherCompanies > 0 becomes false. exit 1
+  killed    src/seed.js:24  operand: delete otherUsers > 0 ||. exit 1
+  killed    src/seed.js:24  operand: delete || otherCompanies > 0. exit 1
+  killed    src/seed.js:24  compare: > becomes >=. exit 1
+  killed    src/seed.js:24  number: 0 becomes 1. exit 1
+  killed    src/seed.js:24  logic: || becomes &&. exit 1
+  killed    src/seed.js:24  compare: > becomes >=. exit 1
+  killed    src/seed.js:25  arithmetic: + becomes -. exit 1
+  killed    src/seed.js:35  condition: existing && !process.argv.includes('--force') becomes true. exit 1
+  killed    src/seed.js:35  operand: delete existing &&. exit 1
+  killed    src/seed.js:35  operand: delete && !process.argv.includes('--force'). exit 1
+  killed    src/seed.js:35  logic: && becomes ||. exit 1
+  killed    src/seed.js:35  word: '--force' becomes 'production'. exit 1
+  killed    src/seed.js:47  condition: refusal becomes true. exit 1
+  killed    src/seed.js:47  condition: refusal becomes false. exit 1
+  killed    src/seed.js:47  throw: delete throw new Error(refusal);. exit 1

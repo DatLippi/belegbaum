@@ -139,9 +139,9 @@ async function invitePreview(token) {
  * Konto über eine Einladung anlegen: Adresse aus der Einladung (per Link bestätigt), Passwort und Name von der
  * eingeladenen Person, Mitgliedschaft in genau einem Schritt. Ohne eigene Firma, wie früher beim direkten Anlegen.
  * @param {unknown} token
- * @param {{ password: unknown, name?: unknown }} input
+ * @param {{ password: unknown, name?: unknown, locale?: string }} input  locale: Oberflächensprache beim Annehmen (de/en)
  */
-async function registerViaInvite(token, { password, name }) {
+async function registerViaInvite(token, { password, name, locale }) {
   const inv = await openInvite(token);
   if (isAdminEmail(inv.email)) {
     throw httpError(403, 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert und kann hier nicht angelegt werden.');
@@ -158,10 +158,11 @@ async function registerViaInvite(token, { password, name }) {
     const claimed = await t.run('UPDATE company_invites SET accepted_at=now() WHERE id=? AND accepted_at IS NULL', inv.id);
     if (!claimed.changes) throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
     const info = await t.run(
-      'INSERT INTO users (email, password_hash, name, email_verified_at) VALUES (?,?,?,now())',
+      'INSERT INTO users (email, password_hash, name, locale, email_verified_at) VALUES (?,?,?,?,now())',
       inv.email,
       passwordHash,
-      displayName
+      displayName,
+      locale === 'en' ? 'en' : 'de'
     );
     await t.run('UPDATE company_invites SET accepted_by=? WHERE id=?', info.lastInsertRowid, inv.id);
     await t.run(

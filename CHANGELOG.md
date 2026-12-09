@@ -21,9 +21,15 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   system mail whenever the instance has a mail server, for new and existing accounts.
 - System mails (confirmation, invitations, forgot password, feedback) also work with `BELEGBAUM_OFFLINE=1`; a test
   keeps it that way.
+- A new account takes the interface language it was created in (registration, with or without email confirmation,
+  and accepting a team invitation): signing up in English gives an English account and English account mails. The
+  company's own language (documents, customer mails) stays as it is.
+- Demo data from `npm run seed` uses the business date of the instance instead of the UTC date.
 
 ### Security
 
+- `node src/seed.js --force` only resets a database that holds nothing but the demo account, and never with
+  `NODE_ENV=production`. Before, it emptied every company together with the hash chain and the WORM archive.
 - Development dependencies raised: `cross-spawn` 7.1.2 (command and argument injection on Windows) and `minimatch`
   11.0.12 (cache key bypass), both only pulled in by ESLint. The Docker image installs without development
   dependencies and was not affected.

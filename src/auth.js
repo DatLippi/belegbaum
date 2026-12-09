@@ -272,14 +272,24 @@ async function optionalAuth(req, res, next) {
   next();
 }
 
-async function register(email, password, name) {
+/**
+ * Konto mit eigener Firma anlegen. `locale` ist die Oberflächensprache bei der Registrierung (de/en); die Firma
+ * (Belege, Kunden-Mails) bleibt bei ihrer eigenen Sprache.
+ */
+async function register(email, password, name, locale = 'de') {
   const addr = normalizeEmail(email);
   // Dubletten unabhängig von Groß-/Kleinschreibung (auch für Altbestände mit abweichender Schreibweise)
   const exists = await db.get('SELECT id FROM users WHERE lower(email) = ?', addr);
   if (exists) throw Object.assign(new Error('E-Mail ist bereits registriert'), { status: 400 });
   const passwordHash = await hashPassword(password);
   return db.tx(async (t) => {
-    const info = await t.run('INSERT INTO users (email, password_hash, name, email_verified_at) VALUES (?,?,?,now())', addr, passwordHash, name || '');
+    const info = await t.run(
+      'INSERT INTO users (email, password_hash, name, locale, email_verified_at) VALUES (?,?,?,?,now())',
+      addr,
+      passwordHash,
+      name || '',
+      locale === 'en' ? 'en' : 'de'
+    );
     const userId = info.lastInsertRowid;
     const cInfo = await t.run(
       `INSERT INTO companies (user_id, name, email, invoice_terms, invoice_footer) VALUES (?,?,?,?,?)`,

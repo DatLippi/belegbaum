@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:b7987c9f0c95 -->
+<!-- translated-from: README.md sha256:3f99e1fd8169 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -111,9 +111,9 @@ Requisitos: Node.js 22 o superior, PostgreSQL 14 o superior.
 ```bash
 npm install
 cp .env.example .env          # rellena PGPASSWORD y BELEGBAUM_SECRET
-# Rolle (fragt nach dem Passwort aus PGPASSWORD) und Datenbank anlegen, als PostgreSQL-Admin, z. B. sudo -u postgres:
+# como administrador de PostgreSQL (p. ej. sudo -u postgres): crea el rol (pide la contraseña de PGPASSWORD) y la base de datos
 createuser -P belegbaum && createdb -O belegbaum belegbaum
-npm run seed                  # opcional: datos de demostración
+npm run seed                  # opcional: datos de demostración (--force restablece una base solo con la demo)
 npm start                     # http://localhost:3000
 ```
 

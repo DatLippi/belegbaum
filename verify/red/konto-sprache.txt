@@ -1,0 +1,45 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/integration/http-konto-sprache.integration.test.js
+# defect: src/teamInvites.js:165 word: 'en' becomes 'de'
+# exit: 1
+# digest: 5f77ae70ec9febd7
+FAIL  konto-sprache. a planted defect made the check fail at src/teamInvites.js:165: word: 'en' becomes 'de' (exit 1)
+{"ts":"2026-12-09T14:31:44.828Z","level":"info","type":"http","id":"bbff0cb9-a430-450e-8074-10fffad56bee","method":"POST","path":"/api/auth/register","status":200,"ms":132,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T14:31:44.944Z","level":"info","type":"http","id":"a90103c0-03ed-4efa-ada1-663128ceb858","method":"POST","path":"/api/auth/login","status":200,"ms":101,"ip":"127.0.0.0/24"}
+✔ Registrierung auf Englisch legt ein englisches Konto an, die Firma bleibt bei ihrer Sprache (884.145746ms)
+{"ts":"2026-12-09T14:31:45.056Z","level":"info","type":"http","id":"4bf93ad0-5337-4977-a59b-ea2b01da3f0a","method":"POST","path":"/api/auth/register","status":200,"ms":102,"ip":"127.0.0.0/24"}
+✔ Registrierung ohne Sprachangabe bleibt Deutsch (110.256082ms)
+{"ts":"2026-12-09T14:31:45.173Z","level":"info","type":"http","id":"dde53ef7-bf9c-4470-a109-55caa286f658","method":"POST","path":"/api/auth/register","status":200,"ms":112,"ip":"127.0.0.0/24"}
+✔ Unbekannte Sprache im Header ergibt Deutsch (116.89497ms)
+{"ts":"2026-12-09T14:31:45.377Z","level":"info","type":"http","id":"5ccb9bd0-c489-4c5c-937f-177a30955b79","method":"POST","path":"/api/auth/login","status":200,"ms":96,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T14:31:45.400Z","level":"info","type":"http","id":"2eda9d82-2f02-4520-9a11-c524653f3c6a","method":"POST","path":"/api/companies/users","status":202,"ms":21,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T14:31:45.495Z","level":"info","type":"http","id":"889910fd-abd1-4cad-8679-a2268494867f","method":"POST","path":"/api/auth/invite/register","status":201,"ms":92,"ip":"127.0.0.0/24"}
+✖ Einladung auf Englisch angenommen ergibt ein englisches Konto (322.955002ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1548.565119
+
+✖ failing tests:
+
+test at test/integration/http-konto-sprache.integration.test.js:57:1
+✖ Einladung auf Englisch angenommen ergibt ein englisches Konto (322.955002ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'de' !== 'en'
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-konto-sprache.integration.test.js:66:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'de',
+    expected: 'en',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:b7987c9f0c95 -->
+<!-- translated-from: README.md sha256:3f99e1fd8169 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -107,7 +107,7 @@ npm install
 cp .env.example .env          # PGPASSWORD und BELEGBAUM_SECRET eintragen
 # Rolle (fragt nach dem Passwort aus PGPASSWORD) und Datenbank anlegen, als PostgreSQL-Admin, z. B. sudo -u postgres:
 createuser -P belegbaum && createdb -O belegbaum belegbaum
-npm run seed                  # optional: Demo-Daten
+npm run seed                  # optional: Demo-Daten (--force setzt eine reine Demo-Datenbank zurück)
 npm start                     # http://localhost:3000
 ```
 

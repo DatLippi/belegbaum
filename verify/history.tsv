@@ -371,3 +371,39 @@ ts	id	event	commit	hash	note	result
 2026-12-09T11:02:55Z	demo-hinweis-nur-mit-konto	sync	1b19669	ed00aa8a9ffc0764	src/auth.js: requireAuth in authenticate() und optionalAuth aufgeteilt; Demo-Hinweis-Logik unverändert, Prüfung grün	holds
 2026-12-09T11:02:55Z	login-sprache	sync	1b19669	5b50001ebfaca7b9	src/routes/auth.js: nur /me um optional=1 ergänzt; Login-Antwort unverändert, Prüfung grün	holds
 2026-12-09T11:02:55Z	waived-src-openapi-js	waive	1b19669		API-Beschreibung (Dokumentation), keine Laufzeitlogik; Verhalten von optional=1 prüft sitzung-optional	waived
+2026-12-09T12:53:30Z	start-geschuetzt	run	7ebeae4	4aaf24d9d5d85a24	exit 0, 3.1 s	holds
+2026-12-09T12:53:34Z	auslieferung-punktordner	run	7ebeae4	109ec6b5350861d4	exit 0, 2.7 s	holds
+2026-12-09T12:53:37Z	login-sprache	run	7ebeae4	25690bbdebffb4ea	exit 0, 1 s	holds
+2026-12-09T12:53:38Z	sitzung-ohne-anmeldebremse	run	7ebeae4	2021762f85fe6df7	exit 0, 1.3 s	holds
+2026-12-09T12:53:39Z	sitzung-optional	run	7ebeae4	4de58752ed5390f2	exit 0, 1 s	holds
+2026-12-09T12:54:01Z	start-geschuetzt	sync	7ebeae4	4aaf24d9d5d85a24	Gelesen: Diff 1d97515..7ebeae4 in src/server.js (nur Feld password_reset in /api/instance) und src/routes/auth.js (neue Routen /password/forgot und /password/reset); die versprochene Eigenschaft ist unberührt, Prüfbefehl grün	holds
+2026-12-09T12:54:01Z	auslieferung-punktordner	sync	7ebeae4	109ec6b5350861d4	Gelesen: Diff 1d97515..7ebeae4 in src/server.js (nur Feld password_reset in /api/instance) und src/routes/auth.js (neue Routen /password/forgot und /password/reset); die versprochene Eigenschaft ist unberührt, Prüfbefehl grün	holds
+2026-12-09T12:54:01Z	login-sprache	sync	7ebeae4	25690bbdebffb4ea	Gelesen: Diff 1d97515..7ebeae4 in src/server.js (nur Feld password_reset in /api/instance) und src/routes/auth.js (neue Routen /password/forgot und /password/reset); die versprochene Eigenschaft ist unberührt, Prüfbefehl grün	holds
+2026-12-09T12:54:02Z	sitzung-ohne-anmeldebremse	sync	7ebeae4	2021762f85fe6df7	Gelesen: Diff 1d97515..7ebeae4 in src/server.js (nur Feld password_reset in /api/instance) und src/routes/auth.js (neue Routen /password/forgot und /password/reset); die versprochene Eigenschaft ist unberührt, Prüfbefehl grün	holds
+2026-12-09T12:54:02Z	sitzung-optional	sync	7ebeae4	4de58752ed5390f2	Gelesen: Diff 1d97515..7ebeae4 in src/server.js (nur Feld password_reset in /api/instance) und src/routes/auth.js (neue Routen /password/forgot und /password/reset); die versprochene Eigenschaft ist unberührt, Prüfbefehl grün	holds
+2026-12-09T12:54:02Z	start-geschuetzt	run	7ebeae4	4aaf24d9d5d85a24	exit 1, 0.3 s	broken
+2026-12-09T12:58:57Z	start-geschuetzt	run	7ebeae4	4aaf24d9d5d85a24	exit 1, 0.2 s	broken
+2026-12-09T12:58:57Z	auslieferung-punktordner	run	7ebeae4	109ec6b5350861d4	exit 1, 0.2 s	broken
+2026-12-09T12:58:58Z	login-sprache	run	7ebeae4	25690bbdebffb4ea	exit 1, 0.1 s	broken
+2026-12-09T12:58:58Z	sitzung-ohne-anmeldebremse	run	7ebeae4	2021762f85fe6df7	exit 1, 0.1 s	broken
+2026-12-09T12:58:58Z	sitzung-optional	run	7ebeae4	4de58752ed5390f2	exit 1, 0.1 s	broken
+2026-12-09T12:59:02Z	login-sprache	run	7ebeae4	25690bbdebffb4ea	exit 1, 0.1 s	broken
+2026-12-09T12:59:12Z	start-geschuetzt	run	7ebeae4	4aaf24d9d5d85a24	exit 0, 2.1 s	holds
+2026-12-09T12:59:14Z	auslieferung-punktordner	run	7ebeae4	109ec6b5350861d4	exit 0, 2.4 s	holds
+2026-12-09T12:59:17Z	login-sprache	run	7ebeae4	25690bbdebffb4ea	exit 0, 1.4 s	holds
+2026-12-09T12:59:18Z	sitzung-ohne-anmeldebremse	run	7ebeae4	2021762f85fe6df7	exit 0, 1.2 s	holds
+2026-12-09T12:59:20Z	sitzung-optional	run	7ebeae4	4de58752ed5390f2	exit 0, 0.8 s	holds
+2026-12-09T13:00:25Z	seed-force-nur-demo	add	7ebeae4	68c8be810ccb2219	node src/seed.js --force leert die Datenbank (samt Hash-Kette und WORM-Archiv) nur, wenn sie nichts als das Demo-Konto enthält und NODE_ENV nicht production ist; sonst Exit 1 und alle Konten, Firmen und Kettenglieder bleiben; Demo-Daten rechnen vom Geschäftsdatum	unchecked
+2026-12-09T13:00:26Z	seed-force-nur-demo	run	7ebeae4	68c8be810ccb2219	exit 0, 31.9 s	holds
+2026-12-09T13:07:55Z	seed-force-nur-demo	mutate	7ebeae4	68c8be810ccb2219	killed 0, survived 12, invalid 0. 12 planted of 598 possible, seed 1. Report in verify/mutation/seed-force-nur-demo.txt	killed 0 of 12
+2026-12-09T13:19:23Z	seed-force-nur-demo	mutate	7ebeae4	68c8be810ccb2219	killed 20, survived 0, invalid 0. 20 planted of 25 possible, seed 1. Report in verify/mutation/seed-force-nur-demo.txt	killed 20 of 20
+2026-12-09T14:30:58Z	konto-sprache	add	7ebeae4	d723894340d838fa	Ein neues Konto (Registrierung mit und ohne Mail-Bestätigung, Annehmen einer Team-Einladung) bekommt die Oberflächensprache aus X-UI-Locale (de/en, sonst de) als users.locale; die Sprache der Firma bleibt unverändert	unchecked
+2026-12-09T14:31:04Z	demo-hinweis-nur-mit-konto	run	7ebeae4	d841741fceb53284	exit 0, 0.8 s	holds
+2026-12-09T14:31:05Z	login-sprache	run	7ebeae4	d0b99f2053902077	exit 0, 0.9 s	holds
+2026-12-09T14:31:06Z	sitzung-optional	run	7ebeae4	7659620e7dfa330e	exit 0, 0.9 s	holds
+2026-12-09T14:31:07Z	konto-sprache	run	7ebeae4	d723894340d838fa	exit 0, 1.5 s	holds
+2026-12-09T14:31:13Z	demo-hinweis-nur-mit-konto	sync	7ebeae4	d841741fceb53284	Gelesen: register() und die Registrierungs-/Einladungsrouten schreiben jetzt users.locale aus X-UI-Locale; Anmeldung, Sitzung und Demo-Hinweis unverändert, Prüfbefehl grün	holds
+2026-12-09T14:31:13Z	login-sprache	sync	7ebeae4	d0b99f2053902077	Gelesen: register() und die Registrierungs-/Einladungsrouten schreiben jetzt users.locale aus X-UI-Locale; Anmeldung, Sitzung und Demo-Hinweis unverändert, Prüfbefehl grün	holds
+2026-12-09T14:31:13Z	sitzung-optional	sync	7ebeae4	7659620e7dfa330e	Gelesen: register() und die Registrierungs-/Einladungsrouten schreiben jetzt users.locale aus X-UI-Locale; Anmeldung, Sitzung und Demo-Hinweis unverändert, Prüfbefehl grün	holds
+2026-12-09T14:31:36Z	konto-sprache	mutate	7ebeae4	d723894340d838fa	killed 5, survived 3, invalid 0. 8 planted of 12 possible, seed 1. Report in verify/mutation/konto-sprache.txt	killed 5 of 8
+2026-12-09T14:31:48Z	konto-sprache	mutate	7ebeae4	d723894340d838fa	killed 3, survived 3, invalid 0. 6 planted of 9 possible, seed 1. Report in verify/mutation/konto-sprache.txt	killed 3 of 6

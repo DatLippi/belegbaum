@@ -1,0 +1,28 @@
+$ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/integration/http-konto-sprache.integration.test.js
+mutate konto-sprache
+files src/teamInvites.js (lines 159 to 166)
+planted 6 of 9 possible edits (sampled, seed 1, at most 6).
+killed    3. The check failed on a planted defect.
+survived  3. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     3 of 6 caught of the defects that ran, 50%.
+
+survivors. Each is a defect the check did not notice.
+  src/teamInvites.js:159  condition: !claimed.changes becomes false
+  src/teamInvites.js:159  throw: delete throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
+  src/teamInvites.js:159  number: 404 becomes 405
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  src/teamInvites.js:159  condition: !claimed.changes becomes false
+  survived  src/teamInvites.js:159  throw: delete throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
+  survived  src/teamInvites.js:159  number: 404 becomes 405
+  killed    src/teamInvites.js:165  word: 'en' becomes 'de'. exit 1
+  killed    src/teamInvites.js:165  word: 'en' becomes 'de'. exit 1
+  killed    src/teamInvites.js:165  word: 'de' becomes 'en'. exit 1

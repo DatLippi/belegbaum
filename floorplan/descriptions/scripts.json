@@ -74,7 +74,7 @@
     },
     "scripts/readme_sprachen.py": {
       "name": "README-Sprachen prüfen",
-      "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen."
+      "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen; der Übersetzungs-Workflow ruft es auf."
     }
   }
 }

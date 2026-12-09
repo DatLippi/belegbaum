@@ -3,15 +3,29 @@
 const db = require('./db');
 const { register } = require('./auth');
 const docs = require('./documents');
-const { nextNumber, round } = require('./utils');
+const { nextNumber, round, businessToday, addDays } = require('./utils');
 
 const DEMO_EMAIL = 'demo@example.org';
 const DEMO_PASSWORD = 'demo1234';
 
+/** Geschäftsdatum (Zeitzone der Instanz, wie überall in Belegbaum) plus `n` Tage. */
 function daysFromNow(n) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return addDays(businessToday(), n);
+}
+
+/**
+ * Darf `--force` die Datenbank zurücksetzen? Der Reset leert alle Tabellen samt Hash-Kette und WORM-Archiv. Erlaubt ist
+ * er deshalb nur außerhalb der Produktion und nur, solange die Datenbank nichts als die Demo enthält: genau ein Konto
+ * (das Demo-Konto) und keine Firma eines anderen Kontos. Liefert den Grund der Ablehnung oder null.
+ * @param {{ env?: NodeJS.ProcessEnv, otherUsers: number, otherCompanies: number }} lage
+ */
+function forceResetRefusal({ env = process.env, otherUsers, otherCompanies }) {
+  if (env.NODE_ENV === 'production') return 'In Produktion (NODE_ENV=production) setzt der Seed nichts zurück.';
+  if (otherUsers > 0 || otherCompanies > 0) {
+    return `Die Datenbank enthält außer der Demo noch ${otherUsers} Konto/Konten und ${otherCompanies} Firma/Firmen. ` +
+      '--force leert nur eine reine Demo-Datenbank; für einen frischen Stand eine neue, leere Datenbank anlegen.';
+  }
+  return null;
 }
 
 async function run() {
@@ -23,6 +37,14 @@ async function run() {
     return;
   }
   if (existing) {
+    const counts = await db.get(
+      `SELECT (SELECT count(*) FROM users WHERE id<>?)::int AS other_users,
+              (SELECT count(*) FROM companies WHERE user_id<>?)::int AS other_companies`,
+      existing.id,
+      existing.id
+    );
+    const refusal = forceResetRefusal({ otherUsers: counts.other_users, otherCompanies: counts.other_companies });
+    if (refusal) throw new Error(refusal);
     // Kompletter Reset inkl. Zurücksetzen der Auto-Increment-Sequenzen.
     // Die WORM-Trigger werden für den kontrollierten Reset kurz deaktiviert.
     await db.exec(
@@ -334,9 +356,13 @@ async function run() {
   void round;
 }
 
-run()
-  .then(() => db.pool.end())
-  .catch((e) => {
-    console.error('Seed fehlgeschlagen:', e.message);
-    process.exit(1);
-  });
+if (require.main === module) {
+  run()
+    .then(() => db.pool.end())
+    .catch((e) => {
+      console.error('Seed fehlgeschlagen:', e.message);
+      process.exit(1);
+    });
+}
+
+module.exports = { forceResetRefusal, daysFromNow };

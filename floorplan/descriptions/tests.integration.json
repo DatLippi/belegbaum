@@ -91,6 +91,14 @@
     "test/integration/http-passwort-vergessen.integration.test.js": {
       "name": "Tests Passwort vergessen und Einladungsmails",
       "description": "Prüft Passwort vergessen von der Anforderung bis zum neuen Passwort, die Grenzen je Adresse, den Offline-Betrieb und dass Einladungen über den Mailserver der Installation rausgehen."
+    },
+    "test/integration/http-konto-sprache.integration.test.js": {
+      "name": "Kontosprache bei der Anmeldung",
+      "description": "Prüft, dass ein neues Konto die Sprache der Oberfläche übernimmt, in der man sich registriert oder eine Einladung annimmt, und die Firma ihre Sprache behält."
+    },
+    "test/integration/seed-force.integration.test.js": {
+      "name": "Demo-Reset gegen echte Daten",
+      "description": "Startet den Seed gegen die Testdatenbank: Eine reine Demo wird zurückgesetzt, eine Datenbank mit weiterem Konto oder in Produktion bleibt samt Hash-Kette unberührt."
     }
   }
 }

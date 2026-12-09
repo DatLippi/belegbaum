@@ -104,9 +104,9 @@ Requirements: Node.js 22 or newer, PostgreSQL 14 or newer.
 ```bash
 npm install
 cp .env.example .env          # fill in PGPASSWORD and BELEGBAUM_SECRET
-# Rolle (fragt nach dem Passwort aus PGPASSWORD) und Datenbank anlegen, als PostgreSQL-Admin, z. B. sudo -u postgres:
+# as PostgreSQL admin (e.g. sudo -u postgres): create the role (asks for the PGPASSWORD value) and the database
 createuser -P belegbaum && createdb -O belegbaum belegbaum
-npm run seed                  # optional: demo data
+npm run seed                  # optional: demo data (--force resets a demo-only database)
 npm start                     # http://localhost:3000
 ```
 

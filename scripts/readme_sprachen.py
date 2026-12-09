@@ -1,6 +1,6 @@
-"""README-Fassungen eines Repos: englische Quelle, Übersetzungen, Sprachleiste (Regel A4, seit 2026-12-08).
+"""README-Fassungen eines Repos: englische Quelle, Übersetzungen, Sprachleiste.
 
-Die README eines eigenen Repos ist englisch (`README.md`). Dazu gehört immer eine deutsche Übersetzung
+Die README eines Repos ist englisch (`README.md`). Dazu gehört immer eine deutsche Übersetzung
 (`README.de.md`), in öffentlichen Repos zusätzlich `README.es.md` und `README.pt-BR.md`.
 
 - `stempeln`: setzt in jede Übersetzung die Zeile `<!-- translated-from: README.md sha256:<12 Zeichen> -->` und
@@ -111,12 +111,12 @@ def befunde(d: Path, oeffentlich: bool = False) -> list[str]:
     for name in vorhanden:
         t = (d / name).read_text(encoding="utf-8", errors="replace")
         if len(vorhanden) > 1 and not LEISTE_RE.search(t):
-            b.append(f"{name} ohne Sprachleiste (readme-sprachen stempeln)")
+            b.append(f"{name} ohne Sprachleiste (python3 scripts/readme_sprachen.py stempeln)")
         if name == QUELLE:
             continue
         m = STEMPEL_RE.search(t)
         if not m:
-            b.append(f"{name} ohne Stempel translated-from (übersetzen, dann readme-sprachen stempeln)")
+            b.append(f"{name} ohne Stempel translated-from (übersetzen, dann python3 scripts/readme_sprachen.py stempeln)")
         elif m.group(1) != summe:
             b.append(f"{name} veraltet: README.md hat sich seit der Übersetzung geändert")
     return b
@@ -125,7 +125,7 @@ def befunde(d: Path, oeffentlich: bool = False) -> list[str]:
 def main(argv: list[str]) -> int:
     import argparse
 
-    ap = argparse.ArgumentParser(prog="readme-sprachen", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="scripts/readme_sprachen.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("befehl", choices=["stempeln", "pruefen"])
     ap.add_argument("repo", nargs="?", default=".")
     ap.add_argument("--oeffentlich", action="store_true", help="auch README.es.md und README.pt-BR.md verlangen")

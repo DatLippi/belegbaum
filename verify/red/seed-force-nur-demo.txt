@@ -1,0 +1,55 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/seed.test.js test/integration/seed-force.integration.test.js
+# defect: src/seed.js:23 condition: env.NODE_ENV === 'production' becomes false
+# exit: 1
+# digest: 624068d5388df0f1
+FAIL  seed-force-nur-demo. a planted defect made the check fail at src/seed.js:23: condition: env.NODE_ENV === 'production' becomes false (exit 1)
+✔ seed --force setzt eine reine Demo-Datenbank zurück (997.292353ms)
+✔ seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberührt (151.665183ms)
+✖ seed --force verweigert in Produktion auch bei reiner Demo (947.140597ms)
+✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.423812ms)
+✔ seed: Demo-Daten rechnen vom Geschäftsdatum, nicht von UTC (15.867546ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 3
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32416.90254
+
+✖ failing tests:
+
+test at test/integration/seed-force.integration.test.js:59:1
+✖ seed --force verweigert in Produktion auch bei reiner Demo (947.140597ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:63:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/seed.test.js:8:1
+✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.423812ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type object (null)
+      at TestContext.<anonymous> (<project>/test/seed.test.js:10:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: /Produktion/,
+    operator: 'match',
+    diff: 'simple'
+  }

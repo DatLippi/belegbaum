@@ -27,6 +27,10 @@
     "src/migrations/0046_email_change.js": {
       "name": "Neue Adresse vormerken",
       "description": "Speichert die gewünschte neue E-Mail-Adresse neben dem Bestätigungslink, bis die Person ihn einlöst."
+    },
+    "src/seed.js": {
+      "name": "Demo-Daten anlegen",
+      "description": "Füllt eine leere Datenbank mit einem Demo-Konto samt Beispielkunden und Beispielbelegen; mit der Option „--force“ löscht es vorher alles."
     }
   }
 }

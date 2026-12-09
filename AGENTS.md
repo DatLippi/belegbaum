@@ -50,7 +50,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 4. `audit_chain` and `archive_documents` are **WORM**: never `UPDATE`/`DELETE`/`TRUNCATE`, not even in migrations, seeds
    or clean-up code. *Reason:* PostgreSQL triggers (`belegbaum_worm_*`) block it; bypassing them would be manipulation
-   of the GoBD evidence. The only reset: `node src/seed.js --force`.
+   of the GoBD evidence. The only reset: `node src/seed.js --force`, and it refuses unless the database holds
+   nothing but the demo and `NODE_ENV` is not `production` (`forceResetRefusal`, test `test/seed.test.js`).
 5. Before write access to invoices, quotes, payments or expenses, call `assertPeriodOpen(company, date)`; change the lock
    itself only via `planLockChange()`.
    *Reason:* `companies.lock_date` is the period lock (HTTP 423); since `0018_lock_date_guard` it only moves forward;
