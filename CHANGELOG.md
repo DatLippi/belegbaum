@@ -25,6 +25,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   and accepting a team invitation): signing up in English gives an English account and English account mails. The
   company's own language (documents, customer mails) stays as it is.
 - Demo data from `npm run seed` uses the business date of the instance instead of the UTC date.
+- Touch screens: checkbox rows in the settings, the file picker and the select-all box of the document lists are
+  44 px tall tap targets; table headers and chart labels are no smaller than 12 px on phones and 11 px elsewhere.
 
 ### Security
 

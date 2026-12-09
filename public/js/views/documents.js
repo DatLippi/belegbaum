@@ -109,7 +109,7 @@ export async function renderDocuments(container, ctx, kind) {
         <a class="btn primary" href="#${meta.base}/new">+ ${kt(kind, 'new')}</a>
       </div>
       <div class="card"><div class="table-wrap"><table class="stack">
-        <thead><tr><th style="width:28px"><input type="checkbox" id="doc-all"></th><th>${at('documents.col.number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${kind === 'invoice' ? at('common.field.due_date') : at('documents.field.valid_until')}</th><th>${at('common.field.status')}</th><th class="num">${at('documents.col.total')}</th>${kind === 'invoice' ? html`<th class="num">${at('documents.col.balance')}</th>` : ''}<th></th></tr></thead>
+        <thead><tr><th style="width:28px"><label class="check-hit"><input type="checkbox" id="doc-all" aria-label="${at('common.select_all')}"></label></th><th>${at('documents.col.number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${kind === 'invoice' ? at('common.field.due_date') : at('documents.field.valid_until')}</th><th>${at('common.field.status')}</th><th class="num">${at('documents.col.total')}</th>${kind === 'invoice' ? html`<th class="num">${at('documents.col.balance')}</th>` : ''}<th></th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((d) => docRow(d, kind, cur)) : html`<tr><td colspan="${kind === 'invoice' ? 9 : 8}">${emptyState(kt(kind, 'empty'), {
             illustration: 'invoice',

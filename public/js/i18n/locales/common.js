@@ -6,6 +6,7 @@ import { registerMessages } from '../admin.js';
 registerMessages('common', {
   de: {
     'action.save': 'Speichern',
+    'select_all': 'Alle auswählen',
     'empty.value.invoices': 'Hier landen alle ausgestellten Rechnungen. Du siehst Status, Betrag und kannst sie als PDF oder E-Rechnung versenden.',
     'empty.value.quotes': 'Deine Angebote an einem Ort. In Rechnungen umwandeln, als PDF senden oder direkt vom Kunden annehmen lassen.',
     'empty.value.products': 'Produkte und Leistungen beschleunigen die Rechnungserstellung: Position auswählen, Menge eingeben, fertig.',
@@ -100,6 +101,7 @@ registerMessages('common', {
     'month.short.12': 'Dez',
   },
   en: {
+    'select_all': 'Select all',
     'action.save': 'Save',
     'empty.value.invoices': 'Every invoice you issue lands here. You see its status and amount and can send it as a PDF or an e-invoice.',
     'empty.value.quotes': 'All your quotes in one place. Turn them into invoices, send them as a PDF or let the client accept them online.',
