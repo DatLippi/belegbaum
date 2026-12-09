@@ -71,6 +71,10 @@
     "scripts/docker-db-init.sh": {
       "name": "Datenbank-Rolle für Docker anlegen",
       "description": "Legt beim ersten Start des Docker-Datenbankcontainers die eingeschränkte Rolle an, mit der Belegbaum arbeitet, statt als Superuser."
+    },
+    "scripts/readme_sprachen.py": {
+      "name": "README-Sprachen prüfen",
+      "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen."
     }
   }
 }

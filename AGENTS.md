@@ -316,3 +316,10 @@ maintained by the workflow `.github/workflows/readme-bereiche.yml` (proposed as 
 hand. Locally: `scripts/readme-bereiche .`. Its pull request changes only Markdown, so the CI skips it; a CI run
 started by `github-actions[bot]` would otherwise wait as `action_required` for manual approval
 (`gh api -X POST repos/<owner>/belegbaum/actions/runs/<id>/approve`).
+
+## README translations
+
+`.github/workflows/readme-uebersetzen.yml` runs when `README.md` changes on the main branch: if a translation
+(`README.de.md`, `README.es.md`, `README.pt-BR.md`) is stale, it opens an issue for the Copilot coding agent, which
+translates, stamps and opens a pull request; review it before merging. `scripts/readme_sprachen.py` stamps the
+translations (`python3 scripts/readme_sprachen.py stempeln .`).

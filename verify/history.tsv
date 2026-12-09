@@ -362,7 +362,7 @@ ts	id	event	commit	hash	note	result
 2026-12-09T11:02:40Z	waived-public-js-i18n-locales-common-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
 2026-12-09T11:02:40Z	waived-public-js-i18n-locales-documents-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
 2026-12-09T11:02:40Z	waived-public-js-i18n-locales-onboard-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
-2026-12-09T11:02:41Z	waived-public-js-views-dashboard-js	waive	1b19669		Nur Darstellung (nowrap an Belegnummern); keine Logik, Bildschirmläufe in .100x/shots/final	waived
+2026-12-09T11:02:41Z	waived-public-js-views-dashboard-js	waive	1b19669		Nur Darstellung (nowrap an Belegnummern); keine Logik, Bildschirmläufe lokal geprüft	waived
 2026-12-09T11:02:41Z	waived-scripts-karte-saeubern-mjs	waive	1b19669		Hilfsskript für die Projektkarte; seine Wirkung prüft test/floorplanPrivacy.test.js an der eingecheckten Karte	waived
 2026-12-09T11:02:41Z	waived-scripts-readme-bereiche-py	waive	1b19669		Doku-Werkzeug ohne Produktlogik, nur Neuordnung von README-Abschnitten	waived
 2026-12-09T11:02:42Z	waived-scripts-ui-smoke-mjs	waive	1b19669		Testwerkzeug selbst (Oberflächen-Smoke); läuft grün 40 von 40	waived

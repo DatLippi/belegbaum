@@ -83,6 +83,10 @@
     "test/integration/http-mail-sprache.integration.test.js": {
       "name": "Mails in der Firmensprache",
       "description": "Prüft, dass Rechnungs-, Mahn- und Erinnerungsmails einer englischen Firma englisch sind (Text, Beträge, Daten, Zinsen, Mahngebühr) und deutsche Firmen deutsch bleiben."
+    },
+    "test/integration/http-sitzung-optional.integration.test.js": {
+      "name": "Test: Seitenstart ohne Anmeldung",
+      "description": "Prüft, dass die Anmeldeseite beim Öffnen ohne Fehlermeldung erfährt, ob schon jemand angemeldet ist."
     }
   }
 }

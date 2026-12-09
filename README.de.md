@@ -301,6 +301,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── perf-seed.js
     │   ├── readme-bereiche
     │   ├── readme_bereiche.py
+    │   ├── readme_sprachen.py
     │   ├── reset-2fa.js
     │   ├── restart.sh
     │   ├── smoke.sh
