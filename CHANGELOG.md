@@ -20,6 +20,12 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - System mails (confirmation, invitations, forgot password, feedback) also work with `BELEGBAUM_OFFLINE=1`; a test
   keeps it that way.
 
+### Security
+
+- Development dependencies raised: `cross-spawn` 7.1.2 (command and argument injection on Windows) and `minimatch`
+  11.0.12 (cache key bypass), both only pulled in by ESLint. The Docker image installs without development
+  dependencies and was not affected.
+
 ## 0.9.0 – beta (2026-12)
 
 ### Security and operation
