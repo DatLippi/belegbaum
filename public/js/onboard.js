@@ -154,8 +154,17 @@ export async function showWelcomeScreen(onDone) {
   draw(status.demo_data_loaded, status.demo_allowed);
 }
 
+/** Wartezeit, bevor eine Infobox nach dem Verlassen schließt: Zeit, um mit der Maus auf die Box (zum ×) zu wechseln. */
+const TIP_HIDE_DELAY_MS = 200;
+
+/** Schließt die gerade offene Infobox; es ist immer höchstens eine offen. @type {(() => void) | null} */
+let closeOpenTip = null;
+
 /**
  * Registriert einen Tooltip für ein Feature.
+ * Die Infobox erscheint beim Überfahren oder Fokussieren des Ziels und schließt beim Verlassen (mit kurzer Gnadenfrist,
+ * solange die Maus auf die Box wechselt), bei Klick außerhalb, Esc, Scrollen und Seitenwechsel. Das × blendet sie für
+ * immer aus.
  * @param {string} feature Name des Features (Merker `tooltip:<feature>` im Browserspeicher)
  * @param {{ selector: string, textKey: string, position?: 'top'|'bottom', offset?: number }} options
  *   `textKey` ist ein Wörterbuch-Schlüssel; der Text wird beim Anzeigen über `at()` aufgelöst.
@@ -169,69 +178,100 @@ export function registerTooltip(feature, options) {
   if (!target || target.dataset.onboardTip) return;
   target.dataset.onboardTip = feature;
 
+  /** @type {HTMLDivElement | null} */
+  let tip = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let hideTimer;
+  /** Maus steht auf der Box: dann schließt weder das Verlassen des Ziels noch dessen Fokusverlust (Klick aufs ×). */
+  let overTip = false;
+
+  const cancelHide = () => clearTimeout(hideTimer);
+  const scheduleHide = () => {
+    cancelHide();
+    hideTimer = setTimeout(() => overTip || close(), TIP_HIDE_DELAY_MS);
+  };
+  const onClickOutside = (/** @type {MouseEvent} */ e) => {
+    const t = /** @type {Node} */ (e.target);
+    if (tip && !tip.contains(t) && !target.contains(t)) close();
+  };
+  const onEsc = (/** @type {KeyboardEvent} */ e) => {
+    if (e.key === 'Escape') close();
+  };
+
+  function close() {
+    cancelHide();
+    if (!tip) return;
+    tip.remove();
+    tip = null;
+    overTip = false;
+    if (closeOpenTip === close) closeOpenTip = null;
+    document.removeEventListener('click', onClickOutside);
+    document.removeEventListener('keydown', onEsc);
+    window.removeEventListener('scroll', close, true);
+    window.removeEventListener('hashchange', close);
+  }
+
   const show = () => {
-    if (seen(`tooltip:${feature}`) || document.querySelector(`.onboard-tooltip[data-feature="${feature}"]`)) return;
-    const tip = document.createElement('div');
-    tip.className = `onboard-tooltip onboard-tooltip--${position}`;
-    tip.setAttribute('role', 'tooltip');
-    tip.dataset.feature = feature;
-    tip.innerHTML = String(html`
+    cancelHide();
+    if (tip || seen(`tooltip:${feature}`) || !target.isConnected) return;
+    closeOpenTip?.();
+    const el = document.createElement('div');
+    el.className = `onboard-tooltip onboard-tooltip--${position}`;
+    el.setAttribute('role', 'tooltip');
+    el.dataset.feature = feature;
+    el.innerHTML = String(html`
       <div class="onboard-tooltip-content">${at(textKey)}</div>
       <div class="onboard-tooltip-arrow"></div>
       <button class="onboard-tooltip-dismiss" aria-label="${at('common.action.close')}">×</button>
     `);
-    document.body.appendChild(tip);
-    positionTooltip(tip, target, offset);
+    document.body.appendChild(el);
+    positionTooltip(el, target, offset);
+    tip = el;
+    closeOpenTip = close;
+
     /** @type {HTMLButtonElement | null} */
-    const dismissBtn = tip.querySelector('.onboard-tooltip-dismiss');
+    const dismissBtn = el.querySelector('.onboard-tooltip-dismiss');
     if (dismissBtn) {
       dismissBtn.onclick = () => {
-        tip.remove();
         mark(`tooltip:${feature}`);
+        close();
       };
     }
-    // Klick außerhalb schließt
-    const onClickOutside = (e) => {
-      if (!tip.contains(e.target) && e.target !== target) {
-        tip.remove();
-        document.removeEventListener('click', onClickOutside);
-      }
-    };
-    setTimeout(() => document.addEventListener('click', onClickOutside), 0);
-    // ESC schließt
-    const onEsc = (e) => {
-      if (e.key === 'Escape') {
-        tip.remove();
-        document.removeEventListener('keydown', onEsc);
-      }
-    };
+    el.addEventListener('mouseenter', () => {
+      overTip = true;
+      cancelHide();
+    });
+    el.addEventListener('mouseleave', () => {
+      overTip = false;
+      scheduleHide();
+    });
+    setTimeout(() => tip === el && document.addEventListener('click', onClickOutside), 0);
     document.addEventListener('keydown', onEsc);
+    // Die Box steht fest im Fenster: Scrollen (auch in der Seitenleiste) und Seitenwechsel lassen sie sonst verrutscht stehen
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('hashchange', close);
   };
 
-  // Bei Hover/Focus zeigen
-  const trigger = () => {
-    if (!seen(`tooltip:${feature}`)) show();
-  };
-  target.addEventListener('mouseenter', trigger, { once: true });
-  target.addEventListener('focus', trigger, { once: true });
+  target.addEventListener('mouseenter', show);
+  target.addEventListener('focus', show);
+  target.addEventListener('mouseleave', scheduleHide);
+  target.addEventListener('blur', scheduleHide);
 }
 
-/** Positioniert Tooltip relativ zum Target. */
+/** Positioniert die Infobox am Ziel (`position: fixed`, also Fensterkoordinaten ohne Scrollversatz). */
 function positionTooltip(tip, target, offset) {
   const rect = target.getBoundingClientRect();
   const tipRect = tip.getBoundingClientRect();
-  const scrollY = window.scrollY;
-  const scrollX = window.scrollX;
 
   // Default: top
-  let top = rect.top + scrollY - tipRect.height - offset;
-  let left = rect.left + scrollX + rect.width / 2 - tipRect.width / 2;
+  let top = rect.top - tipRect.height - offset;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
 
   // Viewport-Korrektur
   if (left < 8) left = 8;
   if (left + tipRect.width > window.innerWidth - 8) left = window.innerWidth - tipRect.width - 8;
   if (top < 8) {
-    top = rect.bottom + scrollY + offset;
+    top = rect.bottom + offset;
     tip.classList.remove('onboard-tooltip--top');
     tip.classList.add('onboard-tooltip--bottom');
   }

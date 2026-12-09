@@ -28,6 +28,12 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   11.0.12 (cache key bypass), both only pulled in by ESLint. The Docker image installs without development
   dependencies and was not affected.
 
+### Fixed
+
+- Onboarding hints in the sidebar stayed open after the pointer left and piled up while moving over several entries.
+  They now close when the pointer leaves the entry (or the hint itself), on scroll and on page change; only one is
+  open at a time, and it shows again on the next hover until dismissed with ×.
+
 ## 0.9.0 – beta (2026-12)
 
 ### Security and operation
