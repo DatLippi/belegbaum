@@ -1,0 +1,68 @@
+{
+  "files": {
+    "src/accountVerify.js": {
+      "name": "E-Mail-Bestätigung",
+      "description": "Schickt nach der Selbstregistrierung einen Bestätigungslink per E-Mail und prüft, dass die Adresse wirklich dem neuen Konto gehört."
+    },
+    "src/appSessions.js": {
+      "name": "Anmeldung der Mobile App",
+      "description": "Hält die Mobile App angemeldet: kurzlebiger Zugangsschlüssel (15 Minuten) plus ein Erneuerungsschlüssel je Gerät, der sich bei jeder Nutzung ändert."
+    },
+    "src/auth.js": {
+      "name": "Anmeldung und Konten",
+      "description": "Legt Konten an, prüft Passwörter und Zwei-Faktor-Codes, stellt die Anmelde-Sitzung aus und prüft bei jeder Anfrage, wer angemeldet ist und welche Rolle er hat."
+    },
+    "src/commonPasswords.js": {
+      "name": "Liste häufiger Passwörter",
+      "description": "Enthält verbreitete, leicht zu erratende Passwörter, die bei der Anmeldung als zu schwach abgelehnt werden."
+    },
+    "src/ownership.js": {
+      "name": "Firmenzugehörigkeit prüfen",
+      "description": "Stellt sicher, dass Kunden, Rechnungen, Projekte und andere Datensätze, auf die eine Anfrage verweist, zur eigenen Firma gehören und nicht zu einer fremden."
+    },
+    "src/permissions.js": {
+      "name": "Rollen und Rechte",
+      "description": "Legt fest, wer was darf: Rollen wie Inhaber oder Mitarbeiter, dazu Rechte je Bereich (kein Zugriff, lesen, schreiben), und prüft sie bei jeder Anfrage."
+    },
+    "src/portalAuth.js": {
+      "name": "Anmeldung im Kundenportal",
+      "description": "Prüft bei jeder Portal-Anfrage, ob der Kunde angemeldet ist und noch Portalzugang hat, und kann alle seine Sitzungen auf einmal beenden."
+    },
+    "src/portalLogin.js": {
+      "name": "Einladung und Login-Link fürs Portal",
+      "description": "Schickt Kunden per E-Mail eine Einladung (Passwort festlegen) oder einen einmaligen Anmelde-Link fürs Kundenportal."
+    },
+    "src/redact.js": {
+      "name": "Geheimes ausblenden",
+      "description": "Entfernt Passwörter und interne Einstellungen aus Firmen- und Kundendaten, bevor sie an Bildschirme oder öffentliche Beleg-Links gehen."
+    },
+    "src/secretBox.js": {
+      "name": "Zugangsdaten verschlüsseln",
+      "description": "Verschlüsselt gespeicherte Zugangsdaten wie Zahlungsanbieter-Schlüssel, das Mail-Passwort und Zwei-Faktor-Geheimnisse in der Datenbank."
+    },
+    "src/security.js": {
+      "name": "Schutz vor Passwort-Raten",
+      "description": "Sperrt Anmeldungen nach mehreren Fehlversuchen für eine Weile, getrennt je E-Mail-Adresse und Netzwerk-Adresse."
+    },
+    "src/sessionCookies.js": {
+      "name": "Sitzungs-Cookies",
+      "description": "Setzt und liest die Cookies, die Anmeldungen merken; nur im lokalen Testbetrieb sind sie ohne verschlüsselte Verbindung erlaubt."
+    },
+    "src/sessions.js": {
+      "name": "Abmelden auf dem Server",
+      "description": "Merkt sich abgemeldete Sitzungen in der Datenbank, damit sie auch nicht mehr gültig sind, wenn jemand sie noch besitzt."
+    },
+    "src/teamInvites.js": {
+      "name": "Team-Einladungen",
+      "description": "Lädt Personen per E-Mail ins Team ein. Ein bestehendes Konto wird erst Mitglied, wenn der Inhaber den Link annimmt; eine neue Adresse legt über den Link ihr Konto mit eigenem Passwort an."
+    },
+    "src/throttleStore.js": {
+      "name": "Sperrliste in der Datenbank",
+      "description": "Speichert Fehlversuche und Anmelde-Sperren in der Datenbank, damit sie einen Neustart des Servers überstehen."
+    },
+    "src/totp.js": {
+      "name": "Zwei-Faktor-Codes",
+      "description": "Erzeugt Geheimnisse für die Authenticator-App und prüft die sechsstelligen Codes, die sie alle 30 Sekunden anzeigt."
+    }
+  }
+}

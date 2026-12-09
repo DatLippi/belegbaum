@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# README-Bereiche eines Repos auffrischen: readme-ai offline über den committeten Stand laufen lassen und
+# Technik-Badges und Verzeichnisbaum zwischen die Marken aller README-Fassungen schreiben (README.md, README.de.md,
+# README.es.md, README.pt-BR.md; scripts/readme_bereiche.py).
+#
+# Aufruf: scripts/readme-bereiche [repo-pfad]
+# Braucht: git, uv (uvx), python3. readme-ai läuft mit Python 3.11, weil es tiktoken 0.4.0 braucht, das für
+# neuere Pythons keine fertigen Pakete hat. Gelesen wird der Stand von HEAD, nicht ungespeicherte Änderungen.
+set -euo pipefail
+
+READMEAI_VERSION="0.6.3"
+hier="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+repo="$(cd "${1:-.}" && git rev-parse --show-toplevel)"
+name="$(basename "$repo")"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/$name"
+git -C "$repo" archive HEAD | tar -x -C "$tmp/$name"
+# Sitzungskopien (A5) blähen den Baum nur auf.
+rm -rf "$tmp/$name/sessions"
+
+if ! uvx --python 3.11 "readmeai==$READMEAI_VERSION" -r "$tmp/$name" --api offline \
+      -bs flat-square -td 2 -o "$tmp/readmeai.md" >"$tmp/log" 2>&1; then
+  cat "$tmp/log" >&2
+  echo "readme-ai ist fehlgeschlagen" >&2
+  exit 1
+fi
+
+fassungen=()
+for f in README.md README.de.md README.es.md README.pt-BR.md; do
+  [ -f "$repo/$f" ] && fassungen+=("$repo/$f")
+done
+python3 "$hier/readme_bereiche.py" "$tmp/readmeai.md" "${fassungen[@]}"

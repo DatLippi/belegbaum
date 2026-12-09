@@ -1,0 +1,164 @@
+{
+  "files": {
+    "test/adminI18n.test.js": {
+      "name": "Übersetzungs-Tests Verwaltung",
+      "description": "Prüft die Übersetzung der Verwaltungsoberfläche und das Prüfwerkzeug dafür."
+    },
+    "test/archive.test.js": {
+      "name": "Archiv-Tests",
+      "description": "Prüft die Archivfunktionen sowie Import und Auswertung der Daten."
+    },
+    "test/auth.test.js": {
+      "name": "Anmelde-Tests",
+      "description": "Prüft die Anmeldung und die Rechte, also wer was sehen und ändern darf."
+    },
+    "test/backup.test.js": {
+      "name": "Datensicherungs-Tests",
+      "description": "Prüft das Sichern und Wiederherstellen der Daten sowie die zugehörigen Archiv- und Auswertungsfunktionen."
+    },
+    "test/csv.test.js": {
+      "name": "Tabellendatei-Tests",
+      "description": "Prüft das Lesen und Schreiben von Tabellendateien (CSV) für Archiv, Import und Auswertung."
+    },
+    "test/dunning.test.js": {
+      "name": "Mahn-Tests",
+      "description": "Prüft die Mahnungen für unbezahlte Rechnungen im Bereich Belege und Preise."
+    },
+    "test/einvoiceImport.test.js": {
+      "name": "E-Rechnungs-Import-Tests",
+      "description": "Prüft das Einlesen empfangener E-Rechnungen (PDF und XML) in das Archiv und die Auswertung."
+    },
+    "test/einvoiceInbox.test.js": {
+      "name": "E-Rechnungs-Postfach-Tests",
+      "description": "Prüft die Verarbeitung von E-Rechnungen aus dem Postfach."
+    },
+    "test/errorHandler.test.js": {
+      "name": "Fehlerbehandlungs-Tests",
+      "description": "Prüft, wie der Server Fehler abfängt und dem Benutzer verständlich meldet."
+    },
+    "test/errorMessages.test.js": {
+      "name": "Fehlermeldungs-Tests",
+      "description": "Prüft die Fehlermeldungen des Servers, indem sie direkt aus dem Programmcode gelesen werden."
+    },
+    "test/exports.test.js": {
+      "name": "Export-Tests",
+      "description": "Prüft die Dateien, die Belegbaum für Archiv und Auswertung ausgibt."
+    },
+    "test/http.test.js": {
+      "name": "Webanfragen-Tests",
+      "description": "Prüft, wie der Server Anfragen aus dem Browser beantwortet, etwa für Einkauf, Kunden, Rechnungen und das Kundenportal."
+    },
+    "test/i18n.test.js": {
+      "name": "Sprach-Tests",
+      "description": "Prüft die Sprachfunktion des Servers für Deutsch und Englisch."
+    },
+    "test/integrations.test.js": {
+      "name": "Anbindungs-Tests Zahlungen",
+      "description": "Prüft die Verbindungen zu Online-Zahlungsanbietern."
+    },
+    "test/mailer.test.js": {
+      "name": "E-Mail-Versand-Tests",
+      "description": "Prüft den Versand von E-Mails an Kunden und Benutzer."
+    },
+    "test/maintenance.test.js": {
+      "name": "Wartungs-Tests",
+      "description": "Prüft die Wartungsfunktionen des Servers."
+    },
+    "test/migrations.test.js": {
+      "name": "Datenbank-Umbau-Tests",
+      "description": "Prüft die Schritte, mit denen sich der Aufbau der Datenbank bei Updates ändert."
+    },
+    "test/monitoring.test.js": {
+      "name": "Überwachungs-Tests",
+      "description": "Prüft die Überwachung des Servers und den Teil, der Rechnungen, Angebote, Kunden und Produkte betrifft."
+    },
+    "test/netGuard.test.js": {
+      "name": "Netzwerk-Schutz-Tests",
+      "description": "Prüft die Sperre, die verhindert, dass der Server auf interne Netzadressen zugreift."
+    },
+    "test/onlinePayments.test.js": {
+      "name": "Online-Zahlungs-Tests",
+      "description": "Prüft die Online-Zahlungen, mit denen Kunden Rechnungen bezahlen können."
+    },
+    "test/openapi.test.js": {
+      "name": "Schnittstellen-Beschreibungs-Tests",
+      "description": "Prüft, dass die Beschreibung der Schnittstelle für die Handy-App vollständig ist und zu den Funktionen passt."
+    },
+    "test/pagination.test.js": {
+      "name": "Seitenteilungs-Tests",
+      "description": "Prüft, dass lange Listen seitenweise ausgegeben werden."
+    },
+    "test/pdf.test.js": {
+      "name": "PDF-Tests",
+      "description": "Prüft das Erstellen der PDF-Dateien für Belege."
+    },
+    "test/pdfService.test.js": {
+      "name": "PDF-Dienst-Tests",
+      "description": "Prüft den Dienst, der PDF-Dateien für Belege und E-Rechnungen zusammenstellt."
+    },
+    "test/permissions.test.js": {
+      "name": "Rechte-Tests",
+      "description": "Prüft, wer welche Seite und Aktion sehen oder ausführen darf."
+    },
+    "test/portalAuth.test.js": {
+      "name": "Kundenportal-Anmelde-Tests",
+      "description": "Prüft die Anmeldung im Kundenportal und was Kunden dort sehen dürfen."
+    },
+    "test/pricing.test.js": {
+      "name": "Preis-Tests",
+      "description": "Prüft die Preisberechnung in Belegen."
+    },
+    "test/push.test.js": {
+      "name": "Push-Nachrichten-Tests",
+      "description": "Prüft das Senden von Benachrichtigungen aufs Handy über Google Firebase, auch Fehlerfälle und Inhalt der Nachricht."
+    },
+    "test/recurring.test.js": {
+      "name": "Zeitplaner-Tests",
+      "description": "Prüft den Zeitplaner für wiederkehrende Vorgänge."
+    },
+    "test/reportBuilder.test.js": {
+      "name": "Berichts-Baukasten-Tests",
+      "description": "Prüft den Baukasten, mit dem Berichte aus den Daten zusammengestellt werden."
+    },
+    "test/sentry.test.js": {
+      "name": "Fehler-Tracking-Tests",
+      "description": "Prüft die Anbindung an Sentry, den Dienst, der Programmfehler sammelt."
+    },
+    "test/server-start.test.js": {
+      "name": "Serverstart-Tests",
+      "description": "Prüft das Starten des Servers."
+    },
+    "test/sessionCookies.test.js": {
+      "name": "Sitzungs-Tests",
+      "description": "Prüft die Anmeldesitzung im Browser: angemeldet bleiben und beim Abmelden sauber beenden."
+    },
+    "test/signature.test.js": {
+      "name": "Unterschrift-Tests",
+      "description": "Prüft die elektronische Unterschrift, zum Beispiel bei der Annahme eines Angebots."
+    },
+    "test/statements.test.js": {
+      "name": "Kontoauszug-Tests",
+      "description": "Prüft die Kontoauszüge, die offene Posten eines Kunden zusammenfassen."
+    },
+    "test/stripe.test.js": {
+      "name": "Stripe-Tests",
+      "description": "Prüft die Anbindung an Stripe, den Zahlungsdienst für Online-Zahlungen."
+    },
+    "test/sync.test.js": {
+      "name": "Handy-Abgleich-Tests",
+      "description": "Prüft den Abgleich mit der Handy-App: nur geänderte Daten senden und Konflikte beim gleichzeitigen Ändern melden."
+    },
+    "test/totp.test.js": {
+      "name": "Zwei-Faktor-Code-Tests",
+      "description": "Prüft die einmaligen Codes der Zwei-Faktor-Anmeldung, die die Anmeldung zusätzlich sichern."
+    },
+    "test/ui.test.js": {
+      "name": "Oberflächen-Hilfs-Tests",
+      "description": "Prüft kleine Hilfsfunktionen der Oberfläche, die ohne Bildschirm laufen."
+    },
+    "test/utils.test.js": {
+      "name": "Hilfsfunktions-Tests",
+      "description": "Prüft allgemeine Hilfsfunktionen des Servers, die viele Bereiche nutzen."
+    }
+  }
+}

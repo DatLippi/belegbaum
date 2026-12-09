@@ -1,0 +1,309 @@
+'use strict';
+
+/**
+ * E2E: Anzahlungs-/Abschlagsrechnungen – Anlegen per Prozent/Betrag, Grenzen, mehrere Steuersätze,
+ * Anrechnung in der Schlussrechnung (Umwandlung + nachträglich), Schutz angerechneter Anzahlungen,
+ * Periodensperre, Mandantentrennung, Rollen, PDF-Titel, XRechnung und GoBD-Prüfung.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const zlib = require('zlib');
+const { startApp, seedUser } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let c;
+let company;
+let client;
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.011, `${msg || ''} erwartet ${b}, erhalten ${a}`);
+
+/** Text aus einem (komprimierten) pdfkit-PDF lesen: Streams entpacken, TJ-Hex-Strings dekodieren. */
+function pdfText(buf) {
+  const raw = buf.toString('latin1');
+  const parts = [];
+  const re = /stream\r?\n/g;
+  let m;
+  while ((m = re.exec(raw))) {
+    const start = m.index + m[0].length;
+    const end = raw.indexOf('endstream', start);
+    if (end < 0) break;
+    try {
+      parts.push(zlib.inflateSync(buf.subarray(start, end)).toString('latin1'));
+    } catch (_) {
+      /* kein Flate-Stream (z. B. Bild) */
+    }
+    re.lastIndex = end;
+  }
+  return parts
+    .join('\n')
+    .split('\n')
+    .flatMap((l) => [...l.matchAll(/\[([^\]]*)\] TJ/g)])
+    .map((x) => [...x[1].matchAll(/<([0-9a-f]+)>/g)].map((h) => Buffer.from(h[1], 'hex').toString('latin1')).join(''))
+    .join('\n');
+}
+
+async function newQuote(items, extra = {}) {
+  const res = await c.post('/api/quotes', { client_id: client.id, items, ...extra });
+  assert.equal(res.status, 201);
+  return res.data.data;
+}
+const send = async (id) => assert.equal((await c.post(`/api/invoices/${id}/status`, { status: 'sent' })).status, 200);
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  await require('../helpers/testDb').reset();
+  company = (await seedUser({ email: 'anzahlung@test.de', companyName: 'Anzahlung GmbH' })).company;
+  await seedUser({ email: 'anzahlung-viewer@test.de', companyId: company.id, role: 'viewer' });
+  c = app.client();
+  await c.login('anzahlung@test.de');
+  client = (await c.post('/api/clients', { name: 'Bauherr AG', email: 'bau@test.de' })).data.data;
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+const MIXED = [
+  { description: 'Montage', quantity: 1, unit_price: 1000, tax_rate: 19 },
+  { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7 },
+];
+
+test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlung rechnet an', opts, async () => {
+  const quote = await newQuote(MIXED);
+  assert.equal(quote.subtotal, 1200);
+  assert.equal(quote.total, 1404);
+
+  // 30 % → 360 netto, anteilig 300 (19 %) + 60 (7 %)
+  const r1 = await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 30 });
+  assert.equal(r1.status, 201, JSON.stringify(r1.data));
+  const dep1 = r1.data.data;
+  assert.equal(dep1.is_deposit, true);
+  assert.equal(dep1.invoice_type, 'invoice');
+  assert.equal(dep1.status, 'draft');
+  assert.equal(dep1.deposit_quote_id, quote.id);
+  assert.equal(dep1.deposit_quote_number, quote.number);
+  assert.equal(dep1.client_id, client.id);
+  assert.equal(dep1.subtotal, 360);
+  assert.equal(dep1.items.length, 2);
+  const byRate = Object.fromEntries(dep1.items.map((it) => [it.tax_rate, it]));
+  assert.equal(byRate[19].unit_price, 300);
+  assert.equal(byRate[7].unit_price, 60);
+  assert.match(byRate[19].description, new RegExp(`Anzahlung 30 % auf Angebot ${quote.number}, USt 19 %`));
+  assert.equal(dep1.tax_total, 61.2);
+  assert.equal(dep1.total, 421.2);
+
+  // Betrag 600 netto → 500 + 100
+  const dep2 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 600 })).data.data;
+  assert.equal(dep2.subtotal, 600);
+  assert.equal(dep2.total, 702);
+  assert.match(dep2.items[0].description, /Anzahlung 50 %/);
+
+  // Grenzen: > 100 %, über den Rest (240), 0, beides/keins
+  assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 150 })).status, 400);
+  const over = await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 });
+  assert.equal(over.status, 400);
+  assert.match(over.data.error, /übersteigt/);
+  assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 0 })).status, 400);
+  assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 10, amount: 10 })).status, 400);
+  assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, {})).status, 400);
+
+  // Dritte Anzahlung bleibt Entwurf → wird bei der Umwandlung nicht angerechnet
+  const dep3 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 120 })).data.data;
+
+  // Angebot bleibt unverändert, Detail listet Anzahlungen
+  const q = (await c.get(`/api/quotes/${quote.id}`)).data.data;
+  assert.notEqual(q.status, 'converted');
+  assert.equal(q.total, 1404);
+  assert.equal(q.deposits.length, 3);
+  assert.equal(q.deposit_remaining, 120);
+
+  await send(dep1.id);
+  await send(dep2.id);
+  // Bezahlte Anzahlung bleibt anrechenbar
+  assert.equal((await c.post('/api/payments', { client_id: client.id, invoice_id: dep1.id, amount: 421.2 })).status, 201);
+
+  const conv = await c.post(`/api/quotes/${quote.id}/convert`);
+  assert.equal(conv.status, 200, JSON.stringify(conv.data));
+  const fin = conv.data.data;
+  assert.deepEqual(conv.data.deposits_applied.map((d) => d.id).sort(), [dep1.id, dep2.id].sort());
+  assert.deepEqual(conv.data.deposits_skipped.map((d) => d.id), [dep3.id]);
+  assert.match(conv.data.notice, new RegExp(dep3.number));
+
+  const deductions = fin.items.filter((it) => it.deposit_invoice_id);
+  assert.equal(deductions.length, 4, 'je Anzahlung und Steuersatz eine Abzugszeile');
+  for (const it of deductions) {
+    assert.equal(it.quantity, -1);
+    assert.ok(it.unit_price > 0, 'kein negativer Einzelpreis (BR-27)');
+    assert.match(it.description, /^abzgl\. Anzahlung /);
+  }
+  assert.equal(fin.subtotal, 240);
+  near(fin.tax_total, 204 - 61.2 - 102, 'Steuer');
+  near(fin.total, quote.total - dep1.total - dep2.total, 'Summe = Angebot − Anzahlungen');
+  assert.equal(fin.applied_deposits.length, 2);
+
+  const d1 = (await c.get(`/api/invoices/${dep1.id}`)).data.data;
+  assert.equal(d1.deposit_applied_to, fin.id);
+  assert.equal(d1.deposit_applied_to_number, fin.number);
+  assert.equal((await c.get(`/api/quotes/${quote.id}`)).data.data.status, 'converted');
+
+  // Entwurfs-Anzahlung ist anrechenbar erst nach Versand
+  let avail = (await c.get(`/api/invoices/${fin.id}`)).data.data.available_deposits;
+  assert.equal(avail.length, 0);
+  const draftApply = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep3.id] });
+  assert.equal(draftApply.status, 400);
+  assert.match(draftApply.data.error, /Entwurf/);
+  await send(dep3.id);
+  avail = (await c.get(`/api/invoices/${fin.id}`)).data.data.available_deposits;
+  assert.deepEqual(avail.map((d) => d.id), [dep3.id]);
+  const applied = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep3.id] });
+  assert.equal(applied.status, 200, JSON.stringify(applied.data));
+  assert.equal(applied.data.data.subtotal, 120);
+  near(applied.data.data.total, fin.total - dep3.total);
+  assert.equal(applied.data.data.applied_deposits.length, 3);
+
+  // Doppelanrechnung unmöglich
+  const twice = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep1.id] });
+  assert.equal(twice.status, 400);
+  assert.match(twice.data.error, /bereits angerechnet/);
+  assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [] })).status, 400);
+  assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [fin.id] })).status, 400, 'keine Anzahlungsrechnung');
+
+  // Bearbeiten der Schlussrechnung: Abzüge bleiben erhalten, auch bei Round-Trip mit Abzugszeilen im Body
+  const before = (await c.get(`/api/invoices/${fin.id}`)).data.data;
+  const regular = before.items.filter((it) => !it.deposit_invoice_id);
+  let put = await c.put(`/api/invoices/${fin.id}`, { ...before, items: regular });
+  assert.equal(put.status, 200, JSON.stringify(put.data));
+  assert.equal(put.data.data.items.length, before.items.length);
+  assert.equal(put.data.data.total, before.total);
+  put = await c.put(`/api/invoices/${fin.id}`, { ...before, items: before.items });
+  assert.equal(put.data.data.items.length, before.items.length, 'keine doppelten Abzugszeilen');
+  assert.equal(put.data.data.total, before.total);
+  const otherClient = (await c.post('/api/clients', { name: 'Anderer Kunde' })).data.data;
+  assert.equal((await c.put(`/api/invoices/${fin.id}`, { ...before, client_id: otherClient.id, items: regular })).status, 400);
+
+  // Schutz angerechneter Anzahlungen
+  const put409 = await c.put(`/api/invoices/${dep1.id}`, { client_id: client.id, items: [{ description: 'x', quantity: 1, unit_price: 1, tax_rate: 19 }] });
+  assert.equal(put409.status, 409);
+  assert.match(put409.data.error, new RegExp(fin.number));
+  assert.equal((await c.del(`/api/invoices/${dep1.id}`)).status, 409);
+  assert.equal((await c.post(`/api/invoices/${dep1.id}/status`, { status: 'cancelled' })).status, 409);
+  assert.equal((await c.post(`/api/invoices/${dep1.id}/credit`)).status, 409);
+  const bulk = await c.post('/api/invoices/bulk', { action: 'delete', ids: [dep2.id] });
+  assert.equal(bulk.data.data.failed, 1);
+  assert.equal((await c.get(`/api/invoices/${dep2.id}`)).status, 200);
+  // Statuswechsel ohne Storno bleibt möglich (z. B. „angesehen“)
+  assert.equal((await c.post(`/api/invoices/${dep2.id}/status`, { status: 'viewed' })).status, 200);
+
+  // XRechnung: Schlussrechnung mit Abzügen und Verweisen, Anzahlung mit Typ 386
+  const xml = (await c.get(`/api/invoices/${fin.id}/xrechnung`)).data;
+  assert.match(xml, /<cbc:InvoiceTypeCode>380<\/cbc:InvoiceTypeCode>/);
+  assert.doesNotMatch(xml, /<cbc:PriceAmount[^>]*>-/);
+  assert.ok(xml.includes(`<cbc:ID>${dep1.number}</cbc:ID>`), 'BillingReference auf Anzahlung');
+  const finNow = (await c.get(`/api/invoices/${fin.id}`)).data.data;
+  const payable = Number(/<cbc:PayableAmount[^>]*>([-\d.]+)</.exec(xml)[1]);
+  near(payable, finNow.total, 'PayableAmount');
+  const depXml = (await c.get(`/api/invoices/${dep1.id}/xrechnung`)).data;
+  assert.match(depXml, /<cbc:InvoiceTypeCode>386<\/cbc:InvoiceTypeCode>/);
+
+  // PDF-Titel und Abzugszeilen
+  const depPdf = await c.get(`/api/invoices/${dep1.id}/pdf`, { raw: true });
+  assert.equal(depPdf.status, 200);
+  const depText = pdfText(depPdf.data);
+  assert.ok(depText.includes('Anzahlungsrechnung'), depText.slice(0, 300));
+  const finText = pdfText((await c.get(`/api/invoices/${fin.id}/pdf`, { raw: true })).data);
+  assert.ok(!finText.includes('Anzahlungsrechnung'));
+  assert.ok(finText.includes('abzgl. Anzahlung'), 'Abzugszeilen im PDF');
+  assert.ok(finText.includes('MwSt. 19 %') && finText.includes('MwSt. 7 %'), 'Steueraufschlüsselung je Satz');
+});
+
+test('Belegrabatt wirkt nicht auf Abzugszeilen: Schlussrechnung = Angebot − Anzahlung', opts, async () => {
+  const quote = await newQuote([{ description: 'Anlage', quantity: 1, unit_price: 1000, tax_rate: 19 }], { discount: 10 });
+  assert.equal(quote.total, 1071);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 50 })).data.data;
+  assert.equal(dep.subtotal, 450);
+  assert.equal(dep.total, 535.5);
+  await send(dep.id);
+  const fin = (await c.post(`/api/quotes/${quote.id}/convert`)).data.data;
+  assert.equal(fin.subtotal, 550);
+  assert.equal(fin.discount_total, 100);
+  assert.equal(fin.tax_total, 85.5);
+  assert.equal(fin.total, 535.5);
+
+  const xml = (await c.get(`/api/invoices/${fin.id}/xrechnung`)).data;
+  assert.match(xml, /<cbc:AllowanceTotalAmount currencyID="EUR">100.00</);
+  assert.match(xml, /<cbc:TaxExclusiveAmount currencyID="EUR">450.00</);
+  assert.match(xml, /<cbc:PayableAmount currencyID="EUR">535.50</);
+});
+
+test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperrt', opts, async () => {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 500, tax_rate: 19 }]);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 100 })).data.data;
+  await send(dep.id);
+  const fin = (await c.post(`/api/quotes/${quote.id}/convert`)).data.data;
+  assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, fin.id);
+
+  assert.equal((await c.post(`/api/invoices/${fin.id}/status`, { status: 'cancelled' })).status, 200);
+  assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, null);
+  const back = await c.post(`/api/invoices/${fin.id}/status`, { status: 'sent' });
+  assert.equal(back.status, 409);
+
+  // Freigegebene Anzahlung kann in einer neuen Schlussrechnung angerechnet werden
+  const fresh = (await c.post('/api/invoices', { client_id: client.id, items: [{ description: 'Leistung', quantity: 1, unit_price: 500, tax_rate: 19 }] })).data.data;
+  const res = await c.post(`/api/invoices/${fresh.id}/apply-deposits`, { deposit_ids: [dep.id] });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.data.total, 476);
+  // Nicht-Entwurf kann nicht mehr ergänzt werden
+  await send(fresh.id);
+  const dep2 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 50 }));
+  assert.equal(dep2.status, 400, 'Angebot ist bereits umgewandelt');
+
+  // Ausgestellte Schlussrechnung ist nicht löschbar (GoBD) – Storno gibt die Anzahlung frei
+  assert.equal((await c.del(`/api/invoices/${fresh.id}`)).status, 409);
+  assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, fresh.id);
+  assert.equal((await c.post(`/api/invoices/${fresh.id}/status`, { status: 'cancelled' })).status, 200);
+  assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, null);
+});
+
+test('Periodensperre ⇒ 423, fremdes Angebot ⇒ 404, Viewer ⇒ 403', opts, async () => {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }]);
+  // Sperre bis heute im Sinne des Servers (Geschäftsdatum), erst nach startApp() laden
+  const today = require('../../src/utils').businessToday();
+
+  assert.equal((await c.put('/api/settings/company', { lock_date: today })).status, 200);
+  try {
+    assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 10 })).status, 423);
+  } finally {
+    await c.put('/api/settings/company', { lock_date: '', lock_note: '', lock_reason: 'Testende' });
+  }
+  const dep = await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 10 });
+  assert.equal(dep.status, 201);
+  await send(dep.data.data.id);
+
+  await seedUser({ email: 'fremd-anzahlung@test.de', companyName: 'Fremd GmbH' });
+  const other = app.client();
+  await other.login('fremd-anzahlung@test.de');
+  assert.equal((await other.post(`/api/quotes/${quote.id}/deposit`, { percent: 10 })).status, 404);
+  const otherClient = (await other.post('/api/clients', { name: 'Fremdkunde' })).data.data;
+  const otherInv = (await other.post('/api/invoices', { client_id: otherClient.id, items: [{ description: 'x', quantity: 1, unit_price: 10, tax_rate: 19 }] })).data.data;
+  const cross = await other.post(`/api/invoices/${otherInv.id}/apply-deposits`, { deposit_ids: [dep.data.data.id] });
+  assert.equal(cross.status, 400, 'fremde Anzahlung nicht anrechenbar');
+  assert.equal((await other.post(`/api/invoices/${dep.data.data.id}/apply-deposits`, { deposit_ids: [dep.data.data.id] })).status, 404);
+
+  const viewer = app.client();
+  await viewer.login('anzahlung-viewer@test.de');
+  assert.equal((await viewer.get(`/api/quotes/${quote.id}`)).status, 200);
+  assert.equal((await viewer.post(`/api/quotes/${quote.id}/deposit`, { percent: 10 })).status, 403);
+  assert.equal((await viewer.post(`/api/invoices/${dep.data.data.id}/apply-deposits`, { deposit_ids: [1] })).status, 403);
+});
+
+test('GoBD: Hash-Kette und Archiv bleiben gültig, Anrechnung ist archiviert', opts, async () => {
+  const verify = await c.get('/api/audit/verify?deep=1');
+  assert.equal(verify.status, 200);
+  assert.equal(verify.data.data.ok, true, JSON.stringify(verify.data.data));
+  const log = await c.get('/api/audit?limit=500');
+  assert.equal(log.status, 200);
+  assert.ok(JSON.stringify(log.data).includes('angerechnet'), 'Anrechnung ist protokolliert');
+});

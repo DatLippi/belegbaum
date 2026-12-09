@@ -1,0 +1,215 @@
+# REST-API
+
+Alle Endpunkte liegen unter `/api` und sprechen JSON. Die maßgebliche Beschreibung jedes Pfads ist die
+OpenAPI-Spezifikation unter `GET /api/openapi.json` (Ansicht unter `/docs`; in Produktion nur angemeldet). Sie umfasst
+188 Pfade; `test/openapi.test.js` prüft, dass jeder eingehängte Router darin steht. Diese Seite beschreibt Anmeldung,
+Rechte und Konventionen.
+
+## Anmeldung
+
+| Weg | Für | Wie |
+|---|---|---|
+| Sitzungs-Cookie | Browser | `POST /api/auth/login` mit `{ "email", "password" }` (bei 2FA zusätzlich `code`) setzt ein HttpOnly-Cookie; `POST /api/auth/logout` beendet die Sitzung. |
+| API-Token | Integrationen, Skripte | Unter *Einstellungen → API* anlegen (`POST /api/api-tokens`); Kopfzeile `Authorization: Bearer blb_…`. |
+| App-Sitzung | Begleit-App | `POST /api/auth/app/login` liefert ein Zugriffs-Token (15 Minuten) und ein Refresh-Token `blr_…`; `POST /api/auth/app/refresh` erneuert und ersetzt es (ADR-0010). |
+| Portal-Cookie | Kundenportal | `POST /api/portal/login` oder Einmal-Link (`/api/portal/magic-link/request`, eingelöst per `consume`). |
+
+Die Firma wählt der Aufrufer je Anfrage mit `X-Company-Id`, sonst gilt die zuletzt gewählte Firma des Kontos.
+
+Mit Mail-Bestätigung (`BELEGBAUM_SMTP_HOST` oder `BELEGBAUM_REGISTRATION_VERIFY=1`) antwortet `POST /api/auth/register`
+immer mit `{ verify_required: true }`. Eine erneute Registrierung einer noch unbestätigten Adresse ersetzt Passwort und
+Namen und entwertet ältere Links. `POST /api/auth/verify` braucht `{ token, password }`: Bestätigt wird nur mit dem Link
+**und** dem Passwort der letzten Registrierung. Falsche Zugangsdaten und ein noch nicht bestätigtes Konto beantwortet
+der Login gleich (401).
+
+### API-Tokens
+
+- Ein Token handelt mit der Rolle seines Erstellers, auf Wunsch enger: `scopes` ist `full`, `read` oder je Modul eine
+  Stufe, zum Beispiel `{ "invoices": "write", "clients": "read" }`. Es gilt das Minimum aus beidem.
+- Per Token gesperrt sind Konto-Aktionen (Passwort, E-Mail, 2FA, neue Tokens), Portalzugänge von Kunden (Passwort,
+  2FA-Reset, Einladung, neue Anmeldeadresse eines Portal-Kunden) und instanzweite Funktionen (Backups, Überwachung).
+- Gespeichert ist nur ein Hash des Tokens; der Klartext erscheint einmal beim Anlegen.
+
+## Rechte
+
+Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je Modul lassen sich die Rechte auf
+`none`, `read` oder `write` setzen. Schreibende Anfragen ohne Schreibrecht enden mit 403.
+
+| Pfad | Prüfung |
+|---|---|
+| `/api/auth`, `/api/portal`, `/api/public`, `/api/pay` | öffentlich, mit eigenen Rate-Limits bzw. Signaturprüfung |
+| `/api/dashboard` | Kennzahlen je Leserecht gefiltert |
+| `/api/clients`, `/api/client-groups` | Modul `clients` |
+| `/api/products` | Modul `products` |
+| `/api/invoices`, `/api/dunning`, `/api/recurring` | Modul `invoices` |
+| `/api/quotes`, `/api/recurring-quotes` | Modul `quotes` |
+| `/api/payments`, `/api/banks` | Modul `payments` |
+| `/api/expenses`, `/api/recurring-expenses`, `/api/vendors` | Modul `expenses` |
+| `/api/projects`, `/api/tasks`, `/api/time` | Modul `projects` |
+| `/api/gateways`, `/api/einvoice-inbox`, `/api/api-tokens`, `/api/webhooks` | Modul `admin` |
+| `/api/custom-fields` / `/api/exchange-rates` | Schreibrecht `admin` / `invoices` |
+| `/api/reports` | Modul `reports`, zusätzlich Leserecht der Quellmodule (z. B. `invoices` und `clients` für offene Posten) |
+| `/api/exports`, `/api/audit` | Module `exports` bzw. `audit` |
+| `/api/settings`, `/api/companies`, `/api/attachments`, `/api/email`, `/api/2fa`, `/api/import`, `/api/search`, `/api/sync` | Prüfung im Router je Endpunkt |
+| `/api/devices` | nur App-Sitzung |
+| `/api/backups`, `/api/monitoring` | nur Instanz-Admin, nie per API-Token |
+
+## Ressourcen
+
+| Pfad | Wichtige Endpunkte |
+|---|---|
+| `/api/auth` | `register`, `verify`, `login`, `logout`, `logout-all`, `me`, `invite/info`, `invite/accept`, `invite/preview`, `invite/register`, `email/confirm`, `app/login`, `app/refresh`, `app/logout`, `app/sessions` |
+| `/api/clients` | CRUD, Portalzugang (`/:id/portal`, `/:id/portal-invite`, `/:id/portal-2fa-reset`), Kontoauszug `/:id/statement.pdf`, Kundenpreise `/:id/prices` |
+| `/api/client-groups` | CRUD, Gruppenrabatt und Gruppenpreise `/:id/prices` |
+| `/api/products` | CRUD, Lagerbuchung `/:id/stock` |
+| `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
+| `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
+| `/api/payments` | CRUD, `meta` |
+| `/api/banks` | Umsätze: `import` (CSV), `auto-match`, `/:id/match`, `/:id/ignore` |
+| `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original) |
+| `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
+| `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |
+| `/api/dunning` | `levels`, `preview`, `run`, `history`, `invoice/:id` |
+| `/api/projects`, `/api/tasks`, `/api/time` | CRUD, Kanban-Reihenfolge `tasks/reorder`, Timer `time/timer[/start|/stop]`, Abrechnung `time/invoice` |
+| `/api/vendors` | CRUD, Bestellungen `purchase-orders`, daraus Ausgabe `purchase-orders/:id/expense` |
+| `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved` |
+| `/api/settings` | `company`, `pdf-designs`, `pdf-preview`, `profile`, `password` |
+| `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
+| `/api/email` | Versandeinstellungen, Vorlagen, Protokoll `log`, `test` |
+| `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv` |
+| `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen; Vorlagen `templates/:kind` |
+| `/api/attachments` | Hochladen, Liste, `/:id/download`, Löschen |
+| `/api/custom-fields`, `/api/exchange-rates` | Zusatzfelder, Wechselkurse |
+| `/api/api-tokens`, `/api/webhooks` | Tokens; Webhooks mit `events` und Zustellprotokoll `/:id/deliveries` |
+| `/api/2fa` | `status`, `setup`, `enable`, `disable` |
+| `/api/audit` | Protokoll, `stats`, `verify?deep=1`, `export`, `verfahrensdokumentation`, Archiv `archive[/:entity/:id[/:version[/pdf]]]` |
+| `/api/search` | globale Suche, gruppiert nach Art |
+| `/api/sync` | `deleted?since=`: gelöschte IDs seit einem Zeitpunkt (ADR-0011) |
+| `/api/devices` | Push-Gerät der App-Sitzung registrieren, ändern, löschen (ADR-0012) |
+| `/api/backups`, `/api/monitoring` | Backups und Wiederherstellung; Status und Fehlerprotokoll |
+| `/api/public` | öffentliche Beleglinks `invoice/:token[/pdf]`, `quote/:token[/pdf]`, Angebotsannahme `quote/:token/approve`, Öffnungs-Pixel |
+| `/api/portal` | Anmeldung, Einmal-Links, Passwort, 2FA, eigene Rechnungen, Angebote, Zahlungen, Profil |
+| `/api/pay` | Rückkehr und Abbruch der Zahlungsanbieter, Webhooks (siehe [`zahlungen.md`](zahlungen.md)) |
+| `/api/health`, `/api/ready`, `/api/metrics` | Betrieb, siehe [`betrieb.md`](betrieb.md#überwachung-und-logs) |
+
+## Konventionen
+
+- **Listen** antworten mit `{ data, total, limit, offset }`; `data` ist immer ein Array. Bei `/api/expenses` ist
+  `total` die Summe der Beträge und `count` die Zahl der Zeilen.
+- **Fehler** antworten mit `{ "error": "…" }` und passendem Status. Serverfehler (5xx) nennen nur eine `request_id`;
+  die Details stehen im Fehlerprotokoll. Die Sprache der Meldungen folgt `X-UI-Locale` bzw. der Kontosprache.
+- **423 Locked:** Der Vorgang fällt in eine gesperrte Periode.
+- **409 Conflict:** Dublette (etwa eine schon empfangene E-Rechnung) oder ein Änderungskonflikt. Wer `If-Match` bzw.
+  `expected_updated_at` mit dem zuletzt gelesenen `updated_at` sendet, bekommt bei fremder Änderung 409 mit
+  `code: 'conflict'` und dem aktuellen Stand in `current`. Ohne Angabe gewinnt der letzte Schreiber.
+- **Abgleich:** Listen nehmen `updated_since` (ISO 8601) für Änderungen seit einem Zeitpunkt; Löschungen liefert
+  `/api/sync/deleted`.
+- **415:** Schreibende Anfragen brauchen `Content-Type: application/json` oder Multipart.
+- **Körpergröße:** `/api/auth`, `/api/portal` und `/api/public` nehmen höchstens 64 KB unkomprimiertes JSON (413 bzw.
+  415 bei `Content-Encoding`). Die übrige API nimmt bis 2 MB und liest den Körper erst nach Rate-Limit und Anmeldung;
+  `/api/pay` nach seinem Rate-Limit.
+- **Status:** Ausgestellte Rechnungen gehen nicht zurück auf `draft` (409, Korrektur über Storno oder Gutschrift);
+  angenommene oder umgewandelte Angebote behalten ihren Status (409). Ein Kundenwechsel erneuert den öffentlichen Link
+  (`public_token`) des Belegs.
+- **Periodensperre:** Das Sperrdatum reicht höchstens bis heute (400).
+- **Team:** `POST /api/companies/users` lädt jede Adresse ein (202), niemand wird direkt eingetragen. Eine neue Adresse
+  legt ihr Konto mit eigenem Passwort über `POST /api/auth/invite/register` an. Mit Mail-Bestätigung bleibt `link` für
+  neue Adressen leer (`link_withheld`), die Einladung geht nur an die Adresse.
+- **Eigene E-Mail-Adresse:** Mit Mail-Bestätigung gilt eine neue Adresse aus `PUT /api/settings/profile` erst nach dem
+  Link an diese Adresse (`email_pending`, Einlösen mit `POST /api/auth/email/confirm`, angemeldet als dasselbe Konto).
+- **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400).
+- **CSRF:** Schreibende Anfragen mit Cookie müssen vom selben Ursprung kommen; API-Tokens sind davon nicht betroffen.
+- **Rate-Limits:** 429 mit `Retry-After`; die Grenzen stehen in [`betrieb.md`](betrieb.md#umgebungsvariablen).
+- **Datumsangaben** sind `YYYY-MM-DD` im Geschäftsdatum der Instanz (`BELEGBAUM_TIMEZONE`).
+
+## Beispiele
+
+Mit Demo-Daten (`npm run seed`), wie in `scripts/smoke.sh`:
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{"email":"demo@example.org","password":"demo1234"}
+```
+
+```http
+POST /api/invoices
+Content-Type: application/json
+
+{"client_id":1,"status":"sent","items":[{"description":"Test","quantity":1,"unit_price":100,"tax_rate":19}]}
+```
+
+Mit einem API-Token:
+
+```bash
+curl -H "Authorization: Bearer blb_…" http://localhost:3000/api/invoices?limit=20
+```
+
+## E-Rechnung
+
+Belegbaum gibt E-Rechnungen auf zwei Wegen aus:
+
+| Format | Endpunkt | Voraussetzung |
+|---|---|---|
+| XRechnung 3.0 (UBL-XML) | `GET /api/invoices/:id/xrechnung` | keine; Gutschriften kommen als UBL-CreditNote |
+| ZUGFeRD/Factur-X (PDF/A-3b, Profil EN 16931) | `GET /api/invoices/:id/pdf` | ZUGFeRD für die Firma einschalten: `PUT /api/settings/company` mit `{"zugferd":true}` |
+
+- **Prüfen:** `GET /api/invoices/:id/xrechnung/check` liefert `{ data: { valid, issues } }`; jeder Eintrag in `issues`
+  hat `level` (`error` oder `warning`), `field` und `message`. Mit `?format=zugferd` gilt die Prüfung für das
+  ZUGFeRD-PDF.
+- **XRechnung:** Das XML kommt immer mit Status 200. Die Kopfzeile `X-Einvoice-Valid: true|false` sagt, ob die
+  Prüfung einen Fehler findet; bei `false` ist das XML ungültig.
+- **ZUGFeRD:** Fehlen Pflichtangaben, liefert `/:id/pdf` ein normales PDF ohne eingebettete E-Rechnung. Proforma-
+  Rechnungen bleiben immer normale PDFs.
+
+Pflichtangaben (Firma über `PUT /api/settings/company`, Kunde über `POST`/`PUT /api/clients`):
+
+| Wo | Feld | XRechnung | ZUGFeRD |
+|---|---|---|---|
+| Firma | `email` | Pflicht | – |
+| Firma | `phone` (mindestens drei Ziffern) | Pflicht | – |
+| Firma | `postal_code` und `city` | Pflicht | Pflicht |
+| Firma | `vat_number` (USt-IdNr.) oder `tax_number`; bei `intra_eu`/`export` die USt-IdNr. | Pflicht | Pflicht |
+| Firma | `bank_details` mit gültiger IBAN | Hinweis | Hinweis |
+| Kunde | `email` | Pflicht | – |
+| Kunde | `postal_code` und `city` | Pflicht | Pflicht |
+| Kunde | `vat_number` bei `reverse_charge`/`intra_eu` | Pflicht | Pflicht |
+| Kunde | `buyer_reference` (Leitweg-ID; öffentliche Auftraggeber) | Hinweis, sonst „n/a“ | – |
+| Rechnung | `due_date` oder `terms` | Pflicht | Pflicht |
+
+`country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
+(Zusatz in `address2`) und ist keine Pflicht.
+
+Beispiel von einer leeren Instanz bis zur E-Rechnung (`jq` liest die Antworten; die Werte sind Beispiele):
+
+```bash
+B=http://127.0.0.1:3000/api
+TOKEN=$(curl -s $B/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"inhaber@example.org","password":"ein-langes-Passwort-42","company_name":"Muster GmbH"}' | jq -r .token)
+H=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json')
+
+curl -s -X PUT $B/settings/company "${H[@]}" -d '{"email":"rechnung@example.org","phone":"+49 30 1234567",
+  "address1":"Musterstraße 1","postal_code":"10115","city":"Berlin","vat_number":"DE123456789",
+  "bank_details":"IBAN DE89 3704 0044 0532 0130 00","zugferd":true}'
+
+CLIENT=$(curl -s $B/clients "${H[@]}" -d '{"name":"Beispiel AG","email":"buchhaltung@example.com",
+  "address1":"Beispielweg 2","postal_code":"20095","city":"Hamburg"}' | jq .data.id)
+
+INV=$(curl -s $B/invoices "${H[@]}" -d "{\"client_id\":$CLIENT,\"due_date\":\"2026-12-31\",
+  \"items\":[{\"description\":\"Beratung\",\"quantity\":2,\"unit_price\":100,\"tax_rate\":19}]}" | jq .data.id)
+
+curl -s $B/invoices/$INV/xrechnung/check "${H[@]}"                    # {"data":{"valid":true,"issues":[…]}}
+curl -s -D - -o rechnung.xml $B/invoices/$INV/xrechnung "${H[@]}"     # Kopfzeile X-Einvoice-Valid: true
+curl -s -o rechnung.pdf $B/invoices/$INV/pdf "${H[@]}"                # ZUGFeRD-PDF
+```
+
+Ist die Selbstregistrierung geschlossen oder verlangt sie eine Mail-Bestätigung, beginnt das Beispiel mit
+`POST /api/auth/login` bzw. einem API-Token.
+
+## Webhooks
+
+Unter *Einstellungen → API* lassen sich Webhooks für Ereignisse anlegen (`GET /api/webhooks/events` listet sie).
+Ist für den Webhook ein Geheimnis hinterlegt, trägt jede Zustellung die Kopfzeile `X-Belegbaum-Signature`
+(HMAC-SHA256 über den Körper, hexadezimal). Alle Zustellungen stehen im Zustellprotokoll. Ziele müssen öffentlich erreichbar
+sein; interne Adressen gibt nur `BELEGBAUM_OUTBOUND_ALLOW` frei.

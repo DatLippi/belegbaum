@@ -1,0 +1,135 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern=docker-db-init test/dockerScripts.test.js
+# defect: scripts/docker-db-init.sh:19 edit: Rollenname ohne Zeichenprüfung
+# exit: 1
+# digest: f64fbc60f736cae0
+FAIL  compose-rolle-eingaben. a planted defect made the check fail at scripts/docker-db-init.sh:19: edit: Rollenname ohne Zeichenprüfung (exit 1)
+✔ docker-db-init: ohne PGPASSWORD_APP bleibt die Datenbank unberührt (12.162863ms)
+✖ docker-db-init: ungültige Rolle „Belegbaum“ bricht ab, bevor psql läuft (11.594139ms)
+✔ docker-db-init: ungültige Rolle „1rolle“ bricht ab, bevor psql läuft (4.009635ms)
+✖ docker-db-init: ungültige Rolle „a;drop“ bricht ab, bevor psql läuft (11.249119ms)
+✖ docker-db-init: ungültige Rolle „a b“ bricht ab, bevor psql läuft (8.954736ms)
+✖ docker-db-init: ungültige Rolle „rolle-x“ bricht ab, bevor psql läuft (10.526742ms)
+✖ docker-db-init: ungültige Rolle „a'b“ bricht ab, bevor psql läuft (14.661604ms)
+✔ docker-db-init: Passwort mit Sonderzeichen "ab'c" bricht ab, bevor psql läuft (5.587647ms)
+✔ docker-db-init: Passwort mit Sonderzeichen "a b" bricht ab, bevor psql läuft (5.284883ms)
+✔ docker-db-init: Passwort mit Sonderzeichen "a\\b" bricht ab, bevor psql läuft (5.342014ms)
+✔ docker-db-init: Passwort mit Sonderzeichen "a;b" bricht ab, bevor psql läuft (4.00761ms)
+✔ docker-db-init: Passwort mit Sonderzeichen "x\ny" bricht ab, bevor psql läuft (4.986098ms)
+✔ docker-db-init: gültige Eingaben gehen über stdin an psql, das Passwort nie als Argument (12.088133ms)
+✔ docker-db-init: Standardrolle belegbaum_app (7.622148ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 9
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 250.690004
+
+✖ failing tests:
+
+test at test/dockerScripts.test.js:46:3
+✖ docker-db-init: ungültige Rolle „Belegbaum“ bricht ab, bevor psql läuft (11.594139ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:48:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/dockerScripts.test.js:46:3
+✖ docker-db-init: ungültige Rolle „a;drop“ bricht ab, bevor psql läuft (11.249119ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:48:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/dockerScripts.test.js:46:3
+✖ docker-db-init: ungültige Rolle „a b“ bricht ab, bevor psql läuft (8.954736ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:48:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/dockerScripts.test.js:46:3
+✖ docker-db-init: ungültige Rolle „rolle-x“ bricht ab, bevor psql läuft (10.526742ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:48:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/dockerScripts.test.js:46:3
+✖ docker-db-init: ungültige Rolle „a'b“ bricht ab, bevor psql läuft (14.661604ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:48:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

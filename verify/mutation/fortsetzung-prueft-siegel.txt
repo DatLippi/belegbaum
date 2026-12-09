@@ -1,0 +1,28 @@
+$ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung|Vorheriger Programmstand|offenerLauf|Programmstand:|Abbruch des Prozesses|vorher intakte Kette|Ausgangsstand nicht' test/integration/wartung.integration.test.js
+mutate fortsetzung-prueft-siegel
+files src/wartung.js (lines 315 to 335)
+planted 8 edits, every one this command can make here.
+killed    7. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     7 of 8 caught of the defects that ran, 87.5%.
+
+survivors. Each is a defect the check did not notice.
+  src/wartung.js:316  number: 200 becomes 201
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  src/wartung.js:316  number: 200 becomes 201
+  killed    src/wartung.js:320  condition: e.ok becomes true. exit 1
+  killed    src/wartung.js:320  condition: e.ok becomes false. exit 1
+  killed    src/wartung.js:326  condition: e.ereignis === 'begonnen' becomes true. exit 1
+  killed    src/wartung.js:326  condition: e.ereignis === 'begonnen' becomes false. exit 1
+  killed    src/wartung.js:326  compare: === becomes !==. exit 1
+  killed    src/wartung.js:331  logic: || becomes &&. exit 1
+  killed    src/wartung.js:331  logic: || becomes &&. exit 1

@@ -1,0 +1,33 @@
+$ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Migration scheitert|CLI|Abbruch nach Änderung' test/integration/wartung.integration.test.js
+mutate exit-ehrlich
+files src/wartung.js
+planted 8 of 608 possible edits (sampled, seed 1, at most 8).
+killed    2. The check failed on a planted defect.
+survived  6. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     2 of 8 caught of the defects that ran, 25%.
+
+survivors. Each is a defect the check did not notice.
+  src/wartung.js:92  word: 'aktiv' becomes 'fs'
+  src/wartung.js:247  word: 'vorpruefung' becomes 'archive_documents'
+  src/wartung.js:381  word: 'nachpruefung' becomes 'belegbaum_worm_audit_chain'
+  src/wartung.js:393  word: 'protokoll' becomes 'fs'
+  src/wartung.js:406  word: 'unerreichbar' becomes 'archive_documents'
+  src/wartung.js:459  word: 'serverstart' becomes 'belegbaum_worm_audit_chain'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  src/wartung.js:92  word: 'aktiv' becomes 'fs'
+  killed    src/wartung.js:167  condition: schema.unvollstaendig becomes true. exit 1
+  survived  src/wartung.js:247  word: 'vorpruefung' becomes 'archive_documents'
+  survived  src/wartung.js:381  word: 'nachpruefung' becomes 'belegbaum_worm_audit_chain'
+  killed    src/wartung.js:392  word: 'system' becomes 'archive_documents'. exit 1
+  survived  src/wartung.js:393  word: 'protokoll' becomes 'fs'
+  survived  src/wartung.js:406  word: 'unerreichbar' becomes 'archive_documents'
+  survived  src/wartung.js:459  word: 'serverstart' becomes 'belegbaum_worm_audit_chain'

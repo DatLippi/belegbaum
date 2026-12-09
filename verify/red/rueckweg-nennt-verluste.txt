@@ -1,0 +1,29 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Rückweg: nennt vorher|pg_restore mitten im Einspielen|Verluste beim' test/integration/wartung.integration.test.js
+# defect: src/backup.js:545 condition: !manifest || !Array.isArray(manifest.chain) becomes false
+# exit: 1
+# digest: 5366ccc1ad274798
+FAIL  rueckweg-nennt-verluste. a planted defect made the check fail at src/backup.js:545: condition: !manifest || !Array.isArray(manifest.chain) becomes false (exit 1)
+✔ Rückweg: nennt vorher, was nach der Sicherung entstanden ist, und verlangt --verluste-ok; danach ist es weg (8224.441624ms)
+{"ts":"2026-12-08T01:01:40.350Z","level":"error","type":"error","source":"restore","id":null,"fingerprint":"de95ce6ae30f","name":"Error","message":"pg_restore fehlgeschlagen (Code 1): fehler mitten im Einspielen","method":null,"path":null,"status":null,"stack":"Error: pg_restore fehlgeschlagen (Code 1): fehler mitten im Einspielen\n    at <project>/src/backup.js:679:87\n    at async withLock (<project>/src/backup.js:299:12)\n    at async waitForActual (node:assert:615:5)\n    at async strict.rejects (node:assert:738:25)\n    at async TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:774:5)\n    at async Test.run (node:internal/test_runner/test:1454:7)\n    at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7)"}
+✔ Wiederherstellen: bricht pg_restore mitten im Einspielen ab, bleibt die Datenbank unverändert und es bleibt keine Sicherung zurück (2978.655468ms)
+✖ Verluste beim Zurückspielen: unbekannt ohne Kettenstand, auch Archivversionen und neue Firmen zählen, Sätze mit richtiger Zahl (944.377468ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12312.05114
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:878:1
+✖ Verluste beim Zurückspielen: unbekannt ohne Kettenstand, auch Archivversionen und neue Firmen zählen, Sätze mit richtiger Zahl (944.377468ms)
+  TypeError [Error]: Cannot read properties of null (reading 'chain')
+      at Object.verlusteGegen (<project>/src/backup.js:546:32)
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:883:29)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7)

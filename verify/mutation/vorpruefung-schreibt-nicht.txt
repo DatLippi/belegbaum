@@ -1,0 +1,32 @@
+$ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='manipulierte Kette|unbekannte Migration|WORM-Trigger|fremde Verbindung|gleichzeitiges' test/integration/wartung.integration.test.js
+mutate vorpruefung-schreibt-nicht
+files src/wartung.js (lines 223 to 287)
+planted 10 of 67 possible edits (sampled, seed 12, at most 10).
+killed    7. The check failed on a planted defect.
+survived  3. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     7 of 10 caught of the defects that ran, 70%.
+
+survivors. Each is a defect the check did not notice.
+  src/wartung.js:226  word: 'vorpruefung' becomes 'fertig'
+  src/wartung.js:241  boolean: false becomes true
+  src/wartung.js:281  condition: !schema.ausstehend.length && !immerSichern becomes false
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  src/wartung.js:226  word: 'vorpruefung' becomes 'fertig'
+  killed    src/wartung.js:234  condition: !gesperrt becomes false. exit 1
+  killed    src/wartung.js:238  condition: verbindungen.anzahl && !trotzVerbindungen becomes true. exit 1
+  killed    src/wartung.js:238  operand: delete verbindungen.anzahl &&. exit 1
+  killed    src/wartung.js:238  operand: delete && !trotzVerbindungen. exit 1
+  killed    src/wartung.js:239  throw: delete throw new UpdateFehler( `${verbindungen.anzahl} andere Verbindung(en) zur Datenbank offen.... exit 1
+  survived  src/wartung.js:241  boolean: false becomes true
+  killed    src/wartung.js:247  throw: delete throw new UpdateFehler( `Die Datenbank ist neuer als dieses Programm (unbekannte Migrationen:.... exit 1
+  killed    src/wartung.js:262  boolean: false becomes true. exit 1
+  survived  src/wartung.js:281  condition: !schema.ausstehend.length && !immerSichern becomes false

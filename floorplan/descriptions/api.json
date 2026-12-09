@@ -1,0 +1,16 @@
+{
+  "files": {
+    "src/offline.js": {
+      "name": "Offline-Schalter",
+      "description": "Sperrt auf Wunsch jede Verbindung nach außen (Mail, Postfach, Online-Zahlung, Push) und liefert die Hinweiszeile unten in der Oberfläche."
+    },
+    "src/feedback.js": {
+      "name": "Feedback",
+      "description": "Entscheidet, wohin der Feedback-Knopf führt (in die eigene Datenbank, auf eine Webseite oder nirgends) und speichert Meldungen."
+    },
+    "src/wartung.js": {
+      "name": "Update-Ablauf",
+      "description": "Prüft Datenbank und Nachweiskette jeder Firma und spielt Updates in festen Schritten ein: Vorprüfung, Sicherung, Datenbank-Umbau, Nachprüfung, Vermerk in der Kette und im Update-Protokoll; bricht beim ersten Fehler ab und repariert nie."
+    }
+  }
+}

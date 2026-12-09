@@ -1,0 +1,100 @@
+'use strict';
+
+/**
+ * E-Rechnungs-Postfach (geschützt, Modul „admin“ – enthält Zugangsdaten wie SMTP/Zahlungsanbieter):
+ *
+ * - `GET /api/einvoice-inbox` – Konfiguration ohne Passwort, Status, letzte Fehlschläge.
+ * - `PUT /api/einvoice-inbox` – Konfiguration speichern. Leeres Passwort lässt das gespeicherte unverändert.
+ * - `POST /api/einvoice-inbox/test` – Verbindung + Postfach prüfen, ohne Mails abzurufen.
+ * - `POST /api/einvoice-inbox/run` – jetzt abrufen (sonst nur über den Scheduler, `src/scheduler.js`).
+ */
+const express = require('express');
+const db = require('../db');
+const { sealText } = require('../secretBox');
+const { log } = require('../utils');
+const { assertCan } = require('../permissions');
+const einvoiceInbox = require('../einvoiceInbox');
+const router = express.Router();
+
+const { httpError } = require('../errorHandler');
+const toBool = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
+
+const DEFAULTS = { enabled: false, host: '', port: 993, secure: true, username: '', folder: 'INBOX' };
+
+async function loadOrDefault(companyId) {
+  const row = await einvoiceInbox.loadConfig(companyId);
+  return row || { company_id: companyId, ...DEFAULTS, password: '', last_checked_at: null, last_error: '', last_error_at: null, recent_failures: [], imported_count: 0 };
+}
+
+/** Ausgabe ohne Passwort, nur ob eines gesetzt ist. */
+function view(row) {
+  return {
+    enabled: row.enabled,
+    host: row.host,
+    port: row.port,
+    secure: row.secure,
+    username: row.username,
+    password_set: !!row.password,
+    folder: row.folder,
+    last_checked_at: row.last_checked_at,
+    last_error: row.last_error,
+    last_error_at: row.last_error_at,
+    recent_failures: row.recent_failures || [],
+    imported_count: row.imported_count,
+  };
+}
+
+router.get('/', async (req, res) => {
+  res.json({ data: view(await loadOrDefault(req.company.id)) });
+});
+
+router.put('/', async (req, res) => {
+  const b = req.body || {};
+  const current = await loadOrDefault(req.company.id);
+  const host = b.host !== undefined ? String(b.host).trim().slice(0, 255) : current.host;
+  const port = b.port !== undefined && b.port !== '' ? Number(b.port) : current.port;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw httpError(400, 'Ungültiger Port');
+  const username = b.username !== undefined ? String(b.username).trim().slice(0, 255) : current.username;
+  const folder = b.folder !== undefined && String(b.folder).trim() ? String(b.folder).trim().slice(0, 255) : current.folder || 'INBOX';
+  const secure = b.secure !== undefined ? toBool(b.secure) : current.secure;
+  const enabled = b.enabled !== undefined ? toBool(b.enabled) : current.enabled;
+  const password = b.password === undefined || b.password === '' ? current.password : sealText(String(b.password));
+  if (enabled && (!host || !username || !password)) {
+    throw httpError(400, 'Zum Aktivieren Host, Benutzername und Passwort hinterlegen.');
+  }
+
+  await db.run(
+    `INSERT INTO einvoice_inboxes (company_id, enabled, host, port, secure, username, password, folder)
+     VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT (company_id) DO UPDATE SET enabled=EXCLUDED.enabled, host=EXCLUDED.host, port=EXCLUDED.port,
+       secure=EXCLUDED.secure, username=EXCLUDED.username, password=EXCLUDED.password, folder=EXCLUDED.folder, updated_at=now()`,
+    req.company.id, enabled, host, port, secure, username, password, folder
+  );
+  await log(req.company.id, req.user.id, 'company', req.company.id, 'einvoice_inbox', `E-Rechnungs-Postfach ${enabled ? 'aktiviert' : 'gespeichert'} (${host || '–'})`);
+  res.json({ data: view(await loadOrDefault(req.company.id)) });
+});
+
+router.post('/test', async (req, res) => {
+  const row = await einvoiceInbox.loadConfig(req.company.id);
+  if (!row || !row.host || !row.username || !row.password) throw httpError(400, 'Postfach ist nicht vollständig konfiguriert.');
+  try {
+    await einvoiceInbox.testConnection(row);
+  } catch (e) {
+    return res.json({ data: { ok: false, error: e.message } });
+  }
+  res.json({ data: { ok: true } });
+});
+
+router.post('/run', async (req, res) => {
+  // Legt Ausgaben an: über das eigene Modul „admin“ hinaus ist Schreibrecht auf „expenses“ nötig
+  assertCan(req, 'expenses', 'write');
+  const row = await einvoiceInbox.loadConfig(req.company.id);
+  if (!row || !row.enabled) throw httpError(400, 'Postfach ist nicht aktiviert.');
+  const result = await einvoiceInbox.checkInbox(req.company);
+  if (result.error) throw httpError(502, `Verbindung zum Postfach fehlgeschlagen: ${result.error}`);
+  await log(req.company.id, req.user.id, 'company', req.company.id, 'einvoice_inbox_run',
+    `E-Rechnungs-Postfach manuell abgerufen: ${result.imported} erfasst, ${result.duplicates} bereits vorhanden, ${result.failed} nicht verarbeitbar`);
+  res.json({ data: { ...result, config: view(await loadOrDefault(req.company.id)) } });
+});
+
+module.exports = router;

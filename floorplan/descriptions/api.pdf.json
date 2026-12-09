@@ -1,0 +1,32 @@
+{
+  "files": {
+    "src/einvoiceImport.js": {
+      "name": "E-Rechnungen einlesen",
+      "description": "Liest eingehende elektronische Rechnungen im Format XRechnung oder ZUGFeRD, auch aus PDFs mit eingebettetem Datensatz, und holt die Rechnungsdaten heraus."
+    },
+    "src/einvoiceInbox.js": {
+      "name": "E-Rechnungs-Postfach",
+      "description": "Holt eingehende E-Rechnungen aus dem E-Mail-Postfach der Firma und erfasst sie als Ausgaben."
+    },
+    "src/expenseEinvoice.js": {
+      "name": "E-Rechnung als Ausgabe erfassen",
+      "description": "Macht aus einer eingelesenen E-Rechnung eine Ausgabe: Lieferant finden oder anlegen, Dublette prüfen, buchen und das Original unverändert archivieren."
+    },
+    "src/pdf.js": {
+      "name": "PDF zeichnen",
+      "description": "Gestaltet Rechnungen und Angebote als PDF in den Designs klassisch, modern und kompakt, mit Logo, Positionen, Summen und Fußzeile."
+    },
+    "src/pdfService.js": {
+      "name": "PDF erzeugen",
+      "description": "Bereitet Beleg und Firmendaten auf, prüft das Logo und erzeugt das PDF, wenn gewünscht mit eingebetteter E-Rechnung; hält fertige PDFs kurz bereit."
+    },
+    "src/xml.js": {
+      "name": "XML lesen",
+      "description": "Liest die XML-Dateien eingehender E-Rechnungen und macht sie auswertbar."
+    },
+    "src/zugferd.js": {
+      "name": "E-Rechnung ZUGFeRD erzeugen",
+      "description": "Erzeugt die Rechnungsdaten als maschinenlesbares XML im Standard ZUGFeRD/Factur-X, das in das PDF eingebettet wird."
+    }
+  }
+}

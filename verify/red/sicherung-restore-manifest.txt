@@ -1,0 +1,48 @@
+# made by 100x verify mutate
+# command: node --test test/backup.test.js
+# defect: src/backup.js:134 compare: === becomes !==
+# exit: 1
+# digest: f6f4cf5719fc28e7
+FAIL  sicherung-restore-manifest. a planted defect made the check fail at src/backup.js:134: compare: === becomes !== (exit 1)
+✔ backup: Dateinamen – Aufbau, Art, Validierung gegen Pfad-Traversal (1.302244ms)
+✔ backup: pg-Aufrufe tragen das Passwort nie in den Argumenten (0.351521ms)
+✖ backup: Archiv-Inhaltsverzeichnis – erlaubte Einträge (2.236631ms)
+✔ backup: Archiv-Inhaltsverzeichnis – Symlinks, Traversal und Fremddateien werden abgewiesen (0.328964ms)
+✔ backup: Manifest – Format, Vollständigkeit und Versionskompatibilität (0.370815ms)
+✔ backup: Hauptversion aus pg_dump --version (0.209973ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 159.118736
+
+✖ failing tests:
+
+test at test/backup.test.js:27:1
+✖ backup: Archiv-Inhaltsverzeichnis – erlaubte Einträge (2.236631ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   ok: false,
+  +   reason: 'Unzulässiger Eintrag im Archiv: db.dump'
+  -   ok: true
+    }
+  
+      at TestContext.<anonymous> (<project>/test/backup.test.js:29:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { ok: false, reason: 'Unzulässiger Eintrag im Archiv: db.dump' },
+    expected: { ok: true },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

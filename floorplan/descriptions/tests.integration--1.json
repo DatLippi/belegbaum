@@ -1,0 +1,164 @@
+{
+  "files": {
+    "test/integration/archive.integration.test.js": {
+      "name": "Archiv-Gesamttests",
+      "description": "Prüft das Archiv gegen eine echte Testdatenbank, zusammen mit Import, Auswertung und Preisen."
+    },
+    "test/integration/data.integration.test.js": {
+      "name": "Daten-Gesamttests",
+      "description": "Prüft den Umgang des Servers mit den gespeicherten Daten, gegen eine echte Testdatenbank."
+    },
+    "test/integration/documents.integration.test.js": {
+      "name": "Belegdokument-Gesamttests",
+      "description": "Prüft Belege gegen eine echte Testdatenbank, einschließlich ihrer Preise."
+    },
+    "test/integration/http-account.integration.test.js": {
+      "name": "Konto-Schutz-Tests",
+      "description": "Prüft den Schutz des Benutzerkontos: E-Mail-Wechsel nur mit Passwort, Zwei-Faktor-Schutz nur mit Code abschaltbar."
+    },
+    "test/integration/http-app-sessions.integration.test.js": {
+      "name": "Handy-App-Anmelde-Tests",
+      "description": "Prüft die Anmeldung in der Handy-App: Sitzung erneuern, bei doppelter Nutzung sperren, überall abmelden."
+    },
+    "test/integration/http-audit-dos.integration.test.js": {
+      "name": "Stabilitäts-Tests aus dem Audit",
+      "description": "Prüft, dass der Server bei fehlerhaften Eingaben nicht abstürzt, etwa bei fehlender Anhangdatei oder falscher Firmenauswahl beim Portal-Login."
+    },
+    "test/integration/http-audit-entscheidungen.integration.test.js": {
+      "name": "Audit-Tests zu Entscheidungen",
+      "description": "Prüft drei Entscheidungen aus dem Sicherheitsaudit: ausgestellte Rechnungen bleiben unveränderbar, Abmelden beendet die Sitzung auf dem Server, Registrierung verrät keine bekannten Konten."
+    },
+    "test/integration/http-audit-gobd.integration.test.js": {
+      "name": "Audit-Tests zu Buchungsregeln",
+      "description": "Prüft Befunde aus dem Sicherheitsaudit zu den Buchungsregeln (GoBD): Periodensperre, wiederkehrende Belege, Bestellung, Rechnungsversand und Zahlungen."
+    },
+    "test/integration/http-audit-haertung.integration.test.js": {
+      "name": "Audit-Tests zur Absicherung",
+      "description": "Prüft Absicherungen aus dem Sicherheitsaudit, etwa API-Zugang nur mit Passwort und Rechnungsversand nur an die Kundenadresse."
+    },
+    "test/integration/http-audit-logik.integration.test.js": {
+      "name": "Audit-Tests zu Geschäftsregeln",
+      "description": "Prüft Regeln aus dem Sicherheitsaudit: gesperrte Preise, erlaubte Wertebereiche, Statuswechsel nur über die Statusaktion, Gutschriften, Anzahlungen und Mahnungen."
+    },
+    "test/integration/http-audit-rechte.integration.test.js": {
+      "name": "Audit-Tests zu Rechten",
+      "description": "Prüft Rechte-Befunde aus dem Sicherheitsaudit bei Kunden, Portalzugang, Angeboten, Sammelaktionen, Exporten, Berichten und öffentlichen Angebotslinks."
+    },
+    "test/integration/http-audit-rest.integration.test.js": {
+      "name": "Audit-Tests Restpunkte",
+      "description": "Prüft weitere Befunde aus dem Sicherheitsaudit, etwa Belegnummern, angenommene Angebote, öffentliche Links zu Entwürfen und die Suche."
+    },
+    "test/integration/http-audit-rest2.integration.test.js": {
+      "name": "Audit-Tests Restpunkte 2",
+      "description": "Prüft weitere Befunde aus dem Audit: Zwei-Faktor nur mit Passwort, verschlüsselter Benachrichtigungsschlüssel, Mahnstufen nur mit Recht."
+    },
+    "test/integration/http-audit-rest6.integration.test.js": {
+      "name": "Audit-Tests Restpunkte 3",
+      "description": "Prüft fünf weitere Befunde aus dem Audit, etwa Admins untereinander, interne Belegspalten bei öffentlichen Links und kleine Eingaben vor der Anmeldung."
+    },
+    "test/integration/http-audit-schwer.integration.test.js": {
+      "name": "Audit-Tests mit hohem Risiko",
+      "description": "Prüft schwerwiegende Befunde aus dem Audit: Löschen eines Kunden lässt dessen Belege bestehen, Doppelabrechnung wird verhindert."
+    },
+    "test/integration/http-auth.integration.test.js": {
+      "name": "Anmelde-Gesamttests",
+      "description": "Prüft die Anmeldung über den Server: Registrierung, Sitzung, Sperre nach Fehlversuchen, Zwei-Faktor-Schutz und Zugangsschlüssel."
+    },
+    "test/integration/http-backup.integration.test.js": {
+      "name": "Datensicherungs-Gesamttests",
+      "description": "Prüft das Sichern und Wiederherstellen der ganzen Datenbank über den Server, mit dem echten Datenbank-Werkzeug."
+    },
+    "test/integration/http-business-date.integration.test.js": {
+      "name": "Geschäftsdatum-Tests",
+      "description": "Prüft, dass „heute“ das Datum der Geschäftszeitzone ist und nicht das Datum des Servers in der Weltzeit."
+    },
+    "test/integration/http-client-groups.integration.test.js": {
+      "name": "Kundengruppen-Tests",
+      "description": "Prüft Kundengruppen: anlegen, Kunden zuordnen, Preise je Gruppe und getrennte Firmendaten."
+    },
+    "test/integration/http-cookies.integration.test.js": {
+      "name": "Anmelde-Cookie-Tests",
+      "description": "Prüft die Sicherheit der Anmelde-Cookies im Echtbetrieb: Sie sind nur über HTTPS gültig, und Cookies ohne das sichere Namenspräfix werden abgelehnt."
+    },
+    "test/integration/http-dashboard.integration.test.js": {
+      "name": "Startseiten-Kennzahlen-Tests",
+      "description": "Prüft die Zahlen auf der Startseite mit festen Testdaten: Umsatz, offene und überfällige Posten, Entwürfe, Ausgaben und Kundenzahl."
+    },
+    "test/integration/http-data.integration.test.js": {
+      "name": "Geschäftsregel-Gesamttests",
+      "description": "Prüft Geschäftsregeln und gespeicherte Daten: Exporte ohne eingeschleuste Tabellenformeln, Angebote nur einmal annehmbar, verschlüsselte Zugangsdaten."
+    },
+    "test/integration/http-deposits.integration.test.js": {
+      "name": "Anzahlungs-Tests",
+      "description": "Prüft Anzahlungs- und Abschlagsrechnungen: Anlegen per Prozent oder Betrag, Anrechnung in der Schlussrechnung und Schutz bereits verrechneter Anzahlungen."
+    },
+    "test/integration/http-einvoice-import.integration.test.js": {
+      "name": "E-Rechnungs-Eingang-Tests",
+      "description": "Prüft das Erfassen empfangener E-Rechnungen als Ausgabe: Vorschau, neuer Lieferant, doppelte Rechnungen, Originalablage im Archiv, Gutschriften."
+    },
+    "test/integration/http-einvoice-inbox.integration.test.js": {
+      "name": "E-Rechnungs-Postfach-Gesamttests",
+      "description": "Prüft das Postfach für E-Rechnungen: Einrichtung, Schutz vor internen Adressen und manuelles Abrufen neuer Rechnungen."
+    },
+    "test/integration/http-import.integration.test.js": {
+      "name": "CSV-Import-Tests",
+      "description": "Prüft das Importieren von Tabellen-Dateien für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote und Rechnungen."
+    },
+    "test/integration/http-invoicing.integration.test.js": {
+      "name": "Rechnungsablauf-Tests",
+      "description": "Prüft den ganzen Rechnungsweg: anlegen, PDF erstellen, versenden, bezahlen, Gutschrift, Sammelaktion und öffentlicher Link."
+    },
+    "test/integration/http-layer.integration.test.js": {
+      "name": "Sicherheitsschicht-Tests",
+      "description": "Prüft die Schutzschicht des Servers: Sicherheits-Kopfzeilen, Schutz vor fremden Anfragen von anderen Websites, Begrenzung öffentlicher Links."
+    },
+    "test/integration/http-login-throttle.integration.test.js": {
+      "name": "Anmelde-Sperr-Tests",
+      "description": "Prüft, dass Anmeldesperren nach einem Neustart erhalten bleiben und keine Klartext-Adressen speichern."
+    },
+    "test/integration/http-mail-tracking.integration.test.js": {
+      "name": "E-Mail-Öffnungs-Tests",
+      "description": "Prüft das Erkennen geöffneter E-Mails über ein unsichtbares Bildchen (Zählpixel) bei Angeboten und Rechnungen."
+    },
+    "test/integration/http-monitoring.integration.test.js": {
+      "name": "Überwachungs-Gesamttests",
+      "description": "Prüft Messwerte, Fehlerliste, Status und Wartungsmodus des Servers gegen eine echte Testdatenbank."
+    },
+    "test/integration/http-openapi-contract.integration.test.js": {
+      "name": "Handy-App-Vertrags-Tests",
+      "description": "Prüft, dass die Antworten des Servers zur Beschreibung passen, aus der die Handy-App ihre Verbindung aufbaut."
+    },
+    "test/integration/http-pay.integration.test.js": {
+      "name": "Online-Zahlungs-Gesamttests",
+      "description": "Prüft Online-Zahlungen über die Liste der angebundenen Zahlungsanbieter."
+    },
+    "test/integration/http-pdf-design.integration.test.js": {
+      "name": "PDF-Design-Tests",
+      "description": "Prüft, dass jede Firma ihr eigenes PDF-Design für Belege wählen kann, mit Vorschau und Archivierung."
+    },
+    "test/integration/http-perf-endpoints.integration.test.js": {
+      "name": "Leistungs-Tests",
+      "description": "Prüft, dass die für schnellere Antworten umgebauten Abfragen bei Projekten, Zeiten und Altersstruktur dieselben Zahlen liefern wie vorher."
+    },
+    "test/integration/http-permissions.integration.test.js": {
+      "name": "Rechte-Gesamttests",
+      "description": "Prüft Rollen und Modulrechte gegen den echten Server: Voreinstellungen, Einzelrechte, gefilterte Suche, Anhänge und Grenzen der Rechtevergabe."
+    },
+    "test/integration/http-portal-2fa.integration.test.js": {
+      "name": "Kundenportal-Zwei-Faktor-Tests",
+      "description": "Prüft die optionale Zwei-Faktor-Anmeldung im Kundenportal und dass ein Passwortwechsel alte Sitzungen beendet."
+    },
+    "test/integration/http-portal-login.integration.test.js": {
+      "name": "Kundenportal-Anmelde-Tests",
+      "description": "Prüft Einladung und Anmeldung im Kundenportal: Passwort festlegen, Anmeldelink per E-Mail, Sperren, einheitliche Fehlermeldungen."
+    },
+    "test/integration/http-portal.integration.test.js": {
+      "name": "Kundenportal-Tests",
+      "description": "Prüft das Kundenportal: Kunden sehen nur eigene Belege, Angebote mit Unterschrift annehmen und Rechnungen bezahlen."
+    },
+    "test/integration/http-price-lock.integration.test.js": {
+      "name": "Preissperr-Tests",
+      "description": "Prüft die Preissperre: Kunden zahlen den festgelegten Preis ohne Positionsrabatt; nur Eigentümer und Admins dürfen abweichen."
+    }
+  }
+}

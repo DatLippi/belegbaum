@@ -1,0 +1,24 @@
+{
+  "files": {
+    "public/js/instance.js": {
+      "name": "Hinweiszeile, Sperr-Pop-up, Feedback",
+      "description": "Zeigt die Zeile unten, das Pop-up „nicht möglich“ bei gesperrten Funktionen und den Feedback-Knopf mit Formular; auf dem Handy steht Feedback im Hilfe-Menü."
+    },
+    "public/js/look.js": {
+      "name": "Optik-Umschalter",
+      "description": "Schaltet zwischen den Optiken „Leitsystem“ und „Klassisch“ um und merkt sich die Wahl im Browser, damit schon die Anmeldeseite passt."
+    },
+    "public/js/onboard.js": {
+      "name": "Willkommen, Tour und Beispieldaten",
+      "description": "Zeigt neuen Benutzern nach der Anmeldung den Willkommensbildschirm, startet die geführte Tour über das Dashboard, blendet einmalige Hinweise an Kernfunktionen ein und lädt auf Knopfdruck Beispieldaten – Knöpfe dafür nur für Eigentümer und Administratoren."
+    },
+    "public/vendor/driver.css": {
+      "name": "Grundaussehen der Tour",
+      "description": "Mitgeliefertes Aussehen von driver.js; Farben und Schrift passt das eigene Stylesheet an beide Optiken an."
+    },
+    "public/vendor/driver.js.iife.js": {
+      "name": "Tour-Bibliothek driver.js",
+      "description": "Fremdbibliothek driver.js 1.14.0 (MIT), unverändert übernommen; hebt bei der geführten Tour nacheinander Teile der Seite hervor. Wird erst beim Start der Tour nachgeladen."
+    }
+  }
+}

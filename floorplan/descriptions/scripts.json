@@ -1,0 +1,76 @@
+{
+  "files": {
+    "eslint.config.js": {
+      "name": "Code-Prüfregeln",
+      "description": "Einstellungen für die automatische Prüfung des Programmcodes auf typische Fehler."
+    },
+    "scripts/db-app-role.sql": {
+      "name": "Eingeschränktes Datenbank-Konto",
+      "description": "Richtet ein Datenbank-Konto für die App ohne Vollrechte ein, damit ein manipuliertes Backup nicht den ganzen Datenbank-Server übernehmen kann."
+    },
+    "scripts/docker-start.sh": {
+      "name": "Container-Start",
+      "description": "Startet den Server im Docker-Container, aber nie mit Administratorrechten."
+    },
+    "scripts/einvoice-samples.js": {
+      "name": "Muster-E-Rechnungen erzeugen",
+      "description": "Erzeugt Beispiel-E-Rechnungen für alle Fälle (Steuerarten, Rabatte, Anzahlung, Schlussrechnung, Gutschrift) als Prüfmaterial."
+    },
+    "scripts/i18n-check.mjs": {
+      "name": "Übersetzungs-Prüfung",
+      "description": "Prüft die Verwaltungs-Übersetzung: Deutsch und Englisch vollständig, ungenutzte Texte und fest eingetragene deutsche Texte."
+    },
+    "scripts/loadtest.mjs": {
+      "name": "Lasttest",
+      "description": "Schickt viele Anfragen an den Server und misst, wie schnell er auf die wichtigsten Seiten antwortet."
+    },
+    "scripts/perf-seed.js": {
+      "name": "Testdaten für den Lasttest",
+      "description": "Füllt eine Wegwerf-Datenbank mit sehr vielen Testdaten. Nur für Test-Datenbanken verwenden."
+    },
+    "scripts/reset-2fa.js": {
+      "name": "Zwei-Faktor-Notfall-Reset",
+      "description": "Setzt den Zwei-Faktor-Schutz eines Benutzers zurück, beendet seine Sitzungen und hält das in jeder seiner Firmen im Protokoll fest."
+    },
+    "scripts/restart.sh": {
+      "name": "Server neu starten",
+      "description": "Beendet den laufenden Server und startet ihn im Hintergrund neu; meldet danach, ob er antwortet."
+    },
+    "scripts/smoke.sh": {
+      "name": "Kurzer Funktionstest",
+      "description": "Prüft schnell gegen einen laufenden Server, ob die wichtigsten Anfragen funktionieren."
+    },
+    "scripts/sql-profile.js": {
+      "name": "Abfrage-Laufzeit-Messung",
+      "description": "Misst für jede Seite des Servers die fünf langsamsten Datenbankabfragen und zeigt sie an."
+    },
+    "scripts/test-db.sh": {
+      "name": "Testdatenbank anlegen",
+      "description": "Legt eine frische Testdatenbank an und spielt alle Änderungen am Datenbankaufbau ein; kann Kopien für parallele Tests erzeugen."
+    },
+    "scripts/ui-smoke.mjs": {
+      "name": "Oberflächen-Schnelltest",
+      "description": "Öffnet alle Seiten der Oberfläche in einer Testumgebung ohne echten Browser und prüft, dass sie laden."
+    },
+    "scripts/validate-einvoice.sh": {
+      "name": "E-Rechnungen prüfen",
+      "description": "Prüft E-Rechnungen gegen die offiziellen Regeln: XML gegen Schema und Regelwerk, PDF gegen das Archivformat."
+    },
+    "scripts/karte-saeubern.mjs": {
+      "name": "Projektkarte säubern",
+      "description": "Entfernt lokale Angaben wie Ordnerpfade, Server-Adresse und letzte Arbeiten aus der Projektkarte, bevor das Projekt veröffentlicht wird."
+    },
+    "scripts/konto-anlegen.js": {
+      "name": "Konto von Hand anlegen",
+      "description": "Legt auf dem Server ein neues Konto mit eigener Firma an und gibt ein Zufallspasswort aus, wenn die Selbstregistrierung zu ist."
+    },
+    "scripts/wartung.js": {
+      "name": "Wartungsbefehle",
+      "description": "Befehle für Betreiber: Datenbank und Nachweiskette prüfen, ein Update einspielen oder die letzten Update-Läufe anzeigen; meldet am Rückgabewert, ob etwas verändert wurde."
+    },
+    "scripts/docker-db-init.sh": {
+      "name": "Datenbank-Rolle für Docker anlegen",
+      "description": "Legt beim ersten Start des Docker-Datenbankcontainers die eingeschränkte Rolle an, mit der Belegbaum arbeitet, statt als Superuser."
+    }
+  }
+}

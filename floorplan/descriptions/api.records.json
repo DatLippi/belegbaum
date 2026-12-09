@@ -1,0 +1,28 @@
+{
+  "files": {
+    "src/archive.js": {
+      "name": "Archiv und Prüfkette",
+      "description": "Archiviert Belege unveränderbar mit Prüfsumme und verkettetem Protokoll und kann prüfen, ob nachträglich etwas verändert wurde."
+    },
+    "src/backup.js": {
+      "name": "Datensicherung",
+      "description": "Sichert die Daten aller Firmen, stellt sie bei Bedarf wieder her und legt dabei den Server kurz in den Wartungsmodus."
+    },
+    "src/csv.js": {
+      "name": "CSV-Dateien lesen",
+      "description": "Zerlegt CSV-Dateien in Zeilen und Felder und wandelt Zahlen, Daten und Ja/Nein-Werte um; zu breite, zu lange oder übergroße Dateien weist es ab."
+    },
+    "src/exports.js": {
+      "name": "Daten exportieren",
+      "description": "Erstellt Exportdateien für Rechnungen, Ausgaben, Zahlungen, Kunden und Produkte sowie den DATEV-Export und die E-Rechnung im Format XRechnung."
+    },
+    "src/importer.js": {
+      "name": "Daten importieren",
+      "description": "Liest CSV-Dateien mit Kunden, Produkten, Rechnungen und mehr ein, prüft jede Zeile und legt die Daten an."
+    },
+    "src/reportBuilder.js": {
+      "name": "Eigene Auswertungen",
+      "description": "Macht aus einer frei zusammengestellten Auswertung eine sichere Datenbankabfrage und liefert das Ergebnis."
+    }
+  }
+}

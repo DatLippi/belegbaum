@@ -1,0 +1,59 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Serverstart|Abbruch nach Änderung' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:392 word: 'system' becomes 'archive_documents'
+# exit: 1
+# digest: 38ebadb3a094e157
+FAIL  start-geschuetzt. a planted defect made the check fail at src/wartung.js:392: word: 'system' becomes 'archive_documents' (exit 1)
+✖ Serverstart: ausstehende Migration läuft über die Prozedur; bei kaputter Kette kein Start (1599.94651ms)
+✔ Serverstart in Neustart-Schleife: gescheiterter Lauf wird nicht wiederholt, keine weiteren Sicherungen (1604.995836ms)
+✖ Abbruch nach Änderung: Marke bleibt in der Datenbank, Start gesperrt, Fortsetzen schließt ab (1579.527381ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4940.931311
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:295:1
+✖ Serverstart: ausstehende Migration läuft über die Prozedur; bei kaputter Kette kein Start (1599.94651ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'archive_documents.update'
+  - 'system.update'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:302:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'archive_documents.update',
+    expected: 'system.update',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:362:1
+✖ Abbruch nach Änderung: Marke bleibt in der Datenbank, Start gesperrt, Fortsetzen schließt ab (1579.527381ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'archive_documents.update'
+  - 'system.update'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:391:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'archive_documents.update',
+    expected: 'system.update',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

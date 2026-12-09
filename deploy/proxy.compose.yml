@@ -1,0 +1,25 @@
+# Caddy als gemeinsamer Eingang für alle Belegbaum-Instanzen auf diesem Server: holt die HTTPS-Zertifikate
+# (Let's Encrypt) und leitet jede Adresse an ihre Instanz weiter. Gestartet von `belegbaum-host proxy`.
+# Mit jeder Instanz teilt Caddy ein eigenes internes Netz (belegbaum-<name>-proxy); belegbaum-host verbindet sie.
+name: belegbaum-proxy
+
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    container_name: belegbaum-proxy
+    ports:
+      # Andere Ports nur, wenn 80/443 schon belegt sind (Zertifikate von Let's Encrypt brauchen 80 und 443)
+      - "${BELEGBAUM_HTTP_PORT:-80}:80"
+      - "${BELEGBAUM_HTTPS_PORT:-443}:443"
+      - "${BELEGBAUM_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ${BELEGBAUM_HOME}/proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${BELEGBAUM_HOME}/proxy/sites:/etc/caddy/sites:ro
+      - ${BELEGBAUM_HOME}/proxy/data:/data
+      - ${BELEGBAUM_HOME}/proxy/config:/config
+    networks:
+      - extern
+    restart: unless-stopped
+
+networks:
+  extern: {}

@@ -1,0 +1,467 @@
+# Betrieb
+
+Anleitung für den Betrieb einer eigenen Belegbaum-Instanz: Checkliste, Reverse-Proxy, Datenbank, Container, Secret,
+Zugang, Überwachung, E-Rechnung, Umgebungsvariablen, Datensicherung, Updates und Grenzen. Aufbau und Fehlersuche stehen
+in [`architektur.md`](architektur.md).
+
+Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Wer es produktiv nutzt, prüft die Einstellungen selbst und
+klärt die steuerlichen Fragen mit der eigenen Steuerberatung (siehe [README](../README.md#rechtlicher-hinweis)).
+
+## Checkliste vor dem Produktivstart
+
+| Punkt | Einstellung oder Maßnahme |
+|---|---|
+| Starkes Secret | `BELEGBAUM_SECRET` = Zufallswert mit mindestens 32 Zeichen (`openssl rand -hex 32`), sicher aufbewahren, danach nicht mehr ändern ([Abschnitt](#belegbaum_secret)) |
+| HTTPS | Reverse-Proxy mit TLS davor, `NODE_ENV=production`, `BELEGBAUM_TRUST_PROXY=1`, `BELEGBAUM_PUBLIC_URL=https://…` |
+| Datenbank | nicht öffentlich erreichbar, starkes Passwort, eingeschränkte App-Rolle ([Abschnitt](#datenbank)) |
+| Container | läuft automatisch als Benutzer `node` |
+| Registrierung | `BELEGBAUM_REGISTRATION=closed`, sobald alle Konten angelegt sind |
+| Instanz-Admin | `BELEGBAUM_ADMIN_EMAILS` nur mit bereits registrierten Adressen |
+| Zahlungsanbieter | `BELEGBAUM_SANDBOX_ONLY=1`, solange Stripe und PayPal nur getestet werden ([`zahlungen.md`](zahlungen.md)) |
+| Ausgehende Verbindungen | interne Ziele (etwa ein SMTP-Relay) nur per `BELEGBAUM_OUTBOUND_ALLOW`; zusätzlich eine Egress-Firewall |
+| Backups | automatisch (`BELEGBAUM_BACKUP_INTERVAL_H`) und zusätzlich verschlüsselt an einem anderen Ort; `pg_dump`/`pg_restore` passend zur Hauptversion des Datenbankservers |
+| Startwarnungen | Server-Log nach dem Start prüfen: Zeilen mit ⚠ nennen riskante Einstellungen samt Abhilfe |
+
+## Start
+
+Lokal:
+
+```bash
+npm install
+npm run db:migrate     # läuft auch beim Serverstart
+npm run seed           # optional: Demo-Daten
+npm start              # Port 3000 (PORT)
+```
+
+`npm run restart` startet einen lokal laufenden Server neu und schreibt das Log nach `/tmp/belegbaum.log`. Bei
+`SIGTERM`/`SIGINT` fährt der Server geordnet herunter (Scheduler, HTTP, Datenbank-Pool). Eine systemd-Unit liegt nicht
+bei; Docker Compose ist der vorgesehene Weg.
+
+Docker Compose (`docker-compose.yml`):
+
+- `db`: `postgres:16-alpine`, Volume `belegbaum-pgdata`, Healthcheck `pg_isready`, ohne Port nach außen.
+- `belegbaum`: Image aus dem `Dockerfile` (`node:22-bookworm-slim` mit `postgresql-client-16` und `-17`; die Sicherung nutzt das Werkzeug der Server-Hauptversion), Port nur auf
+  `127.0.0.1:3000` (`BELEGBAUM_BIND=0.0.0.0` für direkten Zugriff, anderer Host-Port mit `BELEGBAUM_HOST_PORT`),
+  Volume `belegbaum-data` unter `/app/data`.
+- Compose stellt den Volume-Namen den Projektnamen voran (Standard: Name des Ordners). Aus einem Ordner `belegbaum`
+  heißen sie `belegbaum_belegbaum-pgdata` und `belegbaum_belegbaum-data` (`docker volume ls`).
+- `scripts/docker-start.sh` übergibt `/app/data` an den Benutzer `node` und startet die Anwendung dann ohne
+  root-Rechte. Ältere Volumes mit root-Dateien werden dabei einmalig umgestellt.
+- Wer den Container selbst mit `user:` startet, sorgt für ein schreibbares `/app/data`:
+  `docker compose run --rm --user root belegbaum chown -R node:node /app/data`.
+- Das Image installiert Abhängigkeiten mit `npm ci` exakt nach `package-lock.json`.
+- `.github/workflows/image.yml` baut aus `main` ein Image nach `ghcr.io/<owner>/belegbaum`.
+
+## Reverse-Proxy, TLS, HSTS
+
+Belegbaum spricht selbst nur HTTP. TLS übernimmt ein Reverse-Proxy, zum Beispiel Caddy:
+
+```
+belegbaum.example.org {
+  reverse_proxy 127.0.0.1:3000
+}
+```
+
+oder nginx (Auszug):
+
+```
+server {
+  listen 443 ssl http2;
+  server_name belegbaum.example.org;
+  # ssl_certificate … / ssl_certificate_key …
+  client_max_body_size 20m;   # Anhänge bis 15 MB, Backup-Upload
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
+```
+
+- `BELEGBAUM_TRUST_PROXY=1` setzen, damit Belegbaum `X-Forwarded-For` und `X-Forwarded-Proto` übernimmt. Erst dann
+  zählen die Rate-Limits je echter IP und Belegbaum sendet HSTS. Ohne Proxy bleibt der Wert aus, sonst lassen sich
+  IP-Adressen fälschen.
+- Nur den Proxy (443/80) nach außen öffnen; App-Port und PostgreSQL bleiben intern.
+- In Produktion tragen die Sitzungs-Cookies das Präfix `__Host-` und das `Secure`-Flag. Über reines HTTP ist dann keine
+  Anmeldung möglich.
+- Content-Security-Policy, Clickjacking-Schutz und CSRF-Prüfung sind eingebaut. Notausgänge nur zur Fehlersuche:
+  `BELEGBAUM_CSP=report-only`, `BELEGBAUM_CSRF=off`.
+
+## Datenbank
+
+- **Nicht veröffentlichen:** Der Datenbank-Container hat kein `ports:`. Außerhalb von Docker PostgreSQL an `localhost`
+  binden.
+- **Eingeschränkte App-Rolle:** Die Rolle aus `POSTGRES_USER` ist im offiziellen Postgres-Image Superuser. Ein Restore
+  spielt per `pg_restore`/`psql` SQL ein; mit Superuser-Rechten hätte ein manipuliertes Backup Zugriff auf den ganzen
+  Datenbankserver (etwa über `COPY … TO PROGRAM`). `scripts/db-app-role.sql` legt eine Rolle ohne Sonderrechte an und
+  überträgt ihr Datenbank, Schema und alle Objekte. Migrationen, Seed-Reset, Backup und Restore laufen danach
+  unverändert. **`deploy/belegbaum-host` erledigt das selbst:** bei `neu`, vor jedem `update` (bestehende Instanzen
+  werden dabei umgestellt) und nach `zurueck`. Rolle und Passwort stehen als `PGUSER_APP`/`PGPASSWORD_APP` in
+  `instanz.env`; `PGPASSWORD` dort bleibt der Superuser für Sicherung und Rückweg und erreicht den App-Container nicht.
+  **Docker Compose (`docker-compose.yml`)** legt die Rolle beim ersten Start auf leerem Volume an
+  (`scripts/docker-db-init.sh`), wenn `PGPASSWORD_APP` in der `.env` steht; `scripts/docker-start.sh` verbindet die
+  Anwendung dann als `PGUSER_APP` (Standard `belegbaum_app`). Ein Volume von vor dieser Umstellung stellt man einmal
+  von Hand um:
+
+  ```bash
+  # 1. Passwort in die .env schreiben
+  echo "PGPASSWORD_APP=$(openssl rand -hex 24)" >> .env
+  # 2. Rolle anlegen und Objekte übertragen (als bisheriger Superuser), Passwort aus der .env
+  docker compose exec -T db psql -U belegbaum -d belegbaum -v app_role=belegbaum_app \
+    -v app_password="$(sed -n 's/^PGPASSWORD_APP=//p' .env)" < scripts/db-app-role.sql
+  # 3. Anwendung neu starten, sie verbindet sich danach als belegbaum_app
+  docker compose up -d
+  ```
+
+  Ohne Docker: `psql -v app_role=… -v app_password=… -d belegbaum -f scripts/db-app-role.sql`. Das Skript ist
+  wiederholbar, etwa nach einem Restore.
+- **Eigenes Schema:** Das SQL nennt keine Schemanamen. Soll Belegbaum in einem eigenen Schema einer bestehenden
+  Datenbank laufen, bekommt seine Rolle dieses Schema als `search_path` (ADR-0009).
+
+## `BELEGBAUM_SECRET`
+
+Aus `BELEGBAUM_SECRET` werden die Signatur der Sitzungen und der Schlüssel für gespeicherte Zugangsdaten abgeleitet:
+2FA-Secrets, SMTP- und IMAP-Passwörter, Zahlungsanbieter-Schlüssel (AES-256-GCM).
+
+- Mit `NODE_ENV=production` startet der Server nur mit einem Secret aus mindestens 32 Zeichen, das kein Beispielwert
+  ist.
+- **Nicht wechseln.** Nach einem Wechsel enden alle Sitzungen, und die gespeicherten Zugangsdaten sind nicht mehr
+  lesbar (der Start warnt mit Liste).
+- Ist ein Wechsel unvermeidbar, weil das Secret bekannt geworden ist:
+  1. Neues Secret setzen und neu starten.
+  2. 2FA der Betroffenen mit `node scripts/reset-2fa.js <email>` zurücksetzen (im Container:
+     `docker compose exec belegbaum node scripts/reset-2fa.js <email>`).
+  3. SMTP-Passwort unter *Einstellungen → E-Mail*, Postfach-Zugang und Anbieter-Schlüssel neu eintragen.
+  4. Portal-Kunden mit 2FA über *Kunde → Portal → 2FA zurücksetzen* entsperren.
+- Backups enthalten die Werte verschlüsselt: Ein Restore auf einer anderen Instanz braucht dasselbe Secret.
+
+## Zugang und Rechte
+
+- Selbstregistrierung schließen (`BELEGBAUM_REGISTRATION=closed`) und Konten über *Einstellungen → Team* einladen.
+- Instanzweite Funktionen (Backups, Restore, Fehlerprotokoll) haben nur Instanz-Admins, nie API-Tokens.
+- API-Tokens handeln mit der Rolle ihres Erstellers, auf Wunsch enger (nur lesen oder je Modul). Konto-Aktionen
+  (Passwort, E-Mail, 2FA, neue Tokens) sind per Token gesperrt. Ungenutzte Tokens löschen.
+- 2FA für alle Konten mit Admin- oder Eigentümerrechten empfehlen.
+- Login-Sperren (Standard 5 Fehlversuche je E-Mail und IP, dann 15 Minuten) stehen zusätzlich in `login_throttle`
+  (nur SHA-256-Schlüssel) und gelten über Neustarts und Instanzen hinweg. Alle Sperren aufheben:
+  `DELETE FROM login_throttle;` und den Server neu starten.
+
+## Überwachung und Logs
+
+| Endpunkt | Zugang | Zweck |
+|---|---|---|
+| `GET /api/health` | öffentlich | Liveness |
+| `GET /api/ready` | öffentlich | Readiness mit Datenbankprüfung |
+| `GET /api/metrics` | Bearer `BELEGBAUM_METRICS_TOKEN` (ohne Token 404) | Prometheus-Metriken, auch im Wartungsmodus |
+| `GET /api/openapi.json`, `/docs` | in Produktion nur angemeldet (`BELEGBAUM_PUBLIC_API_DOCS`) | API-Spezifikation |
+| `GET /api/audit/verify?deep=1` | Modul `audit` | Integrität von Hash-Kette und Archiv |
+| `GET /api/monitoring/status` | Instanz-Admin | Scheduler, Backups, Fehler, Datenbank |
+
+- Das Log ist JSON auf stdout, eine Zeile je Anfrage mit `X-Request-Id`; Tokens in URLs sind maskiert. Eine eigene
+  Rotation gibt es nicht; im Container übernimmt das Docker bzw. journald.
+- Serverfehler erscheinen gruppiert unter *Einstellungen → System & Fehler* (Instanz-Admin) bzw.
+  `GET /api/monitoring/errors`; optional zusätzlich an Sentry (`SENTRY_DSN`).
+- Das GoBD-Archiv wächst nur: Jede Belegversion enthält ihr PDF, empfangene E-Rechnungen liegen als Original darin
+  (Upload bis 15 MB). Speicher und Backups entsprechend bemessen.
+
+## E-Rechnung
+
+- **Ausstellen:** XRechnung (XML) gibt es immer, ZUGFeRD-PDFs nach dem Einschalten unter *Einstellungen → Firma →
+  E-Rechnung*. Vorher die Stammdaten ergänzen (Firma: E-Mail, Telefon, Anschrift, USt-IdNr. oder Steuernummer, IBAN;
+  Kunden: E-Mail, Anschrift, bei öffentlichen Auftraggebern die Leitweg-ID). Die Rechnungsansicht nennt fehlende
+  Angaben, `GET /api/invoices/:id/xrechnung/check` ebenso.
+- **Empfangen:** per Upload unter *Ausgaben → E-Rechnung importieren* oder aus einem IMAP-Postfach je Firma
+  (*Einstellungen → E-Rechnungs-Postfach*). Der Scheduler ruft es ab (Standard alle 30 Minuten), manuell
+  `POST /api/einvoice-inbox/run`. Nicht verarbeitbare Anhänge erscheinen als Fehlschlag, das Original liegt im Archiv.
+  Anmeldung nur mit Benutzername und Passwort (bei großen Mail-Anbietern ein App-Passwort).
+- **Validierung:** Java und der Mustang-Validator werden nur für `npm run validate:einvoice` und in der CI gebraucht.
+
+## Umgebungsvariablen
+
+Diese Liste umfasst alle Variablen, die der Code liest. [`.env.example`](../.env.example) ist die kommentierte
+Vorlage.
+
+**Datenbank**
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `PGHOST` / `PGPORT` | `127.0.0.1` / `5432` | PostgreSQL-Ziel |
+| `PGDATABASE` / `PGUSER` / `PGPASSWORD` | `belegbaum` / `belegbaum` / `belegbaum` | Zugang (auch für Test-Datenbank, Backup und Restore) |
+| `PGPOOL_MAX` | `10` | höchste Zahl Pool-Verbindungen |
+| `PGPOOL_CONNECT_TIMEOUT_MS` | `10000` | Verbindungs-Timeout |
+| `BELEGBAUM_DB_STATEMENT_TIMEOUT_MS` | `60000` | Timeout je Abfrage |
+| `BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS` | `60000` | offene Transaktion ohne Aktivität wird beendet; die Sicherung hebt das Limit für ihre Snapshot-Verbindung auf |
+
+**Server und Sicherheit**
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `PORT` | `3000` | HTTP-Port |
+| `BELEGBAUM_BIND` | `127.0.0.1` | nur Docker Compose: Adresse, an die der Port gebunden wird |
+| `BELEGBAUM_HOST_PORT` | `3000` | nur Docker Compose: Port auf dem Host (im Container bleibt `3000`) |
+| `NODE_ENV` | – | `production`: Secret-Pflicht, `__Host-`-Cookies, HSTS über HTTPS, API-Spezifikation nur angemeldet |
+| `BELEGBAUM_SECRET` | – | Signatur und Schlüssel für gespeicherte Zugangsdaten; in Produktion Pflicht, mindestens 32 Zeichen, nicht wechseln |
+| `BELEGBAUM_TRUST_PROXY` | aus | `1` hinter einem Reverse-Proxy |
+| `BELEGBAUM_LOG_IP` | `gekuerzt` | IP-Adresse im Anfrage-Protokoll (eine JSON-Zeile je Anfrage auf stdout): `gekuerzt` = IPv4 auf /24, IPv6 auf /48 (keine vollständige Adresse, Datenschutz), `voll` = ganze Adresse, `aus` = ohne IP. Rate-Limits und Login-Sperre nutzen unabhängig davon die volle Adresse, nur im Speicher bzw. als Hash |
+| `BELEGBAUM_TIMEZONE` | `Europe/Berlin` | Zeitzone für „heute“ (Beleg- und Zahlungsdatum, Fälligkeit, Mahnlauf, Periodensperre, Nummernmuster) |
+| `BELEGBAUM_PUBLIC_URL` | leer | feste öffentliche Adresse; in Produktion HTTPS, nötig für Zahlungs-Rückkehr, Webhooks und Links in Mails |
+| `BELEGBAUM_REGISTRATION` | `open` | `closed`, `0`, `false` oder `off` schließt die Selbstregistrierung |
+| `BELEGBAUM_REGISTRATION_VERIFY` | an, sobald `BELEGBAUM_SMTP_HOST` gesetzt ist | `1` erzwingt die Bestätigung der E-Mail-Adresse, `0` schaltet sie ab |
+| `BELEGBAUM_SMTP_HOST` / `_PORT` / `_SECURE` / `_USER` / `_PASS` / `_FROM` | aus / `587` / aus / – / – / `_USER` bzw. `belegbaum@localhost` | Mailer der Instanz für Registrierungs-Mails und die Feedback-Benachrichtigung; Belege versendet jede Firma über ihren eigenen SMTP-Zugang. Er gehört dem Betreiber, deshalb sperrt `BELEGBAUM_OFFLINE` ihn nicht |
+| `BELEGBAUM_ADMIN_EMAILS` | leer = erstes Konto | Instanz-Admins (Backups, Überwachung, System & Fehler); die eigene Adresse mit eintragen, sonst verliert das erste Konto die Admin-Rechte |
+| `BELEGBAUM_CSP` | `enforce` | `report-only` meldet nur, `off` schaltet die CSP ab |
+| `BELEGBAUM_CSRF` | an | `off` schaltet den CSRF-Schutz ab (Notausgang) |
+| `BELEGBAUM_PUBLIC_API_DOCS` | außerhalb Produktion öffentlich | `1` erzwingt öffentlich, `0` nur angemeldet |
+| `BELEGBAUM_SANDBOX_ONLY` | `0`, Compose `1` | `1` sperrt Live-Schlüssel und Livemodus der Zahlungsanbieter |
+| `BELEGBAUM_GATEWAYS` | leer (alle) | angebotene Zahlungsanbieter, kommagetrennt (`stripe`, `paypal`, `bank_transfer`); nicht genannte fehlen in Einstellungen, Kundenportal und Webhooks. `belegbaum-host neu --beta` setzt `bank_transfer` |
+| `BELEGBAUM_UPLOAD_DIR` | `data/uploads` | Ablage der Anhänge |
+| `BELEGBAUM_OUTBOUND_ALLOW` | leer | erlaubte interne Ziele für Webhooks, SMTP und IMAP: Hostnamen, IPs, IPv4-Netze, kommagetrennt |
+| `BELEGBAUM_OUTBOUND_ALLOW_PRIVATE` | `0` | `1` schaltet die SSRF-Prüfung ganz ab (nur für Instanzen mit einer einzigen Firma) |
+| `BELEGBAUM_OFFLINE` | `0` | `1` sperrt alle ausgehenden Verbindungen: Mailversand (Mails werden als „simuliert“ protokolliert, Rechnungen als versendet markiert), IMAP, Stripe/PayPal, Push, Webhooks, Sentry |
+| `BELEGBAUM_HINWEIS` | leer | Hinweiszeile unten in der Oberfläche (höchstens 200 Zeichen), z. B. für einen Testbetrieb |
+| `BELEGBAUM_SPERRHINWEIS` | leer | Text im Pop-up, wenn jemand eine gesperrte Funktion anklickt (Versand, Registrierung); leer = „Diese Funktion ist auf dieser Installation nicht verfügbar.“ |
+| `BELEGBAUM_SETUP_CODE` | leer | Einrichtungscode für das erste Konto bei geschlossener Registrierung; gilt nur, solange es kein Konto gibt. `deploy/belegbaum-host` setzt ihn. |
+| `BELEGBAUM_FEEDBACK` | `intern` | Feedback-Knopf: `intern` (Tabelle `feedback`), eine https-Adresse (Knopf öffnet sie) oder `aus`. |
+| `BELEGBAUM_FEEDBACK_MAIL` | – | bei `intern` zusätzlich eine Mail je Rückmeldung an diese Adressen (Komma-Liste), über `BELEGBAUM_SMTP_*`; scheitert sie, bleibt die Rückmeldung gespeichert |
+| `BELEGBAUM_MAILNETZ` | – | nur `deploy/belegbaum-host`: internes Docker-Netz zum Mailserver des Betreibers (`deploy/instanz.mail.compose.yml`) |
+| `BELEGBAUM_FCM_CREDENTIALS` | leer = aus | Service-Account für Push-Nachrichten an die Begleit-App (JSON-Text oder Pfad zu einer JSON-Datei) |
+
+**Rate-Limits** (Fenster `BELEGBAUM_RATELIMIT_WINDOW_MS`, Standard `60000`)
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `BELEGBAUM_RATELIMIT_MAX` | `600` | Anfragen je Fenster und IP |
+| `BELEGBAUM_RATELIMIT_AUTH_MAX` | `30` | Anmeldevorgänge (POST) an `/api/auth` und alle Anfragen an `/api/portal`; lesende Aufrufe wie `/api/auth/me` zählen unter `BELEGBAUM_RATELIMIT_MAX` |
+| `BELEGBAUM_RATELIMIT_PUBLIC_MAX` | `120` | öffentliche Beleglinks |
+| `BELEGBAUM_TRACK_RATELIMIT_MAX` | `300` | Zähl-Pixel `/api/public/track/…` |
+| `BELEGBAUM_MAGIC_LINK_IP_MAX` / `_EMAIL_MAX` | `10` / `3` | Portal-Anmeldelinks je IP bzw. E-Mail in 15 Minuten |
+| `BELEGBAUM_LOGIN_MAX_ATTEMPTS` / `_LOCK_MIN` | `5` / `15` | Fehlversuche und Sperrdauer in Minuten |
+
+**Scheduler, Backup, Überwachung, Auslastung**
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `BELEGBAUM_SCHEDULER` | an | `0` schaltet die Hintergrundjobs ab |
+| `BELEGBAUM_SCHEDULER_INTERVAL_MIN` | `30` | Takt der Hintergrundjobs (mindestens 1) |
+| `BELEGBAUM_MAHNLAUF_MAX` | `50` | höchstens so viele Mahnungen bzw. Zahlungserinnerungen je Firma und Scheduler-Lauf; der Rest folgt im nächsten Lauf |
+| `BELEGBAUM_MAHNLAUF_SEKUNDEN` | `120` | Zeitbudget je Firma für diese Mails; nach drei gescheiterten Mails in Folge endet der Mailversand der Firma für diesen Lauf |
+| `BELEGBAUM_BACKUP_DIR` | `data/backups` | Ablage der Backups |
+| `BELEGBAUM_BACKUP_INTERVAL_H` | `0` (aus) | automatische Backups alle N Stunden; Compose setzt `24` |
+| `BELEGBAUM_BACKUP_KEEP` | `14` | Zahl der aufbewahrten automatischen Backups |
+| `BELEGBAUM_BACKUP_KEEP_UPDATE` | `5` | Zahl der aufbewahrten Update-Sicherungen; nach einem gelungenen Update werden ältere gelöscht (bei offenem Update nie) |
+| `BELEGBAUM_BUILD` | Git-Commit | Kennung des Programmstands für das Update-Protokoll; im Docker-Image per Build-Argument (`BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build`), sonst der Commit des Programmordners; `belegbaum-host bauen`/`update` setzen ihn selbst (Git-Commit, sonst die Datei `.deployed-commit` einer rsync-Kopie) |
+| `BELEGBAUM_UPDATE_BEIM_START` | an | `0`: der Serverstart migriert ohne Update-Prozedur (ohne Vorprüfung, Sicherung, Nachweis); eine stehende Marke „Update unvollständig“ hält den Start trotzdem an |
+| `BELEGBAUM_BACKUP_UPLOAD_MAX_MB` | `1024` | höchste Größe hochgeladener Backup-Dateien |
+| `BELEGBAUM_RESTORE_MAX_BYTES` | 20 GiB | höchste Größe eines Restore-Uploads |
+| `BELEGBAUM_PG_DUMP` / `BELEGBAUM_PG_RESTORE` / `BELEGBAUM_PSQL` | `pg_dump` / `pg_restore` / `psql` | Pfade zu den Werkzeugen (Wiederherstellen: `pg_restore` erzeugt das SQL, `psql` führt es in einer Transaktion aus) |
+| `BELEGBAUM_EXPORT_CONCURRENCY` / `_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe |
+| `BELEGBAUM_METRICS_TOKEN` | leer = aus | Bearer-Token für `/api/metrics` |
+| `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | leer = aus | optionale Weiterleitung an Sentry |
+
+**Nur für Tests und Werkzeuge**
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `BELEGBAUM_TEST_DB` | – | `1` schaltet die Datenbank-Integrationstests ein |
+| `BELEGBAUM_TEST_DB_NAME` | `belegbaum_test` | Name der Test-Datenbank |
+| `BELEGBAUM_TEST_DB_SLOTS` | `4` (npm-Skript) | Zahl paralleler Kopien `_1 … _N` |
+| `BELEGBAUM_ADMIN_PSQL` | `sudo -u postgres psql` | `psql`-Aufruf mit Adminrechten für `scripts/test-db.sh` |
+| `BELEGBAUM_URL` | `http://localhost:3000` | Ziel für `scripts/ui-smoke.mjs` |
+| `BELEGBAUM_UI_LOCALE` | `de` | Sprache des UI-Smoke |
+| `BELEGBAUM_LOADTEST_EMAIL` / `_PASSWORD` | Demo-Zugang | Anmeldung für `npm run loadtest` |
+
+## Datensicherung und Wiederherstellung
+
+- Ein Backup ist ein `tar.gz` aus `pg_dump` (alle Firmen einschließlich GoBD-Archiv), den Anhängen und einem Manifest.
+  Arten: `manual`, `auto`, `pre-restore` (vor einer Wiederherstellung) und `update` (vor den Migrationen eines Updates).
+- Automatisch mit `BELEGBAUM_BACKUP_INTERVAL_H` > 0, Aufbewahrung `BELEGBAUM_BACKUP_KEEP`; von Hand unter
+  *Einstellungen → Datensicherung*.
+- Backups enthalten alle Firmen der Instanz und verschlüsselte Zugangsdaten. Sie gehören zusätzlich verschlüsselt an
+  einen anderen Ort und brauchen beim Restore dasselbe `BELEGBAUM_SECRET`.
+- Die Wiederherstellung ersetzt die ganze Instanz. Sie verlangt eine TOTP-Bestätigung, legt vorher ein
+  Sicherheits-Backup an, läuft im Wartungsmodus (API antwortet mit 503) und wird in der Kette jeder Firma und in
+  `data/backups/restore-log.jsonl` protokolliert.
+- `pg_dump` und `pg_restore` müssen zur Hauptversion des Datenbankservers passen. Zu alte Werkzeuge können nicht dumpen,
+  deutlich neuere schreiben Befehle, die ältere Server nicht kennen (`transaction_timeout`). Das Docker-Image bringt
+  Client 16 und 17 mit und wählt das Werkzeug der Server-Hauptversion selbst; sonst `BELEGBAUM_PG_DUMP`/
+  `BELEGBAUM_PG_RESTORE` setzen. Passt das Werkzeug nicht, verweigert die Update-Prozedur die Sicherung (Exit 1, nichts migriert), weil sich die Sicherung sonst nicht zurückspielen ließe; nur mit `--trotz-werkzeug` läuft sie trotzdem.
+
+## Updates
+
+Ein Update ist ein Befehl. Er prüft, sichert, migriert und weist nach, dass die GoBD-Nachweiskette danach unverändert
+und intakt ist (`src/wartung.js`, ADR-0013).
+
+```bash
+# eigener Server mit deploy/belegbaum-host (alle Instanzen)
+git pull && deploy/belegbaum-host update
+
+# Docker Compose (Schnellstart): die Prozedur läuft beim Start des neuen Images
+git pull && BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
+docker compose logs belegbaum         # Ausgabe der Prozedur; bei Exit-2-Lage startet der Container nicht
+docker compose stop belegbaum && docker compose run --rm belegbaum npm run db:update && docker compose up -d belegbaum   # Fortsetzen von Hand: den Dienst vorher anhalten (er startet sonst nach jedem Abbruch neu und hält eine Verbindung offen)
+
+# jede andere Installation: Server anhalten, dann
+git pull && npm ci --omit=dev
+npm run db:update             # Vorprüfung → Sicherung → Migrationen → Nachprüfung → Nachweis
+npm start
+```
+
+| Schritt | Was geschieht | Bei einem Fehler |
+|---|---|---|
+| Vorprüfung | liest nur: keine andere Verbindung zur Datenbank, Datenbank nicht neuer als das Programm, beide WORM-Trigger aktiv, Kette und Belegarchiv jeder Firma tief geprüft | Exit 1, nichts verändert |
+| Sicherung | App-Backup `belegbaum-…-update.tar.gz` (wie unter *Einstellungen → Datensicherung*), nur wenn Migrationen ausstehen | Exit 1, nichts verändert |
+| Migrationen | setzt zuerst die Marke „Update unvollständig“ in `schema_migrations`, dann `src/migrations/`, jede in eigener Transaktion | Exit 2; Exit 1 nur, wenn feststeht, dass keine Migration angewendet wurde (dann ist die Marke wieder entfernt) |
+| Nachprüfung | jede Firma tief geprüft; das letzte Kettenglied und die letzte Archivversion von vorher tragen noch denselben Hash; **Bestand erhalten**: kein Benutzer, keine Firma und keine Mitgliedschaft, kein Kunde, keine Rechnung, kein Angebot, keine Zahlung und keine Ausgabe ist verschwunden (Zeilenzahlen und IDs von Benutzern und Firmen wie vorher) | Exit 2 |
+| Nachweis | je Firma ein Kettenglied `system.update` mit Version, Migrationen und Sicherung, dann wird die Marke entfernt; jeder Lauf steht zusätzlich in `<Backup-Ordner>/update-log.jsonl` | – |
+
+**Exit 1** heißt: Die Datenbank ist im Stand von vor dem Update, der bisherige Programmstand kann weiterlaufen. **Exit 2**
+heißt: Das Update ist begonnen und nicht abgeschlossen. Die Marke „Update unvollständig“ steht dann in der Datenbank
+selbst; solange sie steht, startet der Server nicht, `db:pruefen` meldet sie, und jeder weitere Abbruch ist wieder
+Exit 2. Ein unerwarteter Absturz während `update` endet ebenfalls mit Exit 2.
+
+- **Benutzer und Daten bleiben:** Ein Update migriert die Datenbank an Ort und Stelle; es leert nichts und legt nichts neu an. Die Nachprüfung belegt das mit der Zeile „Bestand erhalten: 3 Benutzer, 1 Firma, …“. Fehlt danach ein Benutzer, eine Firma oder eine Zeile einer Kerntabelle, ist das ein Befund (Exit 2); dann hilft nur der Rückweg, ein Fortsetzen meldet denselben Befund wieder. Eine Migration, die absichtlich Zeilen einer Kerntabelle entfernt, erklärt das mit `removes: ['clients']` in ihrer Datei (nur diese Tabelle ist dann ausgenommen). Mit Docker Compose liegt die Datenbank im Volume `belegbaum-pgdata`; `docker compose up -d --build` ersetzt nur das Programm-Image, nie das Volume (nicht `docker compose down -v` ausführen).
+- Steht nichts aus, endet `db:update` nach der Vorprüfung mit „Datenbank ist aktuell“, ohne Sicherung und ohne
+  Kettenglied. `--immer-sichern` sichert trotzdem, `--schnell` lässt die PDF-Tiefenprüfung weg, `--json` gibt das
+  Ergebnis maschinenlesbar aus.
+- **Instandhaltung:** `npm run db:pruefen` prüft dasselbe wie die Vorprüfung, ändert nichts und endet mit 0 nur, wenn
+  alles stimmt; geeignet für einen regelmäßigen Lauf (z. B. wöchentlich per Timer mit `--json`).
+  `node scripts/wartung.js protokoll` zeigt die letzten Update-Läufe mit Programmstand (Git-Commit bzw. Build-Kennung).
+  Bei Exit 2 nennt die Ausgabe zusätzlich den vorherigen Programmstand, auf den ein Rückweg zurückgeht
+  (`git checkout <Commit>`, bzw. das Image mit dieser Kennung). Nach einem gelungenen Update bleiben die jüngsten
+  `BELEGBAUM_BACKUP_KEEP_UPDATE` Update-Sicherungen erhalten, ältere werden gelöscht.
+- **Siegel:** `node scripts/wartung.js siegel --json` gibt den letzten Hash von Kette und Belegarchiv jeder Firma aus;
+  außerhalb der Datenbank aufbewahren. `siegel --vergleiche < siegel.json` prüft später, ob alle Einträge bis dahin
+  unverändert sind (Exit 1 bei Abweichung).
+- **Serverstart:** Findet der Server beim Start ausstehende Migrationen in einer bestehenden Datenbank, führt er
+  dieselbe Prozedur aus und startet nur, wenn sie gelingt. Ein Start nach `git pull` oder mit neuem Image migriert damit
+  nie ungeprüft. Steht die Marke „Update unvollständig“, startet er nicht. Ist dieser Lauf gescheitert, versucht ein Neustart mit demselben Stand es nicht erneut (sonst legte
+  jede Runde eines Supervisors eine neue Sicherung an); erneut versucht wird mit `npm run db:update`.
+  `BELEGBAUM_UPDATE_BEIM_START=0` schaltet das ab.
+- **Exit 1 (nichts verändert):** den vorherigen Programmstand weiter nutzen; die Zeile „Weiter:“ nennt den nächsten
+  Schritt für die jeweilige Ursache. Eine schon vorher gebrochene Kette wird gemeldet, nie repariert (AGENTS.md,
+  „Nicht tun“).
+- **Exit 2 (verändert), eins von beiden:**
+  1. *Fortsetzen:* Ursache beheben und erneut `npm run db:update`. Der Lauf erkennt das unvollständige Update, legt
+     keine Sicherung des halben Stands an, prüft vorab Siegel, Bestand und den Fingerabdruck über den ganzen Inhalt von
+     Kette und Archiv gegen den **Ausgangsstand**, den der erste Lauf vor der Marke als Eintrag „begonnen“ ins
+     Update-Protokoll geschrieben hat (auch wenn der Prozess hart beendet wurde). Hat sich die Kette seitdem verändert, fehlt
+     Bestand oder fehlt der Ausgangsstand im Protokoll (Datei verloren), wird nicht fortgesetzt; dann hilft nur der
+     Rückweg. Danach wendet sie den Rest an, prüft nach und vermerkt
+     „Fortsetzung“ samt **allen** Migrationen des Updates in der Kette.
+  2. *Zurück:* auf dem Server `deploy/belegbaum-host zurueck <name>` (vermerkt den Rückweg im Update-Protokoll der Instanz, damit ein späteres Update nicht gegen den Stand des abgebrochenen rechnet). Sonst, ohne Server und ohne Oberfläche:
+     Server anhalten und `node scripts/wartung.js zurueck <Sicherung> --ja` ausführen (Name der Sicherung in der
+     Ausgabe und in `node scripts/wartung.js protokoll`; der Befehl nennt vorher, was er ersetzt, und sichert den
+     jetzigen Stand als `pre-restore`). Er spielt die Sicherung ein, **ohne danach zu migrieren**, und prüft die Kette;
+     danach den vorherigen Programmstand einsetzen und starten. Die Sicherung enthält die Marke nicht, die Marke ist
+     damit weg. Die Oberfläche (*Einstellungen → Datensicherung*) kann dieselbe Sicherung ebenfalls zurückspielen; sie
+     migriert danach aber auf den Stand des laufenden Programms (die Migrationen stehen im Kettenglied
+     „Datensicherung wiederhergestellt“). Das Zurückspielen leert vorher das ganze Schema
+     (auch Tabellen, die erst das gescheiterte Update angelegt hat) und spielt den Dump in **einer** Transaktion ein;
+     Belegbaum braucht dafür ein Schema für sich allein, Tabellen anderer Anwendungen darin gingen verloren. Was nach
+     der Sicherung entstanden ist (Kettenglieder, Belege), ersetzt der Stand der Sicherung; der jetzige Stand bleibt nur
+     in der `pre-restore`-Sicherung. Vorher nennt `zurueck` je Firma, wie viele Kettenglieder und Archivversionen
+     dabei verloren gehen, und die Benutzer, die erst nach der Sicherung angelegt wurden, und verlangt dann
+     `--verluste-ok` (in der Oberfläche steht dieselbe Liste im Bestätigungsfenster, der Knopf wird erst nach einem
+     Häkchen frei; `GET /api/backups/<Name>/impact`); das Kettenglied „Datensicherung wiederhergestellt“ nennt sie
+     ebenfalls. Weicht die Kette von der der Sicherung ab (etwa nach einem früheren Rückweg), ist die Zahl eine
+     Obergrenze. Die Oberfläche schaltet vor dem Zählen und vor der Sicherung des jetzigen Stands den Wartungsmodus
+     ein, damit zwischen Zählen und Einspielen nichts Bestätigtes mehr dazukommt. Scheitert das Zurückspielen, bleibt die Datenbank unverändert (Exit 1, die Oberfläche zeigt einen verständlichen Satz, den
+     Rohtext des Werkzeugs nur das Fehlerprotokoll).
+- **Docker Compose, Exit 2:** Der Container startet nicht (Marke „Update unvollständig“). Fortsetzen: Ursache beheben,
+  dann `docker compose stop belegbaum && docker compose run --rm belegbaum npm run db:update && docker compose up -d belegbaum`. Zurück: `docker compose stop belegbaum`, dann
+  `docker compose run --rm belegbaum node scripts/wartung.js zurueck <Sicherungsname> --ja` (die Sicherungen liegen im
+  Volume `belegbaum-data`, Name im Protokoll: `docker compose run --rm belegbaum node scripts/wartung.js protokoll`),
+  danach den vorherigen Stand auschecken (`git checkout <Commit aus dem Protokoll bzw. der Exit-2-Ausgabe>`) und mit `BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build` neu bauen. Die
+  Fehlermeldung des Containers und die „Weiter“-Zeilen nennen diese Befehle selbst, wenn die Prozedur im Container läuft.
+- **Kette schon vor dem Update gebrochen (Exit 1, „Kette nicht intakt“):** Die Prozedur migriert dann nichts und
+  repariert nichts. Der bisherige Programmstand läuft weiter. Die Ursache (wer hat auf die Datenbank geschrieben, was
+  zeigen die letzten Sicherungen?) wird geklärt und nach Abschnitt 12 der Verfahrensdokumentation festgehalten. Wer
+  Programmänderungen trotzdem einspielen muss, tut das bewusst am Nachweis vorbei und dokumentiert es: Server mit
+  `BELEGBAUM_UPDATE_BEIM_START=0` starten (migriert ohne Prüfung; bleibt eine Marke „Update unvollständig“ stehen, startet er
+  auch dann nicht) oder `npm run db:migrate`. Die Kette bleibt dabei
+  gebrochen und wird weiter gemeldet.
+  Der geregelte Weg ist die **bestätigte Störung**: `npm run db:update -- --kette-bekannt "<Ursache und wo sie
+  dokumentiert ist>"` (mindestens vier Wörter). Die Prozedur sichert und migriert dann wie gewohnt. Weil `verify` bei
+  einer gebrochenen Kette nur den ersten Befund meldet, vergleicht sie je Firma einen **Fingerabdruck über
+  den ganzen Inhalt** aller Kettenglieder und Archivversionen von vorher mit nachher (das tut sie bei jedem Update mit ausstehenden Migrationen, nicht nur hier; gebildet über feste Spalten, das PDF geht nur als `pdf_hash` ein, eine später angefügte Spalte ändert ihn nicht): jede weitere Änderung bis zum
+  Stand von vor dem Update ist ein Befund (Exit 2); angehängt werden darf, doch jedes angehängte Glied wird einzeln auf seinen
+  Vorgänger-Hash geprüft. Die Ausgabe sagt am Ende ausdrücklich
+  „Nachweiskette weiterhin NICHT intakt“. Begründung und Befunde stehen im Protokoll (`kette_bekannt`,
+  `kette_befunde`) und im Kettenglied `system.update`. Repariert wird nichts: `db:pruefen` bleibt rot, bis die Ursache
+  nach Verfahrensdokumentation Abschnitt 12 aufgearbeitet ist.
+- Für Überwachung gilt: jeder Exit-Code ungleich 0 ist ein Befund (1 nichts verändert, 2 verändert, 64 falscher Aufruf).
+- Laufen mehrere Anwendungsprozesse auf derselben Datenbank, alle anhalten; `--trotz-verbindungen` nur, wenn sicher
+  kein Belegbaum-Prozess mehr läuft.
+
+Es gibt keine Release-Linien; Korrekturen erscheinen auf `main` ([`SECURITY.md`](../SECURITY.md)).
+
+## Mehrere Instanzen
+
+Rate-Limits, Wartungsmodus und Metriken liegen im Speicher und gelten je Prozess. Der Scheduler läuft in jedem
+Prozess; bei mehreren Instanzen auf allen außer einer `BELEGBAUM_SCHEDULER=0` setzen. Login-Sperren liegen zusätzlich in
+der Datenbank und gelten instanzübergreifend.
+
+## Last- und Performancetest
+
+Die Werkzeuge kommen ohne zusätzliche Abhängigkeiten aus und laufen nur gegen Wegwerf-Datenbanken:
+
+```bash
+createdb belegbaum_perf                 # Name muss auf _perf enden
+export PGDATABASE=belegbaum_perf BELEGBAUM_SCHEDULER=0
+npm run db:migrate && npm run seed
+npm run perf:seed -- --scale 1          # Massendaten, nur in Datenbanken *_perf
+PORT=3100 BELEGBAUM_RATELIMIT_MAX=1000000 BELEGBAUM_RATELIMIT_AUTH_MAX=100000 node src/server.js &
+npm run loadtest -- --url http://localhost:3100 --seconds 5 --concurrency 10   # optional --only dashboard,search
+PGDATABASE=belegbaum_perf node scripts/sql-profile.js /api/dashboard /api/projects
+```
+
+`loadtest` gibt je Szenario Anfragen pro Sekunde sowie p50/p95/p99 aus und endet mit Exit-Code 1, wenn Anfragen
+scheitern. `sql-profile.js` nennt die langsamsten SQL-Abfragen je Endpunkt.
+
+Gemessen am 2026-12-08 (Laptop, PostgreSQL 16 in Docker, `perf:seed --scale 3` mit 150 000 Rechnungen, dazu
+20 000 Kettenglieder und 20 000 Archivversionen mit je 40 KB; Datenbank knapp 1 GB):
+
+| Vorgang | Dauer |
+|---|---|
+| `db:pruefen` (tief) | 7 s |
+| `db:update --immer-sichern` (Sicherung 900 MB, Fingerabdruck, Nachprüfung) | 2 min 12 s |
+| `zurueck … --ja --verluste-ok` (Sicherung des jetzigen Stands, Einspielen, Prüfung) | 3 min 12 s |
+| Lasttest, 10 Verbindungen | 0 Fehler; p95 unter 300 ms für Listen und Details, 1,2–2,8 s für Dashboard, Rechnungssuche und Auswertungen |
+
+Die Sicherung braucht etwa so viel freien Platz wie die Datenbank groß ist; reicht er nicht, bricht das Update vor
+jeder Änderung ab.
+
+- Der Report-Builder setzt `SET LOCAL jit = off`, weil die JIT-Übersetzung von PostgreSQL bei großen Auswertungen
+  länger dauern kann als die Abfrage selbst. `PGOPTIONS='-c jit=off'` schaltet JIT bei Bedarf für alle Verbindungen ab.
+- Die Suche nutzt `ILIKE` ohne Trigramm-Index; ein `pg_trgm`-Index brachte bei mittleren Datenmengen wenig, weil der
+  Planer den Datumsindex bevorzugt.
+
+## Grenzen
+
+- **WORM in der Anwendung:** Wer Superuser-Rechte an der Datenbank hat, kann die Trigger entfernen. Ein externer
+  Zeitstempel ist nicht eingebaut. Datenbankrechte einschränken, Backups versioniert und extern aufbewahren.
+- **E-Rechnung:** kein PEPPOL; ZUGFeRD nur im Profil EN 16931. Beim Einlesen gibt es eine Plausibilitätsprüfung, keine
+  volle Schematron-Validierung; ZUGFeRD 1.0, verschlüsselte PDFs und eingebettete Anhänge werden nicht verarbeitet.
+  Das Postfach kennt kein OAuth2.
+- **Anzahlungsrechnungen:** steuerliche Darstellung nicht abgenommen; XRechnung ohne `PrepaidAmount` (BT-113),
+  Steuerrundung je Satz ±1 Cent.
+- **Preise:** Fehlende Positionspreise ergänzt der Server; angegebene Preise erzwingt er nur mit „Preise sperren“.
+- **Mail-Tracking** ist unzuverlässig (Datenschutz-Proxys der Mail-Programme) und muss eingeschaltet werden.
+- **Sprachen:** Deutsch und Englisch; Wechselkurse werden von Hand gepflegt, ein Steuersatz je Position.
+- **Altersstruktur** listet höchstens 5000 offene Posten; die Summen gelten für alle.
+- **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `paid_at` stehen in der
+  Sitzungszeit der Datenbank (meist UTC); Zahlungen kurz nach Mitternacht am Monatsersten können in Auswertungen dem
+  Vormonat zufallen.
+- **Backup und Restore** gelten immer für die ganze Instanz.
+- **Import** legt Belege als Entwurf mit neuer Nummer an; Originalnummer und Status werden nicht übernommen.
+
+## Kompatibilität
+
+| Umgebung | Version | Quelle |
+|---|---|---|
+| Node.js | 22 oder neuer | `package.json` (`engines`) |
+| PostgreSQL | 14 oder neuer; CI und Compose nutzen 16 | `.github/workflows/ci.yml`, `docker-compose.yml` |
+| Docker-Image | `node:22-bookworm-slim`, `postgresql-client-16`/`-17`, Start ohne root | `Dockerfile`, `scripts/docker-start.sh` |
+| Browser | aktuelle Browser mit ES-Modulen | `public/js/` |
+| E-Rechnungs-Validierung | Java 11 oder neuer, nur für `npm run validate:einvoice` | `scripts/validate-einvoice.sh` |

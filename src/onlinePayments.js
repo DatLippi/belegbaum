@@ -1,0 +1,306 @@
+'use strict';
+
+/**
+ * Online-Bezahlung im Kundenportal.
+ *
+ * Ablauf: `startCheckout` legt einen Zahlungsvorgang (`payment_attempts`) an und leitet zum Anbieter
+ * weiter. Rückkehr (`handleReturn`) und Webhooks (`handleWebhook`) fragen den Anbieter und rufen
+ * `settle` auf – dort wird unter Zeilensperre genau einmal gebucht, egal wie oft und in welcher
+ * Reihenfolge Rückkehr und Webhook eintreffen. Ausstehende SEPA-Lastschriften bleiben am Vorgang;
+ * `payments` enthält nur tatsächlich eingegangenes Geld.
+ */
+const crypto = require('crypto');
+const db = require('./db');
+const gateways = require('./integrations');
+const gatewayConfig = require('./gatewayConfig');
+const { METHOD_LABEL } = require('./payments');
+const { recalcInvoicePayment, getInvoice } = require('./documents');
+const { nextNumber, round, log, assertPeriodOpen, businessToday } = require('./utils');
+const archive = require('./archive');
+const webhooks = require('./webhooks');
+const push = require('./push');
+
+const { httpError } = require('./errorHandler');
+const RESULT_STATES = ['succeeded', 'pending', 'failed', 'cancelled'];
+
+/** Öffentliche Basis-URL für Rückkehr- und Webhook-Adressen (in Produktion fest vorgeben). */
+function baseUrl(req) {
+  const configured = String(process.env.BELEGBAUM_PUBLIC_URL || '').replace(/\/+$/, '');
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured) throw httpError(503, 'BELEGBAUM_PUBLIC_URL ist für Online-Zahlungen in Produktion erforderlich.');
+    let url;
+    try {
+      url = new URL(configured);
+    } catch (_) {
+      throw httpError(503, 'BELEGBAUM_PUBLIC_URL muss eine gültige HTTPS-URL sein.');
+    }
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+      throw httpError(503, 'BELEGBAUM_PUBLIC_URL muss eine gültige HTTPS-URL ohne Zugangsdaten sein.');
+    }
+  }
+  if (configured) return configured;
+  // Ohne BELEGBAUM_PUBLIC_URL (nur außerhalb der Produktion): den Host-Header nur für lokale Adressen übernehmen –
+  // sonst könnte ein gefälschter Host Rückkehr-/Anmeldelinks auf eine fremde Domain lenken (Origin ebenso nie).
+  const host = String(req.get('host') || '');
+  if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i.test(host)) return `${req.protocol}://${host}`;
+  return `http://localhost:${Number(process.env.PORT) || 3000}`;
+}
+
+const invoiceCurrency = (company, invoice) => String(invoice.currency || company.currency || 'EUR').toUpperCase();
+
+/** Zahlungsarten für diese Rechnung: [{ method, gateway, label }] – je Methode gewinnt der erste Anbieter. */
+async function availableMethods(company, invoice) {
+  const balance = round(invoice.balance != null ? invoice.balance : invoice.total - invoice.amount_paid);
+  const currency = invoiceCurrency(company, invoice);
+  const out = [];
+  for (const entry of await gatewayConfig.load(company)) {
+    if (!gatewayConfig.isReady(entry)) continue;
+    if (entry.min_amount != null && balance < Number(entry.min_amount)) continue;
+    if (entry.max_amount != null && balance > Number(entry.max_amount)) continue;
+    const driver = gateways.get(entry.gateway);
+    for (const method of entry.methods) {
+      if (!driver.methods.includes(method) || out.some((o) => o.method === method)) continue;
+      const currencies = driver.currencies && driver.currencies[method];
+      if (currencies && !currencies.includes(currency)) continue;
+      out.push({ method, gateway: entry.gateway, label: METHOD_LABEL[method] || method });
+    }
+  }
+  return out;
+}
+
+/** Ausstehende Vorgänge (z. B. SEPA im Einzug) je Rechnung. */
+async function pendingByInvoice(companyId, invoiceIds) {
+  const ids = invoiceIds.map(Number).filter(Boolean);
+  if (!ids.length) return new Map();
+  const rows = await db.all(
+    `SELECT id, invoice_id, gateway, method, amount, currency, created_at FROM payment_attempts
+     WHERE company_id=? AND status='pending' AND invoice_id = ANY(?::int[]) ORDER BY id`,
+    companyId,
+    ids
+  );
+  return new Map(rows.map((r) => [r.invoice_id, r]));
+}
+
+/** Bezahlvorgang starten → { redirect_url, attempt }. */
+async function startCheckout({ company, client, invoice, method, base }) {
+  const choice = (await availableMethods(company, invoice)).find((m) => m.method === method);
+  if (!choice || choice.gateway === 'bank_transfer') throw httpError(400, 'Diese Zahlungsart ist nicht verfügbar.');
+  if ((await pendingByInvoice(company.id, [invoice.id])).size) {
+    throw httpError(409, 'Für diese Rechnung ist bereits eine Zahlung in Bearbeitung.');
+  }
+  const entry = await gatewayConfig.get(company, choice.gateway);
+  const driver = gateways.get(choice.gateway);
+  const token = crypto.randomBytes(24).toString('hex');
+  const attempt = { token, amount: round(invoice.balance), currency: invoiceCurrency(company, invoice) };
+  const info = await db.run(
+    `INSERT INTO payment_attempts (company_id, client_id, invoice_id, gateway, method, token, amount, currency)
+     VALUES (?,?,?,?,?,?,?,?)`,
+    company.id,
+    invoice.client_id,
+    invoice.id,
+    choice.gateway,
+    method,
+    token,
+    attempt.amount,
+    attempt.currency
+  );
+  attempt.id = info.lastInsertRowid;
+  try {
+    const r = await driver.createCheckout({
+      cfg: entry.config,
+      testMode: entry.test_mode,
+      company,
+      client,
+      invoice,
+      attempt,
+      method,
+      returnUrl: `${base}/api/pay/return/${token}`,
+      cancelUrl: `${base}/api/pay/cancel/${token}`,
+    });
+    await db.run('UPDATE payment_attempts SET provider_ref=?, updated_at=now() WHERE id=?', r.providerRef, attempt.id);
+    return { redirect_url: r.redirectUrl, attempt: token };
+  } catch (e) {
+    await db.run(`UPDATE payment_attempts SET status='failed', failure_reason=?, updated_at=now() WHERE id=?`, String(e.message).slice(0, 500), attempt.id);
+    throw e.status ? e : httpError(502, e.message);
+  }
+}
+
+/**
+ * Ergebnis des Anbieters übernehmen. Unter `FOR UPDATE` auf den Vorgang: Erfolg bucht genau eine
+ * Zahlung (Nummernkreis, Rechnungsstand), `pending`/`failed`/`cancelled` ändern nur den Status.
+ * Ein Erfolg ist endgültig; fehlgeschlagene/abgebrochene Vorgänge öffnet nur eine Erfolgsmeldung wieder.
+ */
+async function settle(attemptId, result) {
+  if (!result || !RESULT_STATES.includes(result.status)) return { changed: false };
+  const outcome = await db.tx(async (t) => {
+    const a = await t.get('SELECT * FROM payment_attempts WHERE id=? FOR UPDATE', attemptId);
+    if (!a || a.status === 'succeeded' || a.status === result.status) return { attempt: a, changed: false };
+    if (['failed', 'cancelled'].includes(a.status) && result.status !== 'succeeded') return { attempt: a, changed: false };
+    const company = await t.get('SELECT * FROM companies WHERE id=?', a.company_id);
+    const invoice = a.invoice_id ? await t.get('SELECT * FROM invoices WHERE id=? AND company_id=?', a.invoice_id, a.company_id) : null;
+
+    if (result.status !== 'succeeded') {
+      await t.run('UPDATE payment_attempts SET status=?, failure_reason=?, updated_at=now() WHERE id=?', result.status, String(result.reason || '').slice(0, 500), a.id);
+      return { attempt: { ...a, status: result.status }, changed: true, company, invoice };
+    }
+
+    // Meldet der Anbieter eine andere Währung als beim Start des Vorgangs, nicht als Zahlung in Belegwährung buchen
+    // (Beträge wären falsch) – der Vorgang bleibt zur Prüfung stehen und landet im Fehler-Monitoring
+    if (result.currency && a.currency && String(result.currency).toUpperCase() !== String(a.currency).toUpperCase()) {
+      await t.run(
+        `UPDATE payment_attempts SET status='failed', failure_reason=?, updated_at=now() WHERE id=?`,
+        `Währung ${result.currency} statt ${a.currency} – bitte beim Zahlungsanbieter prüfen`,
+        a.id
+      );
+      require('./monitoring').captureError(new Error(`Zahlungsvorgang ${a.id}: Währung ${result.currency} statt ${a.currency}`), { source: 'payments' });
+      return { attempt: { ...a, status: 'failed' }, changed: true, company, invoice };
+    }
+    const paymentDate = businessToday();
+    assertPeriodOpen(company, paymentDate);
+    const amount = round(result.amount != null && !Number.isNaN(Number(result.amount)) ? result.amount : a.amount);
+    // Ohne Anbieter-Referenz eine neutrale Vorgangsnummer – nie den Token (öffnet die Rückkehr-URL)
+    const reference = String(result.reference || a.provider_ref || `vorgang-${a.id}`);
+    const existing = await t.get('SELECT id, number FROM payments WHERE company_id=? AND gateway=? AND transaction_reference=?', a.company_id, a.gateway, reference);
+    let payment = existing;
+    if (!payment) {
+      const clientId = a.client_id || (invoice && invoice.client_id);
+      if (!clientId) throw new Error(`Zahlungsvorgang ${a.id}: Kunde existiert nicht mehr`);
+      const number = await nextNumber(company, 'payment', t);
+      const label = `${gateways.get(a.gateway).label} – ${METHOD_LABEL[a.method] || a.method}`;
+      const info = await t.run(
+        `INSERT INTO payments (company_id, client_id, invoice_id, number, payment_date, amount, method, transaction_reference, notes, gateway)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        a.company_id,
+        clientId,
+        invoice ? invoice.id : null,
+        number,
+        paymentDate,
+        amount,
+        a.method,
+        reference,
+        `Online-Zahlung (${label})`,
+        a.gateway
+      );
+      payment = { id: info.lastInsertRowid, number };
+    }
+    if (invoice) await recalcInvoicePayment(invoice.id, t);
+    await t.run(`UPDATE payment_attempts SET status='succeeded', payment_id=?, failure_reason='', updated_at=now() WHERE id=?`, payment.id, a.id);
+    return { attempt: { ...a, status: 'succeeded' }, changed: true, company, invoice, payment, amount, created: !existing };
+  });
+  if (outcome.changed) await afterSettle(outcome, result);
+  return outcome;
+}
+
+/** Protokoll (Hash-Kette), GoBD-Archiv und Webhooks nach einer Statusänderung. */
+async function afterSettle({ attempt, company, invoice, payment, amount, created }, result) {
+  const entity = invoice ? 'invoice' : 'payment';
+  const entityId = invoice ? invoice.id : payment ? payment.id : null;
+  const what = `${METHOD_LABEL[attempt.method] || attempt.method} über ${gateways.get(attempt.gateway).label}`;
+  const docRef = invoice ? `Rechnung ${invoice.number}` : `Zahlungsvorgang ${attempt.id}`;
+  if (attempt.status === 'succeeded') {
+    if (!created) return;
+    await log(company.id, null, entity, entityId, 'paid_online', `Online-Zahlung ${payment.number} über ${amount} ${attempt.currency} für ${docRef} (${what})`);
+    if (invoice) {
+      const updated = await getInvoice(company.id, invoice.id);
+      await archive.archiveDocument(company, 'invoice', updated, null).catch((e) => console.error('GoBD-Archivierung:', e.message));
+      webhooks.dispatch(company.id, 'invoice.paid', { invoice_id: invoice.id, number: invoice.number, amount, method: attempt.method }).catch(() => {});
+    }
+    push.notifyAsync(company.id, 'payment_received', invoice ? { entity: 'invoice', id: invoice.id } : undefined);
+  } else if (attempt.status === 'pending') {
+    await log(company.id, null, entity, entityId, 'payment_pending', `Zahlung für ${docRef} in Bearbeitung (${what}, ${attempt.amount} ${attempt.currency})`);
+  } else if (attempt.status === 'failed') {
+    await log(company.id, null, entity, entityId, 'payment_failed', `Online-Zahlung für ${docRef} fehlgeschlagen (${what})${result.reason ? ': ' + result.reason : ''}`);
+  }
+}
+
+async function attemptByToken(token) {
+  return db.get('SELECT * FROM payment_attempts WHERE token=?', String(token || ''));
+}
+
+/** Rückkehr vom Anbieter: Status beim Anbieter abfragen (nie der URL vertrauen) und übernehmen. */
+async function handleReturn(token) {
+  const a = await attemptByToken(token);
+  if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
+  if (['open', 'pending'].includes(a.status) && a.provider_ref) {
+    const company = await db.get('SELECT * FROM companies WHERE id=?', a.company_id);
+    const entry = await gatewayConfig.get(company, a.gateway);
+    const result = await gateways.get(a.gateway).confirmReturn({ cfg: entry.config, testMode: entry.test_mode, attempt: a });
+    await settle(a.id, result);
+  }
+  const now = await db.get('SELECT status, invoice_id FROM payment_attempts WHERE id=?', a.id);
+  return { status: now.status, invoice_id: now.invoice_id };
+}
+
+/** Abbruch beim Anbieter: offener Vorgang wird beendet. */
+async function handleCancel(token) {
+  const a = await attemptByToken(token);
+  if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
+  if (a.status === 'open') await db.run(`UPDATE payment_attempts SET status='cancelled', updated_at=now() WHERE id=? AND status='open'`, a.id);
+  return { status: a.status === 'open' ? 'cancelled' : a.status, invoice_id: a.invoice_id };
+}
+
+/** Webhook eines Anbieters: Signatur prüft der Treiber, danach je Ereignis `settle`. */
+async function handleWebhook(gatewayRowId, key, { headers, rawBody }) {
+  const entry = await gatewayConfig.findForWebhook(gatewayRowId, key);
+  const driver = entry && gateways.allowed(entry.gateway) && gateways.get(entry.gateway);
+  if (!entry || !driver || !driver.parseWebhook) throw httpError(404, 'Unbekannter Webhook');
+  if (entry.config_error) throw httpError(503, entry.config_error);
+  const results = await driver.parseWebhook({ cfg: entry.config, testMode: entry.test_mode, headers, rawBody });
+  let handled = 0;
+  for (const r of results) {
+    let a = r.providerRef
+      ? await db.get('SELECT * FROM payment_attempts WHERE company_id=? AND gateway=? AND provider_ref=?', entry.company_id, entry.gateway, r.providerRef)
+      : null;
+    if (!a && r.attemptToken) {
+      a = await db.get('SELECT * FROM payment_attempts WHERE company_id=? AND gateway=? AND token=?', entry.company_id, entry.gateway, r.attemptToken);
+    }
+    if (!a) continue;
+    if ((await settle(a.id, r)).changed) handled += 1;
+  }
+  return { received: results.length, handled };
+}
+
+/**
+ * Kompatibilität für Stripe-Sessions, die vor Einführung der Zahlungsvorgänge gestartet wurden
+ * (`#/portal?stripe=success&session_id=…`). Die Session muss zu dieser Rechnung gehören.
+ */
+async function confirmLegacyStripe(company, invoice, sessionId) {
+  const entry = await gatewayConfig.get(company, 'stripe');
+  if (!sessionId || !gatewayConfig.isReady(entry)) throw httpError(400, 'Keine gültige Zahlungsreferenz.');
+  const booked = await db.get('SELECT id FROM payments WHERE company_id=? AND invoice_id=? AND transaction_reference=?', company.id, invoice.id, sessionId);
+  if (booked) return { status: 'succeeded' };
+  let a = await db.get('SELECT * FROM payment_attempts WHERE company_id=? AND gateway=? AND provider_ref=?', company.id, 'stripe', sessionId);
+  if (a && a.invoice_id !== invoice.id) throw httpError(400, 'Zahlungsreferenz gehört nicht zu dieser Rechnung.');
+  const result = await gateways.get('stripe').confirmReturn({ cfg: entry.config, attempt: { provider_ref: sessionId } });
+  if (!a) {
+    if (result.clientReference !== `invoice-${invoice.id}`) throw httpError(400, 'Zahlungsreferenz gehört nicht zu dieser Rechnung.');
+    const info = await db.run(
+      `INSERT INTO payment_attempts (company_id, client_id, invoice_id, gateway, method, token, provider_ref, amount, currency)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      company.id,
+      invoice.client_id,
+      invoice.id,
+      'stripe',
+      'credit_card',
+      crypto.randomBytes(24).toString('hex'),
+      sessionId,
+      round(invoice.balance),
+      invoiceCurrency(company, invoice)
+    );
+    a = { id: info.lastInsertRowid };
+  }
+  await settle(a.id, result);
+  return { status: (await db.get('SELECT status FROM payment_attempts WHERE id=?', a.id)).status };
+}
+
+module.exports = {
+  baseUrl,
+  availableMethods,
+  pendingByInvoice,
+  startCheckout,
+  settle,
+  handleReturn,
+  handleCancel,
+  handleWebhook,
+  confirmLegacyStripe,
+};

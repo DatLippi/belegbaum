@@ -1,0 +1,104 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='saubere Datenbank|nichts ausstehend|neu geschrieben' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:132 word: 'belegbaum-server' becomes 'archive_documents'
+# exit: 1
+# digest: 460fcbe5e897307b
+FAIL  kette-unveraendert. a planted defect made the check fail at src/wartung.js:132: word: 'belegbaum-server' becomes 'archive_documents' (exit 1)
+✖ Update: saubere Datenbank mit ausstehender Migration – gesichert, migriert, Kette unverändert, Nachweis angehängt (536.798477ms)
+✖ Update: nichts ausstehend – keine Sicherung, kein Kettenglied, Exit ok (Kontrolle) (145.107797ms)
+✖ Nachprüfung: neu geschriebene, in sich stimmige Kette fällt beim Vergleich auf (473.618856ms)
+✖ Nachprüfung: neu geschriebenes, in sich stimmiges Belegarchiv fällt beim Vergleich auf (148.801034ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1445.413724
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:96:1
+✖ Update: saubere Datenbank mit ausstehender Migration – gesichert, migriert, Kette unverändert, Nachweis angehängt (536.798477ms)
+  Error: Firma nicht gefunden
+      at nextNumber (<project>/src/utils.js:156:19)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async createInvoiceTx (<project>/src/documents.js:181:62)
+      at async Object.tx (<project>/src/db.js:106:20)
+      at async firmaMitKette (<project>/test/integration/wartung.integration.test.js:59:15)
+      at async TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:97:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at test/integration/wartung.integration.test.js:122:1
+✖ Update: nichts ausstehend – keine Sicherung, kein Kettenglied, Exit ok (Kontrolle) (145.107797ms)
+  error: duplicate key value violates unique constraint "users_email_key"
+      at <project>/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Object.run (<project>/src/db.js:73:15)
+      at async seedCompany (<project>/test/helpers/testDb.js:89:13)
+      at async firmaMitKette (<project>/test/integration/wartung.integration.test.js:56:31)
+      at async TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:123:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    length: 208,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (email)=(test@example.org) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'users',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'users_email_key',
+    file: 'nbtinsert.c',
+    line: '666',
+    routine: '_bt_check_unique'
+  }
+
+test at test/integration/wartung.integration.test.js:198:1
+✖ Nachprüfung: neu geschriebene, in sich stimmige Kette fällt beim Vergleich auf (473.618856ms)
+  Error: Firma nicht gefunden
+      at nextNumber (<project>/src/utils.js:156:19)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async createInvoiceTx (<project>/src/documents.js:181:62)
+      at async Object.tx (<project>/src/db.js:106:20)
+      at async firmaMitKette (<project>/test/integration/wartung.integration.test.js:59:15)
+      at async TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:199:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at test/integration/wartung.integration.test.js:213:1
+✖ Nachprüfung: neu geschriebenes, in sich stimmiges Belegarchiv fällt beim Vergleich auf (148.801034ms)
+  error: duplicate key value violates unique constraint "users_email_key"
+      at <project>/node_modules/pg-pool/index.js:45:11
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Object.run (<project>/src/db.js:73:15)
+      at async seedCompany (<project>/test/helpers/testDb.js:89:13)
+      at async firmaMitKette (<project>/test/integration/wartung.integration.test.js:56:31)
+      at async TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:214:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    length: 208,
+    severity: 'ERROR',
+    code: '23505',
+    detail: 'Key (email)=(test@example.org) already exists.',
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: 'public',
+    table: 'users',
+    column: undefined,
+    dataType: undefined,
+    constraint: 'users_email_key',
+    file: 'nbtinsert.c',
+    line: '666',
+    routine: '_bt_check_unique'
+  }

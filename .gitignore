@@ -1,0 +1,32 @@
+# Abhängigkeiten (werden im Image/CI per npm ci neu installiert)
+node_modules/
+
+# Lokale Konfiguration und Geheimnisse – .env.example ist die Vorlage und bleibt eingecheckt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Laufzeitdaten: Anhänge, Backups, Restore-Protokoll (enthalten personenbezogene Daten!)
+data/
+logs/
+*.jsonl
+
+# Protokolle
+*.log
+
+# Lokale Werkzeug- und Editoreinstellungen
+.claude/
+
+# Betriebssystem und IDE
+.DS_Store
+Thumbs.db
+__MACOSX/
+.idea/
+.vscode/
+work/
+# Sitzungsablagen der Werkzeuge bleiben außerhalb des Repos (auch halbfertige *.tmp)
+/sessions/

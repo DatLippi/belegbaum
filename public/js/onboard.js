@@ -1,0 +1,337 @@
+// Onboarding: Willkommens-Screen, Tooltips, Tour, Demo-Daten.
+import { api } from './api.js';
+import { html, toast, openModal } from './ui.js';
+import { at } from './i18n/admin.js';
+import './i18n/locales/onboard.js';
+import './i18n/locales/common.js';
+
+/** Fabrik `driver()` aus driver.js, nach dem ersten Laden gesetzt. @type {any} */
+let createDriver;
+
+/** @type {string | null} */
+let currentUserId = null;
+
+/** Zuletzt geladener Onboarding-Status (für die Beispieldaten-Knöpfe in leeren Ansichten). */
+let lastStatus = { welcome_seen: false, demo_data_loaded: false, demo_allowed: false };
+
+/** Keys im LocalStorage: bb-onboard:{type}:v1:{userId} */
+function key(type) {
+  return `bb-onboard:${type}:v1:${currentUserId}`;
+}
+
+/** Prüft, ob ein Flag gesetzt ist (ohne Speicherzugriff, z. B. privater Modus: nicht gesehen). */
+function seen(type) {
+  try {
+    return localStorage.getItem(key(type)) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Setzt ein Flag (ohne Speicherzugriff gilt es nur für diese Sitzung – der Server merkt sich den Welcome-Screen). */
+function mark(type) {
+  try {
+    localStorage.setItem(key(type), '1');
+  } catch (_) {
+    /* privater Modus o. Ä. */
+  }
+}
+
+/** Prüft, ob Welcome-Screen schon gesehen (localStorage + Server). */
+export function seenWelcome() {
+  return seen('welcome');
+}
+
+/** Lädt Onboarding-Status vom Server. */
+export async function loadOnboardStatus(userId) {
+  currentUserId = String(userId);
+  try {
+    // Der Endpunkt antwortet ohne `data`-Hülle: { welcome_seen, demo_data_loaded, demo_allowed }
+    const res = await api.get('/onboard/status');
+    lastStatus = res;
+    // Schon auf einem anderen Gerät gesehen: hier nicht noch einmal zeigen
+    if (res.welcome_seen) mark('welcome');
+    return res;
+  } catch {
+    return { welcome_seen: false, demo_data_loaded: false, demo_allowed: false };
+  }
+}
+
+/**
+ * Knopf „Beispieldaten laden“ für leere Ansichten – nur für Eigentümer und Admins (wie der Server).
+ * Nur dort einsetzen, wo die Beispieldaten etwas anlegen: Kunden, Produkte, Rechnungen, Ausgaben.
+ * @param {'client' | 'product' | 'invoice' | 'expense'} kind
+ */
+export function demoButton(kind) {
+  return lastStatus.demo_allowed ? html`<button class="btn ghost" data-demo="${kind}">${at('onboard.demo.load')}</button>` : '';
+}
+
+/**
+ * Klicks auf `[data-demo]` (siehe demoButton) laden die Beispieldaten; danach zeichnet `onLoaded` die Ansicht neu.
+ * @param {() => void} onLoaded
+ */
+export function initDemoButtons(onLoaded) {
+  document.addEventListener('click', async (e) => {
+    const btn = e.target instanceof Element ? /** @type {HTMLButtonElement | null} */ (e.target.closest('[data-demo]')) : null;
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await api.post('/onboard/demo-data');
+      lastStatus = { ...lastStatus, demo_data_loaded: true };
+      toast(at('onboard.toast.demo_loaded'), 'success');
+      onLoaded();
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+}
+
+/** Zeigt den Willkommens-Screen (Modal). */
+export async function showWelcomeScreen(onDone) {
+  const draw = (withDemo, demoAllowed) => {
+    const modal = openModal({
+      title: '',
+      bodyHtml: html`
+        <div class="onboard-welcome">
+          <div class="onboard-brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
+          <h1>${at('onboard.welcome.title')}</h1>
+          <p class="muted">${at('onboard.welcome.subtitle')}</p>
+          <ul class="onboard-steps">
+            <li>${at('onboard.welcome.step1')}</li>
+            <li>${at('onboard.welcome.step2')}</li>
+            <li>${at('onboard.welcome.step3')}</li>
+          </ul>
+          ${demoAllowed
+            ? html`<label class="onboard-demo">
+                <input type="checkbox" id="onboard-demo" ${withDemo ? 'checked' : ''}>
+                <span>${at('onboard.welcome.demo_label')}</span>
+              </label>`
+            : ''}
+        </div>
+      `,
+      footerHtml: html`
+        <button class="btn ghost" data-skip>${at('onboard.welcome.cta_skip')}</button>
+        <button class="btn primary" data-start>${at('onboard.welcome.cta_start')}</button>
+      `,
+      wide: true,
+    });
+
+    const startBtn = /** @type {HTMLButtonElement} */ (modal.el.querySelector('[data-start]'));
+    const skipBtn = /** @type {HTMLButtonElement} */ (modal.el.querySelector('[data-skip]'));
+    const demoCheck = /** @type {HTMLInputElement|null} */ (modal.el.querySelector('#onboard-demo'));
+
+    startBtn.onclick = async () => {
+      startBtn.disabled = true;
+      try {
+        // Server-Flag setzen
+        await api.post('/onboard/welcome');
+        // Demo-Daten laden falls gewünscht
+        if (demoCheck?.checked) {
+          await api.post('/onboard/demo-data');
+          toast(at('onboard.toast.demo_loaded'), 'success');
+        }
+        mark('welcome');
+        modal.close();
+        onDone?.();
+        toast(at('onboard.toast.welcome_done'), 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+        startBtn.disabled = false;
+      }
+    };
+
+    skipBtn.onclick = async () => {
+      await api.post('/onboard/welcome');
+      mark('welcome');
+      modal.close();
+      onDone?.();
+    };
+  };
+
+  // Prüfen ob Demo-Daten schon geladen sind
+  const status = await loadOnboardStatus(currentUserId);
+  draw(status.demo_data_loaded, status.demo_allowed);
+}
+
+/**
+ * Registriert einen Tooltip für ein Feature.
+ * @param {string} feature Name des Features (Merker `tooltip:<feature>` im Browserspeicher)
+ * @param {{ selector: string, textKey: string, position?: 'top'|'bottom', offset?: number }} options
+ *   `textKey` ist ein Wörterbuch-Schlüssel; der Text wird beim Anzeigen über `at()` aufgelöst.
+ */
+export function registerTooltip(feature, options) {
+  const { selector, textKey, position = 'top', offset = 8 } = options;
+  if (seen(`tooltip:${feature}`)) return;
+
+  const target = /** @type {HTMLElement | null} */ (document.querySelector(selector));
+  // Jede Ansicht ruft initCoreTooltips() erneut auf: ein Element nur einmal belegen
+  if (!target || target.dataset.onboardTip) return;
+  target.dataset.onboardTip = feature;
+
+  const show = () => {
+    if (seen(`tooltip:${feature}`) || document.querySelector(`.onboard-tooltip[data-feature="${feature}"]`)) return;
+    const tip = document.createElement('div');
+    tip.className = `onboard-tooltip onboard-tooltip--${position}`;
+    tip.setAttribute('role', 'tooltip');
+    tip.dataset.feature = feature;
+    tip.innerHTML = String(html`
+      <div class="onboard-tooltip-content">${at(textKey)}</div>
+      <div class="onboard-tooltip-arrow"></div>
+      <button class="onboard-tooltip-dismiss" aria-label="${at('common.action.close')}">×</button>
+    `);
+    document.body.appendChild(tip);
+    positionTooltip(tip, target, offset);
+    /** @type {HTMLButtonElement | null} */
+    const dismissBtn = tip.querySelector('.onboard-tooltip-dismiss');
+    if (dismissBtn) {
+      dismissBtn.onclick = () => {
+        tip.remove();
+        mark(`tooltip:${feature}`);
+      };
+    }
+    // Klick außerhalb schließt
+    const onClickOutside = (e) => {
+      if (!tip.contains(e.target) && e.target !== target) {
+        tip.remove();
+        document.removeEventListener('click', onClickOutside);
+      }
+    };
+    setTimeout(() => document.addEventListener('click', onClickOutside), 0);
+    // ESC schließt
+    const onEsc = (e) => {
+      if (e.key === 'Escape') {
+        tip.remove();
+        document.removeEventListener('keydown', onEsc);
+      }
+    };
+    document.addEventListener('keydown', onEsc);
+  };
+
+  // Bei Hover/Focus zeigen
+  const trigger = () => {
+    if (!seen(`tooltip:${feature}`)) show();
+  };
+  target.addEventListener('mouseenter', trigger, { once: true });
+  target.addEventListener('focus', trigger, { once: true });
+}
+
+/** Positioniert Tooltip relativ zum Target. */
+function positionTooltip(tip, target, offset) {
+  const rect = target.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const scrollY = window.scrollY;
+  const scrollX = window.scrollX;
+
+  // Default: top
+  let top = rect.top + scrollY - tipRect.height - offset;
+  let left = rect.left + scrollX + rect.width / 2 - tipRect.width / 2;
+
+  // Viewport-Korrektur
+  if (left < 8) left = 8;
+  if (left + tipRect.width > window.innerWidth - 8) left = window.innerWidth - tipRect.width - 8;
+  if (top < 8) {
+    top = rect.bottom + scrollY + offset;
+    tip.classList.remove('onboard-tooltip--top');
+    tip.classList.add('onboard-tooltip--bottom');
+  }
+
+  tip.style.top = `${top}px`;
+  tip.style.left = `${left}px`;
+}
+
+/** Wartet kurz, bis ein Element im DOM steht (z. B. nach dem Wechsel aufs Dashboard). */
+async function waitFor(selector, timeoutMs = 3000) {
+  const until = Date.now() + timeoutMs;
+  while (!document.querySelector(selector) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/**
+ * Startet die geführte Tour (driver.js 1.x aus `public/vendor/`, siehe dortige README).
+ * Die Tour läuft auf dem Dashboard, weil dort alle Schritte ein Ziel haben.
+ */
+export async function startTour() {
+  if (!createDriver) {
+    loadStyle('/vendor/driver.css');
+    await loadScript('/vendor/driver.js.iife.js');
+    createDriver = /** @type {any} */ (window).driver?.js?.driver;
+    if (!createDriver) {
+      toast(at('onboard.toast.tour_failed'), 'error');
+      return;
+    }
+  }
+  if (!location.hash.startsWith('#/dashboard')) location.hash = '#/dashboard';
+  await waitFor('.kpi');
+  const tour = createDriver({
+    animate: true,
+    overlayOpacity: 0.55,
+    showProgress: true,
+    progressText: '{{current}} / {{total}}',
+    nextBtnText: at('onboard.tour.cta_next'),
+    prevBtnText: at('onboard.tour.cta_prev'),
+    doneBtnText: at('onboard.tour.cta_done'),
+    closeBtnLabel: at('common.action.close'),
+    allowClose: true,
+    steps: [
+      { element: '.sidebar', popover: { title: at('onboard.tour.step1_title'), description: at('onboard.tour.step1_text'), side: 'right' } },
+      { element: '.topbar', popover: { title: at('onboard.tour.step2_title'), description: at('onboard.tour.step2_text'), side: 'bottom' } },
+      { element: '#view a[href="#/invoices/new"]', popover: { title: at('onboard.tour.step3_title'), description: at('onboard.tour.step3_text'), side: 'bottom' } },
+      { element: () => document.querySelector('.kpi')?.parentElement, popover: { title: at('onboard.tour.step4_title'), description: at('onboard.tour.step4_text'), side: 'bottom' } },
+      { element: '.sidebar a[href="#/settings"]', popover: { title: at('onboard.tour.step5_title'), description: at('onboard.tour.step5_text'), side: 'right' } },
+    ],
+    // Mit eigenem onDestroyStarted beendet driver.js die Tour erst nach destroy()
+    onDestroyStarted: (_el, _step, { driver }) => {
+      mark('tour');
+      driver.destroy();
+      toast(at('onboard.toast.tour_done'), 'success');
+    },
+  });
+  tour.drive();
+}
+
+/** Lädt ein Stylesheet einmalig. */
+function loadStyle(href) {
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
+/** Lädt ein Script dynamisch. */
+function loadScript(src) {
+  /** @type {Promise<void>} */
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = () => resolve();
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+/**
+ * Kern-Tooltips: Feature-Name (Merker im Browserspeicher, unverändert seit der ersten Fassung), Ziel-Selektor,
+ * Wörterbuch-Schlüssel. Der Text wird erst beim Anzeigen über `at()` geholt, damit ein Sprachwechsel greift.
+ * @type {ReadonlyArray<[string, string, string]>}
+ */
+const CORE_TOOLTIPS = [
+  ['invoice-create', '[data-href="#/invoices/new"], a[href="#/invoices/new"]', 'onboard.tooltip.invoice_create'],
+  ['einvoice', '[name="einvoice"]', 'onboard.tooltip.einvoice'],
+  ['period-lock', '[name="lock_date"]', 'onboard.tooltip.period_lock'],
+  ['bank-import', '[data-href="#/banks"], a[href="#/banks"]', 'onboard.tooltip.bank_import'],
+  ['dunning', '[data-href="#/dunning"], a[href="#/dunning"]', 'onboard.tooltip.dunning'],
+  ['projects', '[data-href="#/projects"], a[href="#/projects"]', 'onboard.tooltip.projects'],
+  ['expenses', '[data-href="#/expenses"], a[href="#/expenses"]', 'onboard.tooltip.expenses'],
+  ['reports', '[data-href="#/reports"], a[href="#/reports"]', 'onboard.tooltip.reports'],
+];
+
+/** Initialisiert Tooltips für Kern-Features. */
+export function initCoreTooltips() {
+  for (const [feature, selector, textKey] of CORE_TOOLTIPS) {
+    registerTooltip(feature, { selector, textKey });
+  }
+}

@@ -1,0 +1,79 @@
+# Changelog
+
+Notable changes to Belegbaum. There are no release lines yet; `main` is the current state. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## 0.9.0 – beta (2026-12)
+
+### Security and operation
+
+- Docker Compose quick start: the application connects with its own database role `belegbaum_app` without superuser
+  rights, created on the first start (`PGPASSWORD_APP`, `scripts/docker-db-init.sh`). Existing volumes switch over as
+  described in [`docs/betrieb.md`](docs/betrieb.md#datenbank).
+- `deploy/belegbaum-host` runs every instance with a restricted database role and switches existing instances on
+  `update`.
+- Email addresses are only bound with proof: team members are added by invitation, and a changed profile address only
+  takes effect after a confirmation link.
+- Findings of the security audit of 2026-12-09 fixed ([`docs/berichte/2026-12-09-security-audit.md`](docs/berichte/2026-12-09-security-audit.md)).
+- The request log stores IP addresses shortened by default (IPv4 /24, IPv6 /48; `BELEGBAUM_LOG_IP`).
+- `BELEGBAUM_GATEWAYS` limits the payment providers an instance offers, for example to bank transfer only.
+
+### Updates
+
+- Update procedure with proof of the chain: `npm run db:update`, `npm run db:pruefen`,
+  `node scripts/wartung.js zurueck <Sicherung> --ja` (the way back, without a server), `deploy/belegbaum-host
+  update|pruefen|zurueck`. The server start migrates an existing database only through this procedure (ADR-0013,
+  [`docs/betrieb.md`](docs/betrieb.md#updates)).
+- The re-check proves the existing data (users, companies, documents), the way back states beforehand what it
+  discards, the log records the program version, update backups are cleaned up, and a known chain disturbance can be
+  confirmed with a reason (`--kette-bekannt`).
+
+- Backup downloads, the API viewer `/docs` and the start page also work when Belegbaum or its data directory lives
+  under a hidden folder such as `~/.local` (Express answered 404 before).
+
+- Reloading pages no longer counts against the sign-in limit: behind a shared IP address (office, NAT), people were
+  sent back to the sign-in page with a valid session after a few page loads.
+
+### Interface
+
+- The sidebar scrolls as one column, so the last entries (Reports, Archive, Settings) are never hidden behind its
+  footer on laptop screens; on touch devices the feedback button moves into the help menu; document numbers on
+  the dashboard no longer wrap; on very narrow phones (320 px and below) the key figures stack so amounts fit.
+- Phones: invoice selection boxes have a 44 px touch area; after an XRechnung download with notes, a short
+  confirmation appears and the notes sit in a closable box below the buttons instead of a long message over them.
+- On phones held sideways the floating feedback button no longer covers list rows; feedback is in the help menu.
+- The feedback button sits in the header next to Help instead of floating over tables; on phones, touch screens and
+  short windows it is in the help menu.
+- Phones: invoice and quote line items show description, amount, quantity, price and VAT without sideways scrolling.
+- On 320 px phones the header tightens so page titles stay on one line without hyphenation.
+- The sign-in page loads without a failed request: `GET /api/auth/me?optional=1` answers `{ "user": null }` instead of
+  401 when nobody is signed in; without `optional` the endpoint still answers 401.
+- English mails: invoice, reminder and dunning mails of a company set to English are English (text, amounts,
+  dates, default interest line, dunning fee item), like its PDF. Sign-up, email-change and team-invite mails follow
+  the interface language.
+- Empty tables on phones (bank reconciliation, archive) keep their message in view instead of cutting it off.
+- Messages no longer pile up over dialogs: at most two at a time (one on phones), and a new dialog clears the
+  success messages.
+- New look "Leitsystem" as the default (area colours, Archivo typeface, drawn symbols, its own mark); the previous look
+  stays selectable as "Klassisch" (Settings → Account & 2FA). Design rules: [`DESIGN.md`](DESIGN.md).
+- Onboarding: welcome screen, optional demo data, guided tour, tooltips and empty states with next steps.
+- A new invoice or quote without clients offers to create the first client in place.
+- The sign-in page names the demo account only when it exists (`npm run seed`).
+- On phones the invoice, quote, client and expense lists show each entry as a card with labelled fields instead of a
+  table that scrolls sideways; the side menu scrolls on low screens, and buttons and fields are at least 44 px tall on
+  touch screens, and the smallest text on phones is 12 px.
+- The English interface no longer shows German leftovers in empty lists and PDF design names; a test checks that
+  every text key the interface uses exists in German and English.
+- A page that fails to load says so and offers "Try again".
+- On phones the header stays one line and feedback moves into the help menu instead of floating over the content.
+- The greeting after sign-in uses the account's language.
+- When an XRechnung is missing required details, the check offers buttons straight to the client or company details;
+  the company page highlights the missing fields and returns to the invoice after saving.
+
+### Server operation
+
+- `deploy/belegbaum-host`: Caddy in front, one instance per company, internal networks, offline operation and a notice
+  line. Instances start empty; the first account is created in the browser with a setup code. Locked functions
+  (sending, registration) stay visible and explain themselves in a pop-up.
+- Feedback button in the interface; operators read the messages with `belegbaum-host feedback` and can receive them by
+  email (`--feedback-mail`).

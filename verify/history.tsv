@@ -1,0 +1,373 @@
+ts	id	event	commit	hash	note	result
+2026-12-07T11:31:02Z	vorpruefung-schreibt-nicht	add	3e217d6	2e204f1956c884b9	Scheitert die Vorprüfung (manipulierte Kette, unbekannte Migration, WORM-Trigger aus, fremde Verbindung, zweites Update), bleiben schema_migrations, Sicherungen und audit_chain unverändert und update() meldet veraendert=false	unchecked
+2026-12-07T11:31:02Z	kette-unveraendert	add	3e217d6	2e204f1956c884b9	Nach erfolgreichem Update sind alle vorher vorhandenen Glieder von audit_chain und archive_documents bitgleich, genau ein Glied system.update kommt je Firma hinzu, eine Sicherung kind=update liegt vor; vergleiche() erkennt eine neu geschriebene, in sich stimmige Kette	unchecked
+2026-12-07T11:31:02Z	exit-ehrlich	add	3e217d6	2e204f1956c884b9	Scheitert eine Migration nach einer Änderung, meldet update() veraendert=true mit Sicherungsnamen und die CLI endet mit Exit 2; Befunde ohne Änderung enden mit Exit 1, falscher Aufruf mit 64	unchecked
+2026-12-07T11:31:02Z	start-geschuetzt	add	3e217d6	2e204f1956c884b9	Der Serverstart migriert eine bestehende Datenbank nur über update(); bei kaputter Kette wirft beimStart und nichts wird angewendet; ein gescheiterter Startlauf wird bei Neustarts nicht wiederholt und legt keine weiteren Sicherungen an	unchecked
+2026-12-07T11:31:03Z	vorpruefung-schreibt-nicht	run	3e217d6	2e204f1956c884b9	exit 0, 5.5 s	holds
+2026-12-07T11:31:08Z	kette-unveraendert	run	3e217d6	2e204f1956c884b9	exit 0, 3.6 s	holds
+2026-12-07T11:31:12Z	exit-ehrlich	run	3e217d6	2e204f1956c884b9	exit 0, 3.6 s	holds
+2026-12-07T11:31:15Z	start-geschuetzt	run	3e217d6	2e204f1956c884b9	exit 0, 4.1 s	holds
+2026-12-07T11:32:40Z	vorpruefung-schreibt-nicht	mutate	3e217d6	2e204f1956c884b9	killed 1, survived 11, invalid 0. 12 planted of 490 possible, seed 7. Report in verify/mutation/vorpruefung-schreibt-nicht.txt	killed 1 of 12
+2026-12-07T11:34:01Z	vorpruefung-schreibt-nicht	mutate	3e217d6	2e204f1956c884b9	killed 4, survived 6, invalid 0. 10 planted of 79 possible, seed 11. Report in verify/mutation/vorpruefung-schreibt-nicht.txt	killed 4 of 10
+2026-12-07T11:35:08Z	vorpruefung-schreibt-nicht	mutate	3e217d6	2e204f1956c884b9	killed 7, survived 3, invalid 0. 10 planted of 67 possible, seed 12. Report in verify/mutation/vorpruefung-schreibt-nicht.txt	killed 7 of 10
+2026-12-07T11:36:48Z	kette-unveraendert	mutate	3e217d6	2e204f1956c884b9	killed 8, survived 2, invalid 0. 10 planted of 31 possible, seed 21. Report in verify/mutation/kette-unveraendert.txt	killed 8 of 10
+2026-12-07T11:37:21Z	exit-ehrlich	mutate	3e217d6	2e204f1956c884b9	killed 4, survived 4, invalid 0. 8 planted. Report in verify/mutation/exit-ehrlich.txt	killed 4 of 8
+2026-12-07T11:46:43Z	vorpruefung-schreibt-nicht	run	3e217d6	3f67bcef285bec44	exit 0, 5.4 s	holds
+2026-12-07T11:46:48Z	kette-unveraendert	run	3e217d6	3f67bcef285bec44	exit 0, 6.4 s	holds
+2026-12-07T11:46:55Z	exit-ehrlich	run	3e217d6	3f67bcef285bec44	exit 0, 5.8 s	holds
+2026-12-07T11:47:00Z	start-geschuetzt	run	3e217d6	3f67bcef285bec44	exit 0, 3.8 s	holds
+2026-12-07T11:47:15Z	exit-ehrlich	amend	3e217d6	3f67bcef285bec44	was {"property":"Scheitert eine Migration nach einer Änderung, meldet update() veraendert=true mit Sicherungsnamen und die CLI endet mit Exit 2; Befunde ohne Änderung enden mit Exit 1, falscher Aufruf mit 64","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Migration scheitert|CLI' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Judge pass-1: Abbruch nach Änderung muss auch über Marke und unlesbaren Zustand Exit 2 sein; drei neue Tests	unchecked
+2026-12-07T11:47:15Z	kette-unveraendert	amend	3e217d6	3f67bcef285bec44	was {"property":"Nach erfolgreichem Update sind alle vorher vorhandenen Glieder von audit_chain und archive_documents bitgleich, genau ein Glied system.update kommt je Firma hinzu, eine Sicherung kind=update liegt vor; vergleiche() erkennt eine neu geschriebene, in sich stimmige Kette","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='saubere Datenbank|nichts ausstehend|neu geschriebene' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Belegarchiv-Vergleich hat eigenen Test bekommen	unchecked
+2026-12-07T11:47:15Z	start-geschuetzt	amend	3e217d6	3f67bcef285bec44	was {"property":"Der Serverstart migriert eine bestehende Datenbank nur über update(); bei kaputter Kette wirft beimStart und nichts wird angewendet; ein gescheiterter Startlauf wird bei Neustarts nicht wiederholt und legt keine weiteren Sicherungen an","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Serverstart' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Startsperre gilt jetzt auch bei Marke Update unvollständig	unchecked
+2026-12-07T11:47:15Z	vorpruefung-schreibt-nicht	sync	3e217d6	3f67bcef285bec44	Vorprüfung unverändert bis auf Fortsetzungsmeldung und Sicherung-Überspringen; Tests grün	holds
+2026-12-07T11:47:15Z	vorpruefung-schreibt-nicht	run	3e217d6	3f67bcef285bec44	exit 0, 5.3 s	holds
+2026-12-07T11:47:21Z	kette-unveraendert	run	3e217d6	3f67bcef285bec44	exit 0, 4.6 s	holds
+2026-12-07T11:47:25Z	exit-ehrlich	run	3e217d6	3f67bcef285bec44	exit 0, 7 s	holds
+2026-12-07T11:47:32Z	start-geschuetzt	run	3e217d6	3f67bcef285bec44	exit 0, 5.2 s	holds
+2026-12-07T11:48:26Z	kette-unveraendert	mutate	3e217d6	3f67bcef285bec44	killed 2, survived 6, invalid 0. 8 planted of 608 possible, seed 1. Report in verify/mutation/kette-unveraendert.txt	killed 2 of 8
+2026-12-07T11:49:35Z	exit-ehrlich	mutate	3e217d6	3f67bcef285bec44	killed 2, survived 6, invalid 0. 8 planted of 608 possible, seed 1. Report in verify/mutation/exit-ehrlich.txt	killed 2 of 8
+2026-12-07T11:50:27Z	start-geschuetzt	mutate	3e217d6	3f67bcef285bec44	killed 2, survived 6, invalid 0. 8 planted of 608 possible, seed 1. Report in verify/mutation/start-geschuetzt.txt	killed 2 of 8
+2026-12-07T11:50:35Z	exit-ehrlich	amend	3e217d6	3f67bcef285bec44	was {"property":"Scheitert eine Migration nach einer Änderung, meldet update() veraendert=true mit Sicherungsnamen und die CLI endet mit Exit 2; Befunde ohne Änderung enden mit Exit 1, falscher Aufruf mit 64","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Migration scheitert|CLI|Abbruch nach Änderung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Marke macht verändert zur Eigenschaft der Datenbank	unchecked
+2026-12-07T11:50:35Z	start-geschuetzt	amend	3e217d6	3f67bcef285bec44	was {"property":"Der Serverstart migriert eine bestehende Datenbank nur über update(); bei kaputter Kette wirft beimStart und nichts wird angewendet; ein gescheiterter Startlauf wird bei Neustarts nicht wiederholt und legt keine weiteren Sicherungen an","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Serverstart|Abbruch nach Änderung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Startsperre bei Marke	unchecked
+2026-12-07T11:50:35Z	vorpruefung-schreibt-nicht	run	3e217d6	3f67bcef285bec44	exit 0, 5.8 s	holds
+2026-12-07T11:50:41Z	kette-unveraendert	run	3e217d6	3f67bcef285bec44	exit 0, 4.4 s	holds
+2026-12-07T11:50:45Z	exit-ehrlich	run	3e217d6	3f67bcef285bec44	exit 0, 7.4 s	holds
+2026-12-07T11:50:53Z	start-geschuetzt	run	3e217d6	3f67bcef285bec44	exit 0, 5.4 s	holds
+2026-12-07T13:41:14Z	vorpruefung-schreibt-nicht	run	b45d954	3f67bcef285bec44	exit 1, 0.2 s	broken
+2026-12-07T13:41:15Z	kette-unveraendert	run	b45d954	3f67bcef285bec44	exit 1, 0.2 s	broken
+2026-12-07T13:41:15Z	exit-ehrlich	run	b45d954	3f67bcef285bec44	exit 1, 0.2 s	broken
+2026-12-07T13:41:15Z	start-geschuetzt	run	b45d954	3f67bcef285bec44	exit 1, 0.2 s	broken
+2026-12-07T13:41:29Z	vorpruefung-schreibt-nicht	run	b45d954	3f67bcef285bec44	exit 0, 5.3 s	holds
+2026-12-07T13:41:34Z	kette-unveraendert	run	b45d954	3f67bcef285bec44	exit 0, 4.4 s	holds
+2026-12-07T13:41:38Z	exit-ehrlich	run	b45d954	3f67bcef285bec44	exit 0, 7.1 s	holds
+2026-12-07T13:41:45Z	start-geschuetzt	run	b45d954	3f67bcef285bec44	exit 0, 5.5 s	holds
+2026-12-07T14:07:57Z	exit-ehrlich	amend	85c55b0	d292702f479a4ffc	was {"property":"Ist eine Migration angewendet oder der Stand unklar, meldet update() veraendert=true, die Marke ~update-unvollstaendig bleibt stehen und die CLI endet mit Exit 2; nur ohne angewendete Migration Exit 1 und Marke entfernt; ein Folgelauf setzt fort und schließt mit Nachweis ab; falscher Aufruf 64","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Migration scheitert|CLI|Abbruch nach Änderung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: CLI scripts/wartung.js gehört zur Zusage (Exit-Codes)	unchecked
+2026-12-07T14:07:57Z	start-geschuetzt	amend	85c55b0	7e22da0cf8f32390	was {"property":"Der Serverstart migriert eine bestehende Datenbank nur über update(); bei kaputter Kette oder stehender Marke Update unvollständig wirft beimStart und nichts wird angewendet; ein gescheiterter Startlauf wird bei Neustarts nicht wiederholt und legt keine weiteren Sicherungen an","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Serverstart|Abbruch nach Änderung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Startsperre liegt in src/server.js und db.js (migrate)	unchecked
+2026-12-07T14:07:57Z	archiv-tiefenpruefung	add	85c55b0	d97f9065859d2c34	Die Tiefenprüfung meldet ein fehlendes oder verändertes archiviertes PDF mit Beleg und Version; ohne Tiefenprüfung bleibt es unbemerkt (dokumentiert)	unchecked
+2026-12-07T14:07:57Z	sicherung-restore-manifest	add	85c55b0	69686183ad03b868	Eine Sicherung mit Marke ~update-unvollstaendig im Manifest wird nicht als neuere Version abgewiesen, unbekannte echte Migrationen schon	unchecked
+2026-12-07T14:07:57Z	waived-public-js-views-settings-js	waive	85c55b0		Beschriftung der Backup-Art „vor Update“ in der Oberfläche: Text, keine Logik	waived
+2026-12-07T14:07:57Z	waived-public-js-i18n-locales-settings-js	waive	85c55b0		Beschriftung der Backup-Art „vor Update“ in der Oberfläche: Text, keine Logik	waived
+2026-12-07T14:07:57Z	vorpruefung-schreibt-nicht	run	85c55b0	b6304c53760f54da	exit 0, 5.5 s	holds
+2026-12-07T14:08:03Z	kette-unveraendert	run	85c55b0	b6304c53760f54da	exit 0, 7.8 s	holds
+2026-12-07T14:08:11Z	exit-ehrlich	run	85c55b0	d292702f479a4ffc	exit 0, 7.1 s	holds
+2026-12-07T14:08:18Z	start-geschuetzt	run	85c55b0	7e22da0cf8f32390	exit 0, 5.6 s	holds
+2026-12-07T14:08:24Z	archiv-tiefenpruefung	run	85c55b0	d97f9065859d2c34	exit 0, 3.4 s	holds
+2026-12-07T14:08:27Z	sicherung-restore-manifest	run	85c55b0	69686183ad03b868	exit 0, 0.2 s	holds
+2026-12-07T14:08:59Z	archiv-tiefenpruefung	mutate	85c55b0	d97f9065859d2c34	killed 3, survived 5, invalid 0. 8 planted of 220 possible, seed 1. Report in verify/mutation/archiv-tiefenpruefung.txt	killed 3 of 8
+2026-12-07T14:09:01Z	sicherung-restore-manifest	mutate	85c55b0	69686183ad03b868	killed 1, survived 7, invalid 0. 8 planted of 760 possible, seed 1. Report in verify/mutation/sicherung-restore-manifest.txt	killed 1 of 8
+2026-12-07T14:09:01Z	vorpruefung-schreibt-nicht	sync	85c55b0	b6304c53760f54da	Seit dem letzten Abgleich: Fortsetzen, Sperrverlust, Stellenangaben im Befund (src/wartung.js); Tests grün	holds
+2026-12-07T14:09:01Z	kette-unveraendert	sync	85c55b0	b6304c53760f54da	Seit dem letzten Abgleich: Fortsetzen, Sperrverlust, Stellenangaben im Befund (src/wartung.js); Tests grün	holds
+2026-12-07T14:09:01Z	vorpruefung-schreibt-nicht	run	85c55b0	b6304c53760f54da	exit 0, 5.3 s	holds
+2026-12-07T14:09:07Z	kette-unveraendert	run	85c55b0	b6304c53760f54da	exit 0, 5.2 s	holds
+2026-12-07T14:09:12Z	exit-ehrlich	run	85c55b0	d292702f479a4ffc	exit 0, 7.1 s	holds
+2026-12-07T14:09:19Z	start-geschuetzt	run	85c55b0	7e22da0cf8f32390	exit 0, 5 s	holds
+2026-12-07T14:09:24Z	archiv-tiefenpruefung	run	85c55b0	d97f9065859d2c34	exit 0, 3.1 s	holds
+2026-12-07T14:09:27Z	sicherung-restore-manifest	run	85c55b0	69686183ad03b868	exit 0, 0.2 s	holds
+2026-12-07T19:35:51Z	rueckweg-ohne-server	add	bfc6a27	3c4274442a62fd36	Nach Exit 2 spielt 'wartung.js zurueck <Sicherung> --ja' den Stand von vor dem Update ein, ohne zu migrieren: Marke weg, alle Glieder von vorher unverändert, Kette intakt; ohne --ja ändert er nichts; ist pg_dump nicht von der Hauptversion des Servers, verweigert update die Sicherung (nichts migriert)	unchecked
+2026-12-07T19:35:51Z	vorpruefung-schreibt-nicht	run	bfc6a27	6b5eab1f2be79b63	exit 0, 6.1 s	holds
+2026-12-07T19:35:57Z	kette-unveraendert	run	bfc6a27	6b5eab1f2be79b63	exit 0, 5.1 s	holds
+2026-12-07T19:36:02Z	exit-ehrlich	run	bfc6a27	2f165aabe471ebba	exit 0, 7.8 s	holds
+2026-12-07T19:36:10Z	start-geschuetzt	run	bfc6a27	7461d3da60f1596b	exit 0, 6.5 s	holds
+2026-12-07T19:36:17Z	archiv-tiefenpruefung	run	bfc6a27	d97f9065859d2c34	exit 0, 3.3 s	holds
+2026-12-07T19:36:20Z	sicherung-restore-manifest	run	bfc6a27	7fcb07464717e8f1	exit 0, 0.2 s	holds
+2026-12-07T19:36:20Z	rueckweg-ohne-server	run	bfc6a27	3c4274442a62fd36	exit 0, 5.6 s	holds
+2026-12-07T19:37:26Z	rueckweg-ohne-server	mutate	bfc6a27	3c4274442a62fd36	killed 4, survived 6, invalid 0. 10 planted of 1233 possible, seed 1. Report in verify/mutation/rueckweg-ohne-server.txt	killed 4 of 10
+2026-12-07T19:37:26Z	vorpruefung-schreibt-nicht	sync	bfc6a27	6b5eab1f2be79b63	Seit dem letzten Abgleich: Rückweg-Befehl zurueck, Werkzeugprüfung, Wortlaut, Sperr-Client verworfen; Tests 27 von 27 grün	holds
+2026-12-07T19:37:26Z	kette-unveraendert	sync	bfc6a27	6b5eab1f2be79b63	Seit dem letzten Abgleich: Rückweg-Befehl zurueck, Werkzeugprüfung, Wortlaut, Sperr-Client verworfen; Tests 27 von 27 grün	holds
+2026-12-07T19:37:27Z	exit-ehrlich	sync	bfc6a27	2f165aabe471ebba	Seit dem letzten Abgleich: Rückweg-Befehl zurueck, Werkzeugprüfung, Wortlaut, Sperr-Client verworfen; Tests 27 von 27 grün	holds
+2026-12-07T19:37:27Z	start-geschuetzt	sync	bfc6a27	7461d3da60f1596b	Seit dem letzten Abgleich: Rückweg-Befehl zurueck, Werkzeugprüfung, Wortlaut, Sperr-Client verworfen; Tests 27 von 27 grün	holds
+2026-12-07T19:37:27Z	sicherung-restore-manifest	sync	bfc6a27	7fcb07464717e8f1	Seit dem letzten Abgleich: Rückweg-Befehl zurueck, Werkzeugprüfung, Wortlaut, Sperr-Client verworfen; Tests 27 von 27 grün	holds
+2026-12-07T19:37:27Z	vorpruefung-schreibt-nicht	run	bfc6a27	6b5eab1f2be79b63	exit 0, 5.8 s	holds
+2026-12-07T19:37:33Z	kette-unveraendert	run	bfc6a27	6b5eab1f2be79b63	exit 0, 4.9 s	holds
+2026-12-07T19:37:38Z	exit-ehrlich	run	bfc6a27	2f165aabe471ebba	exit 0, 8 s	holds
+2026-12-07T19:37:46Z	start-geschuetzt	run	bfc6a27	7461d3da60f1596b	exit 0, 6.3 s	holds
+2026-12-07T19:37:52Z	archiv-tiefenpruefung	run	bfc6a27	d97f9065859d2c34	exit 0, 3.4 s	holds
+2026-12-07T19:37:56Z	sicherung-restore-manifest	run	bfc6a27	7fcb07464717e8f1	exit 0, 0.2 s	holds
+2026-12-07T19:37:56Z	rueckweg-ohne-server	run	bfc6a27	3c4274442a62fd36	exit 0, 5.6 s	holds
+2026-12-07T23:45:16Z	vorpruefung-schreibt-nicht	run	8e208a9	3be8b8f93a94f751	exit 1, 0.2 s	broken
+2026-12-07T23:45:16Z	kette-unveraendert	run	8e208a9	3be8b8f93a94f751	exit 1, 0.2 s	broken
+2026-12-07T23:45:16Z	exit-ehrlich	run	8e208a9	0f2fa8d99d896e42	exit 1, 0.2 s	broken
+2026-12-07T23:45:17Z	start-geschuetzt	run	8e208a9	6970edc1abc84818	exit 1, 0.2 s	broken
+2026-12-07T23:45:17Z	archiv-tiefenpruefung	run	8e208a9	d97f9065859d2c34	exit 1, 0.2 s	broken
+2026-12-07T23:45:17Z	sicherung-restore-manifest	run	8e208a9	400692521425934f	exit 0, 0.2 s	holds
+2026-12-07T23:45:17Z	rueckweg-ohne-server	run	8e208a9	85ee2d0c8bb11db5	exit 1, 0.2 s	broken
+2026-12-07T23:45:21Z	vorpruefung-schreibt-nicht	run	8e208a9	3be8b8f93a94f751	exit 0, 5.8 s	holds
+2026-12-07T23:45:27Z	kette-unveraendert	run	8e208a9	3be8b8f93a94f751	exit 0, 5 s	holds
+2026-12-07T23:45:32Z	exit-ehrlich	run	8e208a9	0f2fa8d99d896e42	exit 0, 11 s	holds
+2026-12-07T23:45:43Z	start-geschuetzt	run	8e208a9	6970edc1abc84818	exit 0, 6.5 s	holds
+2026-12-07T23:45:49Z	archiv-tiefenpruefung	run	8e208a9	d97f9065859d2c34	exit 0, 3.3 s	holds
+2026-12-07T23:45:53Z	sicherung-restore-manifest	run	8e208a9	400692521425934f	exit 0, 0.2 s	holds
+2026-12-07T23:45:53Z	rueckweg-ohne-server	run	8e208a9	85ee2d0c8bb11db5	exit 0, 9.9 s	holds
+2026-12-07T23:46:09Z	rueckweg-ohne-server	amend	8e208a9	85ee2d0c8bb11db5	was {"property":"Nach Exit 2 spielt 'wartung.js zurueck <Sicherung> --ja' den Stand von vor dem Update ein, ohne zu migrieren: Marke weg, alle Glieder von vorher unverändert, Kette intakt; ohne --ja ändert er nichts; ist pg_dump nicht von der Hauptversion des Servers, verweigert update die Sicherung (nichts migriert)","covers":"scripts/wartung.js,src/backup.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Rückweg ohne Server|Hauptversion' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Judge-Runde 4 F1: Zurückspielen scheiterte an Tabellen mit Fremdschlüssel aus dem gescheiterten Update; jetzt leert es das Schema in derselben Transaktion	unchecked
+2026-12-07T23:46:10Z	vorpruefung-schreibt-nicht	run	8e208a9	3be8b8f93a94f751	exit 0, 5.9 s	holds
+2026-12-07T23:46:16Z	vorpruefung-schreibt-nicht	sync	8e208a9	3be8b8f93a94f751	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:46:16Z	kette-unveraendert	run	8e208a9	3be8b8f93a94f751	exit 0, 4.9 s	holds
+2026-12-07T23:46:21Z	kette-unveraendert	sync	8e208a9	3be8b8f93a94f751	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:46:21Z	exit-ehrlich	run	8e208a9	0f2fa8d99d896e42	exit 0, 8.4 s	holds
+2026-12-07T23:46:29Z	exit-ehrlich	sync	8e208a9	0f2fa8d99d896e42	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:46:30Z	start-geschuetzt	run	8e208a9	6970edc1abc84818	exit 0, 6.6 s	holds
+2026-12-07T23:46:36Z	start-geschuetzt	sync	8e208a9	6970edc1abc84818	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:46:37Z	sicherung-restore-manifest	run	8e208a9	400692521425934f	exit 0, 0.2 s	holds
+2026-12-07T23:46:37Z	sicherung-restore-manifest	sync	8e208a9	400692521425934f	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:46:37Z	rueckweg-ohne-server	run	8e208a9	85ee2d0c8bb11db5	exit 0, 9.8 s	holds
+2026-12-07T23:46:47Z	rueckweg-ohne-server	sync	8e208a9	85ee2d0c8bb11db5	Runde 4: restoreInOneTransaction (psql), Compose-Hinweise, Fortsetzung übernimmt Sicherung, Verbindungsmeldung; Prüfbefehl grün	holds
+2026-12-07T23:59:20Z	vorpruefung-schreibt-nicht	run	51c35ac	916ba119d1f9ef5c	exit 0, 5.7 s	holds
+2026-12-07T23:59:26Z	vorpruefung-schreibt-nicht	sync	51c35ac	916ba119d1f9ef5c	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-07T23:59:26Z	kette-unveraendert	run	51c35ac	916ba119d1f9ef5c	exit 0, 4.8 s	holds
+2026-12-07T23:59:31Z	kette-unveraendert	sync	51c35ac	916ba119d1f9ef5c	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-07T23:59:32Z	exit-ehrlich	run	51c35ac	158e6ab184cb2d76	exit 0, 9 s	holds
+2026-12-07T23:59:41Z	exit-ehrlich	sync	51c35ac	158e6ab184cb2d76	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-07T23:59:41Z	start-geschuetzt	run	51c35ac	d41b726ac9d534f5	exit 0, 6.8 s	holds
+2026-12-07T23:59:48Z	start-geschuetzt	sync	51c35ac	d41b726ac9d534f5	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-07T23:59:48Z	sicherung-restore-manifest	run	51c35ac	58d0f144765747c9	exit 0, 0.2 s	holds
+2026-12-07T23:59:48Z	sicherung-restore-manifest	sync	51c35ac	58d0f144765747c9	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-07T23:59:49Z	rueckweg-ohne-server	run	51c35ac	40364fb657b2f893	exit 0, 10.6 s	holds
+2026-12-07T23:59:59Z	rueckweg-ohne-server	sync	51c35ac	40364fb657b2f893	Runde 5: Sicherungsname in der Startmeldung, SET client_min_messages in SCHEMA_LEEREN_SQL; Prüfbefehl grün	holds
+2026-12-08T00:00:27Z	waived-src-errormessages-js	waive	51c35ac		Englische Übersetzung der neuen Restore-Fehlermeldung: Text, keine Logik; Vollständigkeit erzwingt test/errorMessages.test.js	waived
+2026-12-08T00:00:27Z	waived-src-monitoring-js	waive	51c35ac		Unterdrückt nur die JSON-Fehlerzeile auf stderr bei BELEGBAUM_CLI=1 (Ausgabeform); die Exit-Codes der CLI prüft 'CLI: Exit-Codes von pruefen, siegel --vergleiche und update'	waived
+2026-12-08T00:55:56Z	bestand-erhalten	add	615351a	0fee51b3f0b54a38	Nach einem Update sind alle Benutzer, Firmen und Zeilen der Kerntabellen noch da; verschwindet etwas, besteht die Nachprüfung nicht (Exit 2), und die Ausgabe nennt den erhaltenen Bestand	unchecked
+2026-12-08T00:55:57Z	rueckweg-nennt-verluste	add	615351a	2b5fc7a4d6ad3083	Der Rückweg nennt vorab je Firma die Kettenglieder und Archivversionen, die nach der Sicherung entstanden sind, und läuft in dem Fall nur mit --verluste-ok; bricht das Einspielen ab, bleibt die Datenbank unverändert und keine Sicherung zurück	unchecked
+2026-12-08T00:55:57Z	fortsetzung-prueft-siegel	add	615351a	79f2c3b62bc32313	Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt	unchecked
+2026-12-08T00:56:03Z	bestand-erhalten	run	615351a	0fee51b3f0b54a38	exit 0, 2.5 s	holds
+2026-12-08T00:56:06Z	rueckweg-nennt-verluste	run	615351a	2b5fc7a4d6ad3083	exit 0, 11.3 s	holds
+2026-12-08T00:56:17Z	fortsetzung-prueft-siegel	run	615351a	79f2c3b62bc32313	exit 0, 5.6 s	holds
+2026-12-08T00:57:31Z	bestand-erhalten	mutate	615351a	0fee51b3f0b54a38	killed 5, survived 3, invalid 0. 8 planted of 24 possible, seed 1. Report in verify/mutation/bestand-erhalten.txt	killed 5 of 8
+2026-12-08T00:58:59Z	rueckweg-nennt-verluste	mutate	615351a	2b5fc7a4d6ad3083	killed 3, survived 5, invalid 0. 8 planted of 20 possible, seed 1. Report in verify/mutation/rueckweg-nennt-verluste.txt	killed 3 of 8
+2026-12-08T01:00:43Z	bestand-erhalten	amend	615351a	0fee51b3f0b54a38	was {"property":"Nach einem Update sind alle Benutzer, Firmen und Zeilen der Kerntabellen noch da; verschwindet etwas, besteht die Nachprüfung nicht (Exit 2), und die Ausgabe nennt den erhaltenen Bestand","covers":"src/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Bestand: ein Update' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Tests ergänzt: Bestandsvergleich als reine Funktion (Überlebende der Mutation: Firmen-IDs, Tabellenbezeichnungen)	unchecked
+2026-12-08T01:00:43Z	rueckweg-nennt-verluste	amend	615351a	2b5fc7a4d6ad3083	was {"property":"Der Rückweg nennt vorab je Firma die Kettenglieder und Archivversionen, die nach der Sicherung entstanden sind, und läuft in dem Fall nur mit --verluste-ok; bricht das Einspielen ab, bleibt die Datenbank unverändert und keine Sicherung zurück","covers":"src/backup.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Rückweg: nennt vorher|pg_restore mitten im Einspielen' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Test ergänzt: Verluste ohne Kettenstand, nur Archivversionen, neue Firma, Singular/Plural (Überlebende der Mutation)	unchecked
+2026-12-08T01:00:43Z	fortsetzung-prueft-siegel	amend	615351a	270842dce14f7263	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung: das Siegel|Bekannte Kettenstörung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Die Logik liegt in src/wartung.js, das CLI in scripts/wartung.js	unchecked
+2026-12-08T01:00:44Z	bestand-erhalten	run	615351a	0fee51b3f0b54a38	exit 0, 2.8 s	holds
+2026-12-08T01:00:47Z	rueckweg-nennt-verluste	run	615351a	2b5fc7a4d6ad3083	exit 0, 13.7 s	holds
+2026-12-08T01:01:00Z	fortsetzung-prueft-siegel	run	615351a	270842dce14f7263	exit 0, 5.3 s	holds
+2026-12-08T01:01:16Z	bestand-erhalten	mutate	615351a	0fee51b3f0b54a38	killed 10, survived 0, invalid 0. 10 planted of 24 possible, seed 1. Report in verify/mutation/bestand-erhalten.txt	killed 10 of 10
+2026-12-08T01:03:23Z	rueckweg-nennt-verluste	mutate	615351a	2b5fc7a4d6ad3083	killed 8, survived 2, invalid 0. 10 planted of 20 possible, seed 1. Report in verify/mutation/rueckweg-nennt-verluste.txt	killed 8 of 10
+2026-12-08T01:04:25Z	fortsetzung-prueft-siegel	mutate	615351a	270842dce14f7263	killed 3, survived 7, invalid 0. 10 planted of 30 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 3 of 10
+2026-12-08T01:04:25Z	bestand-erhalten	run	615351a	0fee51b3f0b54a38	exit 0, 2.8 s	holds
+2026-12-08T01:04:28Z	rueckweg-nennt-verluste	run	615351a	2b5fc7a4d6ad3083	exit 0, 11.5 s	holds
+2026-12-08T01:04:40Z	fortsetzung-prueft-siegel	run	615351a	270842dce14f7263	exit 0, 5.4 s	holds
+2026-12-08T01:05:43Z	fortsetzung-prueft-siegel	amend	615351a	270842dce14f7263	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"src/wartung.js,scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung: das Siegel|Bekannte Kettenstörung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Tests ergänzt: Wortgrenze, Fehlerart, verlorenes Protokoll, Rückweg beendet den offenen Lauf	unchecked
+2026-12-08T01:08:54Z	fortsetzung-prueft-siegel	mutate	615351a	270842dce14f7263	killed 7, survived 7, invalid 0. 14 planted of 36 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 7 of 14
+2026-12-08T01:13:44Z	fortsetzung-prueft-siegel	mutate	615351a	270842dce14f7263	killed 9, survived 5, invalid 0. 14 planted of 36 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 9 of 14
+2026-12-08T01:13:45Z	vorpruefung-schreibt-nicht	run	615351a	0fee51b3f0b54a38	exit 0, 6.5 s	holds
+2026-12-08T01:13:51Z	kette-unveraendert	run	615351a	0fee51b3f0b54a38	exit 0, 5 s	holds
+2026-12-08T01:13:56Z	exit-ehrlich	run	615351a	270842dce14f7263	exit 0, 8.6 s	holds
+2026-12-08T01:14:05Z	start-geschuetzt	run	615351a	a8f178e981c94a71	exit 0, 6.8 s	holds
+2026-12-08T01:14:12Z	sicherung-restore-manifest	run	615351a	2b5fc7a4d6ad3083	exit 0, 0.2 s	holds
+2026-12-08T01:14:13Z	rueckweg-ohne-server	run	615351a	d65508db3aa5af28	exit 0, 10.7 s	holds
+2026-12-08T01:14:23Z	bestand-erhalten	run	615351a	0fee51b3f0b54a38	exit 0, 2.8 s	holds
+2026-12-08T01:14:26Z	rueckweg-nennt-verluste	run	615351a	2b5fc7a4d6ad3083	exit 0, 11.9 s	holds
+2026-12-08T01:14:39Z	fortsetzung-prueft-siegel	run	615351a	270842dce14f7263	exit 0, 12.6 s	holds
+2026-12-08T01:14:51Z	archiv-tiefenpruefung	run	615351a	d97f9065859d2c34	exit 0, 3.4 s	holds
+2026-12-08T01:15:00Z	vorpruefung-schreibt-nicht	run	615351a	0fee51b3f0b54a38	exit 0, 7.6 s	holds
+2026-12-08T01:15:08Z	vorpruefung-schreibt-nicht	sync	615351a	0fee51b3f0b54a38	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:08Z	kette-unveraendert	run	615351a	0fee51b3f0b54a38	exit 0, 5 s	holds
+2026-12-08T01:15:13Z	kette-unveraendert	sync	615351a	0fee51b3f0b54a38	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:14Z	exit-ehrlich	run	615351a	270842dce14f7263	exit 0, 9.4 s	holds
+2026-12-08T01:15:23Z	exit-ehrlich	sync	615351a	270842dce14f7263	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:23Z	start-geschuetzt	run	615351a	a8f178e981c94a71	exit 0, 6.8 s	holds
+2026-12-08T01:15:30Z	start-geschuetzt	sync	615351a	a8f178e981c94a71	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:30Z	sicherung-restore-manifest	run	615351a	2b5fc7a4d6ad3083	exit 0, 0.1 s	holds
+2026-12-08T01:15:31Z	sicherung-restore-manifest	sync	615351a	2b5fc7a4d6ad3083	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:31Z	rueckweg-ohne-server	run	615351a	d65508db3aa5af28	exit 0, 10.6 s	holds
+2026-12-08T01:15:42Z	rueckweg-ohne-server	sync	615351a	d65508db3aa5af28	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:42Z	bestand-erhalten	run	615351a	0fee51b3f0b54a38	exit 0, 3.7 s	holds
+2026-12-08T01:15:46Z	bestand-erhalten	sync	615351a	0fee51b3f0b54a38	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:46Z	rueckweg-nennt-verluste	run	615351a	2b5fc7a4d6ad3083	exit 0, 11.8 s	holds
+2026-12-08T01:15:58Z	rueckweg-nennt-verluste	sync	615351a	2b5fc7a4d6ad3083	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:15:58Z	fortsetzung-prueft-siegel	run	615351a	270842dce14f7263	exit 0, 13.3 s	holds
+2026-12-08T01:16:11Z	fortsetzung-prueft-siegel	sync	615351a	270842dce14f7263	Abschlussrunde: Bestandsprüfung, Siegel bei Fortsetzung, Verluste vorab, bekannte Störung, Aufräumen, Programmstand; Prüfbefehl grün	holds
+2026-12-08T01:51:17Z	fortsetzung-prueft-siegel	amend	60c1cbe	60596fc8827490c3	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"src/wartung.js,scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Runde 6: Fingerabdruck über den Zeileninhalt bei bestätigter Störung, jüngster Lauf ohne Marke, Rückweg-Eintrag; Tests ergänzt	unchecked
+2026-12-08T01:54:21Z	fortsetzung-prueft-siegel	mutate	60c1cbe	60596fc8827490c3	killed 5, survived 5, invalid 0. 10 planted of 18 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 5 of 10
+2026-12-08T01:58:15Z	fortsetzung-prueft-siegel	mutate	60c1cbe	60596fc8827490c3	killed 11, survived 1, invalid 0. 12 planted of 65 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 11 of 12
+2026-12-08T02:00:50Z	fortsetzung-prueft-siegel	mutate	60c1cbe	60596fc8827490c3	killed 5, survived 3, invalid 0. 8 planted of 15 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 5 of 8
+2026-12-08T02:00:57Z	vorpruefung-schreibt-nicht	run	60c1cbe	511c5e22b290120e	exit 0, 6.1 s	holds
+2026-12-08T02:01:04Z	vorpruefung-schreibt-nicht	sync	60c1cbe	511c5e22b290120e	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:04Z	kette-unveraendert	run	60c1cbe	511c5e22b290120e	exit 0, 5.2 s	holds
+2026-12-08T02:01:09Z	kette-unveraendert	sync	60c1cbe	511c5e22b290120e	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:09Z	exit-ehrlich	run	60c1cbe	60596fc8827490c3	exit 0, 8.7 s	holds
+2026-12-08T02:01:18Z	exit-ehrlich	sync	60c1cbe	60596fc8827490c3	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:18Z	start-geschuetzt	run	60c1cbe	d5430c7fd50ea171	exit 0, 7.3 s	holds
+2026-12-08T02:01:26Z	start-geschuetzt	sync	60c1cbe	d5430c7fd50ea171	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:26Z	sicherung-restore-manifest	run	60c1cbe	d3f7bf8c444c2458	exit 0, 0.2 s	holds
+2026-12-08T02:01:26Z	sicherung-restore-manifest	sync	60c1cbe	d3f7bf8c444c2458	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:27Z	rueckweg-ohne-server	run	60c1cbe	ebbb4125f7dca956	exit 0, 13 s	holds
+2026-12-08T02:01:40Z	rueckweg-ohne-server	sync	60c1cbe	ebbb4125f7dca956	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:40Z	bestand-erhalten	run	60c1cbe	511c5e22b290120e	exit 0, 2.9 s	holds
+2026-12-08T02:01:43Z	bestand-erhalten	sync	60c1cbe	511c5e22b290120e	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:43Z	rueckweg-nennt-verluste	run	60c1cbe	d3f7bf8c444c2458	exit 0, 12 s	holds
+2026-12-08T02:01:55Z	rueckweg-nennt-verluste	sync	60c1cbe	d3f7bf8c444c2458	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:01:55Z	fortsetzung-prueft-siegel	run	60c1cbe	60596fc8827490c3	exit 0, 18.1 s	holds
+2026-12-08T02:02:14Z	fortsetzung-prueft-siegel	sync	60c1cbe	60596fc8827490c3	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:02:14Z	archiv-tiefenpruefung	run	60c1cbe	d97f9065859d2c34	exit 0, 3.7 s	holds
+2026-12-08T02:02:18Z	archiv-tiefenpruefung	sync	60c1cbe	d97f9065859d2c34	Runde 6: Fingerabdruck bei bestätigter Störung, Verluste inkl. Benutzer und Hashes, Wartungsmodus vor der Sicherung, Protokoll-Lauf, Bestandsklasse; Prüfbefehl grün	holds
+2026-12-08T02:22:26Z	fortsetzung-prueft-siegel	amend	285256c	4dc96004aa33e885	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"src/wartung.js,scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung|Vorheriger Programmstand' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Runde 7: Marke vor Sperre und Verbindungsprüfung, Fingerabdruck im Protokoll, unerreichbare Läufe übersprungen, früher Bestandscheck; Tests ergänzt	unchecked
+2026-12-08T02:26:15Z	fortsetzung-prueft-siegel	mutate	285256c	4dc96004aa33e885	killed 2, survived 8, invalid 0. 10 planted of 63 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 2 of 10
+2026-12-08T02:26:16Z	vorpruefung-schreibt-nicht	run	285256c	38e5c865b4db698e	exit 0, 6.1 s	holds
+2026-12-08T02:26:22Z	vorpruefung-schreibt-nicht	sync	285256c	38e5c865b4db698e	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:22Z	kette-unveraendert	run	285256c	38e5c865b4db698e	exit 0, 4.9 s	holds
+2026-12-08T02:26:27Z	kette-unveraendert	sync	285256c	38e5c865b4db698e	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:27Z	exit-ehrlich	run	285256c	4dc96004aa33e885	exit 0, 8.9 s	holds
+2026-12-08T02:26:36Z	exit-ehrlich	sync	285256c	4dc96004aa33e885	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:36Z	start-geschuetzt	run	285256c	5094c58c509103a2	exit 0, 6.6 s	holds
+2026-12-08T02:26:43Z	start-geschuetzt	sync	285256c	5094c58c509103a2	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:43Z	sicherung-restore-manifest	run	285256c	b365d2081a28d9d2	exit 0, 0.2 s	holds
+2026-12-08T02:26:44Z	sicherung-restore-manifest	sync	285256c	b365d2081a28d9d2	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:44Z	rueckweg-ohne-server	run	285256c	405eefba78975f6e	exit 0, 10.8 s	holds
+2026-12-08T02:26:55Z	rueckweg-ohne-server	sync	285256c	405eefba78975f6e	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:55Z	bestand-erhalten	run	285256c	38e5c865b4db698e	exit 0, 2.7 s	holds
+2026-12-08T02:26:58Z	bestand-erhalten	sync	285256c	38e5c865b4db698e	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:26:58Z	rueckweg-nennt-verluste	run	285256c	b365d2081a28d9d2	exit 0, 12.1 s	holds
+2026-12-08T02:27:11Z	rueckweg-nennt-verluste	sync	285256c	b365d2081a28d9d2	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:27:11Z	fortsetzung-prueft-siegel	run	285256c	4dc96004aa33e885	exit 0, 20.5 s	holds
+2026-12-08T02:27:31Z	fortsetzung-prueft-siegel	sync	285256c	4dc96004aa33e885	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:27:32Z	archiv-tiefenpruefung	run	285256c	d97f9065859d2c34	exit 0, 3.2 s	holds
+2026-12-08T02:27:35Z	archiv-tiefenpruefung	sync	285256c	d97f9065859d2c34	Runde 7: Marke früh gelesen, Fingerabdruck im Protokoll, Obergrenze bei kürzerer Kette, Dialog gesperrt bis Auskunft; Prüfbefehl grün	holds
+2026-12-08T02:28:07Z	fortsetzung-prueft-siegel	amend	543d4cb	4dc96004aa33e885	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"src/wartung.js,scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung|Vorheriger Programmstand|offenerLauf' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Tests ergänzt: Beginn eines offenen Updates, Programmstand	unchecked
+2026-12-08T02:32:59Z	fortsetzung-prueft-siegel	mutate	543d4cb	4dc96004aa33e885	killed 5, survived 7, invalid 0. 12 planted of 63 possible, seed 1. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 5 of 12
+2026-12-08T02:32:59Z	fortsetzung-prueft-siegel	run	543d4cb	4dc96004aa33e885	exit 0, 23.2 s	holds
+2026-12-08T02:33:22Z	fortsetzung-prueft-siegel	sync	543d4cb	4dc96004aa33e885	Randfälle von offenerLauf und Programmstand getestet	holds
+2026-12-08T05:07:44Z	fortsetzung-prueft-siegel	amend	0651f4e	e513655270a112e9	was {"property":"Eine Fortsetzung prüft Siegel und Bestand von vor dem abgebrochenen Update und verweigert sich, wenn die Kette seitdem verändert wurde; eine bestätigte Kettenstörung erlaubt das Update nur, solange sie dieselbe bleibt","covers":"src/wartung.js,scripts/wartung.js","command":"BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung|Vorheriger Programmstand|offenerLauf|Programmstand:' test/integration/wartung.integration.test.js","level":"sampled"} evidence: Runde 8: Ausgangsstand als Anker vor der Marke im Protokoll (Siegel, Bestand, Fingerabdruck immer), jüngster Anker zählt, ohne Anker nur Rückweg; Tests für SIGKILL, mittendrin gebrochene Kette, Protokoll nicht schreibbar	unchecked
+2026-12-08T05:12:31Z	fortsetzung-prueft-siegel	mutate	0651f4e	e513655270a112e9	killed 7, survived 1, invalid 0. 8 planted. Report in verify/mutation/fortsetzung-prueft-siegel.txt	killed 7 of 8
+2026-12-08T05:12:31Z	vorpruefung-schreibt-nicht	run	0651f4e	45059edeb0b37051	exit 0, 7 s	holds
+2026-12-08T05:12:38Z	vorpruefung-schreibt-nicht	sync	0651f4e	45059edeb0b37051	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:12:39Z	kette-unveraendert	run	0651f4e	45059edeb0b37051	exit 0, 6.7 s	holds
+2026-12-08T05:12:45Z	kette-unveraendert	sync	0651f4e	45059edeb0b37051	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:12:46Z	exit-ehrlich	run	0651f4e	e513655270a112e9	exit 0, 10.7 s	holds
+2026-12-08T05:12:57Z	exit-ehrlich	sync	0651f4e	e513655270a112e9	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:12:57Z	start-geschuetzt	run	0651f4e	4e72a04a2d2c723e	exit 0, 7.1 s	holds
+2026-12-08T05:13:05Z	start-geschuetzt	sync	0651f4e	4e72a04a2d2c723e	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:13:05Z	sicherung-restore-manifest	run	0651f4e	b365d2081a28d9d2	exit 0, 0.2 s	holds
+2026-12-08T05:13:05Z	sicherung-restore-manifest	sync	0651f4e	b365d2081a28d9d2	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:13:05Z	rueckweg-ohne-server	run	0651f4e	f8c02e49fc3a0802	exit 0, 15.6 s	holds
+2026-12-08T05:13:21Z	rueckweg-ohne-server	sync	0651f4e	f8c02e49fc3a0802	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:13:22Z	bestand-erhalten	run	0651f4e	45059edeb0b37051	exit 0, 3.2 s	holds
+2026-12-08T05:13:25Z	bestand-erhalten	sync	0651f4e	45059edeb0b37051	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:13:25Z	rueckweg-nennt-verluste	run	0651f4e	b365d2081a28d9d2	exit 0, 13.4 s	holds
+2026-12-08T05:13:39Z	rueckweg-nennt-verluste	sync	0651f4e	b365d2081a28d9d2	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:13:39Z	fortsetzung-prueft-siegel	run	0651f4e	e513655270a112e9	exit 0, 29.7 s	holds
+2026-12-08T05:14:09Z	fortsetzung-prueft-siegel	sync	0651f4e	e513655270a112e9	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:14:09Z	archiv-tiefenpruefung	run	0651f4e	d97f9065859d2c34	exit 0, 4.2 s	holds
+2026-12-08T05:14:13Z	archiv-tiefenpruefung	sync	0651f4e	d97f9065859d2c34	Runde 8: Anker im Protokoll vor der Marke, Fingerabdruck immer, Anzeige nach Art; Prüfbefehl grün	holds
+2026-12-08T05:31:47Z	vorpruefung-schreibt-nicht	run	d877ccf	bf86f7c617567051	exit 0, 6 s	holds
+2026-12-08T05:31:54Z	vorpruefung-schreibt-nicht	sync	d877ccf	bf86f7c617567051	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:31:54Z	kette-unveraendert	run	d877ccf	bf86f7c617567051	exit 0, 5.2 s	holds
+2026-12-08T05:31:59Z	kette-unveraendert	sync	d877ccf	bf86f7c617567051	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:31:59Z	exit-ehrlich	run	d877ccf	45b2ef001ab6d1fd	exit 0, 10.7 s	holds
+2026-12-08T05:32:10Z	exit-ehrlich	sync	d877ccf	45b2ef001ab6d1fd	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:32:10Z	start-geschuetzt	run	d877ccf	ecdae8081db6d537	exit 0, 12.6 s	holds
+2026-12-08T05:32:23Z	start-geschuetzt	sync	d877ccf	ecdae8081db6d537	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:32:23Z	sicherung-restore-manifest	run	d877ccf	b365d2081a28d9d2	exit 0, 0.2 s	holds
+2026-12-08T05:32:24Z	sicherung-restore-manifest	sync	d877ccf	b365d2081a28d9d2	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:32:24Z	rueckweg-ohne-server	run	d877ccf	eaa1f635cd3605b4	exit 0, 15.7 s	holds
+2026-12-08T05:32:40Z	rueckweg-ohne-server	sync	d877ccf	eaa1f635cd3605b4	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:32:40Z	bestand-erhalten	run	d877ccf	bf86f7c617567051	exit 0, 3.8 s	holds
+2026-12-08T05:32:44Z	bestand-erhalten	sync	d877ccf	bf86f7c617567051	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:32:45Z	rueckweg-nennt-verluste	run	d877ccf	b365d2081a28d9d2	exit 0, 20.3 s	holds
+2026-12-08T05:33:05Z	rueckweg-nennt-verluste	sync	d877ccf	b365d2081a28d9d2	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:33:05Z	fortsetzung-prueft-siegel	run	d877ccf	45b2ef001ab6d1fd	exit 0, 39.1 s	holds
+2026-12-08T05:33:44Z	fortsetzung-prueft-siegel	sync	d877ccf	45b2ef001ab6d1fd	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:33:45Z	archiv-tiefenpruefung	run	d877ccf	d97f9065859d2c34	exit 0, 3.7 s	holds
+2026-12-08T05:33:49Z	archiv-tiefenpruefung	sync	d877ccf	d97f9065859d2c34	Runde 9: feste Fingerabdruck-Spalten, selbstverursachte Störung nur Rückweg, Anker in beimStart und pruefen; Prüfbefehl grün	holds
+2026-12-08T05:51:35Z	vorpruefung-schreibt-nicht	run	2ca91d4	ab6a8ee793aa8765	exit 0, 6.6 s	holds
+2026-12-08T05:51:41Z	vorpruefung-schreibt-nicht	sync	2ca91d4	ab6a8ee793aa8765	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:51:42Z	kette-unveraendert	run	2ca91d4	ab6a8ee793aa8765	exit 0, 7.8 s	holds
+2026-12-08T05:51:50Z	kette-unveraendert	sync	2ca91d4	ab6a8ee793aa8765	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:51:50Z	exit-ehrlich	run	2ca91d4	4ddb4a521f74d15f	exit 0, 10.2 s	holds
+2026-12-08T05:52:00Z	exit-ehrlich	sync	2ca91d4	4ddb4a521f74d15f	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:00Z	start-geschuetzt	run	2ca91d4	8ed761bf9e0bfee7	exit 0, 12.8 s	holds
+2026-12-08T05:52:14Z	start-geschuetzt	sync	2ca91d4	8ed761bf9e0bfee7	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:14Z	sicherung-restore-manifest	run	2ca91d4	b365d2081a28d9d2	exit 0, 0.4 s	holds
+2026-12-08T05:52:15Z	sicherung-restore-manifest	sync	2ca91d4	b365d2081a28d9d2	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:15Z	rueckweg-ohne-server	run	2ca91d4	a8fb3caec23d7b78	exit 0, 11.7 s	holds
+2026-12-08T05:52:27Z	rueckweg-ohne-server	sync	2ca91d4	a8fb3caec23d7b78	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:27Z	bestand-erhalten	run	2ca91d4	ab6a8ee793aa8765	exit 0, 3.5 s	holds
+2026-12-08T05:52:31Z	bestand-erhalten	sync	2ca91d4	ab6a8ee793aa8765	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:31Z	rueckweg-nennt-verluste	run	2ca91d4	b365d2081a28d9d2	exit 0, 19.1 s	holds
+2026-12-08T05:52:50Z	rueckweg-nennt-verluste	sync	2ca91d4	b365d2081a28d9d2	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:52:51Z	fortsetzung-prueft-siegel	run	2ca91d4	4ddb4a521f74d15f	exit 0, 41.3 s	holds
+2026-12-08T05:53:32Z	fortsetzung-prueft-siegel	sync	2ca91d4	4ddb4a521f74d15f	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-08T05:53:33Z	archiv-tiefenpruefung	run	2ca91d4	d97f9065859d2c34	exit 0, 5.6 s	holds
+2026-12-08T05:53:39Z	archiv-tiefenpruefung	sync	2ca91d4	d97f9065859d2c34	Runde 10: angehängte Glieder bei bestätigter Störung, Rückweg bleibt Rückweg, tief im Anker, zurueck ohne Verlustbestätigung für Eigenes des Updates; Prüfbefehl grün	holds
+2026-12-09T06:18:04Z	start-geschuetzt	run	7c8d80b	c62092057a20c543	exit 0, 3.1 s	holds
+2026-12-09T06:18:08Z	sicherung-restore-manifest	run	7c8d80b	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-09T06:18:08Z	rueckweg-ohne-server	run	7c8d80b	bca8f1780c161f07	exit 0, 5.1 s	holds
+2026-12-09T06:18:13Z	rueckweg-nennt-verluste	run	7c8d80b	7f61b8aa6876e943	exit 0, 6.9 s	holds
+2026-12-09T06:18:26Z	start-geschuetzt	sync	7c8d80b	c62092057a20c543	server.js: nur Kommentar, Demo-Feld in /api/instance und Startzeile; Startpfad über update() unverändert; Check grün	holds
+2026-12-09T06:18:26Z	sicherung-restore-manifest	sync	7c8d80b	7f61b8aa6876e943	backup.js 0da7f33: SET LOCAL idle_in_transaction_session_timeout=0 in der Snapshot-Transaktion; Manifest und Rückweg unberührt; Check grün	holds
+2026-12-09T06:18:26Z	rueckweg-ohne-server	sync	7c8d80b	bca8f1780c161f07	backup.js 0da7f33: SET LOCAL idle_in_transaction_session_timeout=0 in der Snapshot-Transaktion; Manifest und Rückweg unberührt; Check grün	holds
+2026-12-09T06:18:27Z	rueckweg-nennt-verluste	sync	7c8d80b	7f61b8aa6876e943	backup.js 0da7f33: SET LOCAL idle_in_transaction_session_timeout=0 in der Snapshot-Transaktion; Manifest und Rückweg unberührt; Check grün	holds
+2026-12-09T06:19:05Z	compose-rolle-eingaben	add	7c8d80b	b57a4b0efe4637bd	docker-db-init legt die App-Rolle nur an, wenn PGPASSWORD_APP gesetzt ist, die Rolle nur [a-z0-9_] ohne führende Ziffer und das Passwort nur Buchstaben und Ziffern enthält; sonst läuft psql nicht; das Passwort geht nur über stdin	unchecked
+2026-12-09T06:19:05Z	compose-rolle-verbindung	add	7c8d80b	31ac05dad49a208d	docker-start setzt bei gesetztem PGPASSWORD_APP PGUSER=PGUSER_APP (Standard belegbaum_app) und PGPASSWORD=PGPASSWORD_APP, sonst bleibt die Verwalter-Verbindung; PGPASSWORD_APP ist im Anwendungsprozess nie sichtbar	unchecked
+2026-12-09T06:19:05Z	demo-hinweis-nur-mit-konto	add	7c8d80b	66a544a005b395a3	/api/instance meldet demo=true nur, wenn das Demo-Konto aus npm run seed existiert	unchecked
+2026-12-09T06:21:38Z	compose-rolle-eingaben	run	7c8d80b	b57a4b0efe4637bd	exit 0, 0.2 s	holds
+2026-12-09T06:21:38Z	compose-rolle-verbindung	run	7c8d80b	31ac05dad49a208d	exit 0, 0.1 s	holds
+2026-12-09T06:21:39Z	demo-hinweis-nur-mit-konto	run	7c8d80b	66a544a005b395a3	exit 0, 0.9 s	holds
+2026-12-09T06:21:51Z	demo-hinweis-nur-mit-konto	mutate	7c8d80b	66a544a005b395a3	killed 0, survived 12, invalid 0. 12 planted of 366 possible, seed 1. Report in verify/mutation/demo-hinweis-nur-mit-konto.txt	killed 0 of 12
+2026-12-09T06:22:10Z	compose-rolle-eingaben	mutate	7c8d80b	b57a4b0efe4637bd	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/compose-rolle-eingaben.txt	killed 5 of 5
+2026-12-09T06:22:11Z	compose-rolle-verbindung	mutate	7c8d80b	31ac05dad49a208d	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/compose-rolle-verbindung.txt	killed 4 of 4
+2026-12-09T06:22:14Z	demo-hinweis-nur-mit-konto	mutate	7c8d80b	66a544a005b395a3	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/demo-hinweis-nur-mit-konto.txt	killed 1 of 1
+2026-12-09T06:22:21Z	waived-public-js-views-documents-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	waived-public-js-views-clients-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	waived-public-js-views-expenses-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	waived-public-js-app-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	waived-public-js-ui-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	waived-public-js-views-auth-js	waive	7c8d80b		Darstellung im Browser: Kartenlayout der Listen, Leerzustand ohne Kunden, Demo-Hinweis; geprüft mit Screenshots bei 360/390/1440 px, die Datenseite des Demo-Hinweises prüft demo-hinweis-nur-mit-konto	waived
+2026-12-09T06:22:21Z	compose-rolle-eingaben	run	7c8d80b	b57a4b0efe4637bd	exit 0, 0.4 s	holds
+2026-12-09T06:22:22Z	compose-rolle-verbindung	run	7c8d80b	31ac05dad49a208d	exit 0, 0.4 s	holds
+2026-12-09T06:22:23Z	demo-hinweis-nur-mit-konto	run	7c8d80b	66a544a005b395a3	exit 1, 0.3 s	broken
+2026-12-09T06:22:28Z	demo-hinweis-nur-mit-konto	run	7c8d80b	66a544a005b395a3	exit 0, 1.3 s	holds
+2026-12-09T06:40:43Z	auslieferung-punktordner	add	8a9f861	7a9511f122a0ddd9	Backup-Download, /docs und die Startseite werden auch ausgeliefert, wenn Installation oder Datenverzeichnis unter einem Punkt-Ordner liegen (~/.local, ~/.belegbaum)	unchecked
+2026-12-09T06:40:49Z	auslieferung-punktordner	mutate	8a9f861	7a9511f122a0ddd9	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/auslieferung-punktordner.txt	killed 1 of 1
+2026-12-09T06:40:49Z	auslieferung-punktordner	run	8a9f861	7a9511f122a0ddd9	exit 0, 2.5 s	holds
+2026-12-09T06:40:56Z	start-geschuetzt	run	8a9f861	a05d1e3da7a910f2	exit 0, 3.2 s	holds
+2026-12-09T06:40:59Z	start-geschuetzt	sync	8a9f861	a05d1e3da7a910f2	server.js: PUBLIC_DIR und sendFile mit root; Startpfad unverändert; Check grün	holds
+2026-12-09T06:45:27Z	login-sprache	add	cbd8065	da32322d96bbd2de	Die Login-Antwort enthält die Sprache des Kontos (users.locale, Standard de)	unchecked
+2026-12-09T06:45:29Z	login-sprache	mutate	cbd8065	da32322d96bbd2de	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/login-sprache.txt	killed 1 of 1
+2026-12-09T06:45:29Z	waived-public-js-instance-js	waive	cbd8065		Oberfläche: Feedback-Eintrag im Hilfe-Menü und übersetzte Leerzustände; Schlüssel prüft test/adminI18n.test.js, Darstellung per Screenshot bei 360/390/1440 px	waived
+2026-12-09T06:45:29Z	waived-public-js-views-projects-js	waive	cbd8065		Oberfläche: Feedback-Eintrag im Hilfe-Menü und übersetzte Leerzustände; Schlüssel prüft test/adminI18n.test.js, Darstellung per Screenshot bei 360/390/1440 px	waived
+2026-12-09T06:45:29Z	waived-public-js-views-vendors-js	waive	cbd8065		Oberfläche: Feedback-Eintrag im Hilfe-Menü und übersetzte Leerzustände; Schlüssel prüft test/adminI18n.test.js, Darstellung per Screenshot bei 360/390/1440 px	waived
+2026-12-09T06:45:29Z	waived-public-js-views-products-js	waive	cbd8065		Oberfläche: Feedback-Eintrag im Hilfe-Menü und übersetzte Leerzustände; Schlüssel prüft test/adminI18n.test.js, Darstellung per Screenshot bei 360/390/1440 px	waived
+2026-12-09T06:45:29Z	login-sprache	run	cbd8065	da32322d96bbd2de	exit 0, 0.9 s	holds
+2026-12-09T06:53:22Z	sitzung-ohne-anmeldebremse	add	cbd8065	aeef0d12326981c6	Lesende Aufrufe unter /api/auth (GET /me) zählen nicht gegen die Anmeldebremse BELEGBAUM_RATELIMIT_AUTH_MAX; POST-Anmeldungen werden weiter nach AUTH_MAX gebremst	unchecked
+2026-12-09T06:53:26Z	sitzung-ohne-anmeldebremse	mutate	cbd8065	aeef0d12326981c6	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/sitzung-ohne-anmeldebremse.txt	killed 2 of 2
+2026-12-09T06:53:26Z	sitzung-ohne-anmeldebremse	run	cbd8065	aeef0d12326981c6	exit 0, 1.3 s	holds
+2026-12-09T06:53:27Z	start-geschuetzt	run	cbd8065	c15a73949c6c5aa4	exit 0, 3.4 s	holds
+2026-12-09T06:53:31Z	auslieferung-punktordner	run	cbd8065	7db9ba513c270880	exit 0, 2.5 s	holds
+2026-12-09T06:53:33Z	start-geschuetzt	sync	cbd8065	c15a73949c6c5aa4	server.js: getrennte Bremse für GET unter /api/auth; Startpfad unverändert	holds
+2026-12-09T06:53:34Z	auslieferung-punktordner	sync	cbd8065	7db9ba513c270880	server.js: nur Bremse geändert, Auslieferung unverändert	holds
+2026-12-09T09:38:25Z	mail-firmensprache	add	4f68c85	ff66570d111c7b25	Kunden-Mails (Rechnung, Mahnstufen, Erinnerung) und ihre Standardvorlagen folgen companies.locale wie das PDF: Englisch ergibt englischen Text, Beträge 1,234.50, Daten MM/TT/JJJJ, englische Zinszeile und Mahngebühr-Position; jede andere Sprache bleibt Deutsch	unchecked
+2026-12-09T09:38:25Z	mail-firmensprache	run	4f68c85	ff66570d111c7b25	exit 0, 1.8 s	holds
+2026-12-09T09:38:55Z	mail-firmensprache	mutate	4f68c85	ff66570d111c7b25	killed 6, survived 10, invalid 0. 16 planted of 477 possible, seed 1. Report in verify/mutation/mail-firmensprache.txt	killed 6 of 16
+2026-12-09T09:39:50Z	mail-firmensprache	mutate	4f68c85	ff66570d111c7b25	killed 10, survived 10, invalid 0. 20 planted. Report in verify/mutation/mail-firmensprache.txt	killed 10 of 20
+2026-12-09T09:40:49Z	mail-firmensprache	mutate	4f68c85	ff66570d111c7b25	killed 14, survived 6, invalid 0. 20 planted. Report in verify/mutation/mail-firmensprache.txt	killed 14 of 20
+2026-12-09T09:40:58Z	login-sprache	run	4f68c85	73575af7a1aed12c	exit 0, 1 s	holds
+2026-12-09T09:40:59Z	mail-firmensprache	run	4f68c85	ff66570d111c7b25	exit 0, 1.7 s	holds
+2026-12-09T09:41:05Z	login-sprache	sync	4f68c85	73575af7a1aed12c	auth.js: nur die Registrierung reicht jetzt die Oberflächensprache an die Bestätigungsmail weiter; publicUser und Login-Antwort mit locale unverändert	holds
+2026-12-09T09:41:06Z	login-sprache	run	4f68c85	73575af7a1aed12c	exit 0, 0.9 s	holds
+2026-12-09T09:41:18Z	waived-src-accountverify-js	waive	4f68c85		Sprache der Konto- und Team-Mails: Texte je Sprache, Gleichlauf DE/EN prüft test/mailer.test.js; Logik der Links und Tokens unverändert	waived
+2026-12-09T09:41:18Z	waived-src-teaminvites-js	waive	4f68c85		Sprache der Konto- und Team-Mails: Texte je Sprache, Gleichlauf DE/EN prüft test/mailer.test.js; Logik der Links und Tokens unverändert	waived
+2026-12-09T09:41:22Z	waived-src-routes-settings-js	waive	4f68c85		Reicht nur die Oberflächensprache an die Mail zum Adresswechsel weiter (Text); Ablauf des Wechsels unverändert und durch bestehende Tests gedeckt	waived
+2026-12-09T09:41:56Z	vorpruefung-schreibt-nicht	run	9a0f2ab	ab6a8ee793aa8765	exit 0, 1.8 s	holds
+2026-12-09T09:41:58Z	kette-unveraendert	run	9a0f2ab	ab6a8ee793aa8765	exit 0, 1.6 s	holds
+2026-12-09T09:41:59Z	archiv-tiefenpruefung	run	9a0f2ab	d97f9065859d2c34	exit 0, 1 s	holds
+2026-12-09T09:42:00Z	bestand-erhalten	run	9a0f2ab	ab6a8ee793aa8765	exit 0, 1.3 s	holds
+2026-12-09T09:42:02Z	fortsetzung-prueft-siegel	run	9a0f2ab	4ddb4a521f74d15f	exit 0, 12.5 s	holds
+2026-12-09T09:42:14Z	sicherung-restore-manifest	run	9a0f2ab	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-09T09:42:30Z	kette-unveraendert	mutate	9a0f2ab	ab6a8ee793aa8765	killed 10, survived 0, invalid 0. 10 planted of 1555 possible, seed 1. Report in verify/mutation/kette-unveraendert.txt	killed 10 of 10
+2026-12-09T09:42:37Z	archiv-tiefenpruefung	mutate	9a0f2ab	d97f9065859d2c34	killed 10, survived 0, invalid 0. 10 planted of 220 possible, seed 1. Report in verify/mutation/archiv-tiefenpruefung.txt	killed 10 of 10
+2026-12-09T11:02:06Z	sitzung-optional	add	55e8719	0f8f6fa2cfecfa38	GET /api/auth/me?optional=1 antwortet ohne gültige Anmeldung (kein, kaputter Cookie, falscher API-Token) mit 200 {user:null} und gibt keine Daten preis; ohne optional bleibt 401; angemeldet liefert es dieselben Daten wie ohne	unchecked
+2026-12-09T11:02:06Z	sitzung-optional	run	55e8719	0f8f6fa2cfecfa38	exit 0, 2.1 s	holds
+2026-12-09T11:02:23Z	sitzung-optional	mutate	55e8719	0f8f6fa2cfecfa38	killed 2, survived 8, invalid 0. 10 planted of 27 possible, seed 1. Report in verify/mutation/sitzung-optional.txt	killed 2 of 10
+2026-12-09T11:02:40Z	waived-public-js-i18n-locales-app-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
+2026-12-09T11:02:40Z	waived-public-js-i18n-locales-common-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
+2026-12-09T11:02:40Z	waived-public-js-i18n-locales-documents-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
+2026-12-09T11:02:40Z	waived-public-js-i18n-locales-onboard-js	waive	1b19669		Nur Oberflächentexte DE/EN; Gleichlauf der Schlüssel prüft der bestehende Locale-Test in npm test	waived
+2026-12-09T11:02:41Z	waived-public-js-views-dashboard-js	waive	1b19669		Nur Darstellung (nowrap an Belegnummern); keine Logik, Bildschirmläufe in .100x/shots/final	waived
+2026-12-09T11:02:41Z	waived-scripts-karte-saeubern-mjs	waive	1b19669		Hilfsskript für die Projektkarte; seine Wirkung prüft test/floorplanPrivacy.test.js an der eingecheckten Karte	waived
+2026-12-09T11:02:41Z	waived-scripts-readme-bereiche-py	waive	1b19669		Doku-Werkzeug ohne Produktlogik, nur Neuordnung von README-Abschnitten	waived
+2026-12-09T11:02:42Z	waived-scripts-ui-smoke-mjs	waive	1b19669		Testwerkzeug selbst (Oberflächen-Smoke); läuft grün 40 von 40	waived
+2026-12-09T11:02:51Z	demo-hinweis-nur-mit-konto	run	1b19669	ed00aa8a9ffc0764	exit 0, 1.9 s	holds
+2026-12-09T11:02:53Z	login-sprache	run	1b19669	5b50001ebfaca7b9	exit 0, 1.9 s	holds
+2026-12-09T11:02:55Z	demo-hinweis-nur-mit-konto	sync	1b19669	ed00aa8a9ffc0764	src/auth.js: requireAuth in authenticate() und optionalAuth aufgeteilt; Demo-Hinweis-Logik unverändert, Prüfung grün	holds
+2026-12-09T11:02:55Z	login-sprache	sync	1b19669	5b50001ebfaca7b9	src/routes/auth.js: nur /me um optional=1 ergänzt; Login-Antwort unverändert, Prüfung grün	holds
+2026-12-09T11:02:55Z	waived-src-openapi-js	waive	1b19669		API-Beschreibung (Dokumentation), keine Laufzeitlogik; Verhalten von optional=1 prüft sitzung-optional	waived

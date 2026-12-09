@@ -1,0 +1,20 @@
+{
+  "files": {
+    "src/recurring.js": {
+      "name": "Wiederkehrende Rechnungen",
+      "description": "Legt Vorlagen für Rechnungen an, die sich täglich bis jährlich wiederholen, und erzeugt zum Termin automatisch die nächste Rechnung."
+    },
+    "src/recurringExpenses.js": {
+      "name": "Wiederkehrende Ausgaben",
+      "description": "Erfasst regelmäßige Ausgaben wie Miete oder Abos zum fälligen Termin automatisch."
+    },
+    "src/recurringQuotes.js": {
+      "name": "Wiederkehrende Angebote",
+      "description": "Erzeugt zum Termin automatisch ein neues Angebot aus einer Vorlage; verschickt wird nichts, es entsteht ein Entwurf oder ein als versendet markiertes Angebot."
+    },
+    "src/scheduler.js": {
+      "name": "Zeitplaner",
+      "description": "Läuft im Server im festen Takt (Standard alle 30 Minuten) und erledigt fällige wiederkehrende Belege, Mahnungen, E-Rechnungs-Abruf und auf Wunsch automatische Sicherungen."
+    }
+  }
+}

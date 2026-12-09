@@ -1,0 +1,15 @@
+# Nicht ins Image: Geheimnisse, Laufzeitdaten (Anhänge, Backups mit Daten ALLER Mandanten)
+# und lokale Abhängigkeiten (werden im Image per `npm ci --omit=dev` neu gebaut).
+.env
+data/
+node_modules/
+.git/
+.github/
+.claude/
+floorplan/
+test/
+*.log
+.DS_Store
+work/
+sessions/
+.100x/

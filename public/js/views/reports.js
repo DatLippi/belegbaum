@@ -1,0 +1,505 @@
+import { api } from '../api.js';
+import { $, $$, money, number, date, toast, monthLabel, statusBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
+import { at } from '../i18n/admin.js';
+import '../i18n/locales/reports.js';
+import { categoryLabel } from './expenses.js';
+
+const TABS = [
+  ['profit-loss', 'reports.tabs.profit_loss'],
+  ['aged-receivables', 'reports.tabs.aged'],
+  ['tax-summary', 'reports.tabs.tax'],
+  ['sales-by-client', 'reports.tabs.sales'],
+  ['expenses-by-category', 'reports.tabs.expenses'],
+  ['activity', 'reports.tabs.activity'],
+  ['builder', 'reports.tabs.builder'],
+];
+
+export async function renderReports(container, ctx) {
+  let tab = 'profit-loss';
+  const year = new Date().getFullYear();
+  const from = `${year}-01-01`;
+  const to = todayIso();
+  const cur = ctx.company.currency;
+
+  container.innerHTML = html`
+    <div class="pill-tabs mb-0" id="report-tabs">
+      ${TABS.filter(([v]) => v !== 'activity' || ctx.can('audit')).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
+    </div>
+    <div id="report-body" class="mt-16"></div>`;
+
+  const body = $('#report-body', container);
+
+  const load = async () => {
+    body.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
+    try {
+      if (tab === 'builder') {
+        await renderBuilder(body, ctx);
+      } else if (tab === 'profit-loss') {
+        const d = (await api.get(`/reports/profit-loss?year=${year}`)).data;
+        body.innerHTML = html`
+          <div class="card card-pad">
+            <div class="section-title"><h2>${at('reports.pl.title', { year: d.year })}</h2>
+              <span class="chip">${at('reports.pl.result')} <strong style="color:${d.totals.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(d.totals.profit, cur)}</strong></span>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>${at('reports.pl.col.month')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('reports.pl.col.expenses')}</th><th class="num">${at('reports.pl.col.profit')}</th></tr></thead>
+              <tbody>${d.months.map((m) => html`<tr><td>${monthLabel(m.month)}</td><td class="num">${money(m.revenue, cur)}</td><td class="num">${money(m.expenses, cur)}</td><td class="num" style="color:${m.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(m.profit, cur)}</td></tr>`)}</tbody>
+              <tfoot><tr class="total-row"><td>${at('common.word.total')}</td><td class="num">${money(d.totals.revenue, cur)}</td><td class="num">${money(d.totals.expenses, cur)}</td><td class="num">${money(d.totals.profit, cur)}</td></tr></tfoot>
+            </table></div>
+          </div>`;
+      } else if (tab === 'aged-receivables') {
+        const d = (await api.get('/reports/aged-receivables')).data;
+        const b = d.buckets;
+        body.innerHTML = html`
+          <div class="grid cols-4">
+            ${[['reports.aged.current', b.current], ['reports.aged.d1_30', b.d1_30], ['reports.aged.d31_60', b.d31_60], ['reports.aged.over90', b.over90]].map(([k, v]) => html`<div class="card kpi ${k === 'reports.aged.over90' ? 'danger' : 'warning'}"><div class="label">${at(k)}</div><div class="value">${money(v, cur)}</div></div>`)}
+          </div>
+          <div class="card card-pad mt-16">
+            <div class="section-title"><h2>${at('reports.aged.title')}</h2><span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div>
+            ${d.truncated ? html`<p class="muted">${at('reports.aged.truncated', { shown: d.rows.length, count: d.count })}</p>` : ''}
+            <div class="table-wrap"><table>
+              <thead><tr><th>${at('reports.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('reports.col.days_overdue')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
+              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr class="row-link" data-href="#/invoices/${r.id}"><td><strong>${r.number}</strong></td><td>${r.client_name}</td><td>${date(r.due_date)}</td><td class="num">${r.days_overdue || '–'}</td><td class="num">${money(r.balance, r.currency || cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.aged.empty')}</td></tr>`}</tbody>
+            </table></div>
+          </div>`;
+      } else if (tab === 'tax-summary') {
+        const d = (await api.get(`/reports/tax-summary?from=${from}&to=${to}`)).data;
+        body.innerHTML = html`
+          <div class="card card-pad">
+            <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>${at('common.field.tax_rate')}</th><th class="num">${at('reports.tax.col.net')}</th><th class="num">${at('reports.tax.col.tax')}</th></tr></thead>
+              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.tax_rate}%</td><td class="num">${money(r.net, cur)}</td><td class="num">${money(r.tax, cur)}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('common.state.no_data')}</td></tr>`}</tbody>
+              <tfoot>
+                <tr class="total-row"><td>${at('common.word.total')}</td><td class="num">${money(d.totals.net, cur)}</td><td class="num">${money(d.totals.tax, cur)}</td></tr>
+                <tr><td colspan="2">${at('reports.tax.input_vat')}</td><td class="num">${money(d.expenseTax, cur)}</td></tr>
+                <tr style="font-weight:700"><td colspan="2">${at('reports.tax.payable')}</td><td class="num">${money(d.totals.tax - d.expenseTax, cur)}</td></tr>
+              </tfoot>
+            </table></div>
+            <p class="muted mt-16 mb-0">${at('reports.tax.hint')}</p>
+          </div>`;
+      } else if (tab === 'sales-by-client') {
+        const d = (await api.get(`/reports/sales-by-client?from=${from}&to=${to}`)).data;
+        body.innerHTML = html`
+          <div class="card card-pad">
+            <div class="section-title"><h2>${at('reports.sales.title', { from: date(d.from), to: date(d.to) })}</h2></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>${at('common.field.client')}</th><th class="num">${at('reports.sales.col.invoices')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('common.status.paid')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
+              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.name}</td><td class="num">${r.invoice_count}</td><td class="num">${money(r.total, cur)}</td><td class="num">${money(r.paid, cur)}</td><td class="num">${money(r.balance, cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.sales.empty')}</td></tr>`}</tbody>
+            </table></div>
+          </div>`;
+      } else if (tab === 'expenses-by-category') {
+        const d = (await api.get(`/reports/expenses-by-category?from=${from}&to=${to}`)).data;
+        const max = Math.max(1, ...d.rows.map((r) => r.total));
+        body.innerHTML = html`
+          <div class="card card-pad">
+            <div class="section-title"><h2>${at('reports.expcat.title', { from: date(d.from), to: date(d.to) })}</h2><span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div>
+            ${d.rows.length ? d.rows.map((r) => html`<div class="hbar"><div class="name">${categoryLabel(r.category)}</div><div class="track"><div class="fill" style="width:${Math.round((r.total / max) * 100)}%"></div></div><div class="val">${money(r.total, cur)}</div></div>`) : html`<p class="muted">${at('reports.expcat.empty')}</p>`}
+          </div>`;
+      } else if (tab === 'activity') {
+        const d = (await api.get('/reports/activity')).data;
+        const icons = { created: 'plus', updated: 'edit', deleted: 'trash', status: 'arrow', emailed: 'mail', converted: 'arrow', approved: 'check' };
+        body.innerHTML = html`
+          <div class="card card-pad">
+            <div class="section-title"><h2>${at('reports.activity.title')}</h2></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>${at('reports.activity.col.time')}</th><th>${at('reports.activity.col.action')}</th><th>${at('common.field.description')}</th></tr></thead>
+              <tbody>${d.length ? d.map((a) => html`<tr><td class="muted">${date(a.created_at)} ${String(a.created_at).slice(11, 16)}</td><td>${icons[a.action] ? icon(icons[a.action]) : ''} ${a.action}</td><td>${a.message}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('reports.activity.empty')}</td></tr>`}</tbody>
+            </table></div>
+          </div>`;
+      }
+    } catch (e) {
+      body.innerHTML = html`<div class="card card-pad">${at('common.error.prefix', { message: e.message })}</div>`;
+      toast(e.message, 'error');
+    }
+  };
+
+  $$('#report-tabs button', container).forEach((b) => {
+    b.onclick = () => {
+      tab = b.dataset.tab;
+      $$('#report-tabs button', container).forEach((x) => x.classList.toggle('active', x === b));
+      load();
+    };
+  });
+
+  await load();
+  void statusBadge;
+}
+
+/* ------------------------------------------------------------------
+ * Tab „Eigene Auswertung“ (Report-Builder)
+ * ---------------------------------------------------------------- */
+
+const opt = (value, label, sel) => html`<option value="${value}" ${sel ? 'selected' : ''}>${label}</option>`;
+
+function formatCell(col, v, cur) {
+  if (v === null || v === undefined || v === '') return '–';
+  if (col.type === 'number') {
+    if (col.unit === 'money') return money(v, cur);
+    if (col.unit === 'hours') return `${number(v, 2)} h`;
+    return number(v, col.unit === 'count' || col.unit === 'minutes' ? 0 : 2);
+  }
+  if (col.type === 'date') return date(v);
+  if (col.type === 'bool') return v === true || v === 'true' ? at('common.word.yes') : at('common.word.no');
+  return String(v);
+}
+
+async function renderBuilder(body, ctx) {
+  const cur = ctx.company.currency;
+  const canWrite = typeof ctx.can === 'function' ? ctx.can('reports', 'write') : true;
+  const meta = (await api.get('/reports/builder/meta')).data;
+  let savedList = (await api.get('/reports/saved')).data;
+  let loaded = null; // { id, name } der geladenen gespeicherten Auswertung
+  const year = new Date().getFullYear();
+  const newDef = (entity = 'invoices') => ({
+    entity,
+    filters: [],
+    group_by: [],
+    metrics: [{ fn: 'sum', field: meta.entities[entity].default_metric }],
+    date_field: meta.entities[entity].default_date_field,
+    from: `${year}-01-01`,
+    to: '',
+    exclude_drafts: true,
+    limit: 1000,
+  });
+  let def = newDef();
+  let last = null; // letztes Ergebnis
+
+  const ent = () => meta.entities[def.entity];
+  const field = (k) => ent().fields.find((f) => f.key === k);
+  const fieldOpts = (list, cur_) => list.map((f) => opt(f.key, f.label, f.key === cur_));
+  const numCls = (c) => (c.type === 'number' ? 'num' : '');
+
+  /** Definition für die API (leere Werte weglassen). */
+  const payload = () => ({
+    entity: def.entity,
+    filters: def.filters.map((f) => ({ field: f.field, op: f.op, value: f.value })),
+    group_by: def.group_by.map((g) => (g.period ? { field: g.field, period: g.period } : { field: g.field })),
+    metrics: def.metrics.map((m) => (m.field ? { fn: m.fn, field: m.field } : { fn: 'count' })),
+    date_field: def.date_field,
+    from: def.from || null,
+    to: def.to || null,
+    exclude_drafts: def.exclude_drafts,
+    limit: Number(def.limit) || 1000,
+  });
+
+  /** Definition vom Server (normalisiert) in den Formularzustand übernehmen. */
+  const fromServer = (d) => ({
+    entity: d.entity,
+    filters: (d.filters || []).map((f) => ({ ...f })),
+    group_by: (d.group_by || []).map((g) => ({ field: g.field, period: g.period || '' })),
+    metrics: (d.metrics || []).map((m) => ({ fn: m.fn, field: m.field || '' })),
+    date_field: d.date_field,
+    from: d.from || '',
+    to: d.to || '',
+    exclude_drafts: d.exclude_drafts !== false,
+    limit: d.limit || 1000,
+  });
+
+  const defaultValue = (f, op) => (op === 'is_null' ? true : op === 'between' ? ['', ''] : op === 'in' ? [] : f.type === 'bool' ? true : '');
+
+  function filterRow(f, i) {
+    const fd = field(f.field);
+    const ops = fd.ops.map((o) => opt(o, meta.operators.find((x) => x.id === o).label, o === f.op));
+    let val;
+    const t = fd.type === 'number' ? 'number' : fd.type === 'date' ? 'date' : 'text';
+    if (f.op === 'is_null' || (f.op !== 'between' && f.op !== 'in' && fd.type === 'bool')) {
+      val = html`<select data-fv>${opt('true', at('common.word.yes'), f.value !== false)}${opt('false', at('common.word.no'), f.value === false)}</select>`;
+    } else if (f.op === 'between') {
+      val = html`<input type="${t}" step="any" data-fv="0" value="${f.value[0]}"> <input type="${t}" step="any" data-fv="1" value="${f.value[1]}">`;
+    } else if (f.op === 'in') {
+      val = html`<input type="text" data-fv value="${(f.value || []).join(', ')}" placeholder="${at('reports.builder.value_sep')}">`;
+    } else if (fd.values) {
+      val = html`<input type="text" data-fv list="dl-${i}" value="${f.value}"><datalist id="dl-${i}">${fd.values.map((v) => html`<option value="${v}">`)}</datalist>`;
+    } else {
+      val = html`<input type="${t}" step="any" data-fv value="${f.value}">`;
+    }
+    return html`<div class="btn-group mb-0" data-frow="${i}" style="align-items:center;margin-bottom:6px">
+      <select data-ff>${fieldOpts(ent().fields, f.field)}</select>
+      <select data-fo>${ops}</select>
+      <span class="btn-group" style="align-items:center">${val}</span>
+      <button type="button" class="btn sm ghost" data-frm="${i}" aria-label="${at('common.action.remove')}">&times;</button>
+    </div>`;
+  }
+
+  function groupRow(g, i) {
+    const fd = field(g.field);
+    const periods = fd && fd.type === 'date' ? html`<select data-gp>${opt('', at('reports.builder.none'), !g.period)}${meta.periods.map((p) => opt(p.id, p.label, p.id === g.period))}</select>` : '';
+    return html`<div class="btn-group" data-grow="${i}" style="align-items:center;margin-bottom:6px">
+      <select data-gf>${fieldOpts(ent().fields.filter((f) => f.groupable), g.field)}</select>${periods}
+      <button type="button" class="btn sm ghost" data-grm="${i}" aria-label="${at('common.action.remove')}">&times;</button>
+    </div>`;
+  }
+
+  function metricRow(m, i) {
+    const nums = ent().fields.filter((f) => f.type === 'number');
+    const fields = m.fn === 'count' ? [{ key: '', label: at('reports.builder.all_rows') }, ...ent().fields] : nums;
+    return html`<div class="btn-group" data-mrow="${i}" style="align-items:center;margin-bottom:6px">
+      <select data-mfn>${meta.functions.map((f) => opt(f.id, f.label, f.id === m.fn))}</select>
+      <select data-mf>${fields.map((f) => opt(f.key, f.label, f.key === m.field))}</select>
+      <button type="button" class="btn sm ghost" data-mrm="${i}" aria-label="${at('common.action.remove')}">&times;</button>
+    </div>`;
+  }
+
+  function draw() {
+    const dateFields = ent().fields.filter((f) => f.type === 'date');
+    const hints = [['invoices', 'invoice_items'].includes(def.entity) ? at('reports.builder.credit_hint') : '', !def.group_by.length && !def.metrics.length ? at('reports.builder.detail_hint') : ''].filter(Boolean).join(' ');
+    body.innerHTML = html`
+      <div class="card card-pad">
+        <div class="section-title"><h2>${at('reports.builder.title')}</h2></div>
+        <div class="form-row-3">
+          <div class="field"><label>${at('reports.builder.source')}</label>
+            <select id="rb-entity">${Object.entries(meta.entities).map(([k, e]) => opt(k, e.label, k === def.entity))}</select></div>
+          <div class="field"><label>${at('reports.builder.saved')}</label>
+            <div class="btn-group" style="align-items:center">
+              <select id="rb-saved">${opt('', at('reports.builder.choose_saved'), !loaded)}${savedList.map((r) => opt(r.id, r.name, loaded && loaded.id === r.id))}</select>
+              <button type="button" class="btn sm" id="rb-load">${at('reports.builder.load')}</button>
+              ${canWrite ? html`<button type="button" class="btn sm danger" id="rb-del">${at('common.action.delete')}</button>` : ''}
+            </div></div>
+          <div class="field"><label>&nbsp;</label><span class="muted">${ent().notes}</span></div>
+        </div>
+        <div class="form-row-3">
+          <div class="field"><label>${at('reports.builder.date_field')}</label><select id="rb-datefield">${fieldOpts(dateFields, def.date_field)}</select></div>
+          <div class="field"><label>${at('reports.builder.period_from')}</label><input type="date" id="rb-from" value="${def.from}"></div>
+          <div class="field"><label>${at('reports.builder.period_to')}</label><input type="date" id="rb-to" value="${def.to}"></div>
+        </div>
+        <div class="field"><label>${at('reports.builder.filters')}</label>
+          <div id="rb-filters">${def.filters.map(filterRow)}</div>
+          <button type="button" class="btn sm" id="rb-addf">${at('reports.builder.add_filter')}</button></div>
+        <div class="form-row">
+          <div class="field"><label>${at('reports.builder.group_by')}</label>
+            <div id="rb-groups">${def.group_by.map(groupRow)}</div>
+            ${def.group_by.length < meta.limits.max_groups ? html`<button type="button" class="btn sm" id="rb-addg">${at('reports.builder.add_group')}</button>` : ''}</div>
+          <div class="field"><label>${at('reports.builder.metrics')}</label>
+            <div id="rb-metrics">${def.metrics.map(metricRow)}</div>
+            ${def.metrics.length < meta.limits.max_metrics ? html`<button type="button" class="btn sm" id="rb-addm">${at('reports.builder.add_metric')}</button>` : ''}</div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label><input type="checkbox" id="rb-drafts" ${def.exclude_drafts ? 'checked' : ''}> ${at('reports.builder.exclude_drafts')}</label>
+            <span class="muted">${hints}</span></div>
+          <div class="field"><label>${at('reports.builder.limit')}</label><input type="number" id="rb-limit" min="1" max="${meta.limits.max_rows}" value="${def.limit}"></div>
+        </div>
+        <div class="btn-group">
+          <button type="button" class="btn primary" id="rb-run">${at('reports.builder.run')}</button>
+          <button type="button" class="btn" id="rb-csv">${at('reports.builder.csv')}</button>
+          ${canWrite ? html`<button type="button" class="btn" id="rb-save">${loaded ? at('common.action.save') : at('reports.builder.save_as')}</button>${loaded ? html`<button type="button" class="btn" id="rb-saveas">${at('reports.builder.save_as')}</button>` : ''}` : ''}
+        </div>
+      </div>
+      <div id="rb-result" class="mt-16"></div>`;
+    wire();
+    drawResult();
+  }
+
+  function drawResult() {
+    const box = $('#rb-result', body);
+    if (!last) {
+      box.innerHTML = '';
+      return;
+    }
+    const cols = last.columns;
+    const rows = last.data;
+    box.innerHTML = html`
+      <div class="card card-pad">
+        <div class="section-title"><h2>${at('reports.builder.rows', { n: last.total })}</h2>${last.truncated ? html`<span class="chip">${at('reports.builder.truncated')}</span>` : ''}</div>
+        <div class="table-wrap"><table>
+          <thead><tr>${cols.map((c) => html`<th class="${numCls(c)}">${c.label}</th>`)}</tr></thead>
+          <tbody>${rows.length ? rows.map((r) => html`<tr>${cols.map((c) => html`<td class="${numCls(c)}">${formatCell(c, r[c.key], cur)}</td>`)}</tr>`) : html`<tr><td colspan="${cols.length}" class="muted">${at('reports.builder.empty')}</td></tr>`}</tbody>
+          ${last.totals ? html`<tfoot><tr class="total-row">${cols.map((c, i) => html`<td class="${numCls(c)}">${c.role === 'metric' ? formatCell(c, last.totals[c.key], cur) : i === 0 ? at('common.word.total') : ''}</td>`)}</tr></tfoot>` : ''}
+        </table></div>
+      </div>`;
+  }
+
+  async function run() {
+    const box = $('#rb-result', body);
+    box.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
+    try {
+      const res = await api.post(`/reports/builder/run?limit=${meta.limits.max_rows}`, { definition: payload() });
+      last = res;
+      def = fromServer(res.definition);
+      drawResult();
+    } catch (e) {
+      box.innerHTML = html`<div class="card card-pad">${at('common.error.prefix', { message: e.message })}</div>`;
+      toast(e.message, 'error');
+    }
+  }
+
+  async function exportCsv() {
+    try {
+      const res = await fetch('/api/reports/builder/run?format=csv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ definition: payload() }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j && j.error) || at('common.error.http', { status: res.status }));
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = at('reports.builder.csv_name', { entity: def.entity });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function refreshSaved() {
+    savedList = (await api.get('/reports/saved')).data;
+  }
+
+  async function saveNew() {
+    openModal({
+      title: at('reports.builder.save_as'),
+      bodyHtml: html`<div class="field"><label>${at('reports.builder.name')}</label><input id="rb-name" maxlength="100" value="${loaded ? loaded.name : ''}"></div>`,
+      footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-ok>${at('common.action.save')}</button>`,
+      onMount({ el, close }) {
+        el.querySelector('[data-cancel]').onclick = close;
+        el.querySelector('[data-ok]').onclick = async () => {
+          try {
+            const r = await api.post('/reports/saved', { name: el.querySelector('#rb-name').value, definition: payload() });
+            loaded = { id: r.data.id, name: r.data.name };
+            await refreshSaved();
+            close();
+            toast(at('reports.builder.saved_ok'), 'success');
+            draw();
+          } catch (e) {
+            toast(e.message, 'error');
+          }
+        };
+      },
+    });
+  }
+
+  function wire() {
+    const on = (sel, ev, fn) => {
+      const el = $(sel, body);
+      if (el) el.addEventListener(ev, fn);
+    };
+    on('#rb-entity', 'change', (e) => {
+      def = newDef(e.target.value);
+      loaded = null;
+      last = null;
+      draw();
+    });
+    on('#rb-datefield', 'change', (e) => (def.date_field = e.target.value));
+    on('#rb-from', 'input', (e) => (def.from = e.target.value));
+    on('#rb-to', 'input', (e) => (def.to = e.target.value));
+    on('#rb-drafts', 'change', (e) => (def.exclude_drafts = e.target.checked));
+    on('#rb-limit', 'input', (e) => (def.limit = e.target.value));
+    on('#rb-addf', 'click', () => {
+      const f = ent().fields[0];
+      def.filters.push({ field: f.key, op: f.ops[0], value: defaultValue(f, f.ops[0]) });
+      draw();
+    });
+    on('#rb-addg', 'click', () => {
+      const f = ent().fields.find((x) => x.groupable && !def.group_by.some((g) => g.field === x.key && !g.period)) || ent().fields.find((x) => x.groupable);
+      def.group_by.push({ field: f.key, period: f.type === 'date' ? 'month' : '' });
+      draw();
+    });
+    on('#rb-addm', 'click', () => {
+      def.metrics.push({ fn: 'count', field: '' });
+      draw();
+    });
+    $$('[data-frow]', body).forEach((row) => {
+      const i = Number(row.dataset.frow);
+      const f = def.filters[i];
+      row.querySelector('[data-ff]').onchange = (e) => {
+        const fd = field(e.target.value);
+        def.filters[i] = { field: fd.key, op: fd.ops[0], value: defaultValue(fd, fd.ops[0]) };
+        draw();
+      };
+      row.querySelector('[data-fo]').onchange = (e) => {
+        f.op = e.target.value;
+        f.value = defaultValue(field(f.field), f.op);
+        draw();
+      };
+      $$('[data-fv]', row).forEach((inp) => {
+        inp.addEventListener('input', () => {
+          if (f.op === 'is_null' || field(f.field).type === 'bool') f.value = inp.value === 'true';
+          else if (f.op === 'between') f.value[Number(inp.dataset.fv)] = inp.value;
+          else if (f.op === 'in') f.value = inp.value.split(',').map((x) => x.trim()).filter(Boolean);
+          else f.value = inp.value;
+        });
+      });
+      row.querySelector('[data-frm]').onclick = () => {
+        def.filters.splice(i, 1);
+        draw();
+      };
+    });
+    $$('[data-grow]', body).forEach((row) => {
+      const i = Number(row.dataset.grow);
+      row.querySelector('[data-gf]').onchange = (e) => {
+        const fd = field(e.target.value);
+        def.group_by[i] = { field: fd.key, period: fd.type === 'date' ? 'month' : '' };
+        draw();
+      };
+      const gp = row.querySelector('[data-gp]');
+      if (gp) gp.onchange = (e) => (def.group_by[i].period = e.target.value);
+      row.querySelector('[data-grm]').onclick = () => {
+        def.group_by.splice(i, 1);
+        draw();
+      };
+    });
+    $$('[data-mrow]', body).forEach((row) => {
+      const i = Number(row.dataset.mrow);
+      row.querySelector('[data-mfn]').onchange = (e) => {
+        const m = def.metrics[i];
+        m.fn = e.target.value;
+        if (m.fn !== 'count') {
+          const nums = ent().fields.filter((f) => f.type === 'number');
+          if (!nums.some((f) => f.key === m.field)) m.field = nums.length ? nums[0].key : '';
+        }
+        draw();
+      };
+      row.querySelector('[data-mf]').onchange = (e) => (def.metrics[i].field = e.target.value);
+      row.querySelector('[data-mrm]').onclick = () => {
+        def.metrics.splice(i, 1);
+        draw();
+      };
+    });
+    on('#rb-run', 'click', run);
+    on('#rb-csv', 'click', exportCsv);
+    on('#rb-load', 'click', async () => {
+      const id = Number($('#rb-saved', body).value);
+      const r = savedList.find((x) => x.id === id);
+      if (!r) return;
+      loaded = { id: r.id, name: r.name };
+      def = fromServer(r.definition);
+      last = null;
+      draw();
+      await run();
+    });
+    on('#rb-del', 'click', async () => {
+      const id = Number($('#rb-saved', body).value);
+      const r = savedList.find((x) => x.id === id);
+      if (!r || !(await confirmDialog(at('reports.builder.confirm_delete', { name: r.name })))) return;
+      try {
+        await api.del(`/reports/saved/${r.id}`);
+        if (loaded && loaded.id === r.id) loaded = null;
+        await refreshSaved();
+        toast(at('reports.builder.deleted_ok'), 'success');
+        draw();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+    on('#rb-save', 'click', async () => {
+      if (!loaded) return saveNew();
+      try {
+        await api.put(`/reports/saved/${loaded.id}`, { definition: payload() });
+        await refreshSaved();
+        toast(at('reports.builder.saved_ok'), 'success');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    });
+    on('#rb-saveas', 'click', saveNew);
+  }
+
+  draw();
+}

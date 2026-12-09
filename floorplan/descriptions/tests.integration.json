@@ -1,0 +1,88 @@
+{
+  "files": {
+    "test/integration/http-audit-dos.integration.test.js": {
+      "name": "Stabilitäts-Tests aus dem Audit",
+      "description": "Prüft, dass der Server bei fehlerhaften Eingaben nicht abstürzt, etwa bei fehlender Anhangdatei oder falscher Firmenauswahl beim Portal-Login."
+    },
+    "test/integration/http-audit-entscheidungen.integration.test.js": {
+      "name": "Audit-Tests zu Entscheidungen",
+      "description": "Prüft drei Entscheidungen aus dem Sicherheitsaudit: ausgestellte Rechnungen bleiben unveränderbar, Abmelden beendet die Sitzung auf dem Server, Registrierung verrät keine bekannten Konten."
+    },
+    "test/integration/http-audit-gobd.integration.test.js": {
+      "name": "Audit-Tests zu Buchungsregeln",
+      "description": "Prüft Befunde aus dem Sicherheitsaudit zu den Buchungsregeln (GoBD): Periodensperre, wiederkehrende Belege, Bestellung, Rechnungsversand und Zahlungen."
+    },
+    "test/integration/http-audit-haertung.integration.test.js": {
+      "name": "Audit-Tests zur Absicherung",
+      "description": "Prüft Absicherungen aus dem Sicherheitsaudit, etwa API-Zugang nur mit Passwort und Rechnungsversand nur an die Kundenadresse."
+    },
+    "test/integration/http-audit-logik.integration.test.js": {
+      "name": "Audit-Tests zu Geschäftsregeln",
+      "description": "Prüft Regeln aus dem Sicherheitsaudit: gesperrte Preise, erlaubte Wertebereiche, Statuswechsel nur über die Statusaktion, Gutschriften, Anzahlungen und Mahnungen."
+    },
+    "test/integration/http-audit-rechte.integration.test.js": {
+      "name": "Audit-Tests zu Rechten",
+      "description": "Prüft Rechte-Befunde aus dem Sicherheitsaudit bei Kunden, Portalzugang, Angeboten, Sammelaktionen, Exporten, Berichten und öffentlichen Angebotslinks."
+    },
+    "test/integration/http-audit-rest.integration.test.js": {
+      "name": "Audit-Tests Restpunkte",
+      "description": "Prüft weitere Befunde aus dem Sicherheitsaudit, etwa Belegnummern, angenommene Angebote, öffentliche Links zu Entwürfen und die Suche."
+    },
+    "test/integration/http-audit-rest2.integration.test.js": {
+      "name": "Audit-Tests Restpunkte 2",
+      "description": "Prüft weitere Befunde aus dem Audit: Zwei-Faktor nur mit Passwort, verschlüsselter Benachrichtigungsschlüssel, Mahnstufen nur mit Recht."
+    },
+    "test/integration/http-audit-rest6.integration.test.js": {
+      "name": "Audit-Tests Restpunkte 3",
+      "description": "Prüft fünf weitere Befunde aus dem Audit, etwa Admins untereinander, interne Belegspalten bei öffentlichen Links und kleine Eingaben vor der Anmeldung."
+    },
+    "test/integration/http-audit-schwer.integration.test.js": {
+      "name": "Audit-Tests mit hohem Risiko",
+      "description": "Prüft schwerwiegende Befunde aus dem Audit: Löschen eines Kunden lässt dessen Belege bestehen, Doppelabrechnung wird verhindert."
+    },
+    "test/integration/http-login-throttle.integration.test.js": {
+      "name": "Anmelde-Sperr-Tests",
+      "description": "Prüft, dass Anmeldesperren nach einem Neustart erhalten bleiben und keine Klartext-Adressen speichern."
+    },
+    "test/integration/http-team-invite.integration.test.js": {
+      "name": "Team-Einladungs-Tests",
+      "description": "Prüft Team-Einladungen: bestehende Konten werden eingeladen statt eingetragen; Annahme nur einmal, befristet und widerrufbar."
+    },
+    "test/integration/wartung.integration.test.js": {
+      "name": "Tests zum Update-Ablauf",
+      "description": "Prüft mit echter Datenbank, dass Prüfung und Update-Ablauf Sicherung, Kettenvermerk und Protokoll richtig schreiben und bei Fehlern abbrechen."
+    },
+    "test/integration/backup-lange-sicherung.integration.test.js": {
+      "name": "Test: lange Sicherung",
+      "description": "Prüft, dass eine Sicherung nicht abbricht, wenn sie länger dauert als die Datenbank eine ruhende Verbindung offen hält."
+    },
+    "test/integration/http-audit-2026-12.integration.test.js": {
+      "name": "Test: Rechte und Status aus dem Audit",
+      "description": "Prüft die Korrekturen aus dem Sicherheitscheck vom 9. 12. 2026: Zahlungen nur mit Zahlungsrecht, Berichte nur mit Recht auf ihre Daten, Kundenportal nicht per Zugangsschlüssel, ausgestellte Rechnungen und angenommene Angebote nicht zurück auf Entwurf, neuer Kundenlink bei Kundenwechsel."
+    },
+    "test/integration/http-body-parsing.integration.test.js": {
+      "name": "Test: Größe von Anfragen",
+      "description": "Prüft, dass Anfragen ohne Anmeldung nicht erst gelesen werden, dass anonyme Bereiche nur kleine Anfragen annehmen und dass Uploads keine beliebig vielen Zusatzfelder puffern."
+    },
+    "test/integration/http-feedback.integration.test.js": {
+      "name": "Test: Feedback-Knopf",
+      "description": "Prüft, dass eine Rückmeldung gespeichert und als Mail an den Betreiber geschickt wird, und dass sie gespeichert bleibt, wenn der Mailversand ausfällt."
+    },
+    "test/integration/http-onboard.integration.test.js": {
+      "name": "Test: Beispieldaten",
+      "description": "Prüft, wer Beispieldaten anlegen und löschen darf, dass nur die eigenen Beispieldaten verschwinden, dass gesperrte Zeiträume respektiert werden und die Prüfkette intakt bleibt."
+    },
+    "test/integration/http-email-identitaet.integration.test.js": {
+      "name": "Tests: E-Mail nur mit Nachweis",
+      "description": "Prüft, dass neue Team-Adressen nur über eine Einladung ein Konto bekommen und eine neue Profiladresse erst nach dem Bestätigungslink gilt."
+    },
+    "test/integration/http-auth-limit.integration.test.js": {
+      "name": "Anmeldebremse zählt nur Anmeldungen",
+      "description": "Prüft, dass das Nachladen der Sitzung nicht gegen die Bremse für Anmeldeversuche zählt, Anmeldungen aber weiter gebremst werden."
+    },
+    "test/integration/http-mail-sprache.integration.test.js": {
+      "name": "Mails in der Firmensprache",
+      "description": "Prüft, dass Rechnungs-, Mahn- und Erinnerungsmails einer englischen Firma englisch sind (Text, Beträge, Daten, Zinsen, Mahngebühr) und deutsche Firmen deutsch bleiben."
+    }
+  }
+}

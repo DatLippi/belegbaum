@@ -1,0 +1,555 @@
+#!/usr/bin/env bash
+# belegbaum-host – Belegbaum auf einem eigenen Server betreiben: eine oder mehrere Instanzen hinter Caddy (HTTPS).
+#
+# Jede Instanz hat eigene Anwendung, eigene Datenbank und einen eigenen Datenordner. Caddy holt die Zertifikate und
+# leitet jede Adresse an ihre Instanz weiter. Die Instanzen hängen nur an internen Docker-Netzen und erreichen das
+# Internet nicht; zusätzlich ist der Offline-Betrieb eingeschaltet (BELEGBAUM_OFFLINE=1), solange `neu` nicht mit
+# `--online` aufgerufen wird.
+#
+# Eine neue Instanz startet leer. Wer sie einrichtet, öffnet die Adresse und legt mit dem Einrichtungscode, den `neu`
+# ausgibt, das erste Konto an; es verwaltet die Instanz. Danach ist die Registrierung zu.
+#
+# Anleitung: docs/selbst-hosten.md. Übersicht: `belegbaum-host hilfe`.
+set -euo pipefail
+
+DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$DEPLOY/.." && pwd)"
+export BELEGBAUM_HOME="${BELEGBAUM_HOME:-/srv/belegbaum}"
+IMAGE="${BELEGBAUM_IMAGE:-belegbaum:lokal}"
+export BELEGBAUM_IMAGE="$IMAGE"
+# Das Image vor dem letzten `update` – je Instanz, denn jede Instanz kann auf einem anderen Stand stehen. Rückweg, wenn
+# die Vorprüfung scheitert oder `zurueck` aufgerufen wird (siehe image_vorher)
+IMAGE_VORHER_BASIS="${BELEGBAUM_IMAGE_VORHER:-${IMAGE%:*}:vorher}"
+# Liegt diese Datei im Instanzordner, läuft die Instanz bis zum nächsten erfolgreichen `update` mit ihrem vorherigen Image
+MARKE_ANGEHALTEN="UPDATE-ANGEHALTEN"
+HINWEIS_STANDARD="${BELEGBAUM_HINWEIS_STANDARD:-}"
+BETA_HINWEIS="Beta-Testlauf · keine Transaktionen möglich"
+BETA_SPERRHINWEIS="Beta-Testlauf: Diese Funktion ist hier nicht möglich."
+# Eingeschränkte Datenbank-Rolle der Anwendung: kein Superuser, besitzt nur ihre Datenbank (scripts/db-app-role.sql)
+APP_ROLLE="belegbaum_app"
+
+fehler() { echo "Fehler: $*" >&2; exit 1; }
+info() { echo "› $*"; }
+warnung() { echo "! $*" >&2; }
+
+hilfe() {
+  cat <<'EOF'
+belegbaum-host – Belegbaum-Instanzen auf diesem Server
+
+Erste Einrichtung (alles in einem Schritt):
+  belegbaum-host einrichten <adresse> <mail-für-zertifikate> [Optionen von neu]
+      z. B. belegbaum-host einrichten rechnungen.example.org admin@example.org
+      Danach die Adresse öffnen und mit dem angezeigten Einrichtungscode das erste Konto anlegen.
+
+Einzelschritte:
+  bauen                               Programm-Image aus diesem Ordner bauen
+  proxy <mail-für-zertifikate>        Caddy (HTTPS-Eingang) starten
+  neu <name> <adresse> [Optionen]     Instanz anlegen und starten (leer, mit Einrichtungscode)
+      --beta                          Beta-Hinweis unten, „Beta: nicht möglich“ bei gesperrten Funktionen, nur Überweisung als Zahlungsart
+      --hinweis "Text"                eigene Zeile unten in der Oberfläche
+      --sperrhinweis "Text"           eigener Text im Pop-up gesperrter Funktionen
+      --feedback-mail <adresse>       Feedback zusätzlich per Mail an diese Adresse(n) (braucht systemmail.env)
+      --online                        Verbindungen nach außen erlauben (Mail, Zahlungen)
+  einrichtungscode <name>             Einrichtungscode erneut anzeigen
+
+Rückmeldungen:
+  feedback [<name>]                   Rückmeldungen aus dem Feedback-Knopf (alle Instanzen oder eine)
+
+Abkürzung für Betreiber (nicht nötig, die Einrichtung im Browser genügt):
+  konto <name> <mail> [anzeigename]   Konto direkt anlegen, Passwort wird einmal angezeigt
+
+Betrieb:
+  liste                               alle Instanzen mit Adresse und Zustand
+  start|stopp|logs <name>             Instanz starten, anhalten, Protokoll ansehen
+  sicherung <name>                    Datenbank jetzt sichern (nach <name>/sicherungen/)
+  pruefen [<name>]                    Datenbank und Nachweiskette prüfen, ändert nichts (alle Instanzen oder eine)
+  siegel <name>                       letzter Hash von Kette und Archiv je Firma (zum Aufbewahren außerhalb)
+
+Update (nach `git pull` in diesem Ordner):
+  update                              je Instanz: sichern, prüfen, migrieren, Kette nachweisen, dann starten
+  update-protokoll <name>             die letzten Update-Läufe einer Instanz
+  zurueck <name> [<datei.dump>]       letzte Sicherung zurückspielen und mit dem vorherigen Programmstand starten
+  loeschen <name>                     Instanz samt allen Daten löschen (fragt nach)
+
+Daten liegen unter $BELEGBAUM_HOME (Standard /srv/belegbaum).
+EOF
+}
+
+voraussetzungen() {
+  command -v docker >/dev/null || fehler "Docker fehlt. Installation: https://docs.docker.com/engine/install/"
+  docker compose version >/dev/null 2>&1 || fehler "Docker Compose fehlt (Paket docker-compose-plugin)."
+  docker info >/dev/null 2>&1 || fehler "Kein Zugriff auf Docker. Als root ausführen oder den Benutzer in die Gruppe docker aufnehmen."
+  command -v openssl >/dev/null || fehler "openssl fehlt."
+  mkdir -p "$BELEGBAUM_HOME" 2>/dev/null && [ -w "$BELEGBAUM_HOME" ] ||
+    fehler "$BELEGBAUM_HOME ist nicht beschreibbar. Mit sudo ausführen oder BELEGBAUM_HOME auf einen eigenen Ordner setzen."
+}
+
+pruefe_name() {
+  [[ "${1:-}" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || fehler "Name „${1:-}“: nur Kleinbuchstaben, Ziffern und Bindestrich, höchstens 31 Zeichen."
+}
+
+pruefe_adresse() {
+  [[ "${1:-}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || fehler "Adresse „${1:-}“ ist kein gültiger Domainname."
+}
+
+instanz_dir() { echo "$BELEGBAUM_HOME/instanzen/$1"; }
+
+instanz_compose() {
+  local name="$1"; shift
+  local dir; dir="$(instanz_dir "$name")"
+  [ -f "$dir/instanz.env" ] || fehler "Instanz „$name“ gibt es nicht (siehe: belegbaum-host liste)."
+  local dateien=(-f "$DEPLOY/instanz.compose.yml")
+  # Mailnetz (BELEGBAUM_MAILNETZ): internes Netz zum Mailserver des Betreibers, siehe instanz.mail.compose.yml
+  local mailnetz; mailnetz="$(sed -n 's/^BELEGBAUM_MAILNETZ=//p' "$dir/instanz.env" | tail -1)"
+  if [ -n "$mailnetz" ]; then
+    docker network inspect "$mailnetz" >/dev/null 2>&1 || docker network create --internal "$mailnetz" >/dev/null
+    dateien+=(-f "$DEPLOY/instanz.mail.compose.yml")
+  fi
+  docker compose --env-file "$dir/instanz.env" "${dateien[@]}" "$@"
+}
+
+# Die Anwendung arbeitet mit einer Rolle ohne Superuser-Rechte (PGUSER_APP); sonst liefe etwa eine manipulierte,
+# über die Oberfläche eingespielte Sicherung mit vollen Rechten auf dem Datenbankserver (COPY … PROGRAM). Legt die
+# Rolle samt Passwort in instanz.env an, falls sie fehlt, und überträgt ihr Datenbank, Schema und alle Objekte.
+# Wiederholbar: nach `neu`, vor jedem Update und nach `zurueck` (pg_restore als Superuser legt fremde Objekte an).
+rolle_einrichten() {
+  local name="$1" env rolle passwort
+  env="$(instanz_dir "$name")/instanz.env"
+  if ! grep -q '^PGPASSWORD_APP=' "$env"; then
+    (umask 077; printf '# Eingeschränkte Datenbank-Rolle der Anwendung (scripts/db-app-role.sql)\nPGUSER_APP=%s\nPGPASSWORD_APP=%s\n' \
+      "$APP_ROLLE" "$(openssl rand -hex 24)" >>"$env")
+  fi
+  rolle="$(sed -n 's/^PGUSER_APP=//p' "$env" | tail -n1)"
+  passwort="$(sed -n 's/^PGPASSWORD_APP=//p' "$env" | tail -n1)"
+  [[ "$rolle" =~ ^[a-z_][a-z0-9_]*$ && "$passwort" =~ ^[0-9a-f]{16,}$ ]] ||
+    fehler "PGUSER_APP/PGPASSWORD_APP in $env sind ungültig (Rolle: Kleinbuchstaben/_; Passwort: hex)."
+  instanz_compose "$name" up -d --wait db >/dev/null
+  # Passwort über stdin statt als Argument: es steht dann nicht in der Prozessliste
+  { printf '\\set app_role %s\n\\set app_password %s\n' "$rolle" "$passwort"; cat "$REPO/scripts/db-app-role.sql"; } |
+    instanz_compose "$name" exec -T db psql -q -X -U belegbaum -d belegbaum -v ON_ERROR_STOP=1 >/dev/null ||
+    fehler "Die Datenbank-Rolle $rolle für $name ließ sich nicht einrichten."
+  info "Datenbank-Rolle der Anwendung: $rolle (ohne Superuser)"
+}
+
+proxy_verbinden() {
+  # Caddy mit dem Proxy-Netz einer Instanz verbinden (nötig nach `neu` und nach jedem Neuaufbau des Proxys)
+  local netz="belegbaum-$1-proxy"
+  docker ps --format '{{.Names}}' | grep -qx belegbaum-proxy || return 0
+  docker network inspect "$netz" >/dev/null 2>&1 || return 0
+  docker network connect "$netz" belegbaum-proxy 2>/dev/null || true
+}
+
+proxy_neu_laden() {
+  if docker ps --format '{{.Names}}' | grep -qx belegbaum-proxy; then
+    local ausgabe
+    ausgabe="$(docker exec belegbaum-proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1)" ||
+      fehler "Caddy konnte die Konfiguration nicht laden: $ausgabe"
+  fi
+}
+
+# Programmstand fürs Update-Protokoll: BELEGBAUM_BUILD, sonst Git-Commit, sonst die Datei .deployed-commit (rsync-Kopie)
+programmstand() {
+  local stand="${BELEGBAUM_BUILD:-}"
+  [ -n "$stand" ] || stand="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || true)"
+  [ -n "$stand" ] || stand="$(head -c 40 "$REPO/.deployed-commit" 2>/dev/null | tr -d '[:space:]' || true)"
+  printf '%s' "$stand"
+}
+
+cmd_bauen() {
+  voraussetzungen
+  local stand; stand="$(programmstand)"
+  info "Baue $IMAGE aus $REPO (Stand ${stand:-unbekannt}) …"
+  docker build --build-arg "BELEGBAUM_BUILD=$stand" -t "$IMAGE" "$REPO"
+}
+
+cmd_proxy() {
+  local mail="${1:-}"
+  voraussetzungen
+  mkdir -p "$BELEGBAUM_HOME/proxy/sites" "$BELEGBAUM_HOME/proxy/data" "$BELEGBAUM_HOME/proxy/config"
+  local datei="$BELEGBAUM_HOME/proxy/Caddyfile"
+  if [ -n "$mail" ] || [ ! -f "$datei" ]; then
+    [ -n "$mail" ] || fehler "Beim ersten Start braucht der Proxy eine Mailadresse für Let's Encrypt: belegbaum-host proxy <mail>"
+    printf '# Erzeugt von belegbaum-host. Je Instanz eine Datei in sites/.\n{\n\temail %s\n}\n\nimport /etc/caddy/sites/*.caddy\n' "$mail" >"$datei"
+  fi
+  docker compose -f "$DEPLOY/proxy.compose.yml" up -d
+  for dir in "$BELEGBAUM_HOME"/instanzen/*/; do
+    [ -f "$dir/instanz.env" ] && proxy_verbinden "$(basename "$dir")"
+  done
+  proxy_neu_laden
+  info "Proxy läuft (Ports ${BELEGBAUM_HTTP_PORT:-80} und ${BELEGBAUM_HTTPS_PORT:-443})."
+}
+
+cmd_neu() {
+  local name="${1:-}" adresse="${2:-}"; shift $(( $# < 2 ? $# : 2 ))
+  local online=0 hinweis="$HINWEIS_STANDARD" sperrhinweis="" feedback_mail="" zahlungsanbieter=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --online) online=1 ;;
+      --beta) hinweis="$BETA_HINWEIS"; sperrhinweis="$BETA_SPERRHINWEIS"; zahlungsanbieter="bank_transfer" ;;
+      --hinweis) hinweis="${2:-}"; shift ;;
+      --sperrhinweis) sperrhinweis="${2:-}"; shift ;;
+      --feedback-mail) feedback_mail="${2:-}"; shift ;;
+      *) fehler "Unbekannte Option: $1" ;;
+    esac
+    shift
+  done
+  pruefe_name "$name"; pruefe_adresse "$adresse"; voraussetzungen
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || cmd_bauen
+  docker ps --format '{{.Names}}' | grep -qx belegbaum-proxy || fehler "Der Proxy läuft noch nicht: belegbaum-host proxy <mail>"
+  local dir; dir="$(instanz_dir "$name")"
+  [ ! -e "$dir" ] || fehler "Instanz „$name“ gibt es schon ($dir)."
+  [[ "$hinweis$sperrhinweis" != *[\"\$\`]* ]] || fehler "Hinweistexte dürfen weder \", \$ noch \` enthalten."
+  local systemmail="$BELEGBAUM_HOME/systemmail.env"
+  if [ -n "$feedback_mail" ]; then
+    [[ "$feedback_mail" =~ ^[^[:space:]@,]+@[^[:space:]@,]+(,[^[:space:]@,]+@[^[:space:]@,]+)*$ ]] ||
+      fehler "--feedback-mail erwartet Mailadressen, durch Komma getrennt."
+    [ -f "$systemmail" ] || fehler "--feedback-mail braucht $systemmail (Mailserver der Instanzen, siehe docs/selbst-hosten.md)."
+  fi
+  mkdir -p "$dir/pgdata" "$dir/data" "$dir/sicherungen"
+  chmod 700 "$dir"
+  local offline=1; [ "$online" = 1 ] && offline=0
+  umask 077
+  cat >"$dir/instanz.env" <<EOF
+# Belegbaum-Instanz $name – angelegt $(date +%F) von belegbaum-host. Enthält Geheimnisse: nicht weitergeben.
+INSTANZ=$name
+INSTANZ_DIR=$dir
+BELEGBAUM_IMAGE=$IMAGE
+PGPASSWORD=$(openssl rand -hex 24)
+# Eingeschränkte Datenbank-Rolle der Anwendung (scripts/db-app-role.sql); PGPASSWORD oben ist der Superuser
+PGUSER_APP=$APP_ROLLE
+PGPASSWORD_APP=$(openssl rand -hex 24)
+BELEGBAUM_SECRET=$(openssl rand -hex 32)
+BELEGBAUM_PUBLIC_URL=https://$adresse
+BELEGBAUM_TRUST_PROXY=1
+BELEGBAUM_REGISTRATION=closed
+BELEGBAUM_TIMEZONE=Europe/Berlin
+BELEGBAUM_BACKUP_INTERVAL_H=24
+BELEGBAUM_BACKUP_KEEP=14
+BELEGBAUM_OFFLINE=$offline
+BELEGBAUM_HINWEIS="$hinweis"
+BELEGBAUM_SPERRHINWEIS="$sperrhinweis"
+BELEGBAUM_FEEDBACK=intern
+# Angebotene Zahlungsanbieter (leer = alle); Beta: nur Überweisung, Stripe und PayPal ausgeblendet
+BELEGBAUM_GATEWAYS=$zahlungsanbieter
+# Erstes Konto: nur mit diesem Code, solange die Instanz leer ist
+BELEGBAUM_SETUP_CODE=$(openssl rand -hex 12)
+EOF
+  if [ -n "$feedback_mail" ]; then
+    { echo "# Systemmails und Feedback-Benachrichtigung (aus $systemmail)"; grep -E '^(BELEGBAUM_SMTP_[A-Z]+|BELEGBAUM_MAILNETZ)=' "$systemmail"
+      echo "BELEGBAUM_FEEDBACK_MAIL=$feedback_mail"; } >>"$dir/instanz.env"
+  fi
+  umask 022
+  printf '# Instanz %s\n%s {\n\tencode zstd gzip\n\treverse_proxy belegbaum-%s:3000\n}\n' "$name" "$adresse" "$name" \
+    >"$BELEGBAUM_HOME/proxy/sites/$name.caddy"
+  rolle_einrichten "$name"
+  info "Starte Instanz $name …"
+  instanz_compose "$name" up -d --wait
+  proxy_verbinden "$name"
+  proxy_neu_laden
+  info "Instanz $name läuft unter https://$adresse"
+  cmd_einrichtungscode "$name"
+}
+
+cmd_einrichtungscode() {
+  local name="${1:-}"; pruefe_name "$name"
+  local env; env="$(instanz_dir "$name")/instanz.env"
+  [ -f "$env" ] || fehler "Instanz „$name“ gibt es nicht."
+  local adresse code
+  adresse="$(sed -n 's/^BELEGBAUM_PUBLIC_URL=//p' "$env")"
+  code="$(sed -n 's/^BELEGBAUM_SETUP_CODE=//p' "$env")"
+  echo
+  echo "  Einrichtung: $adresse öffnen und das erste Konto anlegen."
+  echo "  Einrichtungscode: $code"
+  echo "  (gilt nur, solange die Instanz noch kein Konto hat)"
+  echo
+}
+
+cmd_feedback() {
+  local basis="$BELEGBAUM_HOME/instanzen" namen=()
+  if [ -n "${1:-}" ]; then pruefe_name "$1"; namen=("$1"); else
+    for dir in "$basis"/*/; do [ -f "$dir/instanz.env" ] && namen+=("$(basename "$dir")"); done
+  fi
+  [ ${#namen[@]} -gt 0 ] || { echo "Noch keine Instanzen."; return; }
+  local sql="SELECT to_char(f.created_at AT TIME ZONE 'Europe/Berlin','YYYY-MM-DD HH24:MI') AS zeit, f.kind AS art,
+    coalesce(u.email,'-') AS von, f.page AS seite, replace(f.message, E'\n', ' / ') AS nachricht
+    FROM feedback f LEFT JOIN users u ON u.id=f.user_id ORDER BY f.created_at DESC LIMIT 200"
+  for name in "${namen[@]}"; do
+    echo "== $name"
+    instanz_compose "$name" exec -T db psql -U belegbaum -d belegbaum -P pager=off -c "$sql" 2>/dev/null ||
+      echo "   (nicht erreichbar – läuft die Instanz?)"
+  done
+}
+
+cmd_konto() {
+  local name="${1:-}" mail="${2:-}" anzeige="${3:-}"
+  pruefe_name "$name"
+  [ -n "$mail" ] || fehler "Aufruf: belegbaum-host konto <name> <mail> [anzeigename]"
+  docker exec --user node "belegbaum-$name" node scripts/konto-anlegen.js "$mail" "$anzeige"
+  local adresse; adresse="$(sed -n 's/^BELEGBAUM_PUBLIC_URL=//p' "$(instanz_dir "$name")/instanz.env")"
+  info "Anmeldung: $adresse – das Passwort nach der ersten Anmeldung unter „Profil“ ändern."
+}
+
+cmd_liste() {
+  local basis="$BELEGBAUM_HOME/instanzen"
+  [ -d "$basis" ] && [ -n "$(ls -A "$basis" 2>/dev/null)" ] || { echo "Noch keine Instanzen."; return; }
+  printf '%-20s %-40s %-9s %s\n' NAME ADRESSE OFFLINE ZUSTAND
+  for dir in "$basis"/*/; do
+    local name; name="$(basename "$dir")"
+    local adresse offline zustand
+    adresse="$(sed -n 's/^BELEGBAUM_PUBLIC_URL=//p' "$dir/instanz.env")"
+    offline="$(sed -n 's/^BELEGBAUM_OFFLINE=//p' "$dir/instanz.env")"
+    zustand="$(docker inspect -f '{{.State.Status}}{{if .State.Health}} ({{.State.Health.Status}}){{end}}' "belegbaum-$name" 2>/dev/null || echo fehlt)"
+    printf '%-20s %-40s %-9s %s\n' "$name" "$adresse" "$([ "$offline" = 1 ] && echo ja || echo nein)" "$zustand"
+  done
+}
+
+cmd_sicherung() {
+  local name="${1:-}"; pruefe_name "$name"
+  umask 077
+  local ziel; ziel="$(instanz_dir "$name")/sicherungen/belegbaum-$name-$(date +%F-%H%M%S).dump"
+  instanz_compose "$name" exec -T db pg_dump -U belegbaum -Fc belegbaum >"$ziel"
+  LETZTE_SICHERUNG="$ziel"
+  info "Gesichert: $ziel ($(du -h "$ziel" | cut -f1))"
+}
+
+# Wert aus der Marke UPDATE-ANGEHALTEN (Zeilen KEY=Wert nach der Meldung)
+marke_wert() {
+  local datei; datei="$(instanz_dir "$1")/$MARKE_ANGEHALTEN"
+  [ -f "$datei" ] && sed -n "s/^$2=//p" "$datei" | tail -n1 || true
+}
+
+# Marke schreiben: Meldung, maßgebliche Sicherung (von vor dem ersten gescheiterten Lauf), ob die Datenbank verändert ist
+marke_setzen() {
+  local name="$1" meldung="$2" sicherung="$3" veraendert="$4"
+  printf '%s (%s)\nSICHERUNG=%s\nVERAENDERT=%s\n' "$meldung" "$(date -Iseconds)" "$sicherung" "$veraendert" \
+    >"$(instanz_dir "$name")/$MARKE_ANGEHALTEN"
+}
+
+# Das vorherige Image einer Instanz (Name enthält die Instanz, z. B. belegbaum:vorher-kunde1)
+image_vorher() { echo "$IMAGE_VORHER_BASIS-$1"; }
+
+# Image, mit dem eine Instanz starten soll: nach einem angehaltenen Update das vorherige
+image_fuer() {
+  if [ -f "$(instanz_dir "$1")/$MARKE_ANGEHALTEN" ] && docker image inspect "$(image_vorher "$1")" >/dev/null 2>&1; then
+    image_vorher "$1"
+  else
+    echo "$IMAGE"
+  fi
+}
+
+cmd_start() {
+  local name="${1:-}"; pruefe_name "$name"
+  local bild; bild="$(image_fuer "$name")"
+  if [ "$bild" != "$IMAGE" ]; then
+    warnung "Das letzte Update von $name wurde angehalten ($(instanz_dir "$name")/$MARKE_ANGEHALTEN); starte mit dem vorherigen Stand."
+  fi
+  BELEGBAUM_IMAGE="$bild" instanz_compose "$name" up -d --wait
+  proxy_verbinden "$name"
+}
+
+# Wartungsbefehl (scripts/wartung.js) in einem Einmal-Container mit dem aktuellen Image – auch dann, wenn die
+# Instanz noch mit einem älteren Stand läuft, der den Befehl nicht kennt
+instanz_wartung() {
+  local name="$1"; shift
+  instanz_compose "$name" up -d --wait db >/dev/null
+  instanz_compose "$name" run --rm --no-deps -T app node scripts/wartung.js "$@"
+}
+
+cmd_pruefen() {
+  local basis="$BELEGBAUM_HOME/instanzen" namen=() fehlschlag=0
+  if [ -n "${1:-}" ]; then pruefe_name "$1"; namen=("$1"); else
+    for dir in "$basis"/*/; do [ -f "$dir/instanz.env" ] && namen+=("$(basename "$dir")"); done
+  fi
+  [ ${#namen[@]} -gt 0 ] || { echo "Noch keine Instanzen."; return; }
+  for name in "${namen[@]}"; do
+    echo "== $name"
+    instanz_wartung "$name" pruefen || fehlschlag=1
+    echo
+  done
+  return "$fehlschlag"
+}
+
+# Update einer Instanz. Ablauf: Datenbank-Sicherung (pg_dump) → Anwendung anhalten → Update-Prozedur mit dem
+# NEUEN Image in einem Einmal-Container (Vorprüfung, Sicherung, Migrationen, Nachprüfung, Nachweis) → starten.
+# Rückgabe: 0 aktualisiert · 1 Vorprüfung gescheitert, läuft mit vorherigem Stand · 2 angehalten
+update_instanz() {
+  local name="$1" dir code
+  dir="$(instanz_dir "$name")"
+  echo
+  echo "== $name"
+  instanz_compose "$name" up -d --wait db >/dev/null
+  local sicherung
+  # Erst anhalten, dann sichern: Schreibzugriffe zwischen Sicherung und Anhalten gingen bei `zurueck` verloren
+  info "Halte die Anwendung an …"
+  instanz_compose "$name" stop app >/dev/null 2>&1 || true
+  if [ "$(marke_wert "$name" VERAENDERT)" = 1 ] && [ -f "$(marke_wert "$name" SICHERUNG)" ]; then
+    # Das letzte Update hat die Datenbank schon verändert: maßgeblich bleibt die Sicherung von davor
+    sicherung="$(marke_wert "$name" SICHERUNG)"
+    info "Letztes Update unvollständig; maßgebliche Sicherung bleibt $sicherung"
+  else
+    cmd_sicherung "$name"
+    sicherung="$LETZTE_SICHERUNG"
+    info "Diese Sicherung spielt „zurueck“ ein; die App-Sicherung unten (Oberfläche) ist zusätzlich."
+  fi
+  # Vor den Migrationen: neue Objekte gehören dann gleich der Rolle der Anwendung (bestehende Instanzen stellt das um).
+  # In einer Subshell, damit ein Fehler nur diese Instanz anhält und nicht das ganze Update abbricht
+  if ! (rolle_einrichten "$name"); then
+    warnung "$name bleibt angehalten: die Datenbank-Rolle ließ sich nicht einrichten. Daten unverändert; Sicherung: $sicherung"
+    return 2
+  fi
+  set +e
+  instanz_compose "$name" run --rm --no-deps -T app node scripts/wartung.js update
+  code=$?
+  set -e
+  case "$code" in
+    0)
+      rm -f "$dir/$MARKE_ANGEHALTEN"
+      if ! instanz_compose "$name" up -d --wait; then
+        warnung "$name ist aktualisiert, startet aber nicht. Protokoll: belegbaum-host logs $name"
+        return 2
+      fi
+      proxy_verbinden "$name"
+      info "$name läuft mit dem neuen Stand."
+      return 0 ;;
+    1)
+      # Nichts verändert: mit dem vorherigen Stand weiterlaufen, bis der Befund geklärt ist
+      marke_setzen "$name" "Update von $name abgebrochen, Datenbank unverändert (Exit 1)." "$sicherung" "$(marke_wert "$name" VERAENDERT | grep -qx 1 && echo 1 || echo 0)"
+      if ! docker image inspect "$(image_vorher "$name")" >/dev/null 2>&1; then
+        warnung "$name bleibt angehalten: es gibt kein vorheriges Image ($(image_vorher "$name")). Befund ansehen: belegbaum-host pruefen $name"
+        return 2
+      fi
+      if ! BELEGBAUM_IMAGE="$(image_vorher "$name")" instanz_compose "$name" up -d --wait; then
+        warnung "$name startet auch mit dem vorherigen Stand nicht. Protokoll: belegbaum-host logs $name; Rückweg: belegbaum-host zurueck $name"
+        return 2
+      fi
+      proxy_verbinden "$name"
+      warnung "$name läuft weiter mit dem vorherigen Stand. Befund ansehen: belegbaum-host pruefen $name"
+      return 1 ;;
+    *)
+      marke_setzen "$name" "Update von $name abgebrochen, nachdem die Datenbank verändert wurde (Exit $code)." "$sicherung" 1
+      warnung "$name bleibt angehalten. Fortsetzen: Ursache beheben, dann belegbaum-host update. Zurück: belegbaum-host zurueck $name (spielt $(basename "$sicherung") ein)"
+      return 2 ;;
+  esac
+}
+
+cmd_update() {
+  voraussetzungen
+  # Das laufende Image je Instanz als Rückweg aufheben – aber nur für Instanzen ohne angehaltenes Update. Dort ist
+  # $IMAGE der gescheiterte Stand; das vorherige Image der Instanz bleibt der letzte gute.
+  local d n
+  for d in "$BELEGBAUM_HOME"/instanzen/*/; do
+    [ -f "$d/instanz.env" ] || continue
+    n="$(basename "$d")"
+    if [ -f "$d/$MARKE_ANGEHALTEN" ]; then
+      if docker image inspect "$(image_vorher "$n")" >/dev/null 2>&1; then
+        info "Ein früheres Update von $n ist angehalten; $(image_vorher "$n") bleibt der Rückweg."
+      else
+        info "Ein früheres Update von $n ist angehalten; es gibt kein vorheriges Image, die Instanz bleibt bei Exit 1 angehalten."
+      fi
+    elif docker image inspect "$IMAGE" >/dev/null 2>&1; then
+      docker tag "$IMAGE" "$(image_vorher "$n")"
+    fi
+  done
+  local protokoll="$BELEGBAUM_HOME/letzter-build.log"
+  info "Baue $IMAGE aus $REPO (Protokoll: $protokoll) …"
+  if ! docker build --build-arg "BELEGBAUM_BUILD=$(programmstand)" -t "$IMAGE" "$REPO" >"$protokoll" 2>&1; then
+    tail -n 30 "$protokoll" >&2
+    fehler "Das Programm-Image ließ sich nicht bauen. Keine Instanz wurde angefasst."
+  fi
+  local basis="$BELEGBAUM_HOME/instanzen" ok=() vorher=() angehalten=()
+  for dir in "$basis"/*/; do
+    [ -f "$dir/instanz.env" ] || continue
+    local name code=0; name="$(basename "$dir")"
+    # im if-Zweig bricht set -e nicht ab, auch nicht bei Rückgabe 1 oder 2
+    if update_instanz "$name"; then code=0; else code=$?; fi
+    case "$code" in 0) ok+=("$name") ;; 1) vorher+=("$name") ;; *) angehalten+=("$name") ;; esac
+  done
+  echo
+  echo "Update fertig: ${#ok[@]} aktualisiert${vorher[*]:+, vorheriger Stand: ${vorher[*]}}${angehalten[*]:+, ANGEHALTEN: ${angehalten[*]}}"
+  [ ${#vorher[@]} -eq 0 ] && [ ${#angehalten[@]} -eq 0 ]
+}
+
+# Rückweg: jüngste (oder angegebene) Sicherung aus <name>/sicherungen/ einspielen und mit dem vorherigen Image starten
+cmd_zurueck() {
+  local name="${1:-}" datei="${2:-}"; pruefe_name "$name"
+  local dir; dir="$(instanz_dir "$name")"
+  [ -f "$dir/instanz.env" ] || fehler "Instanz „$name“ gibt es nicht."
+  if [ -z "$datei" ]; then
+    # Nach einem angehaltenen Update die Sicherung von davor, sonst die jüngste
+    datei="$(marke_wert "$name" SICHERUNG)"
+    [ -f "$datei" ] || datei="$(ls -1t "$dir"/sicherungen/*.dump 2>/dev/null | head -n1 || true)"
+    [ -n "$datei" ] || fehler "In $dir/sicherungen/ liegt keine Sicherung."
+  fi
+  [ -f "$datei" ] || fehler "Sicherung $datei gibt es nicht."
+  local vorher; vorher="$(image_vorher "$name")"
+  docker image inspect "$vorher" >/dev/null 2>&1 || fehler "Kein vorheriges Image ($vorher) vorhanden."
+  echo "Das ersetzt die Datenbank von $name vollständig durch $(basename "$datei")"
+  echo "und startet $name mit dem Programmstand vor dem letzten Update ($vorher)."
+  read -r -p "Zur Bestätigung den Namen eintippen: " antwort
+  [ "$antwort" = "$name" ] || fehler "Abgebrochen."
+  instanz_compose "$name" stop app >/dev/null 2>&1 || true
+  instanz_compose "$name" up -d --wait db >/dev/null
+  instanz_compose "$name" exec -T db psql -q -U belegbaum -d postgres -v ON_ERROR_STOP=1 \
+    -c 'DROP DATABASE IF EXISTS belegbaum WITH (FORCE)' -c 'CREATE DATABASE belegbaum OWNER belegbaum'
+  instanz_compose "$name" exec -T db pg_restore -U belegbaum -d belegbaum --no-owner --exit-on-error <"$datei"
+  # pg_restore lief als Superuser: Datenbank und Objekte wieder der Rolle der Anwendung übertragen
+  rolle_einrichten "$name"
+  # Der Rückweg steht im Update-Protokoll der Instanz: ein späteres Fortsetzen verwechselt ihn nicht mit dem offenen Update
+  instanz_wartung "$name" rueckweg-vermerken "$(basename "$datei")" >/dev/null 2>&1 || true
+  marke_setzen "$name" "Zurückgespielt: $(basename "$datei"). Läuft mit dem vorherigen Stand bis zum nächsten erfolgreichen update." "$datei" 0
+  BELEGBAUM_IMAGE="$vorher" instanz_compose "$name" up -d --wait
+  proxy_verbinden "$name"
+  info "$name läuft wieder mit dem Stand vor dem Update."
+}
+
+cmd_loeschen() {
+  local name="${1:-}"; pruefe_name "$name"
+  local dir; dir="$(instanz_dir "$name")"
+  [ -d "$dir" ] || fehler "Instanz „$name“ gibt es nicht."
+  echo "Das löscht die Instanz $name mit ALLEN Daten in $dir (Datenbank, Anhänge, Sicherungen)."
+  read -r -p "Zur Bestätigung den Namen eintippen: " antwort
+  [ "$antwort" = "$name" ] || fehler "Abgebrochen."
+  docker network disconnect "belegbaum-$name-proxy" belegbaum-proxy 2>/dev/null || true
+  instanz_compose "$name" down --volumes
+  rm -f "$BELEGBAUM_HOME/proxy/sites/$name.caddy"
+  proxy_neu_laden
+  # Datenbankdateien gehören dem Benutzer im Container; deshalb über einen Container löschen
+  docker run --rm -v "$dir":/instanz postgres:16-alpine sh -c 'rm -rf /instanz/pgdata /instanz/data /instanz/sicherungen'
+  rm -rf "$dir"
+  info "Instanz $name gelöscht."
+}
+
+cmd_einrichten() {
+  local adresse="${1:-}" zertmail="${2:-}"; shift $(( $# < 2 ? $# : 2 ))
+  [ -n "$adresse" ] && [ -n "$zertmail" ] ||
+    fehler "Aufruf: belegbaum-host einrichten <adresse> <mail-für-zertifikate> [--beta] [--hinweis \"Text\"]"
+  pruefe_adresse "$adresse"
+  local name="${adresse%%.*}"
+  cmd_bauen
+  cmd_proxy "$zertmail"
+  cmd_neu "$name" "$adresse" "$@"
+}
+
+befehl="${1:-hilfe}"; shift || true
+case "$befehl" in
+  einrichten) cmd_einrichten "$@" ;;
+  bauen) cmd_bauen ;;
+  proxy) cmd_proxy "$@" ;;
+  neu) cmd_neu "$@" ;;
+  konto) cmd_konto "$@" ;;
+  einrichtungscode) cmd_einrichtungscode "$@" ;;
+  feedback) cmd_feedback "$@" ;;
+  liste) cmd_liste ;;
+  start) cmd_start "$@" ;;
+  stopp) pruefe_name "${1:-}"; instanz_compose "$1" stop ;;
+  logs) pruefe_name "${1:-}"; instanz_compose "$1" logs --tail 200 -f app ;;
+  sicherung) cmd_sicherung "$@" ;;
+  update) cmd_update ;;
+  pruefen) cmd_pruefen "$@" ;;
+  update-protokoll) pruefe_name "${1:-}"; instanz_wartung "$1" protokoll ;;
+  siegel) pruefe_name "${1:-}"; instanz_wartung "$1" siegel "${@:2}" ;;
+  zurueck) cmd_zurueck "$@" ;;
+  loeschen) cmd_loeschen "$@" ;;
+  hilfe|-h|--help) hilfe ;;
+  *) hilfe; exit 2 ;;
+esac

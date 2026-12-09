@@ -1,0 +1,20 @@
+$ node --test --test-name-pattern=docker-db-init test/dockerScripts.test.js
+mutate compose-rolle-eingaben
+files scripts/docker-db-init.sh
+planted 5 edits from the list you wrote.
+killed    5. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     5 of 5 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    scripts/docker-db-init.sh:19  edit: Rollenname ohne Zeichenprüfung. exit 1
+  killed    scripts/docker-db-init.sh:22  edit: Passwort mit Leerzeichen und Hochkomma erlaubt. exit 1
+  killed    scripts/docker-db-init.sh:12  edit: leeres Passwort nicht übersprungen. exit 1
+  killed    scripts/docker-db-init.sh:30  edit: Passwort als Argument sichtbar. exit 1
+  killed    scripts/docker-db-init.sh:17  edit: falsche Standardrolle. exit 1

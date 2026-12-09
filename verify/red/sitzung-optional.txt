@@ -1,0 +1,35 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/integration/http-sitzung-optional.integration.test.js
+# defect: src/auth.js:249 condition: !company becomes true
+# exit: 1
+# digest: 9653433804c3c826
+FAIL  sitzung-optional. a planted defect made the check fail at src/auth.js:249: condition: !company becomes true (exit 1)
+{"ts":"2026-12-09T11:02:21.605Z","level":"info","type":"http","id":"041bac58-ceed-446b-9c95-40ef84e26bfa","method":"GET","path":"/api/auth/me?optional=1","status":200,"ms":5,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T11:02:21.617Z","level":"info","type":"http","id":"1a658fd2-6e52-4c92-8306-28507d36c0be","method":"GET","path":"/api/auth/me","status":401,"ms":1,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T11:02:21.620Z","level":"info","type":"http","id":"720715f9-4bb1-4b52-9d96-cef412083689","method":"GET","path":"/api/auth/me?optional=0","status":401,"ms":0,"ip":"127.0.0.0/24"}
+✔ ohne Anmeldung: optional=1 liefert 200 mit user null, ohne optional 401 (680.71836ms)
+{"ts":"2026-12-09T11:02:21.624Z","level":"info","type":"http","id":"c21f6d79-7a60-40bb-ac53-222b8cbe2dc4","method":"GET","path":"/api/auth/me?optional=1","status":200,"ms":1,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T11:02:21.628Z","level":"info","type":"http","id":"aae127a8-24cd-4494-941e-591490a067ac","method":"GET","path":"/api/auth/me?optional=1","status":200,"ms":2,"ip":"127.0.0.0/24"}
+✔ ungültige Anmeldedaten: optional=1 verrät nichts (7.123331ms)
+{"ts":"2026-12-09T11:02:21.732Z","level":"info","type":"http","id":"252645aa-7271-48d6-bae7-d7a6f724722f","method":"POST","path":"/api/auth/login","status":200,"ms":93,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T11:02:21.739Z","level":"info","type":"http","id":"2c78872c-0c70-46bc-8a5d-09216a8e1038","method":"GET","path":"/api/auth/me?optional=1","status":200,"ms":6,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T11:02:21.744Z","level":"info","type":"http","id":"72a4a003-db6f-4ec1-81ec-51d3bf464f20","method":"GET","path":"/api/auth/me","status":401,"ms":3,"ip":"127.0.0.0/24"}
+✖ angemeldet: optional=1 liefert dieselben Daten wie ohne (116.363716ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 912.59323
+
+✖ failing tests:
+
+test at test/integration/http-sitzung-optional.integration.test.js:45:1
+✖ angemeldet: optional=1 liefert dieselben Daten wie ohne (116.363716ms)
+  TypeError [Error]: Cannot read properties of null (reading 'email')
+      at TestContext.<anonymous> (<project>/test/integration/http-sitzung-optional.integration.test.js:51:31)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

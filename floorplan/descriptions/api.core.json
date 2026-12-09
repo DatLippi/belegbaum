@@ -1,0 +1,94 @@
+{
+  "files": {
+    "src/concurrency.js": {
+      "name": "Änderungskonflikte erkennen",
+      "description": "Prüft bei Änderungen, ob die Mobile App noch den aktuellen Stand kennt, und lehnt veraltete Änderungen ab, statt neuere zu überschreiben."
+    },
+    "src/errorHandler.js": {
+      "name": "Fehlermeldungen aufbereiten",
+      "description": "Verwandelt Fehler des Servers und der Datenbank in verständliche Antworten und meldet unerwartete Fehler an die Überwachung."
+    },
+    "src/errorMessages.js": {
+      "name": "Fehlertexte in der Sprache der Oberfläche",
+      "description": "Übersetzt Fehlermeldungen des Servers in die Sprache, die der Benutzer eingestellt hat."
+    },
+    "src/http.js": {
+      "name": "Schutz und Hilfen für Anfragen",
+      "description": "Begrenzt, wie oft jemand etwas anfragen darf, protokolliert Anfragen mit gekürzter IP-Adresse, säubert eingehende Daten und liefert die Netzwerk-Adresse des Besuchers."
+    },
+    "src/i18n.js": {
+      "name": "Texte auf Deutsch und Englisch",
+      "description": "Übersetzt Texte, die der Server selbst erzeugt, etwa in PDFs und E-Mails, ins Deutsche oder Englische."
+    },
+    "src/maintenance.js": {
+      "name": "Wartungsmodus",
+      "description": "Schaltet den Server kurz auf Wartung, etwa bei einer Wiederherstellung: Anfragen werden abgewiesen, nur die Gesundheits- und Messwert-Abfrage bleiben offen."
+    },
+    "src/monitoring.js": {
+      "name": "Überwachung und Fehlerprotokoll",
+      "description": "Zählt Anfragen und Fehler, fasst gleiche Fehler zusammen und stellt Messwerte für externe Überwachung bereit."
+    },
+    "src/netGuard.js": {
+      "name": "Schutz vor internen Zielen",
+      "description": "Verhindert, dass der Server auf Wunsch eines Benutzers Verbindungen zu internen Adressen aufbaut, etwa bei Webhooks oder Mailserver-Angaben."
+    },
+    "src/openapi.js": {
+      "name": "Beschreibung der Schnittstelle",
+      "description": "Enthält die vollständige Beschreibung aller Anfragen, die der Server annimmt; daraus entsteht die Seite mit der API-Dokumentation."
+    },
+    "src/pagination.js": {
+      "name": "Seitenweise Listen",
+      "description": "Teilt lange Listen in Seiten auf und liefert zusammen mit den Einträgen die Gesamtzahl."
+    },
+    "src/securityChecks.js": {
+      "name": "Sicherheitsprüfung beim Start",
+      "description": "Prüft beim Hochfahren des Servers die Sicherheitseinstellungen und warnt vor unsicheren oder fehlenden Einstellungen."
+    },
+    "src/securityHeaders.js": {
+      "name": "Sicherheitsregeln für den Browser",
+      "description": "Gibt dem Browser Schutzregeln mit, etwa gegen eingeschleusten Code und gegen das Einbetten der Seite in fremde Seiten."
+    },
+    "src/sentry.js": {
+      "name": "Fehlerberichte an Sentry",
+      "description": "Schickt Serverfehler an die Sentry-Instanz, die in den Einstellungen des Servers eingetragen ist."
+    },
+    "src/server.js": {
+      "name": "Hauptserver",
+      "description": "Startet den Server, schaltet alle Prüfungen und Anfragegruppen zusammen, liefert die Oberfläche aus, sagt ihr, ob die Installation offline läuft, und nimmt Feedback entgegen."
+    },
+    "src/utils.js": {
+      "name": "Gemeinsame Helfer",
+      "description": "Sammlung von Rechenhilfen: Beträge und Summen, Datum in Geschäftszeitzone, Belegnummern, Periodensperre und Zufallsschlüssel."
+    }
+  },
+  "routes": {
+    "GET /api/health": {
+      "name": "Lebenszeichen",
+      "description": "Antwortet öffentlich mit „ok“ und der Uhrzeit, ohne Version oder weitere Angaben."
+    },
+    "GET /api/ready": {
+      "name": "Bereitschaftsprüfung",
+      "description": "Meldet, ob der Server bereit ist, indem er die Datenbank kurz abfragt; antwortet mit Fehler, wenn sie nicht erreichbar ist."
+    },
+    "GET /api/metrics": {
+      "name": "Messwerte für die Überwachung",
+      "description": "Liefert Messwerte des Servers, aber nur mit dem eingestellten Zugangsschlüssel; ohne Einstellung ist die Abfrage abgeschaltet."
+    },
+    "GET /api/openapi.json": {
+      "name": "Schnittstellen-Beschreibung abrufen",
+      "description": "Liefert die maschinenlesbare Beschreibung aller Anfragen; öffentlich nur, wenn eingeschaltet, sonst nur für Angemeldete."
+    },
+    "GET /docs": {
+      "name": "API-Dokumentation",
+      "description": "Liefert die Seite, auf der die Schnittstelle lesbar dargestellt wird."
+    },
+    "GET /api/instance": {
+      "name": "Angaben zur Installation",
+      "description": "Sagt der Oberfläche, welche Hinweiszeile sie zeigen soll, ob die Installation offline läuft und ob man sich selbst registrieren kann."
+    },
+    "POST /api/feedback": {
+      "name": "Feedback abgeben",
+      "description": "Speichert eine Meldung aus dem Feedback-Knopf (Fehler, Störendes, Idee) mit der Seite, auf der die Person gerade war."
+    }
+  }
+}

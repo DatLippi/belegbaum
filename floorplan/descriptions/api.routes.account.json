@@ -1,0 +1,298 @@
+{
+  "files": {
+    "src/routes/apiTokens.js": {
+      "name": "Zugangsschlüssel für Programme",
+      "description": "Verwaltet die Schlüssel, mit denen andere Programme auf die Firma zugreifen dürfen: auflisten, neu anlegen und löschen."
+    },
+    "src/routes/auth.js": {
+      "name": "Anmeldung und Konto",
+      "description": "Registrieren, Anmelden und Abmelden im Browser und in der App, Bestätigungslinks, Einladungen ansehen, annehmen oder darüber ein Konto anlegen, neue Anmeldeadresse bestätigen und die Angaben zum angemeldeten Benutzer."
+    },
+    "src/routes/backups.js": {
+      "name": "Sicherungen",
+      "description": "Legt Sicherungen der gesamten Installation an, listet sie, lädt sie herunter, spielt sie zurück oder löscht sie; nur für Instanz-Administratoren."
+    },
+    "src/routes/companies.js": {
+      "name": "Firmen und Team",
+      "description": "Zeigt die eigenen Firmen, legt neue an, wechselt die aktive Firma und verwaltet Teammitglieder und offene Einladungen."
+    },
+    "src/routes/devices.js": {
+      "name": "Handys für Mitteilungen",
+      "description": "Meldet das Handy der App-Sitzung für Push-Mitteilungen an, ändert dessen Einstellungen oder meldet es wieder ab."
+    },
+    "src/routes/monitoring.js": {
+      "name": "Systemzustand und Fehler",
+      "description": "Zeigt den Zustand des Servers und die gesammelten Fehlermeldungen; nur für Instanz-Administratoren."
+    },
+    "src/routes/settings.js": {
+      "name": "Einstellungen",
+      "description": "Firmendaten, Rechnungsdesign, eigenes Profil und Passwort ändern sowie die Hintergrundaufgaben von Hand starten."
+    },
+    "src/routes/sync.js": {
+      "name": "Gelöschtes für die App",
+      "description": "Sagt der App, welche Datensätze seit einem Zeitpunkt gelöscht wurden, damit sie sie bei sich entfernen kann."
+    },
+    "src/routes/twofa.js": {
+      "name": "Zwei-Faktor-Anmeldung",
+      "description": "Schaltet den zusätzlichen Sicherheitscode bei der Anmeldung ein oder aus; nur mit echter Anmeldung, nicht mit einem Zugangsschlüssel."
+    },
+    "src/routes/webhooks.js": {
+      "name": "Automatische Meldungen",
+      "description": "Verwaltet Adressen fremder Systeme, die bei Ereignissen wie bezahlten Rechnungen automatisch benachrichtigt werden."
+    }
+  },
+  "routes": {
+    "GET /api/api-tokens": {
+      "name": "Schlüssel anzeigen",
+      "description": "Listet die Zugangsschlüssel der aktuellen Firma mit Name, Rechten und letzter Nutzung, ohne den Schlüssel selbst."
+    },
+    "POST /api/api-tokens": {
+      "name": "Schlüssel anlegen",
+      "description": "Erzeugt einen neuen Zugangsschlüssel nach erneuter Eingabe von Passwort (und Zwei-Faktor-Code); er wird nur dieses eine Mal angezeigt."
+    },
+    "DELETE /api/api-tokens/:id": {
+      "name": "Schlüssel löschen",
+      "description": "Löscht einen Zugangsschlüssel der Firma, danach funktioniert er nicht mehr."
+    },
+    "POST /api/auth/register": {
+      "name": "Konto registrieren",
+      "description": "Legt ein neues Konto samt Firma an; ist Bestätigung per E-Mail nötig, wird erst ein Link geschickt, sonst ist man sofort angemeldet."
+    },
+    "POST /api/auth/verify": {
+      "name": "E-Mail bestätigen",
+      "description": "Löst den Bestätigungslink aus der E-Mail ein und meldet den Benutzer an."
+    },
+    "POST /api/auth/login": {
+      "name": "Anmelden",
+      "description": "Prüft E-Mail, Passwort und gegebenenfalls den Zwei-Faktor-Code und meldet im Browser an; zu viele Fehlversuche werden gebremst."
+    },
+    "POST /api/auth/app/login": {
+      "name": "In der App anmelden",
+      "description": "Meldet ein Gerät für die mobile App an und gibt ihm eine Sitzung mit Erneuerungsschlüssel."
+    },
+    "POST /api/auth/app/refresh": {
+      "name": "App-Sitzung erneuern",
+      "description": "Tauscht den Erneuerungsschlüssel der App gegen eine frische Sitzung, damit man angemeldet bleibt."
+    },
+    "POST /api/auth/app/logout": {
+      "name": "In der App abmelden",
+      "description": "Beendet die Sitzung der App anhand ihres Erneuerungsschlüssels."
+    },
+    "GET /api/auth/app/sessions": {
+      "name": "App-Sitzungen anzeigen",
+      "description": "Listet die angemeldeten App-Geräte des Benutzers und markiert das aktuelle."
+    },
+    "DELETE /api/auth/app/sessions/:id": {
+      "name": "App-Sitzung beenden",
+      "description": "Meldet ein bestimmtes App-Gerät ab und hält das im Änderungsprotokoll fest."
+    },
+    "POST /api/auth/logout": {
+      "name": "Abmelden",
+      "description": "Sperrt die aktuelle Sitzung auf dem Server und löscht die Anmelde-Cookies."
+    },
+    "POST /api/auth/logout-all": {
+      "name": "Überall abmelden",
+      "description": "Beendet alle Sitzungen des Benutzers auf allen Geräten und hält das im Änderungsprotokoll fest."
+    },
+    "POST /api/auth/invite/info": {
+      "name": "Einladung ansehen",
+      "description": "Zeigt, zu welcher Firma und mit welcher Rolle eine Einladung gilt, bevor man sie annimmt."
+    },
+    "POST /api/auth/invite/accept": {
+      "name": "Einladung annehmen",
+      "description": "Nimmt eine Einladung an und macht den angemeldeten Benutzer zum Mitglied der Firma."
+    },
+    "GET /api/auth/me": {
+      "name": "Eigene Angaben",
+      "description": "Liefert Benutzer, aktive Firma, Sprache, Rolle und Rechte des Angemeldeten; Firmengeheimnisse sieht nur, wer Verwaltungsrechte hat."
+    },
+    "GET /api/backups": {
+      "name": "Sicherungen anzeigen",
+      "description": "Listet alle vorhandenen Sicherungen und die verfügbaren Hilfsprogramme."
+    },
+    "POST /api/backups": {
+      "name": "Sicherung anlegen",
+      "description": "Erstellt sofort eine Sicherung von Hand."
+    },
+    "GET /api/backups/restores": {
+      "name": "Rückspielungen anzeigen",
+      "description": "Zeigt das Protokoll früherer Rückspielungen."
+    },
+    "POST /api/backups/restore-upload": {
+      "name": "Hochgeladene Sicherung zurückspielen",
+      "description": "Spielt eine hochgeladene Sicherungsdatei zurück, nach Passwort- und Zwei-Faktor-Bestätigung; alle anderen Sitzungen enden."
+    },
+    "GET /api/backups/:name/download": {
+      "name": "Sicherung herunterladen",
+      "description": "Lädt eine vorhandene Sicherungsdatei herunter."
+    },
+    "POST /api/backups/:name/restore": {
+      "name": "Sicherung zurückspielen",
+      "description": "Stellt den Stand einer vorhandenen Sicherung wieder her, nach Passwort- und Zwei-Faktor-Bestätigung; alle anderen Sitzungen enden."
+    },
+    "DELETE /api/backups/:name": {
+      "name": "Sicherung löschen",
+      "description": "Löscht eine Sicherungsdatei."
+    },
+    "GET /api/companies": {
+      "name": "Meine Firmen",
+      "description": "Listet die Firmen, in denen der Benutzer Mitglied ist, mit seiner Rolle und der gerade aktiven Firma."
+    },
+    "POST /api/companies": {
+      "name": "Firma anlegen",
+      "description": "Legt eine neue Firma mit dem Benutzer als Eigentümer an; höchstens 50 eigene Firmen, Nur-Lese-Benutzer dürfen das nicht."
+    },
+    "POST /api/companies/:id/switch": {
+      "name": "Firma wechseln",
+      "description": "Macht eine andere eigene Firma zur aktiven, sofern der Benutzer dort Mitglied ist."
+    },
+    "GET /api/companies/users": {
+      "name": "Teammitglieder anzeigen",
+      "description": "Listet die Mitglieder der Firma; E-Mail-Adressen und Rechte sehen nur Eigentümer und Administratoren."
+    },
+    "POST /api/companies/users": {
+      "name": "Mitglied hinzufügen",
+      "description": "Legt ein neues Konto an oder lädt ein bestehendes Konto per Einladung ein, mit gewählter Rolle; nur für Eigentümer und Administratoren."
+    },
+    "GET /api/companies/invites": {
+      "name": "Offene Einladungen",
+      "description": "Listet Einladungen, die noch nicht angenommen wurden, mit Ablaufdatum."
+    },
+    "DELETE /api/companies/invites/:id": {
+      "name": "Einladung zurückziehen",
+      "description": "Widerruft eine offene Einladung und hält das im Änderungsprotokoll fest."
+    },
+    "PUT /api/companies/users/:userId": {
+      "name": "Rolle und Rechte ändern",
+      "description": "Ändert Rolle und Rechte eines Teammitglieds; der letzte Eigentümer lässt sich nicht herabstufen."
+    },
+    "DELETE /api/companies/users/:userId": {
+      "name": "Mitglied entfernen",
+      "description": "Entfernt ein Teammitglied samt seinen Zugangsschlüsseln und nimmt ihm zugewiesene Aufgaben ab; der letzte Eigentümer bleibt."
+    },
+    "GET /api/devices": {
+      "name": "Mein Handy anzeigen",
+      "description": "Zeigt das für Mitteilungen angemeldete Gerät der aktuellen App-Sitzung, ohne dessen Kennung."
+    },
+    "POST /api/devices": {
+      "name": "Handy anmelden",
+      "description": "Meldet das Handy für Push-Mitteilungen an oder erneuert seine Kennung; pro Konto höchstens 10 Geräte."
+    },
+    "PUT /api/devices/:id": {
+      "name": "Mitteilungen einstellen",
+      "description": "Ändert, über welche Ereignisse und in welcher Sprache das eigene Gerät benachrichtigt wird."
+    },
+    "DELETE /api/devices/:id": {
+      "name": "Handy abmelden",
+      "description": "Meldet das Gerät von den Push-Mitteilungen ab."
+    },
+    "GET /api/monitoring/status": {
+      "name": "Systemstatus",
+      "description": "Zeigt Version, Laufzeit, Zustand der Datenbank, offene Fehler, Hintergrundaufgaben und letzte Sicherung."
+    },
+    "GET /api/monitoring/errors": {
+      "name": "Fehlerliste",
+      "description": "Listet gesammelte Fehler, standardmäßig die offenen, neueste zuerst."
+    },
+    "GET /api/monitoring/errors/:id": {
+      "name": "Fehler ansehen",
+      "description": "Zeigt alle Angaben zu einem gesammelten Fehler."
+    },
+    "POST /api/monitoring/errors/:id/resolve": {
+      "name": "Fehler als erledigt markieren",
+      "description": "Setzt einen Fehler auf erledigt."
+    },
+    "DELETE /api/monitoring/errors": {
+      "name": "Erledigte Fehler aufräumen",
+      "description": "Löscht alle als erledigt markierten Fehler und nennt die Anzahl."
+    },
+    "GET /api/settings/company": {
+      "name": "Firmendaten anzeigen",
+      "description": "Liefert die Firmeneinstellungen; Passwörter und Schlüssel von Zahlungsanbietern bleiben verborgen, Mitglieder ohne Verwaltungsrechte sehen nur einen Auszug."
+    },
+    "PUT /api/settings/company": {
+      "name": "Firmendaten ändern",
+      "description": "Speichert Firmenangaben wie Adresse, Nummernkreise, Mahnwesen, Logo, Design und Buchungssperre; Zugangsdaten werden verschlüsselt abgelegt."
+    },
+    "GET /api/settings/pdf-preview": {
+      "name": "Designvorschau",
+      "description": "Erzeugt ein PDF mit einer Beispielrechnung im gewählten Design, mit Logo und Farbe der Firma; speichert nichts."
+    },
+    "GET /api/settings/pdf-designs": {
+      "name": "PDF-Designs",
+      "description": "Listet die verfügbaren Designs für Rechnungen und Angebote."
+    },
+    "PUT /api/settings/profile": {
+      "name": "Eigenes Profil ändern",
+      "description": "Ändert Name, Sprache und E-Mail-Adresse; für eine neue Adresse ist das Passwort nötig und andere Sitzungen enden."
+    },
+    "PUT /api/settings/password": {
+      "name": "Passwort ändern",
+      "description": "Setzt ein neues Passwort nach Prüfung des alten und beendet alle anderen Sitzungen."
+    },
+    "POST /api/settings/run-jobs": {
+      "name": "Aufgaben jetzt ausführen",
+      "description": "Startet die Hintergrundaufgaben (wiederkehrende Belege und Ausgaben, Mahnwesen) für die eigene Firma sofort von Hand."
+    },
+    "GET /api/sync/deleted": {
+      "name": "Gelöschte Einträge",
+      "description": "Nennt der App je Art die Einträge, die seit einem Zeitpunkt gelöscht wurden; ist es zu lange her, soll die App alles neu laden."
+    },
+    "GET /api/2fa/status": {
+      "name": "Zwei-Faktor-Status",
+      "description": "Sagt, ob die Zwei-Faktor-Anmeldung für den Benutzer eingeschaltet ist."
+    },
+    "POST /api/2fa/setup": {
+      "name": "Zwei-Faktor einrichten",
+      "description": "Erzeugt ein neues Geheimnis samt QR-Code für die Authenticator-App; ist es schon aktiv, ist der aktuelle Code nötig."
+    },
+    "POST /api/2fa/enable": {
+      "name": "Zwei-Faktor einschalten",
+      "description": "Schaltet die Zwei-Faktor-Anmeldung nach Passwort und Code ein; andere Sitzungen enden."
+    },
+    "POST /api/2fa/disable": {
+      "name": "Zwei-Faktor ausschalten",
+      "description": "Schaltet die Zwei-Faktor-Anmeldung nach Eingabe des aktuellen Codes aus und beendet andere Sitzungen."
+    },
+    "GET /api/webhooks/events": {
+      "name": "Mögliche Ereignisse",
+      "description": "Listet die Ereignisse, bei denen eine automatische Meldung verschickt werden kann, etwa Rechnung bezahlt."
+    },
+    "GET /api/webhooks": {
+      "name": "Meldeadressen anzeigen",
+      "description": "Listet die eingerichteten Adressen für automatische Meldungen; das Signatur-Geheimnis wird nur als Hinweis gezeigt."
+    },
+    "POST /api/webhooks": {
+      "name": "Meldeadresse anlegen",
+      "description": "Trägt eine öffentliche Internetadresse ein, die bei den gewählten Ereignissen benachrichtigt wird; das Geheimnis erscheint nur einmal."
+    },
+    "PUT /api/webhooks/:id": {
+      "name": "Meldeadresse ändern",
+      "description": "Ändert Adresse, Ereignis, Geheimnis oder ob die Meldung aktiv ist."
+    },
+    "DELETE /api/webhooks/:id": {
+      "name": "Meldeadresse löschen",
+      "description": "Löscht eine Meldeadresse, danach werden dorthin keine Meldungen mehr geschickt."
+    },
+    "GET /api/webhooks/:id/deliveries": {
+      "name": "Zustellungen ansehen",
+      "description": "Zeigt die letzten 50 Zustellversuche einer Meldeadresse."
+    },
+    "GET /api/backups/:name/impact": {
+      "name": "Folgen einer Wiederherstellung",
+      "description": "Zeigt vor dem Einspielen einer Sicherung, welche Daten dabei verloren gingen."
+    },
+    "POST /api/auth/invite/preview": {
+      "name": "Einladung ohne Anmeldung ansehen",
+      "description": "Zeigt Firma, Rolle und eingeladene Adresse zu einem Einladungslink und ob es für die Adresse schon ein Konto gibt."
+    },
+    "POST /api/auth/invite/register": {
+      "name": "Konto über Einladung anlegen",
+      "description": "Legt für eine eingeladene neue Adresse das Konto mit eigenem Passwort an, macht es zum Mitglied und meldet es an."
+    },
+    "POST /api/auth/email/confirm": {
+      "name": "Neue Anmeldeadresse bestätigen",
+      "description": "Übernimmt die neue E-Mail-Adresse, wenn das angemeldete Konto den Link aus der Mail an diese Adresse einlöst."
+    }
+  }
+}

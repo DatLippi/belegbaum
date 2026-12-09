@@ -1,0 +1,51 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='herunterladen|2.3: API' test/integration/http-backup.integration.test.js test/integration/http-layer.integration.test.js
+# defect: src/routes/backups.js:98 edit: absoluter Pfad ohne root
+# exit: 1
+# digest: ef3a674849b8952c
+FAIL  auslieferung-punktordner. a planted defect made the check fail at src/routes/backups.js:98: edit: absoluter Pfad ohne root (exit 1)
+{"ts":"2026-12-09T06:40:47.656Z","level":"info","type":"http","id":"61038d12-99bf-41e9-be51-d4e9abebe6a5","method":"POST","path":"/api/auth/login","status":200,"ms":96,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:47.754Z","level":"info","type":"http","id":"5daae64f-150f-46be-ba8d-604f86f4c196","method":"POST","path":"/api/auth/login","status":200,"ms":84,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:48.004Z","level":"info","type":"http","id":"4bf1abe0-37f0-42e6-9cd5-1306fb42de3b","method":"POST","path":"/api/backups","status":201,"ms":246,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:48.032Z","level":"info","type":"http","id":"bb5e9561-5578-4a2f-bdd7-0016b4996584","method":"GET","path":"/api/backups","status":200,"ms":26,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:48.046Z","level":"info","type":"http","id":"041575b8-52e1-4f97-b7f3-06d42493b013","method":"GET","path":"/api/backups/belegbaum-20261209-064047-manual.tar.gz/impact","status":200,"ms":13,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:48.053Z","level":"info","type":"http","id":"7fcab013-595d-40c6-a3c3-d4345d68fed4","method":"GET","path":"/api/backups/belegbaum-20000101-000000-manual.tar.gz/impact","status":404,"ms":4,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:48.059Z","level":"info","type":"http","id":"dc0dd5b9-d956-43c3-a192-eabd5200e05c","method":"GET","path":"/api/backups/belegbaum-20261209-064047-manual.tar.gz/download","status":404,"ms":5,"ip":"127.0.0.0/24"}
+✖ Backup erstellen, auflisten und herunterladen (1236.641982ms)
+{"ts":"2026-12-09T06:40:48.984Z","level":"info","type":"http","id":"411872a3-810d-46fb-90d4-870ddbc6a9b1","method":"POST","path":"/api/auth/login","status":200,"ms":98,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.017Z","level":"info","type":"http","id":"b46d721e-ac04-4e8d-b59a-4d93d0e5543f","method":"POST","path":"/api/clients","status":201,"ms":19,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.104Z","level":"info","type":"http","id":"6439773c-23e1-4c5f-b10b-efdb0a0017b0","method":"POST","path":"/api/auth/login","status":200,"ms":84,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.116Z","level":"info","type":"http","id":"1b404cf4-11cf-48b1-822f-99e5c29cc6b9","method":"POST","path":"/api/clients","status":201,"ms":9,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.129Z","level":"info","type":"http","id":"5a223c69-190a-4784-b59a-ce53bf184d36","method":"GET","path":"/api/openapi.json","status":200,"ms":10,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.134Z","level":"info","type":"http","id":"a8a180bd-a285-434e-8539-a20c32fe536c","method":"GET","path":"/api/openapi.json","status":401,"ms":0,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.142Z","level":"info","type":"http","id":"1b2335ed-03db-48c3-8d9b-ed46faf9b497","method":"GET","path":"/api/openapi.json","status":200,"ms":6,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:40:49.148Z","level":"info","type":"http","id":"2b7b90ed-85de-4695-b1db-655b61104472","method":"GET","path":"/docs","status":200,"ms":3,"ip":"127.0.0.0/24"}
+✔ 2.3: API-Spezifikation lässt sich auf Angemeldete beschränken (992.68311ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2430.414076
+
+✖ failing tests:
+
+test at test/integration/http-backup.integration.test.js:67:1
+✖ Backup erstellen, auflisten und herunterladen (1236.641982ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  404 !== 200
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-backup.integration.test.js:88:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 404,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

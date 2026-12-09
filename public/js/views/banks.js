@@ -1,0 +1,111 @@
+import { api } from '../api.js';
+import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, icon } from '../ui.js';
+import { at } from '../i18n/admin.js';
+import '../i18n/locales/banks.js';
+
+/** Bezeichnung des Umsatzstatus (`open`/`matched`/`ignored` sind API-Werte); Unbekanntes bleibt unverändert. */
+function bankStatus(status) {
+  if (status === 'open') return at('banks.status.open');
+  if (status === 'matched') return at('banks.status.matched');
+  if (status === 'ignored') return at('banks.status.ignored');
+  return status;
+}
+
+export async function renderBanks(container, ctx) {
+  const cur = ctx.company.currency;
+  const draw = async () => {
+    container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
+    const [txns, invoices] = await Promise.all([
+      api.get('/banks').then((r) => r.data),
+      api.get(`/invoices?status=unpaid`).then((r) => r.data),
+    ]);
+    const open = txns.filter((t) => t.status === 'open');
+    container.innerHTML = html`
+      <div class="toolbar">
+        <span class="chip">${at('banks.list.open')} <strong>${open.length}</strong></span>
+        <div style="flex:1"></div>
+        <button class="btn" id="auto-match">${at('banks.list.auto_match')}</button>
+        <button class="btn primary" id="import-bank">+ ${at('banks.import.button')}</button>
+      </div>
+      <div class="card"><div class="table-wrap"><table>
+        <thead><tr><th>${at('common.field.date')}</th><th>${at('banks.col.counterparty')}</th><th>${at('banks.col.reference')}</th><th class="num">${at('common.field.amount')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
+        <tbody>${txns.length ? txns.map((t) => html`<tr>
+          <td>${date(t.booking_date)}</td>
+          <td><strong>${t.counterparty || '–'}</strong></td>
+          <td class="muted">${(t.reference || '').slice(0, 50)}</td>
+          <td class="num" style="color:${t.amount < 0 ? 'var(--danger)' : 'var(--success)'}">${money(t.amount, cur)}</td>
+          <td><span class="badge ${t.status === 'matched' ? 'paid' : t.status === 'ignored' ? 'draft' : 'neutral'}">${bankStatus(t.status)}</span></td>
+          <td class="right">
+            ${t.status === 'open' && t.amount > 0 ? html`<button class="btn sm" data-match="${t.id}">${at('banks.action.match')}</button>` : ''}
+            ${t.status === 'open' ? html`<button class="btn ghost sm" data-ignore="${t.id}">${at('banks.action.ignore')}</button>` : ''}
+            <button class="btn ghost sm" data-del="${t.id}">${icon('trash', at('common.action.delete'))}</button>
+          </td>
+        </tr>`) : html`<tr><td colspan="6">${emptyState(at('banks.list.empty'))}</td></tr>`}</tbody>
+      </table></div></div>
+      <p class="muted mt-16">${at('banks.list.import_hint')}</p>`;
+
+    $('#import-bank', container).onclick = () =>
+      openModal({
+        title: at('banks.import.title'),
+        wide: true,
+        bodyHtml: html`<div class="field"><label>${at('banks.import.csv_label')}</label><textarea id="bank-csv" rows="12" placeholder="${at('banks.import.csv_ph')}"></textarea></div>
+          <p class="muted">${at('banks.import.file_hint')} <input type="file" id="bank-file" accept=".csv,.txt" style="width:auto"></p>`,
+        footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('common.action.import')}</button>`,
+        onMount({ el, close }) {
+          el.querySelector('[data-cancel]').onclick = close;
+          el.querySelector('#bank-file').onchange = async (e) => {
+            const f = e.target.files[0];
+            if (f) el.querySelector('#bank-csv').value = await f.text();
+          };
+          el.querySelector('[data-save]').onclick = async () => {
+            const csv = el.querySelector('#bank-csv').value;
+            if (!csv.trim()) return toast(at('banks.toast.no_content'), 'error');
+            const res = await api.post('/banks/import', { csv });
+            toast(at('banks.toast.imported', { n: res.data.imported }), 'success');
+            close();
+            draw();
+          };
+        },
+      });
+
+    $('#auto-match', container).onclick = async () => {
+      const res = await api.post('/banks/auto-match');
+      toast(at('banks.toast.auto_matched', { n: res.data.matched_count }), 'success');
+      draw();
+    };
+
+    $$('[data-match]', container).forEach((b) => {
+      b.onclick = () => {
+        const t = txns.find((x) => x.id === Number(b.dataset.match));
+        openModal({
+          title: at('banks.match.title'),
+          bodyHtml: html`<p>${at('banks.match.amount')} <strong>${money(t.amount, cur)}</strong> · ${t.counterparty}</p>
+            <div class="field"><label>${at('banks.match.invoice')}</label><select id="match-inv">${invoices
+              .map((i) => html`<option value="${i.id}">${at('banks.match.option', { number: i.number, client: i.client_name, amount: money(i.balance, cur) })}</option>`)}</select></div>`,
+          footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('banks.action.match')}</button>`,
+          onMount({ el, close }) {
+            el.querySelector('[data-cancel]').onclick = close;
+            el.querySelector('[data-save]').onclick = async () => {
+              const invoice_id = Number(el.querySelector('#match-inv').value);
+              await api.post(`/banks/${t.id}/match`, { invoice_id });
+              toast(at('banks.toast.matched'), 'success');
+              close();
+              draw();
+            };
+          },
+        });
+      };
+    });
+    $$('[data-ignore]', container).forEach((b) => (b.onclick = async () => { await api.post(`/banks/${b.dataset.ignore}/ignore`); draw(); }));
+    $$('[data-del]', container).forEach((b) => {
+      b.onclick = async () => {
+        if (await confirmDialog(at('banks.confirm.delete'))) {
+          await api.del(`/banks/${b.dataset.del}`);
+          draw();
+        }
+      };
+    });
+  };
+  await draw();
+  void formToObject;
+}

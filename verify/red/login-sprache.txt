@@ -1,0 +1,38 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Login nennt die Sprache' test/integration/http-auth.integration.test.js
+# defect: src/routes/auth.js:158 logic: || becomes &&
+# exit: 1
+# digest: 079ae0414f1e2cbe
+FAIL  login-sprache. a planted defect made the check fail at src/routes/auth.js:158: logic: || becomes && (exit 1)
+{"ts":"2026-12-09T06:45:29.291Z","level":"info","type":"http","id":"6e3945e3-25ec-4858-9bbd-6dc559032a76","method":"POST","path":"/api/auth/register","status":200,"ms":106,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:45:29.311Z","level":"info","type":"http","id":"b4d7fb78-80e2-4918-8ae1-8e427dcecfba","method":"PUT","path":"/api/settings/profile","status":200,"ms":10,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:45:29.399Z","level":"info","type":"http","id":"66f2407a-8993-4003-a1c8-0a0a0921a7b0","method":"POST","path":"/api/auth/login","status":200,"ms":84,"ip":"127.0.0.0/24"}
+✖ Login nennt die Sprache des Kontos, damit schon die Begrüßung passt (764.953791ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 871.605556
+
+✖ failing tests:
+
+test at test/integration/http-auth.integration.test.js:134:1
+✖ Login nennt die Sprache des Kontos, damit schon die Begrüßung passt (764.953791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'de' !== 'en'
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-auth.integration.test.js:140:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'de',
+    expected: 'en',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

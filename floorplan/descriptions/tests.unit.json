@@ -1,0 +1,32 @@
+{
+  "files": {
+    "test/offline.test.js": {
+      "name": "Tests Offline-Schalter",
+      "description": "Prüft, dass der Schalter Verbindungen nach außen wirklich sperrt und die Hinweiszeile sauber gekürzt wird."
+    },
+    "test/auditFixes.test.js": {
+      "name": "Test: kleine Audit-Korrekturen",
+      "description": "Prüft, dass Leerzeichen vor der E-Mail die Anmeldesperre nicht umgehen und dass Benachrichtigungen an andere Systeme im Offline-Betrieb gesperrt bleiben."
+    },
+    "test/feedback.test.js": {
+      "name": "Test: Feedback-Empfänger",
+      "description": "Prüft, wie die Empfängerliste für Feedback-Mails aus der Einstellung gelesen wird."
+    },
+    "test/scheduler.test.js": {
+      "name": "Test: Hintergrundjobs",
+      "description": "Prüft, dass ein manueller Lauf einer Firma die automatischen Läufe der anderen Firmen nicht aufhält und der Mahnlauf ein Zeit- und Mengenbudget bekommt."
+    },
+    "test/wartung-bestand.test.js": {
+      "name": "Test: Bestand beim Update",
+      "description": "Prüft den Vergleich vor und nach einem Update: Kein Benutzer, keine Firma und keine Zeile der wichtigen Tabellen darf verloren gehen."
+    },
+    "test/dockerScripts.test.js": {
+      "name": "Docker-Startskripte",
+      "description": "Prüft die Startskripte des Containers: Anlegen der Datenbankrolle und welche Verbindung die App danach nutzt."
+    },
+    "test/floorplanPrivacy.test.js": {
+      "name": "Test: Projektkarte ohne lokale Angaben",
+      "description": "Prüft, dass die mitgelieferte Projektkarte keine Ordnerpfade, Server-Adressen oder letzten Arbeiten des Entwicklers enthält."
+    }
+  }
+}

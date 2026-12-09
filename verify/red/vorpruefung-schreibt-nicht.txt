@@ -1,0 +1,38 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='manipulierte Kette|unbekannte Migration|WORM-Trigger|fremde Verbindung|gleichzeitiges' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:234 condition: !gesperrt becomes false
+# exit: 1
+# digest: bbefdd9f1a96c922
+FAIL  vorpruefung-schreibt-nicht. a planted defect made the check fail at src/wartung.js:234: condition: !gesperrt becomes false (exit 1)
+✔ Update: manipulierte Kette – Abbruch in der Vorprüfung, nichts migriert, gesichert oder angehängt (1166.042507ms)
+✔ Update: Datenbank neuer als Programm (unbekannte Migration) – Abbruch vor jedem Schreiben (948.503965ms)
+✔ Prüfen/Update: abgeschalteter WORM-Trigger wird gemeldet, Update verweigert (948.21524ms)
+✔ Update: fremde Verbindung (laufender Server) – Abbruch, mit --trotz-verbindungen erlaubt (1241.577246ms)
+✖ Update: zweites gleichzeitiges Update wird abgewiesen (Session-Sperre) (1196.543844ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5641.345147
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:232:1
+✖ Update: zweites gleichzeitiges Update wird abgewiesen (Session-Sperre) (1196.543844ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:239:12)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,39 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Migration scheitert|CLI|Abbruch nach Änderung' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:167 condition: schema.unvollstaendig becomes true
+# exit: 1
+# digest: 1bce32911717e098
+FAIL  exit-ehrlich. a planted defect made the check fail at src/wartung.js:167: condition: schema.unvollstaendig becomes true (exit 1)
+✔ Update: Migration scheitert – veraendert ist ehrlich, Sicherung ist genannt (1532.414289ms)
+✖ CLI: Exit-Codes von pruefen, siegel --vergleiche und update (1052.756311ms)
+✔ Abbruch nach Änderung: Marke bleibt in der Datenbank, Start gesperrt, Fortsetzen schließt ab (1277.394352ms)
+✔ Migration scheitert ohne Änderung: veraendert=false, Marke wieder entfernt (1248.985296ms)
+✔ Migration scheitert und der Stand ist nicht lesbar: gilt als verändert (1359.009805ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6637.683906
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:337:1
+✖ CLI: Exit-Codes von pruefen, siegel --vergleiche und update (1052.756311ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:343:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

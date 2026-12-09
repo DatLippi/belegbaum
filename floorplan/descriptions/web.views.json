@@ -1,0 +1,72 @@
+{
+  "files": {
+    "public/js/views/archive.js": {
+      "name": "Seite Archiv",
+      "description": "Zeigt die Prüfung der Unveränderbarkeit, das Belegarchiv mit den gespeicherten Fassungen und das Protokoll der letzten Änderungen."
+    },
+    "public/js/views/auth.js": {
+      "name": "Anmeldung und Registrierung",
+      "description": "Zeigt die Anmelde- und Registrierungsseite, löst den Bestätigungslink aus der Registrierungs-Mail ein und bestätigt eine neue Anmeldeadresse."
+    },
+    "public/js/views/banks.js": {
+      "name": "Bankabgleich",
+      "description": "Liest Kontoumsätze ein, ordnet sie offenen Rechnungen zu (automatisch oder von Hand) und lässt Umsätze ignorieren oder löschen."
+    },
+    "public/js/views/clients.js": {
+      "name": "Kunden",
+      "description": "Zeigt Kundenliste, Kundenseite und Kundengruppen und richtet den Zugang zum Kundenportal ein."
+    },
+    "public/js/views/dashboard.js": {
+      "name": "Startübersicht",
+      "description": "Zeigt die wichtigsten Zahlen des Geschäfts auf einen Blick."
+    },
+    "public/js/views/documents.js": {
+      "name": "Rechnungen und Angebote",
+      "description": "Zeigt Listen, Detailseiten und den Editor für Rechnungen und Angebote und das Fenster zum Erfassen einer Zahlung."
+    },
+    "public/js/views/dunning.js": {
+      "name": "Mahnwesen",
+      "description": "Zeigt fällige Mahnungen und Erinnerungen, lässt sie auslösen und die Mahnstufen einstellen, und zeigt den Verlauf."
+    },
+    "public/js/views/expenses.js": {
+      "name": "Ausgaben",
+      "description": "Zeigt die Ausgaben der Firma, lässt sie erfassen und nach Kategorie einordnen."
+    },
+    "public/js/views/payments.js": {
+      "name": "Zahlungen",
+      "description": "Zeigt die erfassten Zahlungen, lässt neue Zahlungen zu offenen Rechnungen eintragen und Zahlungen löschen."
+    },
+    "public/js/views/products.js": {
+      "name": "Produkte",
+      "description": "Zeigt die Produktliste, lässt Produkte anlegen, ändern und löschen und durchsuchen."
+    },
+    "public/js/views/projects.js": {
+      "name": "Projekte und Aufgaben",
+      "description": "Zeigt Projekte mit ihren Aufgaben und Zeiten sowie ein Aufgaben-Board über alle Projekte, filterbar nach zuständiger Person."
+    },
+    "public/js/views/recurring.js": {
+      "name": "Wiederkehrendes",
+      "description": "Zeigt und pflegt Vorlagen für wiederkehrende Rechnungen, Angebote und Ausgaben."
+    },
+    "public/js/views/reports.js": {
+      "name": "Berichte",
+      "description": "Zeigt die Standardauswertungen und lässt eigene Auswertungen zusammenstellen und speichern."
+    },
+    "public/js/views/search.js": {
+      "name": "Suche",
+      "description": "Zeigt die Ergebnisse der Suche über alle Bereiche."
+    },
+    "public/js/views/settings.js": {
+      "name": "Einstellungen",
+      "description": "Zeigt alle Einstellungen: Firma, Zahlungen, E-Mail, Konto, Team, Schnittstellen, Zusatzfelder, Import und Export, Datensicherung und Systemfehler."
+    },
+    "public/js/views/time.js": {
+      "name": "Zeiterfassung",
+      "description": "Zeigt die Stoppuhr und die Zeiteinträge und lässt sie abrechnen."
+    },
+    "public/js/views/vendors.js": {
+      "name": "Lieferanten und Bestellungen",
+      "description": "Zeigt Lieferanten und Bestellungen, lässt sie anlegen und löschen und macht aus einer Bestellung eine Ausgabe."
+    }
+  }
+}

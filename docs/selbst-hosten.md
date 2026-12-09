@@ -1,0 +1,238 @@
+# Belegbaum selbst hosten
+
+Diese Anleitung bringt Belegbaum auf einen eigenen Server, erreichbar unter einer eigenen Adresse mit HTTPS. Du
+brauchst dafür ein Terminal, einen SSH-Zugang zum Server und etwa 20 Minuten. Programmieren musst du nicht.
+
+Alles läuft über einen Befehl: `deploy/belegbaum-host`. Er baut das Programm, startet den HTTPS-Eingang (Caddy), legt
+Instanzen an und sichert sie. Eine Instanz ist ein vollständiges Belegbaum mit eigener Datenbank. Auf einem Server
+können mehrere Instanzen laufen, zum Beispiel eine je Firma; sie sehen sich gegenseitig nicht.
+
+## Was du brauchst
+
+- Einen Linux-Server mit öffentlicher IP-Adresse, 1 GB RAM reichen für eine Instanz (je weitere etwa 150 MB), z. B.
+  Ubuntu oder Debian.
+- Eine Adresse (Domain oder Subdomain), z. B. `rechnungen.example.org`, deren DNS-Eintrag (A-Record) auf die IP des
+  Servers zeigt. Das stellst du bei deinem Domain-Anbieter ein; es kann einige Minuten dauern, bis es wirkt.
+- Die Ports 80 und 443 sind auf dem Server frei und von außen erreichbar (Firewall).
+- Docker mit dem Compose-Plugin, `git` und `openssl`.
+
+Docker installieren (Ubuntu/Debian, als root):
+
+```bash
+curl -fsSL https://get.docker.com | sh
+apt-get install -y git openssl
+```
+
+## Einrichten in einem Schritt
+
+Als root auf dem Server:
+
+```bash
+git clone https://github.com/lippistudio/belegbaum.git /opt/belegbaum
+cd /opt/belegbaum
+deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
+```
+
+Die zwei Angaben sind:
+
+1. die Adresse, unter der Belegbaum erreichbar sein soll,
+2. eine Mailadresse für Let's Encrypt (dorthin gehen nur Hinweise zu ablaufenden Zertifikaten).
+
+Belegbaum startet leer. Am Ende steht ein **Einrichtungscode** im Terminal. Öffne die Adresse im Browser: Die Seite
+zeigt die Ersteinrichtung. Trage deinen Namen, deine Firma, deine Mailadresse, ein Passwort und den Code ein. Dieses
+erste Konto verwaltet die Installation (Sicherungen, Überwachung, weitere Mitarbeitende). Danach ist die Registrierung
+geschlossen; der Code gilt nur, solange es noch kein Konto gibt. Vergessen? `deploy/belegbaum-host einrichtungscode <name>`.
+
+## Was dabei eingestellt wird
+
+| Einstellung | Wert | Bedeutung |
+|---|---|---|
+| Registrierung | geschlossen | Nur die Ersteinrichtung mit Einrichtungscode; weitere Personen lädst du in der Oberfläche als Mitarbeitende ein. Der Link „Registrieren“ bleibt sichtbar und erklärt per Pop-up, dass es hier nicht geht. |
+| Offline-Betrieb | an | Belegbaum baut keine Verbindungen nach außen auf: kein Mailversand, kein Postfach-Abruf, keine Online-Zahlungen, keine Webhooks. Die Knöpfe dafür bleiben sichtbar und zeigen beim Klick ein Pop-up. Rechnungen, PDF, E-Rechnung, Exporte und Sicherungen arbeiten normal; Rechnungen verschickst du als PDF selbst. |
+| Feedback | intern | Oben in der Kopfleiste neben der Hilfe sitzt der Knopf „Feedback“ (auf Handy und Touch im Hilfe-Menü). Meldungen bleiben in der Instanz; lesen mit `belegbaum-host feedback`. |
+| Netz | intern | Die Instanz erreicht nur ihre Datenbank und den HTTPS-Eingang. Selbst ein Fehler im Programm kann nichts ins Internet schicken. |
+| Sicherung | täglich | Belegbaum sichert seine Datenbank selbst täglich und behält 14 Stände. |
+
+Alle Einstellungen einer Instanz stehen in `/srv/belegbaum/instanzen/<name>/instanz.env`. Die Datei enthält
+Passwörter und darf nicht weitergegeben werden. Nach einer Änderung: `deploy/belegbaum-host start <name>`.
+Die Anwendung verbindet sich mit der Datenbank-Rolle `belegbaum_app` (`PGUSER_APP`), die keine Superuser-Rechte hat;
+`belegbaum-host` legt sie bei `neu` an und stellt ältere Instanzen beim nächsten `update` um.
+
+## Weitere Instanzen und Konten
+
+```bash
+deploy/belegbaum-host neu firma-b firma-b.example.org                 # zweite Instanz, gibt ihren Einrichtungscode aus
+deploy/belegbaum-host neu firma-c firma-c.example.org --hinweis "Testbetrieb"   # mit Hinweiszeile unten
+deploy/belegbaum-host neu test-anna anna.beta.example.org --beta      # Beta: Hinweiszeile und „Beta: nicht möglich“
+```
+
+Gib der Person, die die Instanz nutzt, Adresse und Einrichtungscode; sie legt ihr Konto selbst an.
+
+`--beta` setzt die Zeile „Beta-Testlauf · keine Transaktionen möglich“ und den Pop-up-Text „Beta-Testlauf: Diese
+Funktion ist hier nicht möglich.“ Eigene Texte: `--hinweis "…"` und `--sperrhinweis "…"`. Außerdem bietet eine
+Beta-Instanz nur Überweisung als Zahlungsart an; Stripe und PayPal sind ausgeblendet (`BELEGBAUM_GATEWAYS=bank_transfer`
+in `instanz.env`; leer bietet alle an).
+
+Abkürzung für Betreiber: `deploy/belegbaum-host konto <name> <mail> [anzeigename]` legt ein Konto direkt an und zeigt
+ein Passwort an. Das ersetzt die Ersteinrichtung im Browser und ist sonst nicht nötig.
+
+Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Bei vielen Instanzen lohnt ein Platzhalter-Eintrag
+(`*.belegbaum.example.org`), dann genügt `neu`.
+
+Der Name einer Instanz besteht aus Kleinbuchstaben, Ziffern und Bindestrichen. Bei `einrichten` ist es der erste Teil
+der Adresse (`rechnungen`).
+
+`--online` beim Anlegen lässt ausgehende Verbindungen zu (Mailversand über einen eigenen SMTP-Server, Postfach-Abruf
+für E-Rechnungen, Online-Zahlungen). Die Instanz hängt dann zusätzlich an einem Netz mit Internetzugang; dafür in
+`deploy/instanz.compose.yml` beim Dienst `app` ein Netz ohne `internal` ergänzen.
+
+## Alltag
+
+```bash
+deploy/belegbaum-host liste             # alle Instanzen mit Adresse und Zustand
+deploy/belegbaum-host logs <name>       # Protokoll ansehen (Strg+C beendet)
+deploy/belegbaum-host sicherung <name>  # Datenbank sofort sichern
+deploy/belegbaum-host pruefen [<name>]  # Datenbank und Nachweiskette prüfen, ändert nichts
+deploy/belegbaum-host feedback [<name>] # Rückmeldungen aus dem Feedback-Knopf
+deploy/belegbaum-host stopp <name>      # anhalten
+deploy/belegbaum-host start <name>      # starten
+```
+
+### Feedback
+
+Der Knopf „Feedback“ unten rechts nimmt Fehler, Störendes und Ideen auf, samt der Seite, auf der die Person gerade war.
+`BELEGBAUM_FEEDBACK` in `instanz.env` legt fest, wohin das geht: `intern` (Standard, bleibt in der Instanz),
+eine https-Adresse (z. B. die Issue-Seite des Projekts auf GitHub; der Knopf öffnet sie) oder `aus`.
+
+Per Mail benachrichtigt: Läuft auf dem Server ein eigener Mailserver, legt man einmal `/srv/belegbaum/systemmail.env`
+an (nur root lesbar), etwa
+
+```bash
+BELEGBAUM_SMTP_HOST=mail.example.org      # Name des Mailservers im Mailnetz, passend zu seinem Zertifikat
+BELEGBAUM_SMTP_PORT=25
+BELEGBAUM_SMTP_FROM=belegbaum@example.org
+BELEGBAUM_MAILNETZ=belegbaum-mail         # internes Docker-Netz, an dem auch der Mailserver hängt
+```
+
+und legt Instanzen mit `belegbaum-host neu <name> <adresse> --feedback-mail feedback@example.org` an. Jede
+Rückmeldung kommt dann zusätzlich als Mail. Der Mailserver hängt mit dem Alias aus `BELEGBAUM_SMTP_HOST` am selben
+Netz (bei docker-mailserver: `networks` in dessen Compose-Datei). Bestehende Instanzen bekommen die Zeilen von Hand in
+`instanz.env` und werden mit `belegbaum-host start <name>` neu gestartet.
+
+### Aktualisieren
+
+```bash
+cd /opt/belegbaum
+git pull
+deploy/belegbaum-host update
+```
+
+`update` baut das Programm neu und geht dann jede Instanz einzeln durch:
+
+1. Datenbank sichern (`sicherungen/belegbaum-<name>-<zeit>.dump`) und die Anwendung anhalten.
+2. Mit dem neuen Programmstand in einem Einmal-Container: Kette und Belegarchiv prüfen, App-Sicherung anlegen,
+   Datenbank anpassen (Migrationen), danach nachweisen, dass alle Kettenglieder von vorher unverändert sind, und das
+   Update in der Kette jeder Firma vermerken.
+3. Die Instanz mit dem neuen Stand starten.
+
+So sieht ein Durchlauf aus:
+
+```text
+== kanzlei
+› Halte die Anwendung an …
+› Gesichert: /srv/belegbaum/instanzen/kanzlei/sicherungen/belegbaum-kanzlei-2026-12-07-121535.dump (224K)
+  ✓ Vorprüfung    Kette intakt: 1 Firma, 5 Kettenglieder, 0 Archivversionen, tief geprüft.
+  ✓ Sicherung     Gesichert: belegbaum-20261207-111536-update.tar.gz (34 KB)
+  ✓ Migrationen   2 Migrationen angewendet: 0041_feedback, 0042_user_look
+  ✓ Nachprüfung   Kette unverändert und intakt (1 Firma, tief geprüft), Schreibschutz aktiv.
+  ✓ Nachweis      Update in der Kette jeder Firma vermerkt (1 neues Glied system.update).
+› kanzlei läuft mit dem neuen Stand.
+
+Update fertig: 1 aktualisiert
+```
+
+Geht etwas schief, entscheidet der Zeitpunkt:
+
+| Zeitpunkt | Was `update` tut | Was du tust |
+|---|---|---|
+| Vorprüfung nicht bestanden (Datenbank unverändert) | startet die Instanz wieder mit dem **vorherigen** Programmstand (`belegbaum:vorher-<name>`) und legt `UPDATE-ANGEHALTEN` in den Instanzordner; `start` nutzt dann ebenfalls den vorherigen Stand | Befund ansehen: `belegbaum-host pruefen <name>`; danach `update` erneut |
+| nach einer Änderung an der Datenbank | lässt die Instanz **angehalten**; die Marke merkt sich die Sicherung von vor dem Update | Ursache beheben und `update` erneut (setzt fort, ohne den halben Stand zu sichern), oder `belegbaum-host zurueck <name>`: spielt die Sicherung von vor dem Update ein und startet mit dem vorherigen Stand |
+
+`update` endet mit Exit-Code 0 nur, wenn alle Instanzen aktualisiert sind. Die letzten Läufe einer Instanz zeigt
+`belegbaum-host update-protokoll <name>`. Das vorherige Programm-Image gibt es je Instanz (`belegbaum:vorher-<name>`,
+Präfix über `BELEGBAUM_IMAGE_VORHER`); es wird beim nächsten `update` überschrieben, außer die Instanz ist angehalten.
+Die Sicherung entsteht erst, nachdem die Anwendung angehalten ist; so enthält sie keine Schreibzugriffe, die beim
+Zurückspielen verloren gingen.
+
+### Regelmäßig prüfen
+
+`belegbaum-host pruefen` prüft Datenbank, Schreibschutz und Nachweiskette aller Instanzen und endet mit Exit-Code 0
+nur, wenn alles stimmt. Wöchentlich per systemd (als root, Pfad zum Checkout anpassen):
+
+```ini
+# /etc/systemd/system/belegbaum-pruefen.service
+[Unit]
+Description=Belegbaum: Datenbank und Nachweiskette prüfen
+[Service]
+Type=oneshot
+ExecStart=/opt/belegbaum/deploy/belegbaum-host pruefen
+
+# /etc/systemd/system/belegbaum-pruefen.timer
+[Timer]
+OnCalendar=Mon 06:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl enable --now belegbaum-pruefen.timer`; Befunde stehen in `journalctl -u belegbaum-pruefen`, ein
+fehlgeschlagener Lauf erscheint in `systemctl --failed`.
+
+**Siegel:** `belegbaum-host siegel <name> --json > siegel-$(date +%F).json` hält den letzten Hash von Kette und
+Belegarchiv jeder Firma fest. Zusammen mit der externen Sicherung aufbewahren. Später prüft
+`belegbaum-host siegel <name> --vergleiche < siegel-….json`, ob alle Einträge bis zu diesem Stand unverändert sind –
+auch dann, wenn jemand die Kette vollständig neu geschrieben hätte.
+
+### Sichern
+
+Jede Instanz liegt vollständig in `/srv/belegbaum/instanzen/<name>/`:
+
+- `data/` – Anhänge und die täglichen Sicherungen der Anwendung (`data/backups/`),
+- `sicherungen/` – Sicherungen von `belegbaum-host sicherung` und `update`,
+- `pgdata/` – die laufende Datenbank (zum Sichern die Dateien aus `data/backups/` und `sicherungen/` nehmen, nicht
+  diesen Ordner).
+
+Kopiere `/srv/belegbaum` regelmäßig auf einen anderen Rechner oder Speicher, z. B. mit `borg` oder `restic`. Eine
+Sicherung auf demselben Server schützt nicht vor einem Ausfall des Servers.
+
+Zurückspielen: in der Oberfläche unter „Einstellungen → Datensicherung“, oder für eine Datei aus `sicherungen/`:
+
+```bash
+deploy/belegbaum-host zurueck <name> [/srv/belegbaum/instanzen/<name>/sicherungen/<datei>.dump]
+```
+
+`zurueck` fragt nach dem Namen, ersetzt die Datenbank vollständig durch die Sicherung (ohne Angabe: nach einem
+angehaltenen Update die von davor, sonst die jüngste) und startet die Instanz mit dem Programmstand vor dem letzten
+Update.
+
+### Löschen
+
+```bash
+deploy/belegbaum-host loeschen <name>
+```
+
+Fragt nach dem Namen und löscht dann Instanz, Datenbank, Anhänge und Sicherungen. Das lässt sich nicht rückgängig
+machen.
+
+## Fehlersuche
+
+| Beobachtung | Ursache und Abhilfe |
+|---|---|
+| Browser meldet ein Zertifikatsproblem | Der DNS-Eintrag zeigt noch nicht auf den Server, oder Port 80/443 ist gesperrt. Prüfen mit `getent hosts <adresse>`; Protokoll des Eingangs: `docker logs belegbaum-proxy`. |
+| `Kein Zugriff auf Docker` | Als root ausführen oder den Benutzer in die Gruppe `docker` aufnehmen (danach neu anmelden). |
+| Ports 80/443 sind belegt | Ein anderer Webserver läuft. Entweder ihn als Eingang nutzen (Weiterleitung auf den Container `belegbaum-<name>:3000` im Netz `belegbaum-<name>-proxy`) oder `BELEGBAUM_HTTP_PORT`/`BELEGBAUM_HTTPS_PORT` setzen; Zertifikate von Let's Encrypt brauchen dann einen anderen Weg. |
+| Instanz startet nicht | `deploy/belegbaum-host logs <name>`; häufig fehlt ein Wert in `instanz.env`. Steht dort „Update-Prozedur abgebrochen“, hat der Start ausstehende Migrationen gefunden und die Prüfung nicht bestanden: `deploy/belegbaum-host pruefen <name>`. |
+| `start` meldet „Das letzte Update von … wurde angehalten“ | Im Instanzordner liegt `UPDATE-ANGEHALTEN`; die Instanz läuft mit dem vorherigen Stand, bis ein `update` gelingt. |
+| Datenordner anderswo | `BELEGBAUM_HOME=/pfad deploy/belegbaum-host …` (bei jedem Aufruf setzen). |
+
+Mehr zu Einstellungen, Überwachung und Grenzen: [`betrieb.md`](betrieb.md).

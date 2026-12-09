@@ -1,0 +1,8 @@
+{
+  "files": {
+    "scripts/readme_bereiche.py": {
+      "name": "Bereiche einsetzen",
+      "description": "Ersetzt nur Text zwischen den Marken <!-- readme-ai:…:start/end -->."
+    }
+  }
+}

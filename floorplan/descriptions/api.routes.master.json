@@ -1,0 +1,154 @@
+{
+  "files": {
+    "src/routes/attachments.js": {
+      "name": "Dateianhänge",
+      "description": "Nimmt hochgeladene Dateien (bis 15 MB) zu Kunden, Belegen, Projekten und anderem entgegen, listet sie, liefert sie zum Herunterladen und löscht sie."
+    },
+    "src/routes/clientGroups.js": {
+      "name": "Kundengruppen",
+      "description": "Verwaltet Kundengruppen mit einem Gruppenrabatt und eigenen Gruppenpreisen für einzelne Produkte."
+    },
+    "src/routes/clients.js": {
+      "name": "Kunden",
+      "description": "Verwaltet die Kunden: suchen, anlegen, ändern, löschen oder archivieren, dazu Portalzugang, Kontoauszug und eigene Preise je Kunde."
+    },
+    "src/routes/customFields.js": {
+      "name": "Zusatzfelder",
+      "description": "Verwaltet selbst definierte Zusatzfelder, zum Beispiel für Kunden."
+    },
+    "src/routes/products.js": {
+      "name": "Produkte",
+      "description": "Verwaltet die Produkte und Leistungen mit Preis, Steuersatz und Lagerbestand."
+    }
+  },
+  "routes": {
+    "GET /api/attachments": {
+      "name": "Anhänge anzeigen",
+      "description": "Listet die Anhänge der Firma, auf Wunsch nur die zu einem bestimmten Kunden, Beleg oder anderem Eintrag."
+    },
+    "POST /api/attachments": {
+      "name": "Datei anhängen",
+      "description": "Speichert eine hochgeladene Datei zu einem Eintrag; bei Belegen in einer gesperrten Buchungsperiode geht das nicht."
+    },
+    "GET /api/attachments/:id/download": {
+      "name": "Anhang herunterladen",
+      "description": "Liefert die Datei eines Anhangs, sofern der Benutzer das zugehörige Modul lesen darf; unsichere Dateitypen kommen nur als Download."
+    },
+    "DELETE /api/attachments/:id": {
+      "name": "Anhang löschen",
+      "description": "Löscht einen Anhang samt Datei und vermerkt es im Protokoll; bei Belegen in gesperrter Buchungsperiode nicht möglich."
+    },
+    "GET /api/client-groups": {
+      "name": "Kundengruppen anzeigen",
+      "description": "Listet die Kundengruppen mit Rabatt und Anzahl ihrer Kunden."
+    },
+    "POST /api/client-groups": {
+      "name": "Kundengruppe anlegen",
+      "description": "Legt eine Kundengruppe mit Namen und Rabatt in Prozent an; der Name darf nicht doppelt vorkommen."
+    },
+    "PUT /api/client-groups/:id": {
+      "name": "Kundengruppe ändern",
+      "description": "Ändert Name oder Rabatt einer Kundengruppe; ein neuer Rabatt zählt als Preisänderung und kann gesperrt sein."
+    },
+    "DELETE /api/client-groups/:id": {
+      "name": "Kundengruppe löschen",
+      "description": "Löscht eine Kundengruppe; ihre Kunden bleiben erhalten und gehören dann zu keiner Gruppe mehr."
+    },
+    "GET /api/client-groups/:id/prices": {
+      "name": "Gruppenpreise anzeigen",
+      "description": "Listet die Sonderpreise einer Kundengruppe neben dem Standardpreis des Produkts."
+    },
+    "POST /api/client-groups/:id/prices": {
+      "name": "Gruppenpreis setzen",
+      "description": "Legt für ein Produkt einen Sonderpreis der Kundengruppe fest oder ersetzt den bisherigen."
+    },
+    "DELETE /api/client-groups/:id/prices/:priceId": {
+      "name": "Gruppenpreis entfernen",
+      "description": "Entfernt einen Sonderpreis der Kundengruppe, danach gilt wieder der übliche Preis."
+    },
+    "GET /api/clients": {
+      "name": "Kunden anzeigen",
+      "description": "Listet Kunden mit Suche, Sortierung, Gruppen- und Archivfilter; wer Rechnungen sehen darf, bekommt auch den offenen Betrag je Kunde."
+    },
+    "GET /api/clients/:id": {
+      "name": "Kunde ansehen",
+      "description": "Zeigt einen Kunden mit seinen Rechnungen, Angeboten und Zahlungen, soweit der Benutzer diese Bereiche sehen darf."
+    },
+    "POST /api/clients": {
+      "name": "Kunde anlegen",
+      "description": "Legt einen neuen Kunden an; nur der Name ist Pflicht."
+    },
+    "PUT /api/clients/:id": {
+      "name": "Kunde ändern",
+      "description": "Ändert Kundendaten oder archiviert den Kunden; wurde zwischenzeitlich etwas anderes gespeichert, wird die Änderung abgelehnt."
+    },
+    "DELETE /api/clients/:id": {
+      "name": "Kunde löschen",
+      "description": "Löscht einen Kunden, aber nur ohne Rechnungen, Angebote und Zahlungen; sonst soll er archiviert werden."
+    },
+    "POST /api/clients/:id/portal": {
+      "name": "Portalzugang schalten",
+      "description": "Schaltet den Portalzugang eines Kunden ein oder aus und setzt auf Wunsch sein Passwort; das Einschalten verlangt erweiterte Rechte."
+    },
+    "POST /api/clients/:id/portal-invite": {
+      "name": "Portal-Einladung senden",
+      "description": "Schickt dem Kunden per E-Mail einen 7 Tage gültigen Link, mit dem er sein Portal-Passwort festlegt, und schaltet den Zugang ein."
+    },
+    "POST /api/clients/:id/portal-2fa-reset": {
+      "name": "Kunden-Zwei-Faktor zurücksetzen",
+      "description": "Schaltet die Zwei-Faktor-Anmeldung eines Portal-Kunden aus, etwa bei verlorenem Handy, und beendet seine Sitzungen."
+    },
+    "GET /api/clients/:id/statement.pdf": {
+      "name": "Kontoauszug",
+      "description": "Erstellt ein PDF mit allen Rechnungen und Zahlungen eines Kunden, ohne Entwürfe und Stornos."
+    },
+    "GET /api/clients/:id/prices": {
+      "name": "Kundenpreise anzeigen",
+      "description": "Listet die Sonderpreise eines Kunden neben dem Standardpreis des Produkts."
+    },
+    "POST /api/clients/:id/prices": {
+      "name": "Kundenpreis setzen",
+      "description": "Legt für ein Produkt einen Sonderpreis dieses Kunden fest oder ersetzt den bisherigen; bei Preissperre nicht erlaubt."
+    },
+    "DELETE /api/clients/:id/prices/:priceId": {
+      "name": "Kundenpreis entfernen",
+      "description": "Entfernt einen Sonderpreis des Kunden, danach gilt wieder der übliche Preis."
+    },
+    "GET /api/custom-fields": {
+      "name": "Zusatzfelder anzeigen",
+      "description": "Listet die Zusatzfelder, auf Wunsch nur die für eine Art von Eintrag."
+    },
+    "POST /api/custom-fields": {
+      "name": "Zusatzfeld anlegen",
+      "description": "Legt ein neues Zusatzfeld mit Namen, Beschriftung und Feldart an; ohne Angabe gilt es für Kunden."
+    },
+    "PUT /api/custom-fields/:id": {
+      "name": "Zusatzfeld ändern",
+      "description": "Ändert Name, Beschriftung, Feldart, Auswahl oder Reihenfolge eines Zusatzfelds."
+    },
+    "DELETE /api/custom-fields/:id": {
+      "name": "Zusatzfeld löschen",
+      "description": "Löscht ein Zusatzfeld."
+    },
+    "GET /api/products": {
+      "name": "Produkte anzeigen",
+      "description": "Listet Produkte mit Suche; mit Kundenangabe zeigt es den für diesen Kunden geltenden Preis."
+    },
+    "POST /api/products": {
+      "name": "Produkt anlegen",
+      "description": "Legt ein Produkt an; geprüft wird, dass der Preis nicht negativ und der Steuersatz zwischen 0 und 100 liegt."
+    },
+    "PUT /api/products/:id": {
+      "name": "Produkt ändern",
+      "description": "Ändert ein Produkt; Preis- und Steuersatzänderungen können gesperrt sein, und ein zwischenzeitlich geänderter Stand wird abgelehnt."
+    },
+    "DELETE /api/products/:id": {
+      "name": "Produkt löschen",
+      "description": "Löscht ein Produkt und vermerkt es im Protokoll."
+    },
+    "POST /api/products/:id/stock": {
+      "name": "Lagerbestand anpassen",
+      "description": "Bucht einen Zu- oder Abgang auf den Lagerbestand des Produkts und schaltet die Bestandsführung dafür ein."
+    }
+  }
+}

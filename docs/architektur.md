@@ -1,0 +1,263 @@
+# Architektur
+
+Aufbau von Belegbaum, Weg einer Anfrage durch den Server, die wichtigen Mechaniken mit Begründung, Datenbank und
+Fehlersuche. Regeln für Änderungen stehen in [`../AGENTS.md`](../AGENTS.md), der Betrieb in [`betrieb.md`](betrieb.md),
+die API in [`api.md`](api.md).
+
+## Überblick
+
+- **Backend:** Node.js 22+, Express 5, CommonJS (`src/`).
+- **Datenbank:** PostgreSQL 14+ über `pg` (`src/db.js`); CI und Compose nutzen PostgreSQL 16.
+- **Frontend:** Single-Page-App aus ES-Modulen ohne Build-Schritt (`public/js/`), Hash-Routing.
+- **Tests:** `node:test` (Unit, Datenbank, HTTP), jsdom (Oberfläche), Bash (API-Smoke).
+
+```
+Browser (SPA, ES-Module)                       IMAP-Postfach (E-Rechnung, imapflow)
+  │  fetch, HttpOnly-Cookie / Portal-Cookie /           │
+  │  API-Token / App-Zugriffs-Token                     │
+  ▼                                                     ▼
+Express 5 (src/server.js)
+  ├─ localizeErrors → maintenance → securityHeaders → sameOriginGuard → contentTypeGuard → Rate-Limit
+  ├─ öffentlich: /api/auth, /api/portal, /api/public, /api/pay
+  ├─ geschützt: /api/… — requireAuth → attachRole → requireModule
+  ├─ SPA aus public/, API-Ansicht /docs
+  └─ errorHandler → 4xx oder maskierte 5xx mit request_id → error_events
+  ▼
+PostgreSQL — WORM-Trigger auf audit_chain und archive_documents
+  ▲
+Scheduler (im Serverprozess): wiederkehrende Belege und Ausgaben, Mahnwesen, E-Rechnungs-Postfach, Backups, Aufräumen
+  ▲
+ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src/netGuard.js (SSRF-Schutz)
+           Push an FCM (feste Ziele, nur mit BELEGBAUM_FCM_CREDENTIALS)
+```
+
+## Weg einer geschützten Anfrage
+
+1. `localizeErrors` (`src/errorMessages.js`) übersetzt Fehlermeldungen nach `X-UI-Locale`, Portal-Firma oder
+   `users.locale`.
+2. `maintenance.middleware()` antwortet während einer Wiederherstellung mit 503; `/api/health` und `/api/metrics`
+   bleiben erreichbar.
+3. `securityHeaders()` setzt CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy und HSTS (Produktion über HTTPS).
+4. `sameOriginGuard()` weist schreibende Cookie-Anfragen fremder Websites mit 403 ab (CSRF).
+5. `contentTypeGuard()` weist schreibende Anfragen ohne JSON- oder Multipart-Körper mit 415 ab.
+6. Rate-Limit (`src/http.js`), dann der Router, z. B. `src/routes/invoices.js`.
+7. `requireAuth` (`src/auth.js`) liest Sitzungs-Cookie, API-Token (`blb_…`) oder App-Zugriffs-Token und setzt
+   `req.user` und `req.company`. Erst danach liest `express.json` den Körper (bis 2 MB) und `sanitizeBody` bereinigt
+   ihn; anonyme Bereiche (`/api/auth`, `/api/portal`, `/api/public`) parsen vorab nur kleine, unkomprimierte Körper.
+8. `attachRole` löst die Modulrechte auf (`req.can(modul, aktion)`); `viewer` darf nur lesen.
+9. `requireModule('<modul>')` antwortet mit 403, wenn das Modul fehlt.
+10. Der Handler prüft `assertPeriodOpen()`, `assertOwned()` und `enforceLockedPrices()` und arbeitet mit der Fachlogik
+    aus `src/documents.js`, meist in `db.tx`.
+11. GoBD: Belegänderungen landen über `archive.archiveDocument()`, `archiveDeletion()` oder `archiveOriginal()` im
+    Archiv, Aktionen über `utils.log()` in Protokoll und Hash-Kette.
+12. Fehler: `src/errorHandler.js` übernimmt `err.status`, bildet Eingabefehler der Datenbank auf 400 ab und maskiert
+    5xx (Antwort nur mit `request_id`, Details im Fehlerprotokoll).
+
+## Mechaniken
+
+| Mechanik | Dateien | Verhalten und Fallstricke |
+|---|---|---|
+| Konfiguration | `.env.example`, `src/db.js` (dotenv), `src/securityChecks.js` | Startwarnungen (⚠) nennen riskante Einstellungen. Mit `NODE_ENV=production` bricht der Start ohne gültiges `BELEGBAUM_SECRET` ab (mindestens 32 Zeichen, kein Beispielwert). Klartext aus älteren Ständen wird beim Start nachverschlüsselt (`SEALED_COLUMNS`). |
+| Datenbankzugriff | `src/db.js` | `?` wird zu `$1, $2 …`. `db.all/get/run` nehmen Varargs, `t.query(sql, params)` in `db.tx` ein **Array**. Ein einzelnes Array bei `db.all` ist die ganze Parameterliste, also `db.all(sql, [ids])` für `= ANY(?)`. Statement-Timeout 60 s, Pool 10. |
+| Migrationen | `src/migrations.js`, `src/migrations/000N_*.js` | Laufen genau einmal, jede in einer Transaktion, protokolliert in `schema_migrations`. Die Baseline (`0001_baseline`, `SCHEMA` in `src/db.js`) bleibt unverändert. In einer bestehenden Datenbank laufen sie nur über die Update-Prozedur (nächste Zeile); `npm run db:migrate` migriert ohne Prüfung und ist für Test- und Entwicklungsdatenbanken gedacht. |
+| Update-Prozedur | `src/wartung.js`, `scripts/wartung.js`, `deploy/belegbaum-host` | `npm run db:update`, `belegbaum-host update` und der Serverstart (bei ausstehenden Migrationen): Vorprüfung (Verbindungen, Schema-Stand, WORM-Trigger, Kette und Archiv jeder Firma tief) → Backup `kind: update` → Migrationen → Nachprüfung (letztes Glied von vorher unverändert) → Glied `system.update` je Firma, Zeile in `update-log.jsonl`. Exit 1 = nichts verändert, 2 = verändert. Session-Sperre `pg_try_advisory_lock`. `npm run db:pruefen` prüft nur (ADR-0013). |
+| Geschäftsdatum | `src/utils.js` (`businessToday`, `addDays`), `public/js/ui.js` (`todayIso`) | „Heute“ gilt in `BELEGBAUM_TIMEZONE` (Standard Europe/Berlin), unabhängig von Server- und Datenbankzeitzone. Kein `CURRENT_DATE` in SQL; das Datum geht als Parameter hinein (ESLint-Regel). |
+| Rechte | `src/permissions.js`, `company_users.permissions`, `api_tokens.scopes` | Rollen `owner/admin/member/accountant/viewer` als Vorgaben, je Modul `none/read/write` überschreibbar. API-Tokens: Minimum aus Ersteller und `scopes`. Prüfung über `req.can()`; `assertCan()` für Endpunkte, die über ihr Modul hinaus wirken (ADR-0005). |
+| GoBD | `src/utils.js` (`log`, `planLockChange`), `src/archive.js` | `hash = SHA-256(prev | seq | … | payload_hash | occurred_at)`; `log()` schreibt Protokoll und Kettenglied atomar. Periodensperre nur vorwärts und höchstens bis heute; früher setzen oder aufheben nur durch den Eigentümer binnen 24 h mit Begründung (ADR-0001). |
+| Sitzungen | `src/auth.js`, `src/sessionCookies.js`, `src/sessions.js`, `src/throttleStore.js`, `src/appSessions.js` | JWT im HttpOnly-Cookie mit Token-Version `tv`; Abmeldung sperrt die JWT-ID serverseitig. Cookies mit Präfix `__Host-` in Produktion. Login-Sperren zusätzlich in `login_throttle` (nur Hashes). App-Sitzungen mit Refresh-Token (ADR-0010). |
+| Kundenportal | `src/portalAuth.js`, `src/portalLogin.js` | Eigenes Cookie und eigene Token-Version. Einmal-Links werden nur per POST eingelöst (Mail-Scanner öffnen GET), gespeichert ist nur ihr SHA-256. |
+| HTTP-Schicht | `src/securityHeaders.js` | CSP ohne Inline-Skripte (`script-src 'self'`), Inline-Styles erlaubt. Notausgänge `BELEGBAUM_CSP=report-only|off`, `BELEGBAUM_CSRF=off` (ADR-0007). |
+| SSRF-Schutz | `src/netGuard.js` | `checkUrl()` beim Speichern, geprüfter DNS-Lookup beim Verbinden; für IMAP und SMTP `resolvePublic()`. Interne Ziele nur per `BELEGBAUM_OUTBOUND_ALLOW`. Logos nur als PNG/JPEG-Data-URL. |
+| Gespeicherte Zugangsdaten | `src/redact.js`, `src/secretBox.js`, `src/gatewayConfig.js` | AES-256-GCM mit Schlüssel aus `BELEGBAUM_SECRET`. Schreiben mit `sealText()`, lesen mit `openText()`; `SECRET_FIELDS` werden nie ausgeliefert. |
+| E-Rechnung | `src/exports.js`, `src/zugferd.js`, `src/pdf.js`, `src/einvoiceImport.js`, `src/expenseEinvoice.js`, `src/einvoiceInbox.js`, `src/xml.js` | XRechnung 3.0 (UBL 2.1) einschließlich Gutschriften; ZUGFeRD/Factur-X als PDF/A-3b, Profil EN 16931, mit eingebetteten Schriften. Empfang per Upload oder IMAP; XML nur über `src/xml.js` (kein DOCTYPE, keine Entitäten); Originale unverändert über `archiveOriginal()` (ADR-0006). |
+| Report-Builder | `src/reportBuilder.js` | SQL nur aus Whitelists, Werte als Parameter, `company_id` erzwungen, `SET LOCAL jit = off`, höchstens 5000 Zeilen. |
+| Preise | `src/pricing.js`, `src/documents.js` (`acceptQuote`) | Kundenpreis vor Gruppenpreis vor Listenpreis abzüglich Gruppenrabatt. Preissperre über `enforceLockedPrices`. Angebotsannahme genau einmal, protokolliert und archiviert. |
+| Online-Zahlungen | `src/integrations/`, `src/onlinePayments.js`, `src/routes/pay.js` | Anbieter als Plugins, jeder Bezahlversuch in `payment_attempts`, idempotente Buchung bei Rückkehr und Webhook (ADR-0004). Experimentell, siehe [`zahlungen.md`](zahlungen.md). |
+| Konflikte und Abgleich | `src/concurrency.js`, `src/sync.js`, `src/routes/sync.js` | `If-Match` bzw. `expected_updated_at` → 409 bei fremder Änderung; `updated_since` für Deltas; Löschvermerke über `/api/sync/deleted` (ADR-0011). |
+| Push | `src/push.js`, `src/routes/devices.js` | FCM HTTP v1, nur mit `BELEGBAUM_FCM_CREDENTIALS`; Nachrichten ohne Geschäftsinhalt, Empfänger nach Sitzung, Mitgliedschaft und Leserecht (ADR-0012). |
+| Fehlermeldungen | `src/errorMessages.js` | Meldungen im Code auf Deutsch, Übersetzung zur Laufzeit. Jede neue Meldung braucht einen EN-Eintrag; `test/errorMessages.test.js` prüft das. |
+| Sprachen | `src/i18n.js`, `public/js/i18n.js`, `public/js/i18n/admin.js`, `public/js/i18n/locales/` | Belege, PDF, Mail und Portal nach Firmensprache (`companies.locale`), Verwaltung nach Benutzersprache (`users.locale`, ADR-0008). `node scripts/i18n-check.mjs` prüft die Wörterbücher. |
+| Frontend-Sicherheit | `public/js/ui.js` (`html`, `raw`), `scripts/ui-smoke.mjs` | HTML nur über den Template-Tag `html`, der automatisch maskiert. Der UI-Smoke prüft fehlende und doppelte Maskierung. |
+| Paginierung | `src/pagination.js` | Antwort `{ data, total, limit, offset }`. Ausnahme `/api/expenses`: `total` ist die Summe, `count` die Anzahl. |
+| Fehlerprotokoll | `src/errorHandler.js`, `src/monitoring.js`, `src/sentry.js` | `error_events` gruppiert nach Fingerabdruck; `/api/metrics` im Prometheus-Format; Sentry optional, ohne Körper, Cookies und Mails. |
+| Backup | `src/backup.js`, `src/maintenance.js` | `tar.gz` aus `pg_dump`, Anhängen und Manifest. Wiederherstellung ersetzt die ganze Instanz, im Wartungsmodus, mit Sicherheits-Backup vorab. |
+| Auslastung | `src/http.js` (`exclusive`) | Höchstens zwei Exporte und zwei Importe gleichzeitig; bcrypt gedrosselt. |
+| API-Vertrag | `src/openapi.js`, `test/openapi.test.js` | Jeder in `src/server.js` eingehängte Router muss in der Spezifikation stehen, sonst schlägt `npm test` fehl. |
+
+## Module
+
+| Modul | Aufgabe |
+|---|---|
+| `server.js` | Express-App, öffentliche und geschützte Router, Fehlerhandler, SPA-Fallback |
+| `db.js` | Pool, Query-Helfer `all/get/run/tx/exec`, Baseline-Schema |
+| `auth.js` | Login, Registrierung, JWT, `requireAuth`, `attachRole`, `weakPassword()` |
+| `documents.js` | Rechnungen und Angebote: Summen, Lager, Nummern, Annahme |
+| `archive.js` | Hash-Kette, WORM-Archiv, Verifikation, Audit-Export |
+| `utils.js` | `calculateTotals`, `nextNumber`, `log()`, `assertPeriodOpen`, Geschäftsdatum |
+| `ownership.js` | `assertOwned()`: Firmenzugehörigkeit referenzierter IDs |
+| `permissions.js` | Rechte je Modul, `requireModule()`, `req.can()` |
+| `dunning.js`, `recurring*.js`, `scheduler.js` | Mahnlauf, wiederkehrende Belege und Ausgaben, Hintergrundjobs. Mails je Firma und Lauf mit Budget (`BELEGBAUM_MAHNLAUF_MAX`, `BELEGBAUM_MAHNLAUF_SEKUNDEN`, Abbruch nach drei Fehlschlägen in Folge); ein manueller Lauf sperrt nur die eigene Firma |
+| `importer.js` | CSV-Import mit Trockenlauf |
+| `backup.js`, `maintenance.js` | Backup und Wiederherstellung, Wartungsmodus |
+| `wartung.js` | Update-Prozedur und Instandhaltungsprüfung von Datenbank und Nachweiskette (CLI: `scripts/wartung.js`) |
+| `monitoring.js`, `sentry.js` | Fehlerprotokoll, Metriken, optionale Sentry-Weiterleitung |
+| `securityHeaders.js`, `securityChecks.js`, `netGuard.js`, `secretBox.js`, `redact.js` | HTTP-Schutz, Startwarnungen, SSRF-Schutz, Verschlüsselung, Schwärzung |
+| `integrations/`, `onlinePayments.js`, `gatewayConfig.js`, `payments.js` | Zahlungsanbieter, Bezahlablauf, Anbieterkonfiguration, Zahlungsarten |
+| `exports.js`, `zugferd.js`, `einvoiceImport.js`, `expenseEinvoice.js`, `einvoiceInbox.js`, `xml.js` | Exporte und E-Rechnung |
+| `pdf.js`, `pdfService.js`, `mailer.js`, `i18n.js` | PDF, Mail, Übersetzungen |
+| `reportBuilder.js`, `pricing.js`, `pagination.js`, `errorMessages.js`, `openapi.js` | Auswertungen, Preise, Listen, Meldungen, API-Spezifikation |
+| `appSessions.js`, `concurrency.js`, `sync.js`, `push.js` | App-Anmeldung, Konfliktprüfung, Abgleich, Push |
+| `routes/` | je Ressource ein Router, Übersicht in [`api.md`](api.md) |
+
+Die Oberfläche liegt in `public/js/`: `app.js` (Shell, `NAV`, `ROUTES`, delegierte Klicks über `data-href`), `api.js`,
+`ui.js`, `widgets.js` und je Seite eine Datei in `public/js/views/`.
+
+Das Aussehen steht in `public/css/app.css`, gesteuert über Variablen am Dateianfang. Zwei Optiken je Benutzer
+(`users.look`, `PUT /api/settings/profile`): „leitsystem“ (Standard, `:root`) und „klassisch“
+(`:root[data-look="klassisch"]`). `public/js/look.js` setzt `data-look` und merkt sich die Wahl im Browser.
+`app.js` ordnet jede Route über die Gruppen von `NAV` einem Bereich zu (`.layout[data-bereich]`: uebersicht,
+verkauf, finanzen, arbeit, system); daraus folgen Kopfband- und Markenfarbe. Symbole kommen aus `icon()` in `ui.js`
+(SVG als CSS-Maske), die Schrift Archivo liegt in `public/fonts/`, das Zeichen in `public/img/belegbaum-mark.svg`.
+Gestaltungsregeln: `DESIGN.md`.
+
+## Datenbank
+
+Das Schema entsteht aus der Baseline und den Migrationen `0002` bis `0042` in `src/migrations/`.
+
+```sql
+SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0042_user_look
+```
+
+| Gruppe | Tabellen |
+|---|---|
+| Konten und Firmen | `users`, `companies`, `company_users`, `company_invites`, `sessions`, `revoked_sessions`, `login_throttle`, `app_sessions` |
+| Kunden und Produkte | `clients`, `client_groups`, `client_group_prices`, `client_product_prices`, `products`, `vendors` |
+| Belege | `invoices`, `invoice_items`, `quotes`, `quote_items`, `recurring_invoices`, `recurring_invoice_items`, `recurring_quotes`, `recurring_quote_items`, `recurring_expenses`, `payments`, `expenses`, `purchase_orders`, `purchase_order_items`, `signatures` |
+| Zahlungen und Bank | `bank_transactions`, `exchange_rates`, `payment_attempts`, `company_gateways` |
+| Projekte und Zeit | `projects`, `tasks`, `time_entries`, `running_timers` |
+| Mahnwesen und Mail | `reminder_levels`, `invoice_reminders`, `email_templates`, `email_log` |
+| Portal | `portal_login_tokens` |
+| E-Rechnung und Auswertungen | `einvoice_inboxes`, `saved_reports` |
+| Dateien, Felder, API | `attachments`, `custom_fields`, `api_tokens`, `webhooks`, `webhook_deliveries`, `activity_log` |
+| Abgleich und Push | `sync_tombstones`, `sync_resets`, `push_devices`, `push_sent` |
+| **GoBD (WORM)** | `audit_chain`, `archive_documents`: Trigger `belegbaum_worm_*` verbieten `UPDATE`, `DELETE` und `TRUNCATE` |
+| Betrieb | `error_events`, `schema_migrations` |
+
+Das SQL im Code nennt keine Schemanamen. Belegbaum arbeitet deshalb in jedem Schema, das der `search_path` seiner
+Datenbankrolle vorgibt (ADR-0009).
+
+## Typische Änderungen
+
+### Neues Feld an einer Ressource
+
+1. Neue Migration `src/migrations/00NN_<name>.js` (siehe unten), zum Beispiel
+   `ALTER TABLE clients ADD COLUMN IF NOT EXISTS reference TEXT NOT NULL DEFAULT '';`.
+2. Feld in die Feldliste der Route aufnehmen (etwa `FIELDS` in `src/routes/clients.js`).
+3. Eingabefeld im View ergänzen (`public/js/views/clients.js`), damit `formToObject` es mitsendet.
+4. In `scripts/smoke.sh` oder einem HTTP-Integrationstest prüfen, dass das Feld gespeichert und geliefert wird.
+
+### Neue Migration
+
+```js
+module.exports = { id: '00NN_add_xyz', async up(exec) { await exec(`ALTER TABLE … ADD COLUMN IF NOT EXISTS …`); } };
+```
+
+Die nächste freie Nummer verwenden, `npm run db:migrate` ausführen. Die Baseline in `src/db.js` bleibt unverändert;
+Migrationen sind die Quelle für jede Schemaänderung. Bestehende Installationen erhalten die Migration über die
+Update-Prozedur (`npm run db:update`, `belegbaum-host update` oder den Serverstart); sie bricht ab, wenn die Migration
+ein Glied von `audit_chain` oder `archive_documents` verändert. Gegenprobe vor dem Commit: eine Datenbank mit dem
+vorherigen Stand anlegen und `npm run db:update` ausführen.
+
+### Neue API-Route
+
+1. `src/routes/<name>.js` als Express-Router anlegen.
+2. In `src/server.js` am geschützten Router einhängen, mit passendem `requireModule()`.
+3. Pfade in `src/openapi.js` beschreiben, sonst schlägt `test/openapi.test.js` fehl.
+4. IDs aus dem Körper mit `assertOwned()` prüfen; jede Abfrage filtert auf `company_id`.
+5. Neue Fehlermeldungen in `src/errorMessages.js` mit englischer Fassung eintragen.
+6. Einen HTTP-Integrationstest in `test/integration/` und einen Block in `scripts/smoke.sh` ergänzen.
+
+### Neue Seite in der Oberfläche
+
+1. View in `public/js/views/` anlegen und exportieren.
+2. In `public/js/app.js` in `NAV` und `ROUTES` eintragen; feste Pfade (`/invoices/new`) vor Parametern
+   (`/invoices/:id`).
+3. Route in `scripts/ui-smoke.mjs` aufnehmen, `npm run test:ui`.
+
+### GoBD-relevante Änderung
+
+- Nach jeder Belegänderung `archive.archiveDocument()`, beim Löschen `archive.archiveDeletion()`.
+- Aktionen über `log()` protokollieren; es schreibt Protokoll und Kettenglied in einem Schritt.
+- `GET /api/audit/verify?deep=1` muss danach `ok: true` liefern.
+- Bei neuen Belegarten oder Abläufen die Vorlage [`GoBD-Verfahrensdokumentation.md`](GoBD-Verfahrensdokumentation.md)
+  ergänzen.
+
+### Übersetzungen
+
+- Belege, PDF, Mail: `src/i18n.js` (DE und EN), im PDF über `tr('key')`.
+- Kunden-Mails: Standardvorlagen in `src/mailer.js` (`DEFAULT_TEMPLATES`, `DEFAULT_TEMPLATES_EN`), gewählt nach
+  `companies.locale`, Beträge und Daten wie im PDF. Konto- und Team-Mails (`src/accountVerify.js`, `src/teamInvites.js`)
+  folgen der Oberflächensprache der Anfrage (`errorLocale`). Gleichlauf der Platzhalter prüft `test/mailer.test.js`.
+- Portal und öffentliche Seiten: `public/js/i18n.js`, im View `t('key')`.
+- Verwaltung: `public/js/i18n/locales/<view>.js`, im View `at('<view>.…')`. Danach `node scripts/i18n-check.mjs` und
+  `BELEGBAUM_UI_LOCALE=en npm run test:ui`.
+
+### Neuer Zahlungsanbieter
+
+1. Modul `src/integrations/<id>.js` mit `{ id, label, methods, defaultMethods, configFields, isConfigured(cfg),
+   createCheckout?, confirmReturn?, parseWebhook?, testConnection? }`.
+2. In `src/integrations/index.js` registrieren.
+3. Ablauf, Rückkehr und Webhook laufen über `src/onlinePayments.js` und `src/routes/pay.js`, die Konfiguration über
+   `src/routes/gateways.js`.
+4. Tests in `test/integrations.test.js` und mit Fake-Treiber in `test/integration/http-pay.integration.test.js`
+   (Signatur, Idempotenz, Rückkehr, Abbruch).
+5. Zugangsdaten nur über `src/gatewayConfig.js` und `src/secretBox.js` speichern.
+
+### Liste mit Seiten
+
+`parsePagination(req.query)` und `fetchPage()` aus `src/pagination.js` verwenden (Muster: `src/routes/invoices.js`);
+in der Oberfläche `state.limit/offset` wie in `public/js/views/documents.js`.
+
+## Fallstricke
+
+- Fremde IDs: `WHERE id=? AND company_id=?` schützt nur den Hauptdatensatz. IDs im Körper (etwa `client_id` einer
+  neuen Rechnung) brauchen `assertOwned()`.
+- Nummernkreise nur über `nextNumber(company, kind, t)`.
+- `status` und `effective_status` unterscheiden: `effective_status` leitet der Server aus Zahlungen und Fälligkeit ab.
+- Beträge bleiben in Belegwährung, der Kurs steht als `exchange_rate` am Beleg.
+- CSS-IDs beginnen mit einem Buchstaben (`#2fa-box` wirft in `querySelector`).
+- Portal-Kunden nie allein über die E-Mail auflösen: Dieselbe Adresse kann in mehreren Firmen vorkommen.
+- Sammelaktionen (`/api/invoices/bulk`, `/api/quotes/bulk`) verarbeiten jeden Beleg einzeln und melden Fehler je Beleg
+  in `items[]`.
+- Das Frontend hat keinen Build-Schritt; nach Änderungen hart neu laden.
+
+## Fehlersuche
+
+| Symptom | Ursache | Lösung |
+|---|---|---|
+| HTTP 423 bei Beleg, Zahlung oder Ausgabe | Periodensperre | Gewollt. Stichtag prüfen; ein späteres Sperrdatum geht immer, früher nur als Eigentümer binnen 24 h. |
+| Nur „Interner Serverfehler“ mit `request_id` | 5xx werden maskiert | *Einstellungen → System & Fehler* (Instanz-Admin) oder das Log nach der `request_id` durchsuchen. |
+| `ERROR: … belegbaum_worm_…` | `UPDATE`/`DELETE`/`TRUNCATE` auf den WORM-Tabellen | Verboten. Ursache beheben und neu buchen; Reset der Demo-Daten nur mit `node src/seed.js --force`. |
+| Server startet in Produktion nicht | `BELEGBAUM_SECRET` fehlt, ist zu kurz oder ein Beispielwert | `openssl rand -hex 32` setzen, siehe [`betrieb.md`](betrieb.md#belegbaum_secret). |
+| 2FA oder gespeicherte Zugangsdaten nach Secret-Wechsel unlesbar | Mit altem Schlüssel verschlüsselt | Altes Secret zurück oder 2FA mit `node scripts/reset-2fa.js <email>` zurücksetzen und Zugangsdaten neu eintragen. |
+| Webhook, SMTP oder IMAP: „internes Ziel“ | SSRF-Schutz | Ziel per `BELEGBAUM_OUTBOUND_ALLOW` freigeben. |
+| Firmenlogo fehlt im PDF | Logo als URL oder Pfad hinterlegt | Logo in den Einstellungen neu hochladen (nur PNG/JPEG). |
+| Zahlungs-Rückkehr oder Webhook ohne Adresse | `BELEGBAUM_PUBLIC_URL` fehlt oder ist kein HTTPS | Feste HTTPS-Adresse setzen. |
+| CSP-Verstöße in der Browser-Konsole | Inline-Skript oder `onclick` ergänzt | `data-href`/`data-stop` bzw. `html`-Tag verwenden; jsdom erkennt CSP-Verstöße nicht, im Browser prüfen. |
+| 403 „Anfrage von einer fremden Website abgelehnt“ | CSRF-Schutz | Gleicher Ursprung oder API-Token; `BELEGBAUM_PUBLIC_URL` setzen. |
+| 415 bei schreibender Anfrage | kein JSON- oder Multipart-Körper | `Content-Type: application/json` senden. |
+| 409 mit `code: 'conflict'` | Datensatz wurde inzwischen geändert | `current` aus der Antwort übernehmen und erneut speichern. |
+| `npm test` meldet OpenAPI-Fehler | neuer Router nicht in `src/openapi.js` | Router dokumentieren. |
+| XRechnung ungültig | Pflichtangaben fehlen | `GET /api/invoices/:id/xrechnung/check`; nach Code-Änderungen `npm run validate:einvoice`. |
+| E-Rechnung wird abgewiesen | Dublette (409), Periodensperre, defektes Format | Hinweise prüfen; Fehlschläge stehen im Postfach-Tab, das Original im Archiv. |
+| Login bleibt gesperrt, auch nach Neustart | Sperre in `login_throttle` | `DELETE FROM login_throttle;` und Server neu starten. |
+| Parameterfehler bei `t.query` oder `= ANY(?)` | Array-Regel der Helfer | `t.query(sql, [a, b])` bzw. `db.all(sql, [ids])`. |
+| `/api/expenses`: `total` passt nicht zur Zeilenzahl | `total` ist dort die Summe | Anzahl aus `count` lesen. |
+| Portal-Login antwortet `choose` | gleiche Kunden-Mail in mehreren Firmen | `client_id` mitsenden. |
+| TOTP-Code beim zweiten Mal abgelehnt | Codes gelten einmal | Nächsten Code abwarten. |
+| Magic-Link „ungültig“, obwohl frisch | Mail-Scanner hat ihn per GET geöffnet | Neuen Link anfordern; eingelöst wird nur per POST. |
+| Öffentliches PDF zeigt alte Firmendaten | 60-Sekunden-Cache für öffentliche PDFs | Bis zu 60 s warten; Belegänderungen erneuern sofort. |
+| E-Mail im Protokoll „simuliert“ | kein Firmen-SMTP | *Einstellungen → E-Mail* einrichten. |
+| Server startet nicht: „Update-Prozedur abgebrochen“ | Beim Start standen Migrationen aus, die Prüfung hat einen Befund | `npm run db:pruefen`; Exit-Codes und Rückweg in [`betrieb.md`](betrieb.md#updates). |
+| Backup oder Wiederherstellung scheitert an `pg_dump`/`pg_restore` | Werkzeugversion passt nicht zur Server-Hauptversion | Client in der Hauptversion des Servers installieren oder `BELEGBAUM_PG_DUMP`/`BELEGBAUM_PG_RESTORE` setzen. |
+| Integrationstests teilen sich eine Datenbank oder hängen | Kopien fehlen oder Pool bleibt offen | `npm run test:integration` verwenden; Testdateien ohne `startApp()` schließen den Pool mit `test.after(() => db.pool.end())`. |

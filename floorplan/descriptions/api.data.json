@@ -1,0 +1,32 @@
+{
+  "files": {
+    "src/migrations/0034_login_throttle.js": {
+      "name": "Anmelde-Sperren speichern",
+      "description": "Legt den Platz an, in dem Fehlversuche und Sperren dauerhaft gespeichert werden und einen Neustart überstehen."
+    },
+    "src/migrations/0041_feedback.js": {
+      "name": "Tabelle für Feedback",
+      "description": "Legt die Tabelle an, in der Rückmeldungen aus dem Feedback-Knopf landen."
+    },
+    "src/migrations/0042_user_look.js": {
+      "name": "Optik je Benutzer speichern",
+      "description": "Ergänzt die Benutzerdaten um die gewählte Optik der Oberfläche; ohne Wahl gilt „Leitsystem“."
+    },
+    "src/migrations/0043_onboarding.js": {
+      "name": "Merker „Willkommen gesehen“",
+      "description": "Ergänzt bei jedem Benutzer, ob er den Willkommensbildschirm schon gesehen hat."
+    },
+    "src/migrations/0044_demo_records.js": {
+      "name": "Liste der Beispieldaten",
+      "description": "Legt eine Liste an, welche Datensätze einer Firma als Beispieldaten entstanden sind, damit beim Entfernen nur diese gelöscht werden."
+    },
+    "src/migrations/0045_app_session_used_hashes.js": {
+      "name": "Verbrauchte App-Anmeldeschlüssel",
+      "description": "Merkt sich alle schon benutzten Erneuerungsschlüssel einer App-Anmeldung, damit ein gestohlener alter Schlüssel die Anmeldung sofort sperrt."
+    },
+    "src/migrations/0046_email_change.js": {
+      "name": "Neue Adresse vormerken",
+      "description": "Speichert die gewünschte neue E-Mail-Adresse neben dem Bestätigungslink, bis die Person ihn einlöst."
+    }
+  }
+}

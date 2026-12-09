@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * Erzeugt Beispiel-E-Rechnungen für alle unterstützten Fälle (Steuermodi, Rabatte, Anzahlung, Schlussrechnung,
+ * Gutschrift) in ein Verzeichnis – Eingabe für die Prüfung mit dem Validator (scripts/validate-einvoice.sh, läuft in
+ * der CI). Je Fall entstehen die XRechnung (`<fall>.xml`, UBL) und das ZUGFeRD-PDF (`<fall>.pdf`, PDF/A-3b mit
+ * eingebettetem CII-XML). Bricht ab, wenn ein Beispiel laut Vorprüfung unvollständig ist oder kein ZUGFeRD-PDF entsteht.
+ *
+ * Aufruf: node scripts/einvoice-samples.js <zielverzeichnis>
+ */
+const fs = require('fs');
+const path = require('path');
+const { xrechnung, xrechnungIssues, xrechnungTotals } = require('../src/exports');
+const { buildInvoicePdf } = require('../src/pdfService');
+
+const out = process.argv[2];
+if (!out) {
+  console.error('Aufruf: node scripts/einvoice-samples.js <zielverzeichnis>');
+  process.exit(2);
+}
+
+const company = {
+  name: 'Belegbaum Demo GmbH',
+  email: 'rechnung@belegbaum.example',
+  phone: '+49 30 1234567',
+  address1: 'Musterstraße 1',
+  city: 'Berlin',
+  postal_code: '10115',
+  country: 'Deutschland',
+  vat_number: 'DE123456789',
+  tax_number: '30/123/45678',
+  currency: 'EUR',
+  bank_details: 'Musterbank Berlin · IBAN DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX',
+};
+const client = {
+  name: 'Kunde & Partner GmbH',
+  contact_name: 'Erika Muster',
+  email: 'einkauf@kunde.example',
+  phone: '+49 40 555',
+  address1: 'Hafenweg 2',
+  city: 'Hamburg',
+  postal_code: '20095',
+  country: 'DE',
+  vat_number: 'DE987654321',
+};
+// 2 × 2 Pixel, RGBA (halbtransparent)
+const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4nGNQTX79XzX5dQODavJrByCDAQBIPgeMQ3uH8AAAAABJRU5ErkJggg==';
+const base = { invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', tax_mode: 'standard' };
+const line = (description, quantity, unit_price, tax_rate, extra = {}) => ({
+  description, quantity, unit_price, tax_rate, line_total: Math.round(quantity * unit_price * 100) / 100, ...extra,
+});
+
+const cases = {
+  standard: { invoice: { ...base, number: 'RE-1001', po_number: 'PO-4711', notes: 'Vielen Dank für Ihren Auftrag.' }, items: [line('Beratung', 8, 120, 19)] },
+  'mehrere-steuersaetze-rabatt': {
+    invoice: { ...base, number: 'RE-1002', discount_total: 50 },
+    items: [
+      line('Montage', 1, 1000, 19),
+      // Positionsrabatt: 2 × 100 = 200, netto 180
+      { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
+    ],
+  },
+  anzahlung: { invoice: { ...base, number: 'RE-1003', is_deposit: true }, items: [line('Anzahlung 30 % auf Angebot AN-12', 1, 900, 19)] },
+  schlussrechnung: {
+    invoice: { ...base, number: 'RE-1004', applied_deposits: [{ number: 'RE-1003', invoice_date: '2026-08-01' }] },
+    items: [
+      line('Gesamtleistung laut Angebot AN-12', 1, 3000, 19),
+      line('abzgl. Anzahlung RE-1003 vom 01.08.2026, USt 19 %', -1, 900, 19, { deposit_invoice_id: 3 }),
+    ],
+  },
+  gutschrift: {
+    invoice: { ...base, number: 'GS-1001', invoice_type: 'credit', po_number: 'RE-1001', due_date: null, credit_for: { number: 'RE-1001', invoice_date: '2026-09-01' } },
+    items: [line('Gutschrift Beratung (2 Stunden)', 2, 120, 19)],
+  },
+  'reverse-charge': {
+    // mit Belegrabatt: Nachlass auf Belegebene in der befreiten Kategorie AE
+    invoice: { ...base, number: 'RE-1005', tax_mode: 'reverse_charge', discount_total: 250 },
+    client: { ...client, name: 'Bau Nord GmbH' },
+    items: [line('Bauleistung', 1, 5000, 0)],
+  },
+  'innergemeinschaftlich': {
+    invoice: { ...base, number: 'RE-1006', tax_mode: 'intra_eu' },
+    client: { ...client, name: 'Client SARL', city: 'Paris', postal_code: '75001', country: 'Frankreich', vat_number: 'FR12345678901' },
+    items: [line('Maschine', 1, 12000, 0)],
+  },
+  ausfuhr: {
+    invoice: { ...base, number: 'RE-1007', tax_mode: 'export' },
+    client: { ...client, name: 'Client Inc.', city: 'New York', postal_code: '10001', country: 'USA', vat_number: '' },
+    items: [line('Software-Lizenz', 3, 400, 0)],
+  },
+  'nur-steuernummer': {
+    invoice: { ...base, number: 'RE-1008' },
+    company: { ...company, vat_number: '' },
+    client: { ...client, buyer_reference: '04011000-12345-34' },
+    items: [line('Reinigung', 4, 45.5, 19)],
+  },
+  'nullsatz': { invoice: { ...base, number: 'RE-1009' }, items: [line('Photovoltaik-Anlage (§ 12 Abs. 3 UStG)', 1, 8000, 0)] },
+  // Nur ZUGFeRD (Profil EN 16931): ohne Kontaktangaben und elektronische Adressen, die nur die XRechnung verlangt
+  'zugferd-ohne-kontakt': {
+    only: 'zugferd',
+    invoice: { ...base, number: 'RE-1011' },
+    company: { ...company, email: '', phone: '', bank_details: '' },
+    client: { ...client, email: '', phone: '', contact_name: '' },
+    items: [line('Wartung', 2, 75, 19)],
+  },
+  // Logo mit Transparenz, Zeichen außerhalb der PDF-Schrift (PDF/A verbietet .notdef) und XML-Sonderzeichen
+  sonderzeichen: {
+    invoice: { ...base, number: 'RE-1010', notes: 'Danke <3 & bis bald ✓' },
+    company: { ...company, name: 'Müller & Söhne <Bau> GmbH', logo: LOGO },
+    client: { ...client, name: 'Łódź Sp. z o.o. „Nord“' },
+    items: [line('Prüfung ✓ inkl. Zuschlag – 50 % 🚀', 1, 99.99, 19)],
+  },
+};
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  let failed = 0;
+  for (const [name, c] of Object.entries(cases)) {
+    const co = c.company || company;
+    const cl = c.client || client;
+    if (c.only !== 'zugferd') {
+      const errors = xrechnungIssues(c.invoice, co, cl, c.items).filter((i) => i.level === 'error');
+      if (errors.length) {
+        failed++;
+        console.error(`✗ ${name}: ${errors.map((e) => e.message).join(' | ')}`);
+        continue;
+      }
+      fs.writeFileSync(path.join(out, `${name}.xml`), xrechnung(c.invoice, co, cl, c.items));
+      console.log(`✓ ${name}.xml`);
+    }
+    // Summen fürs Druckbild (das eingebettete XML rechnet selbst)
+    const t = xrechnungTotals(c.invoice, c.items);
+    const exempt = ['reverse_charge', 'intra_eu', 'export'].includes(c.invoice.tax_mode);
+    const sums = { subtotal: t.lineSum, tax_total: exempt ? 0 : t.taxTotal, total: exempt ? t.taxExclusive : t.payable, amount_paid: 0 };
+    const pdf = await buildInvoicePdf({ ...c.invoice, ...sums, client: cl, items: c.items }, { ...co, zugferd: true });
+    if (pdf.zugferd !== 'embedded') {
+      failed++;
+      console.error(`✗ ${name}.pdf: keine E-Rechnung eingebettet (${pdf.issues.map((i) => i.message).join(' | ')})`);
+      continue;
+    }
+    fs.writeFileSync(path.join(out, `${name}.pdf`), pdf.buffer);
+    console.log(`✓ ${name}.pdf`);
+  }
+  process.exit(failed ? 1 : 0);
+})();

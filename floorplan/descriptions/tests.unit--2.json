@@ -1,0 +1,12 @@
+{
+  "files": {
+    "test/xml.test.js": {
+      "name": "XML-Tests E-Rechnung",
+      "description": "Prüft das Erstellen der XML-Dateien für E-Rechnungen."
+    },
+    "test/zugferd.test.js": {
+      "name": "ZUGFeRD-Tests",
+      "description": "Prüft die E-Rechnung im Format ZUGFeRD, also PDF-Belege mit eingebetteter Rechnungsdatei, auch für Archiv und Import."
+    }
+  }
+}

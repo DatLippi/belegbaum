@@ -1,0 +1,262 @@
+'use strict';
+
+/**
+ * E2E: Online-Zahlungen über die Zahlungsanbieter-Registry.
+ *
+ * Ein Fake-Anbieter wird als Plugin registriert (gleicher Vertrag wie Stripe/PayPal) und
+ * deckt den kompletten Ablauf ab: Konfiguration über /api/gateways (Secrets werden nie
+ * zurückgegeben), Checkout aus dem Kundenportal, Rückkehr mit Statusabfrage beim Anbieter,
+ * signaturgeprüfte Webhooks inkl. idempotenter Doppelzustellung sowie Abbruch.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+// Fake-Anbieter registrieren, BEVOR die Express-App geladen wird (Registry ist Plugin-basiert).
+const gateways = require('../../src/integrations');
+gateways.register({
+  id: 'fakegw',
+  label: 'Fake-Anbieter',
+  methods: ['fake'],
+  defaultMethods: ['fake'],
+  configFields: [{ key: 'api_key', label: 'API-Key', secret: true, required: true }],
+  isConfigured(cfg) {
+    return !!(cfg && cfg.api_key);
+  },
+  async createCheckout({ attempt }) {
+    return { redirectUrl: `https://fake.example/checkout/${attempt.token}`, providerRef: `fake-${attempt.id}` };
+  },
+  async confirmReturn({ attempt }) {
+    return { providerRef: attempt.provider_ref, status: 'succeeded', amount: attempt.amount, reference: `ref-${attempt.provider_ref}` };
+  },
+  async parseWebhook({ headers, rawBody }) {
+    if (headers['x-fake-signature'] !== 'sig-ok') throw Object.assign(new Error('Ungültige Signatur'), { status: 400 });
+    const body = JSON.parse(String(rawBody));
+    if (!body.status) throw Object.assign(new Error('Status fehlt'), { status: 400 });
+    return [{ attemptToken: body.attemptToken || '', providerRef: body.providerRef || '', status: body.status, amount: body.amount, reference: body.reference }];
+  },
+  async testConnection({ cfg }) {
+    return { ok: true, message: `Verbunden (${cfg.api_key ? 'konfiguriert' : 'leer'})` };
+  },
+});
+
+const { startApp, seedUser } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let owner;
+let viewer;
+let portal;
+let client;
+let invoices = [];
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  await require('../helpers/testDb').reset();
+  const seeded = await seedUser({ email: 'chef@pay.test', companyName: 'Pay GmbH' });
+  await seedUser({ email: 'leser@pay.test', companyId: seeded.company.id, role: 'viewer' });
+  owner = app.client();
+  await owner.login('chef@pay.test');
+  viewer = app.client();
+  await viewer.login('leser@pay.test');
+  // Kunde mit Portalzugang anlegen und im Portal anmelden
+  client = (await owner.post('/api/clients', { name: 'Zahlungskunde', email: 'kunde@pay.test' })).data.data;
+  assert.equal((await owner.post(`/api/clients/${client.id}/portal`, { enabled: true, password: 'portal-pw' })).status, 200);
+  portal = app.client();
+  const login = await portal.post('/api/portal/login', { email: 'kunde@pay.test', password: 'portal-pw' });
+  assert.equal(login.status, 200);
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+async function createSentInvoice() {
+  const inv = (await owner.post('/api/invoices', {
+    client_id: client.id,
+    items: [{ description: 'Dienstleistung', quantity: 1, unit_price: 100, tax_rate: 0 }],
+  })).data.data;
+  assert.equal((await owner.post(`/api/invoices/${inv.id}/status`, { status: 'sent' })).status, 200);
+  return inv;
+}
+
+test('Gateways: nur angemeldet, Secrets werden nie zurückgegeben', opts, async () => {
+  assert.equal((await app.client().get('/api/gateways')).status, 401);
+
+  const put = await owner.put('/api/gateways/fakegw', { enabled: true, config: { api_key: 'fake-key-123' } });
+  assert.equal(put.status, 200);
+  assert.equal(put.data.data.configured, true);
+  assert.equal(put.data.data.secrets.api_key.set, true);
+  assert.ok(!JSON.stringify(put.data).includes('fake-key-123'), 'API-Key im PUT-Ergebnis sichtbar');
+
+  const list = (await owner.get('/api/gateways')).data.data;
+  const fake = list.find((g) => g.gateway === 'fakegw');
+  assert.ok(fake, 'Fake-Anbieter in der Liste');
+  assert.ok(fake.webhook_url && fake.webhook_url.includes('/api/pay/webhook/'), 'Webhook-URL fehlt');
+  assert.ok(!JSON.stringify(list).includes('fake-key-123'), 'API-Key in der Liste sichtbar');
+
+  // Zahlungsanbieter gehören zum Modul „Verwaltung“: viewer sieht die Liste gar nicht mehr
+  assert.equal((await viewer.get('/api/gateways')).status, 403, 'Viewer darf Anbieter-Konfiguration nicht lesen');
+  assert.equal((await viewer.put('/api/gateways/fakegw', { enabled: false })).status, 403);
+  const token = (await owner.post('/api/api-tokens', { password: 'geheim123',  name: 'Gateway-Test' })).data.data.token;
+  const api = app.client();
+  api.headers.Authorization = `Bearer ${token}`;
+  const apiList = (await api.get('/api/gateways')).data.data;
+  assert.equal(apiList.find((g) => g.gateway === 'fakegw').webhook_url, null, 'API-Token darf Webhook-Schlüssel nicht sehen');
+  const tokenUpdate = await api.put('/api/gateways/fakegw', { enabled: true });
+  assert.equal(tokenUpdate.status, 200);
+  assert.equal(tokenUpdate.data.data.webhook_url, null, 'Webhook-Schlüssel nicht in API-Token-Schreibantwort');
+});
+
+test('Online-Zahlung per Webhook: gebucht, idempotent, Signatur geprüft', opts, async () => {
+  invoices[0] = await createSentInvoice();
+
+  // Checkout starten → Weiterleitung zum (Fake-)Anbieter
+  const pay = await portal.post(`/api/portal/invoices/${invoices[0].id}/pay`, { method: 'fake' });
+  assert.equal(pay.status, 200);
+  assert.match(pay.data.data.redirect_url, /^https:\/\/fake\.example\/checkout\//);
+  const token = pay.data.data.attempt;
+
+  // Webhook-URL aus der Gateway-Konfiguration ableiten (Pfad hinter der Basis-URL)
+  const fake = (await owner.get('/api/gateways')).data.data.find((g) => g.gateway === 'fakegw');
+  const webhookPath = fake.webhook_url.slice(app.base.length);
+
+  // Ungültige Signatur → 400, nichts gebucht
+  assert.equal((await app.client().post(webhookPath, { attemptToken: token, status: 'succeeded' })).status, 400);
+  assert.equal((await owner.get(`/api/invoices/${invoices[0].id}`)).data.data.status, 'sent');
+
+  // Erst „in Bearbeitung“, dann „erfolgreich“ – wie bei SEPA-Lastschriften
+  const pending = await app.client().post(webhookPath, { attemptToken: token, status: 'pending' }, { headers: { 'x-fake-signature': 'sig-ok' } });
+  assert.equal(pending.status, 200);
+  assert.equal(pending.data.handled, 1);
+  assert.equal((await owner.get(`/api/invoices/${invoices[0].id}`)).data.data.status, 'sent');
+
+  const ok = await app.client().post(webhookPath, { attemptToken: token, status: 'succeeded', amount: 100, reference: 'ref-1' }, { headers: { 'x-fake-signature': 'sig-ok' } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.handled, 1);
+
+  // Doppelte Zustellung: idempotent, keine zweite Zahlung
+  const dup = await app.client().post(webhookPath, { attemptToken: token, status: 'succeeded', amount: 100, reference: 'ref-1' }, { headers: { 'x-fake-signature': 'sig-ok' } });
+  assert.equal(dup.status, 200);
+  assert.equal(dup.data.handled, 0);
+
+  const inv = (await owner.get(`/api/invoices/${invoices[0].id}`)).data.data;
+  assert.equal(inv.status, 'paid');
+  assert.equal(inv.amount_paid, 100);
+  const payments = (await owner.get(`/api/payments?invoice_id=${invoices[0].id}`)).data;
+  assert.equal(payments.total, 1, 'Zahlung wurde doppelt gebucht');
+});
+
+test('Rückkehr vom Anbieter: Status wird beim Anbieter abgefragt und übernommen', opts, async () => {
+  invoices[1] = await createSentInvoice();
+  const pay = await portal.post(`/api/portal/invoices/${invoices[1].id}/pay`, { method: 'fake' });
+  assert.equal(pay.status, 200);
+  const token = pay.data.data.attempt;
+
+  // fetch folgt Redirects nicht (redirect: 'manual')
+  const ret = await portal.get(`/api/pay/return/${token}`);
+  assert.equal(ret.status, 303);
+  const location = ret.headers.get('location') || '';
+  assert.match(location, /^\/#\/portal\?pay=success/);
+
+  const inv = (await owner.get(`/api/invoices/${invoices[1].id}`)).data.data;
+  assert.equal(inv.status, 'paid');
+  assert.equal((await owner.get(`/api/payments?invoice_id=${invoices[1].id}`)).data.total, 1);
+});
+
+test('Abbruch beim Anbieter: Vorgang wird beendet, Rechnung bleibt offen', opts, async () => {
+  invoices[2] = await createSentInvoice();
+  const pay = await portal.post(`/api/portal/invoices/${invoices[2].id}/pay`, { method: 'fake' });
+  assert.equal(pay.status, 200);
+
+  const cancel = await portal.get(`/api/pay/cancel/${pay.data.data.attempt}`);
+  assert.equal(cancel.status, 303);
+  assert.match(cancel.headers.get('location') || '', /^\/#\/portal\?pay=cancel/);
+
+  const inv = (await owner.get(`/api/invoices/${invoices[2].id}`)).data.data;
+  assert.equal(inv.status, 'sent');
+  assert.equal(inv.amount_paid, 0);
+
+  // Kein Vorgang mehr „in Bearbeitung“ – neue Zahlung möglich
+  const again = await portal.post(`/api/portal/invoices/${invoices[2].id}/pay`, { method: 'fake' });
+  assert.equal(again.status, 200);
+});
+
+test('Sandbox-only: Stripe-Live-Keys und PayPal-Livemodus werden abgewiesen', opts, async () => {
+  const before = process.env.BELEGBAUM_SANDBOX_ONLY;
+  process.env.BELEGBAUM_SANDBOX_ONLY = '1';
+  try {
+    const badStripe = await owner.put('/api/gateways/stripe', {
+      enabled: true, test_mode: true, methods: ['credit_card', 'sepa'],
+      config: { secret_key: 'sk_live_verboten', webhook_secret: 'whsec_test' },
+    });
+    assert.equal(badStripe.status, 400);
+    const badMode = await owner.put('/api/gateways/stripe', {
+      enabled: true, test_mode: false,
+      config: { secret_key: 'sk_test_dummy', webhook_secret: 'whsec_test' },
+    });
+    assert.equal(badMode.status, 400);
+    const missingWebhook = await owner.put('/api/gateways/stripe', {
+      enabled: true, test_mode: true, config: { secret_key: 'sk_test_dummy' },
+    });
+    assert.equal(missingWebhook.status, 400);
+    assert.equal((await owner.put('/api/settings/company', { stripe_secret: 'sk_live_verboten' })).status, 400);
+    assert.equal((await owner.put('/api/settings/company', { stripe_secret: 'sk_test_nicht_hier' })).status, 400);
+    const stripe = await owner.put('/api/gateways/stripe', {
+      enabled: true, test_mode: true, methods: ['credit_card', 'sepa'],
+      config: { secret_key: 'sk_test_dummy', webhook_secret: 'whsec_test' },
+    });
+    assert.equal(stripe.status, 200);
+    assert.equal(stripe.data.data.test_mode, true);
+    assert.ok(stripe.data.data.webhook_url);
+    assert.equal((await owner.put('/api/gateways/paypal', {
+      enabled: true, test_mode: false,
+      config: { client_id: 'sandbox-id', client_secret: 'sandbox-secret', webhook_id: 'webhook-id' },
+    })).status, 400);
+    assert.equal((await owner.put('/api/gateways/paypal', {
+      enabled: true, test_mode: true,
+      config: { client_id: 'sandbox-id', client_secret: 'sandbox-secret' },
+    })).status, 400);
+    const paypal = await owner.put('/api/gateways/paypal', {
+      enabled: true, test_mode: true,
+      config: { client_id: 'sandbox-id', client_secret: 'sandbox-secret', webhook_id: 'webhook-id' },
+    });
+    assert.equal(paypal.status, 200);
+  } finally {
+    if (before === undefined) delete process.env.BELEGBAUM_SANDBOX_ONLY;
+    else process.env.BELEGBAUM_SANDBOX_ONLY = before;
+  }
+});
+
+test('Gateway-Test und Fehlerfälle', opts, async () => {
+  const t = await owner.post('/api/gateways/fakegw/test');
+  assert.equal(t.status, 200);
+  assert.equal(t.data.data.ok, true);
+
+  assert.equal((await owner.put('/api/gateways/gibtsnicht', { enabled: true })).status, 404);
+  assert.equal((await app.client().post('/api/pay/webhook/1/0000', {})).status, 404);
+  assert.equal((await portal.get('/api/pay/return/ungueltig')).status, 404);
+});
+
+test('BELEGBAUM_GATEWAYS: nicht angebotene Anbieter fehlen in Einstellungen, Portal und Webhook', opts, async (t) => {
+  const vorher = process.env.BELEGBAUM_GATEWAYS;
+  t.after(() => { if (vorher === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = vorher; });
+  // fakegw ist aus dem ersten Test eingerichtet und aktiv
+  const fake = (await owner.get('/api/gateways')).data.data.find((g) => g.gateway === 'fakegw');
+  const webhookPath = fake.webhook_url.slice(app.base.length);
+  const inv = await createSentInvoice();
+
+  process.env.BELEGBAUM_GATEWAYS = 'bank_transfer';
+  assert.deepEqual((await owner.get('/api/gateways')).data.data.map((g) => g.gateway), ['bank_transfer']);
+  assert.equal((await owner.put('/api/gateways/fakegw', { enabled: true })).status, 404);
+  assert.equal((await owner.post('/api/gateways/fakegw/test')).status, 404);
+  const angebot = (await portal.post(`/api/portal/invoices/${inv.id}/pay`, {})).data.data;
+  assert.deepEqual(angebot.methods.map((m) => m.method), ['bank_transfer']);
+  assert.equal((await portal.post(`/api/portal/invoices/${inv.id}/pay`, { method: 'fake' })).status, 400);
+  assert.equal((await app.client().post(webhookPath, { status: 'succeeded' }, { headers: { 'x-fake-signature': 'sig-ok' } })).status, 404);
+
+  delete process.env.BELEGBAUM_GATEWAYS;
+  assert.ok((await owner.get('/api/gateways')).data.data.some((g) => g.gateway === 'fakegw'), 'ohne Schalter wieder alle');
+});

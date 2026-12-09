@@ -1,0 +1,38 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Demo-Konto' test/integration/http-auth.integration.test.js
+# defect: src/auth.js:359 number: 0 becomes 1
+# exit: 1
+# digest: 4ad901b8474465db
+FAIL  demo-hinweis-nur-mit-konto. a planted defect made the check fail at src/auth.js:359: number: 0 becomes 1 (exit 1)
+{"ts":"2026-12-09T06:22:14.685Z","level":"info","type":"http","id":"a2970991-c724-488a-a688-2b7d229ba87b","method":"GET","path":"/api/instance","status":200,"ms":11,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:22:14.878Z","level":"info","type":"http","id":"80dfd040-e73e-4a42-bf22-bb1bf5a48cfa","method":"POST","path":"/api/auth/register","status":200,"ms":144,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:22:14.884Z","level":"info","type":"http","id":"f17e2d3e-c615-4106-8938-4bbc44449289","method":"GET","path":"/api/instance","status":200,"ms":1,"ip":"127.0.0.0/24"}
+✖ /api/instance nennt das Demo-Konto nur, wenn es existiert (1204.998112ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1407.179421
+
+✖ failing tests:
+
+test at test/integration/http-auth.integration.test.js:124:1
+✖ /api/instance nennt das Demo-Konto nur, wenn es existiert (1204.998112ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-auth.integration.test.js:131:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

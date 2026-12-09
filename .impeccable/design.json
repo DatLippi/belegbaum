@@ -1,0 +1,802 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T06:16:37+00:00",
+  "title": "Design System: Belegbaum",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Stein",
+        "canonical": "#f1efea",
+        "oklch": "oklch(95.2% 0.007 88.6)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#262523",
+          "#43423e",
+          "#63615d",
+          "#84827e",
+          "#a7a5a0",
+          "#cbc9c5",
+          "#efeeeb"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Weiß",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "panel-soft": {
+        "role": "neutral",
+        "displayName": "Stein hell",
+        "canonical": "#f7f6f2",
+        "oklch": "oklch(97.3% 0.005 95.1)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#43423f",
+          "#62615e",
+          "#83827f",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeec"
+        ]
+      },
+      "sidebar": {
+        "role": "primary",
+        "displayName": "Waldgrün (Seitenleiste)",
+        "canonical": "#1d5b3e",
+        "oklch": "oklch(42.3% 0.080 159.5)",
+        "tonalRamp": [
+          "#020f07",
+          "#0b2c1c",
+          "#184d34",
+          "#336f51",
+          "#559171",
+          "#78b593",
+          "#a3d7ba",
+          "#d5f9e4"
+        ]
+      },
+      "sidebar-hover": {
+        "role": "primary",
+        "displayName": "Waldgrün Hover",
+        "canonical": "#24694a",
+        "oklch": "oklch(46.8% 0.086 160.6)",
+        "tonalRamp": [
+          "#010f07",
+          "#062d1c",
+          "#104e34",
+          "#2c7051",
+          "#509271",
+          "#73b693",
+          "#9fd8ba",
+          "#d2fae3"
+        ]
+      },
+      "sidebar-active": {
+        "role": "primary",
+        "displayName": "Tiefes Waldgrün (aktiv)",
+        "canonical": "#164a32",
+        "oklch": "oklch(36.7% 0.069 159.8)",
+        "tonalRamp": [
+          "#030e08",
+          "#102b1e",
+          "#214c36",
+          "#3b6d53",
+          "#5d8f74",
+          "#7fb396",
+          "#a9d6bc",
+          "#d8f7e5"
+        ]
+      },
+      "sidebar-text": {
+        "role": "neutral",
+        "displayName": "Leistentext",
+        "canonical": "#d6e6db",
+        "oklch": "oklch(91.0% 0.023 155.9)",
+        "tonalRamp": [
+          "#090c0a",
+          "#202722",
+          "#3a453e",
+          "#57655c",
+          "#78877d",
+          "#9aa99f",
+          "#c0cdc4",
+          "#e8f1eb"
+        ]
+      },
+      "sidebar-muted": {
+        "role": "neutral",
+        "displayName": "Leistentext gedämpft",
+        "canonical": "#b4d0bd",
+        "oklch": "oklch(83.2% 0.040 155.8)",
+        "tonalRamp": [
+          "#070d09",
+          "#1b2920",
+          "#33483a",
+          "#4f6858",
+          "#708a78",
+          "#92ad9b",
+          "#b8d0c0",
+          "#e3f3e8"
+        ]
+      },
+      "sidebar-line": {
+        "role": "neutral",
+        "displayName": "Leistenlinie",
+        "canonical": "#2b6e4e",
+        "oklch": "oklch(48.6% 0.086 159.8)",
+        "tonalRamp": [
+          "#010f07",
+          "#072d1c",
+          "#124e34",
+          "#2d7050",
+          "#509270",
+          "#74b692",
+          "#a0d8b9",
+          "#d3fae3"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Waldgrün",
+        "canonical": "#1d5b3e",
+        "oklch": "oklch(42.3% 0.080 159.5)",
+        "tonalRamp": [
+          "#020f07",
+          "#0b2c1c",
+          "#184d34",
+          "#336f51",
+          "#559171",
+          "#78b593",
+          "#a3d7ba",
+          "#d5f9e4"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Tiefes Waldgrün",
+        "canonical": "#164a32",
+        "oklch": "oklch(36.7% 0.069 159.8)",
+        "tonalRamp": [
+          "#030e08",
+          "#102b1e",
+          "#214c36",
+          "#3b6d53",
+          "#5d8f74",
+          "#7fb396",
+          "#a9d6bc",
+          "#d8f7e5"
+        ]
+      },
+      "primary-soft": {
+        "role": "primary",
+        "displayName": "Blattgrün hell",
+        "canonical": "#e3efe6",
+        "oklch": "oklch(94.1% 0.017 153.6)",
+        "tonalRamp": [
+          "#090c0a",
+          "#212723",
+          "#3c453e",
+          "#5a645d",
+          "#7b867d",
+          "#9da8a0",
+          "#c2ccc5",
+          "#eaf1eb"
+        ]
+      },
+      "link": {
+        "role": "primary",
+        "displayName": "Linkgrün",
+        "canonical": "#226b3c",
+        "oklch": "oklch(47.0% 0.104 151.7)",
+        "tonalRamp": [
+          "#010f04",
+          "#052e14",
+          "#0d4f28",
+          "#2a7242",
+          "#4e9462",
+          "#71b884",
+          "#9edaad",
+          "#d1fbdb"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Tinte",
+        "canonical": "#1e2a24",
+        "oklch": "oklch(27.2% 0.020 163.0)",
+        "tonalRamp": [
+          "#090c0a",
+          "#202723",
+          "#3a453f",
+          "#57655e",
+          "#78867f",
+          "#9aa9a1",
+          "#c0cdc6",
+          "#e8f1ec"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Moosgrau",
+        "canonical": "#5c6b62",
+        "oklch": "oklch(51.2% 0.023 159.2)",
+        "tonalRamp": [
+          "#080c0a",
+          "#1f2723",
+          "#39453e",
+          "#57655d",
+          "#77877d",
+          "#99aaa0",
+          "#bfcdc5",
+          "#e7f1eb"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Kante",
+        "canonical": "#d8d6ce",
+        "oklch": "oklch(87.5% 0.011 95.2)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#262521",
+          "#43423c",
+          "#63615a",
+          "#84827b",
+          "#a7a59d",
+          "#cbc9c2",
+          "#f0eeea"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Haarlinie",
+        "canonical": "#e7e5de",
+        "oklch": "oklch(92.2% 0.010 93.6)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#262522",
+          "#43423d",
+          "#63615b",
+          "#84827c",
+          "#a7a59e",
+          "#cbc9c3",
+          "#f0eeea"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Erledigt-Grün",
+        "canonical": "#226b3c",
+        "oklch": "oklch(47.0% 0.104 151.7)",
+        "tonalRamp": [
+          "#010f04",
+          "#052e14",
+          "#0d4f28",
+          "#2a7242",
+          "#4e9462",
+          "#71b884",
+          "#9edaad",
+          "#d1fbdb"
+        ]
+      },
+      "success-soft": {
+        "role": "tertiary",
+        "displayName": "Erledigt-Fläche",
+        "canonical": "#e9f4ec",
+        "oklch": "oklch(95.7% 0.016 154.5)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222623",
+          "#3c443f",
+          "#5b645d",
+          "#7b857e",
+          "#9ea8a1",
+          "#c3ccc5",
+          "#eaf0ec"
+        ]
+      },
+      "success-fill": {
+        "role": "tertiary",
+        "displayName": "Erledigt-Füllung",
+        "canonical": "#3f9b5a",
+        "oklch": "oklch(61.8% 0.131 150.4)",
+        "tonalRamp": [
+          "#001003",
+          "#012e11",
+          "#025023",
+          "#097536",
+          "#3b9857",
+          "#61bc79",
+          "#92dea3",
+          "#cafed4"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Offen-Orange",
+        "canonical": "#9a4f00",
+        "oklch": "oklch(51.0% 0.125 56.0)",
+        "tonalRamp": [
+          "#170600",
+          "#3c1b00",
+          "#663201",
+          "#934b00",
+          "#ba6c2d",
+          "#e08f52",
+          "#ffb785",
+          "#feeadd"
+        ]
+      },
+      "warning-soft": {
+        "role": "tertiary",
+        "displayName": "Offen-Fläche",
+        "canonical": "#fdf0e0",
+        "oklch": "oklch(96.1% 0.025 73.2)",
+        "tonalRamp": [
+          "#0d0b07",
+          "#2a241d",
+          "#494035",
+          "#6a5f52",
+          "#8c8072",
+          "#afa394",
+          "#d2c7ba",
+          "#f5ede4"
+        ]
+      },
+      "warning-fill": {
+        "role": "tertiary",
+        "displayName": "Offen-Füllung",
+        "canonical": "#f08a1c",
+        "oklch": "oklch(72.8% 0.164 59.8)",
+        "tonalRamp": [
+          "#160700",
+          "#3a1c01",
+          "#633400",
+          "#904e00",
+          "#be6a03",
+          "#ee8817",
+          "#ffb87d",
+          "#feeadb"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Fehlerrot",
+        "canonical": "#b3261e",
+        "oklch": "oklch(50.1% 0.178 28.7)",
+        "tonalRamp": [
+          "#1f0000",
+          "#4d0001",
+          "#800203",
+          "#b0221b",
+          "#d84c3f",
+          "#ff7464",
+          "#feb3a8",
+          "#fee9e5"
+        ]
+      },
+      "danger-soft": {
+        "role": "tertiary",
+        "displayName": "Fehler-Fläche",
+        "canonical": "#fbe6e3",
+        "oklch": "oklch(94.1% 0.023 27.3)",
+        "tonalRamp": [
+          "#0e0a09",
+          "#2c2221",
+          "#4d3e3c",
+          "#6e5c5a",
+          "#907d7b",
+          "#b3a09d",
+          "#d6c5c2",
+          "#f8ebe9"
+        ]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Gesendet-Blau",
+        "canonical": "#1f5f8f",
+        "oklch": "oklch(46.9% 0.101 245.3)",
+        "tonalRamp": [
+          "#010c19",
+          "#042741",
+          "#0b456e",
+          "#276696",
+          "#4a88bb",
+          "#6dace0",
+          "#9ad0fe",
+          "#e1f1fe"
+        ]
+      },
+      "info-soft": {
+        "role": "tertiary",
+        "displayName": "Gesendet-Fläche",
+        "canonical": "#e4f0f8",
+        "oklch": "oklch(94.8% 0.017 236.7)",
+        "tonalRamp": [
+          "#090c0d",
+          "#202629",
+          "#3b4349",
+          "#59636a",
+          "#79848b",
+          "#9ca7ae",
+          "#c1cbd1",
+          "#e9f0f4"
+        ]
+      },
+      "info-fill": {
+        "role": "tertiary",
+        "displayName": "Gesendet-Füllung",
+        "canonical": "#4aa3d8",
+        "oklch": "oklch(68.4% 0.115 237.9)",
+        "tonalRamp": [
+          "#000d18",
+          "#01283d",
+          "#004769",
+          "#066896",
+          "#2f8bbf",
+          "#57afe5",
+          "#8fd2fe",
+          "#e0f1fe"
+        ]
+      },
+      "marke-uebersicht": {
+        "role": "secondary",
+        "displayName": "Kalkweiß (Übersicht)",
+        "canonical": "#f4efe4",
+        "oklch": "oklch(95.3% 0.016 86.4)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#272520",
+          "#45423a",
+          "#656157",
+          "#868278",
+          "#a9a59a",
+          "#cdc9c0",
+          "#f1eee8"
+        ]
+      },
+      "marke-verkauf": {
+        "role": "secondary",
+        "displayName": "Verkaufsgrün",
+        "canonical": "#5cb874",
+        "oklch": "oklch(70.8% 0.133 150.3)",
+        "tonalRamp": [
+          "#001003",
+          "#002e11",
+          "#005022",
+          "#057535",
+          "#3a9856",
+          "#60bc78",
+          "#92dea2",
+          "#cafed4"
+        ]
+      },
+      "marke-finanzen": {
+        "role": "secondary",
+        "displayName": "Finanzblau",
+        "canonical": "#4aa3d8",
+        "oklch": "oklch(68.4% 0.115 237.9)",
+        "tonalRamp": [
+          "#000d18",
+          "#01283d",
+          "#004769",
+          "#066896",
+          "#2f8bbf",
+          "#57afe5",
+          "#8fd2fe",
+          "#e0f1fe"
+        ]
+      },
+      "marke-arbeit": {
+        "role": "secondary",
+        "displayName": "Arbeitsgelb",
+        "canonical": "#f2c230",
+        "oklch": "oklch(83.4% 0.158 89.0)",
+        "tonalRamp": [
+          "#100a00",
+          "#302300",
+          "#523f02",
+          "#785d01",
+          "#a07d07",
+          "#ca9f06",
+          "#ecc456",
+          "#ffedc1"
+        ]
+      },
+      "marke-system": {
+        "role": "secondary",
+        "displayName": "Silbergrau (System)",
+        "canonical": "#c9ccc4",
+        "oklch": "oklch(84.1% 0.011 123.5)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#242622",
+          "#41433d",
+          "#60625b",
+          "#81847c",
+          "#a3a69f",
+          "#c8cac3",
+          "#edefea"
+        ]
+      },
+      "modul-ink": {
+        "role": "neutral",
+        "displayName": "Bandtinte",
+        "canonical": "#1e2a24",
+        "oklch": "oklch(27.2% 0.020 163.0)",
+        "tonalRamp": [
+          "#090c0a",
+          "#202723",
+          "#3a453f",
+          "#57655e",
+          "#78867f",
+          "#9aa9a1",
+          "#c0cdc6",
+          "#e8f1ec"
+        ]
+      },
+      "modul-ink-verkauf": {
+        "role": "neutral",
+        "displayName": "Bandtinte Verkauf",
+        "canonical": "#10241a",
+        "oklch": "oklch(24.0% 0.033 160.8)",
+        "tonalRamp": [
+          "#070d0a",
+          "#1c2822",
+          "#35473d",
+          "#51675b",
+          "#72897c",
+          "#94ac9e",
+          "#bacfc3",
+          "#e4f3ea"
+        ]
+      },
+      "modul-ink-finanzen": {
+        "role": "neutral",
+        "displayName": "Bandtinte Finanzen",
+        "canonical": "#0d2233",
+        "oklch": "oklch(24.4% 0.042 245.2)",
+        "tonalRamp": [
+          "#060c11",
+          "#1a2631",
+          "#314455",
+          "#4d6478",
+          "#6e859b",
+          "#90a8be",
+          "#b6cce0",
+          "#e1f1fe"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Seitentitel",
+        "purpose": "Titel im Kopfband; mobil 20 px."
+      },
+      "headline": {
+        "displayName": "Kennzahl",
+        "purpose": "Werte der Kennzahlenleiste; mobil 20 px."
+      },
+      "title": {
+        "displayName": "Kartentitel",
+        "purpose": "Karten, Dialoge, Summenzeile."
+      },
+      "body": {
+        "displayName": "Grundtext",
+        "purpose": "Fließtext der Oberfläche."
+      },
+      "body-dense": {
+        "displayName": "Dichter Text",
+        "purpose": "Tabellen, Knöpfe, Felder, Toasts."
+      },
+      "label": {
+        "displayName": "Versal-Label",
+        "purpose": "Tabellenköpfe, Kennzahl-Labels, Navigationsgruppen, Status."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-lg",
+        "value": "0 18px 40px rgba(20, 40, 30, 0.22)",
+        "purpose": "Nur Overlays: Dialog, Anmeldekarte, Toast."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px var(--primary-soft)",
+        "purpose": "Fokushof um Eingabefelder."
+      },
+      {
+        "name": "modal-scrim",
+        "value": "rgba(20, 32, 26, .55)",
+        "purpose": "Abgedunkelter Grund hinter Dialogen."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": ".15s",
+        "purpose": "Farb- und Rahmenwechsel an Knöpfen."
+      },
+      {
+        "name": "toast-in",
+        "value": ".2s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Toast fährt 10 px hoch; aus bei prefers-reduced-motion."
+      },
+      {
+        "name": "drawer",
+        "value": "transform .2s",
+        "purpose": "Seitenleiste als Schublade unter 900 px."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "drawer",
+        "value": "900px"
+      }
+    ],
+    "looks": {
+      "default": "leitsystem",
+      "klassisch": {
+        "selector": ":root[data-look=\"klassisch\"]",
+        "status": "zweite Optik, Rückfall auf den früheren Branchenstandard; nicht Ausgangspunkt für Neues",
+        "values": {
+          "bg": "#f1f5f9",
+          "sidebar": "#0f172a",
+          "primary": "#2563eb",
+          "radius": "12px",
+          "radius-sm": "8px",
+          "radius-pill": "999px",
+          "shadow": "0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)",
+          "font": "Systemschrift"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primärknopf",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Hauptaktion einer Ansicht, Waldgrün, kantig.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">+ Rechnung</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; gap:7px; padding:9px 15px; border-radius:2px; border:1px solid #d8d6ce; background:#fff; color:#1e2a24; font-family: var(--font, Archivo, sans-serif); font-weight:600; font-size:13px; cursor:pointer; transition:background-color .15s, border-color .15s, color .15s; } .ds-btn:focus-visible { outline:2px solid #1d5b3e; outline-offset:2px; } .ds-btn-primary { background:#1d5b3e; border-color:#1d5b3e; color:#fff; } .ds-btn-primary:hover { background:#164a32; border-color:#164a32; }"
+    },
+    {
+      "name": "Standardknopf",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Nebenaktionen, weiß mit 1-px-Rahmen.",
+      "html": "<button class=\"ds-btn-sec\">Alle ansehen</button>",
+      "css": ".ds-btn-sec { display:inline-flex; align-items:center; padding:9px 15px; border-radius:2px; border:1px solid #d8d6ce; background:#fff; color:#1e2a24; font-family: var(--font, Archivo, sans-serif); font-weight:600; font-size:13px; cursor:pointer; transition:background-color .15s, border-color .15s; } .ds-btn-sec:hover { background:#f7f6f2; border-color:#5c6b62; } .ds-btn-sec:focus-visible { outline:2px solid #1d5b3e; outline-offset:2px; }"
+    },
+    {
+      "name": "Ghost-Knopf mit Symbol",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Zeilenaktionen wie Bearbeiten; gezeichnetes Symbol als Maske.",
+      "html": "<button class=\"ds-btn-ghost\" aria-label=\"Bearbeiten\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"square\"><path d=\"M10.5 2.5l3 3L6 13H3v-3zM9 4l3 3\"/></svg></button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; padding:6px 10px; border-radius:2px; border:1px solid transparent; background:transparent; color:#1e2a24; cursor:pointer; transition:background-color .15s; } .ds-btn-ghost:hover { background:#e3efe6; } .ds-btn-ghost:focus-visible { outline:2px solid #1d5b3e; outline-offset:2px; }"
+    },
+    {
+      "name": "Eingabefeld",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Feld mit Beschriftung; Fokus als grüner Hof.",
+      "html": "<label class=\"ds-field\"><span>Kunde</span><input class=\"ds-input\" placeholder=\"Name oder Nummer\"></label>",
+      "css": ".ds-field { display:block; font-family: var(--font, Archivo, sans-serif); } .ds-field span { display:block; font-weight:600; font-size:12px; margin-bottom:5px; color:#1e2a24; } .ds-input { width:100%; padding:9px 11px; border:1px solid #d8d6ce; border-radius:2px; font-size:13px; font-family: var(--font, Archivo, sans-serif); background:#fff; color:#1e2a24; } .ds-input::placeholder { color:#5c6b62; } .ds-input:focus { outline:none; border-color:#1d5b3e; box-shadow:0 0 0 3px #e3efe6; }"
+    },
+    {
+      "name": "Seitenleiste",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Waldgrüne Leiste mit Gruppenköpfen und Bereichsmarken.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-group\">Verkauf</div><a class=\"ds-item ds-v active\" href=\"#\">Rechnungen</a><a class=\"ds-item ds-v\" href=\"#\">Angebote</a><div class=\"ds-group\">Finanzen</div><a class=\"ds-item ds-f\" href=\"#\">Zahlungen</a><div class=\"ds-group\">Arbeit</div><a class=\"ds-item ds-a\" href=\"#\">Projekte</a></nav>",
+      "css": ".ds-nav { width:240px; background:#1d5b3e; color:#d6e6db; padding:8px 0; font-family: var(--font, Archivo, sans-serif); font-size:14px; } .ds-group { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#b4d0bd; padding:18px 20px 6px; } .ds-item { display:flex; align-items:center; gap:12px; padding:8px 20px; color:#d6e6db; font-weight:500; text-decoration:none; } .ds-item::before { content:\"\"; width:10px; height:10px; flex:none; background:var(--m); } .ds-v { --m:#5cb874; } .ds-f { --m:#4aa3d8; } .ds-a { --m:#f2c230; } .ds-item:hover { background:#24694a; color:#fff; } .ds-item:focus-visible { outline:2px solid #fff; outline-offset:-2px; } .ds-item.active { background:#164a32; color:#fff; font-weight:700; box-shadow:inset 0 -1px 0 #2b6e4e, inset 0 1px 0 #2b6e4e; } .ds-item.active::before { width:14px; height:14px; margin-inline:-2px; }"
+    },
+    {
+      "name": "Kopfband",
+      "kind": "custom",
+      "refersTo": "topbar-finanzen",
+      "description": "Kopfband in der Bereichsfarbe mit dunkler Bandtinte (hier Finanzen).",
+      "html": "<header class=\"ds-band\"><h1>Ausgaben</h1><input class=\"ds-band-search\" placeholder=\"Suchen...\"></header>",
+      "css": ".ds-band { min-height:76px; background:#4aa3d8; color:#0d2233; display:flex; align-items:center; gap:16px; padding:0 28px; font-family: var(--font, Archivo, sans-serif); } .ds-band h1 { font-size:26px; font-weight:800; letter-spacing:-0.02em; margin:0; flex:1; } .ds-band-search { max-width:240px; padding:9px 11px; border:1px solid transparent; border-radius:2px; font-size:13px; background:#fff; } .ds-band-search:focus-visible { outline:2px solid #0d2233; outline-offset:2px; }"
+    },
+    {
+      "name": "Statusmarken",
+      "kind": "chip",
+      "description": "Quadrat plus Versaltext; die Form trägt den Zustand.",
+      "html": "<span class=\"ds-badge ds-draft\">Entwurf</span> <span class=\"ds-badge ds-sent\">Offen</span> <span class=\"ds-badge ds-partial\">Teilzahlung</span> <span class=\"ds-badge ds-overdue\">Überfällig</span> <span class=\"ds-badge ds-paid\">Bezahlt</span>",
+      "css": ".ds-badge { display:inline-flex; align-items:center; gap:7px; padding:2px 0; font-family: var(--font, Archivo, sans-serif); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:#5c6b62; --mark:#5c6b62; margin-right:12px; } .ds-badge::before { content:\"\"; width:9px; height:9px; box-sizing:border-box; background:var(--mark); } .ds-draft::before { background:transparent; border:1.5px dashed var(--mark); } .ds-sent { color:#1f5f8f; --mark:#4aa3d8; } .ds-sent::before { background:transparent; border:2px solid var(--mark); } .ds-partial { color:#9a4f00; --mark:#f08a1c; } .ds-partial::before { background:linear-gradient(90deg, var(--mark) 50%, transparent 50%); border:2px solid var(--mark); } .ds-overdue { color:#9a4f00; --mark:#f08a1c; } .ds-overdue::before { background:transparent; border:3px solid var(--mark); } .ds-paid { color:#226b3c; --mark:#3f9b5a; }"
+    },
+    {
+      "name": "Kennzahlenleiste",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Kennzahlen als zusammenhängende Leiste, Rahmen überlappen zu Trennlinien.",
+      "html": "<div class=\"ds-kpis\"><div class=\"ds-kpi\"><div class=\"ds-l\">Umsatz gesamt</div><div class=\"ds-v\">5.798,00 EUR</div><div class=\"ds-s\">4.998,00 EUR diesen Monat</div></div><div class=\"ds-kpi\"><div class=\"ds-l\">Überfällig</div><div class=\"ds-v ds-warn\">10.290,80 EUR</div><div class=\"ds-s\">Zahlungsrückstände</div></div></div>",
+      "css": ".ds-kpis { display:grid; grid-template-columns:repeat(2,1fr); font-family: var(--font, Archivo, sans-serif); font-variant-numeric:tabular-nums; } .ds-kpi { background:#fff; border:1px solid #d8d6ce; border-radius:2px; padding:16px 20px; margin:0 -1px -1px 0; } .ds-l { color:#5c6b62; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; } .ds-v { font-size:26px; font-weight:700; letter-spacing:-0.01em; margin-top:6px; color:#1d5b3e; } .ds-warn { color:#9a4f00; font-weight:800; } .ds-s { color:#5c6b62; font-size:12px; margin-top:4px; }"
+    },
+    {
+      "name": "Filter-Tabs",
+      "kind": "chip",
+      "refersTo": "tab-active",
+      "description": "Aneinanderstoßende Rechtecke; aktiv in Tinte.",
+      "html": "<div class=\"ds-tabs\"><button class=\"active\">Alle</button><button>Entwurf</button><button>Offen</button><button>Bezahlt</button></div>",
+      "css": ".ds-tabs { display:flex; } .ds-tabs button { border:1px solid #d8d6ce; background:#fff; padding:7px 14px; border-radius:2px; cursor:pointer; font-family: var(--font, Archivo, sans-serif); font-size:12px; font-weight:600; color:#5c6b62; margin-inline-end:-1px; } .ds-tabs button:hover { color:#1e2a24; } .ds-tabs button:focus-visible { outline:2px solid #1d5b3e; outline-offset:2px; position:relative; } .ds-tabs button.active { background:#1e2a24; color:#fff; border-color:#1e2a24; position:relative; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Das heitere Leitsystem",
+    "overview": "Die Verwaltung ist gebaut wie die Beschilderung eines gut geführten Gebäudes: Jeder Bereich hat seine Farbe, und dieselbe Farbe steht als kleine Quadratmarke in der Seitenleiste und als breites Kopfband über der Seite. Wer auf den Bildschirm sieht, weiß zuerst, wo er ist (Verkauf grün, Finanzen blau, Arbeit gelb, System silbergrau, Übersicht kalkweiß), und erst dann, was er tut. Die Seitenleiste ist ein ruhiges, dunkles Waldgrün; der Grund ist ein warmer, wenig gesättigter Stein, die Arbeitsflächen sind weiß.\n\nDarunter ist die Oberfläche nüchtern und dicht: kantige Flächen mit 2 px Rundung, 1-px-Linien statt Schatten, Archivo mit tabellarischen Ziffern, Beträge rechtsbündig in festen Spalten. Status wird nicht als bunte Pille gezeigt, sondern als kleines Quadrat plus Versaltext, dessen Form den Zustand mitträgt. Sicherheit soll sich als Ruhe zeigen: Orange erscheint nur dort, wo Geld offen oder überfällig ist, und nirgends sonst.\n\nAbgelehnt ist die graue Fläche mit blauem Akzent und Pillen-Badges, also der Branchenstandard. Er lebt als zweite Optik „Klassisch“ weiter, die jeder Benutzer in den Einstellungen wählen kann (`users.look`, `<html data-look=\"klassisch\">`). Sie ist ein bewusst behaltener Rückfall, nicht die Identität; neue Oberflächen entstehen im Leitsystem und werden in „Klassisch“ nur mitgezogen.",
+    "keyCharacteristics": [
+      "Eine Farbe je Bereich, gleich in Seitenleistenmarke und Kopfband.",
+      "Dunkelgrüne Seitenleiste (240 px), warmer Steingrund, weiße Flächen.",
+      "Kantig: 2 px Rundung überall, auch bei Tabs und Chips.",
+      "Flach: 1-px-Linien und Tonflächen; Schatten nur für Overlays.",
+      "Archivo, tabellarische Ziffern, Versal-Labels mit weiter Laufweite.",
+      "Status als geformte Quadratmarke plus Versaltext."
+    ],
+    "rules": [
+      {
+        "name": "The Ein-Bereich-eine-Farbe Rule",
+        "body": "Eine Bereichsfarbe erscheint nur als Quadratmarke in der Seitenleiste und als Kopfband ihres Bereichs. Sie färbt keine Knöpfe, Karten oder Diagramme.",
+        "section": "colors"
+      },
+      {
+        "name": "The Orange-heißt-offen Rule",
+        "body": "`warning` und `warning-fill` stehen ausschließlich für Geld, das offen oder überfällig ist. Fehler sind rot, Hinweise blau; Orange wird nie als Schmuck verwendet.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dunkle-Tinte-im-Band Rule",
+        "body": "Text im Kopfband ist immer dunkel (`modul-ink` bzw. die Bereichsvariante), auf jeder Bereichsfarbe; Fokusringe im Band nehmen dieselbe Tinte.",
+        "section": "colors"
+      },
+      {
+        "name": "The Feste-Spalten Rule",
+        "body": "Beträge stehen rechtsbündig (`.num`), tabellarisch, ohne Umbruch. Eine Zahl, die springt, ist ein Fehler.",
+        "section": "typography"
+      },
+      {
+        "name": "The Versal-nur-für-Daten Rule",
+        "body": "Gesperrte Versalien beschriften Daten: Spalten, Kennzahlen, Status, Navigationsgruppen. Über Überschriften oder Fließtext stehen keine Versalzeilen.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flach-bis-es-schwebt Rule",
+        "body": "Was in der Seite liegt, hat keinen Schatten. Nur Dialog, Toast und Anmeldekarte heben sich ab.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** jede neue Ansicht einer Navigationsgruppe zuordnen; Marke und Kopfband ergeben sich daraus (`data-bereich`).",
+      "**Do** Farben, Rundungen und Schatten nur über die Variablen in `public/css/app.css` setzen, damit „Klassisch“ mitzieht.",
+      "**Do** Beträge in `.num`-Spalten mit tabellarischen Ziffern setzen.",
+      "**Do** Zustände über `.badge.<status>` zeigen, damit Form und Farbe zusammen tragen.",
+      "**Do** Symbole über `icon()` als gezeichnete Masken einbinden.",
+      "**Do** Text im Kopfband dunkel halten (`modul-ink`), auch auf Finanzblau und Verkaufsgrün."
+    ],
+    "donts": [
+      "**Don't** Bereichsfarben auf Knöpfe, Karten, Diagramme oder Statusmarken legen.",
+      "**Don't** Orange für etwas anderes als offene oder überfällige Beträge verwenden.",
+      "**Don't** Karten oder Tabellen mit Schatten anheben; Tiefe kommt aus Ton und 1-px-Linien.",
+      "**Don't** Rundungen über 2 px oder Pillenformen im Leitsystem einführen.",
+      "**Don't** Emoji oder Schriftzeichen als Symbole verwenden.",
+      "**Don't** den Grund ins Creme oder Gelbliche ziehen; `bg` bleibt Stein.",
+      "**Don't** die Optik „Klassisch“ als Ausgangspunkt für neue Oberflächen nehmen."
+    ]
+  }
+}

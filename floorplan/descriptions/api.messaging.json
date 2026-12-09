@@ -1,0 +1,20 @@
+{
+  "files": {
+    "src/mailer.js": {
+      "name": "E-Mail-Versand",
+      "description": "Verschickt E-Mails über den Mailserver der Firma, füllt Textvorlagen mit Beleg- und Kundendaten und führt ein Protokoll der Sendungen."
+    },
+    "src/push.js": {
+      "name": "Push-Nachrichten",
+      "description": "Schickt Benachrichtigungen auf die Mobile App über Googles Firebase und verwaltet die dafür gespeicherten Geräte."
+    },
+    "src/sync.js": {
+      "name": "Abgleich mit der Mobile App",
+      "description": "Liefert der Mobile App nur das, was sich seit ihrem letzten Abgleich geändert hat, einschließlich gelöschter Einträge."
+    },
+    "src/webhooks.js": {
+      "name": "Benachrichtigung an andere Systeme",
+      "description": "Meldet Ereignisse wie neue Rechnungen an Internet-Adressen, die der Benutzer eingetragen hat, und unterschreibt jede Meldung mit einem Schlüssel."
+    }
+  }
+}

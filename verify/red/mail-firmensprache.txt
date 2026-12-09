@@ -1,0 +1,89 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test test/integration/http-mail-sprache.integration.test.js && node --test test/mailer.test.js
+# defect: src/dunning.js:224 compare: === becomes !==
+# exit: 1
+# digest: 6795c19fe94c4fae
+FAIL  mail-firmensprache. a planted defect made the check fail at src/dunning.js:224: compare: === becomes !== (exit 1)
+{"ts":"2026-12-09T09:40:20.853Z","level":"info","type":"http","id":"5abe382f-f24f-4cf2-be79-aa2ecd708e3b","method":"POST","path":"/api/auth/login","status":200,"ms":97,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:20.948Z","level":"info","type":"http","id":"2ae172f2-d00a-434b-af15-6a08eb232709","method":"POST","path":"/api/auth/login","status":200,"ms":85,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:20.964Z","level":"info","type":"http","id":"c76aa470-e84a-4265-8d3c-db535eb30a68","method":"PUT","path":"/api/settings/company","status":200,"ms":13,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:20.981Z","level":"info","type":"http","id":"db19024b-7cab-4e92-8650-74b8a3a8e997","method":"POST","path":"/api/clients","status":201,"ms":12,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.044Z","level":"info","type":"http","id":"7258c8dd-0878-4119-8496-a031c92479ec","method":"POST","path":"/api/invoices","status":201,"ms":61,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.076Z","level":"info","type":"http","id":"5552621f-6f6e-485c-9255-02d45f3f4000","method":"POST","path":"/api/invoices/1/email","status":200,"ms":29,"ip":"127.0.0.0/24"}
+✔ Rechnungsmail einer englischen Firma: englischer Text, Betrag und Datum wie im englischen PDF (1020.778399ms)
+{"ts":"2026-12-09T09:40:21.088Z","level":"info","type":"http","id":"790ef0d1-7aa7-46c5-87dc-946cb48eb52a","method":"POST","path":"/api/clients","status":201,"ms":8,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.108Z","level":"info","type":"http","id":"d0333ef3-c1bc-426a-a2d4-a5a4f3bc122f","method":"POST","path":"/api/invoices","status":201,"ms":19,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.135Z","level":"info","type":"http","id":"617c4d26-d789-474c-9d56-1a34fefda7d4","method":"POST","path":"/api/invoices/2/email","status":200,"ms":24,"ip":"127.0.0.0/24"}
+✔ Rechnungsmail einer deutschen Firma bleibt Deutsch (57.64167ms)
+{"ts":"2026-12-09T09:40:21.146Z","level":"info","type":"http","id":"59ac9cf6-f544-4c2a-86f0-9a04caaba3e2","method":"POST","path":"/api/clients","status":201,"ms":8,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.164Z","level":"info","type":"http","id":"23fe3679-8ec4-4c3e-9e25-d1c094cb41af","method":"POST","path":"/api/invoices","status":201,"ms":16,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.180Z","level":"info","type":"http","id":"da30cd8a-19dd-43ea-ae3f-3559bfc4ba0f","method":"POST","path":"/api/invoices/3/status","status":200,"ms":15,"ip":"127.0.0.0/24"}
+✖ Mahnung einer englischen Firma: englischer Text, Zinssatz und Mahngebühr-Position (75.4655ms)
+{"ts":"2026-12-09T09:40:21.222Z","level":"info","type":"http","id":"5c331068-3068-4322-82ae-b892dbac5f45","method":"POST","path":"/api/clients","status":201,"ms":8,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.240Z","level":"info","type":"http","id":"194d64ba-6aea-4af0-b2bc-a92008018b39","method":"POST","path":"/api/invoices","status":201,"ms":17,"ip":"127.0.0.0/24"}
+✔ Erinnerung vor Fälligkeit einer englischen Firma ist Englisch (37.023751ms)
+{"ts":"2026-12-09T09:40:21.254Z","level":"info","type":"http","id":"1b483eca-61c3-4f06-97f4-5a2e7d9c2c51","method":"GET","path":"/api/email/templates","status":200,"ms":4,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.258Z","level":"info","type":"http","id":"57e5227f-1ff6-4b13-803f-e17364bee89b","method":"GET","path":"/api/email/templates","status":200,"ms":3,"ip":"127.0.0.0/24"}
+✔ Vorlagen-Ansicht zeigt die Standardvorlagen in der Firmensprache (9.885335ms)
+{"ts":"2026-12-09T09:40:21.268Z","level":"info","type":"http","id":"19516870-a76b-41cd-826f-8a1e731c98da","method":"POST","path":"/api/clients","status":201,"ms":7,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.285Z","level":"info","type":"http","id":"f12a6ea7-6165-400e-9f63-872e857d672c","method":"POST","path":"/api/invoices","status":201,"ms":16,"ip":"127.0.0.0/24"}
+✔ Mahnung einer englischen Firma ohne Zinssatz: kein Zinssatz im Text (54.130725ms)
+{"ts":"2026-12-09T09:40:21.325Z","level":"info","type":"http","id":"ba8f3a3b-5e9d-46e6-b8df-6b9a0cba8c35","method":"POST","path":"/api/clients","status":201,"ms":10,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T09:40:21.348Z","level":"info","type":"http","id":"404ecfd0-7e9a-4611-90a0-5d0e8ee13ded","method":"POST","path":"/api/invoices","status":201,"ms":22,"ip":"127.0.0.0/24"}
+✖ Mahnung einer deutschen Firma: deutscher Zinssatz und Datum (45.384021ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 5
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1434.707246
+
+✖ failing tests:
+
+test at test/integration/http-mail-sprache.integration.test.js:89:1
+✖ Mahnung einer englischen Firma: englischer Text, Zinssatz und Mahngebühr-Position (75.4655ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /In addition, we charge default interest of [\d,]+\.\d\d EUR \(9\.13 % p\.a\. to date\)\./. Input:
+  
+  'Hello Acme Ltd,\n' +
+    '\n' +
+    'invoice RE-2026-0002 for 1,234.50 EUR is still unpaid. A dunning fee of 5.00 EUR applies. Zusätzlich berechnen wir Verzugszinsen von 101.28 EUR (9,13 % p. a. bis heute). Please pay by 12/19/2026.\n' +
+    '\n' +
+    'Kind regards\n' +
+    'English Ltd'
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-mail-sprache.integration.test.js:100:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Hello Acme Ltd,\n\ninvoice RE-2026-0002 for 1,234.50 EUR is still unpaid. A dunning fee of 5.00 EUR applies. Zusätzlich berechnen wir Verzugszinsen von 101.28 EUR (9,13 % p. a. bis heute). Please pay by 12/19/2026.\n\nKind regards\nEnglish Ltd',
+    expected: /In addition, we charge default interest of [\d,]+\.\d\d EUR \(9\.13 % p\.a\. to date\)\./,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/integration/http-mail-sprache.integration.test.js:139:1
+✖ Mahnung einer deutschen Firma: deutscher Zinssatz und Datum (45.384021ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Zusätzlich berechnen wir Verzugszinsen von [\d.]+,\d\d EUR \(8,13 % p\. a\. bis heute\)\./. Input:
+  
+  'Guten Tag Acme Ltd,\n' +
+    '\n' +
+    'trotz Zahlungserinnerung ist die Rechnung RE-2026-0002 über 1.234,50 EUR noch offen. In addition, we charge default interest of 90,19 EUR (8.13 % p.a. to date). Wir bitten um Zahlung bis zum 19.12.2026.\n' +
+    '\n' +
+    'Mit freundlichen Grüßen\n' +
+    'Deutsche GmbH'
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-mail-sprache.integration.test.js:148:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Guten Tag Acme Ltd,\n\ntrotz Zahlungserinnerung ist die Rechnung RE-2026-0002 über 1.234,50 EUR noch offen. In addition, we charge default interest of 90,19 EUR (8.13 % p.a. to date). Wir bitten um Zahlung bis zum 19.12.2026.\n\nMit freundlichen Grüßen\nDeutsche GmbH',
+    expected: /Zusätzlich berechnen wir Verzugszinsen von [\d.]+,\d\d EUR \(8,13 % p\. a\. bis heute\)\./,
+    operator: 'match',
+    diff: 'simple'
+  }

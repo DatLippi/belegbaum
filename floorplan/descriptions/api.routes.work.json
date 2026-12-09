@@ -1,0 +1,86 @@
+{
+  "files": {
+    "src/routes/projects.js": {
+      "name": "Projekte, Aufgaben und Zeiten",
+      "description": "Verwaltet Projekte, deren Aufgaben und die erfasste Arbeitszeit samt laufender Stoppuhr und macht aus Zeiten eine Rechnung; nur mit Recht auf das Projektmodul."
+    }
+  },
+  "routes": {
+    "GET /api/projects": {
+      "name": "Projekte anzeigen",
+      "description": "Listet die Projekte mit Kunde, bisher erfasster Zeit und noch nicht abgerechnetem Betrag."
+    },
+    "GET /api/projects/:id": {
+      "name": "Projekt ansehen",
+      "description": "Zeigt ein Projekt mit Kunde, Aufgaben und allen Zeiteinträgen."
+    },
+    "POST /api/projects": {
+      "name": "Projekt anlegen",
+      "description": "Legt ein Projekt mit Namen, Kunde, Budget, Stundensatz und Terminen an; nur der Name ist Pflicht."
+    },
+    "PUT /api/projects/:id": {
+      "name": "Projekt ändern",
+      "description": "Ändert Angaben oder Status eines Projekts; ein zwischenzeitlich geänderter Stand wird abgelehnt."
+    },
+    "DELETE /api/projects/:id": {
+      "name": "Projekt löschen",
+      "description": "Löscht ein Projekt."
+    },
+    "GET /api/tasks": {
+      "name": "Aufgaben anzeigen",
+      "description": "Listet Aufgaben mit Filtern nach Projekt, Status und Zuständigem (ich, niemand oder ein bestimmter Benutzer)."
+    },
+    "POST /api/tasks": {
+      "name": "Aufgabe anlegen",
+      "description": "Legt eine Aufgabe an, optional mit Projekt und Zuständigem; sie landet am Ende ihrer Spalte, Standardstatus ist „offen“."
+    },
+    "PUT /api/tasks/reorder": {
+      "name": "Aufgaben sortieren",
+      "description": "Legt Reihenfolge und Spalte (offen, in Arbeit, erledigt) der Aufgaben eines Projekts neu fest."
+    },
+    "PUT /api/tasks/:id": {
+      "name": "Aufgabe ändern",
+      "description": "Ändert Beschreibung, Status, Projekt oder Zuständigen einer Aufgabe; wechselt sie die Spalte, kommt sie ans Ende der neuen."
+    },
+    "DELETE /api/tasks/:id": {
+      "name": "Aufgabe löschen",
+      "description": "Löscht eine Aufgabe."
+    },
+    "GET /api/time": {
+      "name": "Zeiten anzeigen",
+      "description": "Listet Zeiteinträge mit Filtern nach Projekt, Zeitraum, abrechenbar und noch nicht abgerechnet und nennt Gesamtminuten und offenen Betrag."
+    },
+    "POST /api/time": {
+      "name": "Zeit erfassen",
+      "description": "Trägt Arbeitszeit des angemeldeten Benutzers in Minuten zu Projekt und Aufgabe ein, standardmäßig abrechenbar und mit heutigem Datum."
+    },
+    "GET /api/time/timer": {
+      "name": "Stoppuhr ansehen",
+      "description": "Zeigt die laufende Stoppuhr des Benutzers mit bisher verstrichenen Sekunden, falls eine läuft."
+    },
+    "POST /api/time/timer/start": {
+      "name": "Stoppuhr starten",
+      "description": "Startet die Stoppuhr für Projekt oder Aufgabe; pro Benutzer und Firma läuft höchstens eine."
+    },
+    "POST /api/time/timer/stop": {
+      "name": "Stoppuhr anhalten",
+      "description": "Beendet die Stoppuhr und trägt die gemessene Zeit, aufgerundet auf volle Minuten (mindestens eine), als Zeiteintrag ein."
+    },
+    "DELETE /api/time/timer": {
+      "name": "Stoppuhr verwerfen",
+      "description": "Verwirft die laufende Stoppuhr, ohne einen Zeiteintrag zu erzeugen."
+    },
+    "PUT /api/time/:id": {
+      "name": "Zeit ändern",
+      "description": "Ändert einen Zeiteintrag; bereits abgerechnete Einträge lassen sich nicht mehr ändern."
+    },
+    "DELETE /api/time/:id": {
+      "name": "Zeit löschen",
+      "description": "Löscht einen Zeiteintrag; bereits abgerechnete Einträge bleiben."
+    },
+    "POST /api/time/invoice": {
+      "name": "Zeiten abrechnen",
+      "description": "Macht aus gewählten offenen Zeiteinträgen einen Rechnungsentwurf (Stunden mal Stundensatz, Standardsteuersatz 19 Prozent) und markiert sie als abgerechnet; braucht Schreibrecht auf Rechnungen."
+    }
+  }
+}

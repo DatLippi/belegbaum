@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Rückweg ohne Server|Hauptversion' test/integration/wartung.integration.test.js
+# defect: src/backup.js:148 condition: !Array.isArray(manifest.migrations) || typeof manifest.db_sha256 !== 'string' becomes true
+# exit: 1
+# digest: fa047e79329934c6
+FAIL  rueckweg-ohne-server. a planted defect made the check fail at src/backup.js:148: condition: !Array.isArray(manifest.migrations) || typeof manifest.db_sha256 !== 'string' becomes true (exit 1)
+✖ Rückweg ohne Server: nach Exit 2 spielt `wartung.js zurueck` die Sicherung ein, ohne zu migrieren (2026.598062ms)
+✔ Update verweigert sich, wenn pg_dump nicht zur Server-Hauptversion passt (Rückweg wäre nicht möglich) (906.974905ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3088.385029
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:477:1
+✖ Rückweg ohne Server: nach Exit 2 spielt `wartung.js zurueck` die Sicherung ein, ohne zu migrieren (2026.598062ms)
+  AssertionError [ERR_ASSERTION]: Das ersetzt die Datenbank belegbaum_test @ 127.0.0.1:43271 und die Anlagen vollständig durch belegbaum-20261207-193703-update.tar.gz;
+  vorher entsteht eine Sicherung des jetzigen Stands (Art „pre-restore“). Es wird danach nicht migriert.
+  Fehler: Manifest ist unvollständig
+  Die Wiederherstellung läuft in einer Transaktion: bricht sie ab, bleibt die Datenbank, wie sie war. Befund mit npm run db:pruefen.
+  
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:505:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

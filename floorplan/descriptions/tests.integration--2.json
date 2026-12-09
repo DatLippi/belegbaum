@@ -1,0 +1,76 @@
+{
+  "files": {
+    "test/integration/http-push.integration.test.js": {
+      "name": "Push-Benachrichtigungs-Tests",
+      "description": "Prüft, wer Benachrichtigungen aufs Handy bekommt und wann sie ausgelöst werden: Zahlung, angenommenes Angebot, überfällige Rechnung."
+    },
+    "test/integration/http-quote-currency.integration.test.js": {
+      "name": "Angebots-Währungs-Tests",
+      "description": "Prüft, dass Angebote Währung und Steuerart behalten, auch bei Umwandlung in Rechnung oder Anzahlung."
+    },
+    "test/integration/http-quote-onsite.integration.test.js": {
+      "name": "Unterschrift-vor-Ort-Tests",
+      "description": "Prüft die Annahme eines Angebots mit Unterschrift vor Ort durch einen Mitarbeiter; nur einmal möglich."
+    },
+    "test/integration/http-recurring-quotes.integration.test.js": {
+      "name": "Wiederkehrende-Angebote-Tests",
+      "description": "Prüft das Anlegen und Ausführen wiederkehrender Angebote in festen Zyklen."
+    },
+    "test/integration/http-report-builder.integration.test.js": {
+      "name": "Berichts-Baukasten-Gesamttests",
+      "description": "Prüft den Berichts-Baukasten mit echter Datenbank: Ergebnisse, Trennung je Firma, Schutz vor Einschleusung und CSV-Export."
+    },
+    "test/integration/http-report-items.integration.test.js": {
+      "name": "Berichts-Tests Rechnungspositionen",
+      "description": "Prüft Umsätze je Produkt und Steuersatz im Berichts-Baukasten, mit anteiligem Belegrabatt und Gutschriften."
+    },
+    "test/integration/http-roles.integration.test.js": {
+      "name": "Rollen-Tests",
+      "description": "Prüft die Rollen Betrachter, Mitglied und Admin über den Server und dass Firmen getrennt bleiben."
+    },
+    "test/integration/http-secrets.integration.test.js": {
+      "name": "Geheimnis-Schutz-Tests",
+      "description": "Prüft, dass Passwörter und Zugangsschlüssel für SMTP, Stripe und Kundenportal nie in Antworten an Benutzer erscheinen."
+    },
+    "test/integration/http-ssrf.integration.test.js": {
+      "name": "Interne-Ziele-Tests",
+      "description": "Prüft, dass Webhooks, Mailtest und Firmenlogo keine internen Netzadressen aufrufen; freigegebene Ziele funktionieren weiter."
+    },
+    "test/integration/http-sync.integration.test.js": {
+      "name": "Handy-Abgleich-Gesamttests",
+      "description": "Prüft den Abgleich mit der Handy-App gegen die echte Datenbank: nur geänderte Daten, Konflikte beim gleichzeitigen Ändern, Löschvermerke."
+    },
+    "test/integration/http-task-assignee.integration.test.js": {
+      "name": "Aufgaben-Zuweisungs-Tests",
+      "description": "Prüft, dass Aufgaben nur Teammitgliedern zugewiesen werden und die Filter „meine“ und „nicht zugewiesen“ stimmen."
+    },
+    "test/integration/http-tasks-board.integration.test.js": {
+      "name": "Aufgaben-Board-Tests",
+      "description": "Prüft die Aufgabentafel: Statuswerte, Sortierung, Umordnen, Trennung je Firma und Rollen."
+    },
+    "test/integration/http-team-invite.integration.test.js": {
+      "name": "Team-Einladungs-Tests",
+      "description": "Prüft Team-Einladungen: bestehende Konten werden eingeladen statt eingetragen; Annahme nur einmal, befristet und widerrufbar."
+    },
+    "test/integration/http-timer.integration.test.js": {
+      "name": "Zeitmesser-Tests",
+      "description": "Prüft den Live-Zeitmesser: starten, stoppen, verwerfen, mit Trennung je Firma und Rollen."
+    },
+    "test/integration/http-token-scopes.integration.test.js": {
+      "name": "Zugangsschlüssel-Rechte-Tests",
+      "description": "Prüft die Rechte je Zugangsschlüssel: nur lesen, eigene Auswahl, Obergrenze des Erstellers, Altbestand."
+    },
+    "test/integration/http-user-locale.integration.test.js": {
+      "name": "Sprach-Einstellungs-Tests",
+      "description": "Prüft, dass jeder Benutzer seine Oberflächensprache wählen kann und der Server sie speichert."
+    },
+    "test/integration/reminders.integration.test.js": {
+      "name": "Erinnerungs-Tests",
+      "description": "Prüft die Erinnerungsfunktion im Bereich Belege und Preise."
+    },
+    "test/integration/scheduler.integration.test.js": {
+      "name": "Zeitplaner-Gesamttests",
+      "description": "Prüft den Zeitplaner, der Vorgänge zu festen Zeiten startet, gegen die Testdatenbank."
+    }
+  }
+}

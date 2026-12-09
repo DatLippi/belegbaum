@@ -1,0 +1,20 @@
+{
+  "files": {
+    "test/helpers/errorScan.js": {
+      "name": "Fehlertext-Suche",
+      "description": "Sucht alle Fehlermeldungen im Programmcode, damit die Fehler-Tests sie prüfen können."
+    },
+    "test/helpers/httpApp.js": {
+      "name": "Test-Server",
+      "description": "Startet den echten Server auf einem freien Port gegen die Testdatenbank, damit die Gesamttests Anfragen wie ein Browser schicken können."
+    },
+    "test/helpers/schemaCheck.js": {
+      "name": "Antwort-Prüfer",
+      "description": "Prüft die Antworten des Servers gegen die Beschreibung der Schnittstelle für die Handy-App."
+    },
+    "test/helpers/testDb.js": {
+      "name": "Testdatenbank",
+      "description": "Richtet für die Gesamttests eine eigene Testdatenbank ein, getrennt von den echten Daten."
+    }
+  }
+}

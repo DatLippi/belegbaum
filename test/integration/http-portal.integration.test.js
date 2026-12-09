@@ -1,0 +1,191 @@
+'use strict';
+
+/**
+ * E2E: Kundenportal über die HTTP-API – eigene Anmeldung, nur eigene und keine
+ * internen (Entwurfs-)Belege, Angebotsannahme mit E-Signatur, Bezahlen, Deaktivierung.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, seedUser } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+const PORTAL_PW = 'portal-geheim';
+
+let app;
+let owner;
+let k1; // Kunde mit Portalzugang
+let k2; // anderer Kunde derselben Firma
+let inv1;
+let inv2;
+let draft1;
+let quote1;
+let draftQuote1;
+
+const item = { description: 'Wartung', quantity: 1, unit_price: 100, tax_rate: 19 };
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  await require('../helpers/testDb').reset();
+  await seedUser({ email: 'chef@test.de', companyName: 'Portal GmbH' });
+  owner = app.client();
+  await owner.login('chef@test.de');
+  k1 = (await owner.post('/api/clients', { name: 'Kunde Eins', email: 'eins@kunde.de' })).data.data;
+  k2 = (await owner.post('/api/clients', { name: 'Kunde Zwei', email: 'zwei@kunde.de' })).data.data;
+  assert.equal((await owner.post(`/api/clients/${k1.id}/portal`, { enabled: true, password: PORTAL_PW })).status, 200);
+
+  inv1 = (await owner.post('/api/invoices', { client_id: k1.id, items: [item] })).data.data;
+  inv2 = (await owner.post('/api/invoices', { client_id: k2.id, items: [item] })).data.data;
+  draft1 = (await owner.post('/api/invoices', { client_id: k1.id, items: [item] })).data.data;
+  await owner.post('/api/invoices/bulk', { action: 'status', status: 'sent', ids: [inv1.id, inv2.id] });
+  quote1 = (await owner.post('/api/quotes', { client_id: k1.id, items: [item] })).data.data;
+  draftQuote1 = (await owner.post('/api/quotes', { client_id: k1.id, items: [item] })).data.data;
+  await owner.post(`/api/quotes/${quote1.id}/status`, { status: 'sent' });
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+async function portalLogin(email = 'eins@kunde.de', password = PORTAL_PW) {
+  const p = app.client();
+  const res = await p.post('/api/portal/login', { email, password });
+  return { p, res };
+}
+
+test('Portal-Login: eigene Anmeldung, getrennt von der Verwaltung', opts, async () => {
+  assert.equal((await portalLogin('eins@kunde.de', 'falsch')).res.status, 401);
+  assert.equal((await portalLogin('zwei@kunde.de', PORTAL_PW)).res.status, 401, 'Kunde ohne Portalzugang');
+  const { p, res } = await portalLogin('EINS@kunde.de');
+  assert.equal(res.status, 200, 'E-Mail ohne Groß-/Kleinschreibung');
+  assert.equal(res.data.client.name, 'Kunde Eins');
+  assert.equal((await p.get('/api/portal/me')).status, 200);
+  // Portal-Sitzung öffnet keine Verwaltungs-API
+  assert.equal((await p.get('/api/clients')).status, 401);
+  assert.equal((await p.get('/api/invoices')).status, 401);
+  // Verwaltungs-Sitzung öffnet kein Portal
+  assert.equal((await owner.get('/api/portal/me')).status, 401);
+});
+
+test('Portal zeigt nur eigene, versendete Belege', opts, async () => {
+  const { p } = await portalLogin();
+  const list = (await p.get('/api/portal/invoices')).data.data;
+  assert.deepEqual(
+    list.map((i) => i.id),
+    [inv1.id]
+  );
+  assert.equal((await p.get(`/api/portal/invoices/${inv1.id}`)).status, 200);
+  const pdf = await p.get(`/api/portal/invoices/${inv1.id}/pdf`, { raw: true });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.data.subarray(0, 4).toString(), '%PDF');
+
+  // fremde Rechnung (anderer Kunde) und eigener Entwurf sind unsichtbar
+  for (const id of [inv2.id, draft1.id]) {
+    assert.equal((await p.get(`/api/portal/invoices/${id}`)).status, 404, `Rechnung ${id}`);
+    assert.equal((await p.get(`/api/portal/invoices/${id}/pdf`)).status, 404);
+    assert.equal((await p.post(`/api/portal/invoices/${id}/pay`)).status, 404);
+  }
+
+  const quotes = (await p.get('/api/portal/quotes')).data.data;
+  assert.deepEqual(
+    quotes.map((q) => q.id),
+    [quote1.id],
+    'Angebotsentwurf wird nicht angezeigt'
+  );
+  assert.equal((await p.get(`/api/portal/quotes/${draftQuote1.id}`)).status, 404);
+  assert.equal((await p.get(`/api/portal/quotes/${draftQuote1.id}/pdf`)).status, 404);
+
+  const summary = (await p.get('/api/portal/summary')).data.data;
+  assert.equal(summary.open, 119);
+});
+
+test('Angebot per E-Signatur annehmen (Entwürfe nicht)', opts, async () => {
+  const { p } = await portalLogin();
+  const signature = { signer_name: 'Erika Eins', signature_data: 'data:image/png;base64,iVBORw0KGgo=' };
+  assert.equal((await p.post(`/api/portal/quotes/${quote1.id}/accept`, { signer_name: 'Erika Eins' })).status, 400, 'Unterschrift fehlt');
+  assert.equal((await p.post(`/api/portal/quotes/${draftQuote1.id}/accept`, signature)).status, 404);
+  const res = await p.post(`/api/portal/quotes/${quote1.id}/accept`, signature);
+  assert.equal(res.status, 200);
+  assert.equal((await owner.get(`/api/quotes/${quote1.id}`)).data.data.status, 'approved');
+  assert.equal((await p.get(`/api/portal/quotes/${quote1.id}`)).data.data.signature.signer_name, 'Erika Eins');
+  assert.equal((await owner.get(`/api/quotes/${draftQuote1.id}`)).data.data.status, 'draft');
+});
+
+test('Bezahlen: Überweisungsdaten, bezahlte Rechnung abgewiesen', opts, async () => {
+  const { p } = await portalLogin();
+  const pay = await p.post(`/api/portal/invoices/${inv1.id}/pay`);
+  assert.equal(pay.status, 200, JSON.stringify(pay.data));
+  assert.ok(Array.isArray(pay.data.data.gateways));
+  assert.ok(JSON.stringify(pay.data.data).includes(inv1.number), 'Verwendungszweck enthält die Rechnungsnummer');
+
+  await owner.post('/api/payments', { client_id: k1.id, invoice_id: inv1.id, amount: 119 });
+  assert.equal((await p.post(`/api/portal/invoices/${inv1.id}/pay`)).status, 400);
+  const history = (await p.get('/api/portal/payments')).data.data;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].invoice_number, inv1.number);
+});
+
+test('Deaktivierter Zugang beendet auch laufende Portal-Sitzungen', opts, async () => {
+  const { p } = await portalLogin();
+  assert.equal((await p.get('/api/portal/me')).status, 200);
+  assert.equal((await owner.post(`/api/clients/${k1.id}/portal`, { enabled: false })).status, 200);
+  assert.equal((await p.get('/api/portal/me')).status, 401);
+  assert.equal((await portalLogin()).res.status, 401);
+});
+
+test('Gleiche E-Mail bei mehreren Firmen: Firmenauswahl statt erster Treffer', opts, async () => {
+  const MAIL = 'mehrfach@kunde.de';
+  const withPortal = async (ownerClient, name, password) => {
+    const c = (await ownerClient.post('/api/clients', { name, email: MAIL })).data.data;
+    assert.equal((await ownerClient.post(`/api/clients/${c.id}/portal`, { enabled: true, password })).status, 200);
+    return c;
+  };
+  const a = await withPortal(owner, 'Mehrfach bei A', PORTAL_PW);
+  await seedUser({ email: 'chef-b@test.de', companyName: 'Zweite Firma AG' });
+  const ownerB = app.client();
+  await ownerB.login('chef-b@test.de');
+  const b = await withPortal(ownerB, 'Mehrfach bei B', PORTAL_PW);
+  const invB = (await ownerB.post('/api/invoices', { client_id: b.id, items: [item] })).data.data;
+  await ownerB.post(`/api/invoices/${invB.id}/status`, { status: 'sent' });
+  // Dritte Firma: gleiche E-Mail, anderes Passwort – erscheint nicht in der Auswahl
+  await seedUser({ email: 'chef-c@test.de', companyName: 'Dritte Firma KG' });
+  const ownerC = app.client();
+  await ownerC.login('chef-c@test.de');
+  const c = await withPortal(ownerC, 'Mehrfach bei C', 'anderes-passwort');
+
+  // Passwort passt bei A und B: Auswahl, noch keine Sitzung
+  const { p, res } = await portalLogin(MAIL);
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.data.choose.map((o) => [o.client_id, o.company_name]),
+    [
+      [a.id, 'Portal GmbH'],
+      [b.id, 'Zweite Firma AG'],
+    ]
+  );
+  assert.equal(res.data.client, undefined);
+  assert.equal((await p.get('/api/portal/me')).status, 401);
+
+  // Auswahl B: Sitzung und Belege nur von Firma B
+  assert.equal((await p.post('/api/portal/login', { email: MAIL, password: PORTAL_PW, client_id: b.id })).status, 200);
+  assert.equal((await p.get('/api/portal/me')).data.company.name, 'Zweite Firma AG');
+  assert.deepEqual(
+    (await p.get('/api/portal/invoices')).data.data.map((i) => i.id),
+    [invB.id]
+  );
+
+  // client_id ist nur mit passendem Passwort wählbar
+  assert.equal((await portalLogin(MAIL, 'falsch')).res.status, 401);
+  const pick = (clientId) => app.client().post('/api/portal/login', { email: MAIL, password: PORTAL_PW, client_id: clientId });
+  assert.equal((await pick(c.id)).status, 401, 'Firma mit anderem Passwort');
+  assert.equal((await pick(k2.id)).status, 401, 'Kunde mit anderer E-Mail');
+
+  // Eindeutiger Treffer: direkte Anmeldung ohne Auswahl
+  const direct = await portalLogin(MAIL, 'anderes-passwort');
+  assert.equal(direct.res.status, 200);
+  assert.equal(direct.res.data.client.id, c.id);
+  assert.equal((await owner.post(`/api/clients/${a.id}/portal`, { enabled: false })).status, 200);
+  const single = await portalLogin(MAIL);
+  assert.equal(single.res.data.client.id, b.id, 'deaktivierter Zugang zählt nicht mit');
+});

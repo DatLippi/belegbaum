@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --test test/wartung-bestand.test.js && BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Bestand: ein Update' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:235 number: 0 becomes 1
+# exit: 1
+# digest: d3b5a967c0ef5d6b
+FAIL  bestand-erhalten. a planted defect made the check fail at src/wartung.js:235: number: 0 becomes 1 (exit 1)
+✔ bestandAbweichungen: gleicher oder größerer Bestand ist in Ordnung (1.788507ms)
+✔ bestandAbweichungen: gesunkene Zeilenzahl wird je Tabelle mit Bezeichnung genannt (0.377527ms)
+✔ bestandAbweichungen: verschwundene Benutzer und Firmen werden mit ID genannt, auch bei gleicher Zeilenzahl (0.286832ms)
+✖ bestandAbweichungen: Tabellen, die vorher fehlten, und neue Tabellen zählen nicht (1.228136ms)
+✔ bestandText: Benutzer, Firmen, Kunden und Rechnungen mit richtiger Einzahl und Mehrzahl (0.438816ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 112.467022
+
+✖ failing tests:
+
+test at test/wartung-bestand.test.js:39:1
+✖ bestandAbweichungen: Tabellen, die vorher fehlten, und neue Tabellen zählen nicht (1.228136ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^Angebote: 2 → 0/. Input:
+  
+  'Angebote: 2 → 1 (1 Angebot fehlen nach dem Update)'
+  
+      at TestContext.<anonymous> (<project>/test/wartung-bestand.test.js:42:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Angebote: 2 → 1 (1 Angebot fehlen nach dem Update)',
+    expected: /^Angebote: 2 → 0/,
+    operator: 'match',
+    diff: 'simple'
+  }

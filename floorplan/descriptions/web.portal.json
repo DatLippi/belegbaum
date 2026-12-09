@@ -1,0 +1,16 @@
+{
+  "files": {
+    "public/js/views/invite.js": {
+      "name": "Team-Einladung annehmen",
+      "description": "Der Bildschirm, auf dem jemand eine Einladung ins Team per Link annimmt."
+    },
+    "public/js/views/portal.js": {
+      "name": "Kundenportal",
+      "description": "Der Bereich für Kunden: anmelden, Rechnungen, Angebote und Zahlungen ansehen, Rechnungen bezahlen, Angebote unterschreiben, Zugang absichern."
+    },
+    "public/js/views/public.js": {
+      "name": "Beleg über öffentlichen Link",
+      "description": "Zeigt einen Beleg, der per Link ohne Anmeldung geteilt wurde, mit PDF-Download und Annahme-Knopf bei Angeboten."
+    }
+  }
+}

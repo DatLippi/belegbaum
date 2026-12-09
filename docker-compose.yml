@@ -1,0 +1,97 @@
+# Belegbaum mit PostgreSQL. Vor dem ersten Start eine `.env` mit PGPASSWORD, PGPASSWORD_APP und BELEGBAUM_SECRET anlegen
+# (Befehl im README unter „Quick start with Docker“) – ohne PGPASSWORD und BELEGBAUM_SECRET bricht `docker compose` mit
+# einer Meldung ab. Weitere Einstellungen: `.env.example`. Für einen Server mit HTTPS und mehreren Instanzen:
+# docs/selbst-hosten.md.
+#
+# Datenbank-Rollen: PGUSER/PGPASSWORD ist der Verwalter der Datenbank (im Postgres-Image Superuser). Die Anwendung
+# verbindet sich mit der eingeschränkten Rolle PGUSER_APP (Standard belegbaum_app), die scripts/docker-db-init.sh beim
+# ersten Start auf leerem Volume anlegt. Ohne PGPASSWORD_APP nutzt die Anwendung den Verwalter, wie vor 2026-12.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-belegbaum}
+      POSTGRES_USER: ${PGUSER:-belegbaum}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD in .env setzen (siehe .env.example)}
+      PGUSER_APP: ${PGUSER_APP:-belegbaum_app}
+      PGPASSWORD_APP: ${PGPASSWORD_APP:-}
+    volumes:
+      - belegbaum-pgdata:/var/lib/postgresql/data
+      # Läuft nur beim ersten Start auf leerem Volume: legt die Rolle der Anwendung an
+      - ./scripts/docker-db-init.sh:/docker-entrypoint-initdb.d/10-belegbaum-app-role.sh:ro
+      - ./scripts/db-app-role.sql:/belegbaum/db-app-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-belegbaum} -d ${PGDATABASE:-belegbaum}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  belegbaum:
+    build:
+      context: .
+      args:
+        # Git-Commit des Programmstands für das Update-Protokoll (leer = nicht verzeichnet): BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
+        BELEGBAUM_BUILD: ${BELEGBAUM_BUILD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Standard nur lokal (Reverse-Proxy mit TLS davor); für direkten Zugriff BELEGBAUM_BIND=0.0.0.0 setzen.
+      # BELEGBAUM_HOST_PORT ändert den Port auf dem Host (z. B. wenn 3000 belegt ist); im Container bleibt es 3000.
+      - "${BELEGBAUM_BIND:-127.0.0.1}:${BELEGBAUM_HOST_PORT:-3000}:3000"
+    environment:
+      - PGHOST=db
+      - PGPORT=5432
+      - PGDATABASE=${PGDATABASE:-belegbaum}
+      - PGUSER=${PGUSER:-belegbaum}
+      - PGPASSWORD=${PGPASSWORD:?PGPASSWORD in .env setzen (siehe .env.example)}
+      # Mit PGPASSWORD_APP verbindet sich die Anwendung als eingeschränkte Rolle (scripts/docker-start.sh wählt sie),
+      # sonst als Verwalter (Superuser, der Server warnt beim Start)
+      - PGUSER_APP=${PGUSER_APP:-belegbaum_app}
+      - PGPASSWORD_APP=${PGPASSWORD_APP:-}
+      - PORT=3000
+      # Pflicht: langer Zufallswert (mind. 32 Zeichen, z. B. `openssl rand -hex 32`); ohne startet der Server nicht.
+      - BELEGBAUM_SECRET=${BELEGBAUM_SECRET:?BELEGBAUM_SECRET in .env setzen (openssl rand -hex 32)}
+      # Für Stripe/PayPal in Produktion erforderlich (HTTPS-Rückkehr- und Webhook-URLs).
+      - BELEGBAUM_PUBLIC_URL=${BELEGBAUM_PUBLIC_URL:-}
+      # Stripe/PayPal sind experimentell: Standard nur Testschlüssel/Sandbox. Echtbetrieb bewusst mit 0 freigeben.
+      - BELEGBAUM_SANDBOX_ONLY=${BELEGBAUM_SANDBOX_ONLY:-1}
+      - BELEGBAUM_TRUST_PROXY=${BELEGBAUM_TRUST_PROXY:-}
+      # Wer Backups und Monitoring verwalten darf (leer = erster registrierter Benutzer)
+      - BELEGBAUM_ADMIN_EMAILS=${BELEGBAUM_ADMIN_EMAILS:-}
+      # Selbstregistrierung: open (Standard, nötig für das erste Konto) oder closed – nach der Einrichtung schließen
+      - BELEGBAUM_REGISTRATION=${BELEGBAUM_REGISTRATION:-open}
+      # Zeitzone für Beleg-/Fälligkeitsdaten („heute“), leer = Europe/Berlin
+      - BELEGBAUM_TIMEZONE=${BELEGBAUM_TIMEZONE:-}
+      # Webhooks/SMTP nur an öffentliche Ziele; interne Ziele (z. B. SMTP-Relay) hier freigeben
+      - BELEGBAUM_OUTBOUND_ALLOW=${BELEGBAUM_OUTBOUND_ALLOW:-}
+      - BELEGBAUM_OUTBOUND_ALLOW_PRIVATE=${BELEGBAUM_OUTBOUND_ALLOW_PRIVATE:-0}
+      # HTTP-Schicht: CSP (leer = scharf, report-only, off), CSRF-Notausgang (off), API-Spec öffentlich (1/0),
+      # Limit für öffentliche Beleglinks je IP und Minute (leer = 120)
+      - BELEGBAUM_CSP=${BELEGBAUM_CSP:-}
+      - BELEGBAUM_CSRF=${BELEGBAUM_CSRF:-}
+      - BELEGBAUM_PUBLIC_API_DOCS=${BELEGBAUM_PUBLIC_API_DOCS:-}
+      - BELEGBAUM_RATELIMIT_PUBLIC_MAX=${BELEGBAUM_RATELIMIT_PUBLIC_MAX:-}
+      - BELEGBAUM_BACKUP_INTERVAL_H=${BELEGBAUM_BACKUP_INTERVAL_H:-24}
+      - BELEGBAUM_BACKUP_KEEP=${BELEGBAUM_BACKUP_KEEP:-14}
+      - BELEGBAUM_BACKUP_KEEP_UPDATE=${BELEGBAUM_BACKUP_KEEP_UPDATE:-5}
+      - BELEGBAUM_METRICS_TOKEN=${BELEGBAUM_METRICS_TOKEN:-}
+      # Offline-Betrieb (1 = keine ausgehenden Verbindungen) und Hinweiszeile unten in der Oberfläche
+      - BELEGBAUM_OFFLINE=${BELEGBAUM_OFFLINE:-}
+      - BELEGBAUM_HINWEIS=${BELEGBAUM_HINWEIS:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+    volumes:
+      # Anhänge + Backups überleben Rebuilds (Backups zusätzlich extern sichern!)
+      - belegbaum-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  belegbaum-pgdata:
+  belegbaum-data:

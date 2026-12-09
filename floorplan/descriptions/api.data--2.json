@@ -1,0 +1,12 @@
+{
+  "files": {
+    "src/migrations/0040_push_devices.js": {
+      "name": "Speicher für Push-Geräte",
+      "description": "Legt in der Datenbank den Platz an, in dem die Geräte für Push-Nachrichten der Mobile App gespeichert werden."
+    },
+    "src/seed.js": {
+      "name": "Demo-Daten anlegen",
+      "description": "Füllt eine leere Datenbank mit einem Demo-Konto samt Beispielkunden und Beispielbelegen; mit der Option „--force“ löscht es vorher alles."
+    }
+  }
+}

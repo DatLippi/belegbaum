@@ -1,0 +1,59 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern=docker-start test/dockerScripts.test.js
+# defect: scripts/docker-start.sh:17 edit: App-Passwort bleibt im Prozess
+# exit: 1
+# digest: 7892e9095d1a744f
+FAIL  compose-rolle-verbindung. a planted defect made the check fail at scripts/docker-start.sh:17: edit: App-Passwort bleibt im Prozess (exit 1)
+✖ docker-start: mit PGPASSWORD_APP verbindet sich die Anwendung als eingeschränkte Rolle (16.261827ms)
+✔ docker-start: eigener PGUSER_APP wird übernommen (7.713433ms)
+✖ docker-start: ohne PGPASSWORD_APP bleibt die Verwalter-Verbindung (10.77964ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 152.683927
+
+✖ failing tests:
+
+test at test/dockerScripts.test.js:91:1
+✖ docker-start: mit PGPASSWORD_APP verbindet sich die Anwendung als eingeschränkte Rolle (16.261827ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:96:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/dockerScripts.test.js:104:1
+✖ docker-start: ohne PGPASSWORD_APP bleibt die Verwalter-Verbindung (10.77964ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (<project>/test/dockerScripts.test.js:109:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

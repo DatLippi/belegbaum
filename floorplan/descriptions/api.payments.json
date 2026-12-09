@@ -1,0 +1,32 @@
+{
+  "files": {
+    "src/gatewayConfig.js": {
+      "name": "Zahlungsanbieter einrichten",
+      "description": "Speichert die Zugangsdaten der Zahlungsanbieter je Firma verschlüsselt und kann zwischen Testbetrieb und Echtbetrieb trennen."
+    },
+    "src/integrations/bank_transfer.js": {
+      "name": "Banküberweisung",
+      "description": "Der Zahlungsweg per Überweisung: zeigt die Bankverbindung an; die Buchhaltung bestätigt den Zahlungseingang von Hand."
+    },
+    "src/integrations/index.js": {
+      "name": "Zahlungswege-Verzeichnis",
+      "description": "Führt die verfügbaren Zahlungswege (Stripe, PayPal, Überweisung) und gibt je Name den passenden heraus."
+    },
+    "src/integrations/paypal.js": {
+      "name": "Zahlung über PayPal",
+      "description": "Legt bei PayPal eine Zahlung an, leitet den Kunden dorthin und holt danach die Bestätigung ab."
+    },
+    "src/integrations/stripe.js": {
+      "name": "Zahlung über Stripe",
+      "description": "Nimmt Kreditkarte und SEPA-Lastschrift über die Bezahlseite von Stripe an und prüft die Rückmeldungen von Stripe."
+    },
+    "src/onlinePayments.js": {
+      "name": "Online-Bezahlung im Portal",
+      "description": "Steuert, wenn ein Kunde im Portal eine Rechnung bezahlt: Zahlung starten, Rückmeldung des Anbieters prüfen und Zahlung verbuchen."
+    },
+    "src/payments.js": {
+      "name": "Zahlungsarten",
+      "description": "Nennt die möglichen Zahlungsarten wie Überweisung, Bar oder Kreditkarte mit ihren deutschen Bezeichnungen und liefert die Überweisungsangaben."
+    }
+  }
+}

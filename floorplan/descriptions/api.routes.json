@@ -1,0 +1,26 @@
+{
+  "files": {
+    "src/routes/onboard.js": {
+      "name": "Einstieg und Beispieldaten",
+      "description": "Merkt sich, ob der Willkommensbildschirm gesehen wurde, und legt Beispieldaten an oder entfernt sie wieder – nur durch Eigentümer und Administratoren."
+    }
+  },
+  "routes": {
+    "GET /api/onboard/status": {
+      "name": "Stand des Einstiegs",
+      "description": "Sagt, ob der Willkommensbildschirm gesehen wurde, ob Beispieldaten da sind und ob man sie anlegen darf."
+    },
+    "POST /api/onboard/welcome": {
+      "name": "Willkommen erledigt",
+      "description": "Merkt sich, dass der Benutzer den Willkommensbildschirm gesehen hat."
+    },
+    "POST /api/onboard/demo-data": {
+      "name": "Beispieldaten anlegen",
+      "description": "Legt Beispielkunden, -produkte, zwei Rechnungsentwürfe und eine Ausgabe an."
+    },
+    "DELETE /api/onboard/demo-data": {
+      "name": "Beispieldaten entfernen",
+      "description": "Löscht die angelegten Beispieldaten, soweit sie noch nicht weiterverwendet wurden, und nennt, was bleiben musste."
+    }
+  }
+}

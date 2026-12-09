@@ -1,0 +1,60 @@
+# Eine Belegbaum-Instanz: Anwendung und PostgreSQL, Daten in ${INSTANZ_DIR}. Angelegt von `belegbaum-host neu`.
+# Beide Netze sind intern: Die Instanz erreicht ihre Datenbank und den Proxy, aber weder das Internet noch andere
+# Instanzen (jede hat ihr eigenes Netz zum Proxy; belegbaum-host verbindet Caddy damit).
+# Alle Einstellungen stehen in ${INSTANZ_DIR}/instanz.env.
+# Die Anwendung verbindet sich mit der eingeschränkten Rolle PGUSER_APP (ohne Superuser, scripts/db-app-role.sql);
+# PGUSER/PGPASSWORD (Superuser) braucht nur der Betreiber für Sicherung, Rückweg und Einrichtung der Rolle.
+name: belegbaum-${INSTANZ}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: belegbaum
+      POSTGRES_USER: belegbaum
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD fehlt in instanz.env}
+    volumes:
+      - ${INSTANZ_DIR}/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U belegbaum -d belegbaum"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - intern
+    restart: unless-stopped
+
+  app:
+    image: ${BELEGBAUM_IMAGE:-belegbaum:lokal}
+    container_name: belegbaum-${INSTANZ}
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ${INSTANZ_DIR}/instanz.env
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: belegbaum
+      PGUSER: ${PGUSER_APP:-belegbaum}
+      PGPASSWORD: ${PGPASSWORD_APP:-${PGPASSWORD}}
+      PORT: "3000"
+    volumes:
+      - ${INSTANZ_DIR}/data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - intern
+      - proxy
+    restart: unless-stopped
+
+networks:
+  intern:
+    internal: true
+  proxy:
+    name: belegbaum-${INSTANZ}-proxy
+    internal: true

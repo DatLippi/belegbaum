@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test test/integration/http-auth-limit.integration.test.js
+# defect: src/server.js:133 edit: /me unter der Anmeldebremse
+# exit: 1
+# digest: 6d6506d5d387a55b
+FAIL  sitzung-ohne-anmeldebremse. a planted defect made the check fail at src/server.js:133: edit: /me unter der Anmeldebremse (exit 1)
+{"ts":"2026-12-09T06:53:24.723Z","level":"info","type":"http","id":"b8c04182-c48c-41a1-a577-5c8f6447bf22","method":"POST","path":"/api/auth/login","status":200,"ms":97,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:53:24.741Z","level":"info","type":"http","id":"6c4f9ed5-14c6-4967-89bf-61b8eb90f377","method":"GET","path":"/api/auth/me","status":200,"ms":8,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:53:24.747Z","level":"info","type":"http","id":"ab8d82a6-429b-46d1-b7da-e493a13b0553","method":"GET","path":"/api/auth/me","status":200,"ms":4,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:53:24.755Z","level":"info","type":"http","id":"bdacb73e-c38a-4529-ab6f-6d4de9433854","method":"GET","path":"/api/auth/me","status":200,"ms":3,"ip":"127.0.0.0/24"}
+{"ts":"2026-12-09T06:53:24.757Z","level":"info","type":"http","id":"1da3c07a-1ba4-43a2-a432-c87fc35f0288","method":"GET","path":"/api/auth/me","status":429,"ms":0,"ip":"127.0.0.0/24"}
+✖ /api/auth/me zählt nicht gegen die Anmeldebremse, Logins schon (786.397388ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 909.541661
+
+✖ failing tests:
+
+test at test/integration/http-auth-limit.integration.test.js:28:1
+✖ /api/auth/me zählt nicht gegen die Anmeldebremse, Logins schon (786.397388ms)
+  AssertionError [ERR_ASSERTION]: Aufruf 4 von /me
+  
+  429 !== 200
+  
+      at TestContext.<anonymous> (<project>/test/integration/http-auth-limit.integration.test.js:32:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 429,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

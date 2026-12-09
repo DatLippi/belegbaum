@@ -1,0 +1,164 @@
+'use strict';
+
+/**
+ * E2E: E-Mail-Adressen nur mit Nachweis binden (Security-Audit 2026-12-09, Befund 4).
+ * - Team: neue Adressen werden eingeladen, die Person legt ihr Konto mit eigenem Passwort über den Link an.
+ * - Mit Mail-Bestätigung sieht der Einladende den Link für neue Adressen nicht, er geht nur an die Adresse.
+ * - Profil: Mit Mail-Bestätigung gilt eine neue Adresse erst nach dem Link an diese Adresse.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let db;
+let owner;
+
+async function loggedIn(email, password = PASSWORD) {
+  const c = app.client();
+  await c.login(email, password);
+  return c;
+}
+
+/** Systemmails (ohne SMTP nur im Log) während `fn` mitschneiden; Mail-Bestätigung ist dabei an. */
+async function withVerifyMails(fn) {
+  process.env.BELEGBAUM_REGISTRATION_VERIFY = '1';
+  const mails = [];
+  const orig = console.log;
+  console.log = (line, ...rest) => {
+    if (typeof line === 'string' && line.includes('Systemmail')) mails.push(JSON.parse(line));
+    else orig(line, ...rest);
+  };
+  try {
+    await fn(mails);
+  } finally {
+    console.log = orig;
+    delete process.env.BELEGBAUM_REGISTRATION_VERIFY;
+  }
+}
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  const testDb = require('../helpers/testDb');
+  await testDb.reset();
+  db = testDb.db;
+  await seedUser({ email: 'id-owner@test.de', companyName: 'Identität GmbH' });
+  owner = await loggedIn('id-owner@test.de');
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+test('Neue Team-Adresse: nur Einladung, Konto legt die Person mit eigenem Passwort an', opts, async () => {
+  const invite = await owner.post('/api/companies/users', { email: 'Neu@Team.de', role: 'accountant', password: 'Vom-Admin-gewaehlt-1' });
+  assert.equal(invite.status, 202);
+  assert.equal(invite.data.data.new_account, true);
+  assert.equal(invite.data.data.link_withheld, false, 'ohne Mail-Bestätigung bekommt der Einladende den Link');
+  assert.equal(await db.get("SELECT id FROM users WHERE email='neu@team.de'"), undefined, 'kein Konto vor der Annahme');
+  assert.equal((await app.client().post('/api/auth/login', { email: 'neu@team.de', password: 'Vom-Admin-gewaehlt-1' })).status, 401);
+
+  const token = invite.data.data.link.split('/invite/')[1];
+  const preview = await app.client().post('/api/auth/invite/preview', { token });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.data.data.email, 'neu@team.de');
+  assert.equal(preview.data.data.account_exists, false);
+  assert.equal((await app.client().post('/api/auth/invite/preview', { token: 'x'.repeat(40) })).status, 404);
+
+  const person = app.client();
+  const joined = await person.post('/api/auth/invite/register', { token, password: 'Eigenes-Passwort-42', name: 'Neue Person' });
+  assert.equal(joined.status, 201, JSON.stringify(joined.data));
+  const me = (await person.get('/api/auth/me')).data;
+  assert.equal(me.user.email, 'neu@team.de');
+  assert.equal(me.role, 'accountant');
+  assert.equal((await app.client().post('/api/auth/invite/register', { token, password: 'Noch-ein-Passwort-7' })).status, 404, 'Link nur einmal');
+  assert.equal((await app.client().post('/api/auth/login', { email: 'neu@team.de', password: 'Vom-Admin-gewaehlt-1' })).status, 401);
+  await loggedIn('neu@team.de', 'Eigenes-Passwort-42');
+});
+
+test('Einladung für eine neue Adresse: Konto existiert inzwischen → 409, anmelden und annehmen', opts, async () => {
+  const invite = await owner.post('/api/companies/users', { email: 'spaeter@team.de', role: 'member' });
+  const token = invite.data.data.link.split('/invite/')[1];
+  await seedUser({ email: 'spaeter@team.de', companyName: 'Eigene GmbH' });
+  assert.equal((await app.client().post('/api/auth/invite/register', { token, password: 'Eigenes-Passwort-42' })).status, 409);
+  const preview = await app.client().post('/api/auth/invite/preview', { token });
+  assert.equal(preview.data.data.account_exists, true);
+  const person = await loggedIn('spaeter@team.de');
+  assert.equal((await person.post('/api/auth/invite/accept', { token })).status, 200);
+});
+
+test('Mit Mail-Bestätigung: Link für neue Adressen nur an die Adresse, nicht an den Einladenden', opts, async () => {
+  await withVerifyMails(async (mails) => {
+    const invite = await owner.post('/api/companies/users', { email: 'postfach@team.de', role: 'member' });
+    assert.equal(invite.status, 202);
+    assert.equal(invite.data.data.link, '', 'kein Link für den Einladenden');
+    assert.equal(invite.data.data.link_withheld, true);
+    const mail = mails.find((m) => m.to === 'postfach@team.de');
+    assert.ok(mail, 'Einladung über den Mailserver der Instanz');
+    const token = /#\/invite\/([\w-]+)/.exec(mail.text)[1];
+    const joined = await app.client().post('/api/auth/invite/register', { token, password: 'Eigenes-Passwort-42' });
+    assert.equal(joined.status, 201);
+
+    // Bestehende Konten: Der Link bleibt sichtbar (annehmen kann ohnehin nur das Konto selbst)
+    await seedUser({ email: 'bekannt@team.de', companyName: 'Bekannt GmbH' });
+    const known = await owner.post('/api/companies/users', { email: 'bekannt@team.de', role: 'member' });
+    assert.equal(known.data.data.new_account, false);
+    assert.ok(known.data.data.link.includes('/#/invite/'));
+  });
+});
+
+test('Admin-Adresse lässt sich auch über eine Einladung nicht belegen', opts, async () => {
+  const { ADMIN_EMAIL } = require('../helpers/httpApp');
+  assert.equal((await owner.post('/api/companies/users', { email: ADMIN_EMAIL, role: 'member' })).status, 403);
+});
+
+test('Profiladresse mit Mail-Bestätigung: gilt erst nach dem Link, nur für das eigene Konto', opts, async () => {
+  await seedUser({ email: 'wechsel@test.de', companyName: 'Wechsel GmbH' });
+  await seedUser({ email: 'dritter@test.de', companyName: 'Dritter GmbH' });
+  const user = await loggedIn('wechsel@test.de');
+  await withVerifyMails(async (mails) => {
+    const res = await user.put('/api/settings/profile', { email: 'Neu-Wechsel@test.de', current_password: PASSWORD });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.email_pending, 'neu-wechsel@test.de');
+    assert.equal(res.data.data.email, 'wechsel@test.de', 'Adresse bleibt bis zur Bestätigung');
+    assert.equal((await app.client().post('/api/auth/login', { email: 'neu-wechsel@test.de', password: PASSWORD })).status, 401);
+    assert.ok(mails.some((m) => m.to === 'wechsel@test.de' && /angefordert/.test(m.subject)), 'Hinweis an die bisherige Adresse');
+    const mail = mails.find((m) => m.to === 'neu-wechsel@test.de');
+    const token = /#\/email-confirm\/([\w-]+)/.exec(mail.text)[1];
+
+    assert.equal((await app.client().post('/api/auth/email/confirm', { token })).status, 401, 'nur angemeldet');
+    const dritter = await loggedIn('dritter@test.de');
+    assert.equal((await dritter.post('/api/auth/email/confirm', { token })).status, 400, 'nur das anfordernde Konto');
+    assert.equal((await dritter.get('/api/auth/me')).data.user.email, 'dritter@test.de');
+
+    const ok = await user.post('/api/auth/email/confirm', { token });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    assert.equal(ok.data.data.email, 'neu-wechsel@test.de');
+    assert.equal((await user.get('/api/auth/me')).data.user.email, 'neu-wechsel@test.de', 'Sitzung erneuert');
+    assert.equal((await user.post('/api/auth/email/confirm', { token })).status, 400, 'Link nur einmal');
+    await loggedIn('neu-wechsel@test.de');
+
+    // Ein neuer Wechsel entwertet den vorigen Link; ist die Adresse inzwischen vergeben, gilt der Link nicht
+    mails.length = 0;
+    await user.put('/api/settings/profile', { email: 'erst@test.de', current_password: PASSWORD });
+    const erst = /#\/email-confirm\/([\w-]+)/.exec(mails.find((m) => m.to === 'erst@test.de').text)[1];
+    await user.put('/api/settings/profile', { email: 'zweit@test.de', current_password: PASSWORD });
+    const zweit = /#\/email-confirm\/([\w-]+)/.exec(mails.find((m) => m.to === 'zweit@test.de').text)[1];
+    assert.equal((await user.post('/api/auth/email/confirm', { token: erst })).status, 400, 'älterer Link entwertet');
+    await seedUser({ email: 'zweit@test.de', companyName: 'Zweit GmbH' });
+    assert.equal((await user.post('/api/auth/email/confirm', { token: zweit })).status, 409);
+  });
+});
+
+test('Profiladresse ohne Mail-Bestätigung: Wechsel wie bisher sofort', opts, async () => {
+  await seedUser({ email: 'sofort@test.de', companyName: 'Sofort GmbH' });
+  const user = await loggedIn('sofort@test.de');
+  const res = await user.put('/api/settings/profile', { email: 'sofort-neu@test.de', current_password: PASSWORD });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.email_pending, undefined);
+  assert.equal(res.data.data.email, 'sofort-neu@test.de');
+});

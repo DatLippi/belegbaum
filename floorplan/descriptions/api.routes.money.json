@@ -1,0 +1,234 @@
+{
+  "files": {
+    "src/routes/banks.js": {
+      "name": "Bankumsätze",
+      "description": "Liest Kontoauszüge aus einer Tabellendatei ein und ordnet Zahlungseingänge von Hand oder automatisch offenen Rechnungen zu; dabei wird die Zahlung verbucht."
+    },
+    "src/routes/einvoiceInbox.js": {
+      "name": "Postfach für E-Rechnungen",
+      "description": "Richtet das E-Mail-Postfach ein, aus dem eingehende elektronische Rechnungen geholt werden, testet die Verbindung und ruft es auf Wunsch sofort ab."
+    },
+    "src/routes/exchangeRates.js": {
+      "name": "Wechselkurse",
+      "description": "Speichert und zeigt die Wechselkurse je Währung und Datum, die die Firma für Fremdwährungen hinterlegt hat."
+    },
+    "src/routes/expenses.js": {
+      "name": "Ausgaben",
+      "description": "Verwaltet die Ausgaben der Firma und erfasst eingehende E-Rechnungen als Ausgabe samt Lieferant und Originaldatei."
+    },
+    "src/routes/gateways.js": {
+      "name": "Zahlungsanbieter einrichten",
+      "description": "Speichert die Zugangsdaten der Online-Zahlungsanbieter je Firma, erneuert deren Meldeadresse und prüft, ob die Verbindung klappt; Geheimnisse werden nie angezeigt."
+    },
+    "src/routes/pay.js": {
+      "name": "Rückkehr vom Zahlungsanbieter",
+      "description": "Nimmt Kunden nach einer Online-Zahlung oder einem Abbruch wieder in Empfang, holt den Zahlungsstand beim Anbieter und nimmt dessen automatische Meldungen entgegen."
+    },
+    "src/routes/payments.js": {
+      "name": "Zahlungen",
+      "description": "Erfasst, zeigt, ändert und löscht Zahlungseingänge; die Rechnungen werden danach als bezahlt oder offen neu berechnet."
+    },
+    "src/routes/recurringExpenses.js": {
+      "name": "Wiederkehrende Ausgaben",
+      "description": "Verwaltet Vorlagen für regelmäßige Ausgaben wie Miete und erfasst die fälligen auf Knopfdruck."
+    },
+    "src/routes/vendors.js": {
+      "name": "Lieferanten und Bestellungen",
+      "description": "Verwaltet Lieferanten und die Bestellungen bei ihnen und kann eine Bestellung als Ausgabe übernehmen."
+    }
+  },
+  "routes": {
+    "GET /api/banks": {
+      "name": "Bankumsätze anzeigen",
+      "description": "Listet die eingelesenen Bankumsätze, neueste zuerst, auf Wunsch nur mit einem bestimmten Status."
+    },
+    "POST /api/banks/import": {
+      "name": "Kontoauszug einlesen",
+      "description": "Liest Umsätze aus einer Tabellendatei (CSV) ein, höchstens 5000 je Import; Datum und Betrag müssen stimmen."
+    },
+    "POST /api/banks/auto-match": {
+      "name": "Automatisch zuordnen",
+      "description": "Sucht für jeden offenen Zahlungseingang eine Rechnung mit gleichem Restbetrag und passender Rechnungsnummer oder Kundennamen und bucht die Zahlung."
+    },
+    "POST /api/banks/:id/match": {
+      "name": "Umsatz zuordnen",
+      "description": "Ordnet einen Zahlungseingang von Hand einer offenen Rechnung zu und bucht die Zahlung, ohne die Rechnung zu überzahlen."
+    },
+    "POST /api/banks/:id/ignore": {
+      "name": "Umsatz ignorieren",
+      "description": "Markiert einen Bankumsatz als ignoriert; bereits zugeordnete Umsätze gehen nicht."
+    },
+    "DELETE /api/banks/:id": {
+      "name": "Umsatz löschen",
+      "description": "Löscht einen eingelesenen Bankumsatz; bereits zugeordnete Umsätze gehen nicht."
+    },
+    "GET /api/einvoice-inbox": {
+      "name": "Postfach anzeigen",
+      "description": "Zeigt die Postfach-Einstellungen ohne Passwort samt Status, letztem Abruf und jüngsten Fehlschlägen."
+    },
+    "PUT /api/einvoice-inbox": {
+      "name": "Postfach speichern",
+      "description": "Speichert Server, Benutzer, Ordner und Passwort des Postfachs; ein leeres Passwortfeld lässt das gespeicherte Passwort unverändert."
+    },
+    "POST /api/einvoice-inbox/test": {
+      "name": "Postfach testen",
+      "description": "Prüft die Verbindung zum Postfach, ohne E-Mails abzuholen."
+    },
+    "POST /api/einvoice-inbox/run": {
+      "name": "Postfach jetzt abrufen",
+      "description": "Holt neue E-Rechnungen sofort aus dem Postfach und legt sie als Ausgaben an; dafür ist Schreibrecht auf Ausgaben nötig."
+    },
+    "GET /api/exchange-rates": {
+      "name": "Wechselkurse anzeigen",
+      "description": "Listet alle gespeicherten Wechselkurse, neueste zuerst."
+    },
+    "GET /api/exchange-rates/:currency": {
+      "name": "Aktueller Kurs",
+      "description": "Liefert den neuesten gespeicherten Kurs für eine Währung, oder nichts, wenn keiner hinterlegt ist."
+    },
+    "POST /api/exchange-rates": {
+      "name": "Wechselkurs eintragen",
+      "description": "Speichert einen Kurs für eine Währung (dreistelliger Code) mit Datum; der Kurs muss größer als 0 sein."
+    },
+    "DELETE /api/exchange-rates/:id": {
+      "name": "Wechselkurs löschen",
+      "description": "Löscht einen gespeicherten Wechselkurs."
+    },
+    "GET /api/expenses/meta": {
+      "name": "Ausgabenarten",
+      "description": "Liefert die Liste der Ausgabenkategorien für die Auswahl."
+    },
+    "POST /api/expenses/einvoice": {
+      "name": "E-Rechnung erfassen",
+      "description": "Liest eine eingehende E-Rechnung (XML oder PDF) ein; mit Vorschau-Schalter zeigt es nur, was erkannt wurde, sonst wird eine Ausgabe angelegt, der Lieferant bei Bedarf neu erfasst und das Original archiviert."
+    },
+    "GET /api/expenses/:id/einvoice": {
+      "name": "E-Rechnung-Original laden",
+      "description": "Liefert die unveränderte Originaldatei der als Ausgabe erfassten E-Rechnung aus dem Archiv."
+    },
+    "GET /api/expenses": {
+      "name": "Ausgaben anzeigen",
+      "description": "Listet Ausgaben mit Suche und Filtern nach Kategorie, Kunde, Zeitraum und Weiterberechnung und nennt die Gesamtsumme."
+    },
+    "POST /api/expenses": {
+      "name": "Ausgabe erfassen",
+      "description": "Legt eine Ausgabe an; der Betrag ist Pflicht, und in einer gesperrten Buchungsperiode geht es nicht."
+    },
+    "PUT /api/expenses/:id": {
+      "name": "Ausgabe ändern",
+      "description": "Ändert eine Ausgabe, solange ihre Buchungsperiode offen ist; ein zwischenzeitlich geänderter Stand wird abgelehnt."
+    },
+    "DELETE /api/expenses/:id": {
+      "name": "Ausgabe löschen",
+      "description": "Löscht eine Ausgabe in offener Buchungsperiode; bei einer E-Rechnung wird die Löschung vorher im Archiv vermerkt."
+    },
+    "GET /api/gateways": {
+      "name": "Zahlungsanbieter anzeigen",
+      "description": "Listet die Zahlungsanbieter mit ihren Feldern und Hinweisen zu gesetzten Geheimnissen, nie mit den Werten."
+    },
+    "PUT /api/gateways/:gateway": {
+      "name": "Zahlungsanbieter speichern",
+      "description": "Speichert die Zugangsdaten eines Zahlungsanbieters; leere Geheimnisfelder lassen gespeicherte Werte unverändert."
+    },
+    "POST /api/gateways/:gateway/rotate-webhook-key": {
+      "name": "Meldeadresse erneuern",
+      "description": "Erzeugt eine neue geheime Meldeadresse für den Zahlungsanbieter; die alte wird sofort ungültig und muss beim Anbieter ersetzt werden."
+    },
+    "POST /api/gateways/:gateway/test": {
+      "name": "Zugangsdaten prüfen",
+      "description": "Prüft beim Zahlungsanbieter, ob die gespeicherten Zugangsdaten funktionieren."
+    },
+    "GET /api/pay/return/:token": {
+      "name": "Zurück von der Zahlung",
+      "description": "Fragt nach der Online-Zahlung den Stand beim Anbieter ab und schickt den Kunden zurück ins Portal mit dem Ergebnis."
+    },
+    "GET /api/pay/cancel/:token": {
+      "name": "Zahlung abgebrochen",
+      "description": "Beendet den offenen Zahlungsvorgang und schickt den Kunden zurück ins Portal."
+    },
+    "POST /api/pay/webhook/:id/:key": {
+      "name": "Meldung vom Zahlungsanbieter",
+      "description": "Der Zahlungsanbieter meldet hier eine Zahlung oder Änderung; die Adresse enthält einen geheimen Schlüssel, die Echtheit wird geprüft."
+    },
+    "GET /api/payments/meta": {
+      "name": "Zahlungsarten",
+      "description": "Liefert die möglichen Zahlungsarten mit ihren Namen für die Auswahl."
+    },
+    "GET /api/payments": {
+      "name": "Zahlungen anzeigen",
+      "description": "Listet Zahlungen mit Suche und Filtern nach Kunde, Rechnung und Zeitraum, neueste zuerst."
+    },
+    "GET /api/payments/:id": {
+      "name": "Zahlung ansehen",
+      "description": "Zeigt eine einzelne Zahlung mit dem Kundennamen."
+    },
+    "POST /api/payments": {
+      "name": "Zahlung erfassen",
+      "description": "Bucht eine Zahlung auf eine Rechnung oder verteilt sie auf die ältesten offenen Rechnungen des Kunden; meldet sie an die App und archiviert den neuen Stand."
+    },
+    "PUT /api/payments/:id": {
+      "name": "Zahlung ändern",
+      "description": "Ändert eine Zahlung, ohne dass die Rechnung überzahlt wird, und berechnet betroffene Rechnungen neu; in gesperrter Periode nicht möglich."
+    },
+    "DELETE /api/payments/:id": {
+      "name": "Zahlung löschen",
+      "description": "Löscht eine Zahlung in offener Buchungsperiode und berechnet die zugehörige Rechnung neu."
+    },
+    "GET /api/recurring-expenses": {
+      "name": "Wiederkehrende Ausgaben anzeigen",
+      "description": "Listet die Vorlagen für regelmäßige Ausgaben nach nächstem Termin."
+    },
+    "POST /api/recurring-expenses": {
+      "name": "Wiederkehrende Ausgabe anlegen",
+      "description": "Legt eine Vorlage mit Betrag, Rhythmus (täglich bis jährlich) und nächstem Termin an."
+    },
+    "PUT /api/recurring-expenses/:id": {
+      "name": "Wiederkehrende Ausgabe ändern",
+      "description": "Ändert Betrag, Rhythmus, Termine oder Status einer Vorlage."
+    },
+    "DELETE /api/recurring-expenses/:id": {
+      "name": "Wiederkehrende Ausgabe löschen",
+      "description": "Löscht eine Vorlage für regelmäßige Ausgaben."
+    },
+    "POST /api/recurring-expenses/run": {
+      "name": "Fällige Ausgaben erfassen",
+      "description": "Erfasst jetzt alle fälligen wiederkehrenden Ausgaben der Firma als echte Ausgaben."
+    },
+    "GET /api/vendors": {
+      "name": "Lieferanten anzeigen",
+      "description": "Listet die Lieferanten, auf Wunsch gefiltert nach Name oder E-Mail."
+    },
+    "POST /api/vendors": {
+      "name": "Lieferant anlegen",
+      "description": "Legt einen Lieferanten mit Kontaktdaten und Bankverbindung an; nur der Name ist Pflicht."
+    },
+    "PUT /api/vendors/:id": {
+      "name": "Lieferant ändern",
+      "description": "Ändert Lieferantendaten und hält die Änderung im Protokoll fest, auch weil geänderte Bankverbindungen betrugsrelevant sein können."
+    },
+    "DELETE /api/vendors/:id": {
+      "name": "Lieferant löschen",
+      "description": "Löscht einen Lieferanten und vermerkt es im Protokoll."
+    },
+    "GET /api/vendors/purchase-orders": {
+      "name": "Bestellungen anzeigen",
+      "description": "Listet alle Bestellungen bei Lieferanten, neueste zuerst."
+    },
+    "GET /api/vendors/purchase-orders/:id": {
+      "name": "Bestellung ansehen",
+      "description": "Zeigt eine Bestellung mit ihren Positionen."
+    },
+    "POST /api/vendors/purchase-orders": {
+      "name": "Bestellung anlegen",
+      "description": "Legt eine Bestellung bei einem Lieferanten mit Positionen an und rechnet die Summen aus; ohne Nummer wird eine vergeben."
+    },
+    "DELETE /api/vendors/purchase-orders/:id": {
+      "name": "Bestellung löschen",
+      "description": "Löscht eine Bestellung samt Positionen."
+    },
+    "POST /api/vendors/purchase-orders/:id/expense": {
+      "name": "Bestellung als Ausgabe übernehmen",
+      "description": "Macht aus einer Bestellung eine Ausgabe der Kategorie „Material“; das geht nur einmal und nur in offener Buchungsperiode."
+    }
+  }
+}

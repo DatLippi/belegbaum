@@ -1,0 +1,134 @@
+{
+  "files": {
+    "src/routes/portal.js": {
+      "name": "Kundenportal",
+      "description": "Alles, was ein Kunde nach der Anmeldung im Portal tut: Rechnungen und Angebote ansehen, Rechnungen bezahlen, Angebote annehmen, Passwort und Kontaktdaten pflegen."
+    },
+    "src/routes/public.js": {
+      "name": "Links ohne Anmeldung",
+      "description": "Lässt Kunden Rechnungen und Angebote über einen geheimen Link ohne Anmeldung ansehen, als PDF laden und Angebote annehmen; zählt außerdem das Öffnen von E-Mails."
+    }
+  },
+  "routes": {
+    "POST /api/portal/login": {
+      "name": "Im Portal anmelden",
+      "description": "Meldet einen Kunden mit E-Mail und Passwort (und Zwei-Faktor-Code, falls eingerichtet) im Portal an; zu viele Fehlversuche werden gebremst."
+    },
+    "POST /api/portal/magic-link/request": {
+      "name": "Anmeldelink anfordern",
+      "description": "Schickt dem Kunden einen Anmeldelink per E-Mail; die Antwort ist immer gleich, damit man nicht erkennt, ob die Adresse existiert."
+    },
+    "POST /api/portal/link-info": {
+      "name": "Link prüfen",
+      "description": "Prüft einen Anmelde- oder Einladungslink und zeigt Kundenname, Firma und Aussehen des Portals an, bevor es weitergeht."
+    },
+    "POST /api/portal/magic-link/consume": {
+      "name": "Mit Link anmelden",
+      "description": "Meldet den Kunden über seinen einmal nutzbaren Anmeldelink an, bei eingerichteter Zwei-Faktor-Anmeldung mit zusätzlichem Code."
+    },
+    "POST /api/portal/invite/accept": {
+      "name": "Portal-Einladung annehmen",
+      "description": "Legt über den Einladungslink das erste Passwort des Kunden fest und meldet ihn an."
+    },
+    "POST /api/portal/logout": {
+      "name": "Im Portal abmelden",
+      "description": "Beendet die Portal-Sitzung des Kunden und löscht das Anmelde-Cookie."
+    },
+    "GET /api/portal/me": {
+      "name": "Meine Angaben im Portal",
+      "description": "Liefert die Kontaktdaten des angemeldeten Kunden, ob Passwort und Zwei-Faktor eingerichtet sind, sowie Name und Aussehen der Firma."
+    },
+    "POST /api/portal/logout-all": {
+      "name": "Überall abmelden",
+      "description": "Beendet alle Portal-Sitzungen des Kunden auf allen Geräten und vermerkt das im Protokoll."
+    },
+    "POST /api/portal/password": {
+      "name": "Portal-Passwort ändern",
+      "description": "Setzt ein neues Portal-Passwort (das alte wird geprüft, bei Zwei-Faktor auch der Code) und beendet andere Sitzungen."
+    },
+    "POST /api/portal/2fa/setup": {
+      "name": "Zwei-Faktor einrichten",
+      "description": "Erzeugt ein Geheimnis samt QR-Code für die Authenticator-App des Kunden; aktiv wird es erst nach dem Bestätigen."
+    },
+    "POST /api/portal/2fa/enable": {
+      "name": "Zwei-Faktor einschalten",
+      "description": "Schaltet die Zwei-Faktor-Anmeldung des Kunden nach Passwort und Code ein."
+    },
+    "POST /api/portal/2fa/disable": {
+      "name": "Zwei-Faktor ausschalten",
+      "description": "Schaltet die Zwei-Faktor-Anmeldung des Kunden mit aktuellem Code oder Passwort aus und beendet andere Sitzungen."
+    },
+    "GET /api/portal/summary": {
+      "name": "Kontostand",
+      "description": "Zeigt dem Kunden, wie viel er insgesamt berechnet bekommen, schon bezahlt und noch offen hat; Entwürfe und stornierte Rechnungen zählen nicht."
+    },
+    "GET /api/portal/invoices": {
+      "name": "Meine Rechnungen",
+      "description": "Listet die Rechnungen des Kunden, neueste zuerst, ohne Entwürfe und Stornos, und zeigt, ob eine Online-Zahlung läuft."
+    },
+    "GET /api/portal/invoices/:id": {
+      "name": "Rechnung ansehen",
+      "description": "Zeigt eine Rechnung des Kunden mit Positionen, bisherigen Zahlungen und dem Stand einer laufenden Online-Zahlung."
+    },
+    "GET /api/portal/invoices/:id/pdf": {
+      "name": "Rechnung als PDF",
+      "description": "Liefert die Rechnung als PDF; ist die elektronische Rechnung eingeschaltet, steckt sie in der Datei."
+    },
+    "POST /api/portal/invoices/:id/pay": {
+      "name": "Rechnung bezahlen",
+      "description": "Zeigt ohne Angabe die möglichen Zahlungsarten und Überweisungsdaten; mit gewählter Art leitet es zum Zahlungsanbieter weiter."
+    },
+    "POST /api/portal/invoices/:id/confirm": {
+      "name": "Zahlung bestätigen",
+      "description": "Prüft nach der Rückkehr von einer älteren Stripe-Zahlung, ob sie geklappt hat oder noch läuft."
+    },
+    "GET /api/portal/quotes": {
+      "name": "Meine Angebote",
+      "description": "Listet die Angebote des Kunden, ohne Entwürfe und bereits in Rechnungen umgewandelte."
+    },
+    "GET /api/portal/quotes/:id": {
+      "name": "Angebot ansehen",
+      "description": "Zeigt ein Angebot mit Positionen und, falls vorhanden, Name und Zeitpunkt der Unterschrift."
+    },
+    "GET /api/portal/quotes/:id/pdf": {
+      "name": "Angebot als PDF",
+      "description": "Liefert das Angebot als PDF."
+    },
+    "POST /api/portal/quotes/:id/accept": {
+      "name": "Angebot annehmen",
+      "description": "Nimmt ein offenes Angebot mit Namen und Unterschrift des Kunden an; es geht nur einmal und wird protokolliert."
+    },
+    "PUT /api/portal/profile": {
+      "name": "Kontaktdaten ändern",
+      "description": "Speichert geänderte Kontaktdaten und Adresse des Kunden und vermerkt das im Protokoll."
+    },
+    "GET /api/portal/payments": {
+      "name": "Meine Zahlungen",
+      "description": "Listet alle Zahlungen des Kunden mit Datum, Betrag, Zahlart und zugehöriger Rechnung."
+    },
+    "GET /api/public/track/:token.gif": {
+      "name": "E-Mail-Öffnung zählen",
+      "description": "Liefert immer dasselbe winzige Bild und vermerkt dabei, dass eine verschickte E-Mail geöffnet wurde; Rechnungsstatus und Besucher-Angaben bleiben unberührt."
+    },
+    "GET /api/public/invoice/:token": {
+      "name": "Rechnung per Link",
+      "description": "Zeigt eine Rechnung über den geheimen Link und setzt sie von „versendet“ auf „angesehen“."
+    },
+    "GET /api/public/invoice/:token/pdf": {
+      "name": "Rechnung per Link als PDF",
+      "description": "Liefert die Rechnung über den geheimen Link als PDF; die Datei wird kurz zwischengespeichert."
+    },
+    "GET /api/public/quote/:token": {
+      "name": "Angebot per Link",
+      "description": "Zeigt ein Angebot über den geheimen Link und setzt es von „versendet“ auf „angesehen“."
+    },
+    "GET /api/public/quote/:token/pdf": {
+      "name": "Angebot per Link als PDF",
+      "description": "Liefert das Angebot über den geheimen Link als PDF; die Datei wird kurz zwischengespeichert."
+    },
+    "POST /api/public/quote/:token/approve": {
+      "name": "Angebot per Link annehmen",
+      "description": "Nimmt ein offenes Angebot über den geheimen Link mit Namen und Unterschrift an; es geht nur einmal und wird protokolliert."
+    }
+  }
+}

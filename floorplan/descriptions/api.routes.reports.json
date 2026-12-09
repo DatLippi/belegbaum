@@ -1,0 +1,158 @@
+{
+  "files": {
+    "src/routes/audit.js": {
+      "name": "Prüfprotokoll und Archiv",
+      "description": "Zeigt die manipulationssichere Änderungskette und das Belegarchiv, prüft deren Unversehrtheit und liefert Exporte und die Verfahrensdokumentation für die Betriebsprüfung."
+    },
+    "src/routes/dashboard.js": {
+      "name": "Startseite mit Kennzahlen",
+      "description": "Stellt die Zahlen für die Startübersicht zusammen: Umsatz, offene und überfällige Beträge, Ausgaben, letzte Rechnungen und Zahlungen, größte Kunden; was der Benutzer nicht sehen darf, bleibt weg."
+    },
+    "src/routes/exports.js": {
+      "name": "Datenexporte",
+      "description": "Liefert Rechnungen, Ausgaben, Zahlungen, Kunden, Produkte und den Buchungsstapel für DATEV als Tabellendatei zum Herunterladen."
+    },
+    "src/routes/import.js": {
+      "name": "Daten einlesen",
+      "description": "Liest Tabellendateien (CSV) mit Kunden, Produkten, Rechnungen und anderem ein und stellt passende Vorlagen bereit."
+    },
+    "src/routes/reports.js": {
+      "name": "Auswertungen",
+      "description": "Gewinn und Verlust, offene Posten, Umsatzsteuer, Umsatz je Kunde, Ausgaben je Kategorie, Tätigkeitsprotokoll und selbst zusammengestellte, speicherbare Auswertungen."
+    },
+    "src/routes/search.js": {
+      "name": "Suche",
+      "description": "Durchsucht Kunden, Rechnungen, Angebote, Zahlungen, Ausgaben und Produkte nach einem Suchwort, aber nur dort, wo der Benutzer lesen darf."
+    }
+  },
+  "routes": {
+    "GET /api/audit": {
+      "name": "Änderungsprotokoll",
+      "description": "Listet die Einträge der Änderungskette, neueste zuerst, auf Wunsch nur zu einem bestimmten Eintrag."
+    },
+    "GET /api/audit/stats": {
+      "name": "Archiv-Kennzahlen",
+      "description": "Zeigt, wie viele Einträge und archivierte Belege es gibt und wie der letzte Eintrag der Kette aussieht."
+    },
+    "GET /api/audit/verfahrensdokumentation": {
+      "name": "Verfahrensdokumentation",
+      "description": "Liefert die Verfahrensdokumentation für die Betriebsprüfung als Textdatei, ausgefüllt mit Firmendaten und aktuellem Prüfstand."
+    },
+    "GET /api/audit/verify": {
+      "name": "Unversehrtheit prüfen",
+      "description": "Prüft, ob Kette und Archiv unverändert sind; mit Tiefenprüfung werden auch die archivierten PDFs kontrolliert."
+    },
+    "GET /api/audit/export": {
+      "name": "Prüfexport herunterladen",
+      "description": "Liefert Änderungskette und archivierte Belege als eine Datei für die Betriebsprüfung; Belegarten ohne Leserecht fehlen."
+    },
+    "GET /api/audit/archive": {
+      "name": "Archivierte Belege",
+      "description": "Listet archivierte Belege ohne PDF-Inhalte, nur für Belegarten mit Leserecht."
+    },
+    "GET /api/audit/archive/:entity/:id": {
+      "name": "Versionen eines Belegs",
+      "description": "Listet alle archivierten Versionen eines Belegs, neueste zuerst."
+    },
+    "GET /api/audit/archive/:entity/:id/:version": {
+      "name": "Archivierte Version ansehen",
+      "description": "Zeigt den vollständigen Inhalt einer archivierten Belegversion."
+    },
+    "GET /api/audit/archive/:entity/:id/:version/pdf": {
+      "name": "Archiviertes PDF laden",
+      "description": "Liefert das archivierte PDF einer Belegversion; bei Eingangsrechnungen kommt das Original als XML oder PDF."
+    },
+    "GET /api/dashboard": {
+      "name": "Startübersicht",
+      "description": "Liefert Kennzahlen, Monatsverlauf von Einnahmen und Ausgaben, Rechnungen nach Status, letzte Rechnungen und Zahlungen sowie die fünf größten Kunden."
+    },
+    "GET /api/exports/invoices.csv": {
+      "name": "Rechnungen exportieren",
+      "description": "Lädt die Rechnungen eines Zeitraums als Tabellendatei herunter."
+    },
+    "GET /api/exports/expenses.csv": {
+      "name": "Ausgaben exportieren",
+      "description": "Lädt die Ausgaben eines Zeitraums als Tabellendatei herunter."
+    },
+    "GET /api/exports/payments.csv": {
+      "name": "Zahlungen exportieren",
+      "description": "Lädt die Zahlungen eines Zeitraums als Tabellendatei herunter."
+    },
+    "GET /api/exports/clients.csv": {
+      "name": "Kunden exportieren",
+      "description": "Lädt alle Kunden als Tabellendatei herunter."
+    },
+    "GET /api/exports/products.csv": {
+      "name": "Produkte exportieren",
+      "description": "Lädt alle Produkte als Tabellendatei herunter."
+    },
+    "GET /api/exports/datev.csv": {
+      "name": "DATEV-Export",
+      "description": "Lädt Rechnungen und Ausgaben eines Zeitraums als Buchungsstapel für DATEV herunter; dafür sind Leserechte auf Rechnungen und Ausgaben nötig."
+    },
+    "GET /api/import/templates/:kind": {
+      "name": "Importvorlage laden",
+      "description": "Liefert eine leere Tabellenvorlage für die gewählte Art von Daten, etwa Kunden oder Produkte."
+    },
+    "POST /api/import/:kind": {
+      "name": "Daten importieren",
+      "description": "Liest Zeilen aus einer Tabellendatei ein; mit Probelauf wird nur geprüft; es braucht Schreibrecht auf das Ziel, und es laufen nur wenige Importe gleichzeitig."
+    },
+    "GET /api/reports/builder/meta": {
+      "name": "Auswertung: Auswahlmöglichkeiten",
+      "description": "Nennt die Datenquellen, Felder und Bedingungen, aus denen eine eigene Auswertung gebaut werden kann, soweit der Benutzer lesen darf."
+    },
+    "POST /api/reports/builder/run": {
+      "name": "Eigene Auswertung ausführen",
+      "description": "Führt eine selbst zusammengestellte Auswertung aus, ohne sie zu speichern; auf Wunsch als Tabellendatei."
+    },
+    "GET /api/reports/saved": {
+      "name": "Gespeicherte Auswertungen",
+      "description": "Listet die gespeicherten Auswertungen der Firma nach Namen."
+    },
+    "POST /api/reports/saved": {
+      "name": "Auswertung speichern",
+      "description": "Speichert eine selbst gebaute Auswertung unter einem eindeutigen Namen; höchstens 200 je Firma."
+    },
+    "PUT /api/reports/saved/:id": {
+      "name": "Gespeicherte Auswertung ändern",
+      "description": "Ändert Namen oder Aufbau einer gespeicherten Auswertung."
+    },
+    "DELETE /api/reports/saved/:id": {
+      "name": "Gespeicherte Auswertung löschen",
+      "description": "Löscht eine gespeicherte Auswertung und vermerkt es im Protokoll."
+    },
+    "POST /api/reports/saved/:id/run": {
+      "name": "Gespeicherte Auswertung ausführen",
+      "description": "Führt eine gespeicherte Auswertung mit aktuellen Daten aus, auf Wunsch als Tabellendatei."
+    },
+    "GET /api/reports/profit-loss": {
+      "name": "Gewinn und Verlust",
+      "description": "Zeigt je Monat eines Jahres die bezahlten Einnahmen, die Ausgaben und den Gewinn."
+    },
+    "GET /api/reports/aged-receivables": {
+      "name": "Offene Posten nach Alter",
+      "description": "Zeigt offene Rechnungen nach Überfälligkeit in Stufen bis 30, 60, 90 und über 90 Tage samt Summen."
+    },
+    "GET /api/reports/tax-summary": {
+      "name": "Umsatzsteuer",
+      "description": "Zeigt je Steuersatz Netto und Steuer der ausgestellten Rechnungen eines Zeitraums, Gutschriften mindern sie, dazu die Steuer der Ausgaben."
+    },
+    "GET /api/reports/sales-by-client": {
+      "name": "Umsatz je Kunde",
+      "description": "Zeigt je Kunde Rechnungsanzahl, Umsatz, Bezahltes und Offenes in einem Zeitraum, größte zuerst."
+    },
+    "GET /api/reports/expenses-by-category": {
+      "name": "Ausgaben je Kategorie",
+      "description": "Zeigt die Ausgaben eines Zeitraums nach Kategorie, größte zuerst, mit Gesamtsumme."
+    },
+    "GET /api/reports/activity": {
+      "name": "Tätigkeitsprotokoll",
+      "description": "Zeigt die letzten 100 Protokolleinträge der Firma; nur mit Leserecht auf Archiv und Prüfprotokoll."
+    },
+    "GET /api/search": {
+      "name": "Suchen",
+      "description": "Sucht ab zwei Zeichen in Kunden, Rechnungen, Angeboten, Zahlungen, Ausgaben und Produkten und liefert die Treffer nach Gruppen."
+    }
+  }
+}

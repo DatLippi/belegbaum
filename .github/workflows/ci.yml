@@ -1,0 +1,153 @@
+name: CI
+
+# Läuft bei Pushes auf main, bei Pull Requests (auch aus Forks) und manuell per workflow_dispatch.
+# Braucht weder Secrets noch eigene Runner: die Datenbank kommt als Service-Container, alle Werte stehen unten.
+# Pull Requests, die nur Markdown ändern, lösen keinen Lauf aus. Das betrifft vor allem den Bot-PR der
+# README-Bereiche (readme-bereiche.yml): Läufe, die github-actions[bot] auslöst, wartet GitHub sonst als
+# „action_required“ auf eine Freigabe von Hand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+# Ein neuer Push auf dieselbe PR bricht den veralteten Lauf ab.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Minimale Rechte für das GITHUB_TOKEN (nur Code lesen)
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: belegbaum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: belegbaum
+      BELEGBAUM_SECRET: ci-secret
+      BELEGBAUM_SCHEDULER: '0'
+      BELEGBAUM_ADMIN_PSQL: psql -h 127.0.0.1 -U postgres -d postgres
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # pg_dump/pg_restore müssen zur Server-Version (16) passen; der Runner bringt eine neuere mit,
+      # deren Dump (z. B. `SET transaction_timeout`) PostgreSQL 16 nicht einspielen kann.
+      - name: PostgreSQL-16-Client installieren
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      # Bekannte Schwachstellen in Laufzeit-Abhängigkeiten brechen den Build ab.
+      # `npm ci` prüft zugleich, dass package-lock.json zu package.json passt.
+      - name: Abhängigkeiten auf Schwachstellen prüfen
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Linting & Typprüfung
+        run: npm run check
+
+      - name: Schema anlegen
+        run: npm run db:migrate
+
+      - name: Unit-Tests (+ übersprungene Integration)
+        run: npm test
+
+      # Parallel: je Testprozess eine eigene DB-Kopie (BELEGBAUM_TEST_DB_SLOTS, Standard 4)
+      - name: DB-Integrationstests
+        run: npm run test:integration
+
+      - name: Demo-Daten
+        run: npm run seed
+
+      - name: Server starten, Smoke- & UI-Tests
+        run: |
+          nohup node src/server.js > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          echo "--- health ---"; curl -sf http://localhost:3000/api/health
+          echo "--- ready ---";  curl -sf http://localhost:3000/api/ready
+          npm run smoke
+          npm run test:ui
+
+      - name: Logs bei Fehlschlag
+        if: failure()
+        run: cat /tmp/server.log || true
+
+  # XRechnung/ZUGFeRD gegen XSD, EN16931- und XRechnung-3.0-Schematron sowie PDF/A-3 (Mustang-Validator, Prüfsumme fix).
+  # Läuft parallel zum Test-Job und nur, wenn Dateien geändert wurden, die die erzeugten E-Rechnungen beeinflussen.
+  einvoice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Betroffene Dateien prüfen
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          PATTERN='^(src/(exports|zugferd|pdf|pdfService|i18n|utils)\.js|src/fonts/|scripts/(einvoice-samples\.js|validate-einvoice\.sh)|package(-lock)?\.json|\.github/workflows/ci\.yml)'
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE "$PATTERN"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Keine Änderung an E-Rechnungs-relevanten Dateien – Validierung übersprungen."
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+
+      - uses: actions/cache@v6
+        if: steps.changes.outputs.run == 'true'
+        with:
+          path: ~/.cache/belegbaum
+          key: mustang-${{ hashFiles('scripts/validate-einvoice.sh') }}
+
+      - name: E-Rechnungen validieren
+        if: steps.changes.outputs.run == 'true'
+        run: npm run validate:einvoice

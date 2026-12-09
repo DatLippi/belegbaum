@@ -1,0 +1,627 @@
+{
+  "$schema": "floorplan/architecture@1",
+  "audience": "everyone",
+  "project": {
+    "name": "Belegbaum",
+    "summary": "Selbst gehostete Buchhaltungs- und Rechnungssoftware: Kunden, Angebote, Rechnungen, Projekte und Zeiten, Zahlungen, Mahnwesen, Ausgaben, E-Rechnung und Auswertungen. Ein Node.js-Server mit PostgreSQL liefert die Weboberfläche für das Büro und ein Kundenportal aus.",
+    "entrypoints": [
+      "src/server.js",
+      "public/js/app.js"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "web",
+      "label": "Weboberfläche",
+      "kind": "ui",
+      "summary": "Die Seiten im Browser: Verwaltung fürs Büro, Kundenportal und öffentliche Beleglinks.",
+      "paths": [
+        "public/**"
+      ]
+    },
+    {
+      "id": "web.core",
+      "parent": "web",
+      "label": "Gerüst der Oberfläche",
+      "kind": "library",
+      "summary": "Startseite, Navigation, Bausteine wie Tabellen und Dialoge sowie der Weg, über den alle Seiten mit dem Server sprechen.",
+      "paths": [
+        "public/index.html",
+        "public/js/app.js",
+        "public/js/api.js",
+        "public/js/ui.js",
+        "public/js/widgets.js",
+        "public/js/globals.d.ts",
+        "public/css/app.css"
+      ]
+    },
+    {
+      "id": "web.views",
+      "parent": "web",
+      "label": "Verwaltungsseiten",
+      "kind": "feature",
+      "summary": "Die Seiten, mit denen das Büro arbeitet: Kunden, Belege, Projekte, Zeiten, Ausgaben, Zahlungen, Berichte und Einstellungen.",
+      "paths": [
+        "public/js/views/**"
+      ]
+    },
+    {
+      "id": "web.portal",
+      "parent": "web",
+      "label": "Kundenportal & öffentliche Links",
+      "kind": "feature",
+      "summary": "Was Kunden sehen: Anmeldung im Portal, Einladungen, ihre Rechnungen und Angebote, Online-Zahlung und Unterschrift.",
+      "paths": [
+        "public/js/views/portal.js",
+        "public/js/views/public.js",
+        "public/js/views/invite.js"
+      ]
+    },
+    {
+      "id": "web.i18n",
+      "parent": "web",
+      "label": "Übersetzungen",
+      "kind": "library",
+      "summary": "Texte der Oberfläche auf Deutsch und Englisch.",
+      "paths": [
+        "public/js/i18n.js",
+        "public/js/i18n/**"
+      ]
+    },
+    {
+      "id": "web.docs",
+      "parent": "web",
+      "label": "Doku der Schnittstelle",
+      "kind": "feature",
+      "summary": "Seite unter /docs, die die Schnittstelle für andere Programme beschreibt.",
+      "paths": [
+        "public/docs.html",
+        "public/js/docs.js",
+        "public/css/docs.css"
+      ]
+    },
+    {
+      "id": "api",
+      "label": "Server",
+      "kind": "service",
+      "summary": "Nimmt alle Anfragen entgegen, prüft Anmeldung und Rechte, rechnet, speichert und erzeugt PDFs und E-Rechnungen.",
+      "paths": [
+        "src/**"
+      ]
+    },
+    {
+      "id": "api.core",
+      "parent": "api",
+      "label": "Serverkern & Schutz",
+      "kind": "library",
+      "summary": "Startet den Server, setzt Sicherheitsregeln, begrenzt Anfragen, meldet Fehler verständlich und beschreibt die Schnittstelle.",
+      "paths": [
+        "src/server.js",
+        "src/http.js",
+        "src/errorHandler.js",
+        "src/errorMessages.js",
+        "src/maintenance.js",
+        "src/monitoring.js",
+        "src/sentry.js",
+        "src/securityHeaders.js",
+        "src/securityChecks.js",
+        "src/netGuard.js",
+        "src/pagination.js",
+        "src/utils.js",
+        "src/i18n.js",
+        "src/concurrency.js",
+        "src/openapi.js"
+      ]
+    },
+    {
+      "id": "api.auth",
+      "parent": "api",
+      "label": "Anmeldung & Rechte",
+      "kind": "library",
+      "summary": "Anmeldung für Team und Kunden, Zwei-Faktor-Codes, Sitzungen, Einladungen, Rollen mit Rechten je Bereich und verschlüsselte Zugangsdaten.",
+      "paths": [
+        "src/auth.js",
+        "src/sessions.js",
+        "src/sessionCookies.js",
+        "src/appSessions.js",
+        "src/totp.js",
+        "src/security.js",
+        "src/throttleStore.js",
+        "src/commonPasswords.js",
+        "src/permissions.js",
+        "src/ownership.js",
+        "src/portalAuth.js",
+        "src/portalLogin.js",
+        "src/teamInvites.js",
+        "src/accountVerify.js",
+        "src/secretBox.js",
+        "src/redact.js"
+      ]
+    },
+    {
+      "id": "api.docs",
+      "parent": "api",
+      "label": "Belege & Preise",
+      "kind": "library",
+      "summary": "Rechnet Belege durch (Positionen, Rabatte, Steuer), wählt Kundenpreise, führt Mahnungen, Kontoauszüge und Unterschriften.",
+      "paths": [
+        "src/documents.js",
+        "src/pricing.js",
+        "src/dunning.js",
+        "src/statements.js",
+        "src/signature.js"
+      ]
+    },
+    {
+      "id": "api.automation",
+      "parent": "api",
+      "label": "Zeitplaner",
+      "kind": "worker",
+      "summary": "Läuft im Hintergrund und erzeugt regelmäßig wiederkehrende Rechnungen, Angebote und Ausgaben und startet den Mahnlauf.",
+      "paths": [
+        "src/scheduler.js",
+        "src/recurring.js",
+        "src/recurringQuotes.js",
+        "src/recurringExpenses.js"
+      ]
+    },
+    {
+      "id": "api.pdf",
+      "parent": "api",
+      "label": "PDF & E-Rechnung",
+      "kind": "library",
+      "summary": "Erstellt Beleg-PDFs und ZUGFeRD/XRechnung, liest eingehende E-Rechnungen und holt sie aus dem E-Mail-Postfach.",
+      "paths": [
+        "src/pdf.js",
+        "src/pdfService.js",
+        "src/zugferd.js",
+        "src/xml.js",
+        "src/einvoiceImport.js",
+        "src/einvoiceInbox.js",
+        "src/expenseEinvoice.js"
+      ]
+    },
+    {
+      "id": "api.payments",
+      "parent": "api",
+      "label": "Online-Zahlung",
+      "kind": "library",
+      "summary": "Bezahlen im Kundenportal über Stripe, PayPal oder Überweisung und das Verbuchen eingehender Zahlungen.",
+      "paths": [
+        "src/onlinePayments.js",
+        "src/payments.js",
+        "src/gatewayConfig.js",
+        "src/integrations/**"
+      ]
+    },
+    {
+      "id": "api.records",
+      "parent": "api",
+      "label": "Archiv, Import & Auswertung",
+      "kind": "library",
+      "summary": "Fälschungssicheres GoBD-Archiv, Datensicherung, CSV-Import und -Export, DATEV und eigene Auswertungen.",
+      "paths": [
+        "src/archive.js",
+        "src/backup.js",
+        "src/exports.js",
+        "src/importer.js",
+        "src/csv.js",
+        "src/reportBuilder.js"
+      ]
+    },
+    {
+      "id": "api.messaging",
+      "parent": "api",
+      "label": "Nachrichten nach außen",
+      "kind": "library",
+      "summary": "Verschickt E-Mails, benachrichtigt fremde Systeme automatisch über Ereignisse, schickt Push-Nachrichten und gleicht Daten mit einer Mobil-App ab.",
+      "paths": [
+        "src/mailer.js",
+        "src/webhooks.js",
+        "src/push.js",
+        "src/sync.js"
+      ]
+    },
+    {
+      "id": "api.data",
+      "parent": "api",
+      "label": "Datenbank-Anbindung",
+      "kind": "data",
+      "summary": "Verbindung zur Datenbank, Aufbau und schrittweise Erweiterung der Tabellen und Beispieldaten.",
+      "paths": [
+        "src/db.js",
+        "src/migrations.js",
+        "src/migrations/**",
+        "src/seed.js"
+      ]
+    },
+    {
+      "id": "api.routes",
+      "parent": "api",
+      "label": "Server-Adressen",
+      "kind": "feature",
+      "summary": "Die Adressen, die Oberfläche, Portal und andere Programme aufrufen, nach Bereichen sortiert.",
+      "paths": [
+        "src/routes/**"
+      ]
+    },
+    {
+      "id": "api.routes.sales",
+      "parent": "api.routes",
+      "label": "Rechnungen & Angebote",
+      "kind": "feature",
+      "summary": "Rechnungen, Angebote, Wiederkehrendes, Mahnungen und E-Mail-Versand.",
+      "paths": [
+        "src/routes/invoices.js",
+        "src/routes/quotes.js",
+        "src/routes/recurring.js",
+        "src/routes/recurringQuotes.js",
+        "src/routes/dunning.js",
+        "src/routes/email.js"
+      ]
+    },
+    {
+      "id": "api.routes.master",
+      "parent": "api.routes",
+      "label": "Kunden & Produkte",
+      "kind": "feature",
+      "summary": "Kunden, Kundengruppen, Produkte, Zusatzfelder und Anhänge.",
+      "paths": [
+        "src/routes/clients.js",
+        "src/routes/clientGroups.js",
+        "src/routes/products.js",
+        "src/routes/customFields.js",
+        "src/routes/attachments.js"
+      ]
+    },
+    {
+      "id": "api.routes.money",
+      "parent": "api.routes",
+      "label": "Geld & Einkauf",
+      "kind": "feature",
+      "summary": "Zahlungen, Zahlungsanbieter, Bankabgleich, Ausgaben, Lieferanten, Wechselkurse und das E-Rechnungs-Postfach.",
+      "paths": [
+        "src/routes/payments.js",
+        "src/routes/pay.js",
+        "src/routes/gateways.js",
+        "src/routes/banks.js",
+        "src/routes/expenses.js",
+        "src/routes/recurringExpenses.js",
+        "src/routes/vendors.js",
+        "src/routes/exchangeRates.js",
+        "src/routes/einvoiceInbox.js"
+      ]
+    },
+    {
+      "id": "api.routes.work",
+      "parent": "api.routes",
+      "label": "Projekte & Zeiten",
+      "kind": "feature",
+      "summary": "Projekte, Aufgaben, Kanban-Board und Zeiterfassung.",
+      "paths": [
+        "src/routes/projects.js"
+      ]
+    },
+    {
+      "id": "api.routes.reports",
+      "parent": "api.routes",
+      "label": "Auswertung & Daten",
+      "kind": "feature",
+      "summary": "Startseite mit Kennzahlen, Berichte, Suche, Exporte, Import und Archiv.",
+      "paths": [
+        "src/routes/dashboard.js",
+        "src/routes/reports.js",
+        "src/routes/search.js",
+        "src/routes/exports.js",
+        "src/routes/import.js",
+        "src/routes/audit.js"
+      ]
+    },
+    {
+      "id": "api.routes.account",
+      "parent": "api.routes",
+      "label": "Konto & Einstellungen",
+      "kind": "feature",
+      "summary": "Anmeldung, Zwei-Faktor, Firmen, Einstellungen, Zugangsschlüssel für Programme, automatische Benachrichtigungen an fremde Systeme, Geräte, Sicherung und Überwachung.",
+      "paths": [
+        "src/routes/auth.js",
+        "src/routes/twofa.js",
+        "src/routes/companies.js",
+        "src/routes/settings.js",
+        "src/routes/apiTokens.js",
+        "src/routes/webhooks.js",
+        "src/routes/devices.js",
+        "src/routes/sync.js",
+        "src/routes/backups.js",
+        "src/routes/monitoring.js"
+      ]
+    },
+    {
+      "id": "api.routes.customer",
+      "parent": "api.routes",
+      "label": "Portal & öffentliche Links",
+      "kind": "feature",
+      "summary": "Adressen, die Kunden ohne Büro-Anmeldung nutzen: Portal, Beleglinks, Unterschrift und Bezahlen.",
+      "paths": [
+        "src/routes/portal.js",
+        "src/routes/public.js"
+      ]
+    },
+    {
+      "id": "tests",
+      "label": "Tests",
+      "kind": "test",
+      "summary": "Automatische Prüfungen der Bausteine und, mit Testdatenbank, des ganzen Servers.",
+      "paths": [
+        "test/**"
+      ]
+    },
+    {
+      "id": "tests.unit",
+      "parent": "tests",
+      "label": "Einzeltests",
+      "kind": "test",
+      "summary": "Prüfen einzelne Bausteine ohne Datenbank.",
+      "paths": [
+        "test/*.js"
+      ]
+    },
+    {
+      "id": "tests.integration",
+      "parent": "tests",
+      "label": "Gesamttests mit Datenbank",
+      "kind": "test",
+      "summary": "Rufen die echten Server-Adressen gegen eine Testdatenbank auf.",
+      "paths": [
+        "test/integration/**"
+      ]
+    },
+    {
+      "id": "tests.helpers",
+      "parent": "tests",
+      "label": "Test-Hilfen",
+      "kind": "library",
+      "summary": "Testdatenbank und Test-Server für die Gesamttests.",
+      "paths": [
+        "test/helpers/**"
+      ]
+    },
+    {
+      "id": "scripts",
+      "label": "Werkzeuge & Betrieb",
+      "kind": "script",
+      "summary": "Start im Container, Neustart, Datenbank-Rechte, Last- und Oberflächentests, Prüfung der E-Rechnungen.",
+      "paths": [
+        "scripts/**",
+        "eslint.config.js"
+      ]
+    },
+    {
+      "id": "postgres",
+      "label": "PostgreSQL-Datenbank",
+      "kind": "external",
+      "summary": "Speichert alle Firmen, Kunden, Belege, Zahlungen und das Archiv.",
+      "packages": [
+        "npm:pg"
+      ]
+    },
+    {
+      "id": "smtp",
+      "label": "Mailserver (SMTP)",
+      "kind": "external",
+      "summary": "Versendet Rechnungen, Mahnungen und Einladungen per E-Mail.",
+      "packages": [
+        "npm:nodemailer"
+      ]
+    },
+    {
+      "id": "imap",
+      "label": "E-Rechnungs-Postfach (IMAP)",
+      "kind": "external",
+      "summary": "Postfach, aus dem eingehende E-Rechnungen abgeholt werden.",
+      "packages": [
+        "npm:imapflow"
+      ]
+    },
+    {
+      "id": "stripe",
+      "label": "Stripe",
+      "kind": "external",
+      "summary": "Kartenzahlung und SEPA-Lastschrift im Kundenportal.",
+      "hosts": [
+        "api.stripe.com",
+        "checkout.stripe*"
+      ]
+    },
+    {
+      "id": "paypal",
+      "label": "PayPal",
+      "kind": "external",
+      "summary": "Bezahlen per PayPal im Kundenportal.",
+      "hosts": [
+        "api-m.paypal.com",
+        "api-m.sandbox.paypal.com"
+      ]
+    },
+    {
+      "id": "firebase",
+      "label": "Google Firebase (Push)",
+      "kind": "external",
+      "summary": "Stellt Push-Nachrichten an die Mobil-App zu.",
+      "hosts": [
+        "fcm.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com"
+      ]
+    },
+    {
+      "id": "sentry",
+      "label": "Sentry",
+      "kind": "external",
+      "summary": "Optionaler Dienst, der Serverfehler sammelt.",
+      "hosts": [
+        "*.ingest.sentry.io"
+      ]
+    },
+    {
+      "id": "readme-bereiche",
+      "label": "README-Bereiche",
+      "kind": "script",
+      "summary": "Pflegt Technik-Badges und Verzeichnisbaum der README per readme-ai offline; Vorschlag als Pull Request.",
+      "paths": [
+        "scripts/readme_bereiche.py"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "stripe",
+      "to": "src/routes/pay.js",
+      "kind": "http",
+      "label": "Webhook",
+      "description": "Stripe meldet bezahlte Rechnungen an POST /api/pay/webhook/:id/:key; die Signatur wird geprüft, dann wird die Zahlung einmalig gebucht."
+    },
+    {
+      "from": "paypal",
+      "to": "src/routes/pay.js",
+      "kind": "http",
+      "label": "Webhook",
+      "description": "PayPal meldet Zahlungen an dieselbe Webhook-Adresse."
+    },
+    {
+      "from": "src/server.js",
+      "to": "src/scheduler.js",
+      "kind": "call",
+      "label": "startet",
+      "description": "Beim Serverstart wird der Zeitplaner gestartet und läuft dann in festem Abstand."
+    }
+  ],
+  "annotations": [
+    {
+      "path": "src/openapi.js",
+      "note": "Größte Datei (≈2.600 Zeilen): beschreibt die gesamte Schnittstelle von Hand und muss bei jeder neuen Adresse mitgepflegt werden.",
+      "tags": [
+        "hotspot"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "invoice",
+      "title": "Rechnung schreiben und verschicken",
+      "steps": [
+        {
+          "node": "public/js/views/documents.js",
+          "note": "Im Büro wird eine Rechnung angelegt und auf „Senden“ geklickt."
+        },
+        {
+          "node": "src/routes/invoices.js",
+          "note": "Der Server nimmt die Rechnung an, prüft Rechte und Periodensperre."
+        },
+        {
+          "node": "src/documents.js",
+          "note": "Summen, Rabatte und Steuer werden berechnet und gespeichert."
+        },
+        {
+          "node": "api.pdf",
+          "note": "Das PDF entsteht, auf Wunsch als ZUGFeRD mit eingebetteter E-Rechnung."
+        },
+        {
+          "node": "src/mailer.js",
+          "note": "Die Rechnung geht als Anhang an den Kunden."
+        },
+        {
+          "node": "smtp",
+          "note": "Der Mailserver stellt die E-Mail zu."
+        }
+      ]
+    },
+    {
+      "id": "pay",
+      "title": "Kunde bezahlt online",
+      "steps": [
+        {
+          "node": "public/js/views/portal.js",
+          "note": "Der Kunde öffnet seine Rechnung im Portal und klickt auf „Bezahlen“."
+        },
+        {
+          "node": "src/routes/portal.js",
+          "note": "Das Portal startet die Zahlung für diese Rechnung."
+        },
+        {
+          "node": "src/onlinePayments.js",
+          "note": "Wählt den Zahlungsanbieter der Firma und bereitet die Zahlung vor."
+        },
+        {
+          "node": "stripe",
+          "note": "Der Kunde bezahlt bei Stripe."
+        },
+        {
+          "node": "src/routes/pay.js",
+          "note": "Stripe meldet den Zahlungseingang; der Server prüft die Signatur und bucht die Zahlung genau einmal."
+        }
+      ]
+    },
+    {
+      "id": "einvoice-in",
+      "title": "E-Rechnung eines Lieferanten empfangen",
+      "steps": [
+        {
+          "node": "imap",
+          "note": "Eine XRechnung oder ZUGFeRD-PDF landet im E-Rechnungs-Postfach."
+        },
+        {
+          "node": "src/einvoiceInbox.js",
+          "note": "Der Server holt neue Anhänge aus dem Postfach."
+        },
+        {
+          "node": "src/einvoiceImport.js",
+          "note": "Liest die E-Rechnung und prüft sie auf Plausibilität."
+        },
+        {
+          "node": "src/expenseEinvoice.js",
+          "note": "Legt eine Ausgabe an, ordnet den Lieferanten zu und verhindert Doppelte."
+        },
+        {
+          "node": "src/archive.js",
+          "note": "Das Original wird unverändert im GoBD-Archiv abgelegt."
+        }
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "node": "web",
+      "title": "Was ist Belegbaum?",
+      "note": "Eine Buchhaltungs- und Rechnungssoftware, die auf dem eigenen Server läuft. Hier siehst du die Seiten, die im Browser angezeigt werden."
+    },
+    {
+      "node": "web.portal",
+      "title": "Was Kunden sehen",
+      "note": "Kunden melden sich im Portal an, sehen ihre Belege, unterschreiben Angebote und bezahlen online."
+    },
+    {
+      "node": "api",
+      "title": "Der Server",
+      "note": "Hier passiert die eigentliche Arbeit: Anmeldung und Rechte, Rechnen, PDFs, E-Rechnung, Archiv und Zeitplaner."
+    },
+    {
+      "node": "api.routes",
+      "title": "Die Adressen des Servers",
+      "note": "Jede Seite der Oberfläche ruft eine dieser Adressen auf. Sie sind nach Bereichen wie Rechnungen oder Geld sortiert."
+    },
+    {
+      "node": "postgres",
+      "title": "Wo die Daten liegen",
+      "note": "Alles wird in einer PostgreSQL-Datenbank gespeichert. Dazu kommen Mailserver, Stripe, PayPal und Push-Dienst."
+    },
+    {
+      "node": "public/js/views/documents.js",
+      "title": "Die wichtigste Seite",
+      "note": "Hier legt das Büro Rechnungen, Angebote und Gutschriften an."
+    }
+  ],
+  "ignore": [
+    ".claude/**"
+  ]
+}

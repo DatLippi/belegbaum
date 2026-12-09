@@ -1,0 +1,151 @@
+# made by 100x verify mutate
+# command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 --test-name-pattern='Fortsetzung|Bekannte Kettenstörung|Vorheriger Programmstand|offenerLauf|Programmstand:|Abbruch des Prozesses|vorher intakte Kette|Ausgangsstand nicht' test/integration/wartung.integration.test.js
+# defect: src/wartung.js:320 condition: e.ok becomes true
+# exit: 1
+# digest: 71d788cbe4020315
+FAIL  fortsetzung-prueft-siegel. a planted defect made the check fail at src/wartung.js:320: condition: e.ok becomes true (exit 1)
+✖ Fortsetzung: das Siegel von vor dem abgebrochenen Update wird geprüft, das Kettenglied nennt alle Migrationen (1937.79645ms)
+✖ Fortsetzung: Kettenglied nennt auch die Migrationen des abgebrochenen Laufs (1541.559502ms)
+✔ Bekannte Kettenstörung: Update nur mit Begründung, die Störung bleibt unrepariert und wird im Protokoll und in der Kette vermerkt (1692.425244ms)
+✔ Bekannte Kettenstörung: eine andere oder neue Störung während des Updates ist weiter ein Befund (1781.673948ms)
+✔ Bekannte Kettenstörung: ein zweiter Bruch oder ein verändertes Belegarchiv nach dem bestätigten wird erkannt, nicht „intakt“ gemeldet (1751.362557ms)
+✖ Fortsetzung nach einem Rückweg außerhalb von wartung.js: der jüngste Lauf ohne Marke zählt, nicht der davor (5159.084551ms)
+✔ Vorheriger Programmstand: ein Rückweg-Eintrag zählt nicht als erfolgreicher Lauf (3504.432772ms)
+✖ Fortsetzung: ein früher Fehlversuch (offene Verbindung) dazwischen verdeckt den Bestandsverlust nicht (1567.622678ms)
+✖ offenerLauf: der jüngste Anker „begonnen“ zählt; Läufe dazwischen verdecken ihn nicht, ältere Anker werden nicht herangezogen (1069.451276ms)
+✔ Programmstand: ohne BELEGBAUM_BUILD der Git-Commit des Programmordners (12 Zeichen) (0.657228ms)
+✖ Bekannte Kettenstörung: der Fingerabdruck des ersten Laufs gilt auch für die Fortsetzung (kein Umgehen durch zweiten Versuch) (1596.53189ms)
+✔ Fortsetzung ohne Ausgangsstand im Protokoll: keine grüne Zeile, nur der Rückweg (1581.05668ms)
+✖ Abbruch des Prozesses mitten in der Migration (SIGKILL): der Ausgangsstand steht im Protokoll, die Fortsetzung erkennt den Bestandsverlust (2014.322703ms)
+✖ Migration, die eine vorher intakte Kette in der Mitte bricht: nur der Rückweg, auch mit --kette-bekannt in der Fortsetzung (1673.815614ms)
+✔ Update beginnt nicht, wenn der Ausgangsstand nicht ins Protokoll geschrieben werden kann (1570.610311ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 7
+ℹ fail 8
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28616.55545
+
+✖ failing tests:
+
+test at test/integration/wartung.integration.test.js:633:1
+✖ Fortsetzung: das Siegel von vor dem abgebrochenen Update wird geprüft, das Kettenglied nennt alle Migrationen (1937.79645ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /seit dem abgebrochenen Update verändert/. Input:
+  
+  'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:665:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.',
+    expected: /seit dem abgebrochenen Update verändert/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:669:1
+✖ Fortsetzung: Kettenglied nennt auch die Migrationen des abgebrochenen Laufs (1541.559502ms)
+  AssertionError [ERR_ASSERTION]: Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.
+  
+  false !== true
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:683:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:963:1
+✖ Fortsetzung nach einem Rückweg außerhalb von wartung.js: der jüngste Lauf ohne Marke zählt, nicht der davor (5159.084551ms)
+  TypeError [Error]: Cannot read properties of null (reading 'sicherung')
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:992:29)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7)
+
+test at test/integration/wartung.integration.test.js:1068:1
+✖ Fortsetzung: ein früher Fehlversuch (offene Verbindung) dazwischen verdeckt den Bestandsverlust nicht (1567.622678ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'fingerabdruck'
+  - 'bestand'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:1103:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'fingerabdruck',
+    expected: 'bestand',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:1110:1
+✖ offenerLauf: der jüngste Anker „begonnen“ zählt; Läufe dazwischen verdecken ihn nicht, ältere Anker werden nicht herangezogen (1069.451276ms)
+  TypeError [Error]: Cannot read properties of null (reading 'sicherung')
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:1123:29)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7)
+
+test at test/integration/wartung.integration.test.js:1153:1
+✖ Bekannte Kettenstörung: der Fingerabdruck des ersten Laufs gilt auch für die Fortsetzung (kein Umgehen durch zweiten Versuch) (1596.53189ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /seit dem abgebrochenen Update verändert/. Input:
+  
+  'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:1176:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.',
+    expected: /seit dem abgebrochenen Update verändert/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:1209:1
+✖ Abbruch des Prozesses mitten in der Migration (SIGKILL): der Ausgangsstand steht im Protokoll, die Fortsetzung erkennt den Bestandsverlust (2014.322703ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'fingerabdruck'
+  - 'bestand'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:1243:10)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'fingerabdruck',
+    expected: 'bestand',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration/wartung.integration.test.js:1248:1
+✖ Migration, die eine vorher intakte Kette in der Mitte bricht: nur der Rückweg, auch mit --kette-bekannt in der Fortsetzung (1673.815614ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /seit dem abgebrochenen Update verändert/. Input:
+  
+  'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.'
+  
+      at TestContext.<anonymous> (<project>/test/integration/wartung.integration.test.js:1271:12)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.',
+    expected: /seit dem abgebrochenen Update verändert/,
+    operator: 'match',
+    diff: 'simple'
+  }

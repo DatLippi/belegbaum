@@ -1,0 +1,104 @@
+{
+  "files": {
+    "public/js/i18n.js": {
+      "name": "Texte für Kunden-Seiten",
+      "description": "Übersetzt das Kundenportal und die öffentlichen Beleg-Links ins Deutsche oder Englische."
+    },
+    "public/js/i18n/admin.js": {
+      "name": "Sprachumschaltung der App",
+      "description": "Verwaltet die Sprachen der Verwaltungsoberfläche, erkennt die Sprache des Browsers, fällt sonst auf Deutsch zurück und liefert die Texte aus den Wörterbüchern."
+    },
+    "public/js/i18n/locales/app.js": {
+      "name": "Wörterbuch Rahmen der App",
+      "description": "Enthält die Texte von Menü, Seitentiteln und Kopfzeile."
+    },
+    "public/js/i18n/locales/archive.js": {
+      "name": "Wörterbuch Archiv",
+      "description": "Enthält die Texte der Seite „Archiv und GoBD“: Prüfung der Unveränderbarkeit, Belegarchiv und Prüfkette."
+    },
+    "public/js/i18n/locales/auth.js": {
+      "name": "Wörterbuch Anmeldung",
+      "description": "Enthält die Texte der Anmelde- und Registrierungsseite."
+    },
+    "public/js/i18n/locales/banks.js": {
+      "name": "Wörterbuch Bankabgleich",
+      "description": "Enthält die Texte des Bankabgleichs."
+    },
+    "public/js/i18n/locales/clients.js": {
+      "name": "Wörterbuch Kunden",
+      "description": "Enthält die Texte von Kundenliste, Kundenansicht, Kundengruppen und Portalzugang."
+    },
+    "public/js/i18n/locales/common.js": {
+      "name": "Wörterbuch Gemeinsames",
+      "description": "Enthält häufig genutzte Texte: Aktionen, Feldnamen, Status- und Zahlungsarten, Monatsnamen und Standard-Dialoge."
+    },
+    "public/js/i18n/locales/dashboard.js": {
+      "name": "Wörterbuch Übersicht",
+      "description": "Enthält die Texte der Startübersicht."
+    },
+    "public/js/i18n/locales/documents.js": {
+      "name": "Wörterbuch Rechnungen und Angebote",
+      "description": "Enthält die Texte der Ansichten für Rechnungen und Angebote."
+    },
+    "public/js/i18n/locales/dunning.js": {
+      "name": "Wörterbuch Mahnwesen",
+      "description": "Enthält die Texte des Mahnwesens: fällige Mahnungen, Erinnerungen, Mahnstufen und Verlauf."
+    },
+    "public/js/i18n/locales/expenses.js": {
+      "name": "Wörterbuch Ausgaben",
+      "description": "Enthält die Texte der Ausgaben-Seite."
+    },
+    "public/js/i18n/locales/invite.js": {
+      "name": "Wörterbuch Team-Einladung",
+      "description": "Enthält die Texte der Seite, auf der eine Team-Einladung angenommen wird."
+    },
+    "public/js/i18n/locales/payments.js": {
+      "name": "Wörterbuch Zahlungen",
+      "description": "Enthält die Texte der Zahlungsliste und des Dialogs zum Erfassen einer Zahlung."
+    },
+    "public/js/i18n/locales/products.js": {
+      "name": "Wörterbuch Produkte",
+      "description": "Enthält die Texte der Produktliste."
+    },
+    "public/js/i18n/locales/projects.js": {
+      "name": "Wörterbuch Projekte",
+      "description": "Enthält die Texte von Projektliste, Projektformular und Projektseite mit Aufgaben und Zeiteinträgen."
+    },
+    "public/js/i18n/locales/recurring.js": {
+      "name": "Wörterbuch Wiederkehrendes",
+      "description": "Enthält die Texte der Seite für wiederkehrende Rechnungen, Angebote und Ausgaben."
+    },
+    "public/js/i18n/locales/reports.js": {
+      "name": "Wörterbuch Berichte",
+      "description": "Enthält die Texte der Berichte und der eigenen Auswertungen."
+    },
+    "public/js/i18n/locales/search.js": {
+      "name": "Wörterbuch Suche",
+      "description": "Enthält die Texte der Suchergebnisse."
+    },
+    "public/js/i18n/locales/settings.js": {
+      "name": "Wörterbuch Einstellungen",
+      "description": "Enthält die Texte aller Einstellungen, von Firma und Zahlungen bis Team, Datensicherung und Systemfehlern."
+    },
+    "public/js/i18n/locales/time.js": {
+      "name": "Wörterbuch Zeiterfassung",
+      "description": "Enthält die Texte der Zeiterfassung: Stoppuhr, Zeiteinträge und Abrechnung."
+    },
+    "public/js/i18n/locales/vendors.js": {
+      "name": "Wörterbuch Lieferanten",
+      "description": "Enthält die Texte der Seite für Lieferanten und Bestellungen."
+    },
+    "public/js/i18n/locales/widgets.js": {
+      "name": "Wörterbuch Zusatzfelder und Anhänge",
+      "description": "Enthält die Texte der Zusatzfelder und der Anhänge-Leiste."
+    },
+    "public/js/i18n/locales/instance.js": {
+      "name": "Texte Feedback und Sperr-Pop-up",
+      "description": "Deutsche und englische Texte für den Feedback-Knopf, sein Formular und das Pop-up bei gesperrten Funktionen."
+    },
+    "public/js/i18n/locales/onboard.js": {
+      "name": "Texte für den Einstieg",
+      "description": "Deutsche und englische Texte für Willkommensbildschirm, Rundgang, Hinweise an Kernfunktionen und Beispieldaten."
+    }
+  }
+}

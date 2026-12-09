@@ -1,0 +1,90 @@
+'use strict';
+
+/**
+ * E2E: Preise sperren (companies.lock_prices) – Produktpositionen nur zum Preis für den Kunden, ohne Positionsrabatt;
+ * Eigentümer/Administratoren dürfen abweichen; gilt für Rechnungen, Angebote und Vorlagen.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, seedUser } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let owner;
+let member;
+let clientId;
+let product;
+
+const line = (extra = {}) => ({ product_id: product.id, description: 'Beratung', quantity: 1, tax_rate: 19, ...extra });
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  await require('../helpers/testDb').reset();
+  const { company } = await seedUser({ email: 'pl-owner@test.de', companyName: 'Preis GmbH' });
+  await seedUser({ email: 'pl-member@test.de', companyId: company.id, role: 'member' });
+  owner = app.client();
+  await owner.login('pl-owner@test.de');
+  member = app.client();
+  await member.login('pl-member@test.de');
+  const group = (await owner.post('/api/client-groups', { name: 'Stammkunden', discount: 10 })).data.data;
+  clientId = (await owner.post('/api/clients', { name: 'Kunde', group_id: group.id })).data.data.id;
+  product = (await owner.post('/api/products', { name: 'Beratung', price: 100, tax_rate: 19 })).data.data;
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+test('Ohne Sperre: freie Preise für alle (bisheriges Verhalten)', opts, async () => {
+  const res = await member.post('/api/invoices', { client_id: clientId, items: [line({ unit_price: 50 })] });
+  assert.equal(res.status, 201);
+  assert.equal(Number(res.data.data.items[0].unit_price), 50);
+});
+
+test('Einschalten nur mit Verwaltungsrecht', opts, async () => {
+  assert.equal((await member.put('/api/settings/company', { lock_prices: true })).status, 403);
+  assert.equal((await owner.put('/api/settings/company', { lock_prices: true })).status, 200);
+  assert.equal((await owner.get('/api/settings/company')).data.data.lock_prices, true);
+});
+
+test('Mit Sperre: Mitglied nur zum Preis für den Kunden, ohne Positionsrabatt; freie Positionen frei', opts, async () => {
+  const bad = await member.post('/api/invoices', { client_id: clientId, items: [line({ unit_price: 50 })] });
+  assert.equal(bad.status, 400);
+  assert.match(bad.data.error, /Preise sind gesperrt: „Beratung“ kostet für diesen Kunden 90\.00/);
+
+  const ok = await member.post('/api/invoices', { client_id: clientId, items: [line({ unit_price: 90 })] });
+  assert.equal(ok.status, 201);
+  const filled = await member.post('/api/invoices', { client_id: clientId, items: [line()] });
+  assert.equal(Number(filled.data.data.items[0].unit_price), 90, 'fehlender Preis wird eingesetzt');
+
+  assert.match((await member.post('/api/invoices', { client_id: clientId, items: [line({ unit_price: 90, discount: 5 })] })).data.error, /kein Positionsrabatt/);
+  const free = await member.post('/api/invoices', { client_id: clientId, items: [{ description: 'Sonderleistung', quantity: 1, unit_price: 1234, tax_rate: 19 }] });
+  assert.equal(free.status, 201, 'freie Position ohne Produkt');
+
+  // Ändern ohne client_id im Body: Kunde des bestehenden Belegs
+  assert.equal((await member.put(`/api/invoices/${ok.data.data.id}`, { items: [line({ unit_price: 10 })] })).status, 400);
+});
+
+test('Mit Sperre: gilt auch für Angebote und Vorlagen; Eigentümer darf abweichen', opts, async () => {
+  assert.equal((await member.post('/api/quotes', { client_id: clientId, items: [line({ unit_price: 50 })] })).status, 400);
+  assert.equal((await member.post('/api/recurring', { client_id: clientId, items: [line({ unit_price: 50 })] })).status, 400);
+  assert.equal((await member.post('/api/recurring-quotes', { client_id: clientId, items: [line({ unit_price: 50 })] })).status, 400);
+  assert.equal((await member.post('/api/quotes', { client_id: clientId, items: [line({ unit_price: 90 })] })).status, 201);
+
+  const own = await owner.post('/api/invoices', { client_id: clientId, items: [line({ unit_price: 50, discount: 10 })] });
+  assert.equal(own.status, 201, 'Eigentümer darf abweichen');
+});
+
+test('Mit Sperre: Kundenwechsel ohne Positionen prüft die gespeicherten Preise für den neuen Kunden', opts, async () => {
+  // Vorlage zum Gruppenpreis (90) des Stammkunden; der neue Kunde zahlt den Listenpreis (100)
+  const rec = await member.post('/api/recurring', { client_id: clientId, items: [line({ unit_price: 90 })] });
+  assert.equal(rec.status, 201);
+  const plain = (await owner.post('/api/clients', { name: 'Listenpreis-Kunde' })).data.data.id;
+  const moved = await member.put(`/api/recurring/${rec.data.data.id}`, { client_id: plain });
+  assert.equal(moved.status, 400);
+  assert.match(moved.data.error, /kostet für diesen Kunden 100\.00/);
+  assert.equal((await owner.put(`/api/recurring/${rec.data.data.id}`, { client_id: plain })).status, 200, 'Eigentümer darf');
+});

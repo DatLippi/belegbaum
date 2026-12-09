@@ -1,0 +1,32 @@
+{
+  "files": {
+    "public/css/app.css": {
+      "name": "Aussehen der App",
+      "description": "Legt Farben, Schrift, Abstände und Formen aller Bildschirme fest – in zwei Optiken: „Leitsystem“ mit Farbband je Bereich (Standard) und „Klassisch“ im ruhigen Blau."
+    },
+    "public/index.html": {
+      "name": "Startseite der App",
+      "description": "Die leere Startseite; sie zeigt „Lade Belegbaum …“, bis das Programm im Browser geladen ist."
+    },
+    "public/js/api.js": {
+      "name": "Verbindung zum Server",
+      "description": "Schickt alle Anfragen der Bildschirme an den Hauptserver und lädt PDFs und andere Dateien herunter."
+    },
+    "public/js/app.js": {
+      "name": "Rahmen der App",
+      "description": "Baut Menü und Kopfzeile, wählt je Adresse den passenden Bildschirm und prüft die Anmeldung."
+    },
+    "public/js/globals.d.ts": {
+      "name": "Typangaben für die App",
+      "description": "Beschreibt drei Hilfsvariablen im Browser-Fenster, damit die Entwicklungswerkzeuge sie kennen."
+    },
+    "public/js/ui.js": {
+      "name": "Bausteine der Bildschirme",
+      "description": "Gemeinsame Hilfen: Beträge und Daten formatieren, Statusschilder, Symbole, Hinweismeldungen (höchstens zwei, auf dem Handy eine), Pop-up-Fenster und Listen, die auf dem Handy zu Karten werden."
+    },
+    "public/js/widgets.js": {
+      "name": "Zusatzfelder und Anhänge",
+      "description": "Zeigt Zusatzfelder und die Anhänge-Leiste mit Hochladen, Herunterladen und Löschen, die mehrere Bildschirme nutzen."
+    }
+  }
+}

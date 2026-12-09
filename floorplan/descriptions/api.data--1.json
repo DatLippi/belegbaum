@@ -1,0 +1,164 @@
+{
+  "files": {
+    "src/db.js": {
+      "name": "Datenbank-Anbindung",
+      "description": "Verbindet den Server mit der Datenbank, legt beim ersten Start alle Tabellen an und bietet allen anderen Teilen die Funktionen zum Lesen und Speichern."
+    },
+    "src/migrations.js": {
+      "name": "Änderungen an der Datenbank",
+      "description": "Führt neue Datenbank-Änderungen aus dem Ordner der Änderungsdateien der Reihe nach genau einmal aus und merkt sich, welche schon gelaufen sind."
+    },
+    "src/migrations/0002_performance_indexes.js": {
+      "name": "Schnellere Listen",
+      "description": "Legt Suchhilfen an, damit Listen und Auswertungen nach Datum und Status schneller laden."
+    },
+    "src/migrations/0003_reminder_before.js": {
+      "name": "Erinnerung vor Fälligkeit",
+      "description": "Fügt je Firma die Einstellung hinzu, ob und wie viele Tage vor Fälligkeit an eine Zahlung erinnert wird (Standard: aus, 3 Tage)."
+    },
+    "src/migrations/0004_error_events.js": {
+      "name": "Fehlerprotokoll speichern",
+      "description": "Legt den Platz an, in dem Serverfehler gruppiert mit Zähler gespeichert werden."
+    },
+    "src/migrations/0005_payment_gateways.js": {
+      "name": "Zahlungsanbieter speichern",
+      "description": "Legt den Platz an, in dem je Firma die Zahlungsanbieter und die laufenden Online-Zahlungen gespeichert werden."
+    },
+    "src/migrations/0006_running_timers.js": {
+      "name": "Laufende Zeit-Stoppuhr",
+      "description": "Legt den Platz für die Stoppuhr an; je Benutzer und Firma kann nur eine gleichzeitig laufen."
+    },
+    "src/migrations/0007_dunning_interest.js": {
+      "name": "Verzugszinsen",
+      "description": "Fügt den Zinssatz je Firma hinzu und einen Platz, um den Zins je Mahnung festzuhalten."
+    },
+    "src/migrations/0008_client_groups.js": {
+      "name": "Kundengruppen",
+      "description": "Legt Kundengruppen an, mit Gruppenrabatt und eigenen Produktpreisen."
+    },
+    "src/migrations/0009_recurring_quotes.js": {
+      "name": "Wiederkehrende Angebote speichern",
+      "description": "Legt den Platz für Angebots-Vorlagen an, die sich wiederholen; sie werden nie automatisch verschickt."
+    },
+    "src/migrations/0010_email_tracking.js": {
+      "name": "Mail-Öffnungen erfassen",
+      "description": "Fügt die Möglichkeit hinzu, zu erfassen, ob eine E-Mail geöffnet wurde; ab Werk ausgeschaltet."
+    },
+    "src/migrations/0011_task_sort_order.js": {
+      "name": "Reihenfolge im Aufgaben-Board",
+      "description": "Speichert die Reihenfolge der Aufgaben in jeder Spalte des Boards und übernimmt die bisherige Ordnung."
+    },
+    "src/migrations/0012_pdf_design.js": {
+      "name": "PDF-Design je Firma",
+      "description": "Fügt je Firma die Wahl des PDF-Designs hinzu; Standard ist „klassisch“."
+    },
+    "src/migrations/0013_role_permissions.js": {
+      "name": "Einzelrechte je Mitglied",
+      "description": "Fügt je Teammitglied einen Platz für Rechte je Bereich hinzu, die von der Rolle abweichen."
+    },
+    "src/migrations/0014_deposit_invoices.js": {
+      "name": "Anzahlungsrechnungen",
+      "description": "Fügt Anzahlungsrechnungen hinzu, die in der Schlussrechnung als Abzug angerechnet werden."
+    },
+    "src/migrations/0015_portal_login_tokens.js": {
+      "name": "Einmal-Links fürs Portal",
+      "description": "Legt den Platz für Einladungen (7 Tage gültig) und Anmelde-Links (15 Minuten gültig) des Kundenportals an."
+    },
+    "src/migrations/0016_portal_2fa.js": {
+      "name": "Zwei-Faktor im Portal",
+      "description": "Fügt Kunden die Zwei-Faktor-Anmeldung hinzu und die Möglichkeit, alle ihre Sitzungen zu beenden."
+    },
+    "src/migrations/0017_security_hardening.js": {
+      "name": "Sicherheit der Anmeldung",
+      "description": "Macht Sitzungen aller Benutzer beendbar, verhindert die Wiederverwendung eines Zwei-Faktor-Codes und sperrt doppelte E-Mail-Adressen, soweit keine bestehen."
+    },
+    "src/migrations/0018_lock_date_guard.js": {
+      "name": "Periodensperre nur vorwärts",
+      "description": "Sorgt dafür, dass das Datum, bis zu dem Buchungen gesperrt sind, nur nach vorne verschoben werden kann."
+    },
+    "src/migrations/0019_einvoice_fields.js": {
+      "name": "Pflichtangaben für E-Rechnungen",
+      "description": "Fügt die Steuernummer der Firma und die Käuferreferenz (Leitweg-ID) beim Kunden hinzu."
+    },
+    "src/migrations/0020_zugferd.js": {
+      "name": "ZUGFeRD-Einstellung",
+      "description": "Fügt je Firma die Wahl hinzu, Rechnungs-PDFs mit eingebetteter E-Rechnung zu erzeugen."
+    },
+    "src/migrations/0021_einvoice_import.js": {
+      "name": "Empfangene E-Rechnungen speichern",
+      "description": "Fügt Platz hinzu, um eingegangene E-Rechnungen als Ausgaben zu erfassen."
+    },
+    "src/migrations/0022_saved_reports.js": {
+      "name": "Gespeicherte Auswertungen",
+      "description": "Legt den Platz für gespeicherte eigene Auswertungen an; der Name ist je Firma einmalig."
+    },
+    "src/migrations/0023_user_locale.js": {
+      "name": "Sprache je Benutzer",
+      "description": "Fügt jedem Benutzer die Wahl der Sprache der Oberfläche hinzu."
+    },
+    "src/migrations/0024_quote_currency_tax_mode.js": {
+      "name": "Währung und Steuer bei Angeboten",
+      "description": "Gibt Angeboten wie Rechnungen eine Währung und eine Steuerart."
+    },
+    "src/migrations/0025_api_token_scopes.js": {
+      "name": "Rechte je API-Schlüssel",
+      "description": "Fügt jedem API-Schlüssel Rechte je Bereich (kein Zugriff, lesen, schreiben) hinzu."
+    },
+    "src/migrations/0026_task_assignee.js": {
+      "name": "Aufgaben zuweisen",
+      "description": "Fügt Aufgaben eine zuständige Person hinzu, sodass „meine Aufgaben“ gefiltert werden können."
+    },
+    "src/migrations/0027_lock_prices.js": {
+      "name": "Preise sperren",
+      "description": "Fügt je Firma die Einstellung hinzu, dass nur Verwalter vom Kundenpreis abweichen dürfen."
+    },
+    "src/migrations/0028_perf_indexes.js": {
+      "name": "Weitere Beschleunigung",
+      "description": "Legt weitere Suchhilfen an, die der Lasttest als Engpässe gezeigt hat, etwa bei Zeiten, Projekten und Aufgaben."
+    },
+    "src/migrations/0029_client_fk_no_cascade.js": {
+      "name": "Kunden löschen schützt Belege",
+      "description": "Sorgt dafür, dass beim Löschen eines Kunden dessen Rechnungen, Angebote und Zahlungen nicht mehr mitgelöscht werden."
+    },
+    "src/migrations/0030_company_invites.js": {
+      "name": "Einladungen ins Team speichern",
+      "description": "Legt den Platz für Team-Einladungen an; sie werden mit einem Link angenommen, dessen Schlüssel nur als Prüfsumme gespeichert ist."
+    },
+    "src/migrations/0031_reminder_unique_level.js": {
+      "name": "Eine Mahnung je Stufe",
+      "description": "Stellt sicher, dass es je Rechnung und Mahnstufe höchstens eine nicht fehlgeschlagene Mahnung gibt."
+    },
+    "src/migrations/0032_dunning_opt_in.js": {
+      "name": "Mahnlauf nur auf Wunsch",
+      "description": "Macht den automatischen Mahnlauf zu einer Einstellung, die jede Firma ausdrücklich einschalten muss."
+    },
+    "src/migrations/0033_revoked_sessions.js": {
+      "name": "Abgemeldete Sitzungen merken",
+      "description": "Legt den Platz an, in dem abgemeldete Sitzungen bis zu ihrem Ablauf als gesperrt vermerkt werden."
+    },
+    "src/migrations/0034_login_throttle.js": {
+      "name": "Anmelde-Sperren speichern",
+      "description": "Legt den Platz an, in dem Fehlversuche und Sperren dauerhaft gespeichert werden und einen Neustart überstehen."
+    },
+    "src/migrations/0035_einvoice_inbox.js": {
+      "name": "E-Rechnungs-Postfach speichern",
+      "description": "Fügt je Firma die Angaben zum Postfach hinzu, aus dem E-Rechnungen abgerufen werden."
+    },
+    "src/migrations/0036_clients_stammdaten.js": {
+      "name": "Gemeinsame Kundenliste",
+      "description": "Erweitert die Kunden um Kundennummer, Kurzname, Art, Pflegestatus, Herkunft und ein Kennzeichen für Testkunden; die Kundennummer wird automatisch fortlaufend vergeben."
+    },
+    "src/migrations/0037_app_sessions.js": {
+      "name": "Anmeldungen der Mobile App speichern",
+      "description": "Legt den Platz an, in dem je Gerät eine Anmeldung der Mobile App mit Erneuerungsschlüssel gespeichert wird."
+    },
+    "src/migrations/0038_signatures_source.js": {
+      "name": "Herkunft der Unterschrift",
+      "description": "Hält fest, ob eine Unterschrift online oder vor Ort am Gerät eines Mitarbeiters kam und von wem."
+    },
+    "src/migrations/0039_sync_versionen.js": {
+      "name": "Grundlage für den App-Abgleich",
+      "description": "Fügt den Datensätzen Versionen und Löschvermerke hinzu, damit die Mobile App Änderungen abgleichen und Konflikte erkennen kann."
+    }
+  }
+}

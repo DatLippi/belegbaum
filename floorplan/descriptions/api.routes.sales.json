@@ -1,0 +1,242 @@
+{
+  "files": {
+    "src/routes/dunning.js": {
+      "name": "Mahnwesen",
+      "description": "Verwaltet die Mahnstufen, zeigt vorab, wer gemahnt oder erinnert würde, verschickt Mahnungen und Zahlungserinnerungen und führt das Verlaufsprotokoll."
+    },
+    "src/routes/email.js": {
+      "name": "E-Mail-Versand",
+      "description": "Verwaltet den E-Mail-Server der Firma, die Textvorlagen, das Versandprotokoll und eine Testmail; Zugangsdaten bleiben verborgen."
+    },
+    "src/routes/invoices.js": {
+      "name": "Rechnungen",
+      "description": "Legt Rechnungen an, ändert, storniert, verschickt und lädt sie als PDF oder E-Rechnung, erstellt Gutschriften und rechnet Anzahlungen an."
+    },
+    "src/routes/quotes.js": {
+      "name": "Angebote",
+      "description": "Legt Angebote an, ändert, verschickt und lädt sie als PDF, fordert Anzahlungen an, nimmt Unterschriften vor Ort entgegen und wandelt sie in Rechnungen um."
+    },
+    "src/routes/recurring.js": {
+      "name": "Wiederkehrende Rechnungen",
+      "description": "Verwaltet Vorlagen, aus denen regelmäßig automatisch Rechnungen entstehen, und erzeugt die fälligen auf Knopfdruck."
+    },
+    "src/routes/recurringQuotes.js": {
+      "name": "Wiederkehrende Angebote",
+      "description": "Verwaltet Vorlagen, aus denen regelmäßig Angebote entstehen, und erzeugt die fälligen auf Knopfdruck."
+    }
+  },
+  "routes": {
+    "GET /api/dunning/levels": {
+      "name": "Mahnstufen anzeigen",
+      "description": "Zeigt die eingestellten Mahnstufen mit Wartezeit, Gebühr und Text."
+    },
+    "PUT /api/dunning/levels": {
+      "name": "Mahnstufen speichern",
+      "description": "Ersetzt alle Mahnstufen (höchstens 10) durch die neue Liste; Gebühr bis 1000 und Wartezeit bis 3650 Tage, nur mit Verwaltungsrecht."
+    },
+    "GET /api/dunning/preview": {
+      "name": "Mahnungen vorab ansehen",
+      "description": "Zeigt, welche überfälligen Rechnungen bei einem Mahnlauf gemahnt würden, ohne etwas zu verschicken."
+    },
+    "GET /api/dunning/preview-reminders": {
+      "name": "Erinnerungen vorab ansehen",
+      "description": "Zeigt, welche Rechnungen kurz vor der Fälligkeit eine Zahlungserinnerung bekämen, ohne etwas zu verschicken."
+    },
+    "POST /api/dunning/run-reminders": {
+      "name": "Erinnerungen verschicken",
+      "description": "Verschickt jetzt die Zahlungserinnerungen vor Fälligkeit."
+    },
+    "POST /api/dunning/run": {
+      "name": "Mahnlauf starten",
+      "description": "Mahnt jetzt alle fälligen Rechnungen; mit Probelauf wird nur gezeigt, was passieren würde."
+    },
+    "GET /api/dunning/history": {
+      "name": "Mahnverlauf",
+      "description": "Listet die letzten 200 verschickten Mahnungen und Erinnerungen mit Rechnung und Kunde."
+    },
+    "POST /api/dunning/invoice/:id": {
+      "name": "Einzelne Rechnung mahnen",
+      "description": "Verschickt die nächste fällige Mahnstufe für eine bestimmte offene Rechnung; Entwürfe, Stornos, Gutschriften und Rechnungen ohne Fälligkeit werden abgelehnt."
+    },
+    "GET /api/email/settings": {
+      "name": "E-Mail-Einstellungen",
+      "description": "Zeigt Absender und Mailserver der Firma; das Passwort erscheint nur als „gesetzt“."
+    },
+    "PUT /api/email/settings": {
+      "name": "E-Mail-Einstellungen speichern",
+      "description": "Speichert Absender, Mailserver und das Zählen von Mail-Öffnungen; das Passwort wird verschlüsselt abgelegt, ein leeres Feld lässt es unverändert."
+    },
+    "GET /api/email/templates": {
+      "name": "Mailvorlagen anzeigen",
+      "description": "Listet die eigenen Textvorlagen für E-Mails und daneben die mitgelieferten Standardtexte."
+    },
+    "POST /api/email/templates": {
+      "name": "Mailvorlage anlegen",
+      "description": "Legt eine eigene Textvorlage mit Art, Name, Betreff und Text an."
+    },
+    "PUT /api/email/templates/:id": {
+      "name": "Mailvorlage ändern",
+      "description": "Ändert Art, Name, Betreff oder Text einer eigenen Vorlage."
+    },
+    "DELETE /api/email/templates/:id": {
+      "name": "Mailvorlage löschen",
+      "description": "Löscht eine eigene Mailvorlage."
+    },
+    "GET /api/email/log": {
+      "name": "Versandprotokoll",
+      "description": "Listet die letzten 200 verschickten E-Mails mit Empfänger, Betreff, Ergebnis und, falls erfasst, ob sie geöffnet wurden."
+    },
+    "POST /api/email/test": {
+      "name": "Testmail senden",
+      "description": "Schickt eine Testmail an eine Adresse, um die Maileinstellungen zu prüfen; höchstens 10 je Firma und Stunde."
+    },
+    "GET /api/invoices": {
+      "name": "Rechnungen anzeigen",
+      "description": "Listet Rechnungen mit Suche, Statusfilter, Kunde, Zeitraum und Sortierung; stornierte erscheinen nur auf Wunsch."
+    },
+    "POST /api/invoices/bulk": {
+      "name": "Sammelaktion für Rechnungen",
+      "description": "Setzt für bis zu 500 gewählte Rechnungen den Status, markiert sie als bezahlt, verschickt sie per E-Mail oder löscht Entwürfe; jede Rechnung wird einzeln gemeldet."
+    },
+    "GET /api/invoices/:id": {
+      "name": "Rechnung ansehen",
+      "description": "Zeigt eine Rechnung mit Positionen, Zahlungen und anrechenbaren Anzahlungen."
+    },
+    "POST /api/invoices": {
+      "name": "Rechnung anlegen",
+      "description": "Legt eine Rechnung als Entwurf oder gleich als versendet an; Verweise auf Kunde und Produkte müssen zur eigenen Firma gehören, gesperrte Preise werden geprüft."
+    },
+    "PUT /api/invoices/:id": {
+      "name": "Rechnung ändern",
+      "description": "Ändert eine Rechnung in offener Buchungsperiode; den Status ändert man nur über die eigene Statusaktion."
+    },
+    "DELETE /api/invoices/:id": {
+      "name": "Rechnung löschen",
+      "description": "Löscht nur Entwürfe; ausgestellte Rechnungen müssen storniert werden, und die Löschung wird vorher im Archiv vermerkt."
+    },
+    "POST /api/invoices/:id/status": {
+      "name": "Rechnungsstatus ändern",
+      "description": "Setzt eine Rechnung auf Entwurf, versendet, angesehen, storniert oder überfällig und archiviert den neuen Stand; beim Stornieren werden Anzahlungen wieder frei."
+    },
+    "POST /api/invoices/:id/email": {
+      "name": "Rechnung mailen",
+      "description": "Verschickt die Rechnung als PDF per E-Mail an den Kunden und stellt dabei einen Entwurf als versendet aus; andere Empfänger nur mit Verwaltungsrecht."
+    },
+    "GET /api/invoices/:id/xrechnung/check": {
+      "name": "E-Rechnung prüfen",
+      "description": "Prüft, ob alle Pflichtangaben für eine gültige E-Rechnung vorhanden sind, und listet Fehler und Hinweise."
+    },
+    "GET /api/invoices/:id/xrechnung": {
+      "name": "E-Rechnung als XML",
+      "description": "Lädt die Rechnung als elektronische Rechnung im XRechnung-Format (XML) herunter."
+    },
+    "POST /api/invoices/:id/credit": {
+      "name": "Gutschrift erstellen",
+      "description": "Erzeugt als Entwurf eine Gutschrift mit den Positionen der Rechnung; nur zu ausgestellten Rechnungen und nur einmal je Rechnung."
+    },
+    "POST /api/invoices/:id/apply-deposits": {
+      "name": "Anzahlungen anrechnen",
+      "description": "Zieht gewählte Anzahlungsrechnungen von einer Schlussrechnung im Entwurf ab und vermerkt das im Protokoll."
+    },
+    "GET /api/invoices/:id/pdf": {
+      "name": "Rechnung als PDF",
+      "description": "Erzeugt die Rechnung als PDF zum Herunterladen."
+    },
+    "GET /api/quotes": {
+      "name": "Angebote anzeigen",
+      "description": "Listet Angebote der Firma mit Suche und Filtern."
+    },
+    "POST /api/quotes/bulk": {
+      "name": "Sammelaktion für Angebote",
+      "description": "Setzt für bis zu 500 gewählte Angebote den Status, wandelt sie in Rechnungen um oder löscht sie; jedes Angebot wird einzeln gemeldet."
+    },
+    "GET /api/quotes/:id": {
+      "name": "Angebot ansehen",
+      "description": "Zeigt ein Angebot mit Positionen; den Link für den Kunden bekommt nur, wer Angebote bearbeiten darf."
+    },
+    "POST /api/quotes/:id/deposit": {
+      "name": "Anzahlung anfordern",
+      "description": "Legt zum Angebot eine Anzahlungsrechnung über einen Prozentsatz oder Betrag an; das Angebot bleibt unverändert und die Anzahlung wird später angerechnet."
+    },
+    "POST /api/quotes": {
+      "name": "Angebot anlegen",
+      "description": "Legt ein Angebot als Entwurf oder versendet an und archiviert es."
+    },
+    "PUT /api/quotes/:id": {
+      "name": "Angebot ändern",
+      "description": "Ändert ein Angebot und archiviert den neuen Stand; den Status ändert man nur über die Statusaktion, ein zwischenzeitlich geänderter Stand wird abgelehnt."
+    },
+    "DELETE /api/quotes/:id": {
+      "name": "Angebot löschen",
+      "description": "Löscht ein Angebot in offener Buchungsperiode und vermerkt die Löschung vorher im Archiv."
+    },
+    "POST /api/quotes/:id/status": {
+      "name": "Angebotsstatus ändern",
+      "description": "Setzt den Status eines Angebots und archiviert den neuen Stand."
+    },
+    "POST /api/quotes/:id/accept-onsite": {
+      "name": "Unterschrift vor Ort",
+      "description": "Hält fest, dass der Kunde das Angebot auf dem Gerät eines Mitarbeiters unterschrieben hat; es geht nur einmal und der Mitarbeiter wird mit protokolliert."
+    },
+    "POST /api/quotes/:id/convert": {
+      "name": "Angebot in Rechnung umwandeln",
+      "description": "Macht aus einem Angebot eine Rechnung und rechnet Anzahlungen an; nur einmal möglich, dafür ist Schreibrecht auf Rechnungen nötig."
+    },
+    "GET /api/quotes/:id/pdf": {
+      "name": "Angebot als PDF",
+      "description": "Erzeugt das Angebot als PDF zum Herunterladen."
+    },
+    "GET /api/recurring/meta": {
+      "name": "Wiederholungsrhythmen",
+      "description": "Liefert die möglichen Rhythmen für wiederkehrende Rechnungen."
+    },
+    "GET /api/recurring": {
+      "name": "Wiederkehrende Rechnungen anzeigen",
+      "description": "Listet die Vorlagen für wiederkehrende Rechnungen mit Kunde, nach nächstem Termin sortiert."
+    },
+    "GET /api/recurring/:id": {
+      "name": "Rechnungsvorlage ansehen",
+      "description": "Zeigt eine Vorlage für wiederkehrende Rechnungen mit allen Angaben."
+    },
+    "POST /api/recurring": {
+      "name": "Rechnungsvorlage anlegen",
+      "description": "Legt eine Vorlage an, aus der regelmäßig Rechnungen für einen Kunden entstehen; gesperrte Preise werden geprüft."
+    },
+    "PUT /api/recurring/:id": {
+      "name": "Rechnungsvorlage ändern",
+      "description": "Ändert eine Vorlage für wiederkehrende Rechnungen."
+    },
+    "DELETE /api/recurring/:id": {
+      "name": "Rechnungsvorlage löschen",
+      "description": "Löscht eine Vorlage; bereits erzeugte Rechnungen bleiben."
+    },
+    "POST /api/recurring/run": {
+      "name": "Fällige Rechnungen erzeugen",
+      "description": "Erzeugt jetzt alle Rechnungen, die laut den Vorlagen der Firma fällig sind."
+    },
+    "GET /api/recurring-quotes": {
+      "name": "Wiederkehrende Angebote anzeigen",
+      "description": "Listet die Vorlagen für wiederkehrende Angebote mit Kunde, nach nächstem Termin sortiert."
+    },
+    "POST /api/recurring-quotes/run": {
+      "name": "Fällige Angebote erzeugen",
+      "description": "Erzeugt jetzt alle Angebote, die laut den Vorlagen der Firma fällig sind."
+    },
+    "GET /api/recurring-quotes/:id": {
+      "name": "Angebotsvorlage ansehen",
+      "description": "Zeigt eine Vorlage für wiederkehrende Angebote mit allen Angaben."
+    },
+    "POST /api/recurring-quotes": {
+      "name": "Angebotsvorlage anlegen",
+      "description": "Legt eine Vorlage an, aus der regelmäßig Angebote für einen Kunden entstehen; gesperrte Preise werden geprüft."
+    },
+    "PUT /api/recurring-quotes/:id": {
+      "name": "Angebotsvorlage ändern",
+      "description": "Ändert eine Vorlage für wiederkehrende Angebote."
+    },
+    "DELETE /api/recurring-quotes/:id": {
+      "name": "Angebotsvorlage löschen",
+      "description": "Löscht eine Vorlage für wiederkehrende Angebote."
+    }
+  }
+}

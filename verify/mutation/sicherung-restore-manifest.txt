@@ -1,0 +1,34 @@
+$ node --test test/backup.test.js
+mutate sicherung-restore-manifest
+files src/backup.js
+planted 8 of 760 possible edits (sampled, seed 1, at most 8).
+killed    1. The check failed on a planted defect.
+survived  7. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     1 of 8 caught of the defects that ran, 12.5%.
+
+survivors. Each is a defect the check did not notice.
+  src/backup.js:135  logic: && becomes ||
+  src/backup.js:206  boolean: true becomes false
+  src/backup.js:267  word: '-czf' becomes 'fs'
+  src/backup.js:267  word: 'uploads' becomes 'auto'
+  src/backup.js:284  operand: delete !KINDS.includes(kind) ||
+  src/backup.js:378  arithmetic: + becomes -
+  src/backup.js:444  word: 'pre-restore' becomes 'manual'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    src/backup.js:134  compare: === becomes !==. exit 1
+  survived  src/backup.js:135  logic: && becomes ||
+  survived  src/backup.js:206  boolean: true becomes false
+  survived  src/backup.js:267  word: '-czf' becomes 'fs'
+  survived  src/backup.js:267  word: 'uploads' becomes 'auto'
+  survived  src/backup.js:284  operand: delete !KINDS.includes(kind) ||
+  survived  src/backup.js:378  arithmetic: + becomes -
+  survived  src/backup.js:444  word: 'pre-restore' becomes 'manual'

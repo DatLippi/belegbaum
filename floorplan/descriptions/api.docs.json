@@ -1,0 +1,24 @@
+{
+  "files": {
+    "src/documents.js": {
+      "name": "Rechnungen und Angebote",
+      "description": "Legt Rechnungen und Angebote an und ändert sie, rechnet Summen, wandelt Angebote in Rechnungen um, verwaltet Anzahlungen und bucht Zahlungen."
+    },
+    "src/dunning.js": {
+      "name": "Mahnwesen",
+      "description": "Findet überfällige Rechnungen, rechnet Mahngebühren und Verzugszinsen und verschickt Erinnerungen und Mahnungen per E-Mail in Stufen."
+    },
+    "src/pricing.js": {
+      "name": "Preisregeln",
+      "description": "Bestimmt den Preis einer Position: Kundenpreis vor Gruppenpreis vor Listenpreis mit Gruppenrabatt; kann Preisänderungen für Berechtigte sperren."
+    },
+    "src/signature.js": {
+      "name": "Unterschrift auf Angeboten",
+      "description": "Legt Grenzen für Name und Unterschrift fest und prüft die Unterschrift, die ein Mitarbeiter vor Ort für ein Angebot aufnimmt."
+    },
+    "src/statements.js": {
+      "name": "Kontoauszug für Kunden",
+      "description": "Erstellt ein PDF mit allen Rechnungen und Zahlungen eines Kunden."
+    }
+  }
+}

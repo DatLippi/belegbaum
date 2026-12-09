@@ -1,0 +1,93 @@
+'use strict';
+
+/**
+ * E2E: Beispieldaten (POST/DELETE /api/onboard/demo-data) – Rechte, Entwürfe, nur gemerkte Datensätze,
+ * Periodensperre und GoBD-Kette (Befund aus dem Security-Audit 2026-12-09).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let owner;
+let company;
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  await require('../helpers/testDb').reset();
+  company = (await seedUser({ email: 'owner@demo.test', companyName: 'Demo GmbH' })).company;
+  await seedUser({ email: 'viewer@demo.test', companyId: company.id, role: 'viewer' });
+  await seedUser({ email: 'member@demo.test', companyId: company.id, role: 'member' });
+  owner = app.client();
+  await owner.login('owner@demo.test');
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+test('Beispieldaten: Leser, Mitglieder und API-Tokens dürfen weder anlegen noch löschen', opts, async () => {
+  for (const email of ['viewer@demo.test', 'member@demo.test']) {
+    const c = app.client();
+    await c.login(email);
+    assert.equal((await c.get('/api/onboard/status')).data.demo_allowed, false, email);
+    assert.equal((await c.post('/api/onboard/demo-data', {})).status, 403, `${email} POST`);
+    assert.equal((await c.del('/api/onboard/demo-data')).status, 403, `${email} DELETE`);
+  }
+  const token = (await owner.post('/api/api-tokens', { password: PASSWORD, name: 'Demo' })).data.data.token;
+  const api = app.client();
+  api.headers['X-Api-Token'] = token;
+  assert.equal((await api.post('/api/onboard/demo-data', {})).status, 403, 'API-Token POST');
+  assert.equal((await api.del('/api/onboard/demo-data')).status, 403, 'API-Token DELETE');
+  assert.equal((await owner.get('/api/clients')).data.total, 0, 'nichts angelegt');
+});
+
+test('Beispieldaten: Entwürfe anlegen, nur gemerkte Datensätze entfernen, Kette bleibt intakt', opts, async () => {
+  // Echter Kunde mit dem Namen eines Beispielkunden samt ausgestellter Rechnung
+  const real = (await owner.post('/api/clients', { name: 'Testfirma AG' })).data.data;
+  const realInv = (
+    await owner.post('/api/invoices', { client_id: real.id, status: 'sent', items: [{ description: 'Echt', quantity: 1, unit_price: 100, tax_rate: 19 }] })
+  ).data.data;
+
+  assert.equal((await owner.get('/api/onboard/status')).data.demo_allowed, true);
+  assert.equal((await owner.post('/api/onboard/demo-data', {})).status, 200);
+  assert.equal((await owner.post('/api/onboard/demo-data', {})).status, 200, 'idempotent');
+  assert.equal((await owner.get('/api/onboard/status')).data.demo_data_loaded, true);
+  const invoices = (await owner.get('/api/invoices')).data.data;
+  const demo = invoices.filter((i) => i.id !== realInv.id);
+  assert.equal(demo.length, 2, 'zwei Beispielrechnungen, kein zweiter Satz');
+  assert.ok(demo.every((i) => i.status === 'draft'), 'Beispielrechnungen sind Entwürfe');
+  assert.equal((await owner.get('/api/payments')).data.total, 0, 'keine Beispielzahlung');
+
+  // Eine Beispielrechnung ausstellen: sie muss beim Entfernen bleiben
+  const issued = demo[0];
+  assert.equal((await owner.post(`/api/invoices/${issued.id}/status`, { status: 'sent' })).status, 200);
+
+  const del = await owner.del('/api/onboard/demo-data');
+  assert.equal(del.status, 200);
+  assert.ok(del.data.kept >= 2, 'ausgestellte Rechnung und ihr Kunde bleiben');
+  const after = (await owner.get('/api/invoices')).data.data.map((i) => i.id).sort();
+  assert.deepEqual(after, [realInv.id, issued.id].sort());
+  const clients = (await owner.get('/api/clients')).data.data.map((c) => c.id);
+  assert.ok(clients.includes(real.id), 'gleichnamiger echter Kunde bleibt');
+  assert.equal((await owner.get('/api/expenses')).data.count, 0, 'Beispielausgabe entfernt');
+
+  const verify = await owner.get('/api/audit/verify?deep=1');
+  assert.equal(verify.status, 200);
+  assert.equal(verify.data.data.ok, true, JSON.stringify(verify.data));
+});
+
+test('Beispieldaten: gesperrte Periode verhindert das Anlegen (423)', opts, async () => {
+  const other = (await seedUser({ email: 'lock@demo.test', companyName: 'Gesperrt GmbH' })).company;
+  assert.ok(other.id);
+  const c = app.client();
+  await c.login('lock@demo.test');
+  const { businessToday } = require('../../src/utils');
+  assert.equal((await c.put('/api/settings/company', { lock_date: businessToday() })).status, 200);
+  assert.equal((await c.post('/api/onboard/demo-data', {})).status, 423);
+  assert.equal((await c.get('/api/clients')).data.total, 0);
+});

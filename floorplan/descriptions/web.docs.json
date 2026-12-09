@@ -1,0 +1,16 @@
+{
+  "files": {
+    "public/css/docs.css": {
+      "name": "Aussehen der API-Dokumentation",
+      "description": "Legt die Gestaltung der Seite mit der API-Dokumentation fest."
+    },
+    "public/docs.html": {
+      "name": "Seite der API-Dokumentation",
+      "description": "Die Seite, auf der die Beschreibung der Server-Schnittstelle erscheint."
+    },
+    "public/js/docs.js": {
+      "name": "API-Dokumentation anzeigen",
+      "description": "Holt die Schnittstellen-Beschreibung vom Server und stellt alle Anfragen lesbar dar."
+    }
+  }
+}
