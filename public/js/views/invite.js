@@ -70,7 +70,10 @@ export async function renderInvite(container, token) {
     if (e.status === 401) {
       let preview;
       try {
-        preview = (await api.post('/auth/invite/preview', { token })).data;
+        // optional=1: ein ungültiger Link kommt als { data: null, error } statt als 404 (saubere Konsole)
+        const res = await api.post('/auth/invite/preview?optional=1', { token });
+        if (!res.data) throw new Error(res.error, { cause: e });
+        preview = res.data;
       } catch (pe) {
         card(html`<h2>${at('invite.title')}</h2><p class="muted">${pe.message}</p>
           <p><a class="btn" href="#/dashboard">${at('invite.to_app')}</a></p>`);

@@ -65,7 +65,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 
 | Pfad | Wichtige Endpunkte |
 |---|---|
-| `/api/auth` | `register`, `verify`, `password/forgot`, `password/reset`, `login`, `logout`, `logout-all`, `me`, `invite/info`, `invite/accept`, `invite/preview`, `invite/register`, `email/confirm`, `app/login`, `app/refresh`, `app/logout`, `app/sessions` |
+| `/api/auth` | `register`, `verify`, `password/forgot`, `password/reset`, `login`, `logout`, `logout-all`, `me` (`?optional=1`: ohne Anmeldung `{ user: null }` statt 401), `invite/info`, `invite/accept`, `invite/preview` (`?optional=1`: ungültiger Link als `200 { data: null, error, status }` statt 404/410), `invite/register`, `email/confirm`, `app/login`, `app/refresh`, `app/logout`, `app/sessions` |
 | `/api/clients` | CRUD, Portalzugang (`/:id/portal`, `/:id/portal-invite`, `/:id/portal-2fa-reset`), Kontoauszug `/:id/statement.pdf`, Kundenpreise `/:id/prices` |
 | `/api/client-groups` | CRUD, Gruppenrabatt und Gruppenpreise `/:id/prices` |
 | `/api/products` | CRUD, Lagerbuchung `/:id/stock` |

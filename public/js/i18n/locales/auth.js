@@ -3,7 +3,7 @@ import { registerMessages } from '../admin.js';
 
 registerMessages('auth', {
   de: {
-    'intro.login': 'Melde dich an, um fortzufahren.',
+    'intro.login': 'Rechnungen, Angebote und GoBD-Archiv für kleine Firmen. Melde dich an, um fortzufahren.',
     'intro.register': 'Erstelle dein Unternehmenskonto.',
     'field.name': 'Name',
     'field.name_ph': 'Max Mustermann',
@@ -24,7 +24,6 @@ registerMessages('auth', {
     'switch.to_register_link': 'Jetzt registrieren',
     'switch.to_login': 'Bereits registriert?',
     'switch.to_login_link': 'Anmelden',
-    'demo': 'Demo: demo@example.org / demo1234',
     'demo_fill': 'Demo-Zugang eintragen',
     'toast.welcome_back': 'Willkommen zurück!',
     'toast.registered': 'Konto erstellt!',
@@ -56,7 +55,7 @@ registerMessages('auth', {
     'reset.done': 'Dein neues Passwort gilt ab sofort. Alle Sitzungen wurden beendet; bitte melde dich neu an.',
   },
   en: {
-    'intro.login': 'Sign in to continue.',
+    'intro.login': 'Invoices, quotes and a GoBD archive for small businesses. Sign in to continue.',
     'intro.register': 'Create your company account.',
     'field.name': 'Name',
     'field.name_ph': 'Jane Doe',
@@ -77,7 +76,6 @@ registerMessages('auth', {
     'switch.to_register_link': 'Register now',
     'switch.to_login': 'Already registered?',
     'switch.to_login_link': 'Sign in',
-    'demo': 'Demo: demo@example.org / demo1234',
     'demo_fill': 'Fill in demo access',
     'toast.welcome_back': 'Welcome back!',
     'toast.registered': 'Account created!',

@@ -146,7 +146,7 @@ a:hover { text-decoration: underline; }
 .boot .boot-name { font-weight: 800; font-size: 22px; color: var(--text); letter-spacing: -0.01em; }
 .boot .logo { width: 48px; height: 48px; }
 /* Fokus auf der dunklen Seitenleiste: helle Kontur statt der dunklen Primärfarbe */
-.sidebar :focus-visible { outline-color: var(--sidebar-text); outline-offset: -2px; }
+.sidebar :focus-visible { outline: 2px solid var(--sidebar-text); outline-offset: -2px; }
 
 /* ---------- Layout ---------- */
 .layout { display: flex; min-height: 100vh; }
@@ -160,6 +160,7 @@ a:hover { text-decoration: underline; }
   background: url("../img/belegbaum-mark.svg") center / 100% 100% no-repeat;
 }
 .sidebar .brand .logo { box-shadow: 0 0 0 1px var(--sidebar-line); }
+.sidebar .brand:hover { text-decoration: none; }
 .nav { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0; scrollbar-width: thin; scrollbar-color: var(--sidebar-line) transparent; }
 .nav a {
   display: flex; align-items: center; gap: 12px; padding: 8px 20px;

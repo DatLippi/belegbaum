@@ -247,7 +247,7 @@ function renderShell() {
   app.innerHTML = html`
     <div class="layout">
       <aside class="sidebar" id="sidebar">
-        <div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
+        <a class="brand" href="#/dashboard"><span class="logo" aria-hidden="true"></span> Belegbaum</a>
         <nav class="nav">
           ${visibleNav().map((item) =>
             item.groupKey

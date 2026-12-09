@@ -2159,6 +2159,8 @@ paths['/api/auth/invite/preview'] = {
   post: {
     tags: ['Team & Mandanten'],
     summary: 'Team-Einladung ohne Anmeldung ansehen (Annahme-Seite): Firma, Rolle, eingeladene Adresse, ob es dafür ein Konto gibt',
+    description: 'Mit `?optional=1` antwortet ein ungültiger oder abgelaufener Link mit `200 { data: null, error, status }` statt 404/410.',
+    parameters: [{ name: 'optional', in: 'query', schema: { type: 'string', enum: ['1'] } }],
     requestBody: inviteToken,
     responses: {
       200: out('OK', {

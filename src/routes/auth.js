@@ -276,9 +276,20 @@ router.post('/invite/accept', requireSession, async (req, res) => {
   res.json({ ok: true, data: await require('../teamInvites').acceptInvite(req.user, (req.body || {}).token) });
 });
 
-/** Einladung ohne Anmeldung ansehen (Annahme-Seite): Firma, Rolle, Adresse, ob es dafür schon ein Konto gibt. */
+/**
+ * Einladung ohne Anmeldung ansehen (Annahme-Seite): Firma, Rolle, Adresse, ob es dafür schon ein Konto gibt.
+ * Mit `?optional=1` antwortet ein ungültiger oder abgelaufener Link mit `200 { data: null, error, status }` statt
+ * 404/410, damit die Annahme-Seite keinen Fehler in der Browser-Konsole erzeugt; ohne den Schalter bleibt es beim
+ * Fehlerstatus.
+ */
 router.post('/invite/preview', loginThrottle, async (req, res) => {
-  res.json({ data: await require('../teamInvites').invitePreview((req.body || {}).token) });
+  try {
+    res.json({ data: await require('../teamInvites').invitePreview((req.body || {}).token) });
+  } catch (e) {
+    const err = /** @type {any} */ (e);
+    if (req.query.optional !== '1' || ![404, 410].includes(err.status)) throw err;
+    res.json({ data: null, error: err.message, status: err.status });
+  }
 });
 
 /**

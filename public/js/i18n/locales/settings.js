@@ -68,8 +68,8 @@ registerMessages('settings', {
 
     // E-Rechnung
     'einvoice.title': 'E-Rechnung',
-    'einvoice.intro_a': 'Mit ZUGFeRD ist das Rechnungs-PDF zugleich eine E-Rechnung. Die Rechnungsdaten stecken maschinenlesbar im PDF. Technisch: PDF/A-3 mit eingebetteter Datei',
-    'einvoice.intro_b': ', Profil EN 16931. Das gilt für Download, E-Mail, Kundenportal und öffentlichen Link. Die reine XRechnung (XML) liefert weiterhin der Knopf „XRechnung“ an der Rechnung.',
+    'einvoice.intro_a': 'Mit ZUGFeRD ist das Rechnungs-PDF zugleich eine E-Rechnung. Die Daten stecken maschinenlesbar in der Datei',
+    'einvoice.intro_b': ' im PDF (EN 16931). Das gilt für Download, E-Mail, Portal und öffentlichen Link. Die reine XRechnung liefert der Knopf „XRechnung“.',
     'einvoice.zugferd': 'Rechnungs-PDFs als ZUGFeRD / Factur-X erzeugen',
     'einvoice.hint': 'Fehlen Pflichtangaben wie PLZ, Ort oder Steuernummer, entsteht ein normales PDF ohne E-Rechnung. Was fehlt, zeigt die Rechnungsansicht.',
     'einvoice.toast.on': 'ZUGFeRD eingeschaltet',
@@ -603,8 +603,8 @@ registerMessages('settings', {
 
     // E-invoice
     'einvoice.title': 'E-invoice',
-    'einvoice.intro_a': 'With ZUGFeRD, the invoice PDF is also an e-invoice. The invoice data sits inside the PDF in machine-readable form. Technically: PDF/A-3 with the embedded file',
-    'einvoice.intro_b': ', profile EN 16931. This applies to download, email, client portal and public link. The pure XRechnung (XML) still comes from the "XRechnung" button on the invoice.',
+    'einvoice.intro_a': 'With ZUGFeRD, the invoice PDF is also an e-invoice. The data sits machine-readable in the file',
+    'einvoice.intro_b': ' inside the PDF (EN 16931). This applies to download, email, portal and public link. The pure XRechnung comes from the "XRechnung" button.',
     'einvoice.zugferd': 'Generate invoice PDFs as ZUGFeRD / Factur-X',
     'einvoice.hint': 'If mandatory details such as postcode, city or tax number are missing, a normal PDF without e-invoice is created. The invoice view shows what is missing.',
     'einvoice.toast.on': 'ZUGFeRD switched on',

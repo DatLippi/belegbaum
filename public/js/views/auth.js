@@ -38,8 +38,7 @@ export function renderAuth(container, onSuccess) {
               : html`${at('auth.switch.to_login')} <a href="#" data-switch>${at('auth.switch.to_login_link')}</a>`}
           </div>`}
           ${mode === 'login' && info.password_reset ? html`<div class="auth-switch"><a href="#/password-forgot" id="auth-forgot">${at('auth.forgot.link')}</a></div>` : ''}
-          ${mode === 'login' && showDemoHint(info) ? html`<div class="auth-switch"><button type="button" class="btn sm" id="auth-demo">${at('auth.demo_fill')}</button>
-            <div class="muted" style="font-size:12px">${at('auth.demo')}</div></div>` : ''}
+          ${mode === 'login' && showDemoHint(info) ? html`<div class="auth-switch"><button type="button" class="btn sm" id="auth-demo">${at('auth.demo_fill')}</button></div>` : ''}
           <div class="auth-switch">
             <select id="auth-lang" aria-label="${at('auth.language')}" class="lang-switch">
               ${SUPPORTED_LOCALES.map((l) => html`<option value="${l}" ${l === getAdminLocale() ? 'selected' : ''}>${LOCALE_NAMES[l]}</option>`)}

@@ -68,6 +68,13 @@ test('Neue Team-Adresse: nur Einladung, Konto legt die Person mit eigenem Passwo
   assert.equal(preview.data.data.email, 'neu@team.de');
   assert.equal(preview.data.data.account_exists, false);
   assert.equal((await app.client().post('/api/auth/invite/preview', { token: 'x'.repeat(40) })).status, 404);
+  // ?optional=1: ungültiger Link ohne Fehlerstatus, mit Meldung (Annahme-Seite ohne Konsolenfehler)
+  const soft = await app.client().post('/api/auth/invite/preview?optional=1', { token: 'x'.repeat(40) });
+  assert.equal(soft.status, 200);
+  assert.equal(soft.data.data, null);
+  assert.equal(soft.data.status, 404);
+  assert.equal(soft.data.error, 'Einladung nicht gefunden oder bereits angenommen');
+  assert.equal((await app.client().post('/api/auth/invite/preview?optional=1', { token })).data.data.email, 'neu@team.de');
 
   const person = app.client();
   const joined = await person.post('/api/auth/invite/register', { token, password: 'Eigenes-Passwort-42', name: 'Neue Person' });
