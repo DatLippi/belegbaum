@@ -35,6 +35,10 @@
     "test/linkBase.test.js": {
       "name": "Tests sichere Links in Mails",
       "description": "Prüft, dass Links in Mails (etwa zum Zurücksetzen des Passworts) nur aus der eingestellten Adresse der Installation entstehen, nie aus einer gefälschten Anfrage, und dass „Passwort vergessen“ ohne diese Adresse aus ist."
+    },
+    "test/onboardTooltip.test.js": {
+      "name": "Test: Einführungshinweise schließen",
+      "description": "Prüft, dass die Hinweise in der Seitenleiste beim Überfahren erscheinen und wieder verschwinden, sobald die Maus weiterzieht, statt sich zu stapeln."
     }
   }
 }

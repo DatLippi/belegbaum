@@ -208,7 +208,8 @@ Protokoll jeder Firma, in der das Konto Mitglied ist.
 - **Empfangen:** per Upload unter *Ausgaben → E-Rechnung importieren* oder aus einem IMAP-Postfach je Firma
   (*Einstellungen → E-Rechnungs-Postfach*). Der Scheduler ruft es ab (Standard alle 30 Minuten), manuell
   `POST /api/einvoice-inbox/run`. Nicht verarbeitbare Anhänge erscheinen als Fehlschlag, das Original liegt im Archiv.
-  Anmeldung nur mit Benutzername und Passwort (bei großen Mail-Anbietern ein App-Passwort).
+  Anmeldung nur mit Benutzername und Passwort (bei großen Mail-Anbietern ein App-Passwort). Ein Abruf liest erst die
+  Kopfdaten der neuen Mails und lädt danach die Anhänge; die Mails bleiben ungelesen und im Postfach.
 - **Validierung:** Java und der Mustang-Validator werden nur für `npm run validate:einvoice` und in der CI gebraucht.
 
 ## Umgebungsvariablen
