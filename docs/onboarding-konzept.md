@@ -107,9 +107,11 @@
 | Bankimport | Button „CSV importieren“ | „Ziehe eine CSV-Kontoauszugsdatei hierher. Belegbaum schlägt passende Zahlungen vor.“ |
 
 **Verhalten:**
-- Erscheint einmal pro User + Feature
-- „Nicht wieder anzeigen“ setzt LocalStorage-Flag
-- ESC / Klick außerhalb schließt
+- Erscheint beim Überfahren oder Fokussieren des Ziels, bis der Nutzer sie mit × ausblendet (LocalStorage-Flag pro
+  User + Feature)
+- Schließt beim Verlassen des Ziels nach kurzer Frist (200 ms); solange die Maus auf der Box steht, bleibt sie offen,
+  damit das × erreichbar ist
+- ESC, Klick außerhalb, Scrollen und Seitenwechsel schließen; es ist immer höchstens eine Box offen
 - Kein Blockieren der UI
 
 ### 3.4 Geführte Tour (optional, auf Wunsch)
