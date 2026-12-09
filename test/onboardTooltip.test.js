@@ -2,7 +2,7 @@
 
 /**
  * Onboarding-Infoboxen (public/js/onboard.js, registerTooltip): erscheinen beim Überfahren und verschwinden wieder,
- * wenn die Maus das Ziel verlässt (O420: vorher blieben sie stehen und sammelten sich in der Seitenleiste).
+ * wenn die Maus das Ziel verlässt (vorher blieben sie stehen und sammelten sich in der Seitenleiste).
  * Läuft in jsdom; das ES-Modul wird per dynamischem Import geladen.
  */
 const test = require('node:test');
