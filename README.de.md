@@ -244,13 +244,16 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── dependabot.yml
     │   └── workflows
     ├── AGENTS.md
+    ├── CHANGELOG.md
     ├── CONTRIBUTING.md
     ├── DESIGN.md
     ├── Dockerfile
     ├── LICENSE
     ├── PRODUCT.md
     ├── README.de.md
+    ├── README.es.md
     ├── README.md
+    ├── README.pt-BR.md
     ├── ROADMAP.md
     ├── SECURITY.md
     ├── THIRD_PARTY_NOTICES.md
@@ -293,6 +296,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   └── vendor
     ├── scripts
     │   ├── db-app-role.sql
+    │   ├── docker-db-init.sh
     │   ├── docker-start.sh
     │   ├── einvoice-samples.js
     │   ├── i18n-check.mjs
@@ -347,6 +351,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── openapi.js
     │   ├── ownership.js
     │   ├── pagination.js
+    │   ├── passwordReset.js
     │   ├── payments.js
     │   ├── pdf.js
     │   ├── pdfService.js
@@ -389,6 +394,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── auth.test.js
     │   ├── backup.test.js
     │   ├── csv.test.js
+    │   ├── dockerScripts.test.js
     │   ├── dunning.test.js
     │   ├── einvoiceImport.test.js
     │   ├── einvoiceInbox.test.js
@@ -397,17 +403,20 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── exports.test.js
     │   ├── feedback.test.js
     │   ├── fixtures
+    │   ├── floorplanPrivacy.test.js
     │   ├── helpers
     │   ├── http.test.js
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
     │   ├── migrations.test.js
     │   ├── monitoring.test.js
     │   ├── netGuard.test.js
     │   ├── offline.test.js
+    │   ├── onboardTooltip.test.js
     │   ├── onlinePayments.test.js
     │   ├── openapi.test.js
     │   ├── pagination.test.js
@@ -427,6 +436,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── statements.test.js
     │   ├── stripe.test.js
     │   ├── sync.test.js
+    │   ├── systemMail.test.js
     │   ├── totp.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
