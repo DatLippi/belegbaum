@@ -183,6 +183,9 @@ const EN = {
   'Andere Administratoren kann nur der Eigentümer ändern oder entfernen.': 'Only the owner can change or remove other administrators.',
   'Bitte den aktuellen Code der Zwei-Faktor-Anmeldung angeben.': 'Please enter the current two-factor code.',
   'Der Bestätigungslink ist ungültig oder abgelaufen.': 'The confirmation link is invalid or has expired.',
+  'Der Link zum Zurücksetzen ist ungültig, abgelaufen oder schon benutzt.': 'The reset link is invalid, has expired or has already been used.',
+  'Passwort vergessen ist auf dieser Installation nicht eingerichtet (kein Mailserver). Bitte wenden Sie sich an den Betreiber.':
+    'Forgot password is not set up on this installation (no mail server). Please contact the operator.',
   'Ausgestellte Rechnungen können nicht gelöscht werden – bitte stornieren (GoBD).': 'Issued invoices cannot be deleted – please cancel them (GoBD).',
   'Das Backup ist entpackt zu groß oder enthält zu viele Dateien.': 'The backup is too large when unpacked or contains too many files.',
   'Höchstens 200 gespeicherte Auswertungen je Firma': 'At most 200 saved reports per company',

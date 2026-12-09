@@ -196,7 +196,7 @@ vorherigen Stand anlegen und `npm run db:update` ausführen.
 
 - Belege, PDF, Mail: `src/i18n.js` (DE und EN), im PDF über `tr('key')`.
 - Kunden-Mails: Standardvorlagen in `src/mailer.js` (`DEFAULT_TEMPLATES`, `DEFAULT_TEMPLATES_EN`), gewählt nach
-  `companies.locale`, Beträge und Daten wie im PDF. Konto- und Team-Mails (`src/accountVerify.js`, `src/teamInvites.js`)
+  `companies.locale`, Beträge und Daten wie im PDF. Konto- und Team-Mails (`src/accountVerify.js`, `src/teamInvites.js`, `src/passwordReset.js`)
   folgen der Oberflächensprache der Anfrage (`errorLocale`). Gleichlauf der Platzhalter prüft `test/mailer.test.js`.
 - Portal und öffentliche Seiten: `public/js/i18n.js`, im View `t('key')`.
 - Verwaltung: `public/js/i18n/locales/<view>.js`, im View `at('<view>.…')`. Danach `node scripts/i18n-check.mjs` und

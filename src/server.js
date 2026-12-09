@@ -76,7 +76,7 @@ app.get('/api/health', (req, res) =>
   res.json({ status: 'ok', now: new Date().toISOString() })
 );
 // Öffentlich: Hinweiszeile, Offline-Betrieb und offene Registrierung für die Oberfläche
-// (BELEGBAUM_HINWEIS, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION); `demo`: Demo-Konto aus `npm run seed` vorhanden
+// (BELEGBAUM_HINWEIS, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: Demo-Konto aus `npm run seed` vorhanden
 app.get('/api/instance', async (req, res, next) => {
   try {
     const offline = require('./offline');
@@ -89,6 +89,8 @@ app.get('/api/instance', async (req, res, next) => {
       setup: await auth.setupPending(),
       demo: await auth.demoAccountExists(),
       feedback: require('./feedback').target(),
+      // „Passwort vergessen“ nur mit Mailserver der Instanz (BELEGBAUM_SMTP_HOST); sonst blendet die Anmeldung den Link aus
+      password_reset: require('./passwordReset').enabled(),
     });
   } catch (e) {
     next(e);

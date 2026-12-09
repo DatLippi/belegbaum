@@ -27,6 +27,10 @@
     "test/floorplanPrivacy.test.js": {
       "name": "Test: Projektkarte ohne lokale Angaben",
       "description": "Prüft, dass die mitgelieferte Projektkarte keine Ordnerpfade, Server-Adressen oder letzten Arbeiten des Entwicklers enthält."
+    },
+    "test/systemMail.test.js": {
+      "name": "Tests Systemmails im Offline-Betrieb",
+      "description": "Hält fest, dass Systemmails der Installation auch dann rausgehen, wenn alle anderen Verbindungen nach außen gesperrt sind."
     }
   }
 }

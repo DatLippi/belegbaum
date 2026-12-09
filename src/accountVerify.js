@@ -8,6 +8,8 @@
  *   bekommen stattdessen einen Hinweis per Mail,
  * - eine neue Profiladresse gilt erst, wenn der Link an diese Adresse eingelöst ist (`sendEmailChange`,
  *   `consumeEmailChange`); die bisherige Adresse erfährt davon.
+ * Hier liegt auch der Versand der Systemmails (`sendSystemMail`), den Einladungen und „Passwort vergessen“
+ * (`src/passwordReset.js`) mitbenutzen.
  */
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
@@ -60,7 +62,16 @@ function verificationRequired(env = process.env) {
   return !!env.BELEGBAUM_SMTP_HOST || String(env.BELEGBAUM_REGISTRATION_VERIFY || '').trim() === '1';
 }
 
-/** Systemmail über den Mailserver der Instanz (BELEGBAUM_SMTP_*); ohne Server nur ins Log (Entwicklung). */
+/** Hat die Instanz einen eigenen Mailserver für Systemmails (`BELEGBAUM_SMTP_HOST`)? */
+function systemMailConfigured(env = process.env) {
+  return !!String(env.BELEGBAUM_SMTP_HOST || '').trim();
+}
+
+/**
+ * Systemmail über den Mailserver der Instanz (BELEGBAUM_SMTP_*); ohne Server nur ins Log (Entwicklung).
+ * Geht bewusst nicht über `netGuard`: Der Server ist vom Betreiber gesetzt, nicht von einer Firma, und Systemmails
+ * (Bestätigung, Einladung, Passwort vergessen, Feedback) laufen deshalb auch im Offline-Betrieb (`BELEGBAUM_OFFLINE=1`).
+ */
 async function sendSystemMail({ to, subject, text }) {
   const host = process.env.BELEGBAUM_SMTP_HOST;
   if (!host) {
@@ -195,6 +206,7 @@ async function consumeEmailChange(userId, token) {
 
 module.exports = {
   verificationRequired,
+  systemMailConfigured,
   sendSystemMail,
   sendVerification,
   sendAlreadyRegistered,

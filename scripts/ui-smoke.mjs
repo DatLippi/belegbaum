@@ -130,6 +130,8 @@ try {
     // Detailseiten der XSS-Probe
     `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`,
     `/quotes/${probe.quote.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
+    // Seiten vor der Anmeldung (ersetzen die App-Shell, deshalb am Ende)
+    '/password-forgot', '/password-reset/ungueltiger-token-fuer-den-smoke-test',
     '/portal',
   ];
 
@@ -141,6 +143,8 @@ try {
     '/settings?tab=team': 'Benutzer',
     '/settings?tab=backup': 'Backup jetzt erstellen',
     '/settings?tab=system': 'Offene Fehler',
+    '/password-forgot': 'Passwort vergessen',
+    '/password-reset/ungueltiger-token-fuer-den-smoke-test': 'Neues Passwort festlegen',
   };
 
   let pass = 0;

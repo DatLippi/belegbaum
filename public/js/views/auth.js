@@ -37,6 +37,7 @@ export function renderAuth(container, onSuccess) {
               ? html`${at('auth.switch.to_register')} <a href="#" data-switch>${at('auth.switch.to_register_link')}</a>`
               : html`${at('auth.switch.to_login')} <a href="#" data-switch>${at('auth.switch.to_login_link')}</a>`}
           </div>`}
+          ${mode === 'login' && info.password_reset ? html`<div class="auth-switch"><a href="#/password-forgot" id="auth-forgot">${at('auth.forgot.link')}</a></div>` : ''}
           ${mode === 'login' && showDemoHint(info) ? html`<div class="auth-switch muted" style="font-size:12px">${at('auth.demo')}</div>` : ''}
           <div class="auth-switch">
             <select id="auth-lang" aria-label="${at('auth.language')}" class="lang-switch">
@@ -106,7 +107,7 @@ export function renderAuth(container, onSuccess) {
     if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       mode = 'register';
       draw();
-    } else if (mode === 'login' && showDemoHint(info) && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
+    } else if (mode === 'login' && (showDemoHint(info) || info.password_reset) && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       draw();
     }
   });
@@ -164,6 +165,75 @@ export function renderEmailConfirm(container, token) {
         renderAuth(container, () => renderEmailConfirm(container, token));
         return;
       }
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  };
+}
+
+/** Kopf jeder Karte vor der Anmeldung (Logo und Name). */
+const authCard = (container, inner) => {
+  container.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>${inner}</div></div>`);
+};
+
+/**
+ * Passwort vergessen (#/password-forgot): Adresse eingeben, Link kommt per Mail. Der Server antwortet für bekannte und
+ * unbekannte Adressen gleich; die Seite sagt deshalb nur, dass eine Mail kommt, falls es das Konto gibt.
+ */
+export function renderPasswordForgot(container) {
+  authCard(container, html`<h2>${at('auth.forgot.title')}</h2><p class="muted">${at('auth.forgot.intro')}</p>
+    <form id="forgot-form">
+      <div class="field"><label>${at('auth.field.email')}</label><input type="email" name="email" placeholder="${at('auth.field.email_ph')}" required autocomplete="username"></div>
+      <button class="btn primary" style="width:100%;justify-content:center" type="submit">${at('auth.forgot.submit')}</button>
+    </form>
+    <div class="auth-switch"><a href="#/dashboard">${at('auth.verify.to_login')}</a></div>`);
+  $('#forgot-form', container).onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      await api.post('/auth/password/forgot', { email: new FormData(e.target).get('email') });
+      authCard(container, html`<h2>${at('auth.forgot.sent_title')}</h2><p>${at('auth.forgot.sent')}</p>
+        <p><a class="btn" href="#/dashboard">${at('auth.verify.to_login')}</a></p>`);
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  };
+}
+
+/**
+ * Link aus der Mail „Passwort zurücksetzen“ (#/password-reset/<token>): neues Passwort zweimal eingeben. Danach sind
+ * alle Sitzungen beendet; angemeldet wird neu (mit Zwei-Faktor-Code, falls eingerichtet).
+ */
+export function renderPasswordReset(container, token) {
+  authCard(container, html`<h2>${at('auth.reset.title')}</h2><p class="muted">${at('auth.reset.intro')}</p>
+    <form id="reset-form">
+      <div class="field"><label>${at('auth.reset.password')}</label><input type="password" name="password" required minlength="8" autocomplete="new-password"></div>
+      <div class="field"><label>${at('auth.reset.repeat')}</label><input type="password" name="repeat" required minlength="8" autocomplete="new-password"></div>
+      <button class="btn primary" style="width:100%;justify-content:center" type="submit">${at('auth.reset.submit')}</button>
+    </form>
+    <div class="auth-switch"><a href="#/password-forgot">${at('auth.reset.new_link')}</a></div>`);
+  $('#reset-form', container).onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    const data = new FormData(e.target);
+    if (data.get('password') !== data.get('repeat')) {
+      toast(at('auth.reset.mismatch'), 'error');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await api.post('/auth/password/reset', { token, password: data.get('password') });
+      authCard(container, html`<h2>${at('auth.reset.done_title')}</h2><p>${at('auth.reset.done')}</p>
+        <p><a class="btn primary" href="#/dashboard" id="reset-login">${at('auth.verify.to_login')}</a></p>`);
+      // Alte Sitzung ist beendet: Seite neu laden, damit die Anmeldung erscheint
+      $('#reset-login', container).onclick = (ev) => {
+        ev.preventDefault();
+        location.hash = '#/dashboard';
+        location.reload();
+      };
+    } catch (err) {
       toast(err.message, 'error');
       btn.disabled = false;
     }

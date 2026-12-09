@@ -794,6 +794,47 @@ paths['/api/auth/verify'] = {
     responses: { 200: out('Bestätigt und angemeldet', { type: 'object', properties: { user: { type: 'object' } } }), 400: ERR('Link ungültig oder abgelaufen, oder Passwort fehlt/passt nicht'), 429: ERR('Zu viele Versuche') },
   },
 };
+paths['/api/auth/password/forgot'] = {
+  post: {
+    tags: ['Auth'],
+    summary: 'Passwort vergessen: Link zum Zurücksetzen per Systemmail anfordern',
+    description:
+      'Nur mit Mailserver der Instanz (`BELEGBAUM_SMTP_HOST`), sonst 404 mit `password_reset: false`; ob der Endpunkt ' +
+      'aktiv ist, steht in `GET /api/instance` (`password_reset`). Läuft auch mit `BELEGBAUM_OFFLINE=1` (Systemmail). ' +
+      'Antwortet für bekannte und unbekannte Adressen gleich mit `{ ok: true }` (keine Konto-Enumeration); der Link ' +
+      '`#/password-reset/<token>` gilt 60 Minuten und einmal, ein neuer entwertet ältere. Je Adresse höchstens 3 Mails ' +
+      'je Stunde (darüber gleiche Antwort ohne Mail), je IP 20 Anforderungen je Stunde.',
+    security: [],
+    requestBody: jsonBody({ type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } }, true),
+    responses: {
+      200: out('Angenommen (immer gleich)', ref('Ok')),
+      400: ERR('Ungültige E-Mail-Adresse'),
+      404: ERR('Nicht eingerichtet (kein Mailserver der Instanz)'),
+      429: ERR('Zu viele Anforderungen'),
+    },
+  },
+};
+paths['/api/auth/password/reset'] = {
+  post: {
+    tags: ['Auth'],
+    summary: 'Neues Passwort mit dem Link aus „Passwort vergessen“ setzen',
+    description:
+      'Gleiche Passwortregeln wie bei der Registrierung. Danach ist der Link verbraucht, offene Reset-Links des Kontos ' +
+      'verfallen, alle Sitzungen (Browser und App) enden, das Konto bekommt einen Hinweis per Mail. Es wird nicht ' +
+      'angemeldet; eine aktive Zwei-Faktor-Anmeldung bleibt bestehen und wird beim nächsten Login verlangt.',
+    security: [],
+    requestBody: jsonBody(
+      { type: 'object', required: ['token', 'password'], properties: { token: { type: 'string', description: 'Token aus #/password-reset/<token>' }, password: { type: 'string', format: 'password', minLength: 8 } } },
+      true
+    ),
+    responses: {
+      200: out('Passwort gesetzt', ref('Ok')),
+      400: ERR('Link ungültig, abgelaufen oder benutzt; Passwort zu kurz oder zu schwach'),
+      404: ERR('Nicht eingerichtet (kein Mailserver der Instanz)'),
+      429: ERR('Zu viele Fehlversuche'),
+    },
+  },
+};
 paths['/api/auth/login'] = {
   post: {
     tags: ['Auth'],

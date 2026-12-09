@@ -24,6 +24,7 @@ const {
   weakPassword,
 } = require('../auth');
 const { loginThrottle, recordLoginFailure, clearLoginFailure } = require('../security');
+const { rateLimit } = require('../http');
 const { withoutSecrets } = require('../redact');
 const { setCookie, clearCookie } = require('../sessionCookies');
 const { normalizeEmail, log } = require('../utils');
@@ -111,6 +112,54 @@ router.post('/verify', loginThrottle, async (req, res) => {
   clearLoginFailure(req);
   setCookie(res, COOKIE, signToken(user), SESSION_MAX_AGE);
   res.json({ user: { id: user.id, email: user.email, name: user.name } });
+});
+
+/*
+ * Passwort vergessen (src/passwordReset.js): nur mit Mailserver der Instanz (BELEGBAUM_SMTP_HOST), auch im
+ * Offline-Betrieb – der Link ist eine Systemmail, kein Versand einer Firma. Je IP höchstens 20 Anforderungen je Stunde,
+ * gesperrte Login-Schlüssel (E-Mail+IP) bleiben gesperrt; je Adresse begrenzt passwordReset selbst.
+ */
+const forgotLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, prefix: 'pw-forgot' });
+const resetDisabled = (res) => {
+  res.status(404).json({ error: require('../passwordReset').DISABLED_TEXT, password_reset: false });
+};
+
+/** Reset-Link anfordern: gleiche Antwort für bekannte und unbekannte Adressen, die Mail geht im Hintergrund raus. */
+router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => {
+  const pr = require('../passwordReset');
+  if (!pr.enabled()) return resetDisabled(res);
+  const addr = normalizeEmail((req.body || {}).email);
+  if (!addr || addr.length > 254 || !EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+  const base = require('../portalLogin').portalBaseUrl(req);
+  const mailLang = require('../errorMessages').errorLocale(req);
+  // Nicht warten: Sonst verriete die Antwortzeit, ob es das Konto gibt. Fehler landen im Log, nie beim Client.
+  pr.requestReset(addr, base, mailLang).catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'Passwort vergessen: Versand fehlgeschlagen', error: e.message })));
+  res.json({ ok: true });
+});
+
+/** Neues Passwort mit dem Link setzen; danach sind alle Sitzungen beendet, angemeldet wird neu (2FA bleibt). */
+router.post('/password/reset', loginThrottle, async (req, res) => {
+  const pr = require('../passwordReset');
+  if (!pr.enabled()) return resetDisabled(res);
+  const { token, password } = req.body || {};
+  const user = await pr.pendingReset(token);
+  if (!user) {
+    recordLoginFailure(req);
+    return res.status(400).json({ error: 'Der Link zum Zurücksetzen ist ungültig, abgelaufen oder schon benutzt.' });
+  }
+  const pw = String(password || '');
+  if (pw.length < MIN_PASSWORD) return res.status(400).json({ error: `Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben` });
+  const weak = weakPassword(pw, { email: user.email });
+  if (weak) return res.status(400).json({ error: weak });
+  const updated = await pr.consumeReset(token, await hashPassword(pw));
+  if (!updated) return res.status(400).json({ error: 'Der Link zum Zurücksetzen ist ungültig, abgelaufen oder schon benutzt.' });
+  clearLoginFailure(req);
+  await pr.logReset(updated);
+  await pr.sendChangedNotice(updated, require('../portalLogin').portalBaseUrl(req));
+  // Eine mitgeschickte Sitzung gehört nach dem Zurücksetzen nicht mehr dazu
+  clearCookie(res, COOKIE);
+  clearCookie(res, COMPANY_COOKIE);
+  res.json({ ok: true });
 });
 
 /**

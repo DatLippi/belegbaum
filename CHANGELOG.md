@@ -3,6 +3,23 @@
 Notable changes to Belegbaum. There are no release lines yet; `main` is the current state. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
+  `POST /api/auth/password/reset`, pages `#/password-forgot` and `#/password-reset/<token>`. The link goes out as a
+  system mail of the instance (`BELEGBAUM_SMTP_HOST`), is valid for 60 minutes and once, ends all sessions of the
+  account and keeps two-factor sign-in. The request answers the same for known and unknown addresses. Without
+  `BELEGBAUM_SMTP_HOST` the function is off (`GET /api/instance` reports `password_reset`).
+
+### Changed
+
+- Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a
+  system mail whenever the instance has a mail server, for new and existing accounts.
+- System mails (confirmation, invitations, forgot password, feedback) also work with `BELEGBAUM_OFFLINE=1`; a test
+  keeps it that way.
+
 ## 0.9.0 – beta (2026-12)
 
 ### Security and operation

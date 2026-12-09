@@ -6,7 +6,7 @@
     },
     "src/routes/auth.js": {
       "name": "Anmeldung und Konto",
-      "description": "Registrieren, Anmelden und Abmelden im Browser und in der App, Bestätigungslinks, Einladungen ansehen, annehmen oder darüber ein Konto anlegen, neue Anmeldeadresse bestätigen und die Angaben zum angemeldeten Benutzer."
+      "description": "Registrieren, Anmelden und Abmelden im Browser und in der App, Bestätigungslinks, Passwort vergessen, Einladungen ansehen, annehmen oder darüber ein Konto anlegen, neue Anmeldeadresse bestätigen und die Angaben zum angemeldeten Benutzer."
     },
     "src/routes/backups.js": {
       "name": "Sicherungen",
@@ -293,6 +293,14 @@
     "POST /api/auth/email/confirm": {
       "name": "Neue Anmeldeadresse bestätigen",
       "description": "Übernimmt die neue E-Mail-Adresse, wenn das angemeldete Konto den Link aus der Mail an diese Adresse einlöst."
+    },
+    "POST /api/auth/password/forgot": {
+      "name": "Passwort-Link anfordern",
+      "description": "Schickt einen Link zum Zurücksetzen an die angegebene Adresse, falls es dazu ein Konto gibt; die Antwort ist immer dieselbe, damit niemand Konten erraten kann."
+    },
+    "POST /api/auth/password/reset": {
+      "name": "Neues Passwort setzen",
+      "description": "Setzt mit dem Link aus der Mail ein neues Passwort (gleiche Regeln wie bei der Registrierung) und meldet das Konto überall ab; die Zwei-Faktor-Anmeldung bleibt."
     }
   }
 }

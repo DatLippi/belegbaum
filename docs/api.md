@@ -22,6 +22,13 @@ Namen und entwertet ältere Links. `POST /api/auth/verify` braucht `{ token, pas
 **und** dem Passwort der letzten Registrierung. Falsche Zugangsdaten und ein noch nicht bestätigtes Konto beantwortet
 der Login gleich (401).
 
+Passwort vergessen (nur mit `BELEGBAUM_SMTP_HOST`, sonst 404 mit `password_reset: false`; `GET /api/instance` meldet
+`password_reset`): `POST /api/auth/password/forgot` mit `{ email }` antwortet immer `{ ok: true }`, ob es das Konto
+gibt oder nicht, und schickt den Link `#/password-reset/<token>` (60 Minuten, einmal; ein neuer entwertet ältere; je
+Adresse höchstens drei Mails je Stunde). `POST /api/auth/password/reset` mit `{ token, password }` setzt das Passwort
+(Regeln wie bei der Registrierung, sonst 400), beendet alle Sitzungen des Kontos und meldet nicht an; 2FA bleibt
+bestehen. Beide laufen auch mit `BELEGBAUM_OFFLINE=1`.
+
 ### API-Tokens
 
 - Ein Token handelt mit der Rolle seines Erstellers, auf Wunsch enger: `scopes` ist `full`, `read` oder je Modul eine
@@ -58,7 +65,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 
 | Pfad | Wichtige Endpunkte |
 |---|---|
-| `/api/auth` | `register`, `verify`, `login`, `logout`, `logout-all`, `me`, `invite/info`, `invite/accept`, `invite/preview`, `invite/register`, `email/confirm`, `app/login`, `app/refresh`, `app/logout`, `app/sessions` |
+| `/api/auth` | `register`, `verify`, `password/forgot`, `password/reset`, `login`, `logout`, `logout-all`, `me`, `invite/info`, `invite/accept`, `invite/preview`, `invite/register`, `email/confirm`, `app/login`, `app/refresh`, `app/logout`, `app/sessions` |
 | `/api/clients` | CRUD, Portalzugang (`/:id/portal`, `/:id/portal-invite`, `/:id/portal-2fa-reset`), Kontoauszug `/:id/statement.pdf`, Kundenpreise `/:id/prices` |
 | `/api/client-groups` | CRUD, Gruppenrabatt und Gruppenpreise `/:id/prices` |
 | `/api/products` | CRUD, Lagerbuchung `/:id/stock` |
@@ -114,7 +121,9 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 - **Periodensperre:** Das Sperrdatum reicht höchstens bis heute (400).
 - **Team:** `POST /api/companies/users` lädt jede Adresse ein (202), niemand wird direkt eingetragen. Eine neue Adresse
   legt ihr Konto mit eigenem Passwort über `POST /api/auth/invite/register` an. Mit Mail-Bestätigung bleibt `link` für
-  neue Adressen leer (`link_withheld`), die Einladung geht nur an die Adresse.
+  neue Adressen leer (`link_withheld`), die Einladung geht nur an die Adresse. Stellt der Mailversand der Firma nicht
+  zu (keiner eingerichtet, Fehler, Offline-Betrieb), geht die Einladung über den Mailserver der Instanz
+  (`BELEGBAUM_SMTP_HOST`); `mailed` sagt, ob sie zugestellt wurde.
 - **Eigene E-Mail-Adresse:** Mit Mail-Bestätigung gilt eine neue Adresse aus `PUT /api/settings/profile` erst nach dem
   Link an diese Adresse (`email_pending`, Einlösen mit `POST /api/auth/email/confirm`, angemeldet als dasselbe Konto).
 - **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400).

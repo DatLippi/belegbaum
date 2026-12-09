@@ -27,9 +27,11 @@ const { httpError } = require('./errorHandler');
 const ROLE_LABEL_EN = { owner: 'Owner', admin: 'Administrator', member: 'Member', accountant: 'Accounting', viewer: 'Read only' };
 
 /**
- * Einladung anlegen (ersetzt offene Einladungen derselben Adresse) und per Mail versenden. Den Link bekommt auch
- * der Einladende, um ihn ohne Mailversand selbst weiterzugeben – außer bei einer neuen Adresse mit aktiver
- * Mail-Bestätigung (`link_withheld`): Dann geht er nur an die Adresse, notfalls über den Mailserver der Instanz.
+ * Einladung anlegen (ersetzt offene Einladungen derselben Adresse) und per Mail versenden: zuerst über den
+ * Mailversand der Firma; ging dort nichts raus (keiner eingerichtet, Fehler, Offline-Betrieb) und hat die Instanz einen
+ * Mailserver (`BELEGBAUM_SMTP_HOST`), als Systemmail. Den Link bekommt auch der Einladende, um ihn ohne Mailversand
+ * selbst weiterzugeben – außer bei einer neuen Adresse mit aktiver Mail-Bestätigung (`link_withheld`): Dann geht er
+ * nur an die Adresse.
  * @param {any} req Anfrage der Team-Verwaltung (req.company, req.user)
  * @param {{ email: string, role: string, overrides: Record<string, string> | null, newAccount?: boolean }} invite
  */
@@ -71,8 +73,11 @@ async function createInvite(req, { email, role, overrides, newAccount = false })
     const subject = en ? `Invitation to the team of ${req.company.name}` : `Einladung ins Team von ${req.company.name}`;
     const sent = await mailer.sendMail(req.company, { to: email, subject, text, entity: 'company', entityId: req.company.id });
     mailed = sent.status === 'sent';
-    if (!mailed && newAccount && accountVerify.verificationRequired()) {
-      // Die Firma hat keinen (funktionierenden) Mailversand: über den Mailserver der Instanz zustellen
+    const withheld = newAccount && accountVerify.verificationRequired();
+    if (!mailed && (accountVerify.systemMailConfigured() || withheld)) {
+      // Über den Mailversand der Firma ging nichts raus (keiner eingerichtet, Fehler oder Offline-Betrieb):
+      // über den Mailserver der Instanz zustellen – für neue und bestehende Konten. Ohne Mailserver landet ein
+      // zurückgehaltener Link nur im Log (Entwicklung mit BELEGBAUM_REGISTRATION_VERIFY=1).
       mailed = (await accountVerify.sendSystemMail({ to: email, subject, text })).status === 'sent';
     }
   }

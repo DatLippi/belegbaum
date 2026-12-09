@@ -11,6 +11,10 @@
     "src/wartung.js": {
       "name": "Update-Ablauf",
       "description": "Prüft Datenbank und Nachweiskette jeder Firma und spielt Updates in festen Schritten ein: Vorprüfung, Sicherung, Datenbank-Umbau, Nachprüfung, Vermerk in der Kette und im Update-Protokoll; bricht beim ersten Fehler ab und repariert nie."
+    },
+    "src/passwordReset.js": {
+      "name": "Passwort vergessen",
+      "description": "Stellt den einmaligen Link zum Zurücksetzen aus (60 Minuten gültig, höchstens drei Mails je Adresse und Stunde), setzt das neue Passwort, beendet alle Sitzungen und schickt dem Konto einen Hinweis. Nur aktiv, wenn die Installation einen eigenen Mailserver hat."
     }
   }
 }

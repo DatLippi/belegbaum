@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { mountNotice, mountFeedback, mountFeedbackMenuItem, unmountFeedback } from './instance.js';
 import { $, $$, html, toast, icon, labelStackTables } from './ui.js';
-import { renderAuth, renderVerify, renderEmailConfirm } from './views/auth.js';
+import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, startTour, initDemoButtons } from './onboard.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderClients, renderClientDetail } from './views/clients.js';
@@ -177,6 +177,15 @@ async function route() {
   }
   if (path.startsWith('/email-confirm/')) {
     renderEmailConfirm(app, path.slice('/email-confirm/'.length));
+    return;
+  }
+  // Passwort vergessen: ohne Anmeldung erreichbar (#/password-forgot, Link aus der Mail #/password-reset/<token>)
+  if (path === '/password-forgot') {
+    renderPasswordForgot(app);
+    return;
+  }
+  if (path.startsWith('/password-reset/')) {
+    renderPasswordReset(app, path.slice('/password-reset/'.length));
     return;
   }
 
@@ -433,6 +442,15 @@ window.addEventListener('belegbaum:unauthorized', () => {
   }
   if (path.startsWith('/email-confirm/')) {
     renderEmailConfirm(app, path.slice('/email-confirm/'.length));
+    return;
+  }
+  // Passwort vergessen: ohne Anmeldung erreichbar (#/password-forgot, Link aus der Mail #/password-reset/<token>)
+  if (path === '/password-forgot') {
+    renderPasswordForgot(app);
+    return;
+  }
+  if (path.startsWith('/password-reset/')) {
+    renderPasswordReset(app, path.slice('/password-reset/'.length));
     return;
   }
   try {

@@ -15,6 +15,10 @@
     "test/helpers/testDb.js": {
       "name": "Testdatenbank",
       "description": "Richtet für die Gesamttests eine eigene Testdatenbank ein, getrennt von den echten Daten."
+    },
+    "test/helpers/smtpServer.js": {
+      "name": "Test-Mailserver",
+      "description": "Ein kleiner Mail-Empfänger für Tests, der Systemmails annimmt und ihren Text lesbar macht."
     }
   }
 }

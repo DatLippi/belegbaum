@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d81578122480 -->
+<!-- translated-from: README.md sha256:b7987c9f0c95 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -137,6 +137,7 @@ operação:
 | `BELEGBAUM_TRUST_PROXY=1` | Defina apenas atrás de um proxy reverso |
 | `BELEGBAUM_REGISTRATION=closed` | Fecha o autocadastro quando todas as contas já tiverem sido criadas |
 | `BELEGBAUM_ADMIN_EMAILS` | Quem pode gerenciar backups e monitoramento. Inclua o seu próprio endereço; caso contrário, a primeira conta perde os direitos de administrador |
+| `BELEGBAUM_SMTP_HOST` e `_PORT`, `_USER`, `_PASS`, `_FROM` | Servidor de e-mail da instância para e-mails do sistema: confirmação do endereço de e-mail, convites para a equipe que o e-mail da empresa não conseguiu entregar, esqueci a senha. Funciona também com `BELEGBAUM_OFFLINE=1`; sem ele, esqueci a senha fica desativado |
 | `BELEGBAUM_SANDBOX_ONLY=1` | Permite apenas acessos de teste no Stripe e no PayPal |
 | `BELEGBAUM_BIND`, `BELEGBAUM_HOST_PORT` | Somente Docker Compose: endereço e porta no host (padrão `127.0.0.1:3000`) |
 

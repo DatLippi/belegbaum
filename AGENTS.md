@@ -235,6 +235,10 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
   never sees the link for a new address (`link_withheld`), because the link proves the mailbox.
 - With mail verification active, a changed profile email applies only after the link sent to the new address
   (`sendEmailChange()`/`consumeEmailChange()` in `src/accountVerify.js`, `POST /api/auth/email/confirm`).
+- System mails of the instance (`sendSystemMail()`, `BELEGBAUM_SMTP_*`) bypass `netGuard` on purpose and keep working
+  with `BELEGBAUM_OFFLINE=1` (`test/systemMail.test.js`): confirmation, invitations the company mail did not deliver,
+  forgot password (`src/passwordReset.js`, only with `BELEGBAUM_SMTP_HOST`), feedback. Forgot password answers the same
+  for known and unknown addresses and stores reset tokens only as hashes (`user_tokens`, purpose `reset`).
 - Instance-wide features (backups, monitoring) sit behind `requireInstanceAdmin`
   (`BELEGBAUM_ADMIN_EMAILS`, else the first user); never reachable with API tokens. Admin match is strict on the
   stored, normalized email — store user emails via `normalizeEmail()` and check duplicates with `lower(email)`.

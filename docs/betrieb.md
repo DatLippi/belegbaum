@@ -147,6 +147,38 @@ Aus `BELEGBAUM_SECRET` werden die Signatur der Sitzungen und der Schlüssel für
   (nur SHA-256-Schlüssel) und gelten über Neustarts und Instanzen hinweg. Alle Sperren aufheben:
   `DELETE FROM login_throttle;` und den Server neu starten.
 
+## Systemmails der Instanz
+
+Mit `BELEGBAUM_SMTP_HOST` hat die Instanz einen eigenen Mailserver des Betreibers. Darüber gehen:
+
+| Mail | Wann |
+|---|---|
+| Bestätigung der E-Mail-Adresse | Registrierung und Wechsel der Profiladresse (Mail-Bestätigung ist mit `_HOST` an) |
+| Team-Einladung | wenn der Mailversand der Firma sie nicht zugestellt hat: keiner eingerichtet, Fehler oder Offline-Betrieb |
+| Passwort vergessen | Link `#/password-reset/<token>` (60 Minuten, einmal) und danach ein Hinweis, dass das Passwort geändert wurde |
+| Feedback | bei `BELEGBAUM_FEEDBACK=intern` und `BELEGBAUM_FEEDBACK_MAIL` |
+
+`BELEGBAUM_OFFLINE=1` sperrt nur den Mailversand der Firmen, IMAP, Zahlungen, Push und Webhooks; Systemmails gehen
+weiter raus. Ohne `_HOST` stehen Systemmails nur im Log (Entwicklung), und „Passwort vergessen“ ist aus: Die Anmeldung
+zeigt den Link nicht (`GET /api/instance` meldet `password_reset: false`), der Endpunkt antwortet 404.
+
+Typischer Mailserver mit Anmeldung über STARTTLS auf Port 587:
+
+```bash
+BELEGBAUM_SMTP_HOST=mail.example.org
+BELEGBAUM_SMTP_PORT=587        # Standard; STARTTLS handelt der Server aus
+BELEGBAUM_SMTP_SECURE=0        # 1 nur für TLS ab Verbindungsbeginn (Port 465)
+BELEGBAUM_SMTP_USER=belegbaum@example.org
+BELEGBAUM_SMTP_PASS=…          # aus dem Tresor, nie ins Repository
+BELEGBAUM_SMTP_FROM=belegbaum@example.org
+BELEGBAUM_PUBLIC_URL=https://belegbaum.example.org   # Grundlage der Links in den Mails
+```
+
+Passwort vergessen antwortet für bekannte und unbekannte Adressen gleich und schickt je Adresse höchstens drei Mails
+je Stunde (je IP 20 Anforderungen). Nach dem Setzen enden alle Sitzungen des Kontos; eine eingerichtete
+Zwei-Faktor-Anmeldung bleibt und wird beim nächsten Login verlangt. Die Aktion steht als `password_reset` im
+Protokoll jeder Firma, in der das Konto Mitglied ist.
+
 ## Überwachung und Logs
 
 | Endpunkt | Zugang | Zweck |
@@ -208,7 +240,7 @@ Vorlage.
 | `BELEGBAUM_PUBLIC_URL` | leer | feste öffentliche Adresse; in Produktion HTTPS, nötig für Zahlungs-Rückkehr, Webhooks und Links in Mails |
 | `BELEGBAUM_REGISTRATION` | `open` | `closed`, `0`, `false` oder `off` schließt die Selbstregistrierung |
 | `BELEGBAUM_REGISTRATION_VERIFY` | an, sobald `BELEGBAUM_SMTP_HOST` gesetzt ist | `1` erzwingt die Bestätigung der E-Mail-Adresse, `0` schaltet sie ab |
-| `BELEGBAUM_SMTP_HOST` / `_PORT` / `_SECURE` / `_USER` / `_PASS` / `_FROM` | aus / `587` / aus / – / – / `_USER` bzw. `belegbaum@localhost` | Mailer der Instanz für Registrierungs-Mails und die Feedback-Benachrichtigung; Belege versendet jede Firma über ihren eigenen SMTP-Zugang. Er gehört dem Betreiber, deshalb sperrt `BELEGBAUM_OFFLINE` ihn nicht |
+| `BELEGBAUM_SMTP_HOST` / `_PORT` / `_SECURE` / `_USER` / `_PASS` / `_FROM` | aus / `587` / aus / – / – / `_USER` bzw. `belegbaum@localhost` | Mailer der Instanz für Systemmails (Bestätigung, Einladungen, Passwort vergessen, Feedback, siehe [Systemmails](#systemmails-der-instanz)); Belege versendet jede Firma über ihren eigenen SMTP-Zugang. Er gehört dem Betreiber, deshalb sperrt `BELEGBAUM_OFFLINE` ihn nicht. Mit `_HOST` ist „Passwort vergessen“ an |
 | `BELEGBAUM_ADMIN_EMAILS` | leer = erstes Konto | Instanz-Admins (Backups, Überwachung, System & Fehler); die eigene Adresse mit eintragen, sonst verliert das erste Konto die Admin-Rechte |
 | `BELEGBAUM_CSP` | `enforce` | `report-only` meldet nur, `off` schaltet die CSP ab |
 | `BELEGBAUM_CSRF` | an | `off` schaltet den CSRF-Schutz ab (Notausgang) |

@@ -6,7 +6,7 @@
     },
     "public/js/views/auth.js": {
       "name": "Anmeldung und Registrierung",
-      "description": "Zeigt die Anmelde- und Registrierungsseite, löst den Bestätigungslink aus der Registrierungs-Mail ein und bestätigt eine neue Anmeldeadresse."
+      "description": "Zeigt die Anmelde- und Registrierungsseite, Passwort vergessen und das Setzen eines neuen Passworts, löst den Bestätigungslink aus der Registrierungs-Mail ein und bestätigt eine neue Anmeldeadresse."
     },
     "public/js/views/banks.js": {
       "name": "Bankabgleich",

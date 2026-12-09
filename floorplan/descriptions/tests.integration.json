@@ -87,6 +87,10 @@
     "test/integration/http-sitzung-optional.integration.test.js": {
       "name": "Test: Seitenstart ohne Anmeldung",
       "description": "Prüft, dass die Anmeldeseite beim Öffnen ohne Fehlermeldung erfährt, ob schon jemand angemeldet ist."
+    },
+    "test/integration/http-passwort-vergessen.integration.test.js": {
+      "name": "Tests Passwort vergessen und Einladungsmails",
+      "description": "Prüft Passwort vergessen von der Anforderung bis zum neuen Passwort, die Grenzen je Adresse, den Offline-Betrieb und dass Einladungen über den Mailserver der Installation rausgehen."
     }
   }
 }

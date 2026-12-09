@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d81578122480 -->
+<!-- translated-from: README.md sha256:b7987c9f0c95 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -132,6 +132,7 @@ Betrieb:
 | `BELEGBAUM_TRUST_PROXY=1` | Nur hinter einem Reverse-Proxy setzen |
 | `BELEGBAUM_REGISTRATION=closed` | Selbstregistrierung schließen, sobald alle Konten angelegt sind |
 | `BELEGBAUM_ADMIN_EMAILS` | Wer Backups und Überwachung verwalten darf. Die eigene Adresse mit eintragen, sonst verliert das erste Konto die Admin-Rechte |
+| `BELEGBAUM_SMTP_HOST` sowie `_PORT`, `_USER`, `_PASS`, `_FROM` | Mailserver der Instanz für Systemmails: Bestätigung der E-Mail-Adresse, Team-Einladungen, die der Mailversand der Firma nicht zustellen konnte, Passwort vergessen. Funktioniert auch mit `BELEGBAUM_OFFLINE=1`; ohne ihn ist „Passwort vergessen“ aus |
 | `BELEGBAUM_SANDBOX_ONLY=1` | Lässt bei Stripe und PayPal nur Test-Zugänge zu |
 | `BELEGBAUM_BIND`, `BELEGBAUM_HOST_PORT` | Nur Docker Compose: Adresse und Port auf dem Host (Standard `127.0.0.1:3000`) |
 

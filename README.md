@@ -130,6 +130,7 @@ list with default values is in [`docs/betrieb.md`](docs/betrieb.md#umgebungsvari
 | `BELEGBAUM_TRUST_PROXY=1` | Set only behind a reverse proxy |
 | `BELEGBAUM_REGISTRATION=closed` | Close self-registration once all accounts are created |
 | `BELEGBAUM_ADMIN_EMAILS` | Who may manage backups and monitoring. Include your own address, otherwise the first account loses its admin rights |
+| `BELEGBAUM_SMTP_HOST` and `_PORT`, `_USER`, `_PASS`, `_FROM` | Mail server of the instance for system mails: email confirmation, team invitations the company mail could not deliver, forgot password. Also works with `BELEGBAUM_OFFLINE=1`; without it, forgot password is off |
 | `BELEGBAUM_SANDBOX_ONLY=1` | Allows only test access for Stripe and PayPal |
 | `BELEGBAUM_BIND`, `BELEGBAUM_HOST_PORT` | Docker Compose only: address and port on the host (default `127.0.0.1:3000`) |
 
