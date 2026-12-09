@@ -31,6 +31,10 @@
     "test/systemMail.test.js": {
       "name": "Tests Systemmails im Offline-Betrieb",
       "description": "Hält fest, dass Systemmails der Installation auch dann rausgehen, wenn alle anderen Verbindungen nach außen gesperrt sind."
+    },
+    "test/linkBase.test.js": {
+      "name": "Tests sichere Links in Mails",
+      "description": "Prüft, dass Links in Mails (etwa zum Zurücksetzen des Passworts) nur aus der eingestellten Adresse der Installation entstehen, nie aus einer gefälschten Anfrage, und dass „Passwort vergessen“ ohne diese Adresse aus ist."
     }
   }
 }
