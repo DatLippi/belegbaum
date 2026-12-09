@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3f99e1fd8169 -->
+<!-- translated-from: README.md sha256:be322ed0bf07 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -113,7 +113,8 @@ npm start                     # http://localhost:3000
 
 Beim Start legt Belegbaum das Schema an. Ausstehende Migrationen einer bestehenden Datenbank spielt der Start über die
 Update-Prozedur ein (Prüfung, Sicherung, Nachweis der Kette, siehe unten). Mit Demo-Daten lautet die Anmeldung
-`demo@example.org` / `demo1234`; dieses Konto ist nur zum lokalen Ausprobieren gedacht.
+`demo@example.org` / `demo1234`; dieses Konto ist nur zum lokalen Ausprobieren gedacht,
+und `npm run seed` verweigert mit `NODE_ENV=production`.
 
 `BELEGBAUM_SECRET` ist in `.env.example` leer; einen eigenen Wert setzen (`openssl rand -hex 32`). Mit
 `NODE_ENV=production` startet der Server erst mit einem Zufallswert von mindestens 32 Zeichen.

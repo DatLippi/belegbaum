@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3f99e1fd8169 -->
+<!-- translated-from: README.md sha256:be322ed0bf07 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -120,7 +120,7 @@ npm start                     # http://localhost:3000
 Al arrancar, Belegbaum crea el esquema. Las migraciones pendientes de una base de datos existente se aplican al
 arrancar mediante el procedimiento de actualización (comprobación, copia de seguridad, prueba de la cadena, véase más
 abajo). Con datos de demostración, el acceso es `demo@example.org` / `demo1234`; esta cuenta solo está pensada para
-probar en local.
+probar en local, y `npm run seed` se niega a ejecutarse con `NODE_ENV=production`.
 
 `BELEGBAUM_SECRET` está vacío en `.env.example`; establece un valor propio (`openssl rand -hex 32`). Con
 `NODE_ENV=production`, el servidor solo arranca con un valor aleatorio de al menos 32 caracteres.

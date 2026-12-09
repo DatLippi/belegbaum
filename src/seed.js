@@ -14,13 +14,25 @@ function daysFromNow(n) {
 }
 
 /**
+ * Demo-Daten gibt es nur außerhalb der Produktion: Das Demo-Konto hat ein öffentlich bekanntes Passwort
+ * (demo@example.org / demo1234). Liefert den Grund der Ablehnung oder null.
+ * @param {NodeJS.ProcessEnv} env
+ */
+function productionRefusal(env = process.env) {
+  return env.NODE_ENV === 'production'
+    ? 'In Produktion (NODE_ENV=production) legt der Seed keine Demo-Daten an und setzt nichts zurück: Das Demo-Konto hat ein öffentlich bekanntes Passwort.'
+    : null;
+}
+
+/**
  * Darf `--force` die Datenbank zurücksetzen? Der Reset leert alle Tabellen samt Hash-Kette und WORM-Archiv. Erlaubt ist
  * er deshalb nur außerhalb der Produktion und nur, solange die Datenbank nichts als die Demo enthält: genau ein Konto
  * (das Demo-Konto) und keine Firma eines anderen Kontos. Liefert den Grund der Ablehnung oder null.
  * @param {{ env?: NodeJS.ProcessEnv, otherUsers: number, otherCompanies: number }} lage
  */
 function forceResetRefusal({ env = process.env, otherUsers, otherCompanies }) {
-  if (env.NODE_ENV === 'production') return 'In Produktion (NODE_ENV=production) setzt der Seed nichts zurück.';
+  const prod = productionRefusal(env);
+  if (prod) return prod;
   if (otherUsers > 0 || otherCompanies > 0) {
     return `Die Datenbank enthält außer der Demo noch ${otherUsers} Konto/Konten und ${otherCompanies} Firma/Firmen. ` +
       '--force leert nur eine reine Demo-Datenbank; für einen frischen Stand eine neue, leere Datenbank anlegen.';
@@ -29,6 +41,9 @@ function forceResetRefusal({ env = process.env, otherUsers, otherCompanies }) {
 }
 
 async function run() {
+  // Vor jedem Datenbankzugriff: In Produktion entsteht weder das Demo-Konto noch ein Reset.
+  const prod = productionRefusal();
+  if (prod) throw new Error(prod);
   await db.init();
 
   const existing = await db.get('SELECT id FROM users WHERE email=?', DEMO_EMAIL);
@@ -365,4 +380,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { forceResetRefusal, daysFromNow };
+module.exports = { productionRefusal, forceResetRefusal, daysFromNow };

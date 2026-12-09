@@ -112,7 +112,8 @@ npm start                     # http://localhost:3000
 
 On start, Belegbaum creates the schema. Pending migrations of an existing database are applied at start through the
 update procedure (check, backup, proof of the chain, see below). With demo data the login is `demo@example.org` /
-`demo1234`; this account is only meant for trying things out locally.
+`demo1234`; this account is only meant for trying things out locally, and `npm run seed` refuses to run with
+`NODE_ENV=production`.
 
 `BELEGBAUM_SECRET` is empty in `.env.example`; set your own value (`openssl rand -hex 32`). With
 `NODE_ENV=production`, the server only starts with a random value of at least 32 characters.

@@ -1,32 +1,89 @@
 # made by 100x verify mutate
 # command: BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/seed.test.js test/integration/seed-force.integration.test.js
-# defect: src/seed.js:23 condition: env.NODE_ENV === 'production' becomes false
+# defect: src/seed.js:22 word: 'production' becomes '--force'
 # exit: 1
-# digest: 624068d5388df0f1
-FAIL  seed-force-nur-demo. a planted defect made the check fail at src/seed.js:23: condition: env.NODE_ENV === 'production' becomes false (exit 1)
-✔ seed --force setzt eine reine Demo-Datenbank zurück (997.292353ms)
-✔ seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberührt (151.665183ms)
-✖ seed --force verweigert in Produktion auch bei reiner Demo (947.140597ms)
-✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.423812ms)
-✔ seed: Demo-Daten rechnen vom Geschäftsdatum, nicht von UTC (15.867546ms)
-ℹ tests 5
+# digest: 97d2edce493018d4
+FAIL  seed-force-nur-demo. a planted defect made the check fail at src/seed.js:22: word: 'production' becomes '--force' (exit 1)
+✖ seed --force setzt eine reine Demo-Datenbank zurück (688.955946ms)
+✖ seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberührt (319.261685ms)
+✖ seed legt in Produktion auf einer leeren Datenbank kein Demo-Konto an (268.855057ms)
+✖ seed --force verweigert in Produktion auch bei reiner Demo (889.826311ms)
+✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.426922ms)
+✖ seed: in Produktion nie Demo-Daten (0.219465ms)
+✔ seed: Demo-Daten rechnen vom Geschäftsdatum, nicht von UTC (15.525146ms)
+ℹ tests 7
 ℹ suites 0
-ℹ pass 3
-ℹ fail 2
+ℹ pass 1
+ℹ fail 6
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 32416.90254
+ℹ duration_ms 32452.928499
 
 ✖ failing tests:
 
-test at test/integration/seed-force.integration.test.js:59:1
-✖ seed --force verweigert in Produktion auch bei reiner Demo (947.140597ms)
+test at test/integration/seed-force.integration.test.js:42:1
+✖ seed --force setzt eine reine Demo-Datenbank zurück (688.955946ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:44:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test/integration/seed-force.integration.test.js:48:1
+✖ seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberührt (319.261685ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /reine Demo-Datenbank/. Input:
+  
+  'Seed fehlgeschlagen: insert or update on table "products" violates foreign key constraint "products_company_id_fkey"\n'
+  
+      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:54:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Seed fehlgeschlagen: insert or update on table "products" violates foreign key constraint "products_company_id_fkey"\n',
+    expected: /reine Demo-Datenbank/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/integration/seed-force.integration.test.js:60:1
+✖ seed legt in Produktion auf einer leeren Datenbank kein Demo-Konto an (268.855057ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Produktion/. Input:
+  
+  'Seed fehlgeschlagen: duplicate key value violates unique constraint "users_email_key"\n'
+  
+      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:64:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Seed fehlgeschlagen: duplicate key value violates unique constraint "users_email_key"\n',
+    expected: /Produktion/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/integration/seed-force.integration.test.js:68:1
+✖ seed --force verweigert in Produktion auch bei reiner Demo (889.826311ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
   
   0 !== 1
   
-      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:63:10)
+      at TestContext.<anonymous> (<project>/test/integration/seed-force.integration.test.js:72:10)
       at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
       at async Test.run (node:internal/test_runner/test:1409:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
@@ -39,13 +96,31 @@ test at test/integration/seed-force.integration.test.js:59:1
   }
 
 test at test/seed.test.js:8:1
-✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.423812ms)
+✖ seed --force: nur reine Demo-Datenbank außerhalb der Produktion (1.426922ms)
   AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type object (null)
       at TestContext.<anonymous> (<project>/test/seed.test.js:10:10)
       at Test.runInAsyncScope (node:async_hooks:226:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.start (node:internal/test_runner/test:1262:17)
       at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: /Produktion/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at test/seed.test.js:15:1
+✖ seed: in Produktion nie Demo-Daten (0.219465ms)
+  AssertionError [ERR_ASSERTION]: The "string" argument must be of type string. Received type object (null)
+      at TestContext.<anonymous> (<project>/test/seed.test.js:16:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
     generatedMessage: true,
     code: 'ERR_ASSERTION',
     actual: null,

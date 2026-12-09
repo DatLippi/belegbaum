@@ -6,7 +6,7 @@
     },
     "src/seed.js": {
       "name": "Demo-Daten anlegen",
-      "description": "Füllt eine leere Datenbank mit einem Demo-Konto samt Beispielkunden und Beispielbelegen, datiert nach dem Geschäftsdatum. Mit „--force“ setzt es nur eine reine Demo-Datenbank außerhalb der Produktion zurück und bricht sonst ab."
+      "description": "Füllt eine leere Datenbank mit einem Demo-Konto samt Beispielkunden und Beispielbelegen, datiert nach dem Geschäftsdatum. In Produktion verweigert es jeden Lauf; mit „--force“ setzt es nur eine reine Demo-Datenbank zurück."
     }
   }
 }

@@ -3,7 +3,8 @@
 /**
  * `node src/seed.js --force` leert die Datenbank samt Hash-Kette und WORM-Archiv. Das darf nur eine reine
  * Demo-Datenbank treffen: Liegt ein weiteres Konto oder eine fremde Firma darin, oder läuft NODE_ENV=production,
- * bricht der Seed ab und lässt alles stehen (src/seed.js, forceResetRefusal).
+ * bricht der Seed ab und lässt alles stehen (src/seed.js, forceResetRefusal). In Produktion legt der Seed auch auf
+ * einer leeren Datenbank kein Demo-Konto an (productionRefusal): sein Passwort ist öffentlich bekannt.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,6 +55,14 @@ test('seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberühr
   assert.equal(await count('SELECT count(*) AS n FROM users'), vorher.users);
   assert.equal(await count('SELECT count(*) AS n FROM audit_chain'), vorher.kette);
   assert.equal(await count("SELECT count(*) AS n FROM companies WHERE name='Echte GmbH'"), 1);
+});
+
+test('seed legt in Produktion auf einer leeren Datenbank kein Demo-Konto an', opts, async () => {
+  await tdb.reset();
+  const r = seed([], { NODE_ENV: 'production', BELEGBAUM_SECRET: 'x'.repeat(64) });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Produktion/);
+  assert.equal(await count('SELECT count(*) AS n FROM users'), 0);
 });
 
 test('seed --force verweigert in Produktion auch bei reiner Demo', opts, async () => {

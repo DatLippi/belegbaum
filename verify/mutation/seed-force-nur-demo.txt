@@ -1,11 +1,16 @@
 $ BELEGBAUM_TEST_DB=1 node --test --test-concurrency=1 test/seed.test.js test/integration/seed-force.integration.test.js
 mutate seed-force-nur-demo
-files src/seed.js (lines 11 to 48)
-planted 20 of 25 possible edits (sampled, seed 1, at most 20).
-killed    20. The check failed on a planted defect.
-survived  0. The check passed with the defect in place.
+files src/seed.js (lines 11 to 62)
+planted 16 of 28 possible edits (sampled, seed 1, at most 16).
+killed    15. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     20 of 20 caught of the defects that ran, 100%.
+score     15 of 16 caught of the defects that ran, 93.8%.
+
+survivors. Each is a defect the check did not notice.
+  src/seed.js:36  number: 0 becomes 1
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
 What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
 A count is about the defects planted and says nothing about the ones that were not.
@@ -13,23 +18,19 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    src/seed.js:23  condition: env.NODE_ENV === 'production' becomes false. exit 1
-  killed    src/seed.js:23  compare: === becomes !==. exit 1
-  killed    src/seed.js:23  word: 'production' becomes '--force'. exit 1
-  killed    src/seed.js:24  condition: otherUsers > 0 || otherCompanies > 0 becomes true. exit 1
-  killed    src/seed.js:24  condition: otherUsers > 0 || otherCompanies > 0 becomes false. exit 1
-  killed    src/seed.js:24  operand: delete otherUsers > 0 ||. exit 1
-  killed    src/seed.js:24  operand: delete || otherCompanies > 0. exit 1
-  killed    src/seed.js:24  compare: > becomes >=. exit 1
-  killed    src/seed.js:24  number: 0 becomes 1. exit 1
-  killed    src/seed.js:24  logic: || becomes &&. exit 1
-  killed    src/seed.js:24  compare: > becomes >=. exit 1
-  killed    src/seed.js:25  arithmetic: + becomes -. exit 1
-  killed    src/seed.js:35  condition: existing && !process.argv.includes('--force') becomes true. exit 1
-  killed    src/seed.js:35  operand: delete existing &&. exit 1
-  killed    src/seed.js:35  operand: delete && !process.argv.includes('--force'). exit 1
-  killed    src/seed.js:35  logic: && becomes ||. exit 1
-  killed    src/seed.js:35  word: '--force' becomes 'production'. exit 1
-  killed    src/seed.js:47  condition: refusal becomes true. exit 1
-  killed    src/seed.js:47  condition: refusal becomes false. exit 1
-  killed    src/seed.js:47  throw: delete throw new Error(refusal);. exit 1
+  killed    src/seed.js:22  word: 'production' becomes '--force'. exit 1
+  killed    src/seed.js:35  condition: prod becomes true. exit 1
+  killed    src/seed.js:35  condition: prod becomes false. exit 1
+  killed    src/seed.js:36  condition: otherUsers > 0 || otherCompanies > 0 becomes true. exit 1
+  killed    src/seed.js:36  condition: otherUsers > 0 || otherCompanies > 0 becomes false. exit 1
+  killed    src/seed.js:36  operand: delete || otherCompanies > 0. exit 1
+  killed    src/seed.js:36  number: 0 becomes 1. exit 1
+  killed    src/seed.js:36  logic: || becomes &&. exit 1
+  killed    src/seed.js:36  compare: > becomes >=. exit 1
+  survived  src/seed.js:36  number: 0 becomes 1
+  killed    src/seed.js:46  condition: prod becomes true. exit 1
+  killed    src/seed.js:46  throw: delete throw new Error(prod);. exit 1
+  killed    src/seed.js:50  operand: delete && !process.argv.includes('--force'). exit 1
+  killed    src/seed.js:50  logic: && becomes ||. exit 1
+  killed    src/seed.js:50  word: '--force' becomes 'production'. exit 1
+  killed    src/seed.js:62  condition: refusal becomes false. exit 1

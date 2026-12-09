@@ -28,8 +28,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Security
 
-- `node src/seed.js --force` only resets a database that holds nothing but the demo account, and never with
-  `NODE_ENV=production`. Before, it emptied every company together with the hash chain and the WORM archive.
+- `npm run seed` refuses to run with `NODE_ENV=production`, so the demo account with its publicly known password
+  never appears on a production instance. `node src/seed.js --force` only resets a database that holds nothing but
+  the demo account; before, it emptied every company together with the hash chain and the WORM archive.
 - Development dependencies raised: `cross-spawn` 7.1.2 (command and argument injection on Windows) and `minimatch`
   11.0.12 (cache key bypass), both only pulled in by ESLint. The Docker image installs without development
   dependencies and was not affected.
