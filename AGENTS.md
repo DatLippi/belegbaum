@@ -212,7 +212,9 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
 ```
 
 - Integration tests run only with `BELEGBAUM_TEST_DB=1`. `test/helpers/testDb.js` sets `PGDATABASE` before `src/db.js`
-  is loaded, so it must be loaded first. HTTP tests use `test/helpers/httpApp.js` (`startApp()` before each `require`
+  is loaded, so it must be loaded first: a test that requires a module from `src/` at the top (to wrap e.g.
+  `mailer.sendMail`) requires `../helpers/testDb` before it, otherwise it writes into the main database and the CI
+  smoke test finds the demo invoice missing. HTTP tests use `test/helpers/httpApp.js` (`startApp()` before each `require`
   from `src/`, `seedUser`, a client with cookie storage).
 
 ## Core invariants (summary)

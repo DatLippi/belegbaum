@@ -8,6 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+require('../helpers/testDb'); // setzt PGDATABASE auf die Testdatenbank, bevor src/mailer src/db.js lädt
 const mailer = require('../../src/mailer');
 
 /** @type {{ subject: string, text: string, companyId: number }[]} */
