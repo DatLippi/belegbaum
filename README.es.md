@@ -442,6 +442,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── recurring.test.js
     │   ├── reportBuilder.test.js
     │   ├── scheduler.test.js
+    │   ├── seed.test.js
     │   ├── sentry.test.js
     │   ├── server-start.test.js
     │   ├── sessionCookies.test.js
