@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:be322ed0bf07 -->
+<!-- translated-from: README.md sha256:9df38da882cd -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -73,7 +73,7 @@ Mehrere getrennte Instanzen auf einem Server, Sicherung, Update und Fehlersuche:
 Voraussetzung: Docker mit Compose.
 
 ```bash
-git clone https://github.com/lippistudio/belegbaum.git
+git clone https://github.com/datlippi/belegbaum.git
 cd belegbaum
 
 # Eigene Werte setzen. Ohne starkes Secret startet der Container nicht.
