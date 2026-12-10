@@ -72,7 +72,7 @@ Several separate instances on one server, backup, update and troubleshooting: [`
 Requirement: Docker with Compose.
 
 ```bash
-git clone https://github.com/lippistudio/belegbaum.git
+git clone https://github.com/datlippi/belegbaum.git
 cd belegbaum
 
 # Set your own values. Without a strong secret the container does not start.

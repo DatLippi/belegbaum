@@ -28,7 +28,7 @@ apt-get install -y git openssl
 Als root auf dem Server:
 
 ```bash
-git clone https://github.com/lippistudio/belegbaum.git /opt/belegbaum
+git clone https://github.com/datlippi/belegbaum.git /opt/belegbaum
 cd /opt/belegbaum
 deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
 ```
