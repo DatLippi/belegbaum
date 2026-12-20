@@ -623,5 +623,6 @@
   ],
   "ignore": [
     ".claude/**"
-  ]
+  ],
+  "editor": "zed"
 }
