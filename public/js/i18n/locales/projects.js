@@ -66,7 +66,7 @@ registerMessages('projects', {
     'board.filter.all': 'Alle',
     'board.filter.mine': 'Meine',
     'board.filter.unassigned': 'Nicht zugewiesen',
-    'board.no_projects': 'Legen Sie zuerst ein Projekt an, um Aufgaben zu erfassen.',
+    'board.no_projects': 'Noch keine Projekte.',
   },
   en: {
     'status.active': 'Active',
@@ -131,6 +131,6 @@ registerMessages('projects', {
     'board.filter.all': 'All',
     'board.filter.mine': 'Mine',
     'board.filter.unassigned': 'Unassigned',
-    'board.no_projects': 'Create a project first to add tasks.',
+    'board.no_projects': 'No projects yet.',
   },
 });
