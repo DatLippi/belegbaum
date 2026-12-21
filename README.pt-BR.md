@@ -1,9 +1,13 @@
-<!-- translated-from: README.md sha256:9df38da882cd -->
+<!-- translated-from: README.md sha256:edf5ded6109d -->
 # Belegbaum
 
 <!-- languages:start -->
 [English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Português (BR)**
 <!-- languages:end -->
+
+<p align="center">
+  <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: escrever uma fatura, enviá-la como fatura eletrônica, conciliar o pagamento bancário; cada alteração entra em uma cadeia de hashes" width="800"></a>
+</p>
 
 <!-- readme-ai:badges:start -->
 <img src="https://img.shields.io/badge/Express-000000.svg?style=flat-square&logo=Express&logoColor=white" alt="Express">

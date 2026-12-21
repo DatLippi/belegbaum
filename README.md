@@ -4,6 +4,10 @@
 **English** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
 <!-- languages:end -->
 
+<p align="center">
+  <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: write an invoice, send it as an e-invoice, match the bank payment, and every change lands in a hash chain" width="800"></a>
+</p>
+
 <!-- readme-ai:badges:start -->
 <img src="https://img.shields.io/badge/Express-000000.svg?style=flat-square&logo=Express&logoColor=white" alt="Express">
 <img src="https://img.shields.io/badge/JSON-000000.svg?style=flat-square&logo=JSON&logoColor=white" alt="JSON">
