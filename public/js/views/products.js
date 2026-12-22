@@ -60,7 +60,7 @@ export async function renderProducts(container, ctx) {
         <div style="flex:1"></div>
         <button class="btn primary" id="new-prod">${icon('plus')} ${at('products.modal.new')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('products.col.name')}</th><th>${at('common.field.description')}</th><th>${at('products.col.unit')}</th><th class="num">${at('common.field.price')}</th><th class="num">${at('products.col.vat')}</th><th class="num">${at('products.col.stock')}</th><th></th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((p) => html`

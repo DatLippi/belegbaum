@@ -10,12 +10,13 @@ Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, �
 zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
 „Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
 
-In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 4 Schritten** (Kunde,
-Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
+In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 5 Schritten**
+(Firmendaten, Kunde, Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
 die erste Rechnung fertig ist. Zum Abschluss siehst du sie noch einmal und wählst, wie es weitergeht. Eine leere
-Rechnung zählt nicht: Sie braucht mindestens eine beschriebene Position und einen Betrag.
+Rechnung zählt nicht: Sie braucht mindestens eine beschriebene Position und einen Betrag. Ein Kunde zählt erst mit
+Anschrift, weil sie auf der Rechnung stehen muss.
 
-![Einstieg in einer neuen Firma: vier Schritte bis zur ersten Rechnung](media/tutorial/18-erste-rechnung.png)
+![Einstieg in einer neuen Firma: fünf Schritte bis zur ersten Rechnung](media/tutorial/18-erste-rechnung.png)
 
 Alle Bilder stammen aus der Demo-Instanz (`npm run seed`, erfundene Firma „Mustermann IT-Services“).
 
@@ -62,7 +63,7 @@ Unter „Übersicht“ stehen Dashboard und Tutorial; die Zahl am Tutorial ist d
 Tutorial nicht mehr braucht, nimmt es unten auf der Tutorial-Seite mit „Aus der Seitenleiste nehmen“ heraus; über das
 Hilfe-Menü bleibt es erreichbar. Auf Tablets und Handys klappt die Seitenleiste über das Menüsymbol oben links auf.
 
-**Kopfzeile.** Oben stehen der Titel der Seite, die Suche, das Hilfe-Menü (Fragezeichen) und dein Benutzermenü.
+**Kopfzeile.** Oben stehen der Titel der Seite, die Suche (auf Handy und Tablet als Lupe), das Hilfe-Menü (Fragezeichen) und dein Benutzermenü.
 Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens zwei Zeichen eintippen, Enter drücken.
 
 ![Benutzermenü mit Sprache, Optik, Kundenportal, API-Dokumentation und Abmelden](media/tutorial/14-benutzermenue.png)
@@ -102,8 +103,9 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 ![Kundenliste mit Suche, Gruppenfilter und „Neuer Kunde“](media/tutorial/05-kunden.png)
 
-1. **Ersten Kunden anlegen.** Verkauf → Kunden → „Neuer Kunde“. Für E-Rechnungen an Firmen braucht der Kunde eine
-   vollständige Anschrift; Behörden brauchen zusätzlich die Leitweg-ID.
+1. **Ersten Kunden anlegen.** Verkauf → Kunden → „Neuer Kunde“ mit Name, Straße, PLZ und Ort; sie stehen auf der
+   Rechnung. Mit E-Mail-Adresse kannst du sie direkt senden. Behörden brauchen für E-Rechnungen zusätzlich die
+   Leitweg-ID.
 2. **Produkt oder Leistung anlegen.** Verkauf → Produkte → „Neues Produkt“ mit Preis, Einheit und Steuersatz. Im Beleg
    reicht dann der Anfang des Namens.
 3. **Kundengruppen (optional).** „Gruppen“ in der Kundenliste: Gruppen wie „Großkunden“ bekommen einen eigenen Rabatt oder
@@ -115,13 +117,17 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
-   ändern und auch löschen kannst.
-2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Ab jetzt ist die Rechnung
+   ändern und auch löschen kannst. „Fällig am“ ist mit deinem Zahlungsziel vorbelegt (Einstellungen → Firma &
+   Nummern). Wann du geleistet hast, gehört auch auf die Rechnung: Schreib Leistungsdatum oder -zeitraum in die Position
+   oder unter „Hinweise“, Belegbaum hat dafür kein eigenes Feld.
+2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Fehlen deine Anschrift, deine Steuernummer,
+   die Anschrift des Kunden oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Ab jetzt ist die Rechnung
    gültig: Sie steht im unveränderbaren Archiv, lässt sich nicht mehr löschen und wird nur noch per Gutschrift
    korrigiert.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
-4. **Rechnung per E-Mail senden.** „E-Mail senden“ nennt dir die Adresse des Kunden und schickt das PDF nach deinem Ja; den Text legst du in den
+4. **Rechnung per E-Mail senden.** „E-Mail senden“ nennt dir die Adresse des Kunden und schickt das PDF nach deinem Ja; fehlt die
+   Adresse, öffnet sich der Kunde zum Ergänzen. Den Text legst du in den
    E-Mail-Vorlagen fest. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
    mit einem echten Versand.
 
@@ -162,8 +168,8 @@ und – nur bei Entwürfen – Löschen.
    Betrag und nächster Stufe. Vorher prüfen, ob nicht schon gezahlt wurde (Bankabgleich).
 2. **Mahnstufen festlegen.** Reiter „Mahnstufen“: nach wie vielen Tagen erinnert oder gemahnt wird, Gebühr, Text und
    Verzugszinsen.
-3. **Mahnlauf starten.** „Mahnlauf starten“ verschickt alle fälligen Mahnungen auf einmal und vermerkt sie in der
-   Historie. Ist in den Einstellungen der automatische Mahnlauf an, läuft er täglich von selbst.
+3. **Mahnlauf starten.** „Mahnlauf starten“ nennt die Anzahl, verschickt nach deinem Ja alle fälligen Mahnungen auf
+   einmal und vermerkt sie in der Historie. Ist in den Einstellungen der automatische Mahnlauf an, läuft er täglich von selbst.
 
 ## Kapitel 7: Ausgaben und E-Rechnungen empfangen
 
@@ -238,6 +244,16 @@ Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 
 
 **Die E-Rechnung fehlt im PDF.** Die Rechnungsansicht nennt fehlende Pflichtangaben (meist Anschrift oder Steuernummer
 von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnung.
+
+**Können Kunden online bezahlen?** Ja, über Stripe und PayPal (Einstellungen → Zahlungen & Bank), beides ist aber noch
+experimentell. Prüf Zahlungseingänge vorerst zusätzlich beim Anbieter.
+
+**Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
+ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen
+eigenen Zugangsanbieter.
+
+**Warum enthält mein PDF keine E-Rechnung?** ZUGFeRD ist ausgeschaltet, bis du es unter Einstellungen → Firma & Nummern →
+E-Rechnung einschaltest.
 
 **Ein Schritt im Tutorial ist gesperrt.** Deine Rolle darf diese Aufgabe nicht ausführen. Der Eigentümer der Firma kann die
 Rechte unter Einstellungen → Team & Mandanten ändern.

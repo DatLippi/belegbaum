@@ -31,6 +31,10 @@
     "public/js/tutorial/progress.js": {
       "name": "Regeln für den Fortschritt",
       "description": "Entscheidet, welche Schritte erledigt, offen oder gesperrt sind, wohin „Zeig es mir“ bei fehlender Voraussetzung führt, was als Nächstes kommt, ob die erste Rechnung geschafft ist und was seit dem letzten Besuch neu erledigt ist."
+    },
+    "public/js/invoiceCheck.js": {
+      "name": "Pflichtangaben einer Rechnung",
+      "description": "Nennt, was vor dem Ausstellen noch fehlt (Anschriften, Steuernummer, Fälligkeit), und berechnet die vorbelegte Fälligkeit aus dem Zahlungsziel."
     }
   }
 }

@@ -268,8 +268,11 @@ Durchgespielt im Browser gegen eine Wegwerf-Datenbank, mit neuem Konto über das
 
 ### Nachtrag 2026-12-22: Einstieg, Tour, Willkommen
 
-- Der Willkommens-Screen nennt vier Schritte (Kunde, Rechnung, Ausstellen, PDF); „Tutorial starten“ öffnet dieselben vier
+- Der Willkommens-Screen nennt fünf Schritte (Firmendaten, Kunde, Rechnung, Ausstellen, PDF); „Tutorial starten“ öffnet dieselben fünf
   als Strecke „Deine erste Rechnung“ über den eingeklappten Kapiteln.
+- Firmendaten stehen am Anfang: Ohne sie entstand in vier Schritten eine Rechnung ohne Anschrift und Steuernummer, die sich
+  nach dem Ausstellen nicht mehr ergänzen lässt (Gutachten Runde 5). Aus demselben Grund zählt ein Kunde erst mit
+  Anschrift, und das Ausstellen nennt fehlende Angaben, statt sie zu verbieten.
 - Tour und Willkommensseite stehen unten auf der Tutorial-Seite statt im Hilfe-Menü: Fünf Einträge, darunter Tour und
   Tutorial nebeneinander, waren für neue Nutzer nicht zu unterscheiden (Gutachten Runde 3).
 

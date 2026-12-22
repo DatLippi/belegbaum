@@ -421,6 +421,7 @@ function renderShell() {
           <h1 id="page-title">${at('app.nav.dashboard')}</h1>
           <input class="search" id="global-search" type="search" placeholder="${at('app.topbar.search')}" aria-label="${at('app.topbar.search')}">
           <div class="topbar-actions">
+            <a class="btn ghost icon-btn search-link" href="#/search" aria-label="${at('app.topbar.search_open')}">${icon('search')}</a>
             <div class="dropdown" id="help-dropdown">
               <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
               <div class="dropdown-menu" id="help-menu">

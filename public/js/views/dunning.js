@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, money, date, toast, openModal, emptyState, html } from '../ui.js';
+import { $, $$, money, date, toast, openModal, confirmDialog, emptyState, html } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dunning.js';
 
@@ -54,12 +54,14 @@ export async function renderDunning(container, ctx) {
       const runBtn = $('#run-dunning', container);
       if (runBtn)
         runBtn.onclick = async () => {
+          // Geht an alle Kunden auf einmal: Anzahl nennen und bestätigen lassen
+          if (!(await confirmDialog(at('dunning.run.confirm', { n: preview.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run');
           toast(at('dunning.run.toast_processed', { count: res.data.count }), 'success');
           draw();
         };
     } else if (tab === 'reminders') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_until_due')}</th><th class="num">${at('dunning.col.open')}</th></tr></thead>
         <tbody>${previewReminders.length ? previewReminders.map((x) => html`<tr>
           <td><strong>${x.invoice.number}</strong></td>
@@ -73,6 +75,7 @@ export async function renderDunning(container, ctx) {
       const runRem = $('#run-reminders', container);
       if (runRem)
         runRem.onclick = async () => {
+          if (!(await confirmDialog(at('dunning.run.confirm_reminders', { n: previewReminders.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run-reminders');
           toast(at('dunning.run.toast_reminders', { count: res.data.count }), 'success');
           draw();
@@ -132,7 +135,7 @@ export async function renderDunning(container, ctx) {
           },
         });
     } else {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.date')}</th><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('dunning.col.level')}</th><th class="num">${at('dunning.col.fee')}</th><th class="num">${at('dunning.col.interest')}</th><th>${at('dunning.col.recipient')}</th><th>${at('common.field.status')}</th></tr></thead>
         <tbody>${history.length ? history.map((r) => html`<tr>
           <td>${date(r.sent_at)}</td><td><strong>${r.number}</strong></td><td>${r.client_name}</td>

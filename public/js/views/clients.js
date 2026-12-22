@@ -60,6 +60,7 @@ export async function openClientModal(client, onSaved) {
         try {
           const res = isEdit ? await api.put(`/clients/${client.id}`, data) : await api.post('/clients', data);
           toast(isEdit ? at('clients.toast.updated') : at('clients.toast.created'), 'success');
+          if (!data.address1.trim() || !data.postal_code.trim() || !data.city.trim()) toast(at('clients.toast.no_address'), 'info');
           close();
           onSaved(res.data);
         } catch (e) {
@@ -321,12 +322,12 @@ export async function renderClientDetail(container, ctx, id) {
     <div class="grid cols-2 mt-16">
       ${showInvoices ? html`<div class="card card-pad">
         <div class="section-title"><h2>${at('clients.detail.invoices')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('clients.detail.col_total')}</th><th class="num">${at('clients.list.col_open')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('clients.detail.col_total')}</th><th class="num">${at('clients.list.col_open')}</th></tr></thead>
         <tbody>${invRows}</tbody></table></div>
       </div>` : ''}
       <div class="card card-pad">
         ${showPayments ? html`<div class="section-title"><h2>${at('clients.detail.payments')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
         <tbody>${payRows}</tbody></table></div>` : ''}
         <div class="section-title ${showPayments ? 'mt-24' : ''}"><h2>${at('common.field.address')}</h2></div>
         <p class="muted">

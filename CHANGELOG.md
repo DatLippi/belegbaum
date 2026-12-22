@@ -9,13 +9,15 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
   me" opens the right page and highlights the button or field, and steps tick themselves off from the company's own data
-  (`GET /api/onboard/progress`, counts only for modules the user may read, sample data and blank documents left out).
+  (`GET /api/onboard/progress`, counts only for modules the user may read, sample data, blank documents and clients without an address left out).
   Steps the user's role may not carry out are locked.
   "Show me" continues inside the opened invoice or quote to the button itself, and points to "New" when none fits. While a step is open, a bar leads back to
   the tutorial; on return the page shows what was completed since the last visit. The same guide with screenshots:
   `docs/tutorial.md`.
-- New companies start the tutorial with a short track, "Your first invoice in 4 steps"; the chapters are folded below
+- New companies start the tutorial with a short track, "Your first invoice in 5 steps", starting with the company details; the chapters are folded below
   it, and it ends with the finished invoice and what to do next. Their dashboard shows only the way to the first invoice until there are figures.
+- Issuing or sending a draft names what is still missing (own address, tax number, client address, due date) and leads
+  there; "Issue anyway" stays possible. New invoices get their due date from the company's payment term.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
 - User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
@@ -37,7 +39,10 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   sending an invoice by email ask first, naming the amount or the recipient.
 - Feedback is an entry in the Help menu on every screen size; the button in the header is gone.
 - Settings are grouped, with the sections of a long page listed under it. Invoices and quotes show one main action; rare actions moved
-  to "More". Buttons use icons instead of text characters, and dunning is a card list on phones.
+  to "More". Buttons use icons instead of text characters. Below 900 px the lists are cards instead of cut-off tables, and
+  the header has a search icon.
+- A dunning run and sending reminders ask first and name the number. "Send email" opens the client when the address is
+  missing.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a
   system mail whenever the instance has a mail server, for new and existing accounts.
 - System mails (confirmation, invitations, forgot password, feedback) also work with `BELEGBAUM_OFFLINE=1`; a test

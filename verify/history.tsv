@@ -873,3 +873,43 @@ ts	id	event	commit	hash	note	result
 2026-12-22T09:07:05Z	tutorial-fuehrung-erledigt	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
 2026-12-22T09:07:05Z	tutorial-kapitel	sync	bb59c99	7ec012c59ea47ef6	onUse bei invoice_pdf, Texte für Abschluss und Hinweise DE/EN, grün	holds
 2026-12-22T09:07:11Z	tutorial-einstieg	mutate	bb59c99	378aebf67a550723	killed 37, survived 2, invalid 0. 39 planted. Report in verify/mutation/tutorial-einstieg.txt	killed 37 of 39
+2026-12-22T09:36:52Z	rechnung-pflichtangaben	add	d499f08	edca3857c5caf44c	Fehlende Pflichtangaben (eigene Anschrift, USt-IdNr. oder Steuernummer, Kundenanschrift, Fälligkeit) werden genau dann genannt, wenn sie leer sind; die vorbelegte Fälligkeit ist Rechnungsdatum plus Zahlungsziel in Kalendertagen, ohne Ziel 14 Tage, ohne gültiges Datum leer	unchecked
+2026-12-22T09:36:59Z	waived-public-js-i18n-locales-clients-js	waive	d499f08		Wörterbücher (Text DE/EN), keine Logik; Parität prüft node scripts/i18n-check.mjs	waived
+2026-12-22T09:36:59Z	waived-public-js-i18n-locales-dunning-js	waive	d499f08		Wörterbücher (Text DE/EN), keine Logik; Parität prüft node scripts/i18n-check.mjs	waived
+2026-12-22T09:36:59Z	waived-public-js-views-archive-js	waive	d499f08		Nur Markup für die Kartenansicht unter 900 px; ohne Querlauf geprüft im Browser bei 320, 390, 768 und 1024 px (review5.mjs) und mit test:ui	waived
+2026-12-22T09:36:59Z	waived-public-js-views-search-js	waive	d499f08		Nur Markup für die Kartenansicht unter 900 px; ohne Querlauf geprüft im Browser bei 320, 390, 768 und 1024 px (review5.mjs) und mit test:ui	waived
+2026-12-22T09:36:59Z	tutorial-einstieg	amend	d499f08	378aebf67a550723	was {"property":"Die Strecke „Deine erste Rechnung“ gilt genau dann, wenn der Stand bekannt und kein Schritt gesperrt ist und entweder noch keine Rechnung ausgestellt ist oder sie begonnen wurde und nur Schritte zum Abhaken fehlen; Als Nächstes ist ihr erster offener Schritt. Geschafft ist sie nur, wenn sie begonnen wurde und alle Schritte erledigt sind","covers":"public/js/tutorial/progress.js","command":"node --test --test-name-pattern='Erste Rechnung' test/tutorialProgress.test.js","level":"exhaustive"} evidence: Gutachten Runde 5 F1: Firmendaten sind jetzt der erste Schritt der Strecke; erschöpfender Test um company_profile und Rechte ohne Verwaltung erweitert	unchecked
+2026-12-22T09:37:02Z	rechnung-pflichtangaben	mutate	d499f08	edca3857c5caf44c	killed 35, survived 0, invalid 0. 35 planted. Report in verify/mutation/rechnung-pflichtangaben.txt	killed 35 of 35
+2026-12-22T09:37:03Z	vorpruefung-schreibt-nicht	run	d499f08	ab6a8ee793aa8765	exit 0, 1.4 s	holds
+2026-12-22T09:37:04Z	kette-unveraendert	run	d499f08	ab6a8ee793aa8765	exit 0, 1.2 s	holds
+2026-12-22T09:37:05Z	exit-ehrlich	run	d499f08	4ddb4a521f74d15f	exit 0, 2.8 s	holds
+2026-12-22T09:37:08Z	start-geschuetzt	run	d499f08	4aaf24d9d5d85a24	exit 0, 2.6 s	holds
+2026-12-22T09:37:11Z	archiv-tiefenpruefung	run	d499f08	d97f9065859d2c34	exit 0, 0.8 s	holds
+2026-12-22T09:37:11Z	sicherung-restore-manifest	run	d499f08	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-22T09:37:12Z	rueckweg-ohne-server	run	d499f08	bca8f1780c161f07	exit 0, 4 s	holds
+2026-12-22T09:37:16Z	bestand-erhalten	run	d499f08	ab6a8ee793aa8765	exit 0, 1.1 s	holds
+2026-12-22T09:37:17Z	rueckweg-nennt-verluste	run	d499f08	7f61b8aa6876e943	exit 0, 5.4 s	holds
+2026-12-22T09:37:22Z	fortsetzung-prueft-siegel	run	d499f08	4ddb4a521f74d15f	exit 0, 9.1 s	holds
+2026-12-22T09:37:31Z	compose-rolle-eingaben	run	d499f08	b57a4b0efe4637bd	exit 0, 0.1 s	holds
+2026-12-22T09:37:31Z	compose-rolle-verbindung	run	d499f08	31ac05dad49a208d	exit 0, 0.1 s	holds
+2026-12-22T09:37:31Z	demo-hinweis-nur-mit-konto	run	d499f08	d841741fceb53284	exit 0, 0.6 s	holds
+2026-12-22T09:37:32Z	auslieferung-punktordner	run	d499f08	109ec6b5350861d4	exit 0, 1.4 s	holds
+2026-12-22T09:37:33Z	login-sprache	run	d499f08	993f4534969d6309	exit 0, 0.6 s	holds
+2026-12-22T09:37:34Z	sitzung-ohne-anmeldebremse	run	d499f08	2021762f85fe6df7	exit 0, 0.7 s	holds
+2026-12-22T09:37:35Z	mail-firmensprache	run	d499f08	ff66570d111c7b25	exit 0, 1 s	holds
+2026-12-22T09:37:36Z	sitzung-optional	run	d499f08	339c85fd6303fd47	exit 0, 0.6 s	holds
+2026-12-22T09:37:36Z	seed-force-nur-demo	run	d499f08	ac5be3cf89e77c56	exit 0, 31.7 s	holds
+2026-12-22T09:38:08Z	konto-sprache	run	d499f08	d723894340d838fa	exit 0, 0.7 s	holds
+2026-12-22T09:38:09Z	tutorial-schrittzustand	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:09Z	tutorial-zaehlung	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:09Z	tutorial-neu-erledigt	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:09Z	tutorial-als-naechstes	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:09Z	tutorial-startkapitel	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:09Z	tutorial-fortschritt-rechte	run	d499f08	9bbe65907a129987	exit 0, 1.6 s	holds
+2026-12-22T09:38:11Z	tutorial-kapitel	run	d499f08	2910285991e52d79	exit 0, 0.2 s	holds
+2026-12-22T09:38:11Z	tutorial-einstieg	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:11Z	tutorial-voraussetzung	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:11Z	tutorial-fuehrung-erledigt	run	d499f08	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:38:11Z	rechnung-pflichtangaben	run	d499f08	edca3857c5caf44c	exit 0, 0.1 s	holds
+2026-12-22T09:38:18Z	tutorial-kapitel	sync	d499f08	2910285991e52d79	MISSION beginnt mit company_profile, Texte zu Firma, Kunde, Ausstellen, ZUGFeRD, PEPPOL, Stripe/PayPal geändert; Kapitel und Schritte unverändert	holds
+2026-12-22T09:38:18Z	tutorial-fortschritt-rechte	sync	d499f08	9bbe65907a129987	clients zählt nur noch Kunden mit Straße, PLZ und Ort; Rechteprüfung und Firmenfilter unverändert, Integrationstest deckt jedes fehlende Feld ab	holds

@@ -125,7 +125,7 @@ export const CHAPTERS = [
 ];
 
 /** Der Einstieg für neue Firmen: „Deine erste Rechnung“ als kurze Strecke (Regel: missionState in progress.js). */
-export const MISSION = ['client', 'invoice_draft', 'invoice_issue', 'invoice_pdf'];
+export const MISSION = ['company_profile', 'client', 'invoice_draft', 'invoice_issue', 'invoice_pdf'];
 
 /** Alle Schritte mit ihrem Kapitel, in Reihenfolge. */
 export function allSteps() {

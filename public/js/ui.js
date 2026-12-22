@@ -59,7 +59,7 @@ export function html(strings, ...values) {
 /**
  * @typedef {'trash'|'edit'|'download'|'play'|'menu'|'plus'|'mail'|'check'|'arrow'
  *   |'dashboard'|'invoice'|'quote'|'repeat'|'clients'|'box'|'coin'|'bank'|'receipt'|'bell'
- *   |'folder'|'tasks'|'clock'|'truck'|'chart'|'lock'|'gear'|'user'|'help'|'refresh'|'external-link'
+ *   |'folder'|'tasks'|'clock'|'truck'|'chart'|'lock'|'gear'|'user'|'help'|'search'|'refresh'|'external-link'
  *   |'map'|'more'|'logout'|'chevron'|'back'} IconName
  */
 
@@ -496,11 +496,17 @@ export function labelStackTables(root) {
       const cells = /** @type {HTMLElement[]} */ (Array.from(tr.children));
       if (tr.dataset.stacked || cells.length !== heads.length) continue;
       tr.dataset.stacked = '1';
-      let titled = false;
+      let titled = cells.some((td) => td.classList.contains('stack-title'));
       cells.forEach((td, i) => {
         if (td.querySelector('input[type="checkbox"]')) td.classList.add('stack-check');
+        else if (td.classList.contains('stack-title')) return;
         else if (!titled && td.querySelector('strong')) { td.classList.add('stack-title'); titled = true; }
-        else if (td.classList.contains('right')) td.dataset.label = '';
+        else if (td.classList.contains('right')) {
+          td.dataset.label = '';
+          // Beschriftete Knöpfe brauchen Platz: eigene Zeile unten statt neben dem Titel (dort nur Symbole)
+          const wordy = Array.from(td.querySelectorAll('.btn')).some((b) => Array.from(b.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
+          if (wordy) td.classList.add('stack-foot');
+        }
         else {
           td.dataset.label = heads[i] || '';
           // Ein Block für den Wert, damit mehrteiliger Inhalt (Name<br>E-Mail) rechts zusammenbleibt

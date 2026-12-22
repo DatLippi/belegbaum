@@ -117,7 +117,7 @@ export async function renderRecurring(container, ctx) {
         <button class="btn" id="run-rec">${at('recurring.list.run')}</button>
         <button class="btn primary" id="new-rec">${icon('plus')} ${at('recurring.list.new')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.client')}</th><th>${at('recurring.list.col.frequency')}</th><th>${at('recurring.list.col.next_run')}</th><th>${at('recurring.list.col.cycles')}</th><th>${at('recurring.list.col.generated')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map((r) => html`<tr>
           <td><strong>${r.client_name}</strong></td>
@@ -133,7 +133,7 @@ export async function renderRecurring(container, ctx) {
       <div class="card card-pad mt-24">
         <div class="section-title"><h2>${at('recurring.quotes.title')}</h2>
           <span><button class="btn sm" id="run-recq">${at('recurring.quotes.run')}</button> <button class="btn sm" id="new-recq">${icon('plus')} ${at('recurring.quotes.new')}</button></span></div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="stack stack-full">
           <thead><tr><th>${at('common.field.client')}</th><th>${at('recurring.list.col.frequency')}</th><th>${at('recurring.list.col.next_run')}</th><th>${at('recurring.list.col.cycles')}</th><th>${at('recurring.list.col.generated')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
           <tbody>${recQuotes.length ? recQuotes.map((r) => html`<tr>
             <td><strong>${r.client_name}</strong></td>
@@ -149,10 +149,10 @@ export async function renderRecurring(container, ctx) {
 
       <div class="card card-pad mt-24">
         <div class="section-title"><h2>${at('recurring.expenses.title')}</h2><button class="btn sm" id="new-recexp">${icon('plus')} ${at('recurring.expenses.new')}</button></div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="stack stack-full">
           <thead><tr><th>${at('common.field.vendor')}</th><th>${at('common.field.category')}</th><th class="num">${at('common.field.amount')}</th><th>${at('recurring.list.col.frequency')}</th><th>${at('recurring.expenses.col.next')}</th><th></th></tr></thead>
           <tbody>${recExp.length ? recExp.map((r) => html`<tr>
-            <td>${r.vendor || '–'}</td><td>${r.category ? categoryLabel(r.category) : '–'}</td>
+            <td class="stack-title">${r.vendor || '–'}</td><td>${r.category ? categoryLabel(r.category) : '–'}</td>
             <td class="num">${money(r.amount, r.currency || cur)}</td>
             <td>${freqLabel(r.frequency)}</td><td>${date(r.next_run_date)}</td>
             <td class="right"><button class="btn ghost sm" data-delrexp="${r.id}">${icon('trash', at('common.action.delete'))}</button></td>

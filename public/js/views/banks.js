@@ -27,7 +27,7 @@ export async function renderBanks(container, ctx) {
         <button class="btn" id="auto-match">${at('banks.list.auto_match')}</button>
         <button class="btn primary" id="import-bank">${icon('plus')} ${at('banks.import.button')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.date')}</th><th>${at('banks.col.counterparty')}</th><th>${at('banks.col.reference')}</th><th class="num">${at('common.field.amount')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
         <tbody>${txns.length ? txns.map((t) => html`<tr data-txn="${t.id}">
           <td>${date(t.booking_date)}</td>

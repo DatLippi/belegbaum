@@ -5,6 +5,7 @@ import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
+import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
 import '../i18n/locales/documents.js';
 
 const KIND = {
@@ -249,7 +250,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
 
   const payments = (d.payments || [])
     .map(
-      (p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}</td></tr>`
+      (p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}</td></tr>`
     );
 
   const publicUrl = `${location.origin}/#/public/${kind}/${d.public_token}`;
@@ -343,7 +344,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         ${kind === 'invoice' && payments.length ? html`
         <div class="card card-pad mt-16">
           <div class="section-title"><h2>${at('documents.detail.payments')}</h2></div>
-          <div class="table-wrap"><table><thead><tr><th>${at('documents.col.number')}</th><th>${at('common.field.date')}</th><th>${at('documents.col.method')}</th><th class="num">${at('common.field.amount')}</th></tr></thead><tbody>${payments}</tbody></table></div>
+          <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('documents.col.number')}</th><th>${at('common.field.date')}</th><th>${at('documents.col.method')}</th><th class="num">${at('common.field.amount')}</th></tr></thead><tbody>${payments}</tbody></table></div>
         </div>` : ''}
       </div>
 
@@ -369,13 +370,51 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   };
   // Ausgestellt ist endgültig: ohne beschriebene Position weder ausstellen noch senden
   const described = d.items.some((it) => String(it.description || '').trim());
+  // Fehlende Pflichtangaben nennen und zu ihnen führen, solange die Rechnung noch änderbar ist
+  const missing = canIssue && d.invoice_type === 'invoice' ? missingInvoiceDetails(d, ctx.company) : [];
+  const editClient = async (focus = '') => {
+    try {
+      const client = (await api.get(`/clients/${d.client_id}`)).data;
+      await openClientModal(client, () => renderDocumentDetail(container, ctx, kind, id));
+      if (focus) /** @type {HTMLElement | null} */ (document.querySelector(`#client-form [name="${focus}"]`))?.focus();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+  /** Rückfrage mit den fehlenden Angaben; `true` nur bei „Trotzdem …“. */
+  const askIncomplete = (/** @type {any} */ question, /** @type {string} */ okLabel) => new Promise((resolve) => {
+    const has = (/** @type {string} */ scope) => missing.some((m) => m.startsWith(scope));
+    const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.tax') ? 'vat_number' : ''].filter(Boolean).join(',');
+    openModal({
+      title: at('documents.incomplete.title'),
+      bodyHtml: html`<p style="margin-top:0">${at('documents.incomplete.intro')}</p>
+        <ul id="missing-details">${missing.map((m) => html`<li>${at(`documents.incomplete.${m}`)}</li>`)}</ul>
+        <p class="muted mb-0">${question}</p>`,
+      footerHtml: html`<button class="btn ghost" data-ok>${okLabel}</button>
+        ${has('invoice') ? html`<a class="btn" href="#${meta.base}/${d.id}/edit" data-close>${at('documents.xr.fix_invoice')}</a>` : ''}
+        ${has('client') && d.client_id && ctx.can('clients', 'write') ? html`<button class="btn${has('company') ? '' : ' primary'}" data-fix-client>${at('documents.xr.fix_client')}</button>` : ''}
+        ${has('company') && ctx.can('admin', 'write') ? html`<a class="btn primary" href="#/settings?tab=company&need=${need}&back=${encodeURIComponent(`#${meta.base}/${d.id}`)}" data-close>${at('documents.xr.fix_company')}</a>` : ''}`,
+      onClose: () => resolve(false),
+      onMount({ el, close }) {
+        el.querySelectorAll('[data-close]').forEach((/** @type {any} */ a) => { a.onclick = close; });
+        el.querySelector('[data-ok]').onclick = () => { resolve(true); close(); };
+        const fix = el.querySelector('[data-fix-client]');
+        if (fix) fix.onclick = () => { close(); void editClient('address1'); };
+      },
+    });
+  });
   const sendBtn = $('#btn-send', container);
   if (sendBtn) {
     sendBtn.onclick = async () => {
-      // Geht wirklich an den Kunden: vorher Empfänger nennen (ohne Adresse meldet der Server, was fehlt)
+      // Geht wirklich an den Kunden: vorher Empfänger nennen; ohne E-Mail-Adresse erst zum Kunden
       if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
       const to = d.client?.email;
-      if (to && !(await confirmDialog(at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to }), { danger: false, okLabel: at('documents.detail.send_email') }))) return;
+      if (!to && d.client_id && ctx.can('clients', 'write')) {
+        toast(at('documents.detail.send_needs_email'), 'info');
+        return editClient('email');
+      }
+      const question = at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to });
+      if (to && !(await (missing.length ? askIncomplete(question, at('documents.incomplete.send_anyway')) : confirmDialog(question, { danger: false, okLabel: at('documents.detail.send_email') })))) return;
       sendBtn.disabled = true;
       try {
         const res = await api.post(`/invoices/${d.id}/email`, { to: d.client ? d.client.email : undefined });
@@ -479,11 +518,11 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const payBtn = $('#btn-pay', container);
   if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency }, () => renderDocumentDetail(container, ctx, kind, id));
   // Statusaktionen: Ausstellen lässt sich nicht zurücknehmen (GoBD), deshalb mit Rückfrage
-  const statusAction = (selector, status, question, okLabel, done) => {
+  const statusAction = (selector, status, question, okLabel, done, ask = () => confirmDialog(question, { danger: false, okLabel })) => {
     const btn = $(selector, container);
     if (!btn) return;
     btn.onclick = async () => {
-      if (!(await confirmDialog(question, { danger: false, okLabel }))) return;
+      if (!(await ask())) return;
       try {
         await api.post(`${meta.base}/${d.id}/status`, { status });
         toast(done, 'success');
@@ -495,7 +534,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   };
   // Über 0 € nur mit deutlicher Rückfrage
   const issueQuestion = at(Number(d.total) > 0 ? 'documents.detail.issue_confirm' : 'documents.detail.issue_confirm_zero', { number: d.number });
-  statusAction('#btn-issue', 'sent', issueQuestion, at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }));
+  statusAction('#btn-issue', 'sent', issueQuestion, at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }), missing.length ? () => askIncomplete(issueQuestion, at('documents.incomplete.issue_anyway')) : undefined);
   const issueBtn = $('#btn-issue', container);
   if (issueBtn && !described) issueBtn.onclick = () => toast(at('documents.editor.describe_item'), 'error');
   statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
@@ -543,7 +582,7 @@ function depositRows(list, cur) {
   return list
     .map(
       (x) => html`<tr>
-        <td><a href="#/invoices/${x.id}">${x.number}</a></td>
+        <td class="stack-title"><a href="#/invoices/${x.id}">${x.number}</a></td>
         <td>${date(x.invoice_date)}</td>
         <td>${statusBadge(x.status)}</td>
         <td class="num">${money(x.subtotal - (x.discount_total || 0), cur)}</td>
@@ -558,7 +597,7 @@ const depositHead = () => html`<thead><tr><th>${at('documents.col.number')}</th>
 function quoteDepositsCard(d, cur) {
   return html`<div class="card card-pad mt-16">
     <div class="section-title"><h2>${at('documents.deposit.title')}</h2></div>
-    <div class="table-wrap"><table>${depositHead()}<tbody>${depositRows(d.deposits, cur)}</tbody></table></div>
+    <div class="table-wrap"><table class="stack stack-full">${depositHead()}<tbody>${depositRows(d.deposits, cur)}</tbody></table></div>
     <p class="muted mb-0">${at('documents.deposit.remaining', { amount: money(d.deposit_remaining, cur) })}</p>
   </div>`;
 }
@@ -690,7 +729,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const draft = existing || {
     number: '',
     [meta.dateField]: today,
-    due_date: '',
+    due_date: dueDateFor(today, ctx.company.payment_terms_days),
     valid_until: '',
     po_number: '',
     client_id: query.client_id ? Number(query.client_id) : clients[0]?.id || '',
@@ -762,7 +801,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
 
       <div class="grid cols-2 mt-16">
         <div>
-          <div class="field"><label>${at('documents.editor.notes')}</label><textarea id="f-notes">${draft.notes}</textarea></div>
+          <div class="field"><label>${at('documents.editor.notes')}</label><textarea id="f-notes" ${kind === 'invoice' ? html`placeholder="${at('documents.editor.notes_ph')}"` : ''}>${draft.notes}</textarea></div>
           <div class="field"><label>${at('documents.field.terms')}</label><textarea id="f-terms">${draft.terms}</textarea></div>
           <div class="field"><label>${at('documents.editor.footer')}</label><textarea id="f-footer">${draft.footer}</textarea></div>
         </div>
@@ -813,6 +852,17 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     newClientBtn.onclick = () =>
       void openClientModal(null, (/** @type {any} */ saved) =>
         renderDocumentEditor(container, ctx, kind, id, { ...(query || {}), client_id: saved && saved.id }));
+  }
+  // Neue Rechnung: Fälligkeit folgt dem Rechnungsdatum, bis jemand sie selbst ändert
+  if (kind === 'invoice' && !existing) {
+    const dateInput = /** @type {HTMLInputElement} */ ($('#f-date', container));
+    const dueInput = /** @type {HTMLInputElement} */ ($('#f-due', container));
+    let auto = dueInput.value;
+    dateInput.addEventListener('change', () => {
+      if (dueInput.value !== auto) return;
+      auto = dueDateFor(dateInput.value, ctx.company.payment_terms_days);
+      dueInput.value = auto;
+    });
   }
   $('#f-client', container).onchange = async (e) => {
     await loadProducts(e.target.value);
@@ -953,6 +1003,13 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       toast(at('documents.editor.describe_item'), 'error');
       /** @type {HTMLElement | null} */ (itemsRoot.querySelector('[data-f=description]'))?.focus();
       return;
+    }
+    // Als „Offen“ gespeichert ist die Rechnung ausgestellt: auch auf diesem Weg vorher sagen, was fehlt
+    if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
+      const client = clients.find((c) => c.id === payload.client_id);
+      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, client }, ctx.company);
+      const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
+      if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }
     try {
       // Der Server ändert den Status bestehender Belege nur über die Statusaktion: erst Inhalt, dann Status

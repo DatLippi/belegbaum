@@ -251,19 +251,19 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
   const { missionState, stepState } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
   const byId = Object.fromEntries(CHAPTERS.flatMap((c) => c.steps.map((s) => [s.id, { chapter: c.id, step: s }])));
-  assert.deepEqual(MISSION, ['client', 'invoice_draft', 'invoice_issue', 'invoice_pdf']);
+  assert.deepEqual(MISSION, ['company_profile', 'client', 'invoice_draft', 'invoice_issue', 'invoice_pdf']);
   assert.equal(missionState(CHAPTERS, MISSION, null, new Set(), undefined, true), null, 'Stand unbekannt');
   const values = [null, 0, 1];
   let shown = 0;
-  for (const clients of values) for (const invoices of values) for (const invoices_issued of values)
-    for (const pdf of [false, true]) for (const started of [false, true]) for (const rights of ['all', 'no-clients', 'read-only']) {
-      const facts = { clients, invoices, invoices_issued };
+  for (const company_profile of [false, true]) for (const clients of values) for (const invoices of values) for (const invoices_issued of values)
+    for (const pdf of [false, true]) for (const started of [false, true]) for (const rights of ['all', 'no-clients', 'no-admin', 'read-only']) {
+      const facts = { company_profile, clients, invoices, invoices_issued };
       const manual = new Set(pdf ? ['invoice_pdf'] : []);
-      const can = (mod, level) => (rights === 'read-only' ? level === 'read' : !(rights === 'no-clients' && mod === 'clients'));
+      const can = (mod, level) => (rights === 'read-only' ? level === 'read' : mod !== rights.slice(3));
       const got = missionState(CHAPTERS, MISSION, facts, manual, can, started);
       const states = MISSION.map((id) => stepState(byId[id].step, facts, manual, can));
       const label = JSON.stringify({ facts, pdf, started, rights });
-      const onlyPdfOpen = clients === 1 && invoices === 1 && invoices_issued === 1 && !pdf;
+      const onlyPdfOpen = company_profile && clients === 1 && invoices === 1 && invoices_issued === 1 && !pdf;
       const expected = rights === 'all' && !states.includes('locked') && (invoices_issued === 0 || (started && onlyPdfOpen));
       assert.equal(!!got, expected, label);
       if (!got) continue;
@@ -272,7 +272,7 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
       assert.deepEqual(got.steps.map((x) => x.step.id), MISSION);
       const open = states.indexOf('open');
       assert.deepEqual(got.next, { chapter: byId[MISSION[open]].chapter, step: MISSION[open] }, label);
-      assert.deepEqual([got.done, got.total], [states.filter((x) => x === 'done').length, 4], label);
+      assert.deepEqual([got.done, got.total], [states.filter((x) => x === 'done').length, 5], label);
     }
   assert.ok(shown > 8);
   // Ohne Datenschritt zählt nur, ob begonnen wurde; ohne Angabe gilt: nicht begonnen
@@ -284,7 +284,7 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
 test('Erste Rechnung geschafft: nur begonnen und mit allen Schritten erledigt', async () => {
   const { missionComplete } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
-  const all = { clients: 1, invoices: 1, invoices_issued: 1 };
+  const all = { company_profile: true, clients: 1, invoices: 1, invoices_issued: 1 };
   const pdf = new Set(['invoice_pdf']);
   assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, undefined, true), true);
   assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf), false, 'nicht begonnen');

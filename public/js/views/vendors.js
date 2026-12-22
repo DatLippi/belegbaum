@@ -31,7 +31,7 @@ export async function renderVendors(container, ctx) {
 
     const body = $('#vendor-body', container);
     if (tab === 'vendors') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.name')}</th><th>${at('vendors.list.col.contact')}</th><th>${at('common.field.city')}</th><th>${at('vendors.field.vat_id')}</th><th>IBAN</th><th></th></tr></thead>
         <tbody>${vendors.length ? vendors.map((v) => html`<tr>
           <td><strong>${v.name}</strong></td>
@@ -57,7 +57,7 @@ export async function renderVendors(container, ctx) {
         };
       });
     } else {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.number')}</th><th>${at('common.field.vendor')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('vendors.po.col.total')}</th><th></th></tr></thead>
         <tbody>${pos.length ? pos.map((p) => html`<tr>
           <td><strong>${p.number}</strong></td><td>${p.vendor_name}</td><td>${date(p.po_date)}</td>

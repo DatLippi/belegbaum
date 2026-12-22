@@ -104,6 +104,7 @@ export async function showWelcomeScreen(onDone) {
             <li>${at('onboard.welcome.step2')}</li>
             <li>${at('onboard.welcome.step3')}</li>
             <li>${at('onboard.welcome.step4')}</li>
+            <li>${at('onboard.welcome.step5')}</li>
           </ol>
           <p class="muted">${at('onboard.welcome.after')}</p>
           ${demoAllowed
@@ -387,6 +388,9 @@ export async function spotlight({ route, target, field = false, title, text, bac
     // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
     dock = dockSpot(el);
     el.scrollIntoView({ block: dock ? 'start' : 'center', inline: 'nearest' });
+    // Zeile einer breiten Liste: am Anfang zeigen (Nummer), nicht seitlich verschoben
+    const wrap = el.matches('tr') ? el.closest('.table-wrap') : null;
+    if (wrap) wrap.scrollLeft = 0;
     await new Promise((r) => setTimeout(r, 150));
     if (location.hash !== wanted) return false;
   }

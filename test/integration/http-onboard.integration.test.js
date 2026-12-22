@@ -155,9 +155,9 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
   const f = p.data.facts;
   const db = require('../../src/db');
   const demoCount = async (entity) => (await db.get('SELECT COUNT(*)::int AS n FROM demo_records WHERE company_id=? AND entity=?', company.id, entity)).n;
-  const clients = (await owner.get('/api/clients')).data.total - (await demoCount('client'));
+  const clients = (await db.get("SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND address1<>'' AND postal_code<>'' AND city<>''", company.id)).n - (await demoCount('client'));
   const invoices = (await owner.get('/api/invoices')).data.data;
-  assert.equal(f.clients, clients, 'Kunden wie in der Liste, ohne Beispielkunden');
+  assert.equal(f.clients, clients, 'Kunden mit Anschrift, ohne Beispielkunden');
   assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length - (await demoCount('invoice')), 'Rechnungen ohne Beispielrechnungen');
   assert.equal(f.invoices_issued, invoices.filter((i) => i.invoice_type === 'invoice' && i.status !== 'draft').length, 'ausgestellt = nicht Entwurf');
   assert.equal(f.team_members, 3, 'Eigentümer, Leser, Mitglied');
@@ -204,8 +204,13 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
     assert.equal(got.team_members, full.team_members, `Team mit Token nur für ${mod}`);
   }
 
-  // Neuer Kunde: Zahl steigt sofort
-  await owner.post('/api/clients', { name: 'Fortschritt KG' });
+  // Neuer Kunde: zählt erst mit vollständiger Anschrift, dann sofort
+  const address = { address1: 'Weg 1', postal_code: '10115', city: 'Berlin' };
+  for (const field of Object.keys(address)) {
+    assert.equal((await owner.post('/api/clients', { name: `Ohne ${field}`, ...address, [field]: ' ' })).status, 201);
+    assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients, `ohne ${field}`);
+  }
+  await owner.post('/api/clients', { name: 'Fortschritt KG', ...address });
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients + 1);
 
   // Token nur mit Leserecht auf Rechnungen: alle anderen Module null, keine Zahl

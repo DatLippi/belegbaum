@@ -68,16 +68,20 @@ const ownRow = (table, entity) =>
 const filled = (kind) =>
   `${kind}s.total>0 AND EXISTS (SELECT 1 FROM ${kind}_items it WHERE it.${kind}_id=${kind}s.id AND btrim(it.description)<>'')`;
 
+/** SQL-Bedingung „Kunde mit Anschrift“: Straße, PLZ und Ort gehören auf jede Rechnung an ihn. */
+const ADDRESSED = "btrim(coalesce(address1,''))<>'' AND btrim(coalesce(postal_code,''))<>'' AND btrim(coalesce(city,''))<>''";
+
 /**
  * Zählungen für den Tutorial-Fortschritt: je Datenart eine Abfrage, scharf auf die Firma. Ein Eintrag zählt nur, wenn
  * der Aufrufer das Modul lesen darf; sonst bleibt er `null` (das Tutorial zeigt den Schritt dann als nicht freigegeben).
  * Nur feste SQL-Texte, keine Eingaben des Aufrufers. Gezählt wird nur, was der Schritt wirklich verlangt: Beispieldaten
- * (`demo_records`) zählen nicht als selbst angelegt, Rechnungen und Angebote nur mit Inhalt (`filled`), „gesendet“ heißt Mail verschickt (nicht nur Status „Offen“),
+ * (`demo_records`) zählen nicht als selbst angelegt, Kunden nur mit Anschrift (`ADDRESSED`),
+ * Rechnungen und Angebote nur mit Inhalt (`filled`), „gesendet“ heißt Mail verschickt (nicht nur Status „Offen“),
  * „angenommen“ gilt auch nach der Umwandlung, aber nur mit vermerkter Annahme.
  * @type {Array<[string, string, string]>} [Schlüssel, Modul, SQL mit genau einem Platzhalter für company_id]
  */
 const PROGRESS_COUNTS = [
-  ['clients', 'clients', `SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND ${ownRow('clients', 'client')}`],
+  ['clients', 'clients', `SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND ${ADDRESSED} AND ${ownRow('clients', 'client')}`],
   ['products', 'products', `SELECT COUNT(*)::int AS n FROM products WHERE company_id=? AND ${ownRow('products', 'product')}`],
   ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND ${filled('invoice')} AND ${ownRow('invoices', 'invoice')}`],
   ['invoices_issued', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft' AND ${filled('invoice')}`],

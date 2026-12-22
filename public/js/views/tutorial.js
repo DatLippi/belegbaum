@@ -214,7 +214,7 @@ export async function renderTutorial(container, ctx, query = {}) {
   let firstDraw = true;
   // Einstieg „Deine erste Rechnung“: Die Kapitel liegen eingeklappt darunter, außer die Adresse nennt eines
   let allOpen = !!start.current && !!query.ch;
-  // Alle vier Schritte geschafft: einmal den Abschluss mit der fertigen Rechnung zeigen
+  // Alle Schritte der Strecke geschafft: einmal den Abschluss mit der fertigen Rechnung zeigen
   let finished = missionComplete(CHAPTERS, MISSION, facts, manual, can, missionStarted());
   let receipt = finished ? await latestIssued() : null;
   if (finished) endMission();

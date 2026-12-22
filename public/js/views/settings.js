@@ -238,7 +238,9 @@ async function renderCompany(body, ctx) {
   $('#company-form', body).onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.put('/settings/company', formToObject(e.target));
+      const saved = formToObject(e.target);
+      await api.put('/settings/company', saved);
+      Object.assign(ctx.company, saved); // Belege prüfen damit sofort, ob Pflichtangaben fehlen
       toast(at('settings.company.toast.saved'), 'success');
       // Kam der Weg aus der XRechnung-Prüfung einer Rechnung, geht es nach dem Speichern dorthin zurück
       const back = backTarget();
@@ -1598,8 +1600,8 @@ function backTarget() {
   return /^#\/(invoices|quotes)\/\d+$/.test(back) ? back : '';
 }
 
-/** Felder je Prüfbefund der XRechnung (`need=phone,address` aus der Prüfung einer Rechnung). */
-const NEED_FIELDS = { email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
+/** Felder je Prüfbefund (`need=phone,address`): aus der XRechnung-Prüfung oder aus der Rückfrage beim Ausstellen. */
+const NEED_FIELDS = { street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
 
 /** Kommt der Weg aus der XRechnung-Prüfung: fehlende Felder markieren, kurz erklären, zum ersten springen. */
 function markCompanyNeeds(body) {
