@@ -109,39 +109,37 @@ export async function renderDashboard(container, ctx) {
     </div>
 
     <div class="dash-grid mt-16">
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.chart.title')}</h2></div>
-        <div class="bars">${bars}</div>
-        <div class="bar-legend">
-          <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
-          <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
+      <div class="dash-col dash-main">
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.chart.title')}</h2></div>
+          <div class="bars">${bars}</div>
+          <div class="bar-legend">
+            <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
+            <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.recent.title')}</h2><a href="#/invoices/new" class="btn primary sm">${icon('plus')} ${at('dashboard.recent.new')}</a></div>
+          <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
+          <tbody>${recent}</tbody></table></div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.payments.title')}</h2><a href="#/payments" class="btn sm">${at('dashboard.view_all')}</a></div>
+          <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
+          <tbody>${payments}</tbody></table></div>
         </div>
       </div>
-      ${nextCard}
-    </div>
-
-    <div class="dash-grid mt-16">
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.recent.title')}</h2><a href="#/invoices/new" class="btn primary sm">${at('dashboard.recent.new')}</a></div>
-        <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
-        <tbody>${recent}</tbody></table></div>
-      </div>
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.status.title')}</h2><a href="#/invoices" class="btn sm">${at('dashboard.view_all')}</a></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('common.field.status')}</th><th class="num">${at('dashboard.status.th_count')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
-        <tbody>${statusRows}</tbody></table></div>
-      </div>
-    </div>
-
-    <div class="grid cols-2 mt-16">
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.top_clients.title')}</h2></div>
-        ${topClients}
-      </div>
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.payments.title')}</h2><a href="#/payments" class="btn sm">${at('dashboard.view_all')}</a></div>
-        <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
-        <tbody>${payments}</tbody></table></div>
+      <div class="dash-col dash-side">
+        ${nextCard}
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.status.title')}</h2><a href="#/invoices" class="btn sm">${at('dashboard.view_all')}</a></div>
+          <div class="table-wrap"><table><thead><tr><th>${at('common.field.status')}</th><th class="num">${at('dashboard.status.th_count')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
+          <tbody>${statusRows}</tbody></table></div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.top_clients.title')}</h2></div>
+          ${topClients}
+        </div>
       </div>
     </div>`;
 }

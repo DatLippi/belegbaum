@@ -265,14 +265,14 @@ async function renderBuilder(body, ctx) {
         </div>
         <div class="field"><label>${at('reports.builder.filters')}</label>
           <div id="rb-filters">${def.filters.map(filterRow)}</div>
-          <button type="button" class="btn sm" id="rb-addf">${at('reports.builder.add_filter')}</button></div>
+          <button type="button" class="btn sm" id="rb-addf">${icon('plus')} ${at('reports.builder.add_filter')}</button></div>
         <div class="form-row">
           <div class="field"><label>${at('reports.builder.group_by')}</label>
             <div id="rb-groups">${def.group_by.map(groupRow)}</div>
-            ${def.group_by.length < meta.limits.max_groups ? html`<button type="button" class="btn sm" id="rb-addg">${at('reports.builder.add_group')}</button>` : ''}</div>
+            ${def.group_by.length < meta.limits.max_groups ? html`<button type="button" class="btn sm" id="rb-addg">${icon('plus')} ${at('reports.builder.add_group')}</button>` : ''}</div>
           <div class="field"><label>${at('reports.builder.metrics')}</label>
             <div id="rb-metrics">${def.metrics.map(metricRow)}</div>
-            ${def.metrics.length < meta.limits.max_metrics ? html`<button type="button" class="btn sm" id="rb-addm">${at('reports.builder.add_metric')}</button>` : ''}</div>
+            ${def.metrics.length < meta.limits.max_metrics ? html`<button type="button" class="btn sm" id="rb-addm">${icon('plus')} ${at('reports.builder.add_metric')}</button>` : ''}</div>
         </div>
         <div class="form-row">
           <div class="field"><label><input type="checkbox" id="rb-drafts" ${def.exclude_drafts ? 'checked' : ''}> ${at('reports.builder.exclude_drafts')}</label>

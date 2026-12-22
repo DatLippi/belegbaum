@@ -439,7 +439,7 @@ async function renderEmail(body, ctx) {
         ${tpl.data.map((t) => html`<tr><td>${t.kind}</td><td>${t.subject}</td><td class="right"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
         ${tpl.defaults.map((t) => html`<tr><td>${t.kind} <span class="badge neutral">${at('settings.email.default_badge')}</span></td><td class="muted">${t.subject}</td><td></td></tr>`)}
       </tbody></table></div>
-      <button class="btn mt-16" id="new-tpl">${at('settings.email.new_template')}</button>
+      <button class="btn mt-16" id="new-tpl">${icon('plus')} ${at('settings.email.new_template')}</button>
     </div>`;
 
   const loadLog = async () => {
@@ -723,13 +723,13 @@ async function renderTeam(body, ctx, container) {
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.team.companies_title')}</h2><button class="btn sm" id="new-company">${at('settings.team.add_company')}</button></div>
+        <div class="section-title"><h2>${at('settings.team.companies_title')}</h2><button class="btn sm" id="new-company">${icon('plus')} ${at('settings.team.add_company')}</button></div>
         <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_company')}</th><th>${at('settings.team.th_role')}</th><th></th></tr></thead>
         <tbody>${list.map((c) => html`<tr><td>${c.name} ${c.id === ctx.company.id ? html`<span class="badge paid">${at('settings.state.active')}</span>` : ''}</td><td>${roleLabel(c.role)}</td>
         <td class="right">${c.id === ctx.company.id ? '' : html`<button class="btn sm" data-switch="${c.id}">${at('settings.team.switch')}</button>`}</td></tr>`)}</tbody></table></div>
       </div>
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.team.team_title')}</h2>${canManage ? html`<button class="btn sm" id="add-user">${at('settings.team.add_member')}</button>` : ''}</div>
+        <div class="section-title"><h2>${at('settings.team.team_title')}</h2>${canManage ? html`<button class="btn sm" id="add-user">${icon('plus')} ${at('settings.team.add_member')}</button>` : ''}</div>
         <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_user')}</th><th>${at('settings.team.th_role_perms')}</th><th></th></tr></thead>
         <tbody>${users.map((u) => {
           const editable = canManage && (u.role !== 'owner' || myRole === 'owner');
@@ -921,14 +921,14 @@ async function renderApi(body, ctx, container) {
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.api.tokens_title')}</h2><button class="btn sm" id="new-token">${at('settings.api.new_token')}</button></div>
+        <div class="section-title"><h2>${at('settings.api.tokens_title')}</h2><button class="btn sm" id="new-token">${icon('plus')} ${at('settings.api.new_token')}</button></div>
         <p class="muted">${at('settings.api.tokens_hint_a')} <code>Authorization: Bearer &lt;token&gt;</code> ${at('settings.api.tokens_hint_b')} <code>/api/…</code></p>
         <div class="table-wrap"><table><thead><tr><th>${at('common.field.name')}</th><th>${at('settings.api.th_rights')}</th><th>${at('settings.api.last_used')}</th><th></th></tr></thead>
         <tbody>${tokens.length ? tokens.map((t) => html`<tr><td>${t.name}</td><td class="muted">${scopeLabel(t.scopes, modules)}</td><td class="muted">${t.last_used_at ? date(t.last_used_at) : '–'}</td>
         <td class="right"><button class="btn ghost sm" data-deltok="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('settings.api.tokens_empty')}</td></tr>`}</tbody></table></div>
       </div>
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.api.hooks_title')}</h2><button class="btn sm" id="new-hook">${at('settings.api.new_hook')}</button></div>
+        <div class="section-title"><h2>${at('settings.api.hooks_title')}</h2><button class="btn sm" id="new-hook">${icon('plus')} ${at('settings.api.new_hook')}</button></div>
         <div class="table-wrap"><table><thead><tr><th>URL</th><th>Event</th><th></th></tr></thead>
         <tbody>${hooks.length ? hooks.map((h) => html`<tr><td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${h.url}</td><td>${h.event}</td>
         <td class="right"><button class="btn ghost sm" data-delhook="${h.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="3" class="muted">${at('settings.api.hooks_empty')}</td></tr>`}</tbody></table></div>
@@ -1027,7 +1027,7 @@ async function renderCustom(body, ctx, container) {
   const fields = (await api.get('/custom-fields')).data;
   body.innerHTML = html`
     <div class="card card-pad">
-      <div class="section-title"><h2>${at('settings.custom.title')}</h2><button class="btn sm" id="new-cf">${at('settings.custom.add')}</button></div>
+      <div class="section-title"><h2>${at('settings.custom.title')}</h2><button class="btn sm" id="new-cf">${icon('plus')} ${at('settings.custom.add')}</button></div>
       <div class="table-wrap"><table><thead><tr><th>${at('settings.custom.th_entity')}</th><th>${at('common.field.name')}</th><th>${at('settings.custom.th_label')}</th><th>${at('settings.field.type')}</th><th></th></tr></thead>
       <tbody>${fields.length ? fields.map((f) => html`<tr><td>${f.entity}</td><td>${f.name}</td><td>${f.label}</td><td>${f.field_type}</td>
       <td class="right"><button class="btn ghost sm" data-delcf="${f.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="5" class="muted">${at('settings.custom.empty')}</td></tr>`}</tbody></table></div>

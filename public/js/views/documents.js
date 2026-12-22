@@ -88,9 +88,9 @@ export async function renderDocuments(container, ctx, kind) {
         ? html`<div class="flex-between mt-16">
             <span class="muted">${at('documents.list.range', { from: state.offset + 1, to: Math.min(state.offset + rows.length, total), total })}</span>
             <div class="btn-group">
-              <button class="btn" id="page-prev" ${state.offset <= 0 ? 'disabled' : ''}>← ${at('common.action.back')}</button>
+              <button class="btn" id="page-prev" ${state.offset <= 0 ? 'disabled' : ''}>${icon('back')} ${at('common.action.back')}</button>
               <span class="chip">${at('documents.list.page', { page, pages: pageCount })}</span>
-              <button class="btn" id="page-next" ${state.offset + state.limit >= total ? 'disabled' : ''}>${at('documents.list.next')} →</button>
+              <button class="btn" id="page-next" ${state.offset + state.limit >= total ? 'disabled' : ''}>${at('documents.list.next')} ${icon('arrow')}</button>
             </div>
           </div>`
         : '';
@@ -106,7 +106,7 @@ export async function renderDocuments(container, ctx, kind) {
           ${statusTabs.map(([v, l]) => html`<button data-status="${v}" class="${state.status === v ? 'active' : ''}">${l}</button>`)}
         </div>
         <div style="flex:1"></div>
-        <a class="btn primary" href="#${meta.base}/new">+ ${kt(kind, 'new')}</a>
+        <a class="btn primary" href="#${meta.base}/new">${icon('plus')} ${kt(kind, 'new')}</a>
       </div>
       <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th style="width:28px"><label class="check-hit"><input type="checkbox" id="doc-all" aria-label="${at('common.select_all')}"></label></th><th>${at('documents.col.number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${kind === 'invoice' ? at('common.field.due_date') : at('documents.field.valid_until')}</th><th>${at('common.field.status')}</th><th class="num">${at('documents.col.total')}</th>${kind === 'invoice' ? html`<th class="num">${at('documents.col.balance')}</th>` : ''}<th></th></tr></thead>
@@ -116,7 +116,7 @@ export async function renderDocuments(container, ctx, kind) {
             valueProp: kind === 'invoice'
               ? at('common.empty.value.invoices')
               : at('common.empty.value.quotes'),
-            actionHtml: html`<a class="btn primary" href="#${meta.base}/new">+ ${kt(kind, 'new')}</a>`,
+            actionHtml: html`<a class="btn primary" href="#${meta.base}/new">${icon('plus')} ${kt(kind, 'new')}</a>`,
             secondaryAction: kind === 'invoice' ? demoButton('invoice') : '',
           })}</td></tr>`}
         </tbody>
@@ -272,13 +272,13 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   container.innerHTML = html`
     <div class="flex-between doc-head">
       <div>
-        <a href="#${meta.base}" class="muted">← ${kt(kind, 'plural')}</a>
+        <a href="#${meta.base}" class="muted">${icon('back')} ${kt(kind, 'plural')}</a>
         <h2 style="margin:8px 0 2px">${d.number} ${statusBadge(eff)}${kind === 'invoice' && d.is_deposit ? html` <span class="badge converted">${at('documents.deposit.badge')}</span>` : ''}</h2>
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
       <div class="action-bar">
         ${canPay ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
-        ${canConvert ? html`<button class="btn primary" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
+        ${canConvert ? html`<button class="btn primary" id="btn-convert">${icon('arrow')} ${at('documents.detail.convert')}</button>` : ''}
         <button class="btn${mainAction === 'pdf' ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
         ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
         <button class="btn${mainAction === 'edit' ? ' primary' : ''}" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
@@ -673,7 +673,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   container.innerHTML = html`
     <div class="flex-between">
       <div>
-        <a href="#${meta.base}" class="muted">← ${kt(kind, 'plural')}</a>
+        <a href="#${meta.base}" class="muted">${icon('back')} ${kt(kind, 'plural')}</a>
         <h2 style="margin:8px 0 0">${existing ? kt(kind, 'edit_title', { number: existing.number }) : kt(kind, 'new')}</h2>
       </div>
       <div class="btn-group">
@@ -685,7 +685,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     <div class="card card-pad mt-16">
       <div class="form-row-3">
         <div class="field"><label>${at('documents.editor.client')}</label><select id="f-client">${clientOptions}</select>
-          ${clients.length ? '' : html`<p class="muted mt-8">${at('documents.editor.no_clients')} <button type="button" class="btn sm" id="f-client-new">+ ${at('documents.editor.new_client')}</button></p>`}</div>
+          ${clients.length ? '' : html`<p class="muted mt-8">${at('documents.editor.no_clients')} <button type="button" class="btn sm" id="f-client-new">${icon('plus')} ${at('documents.editor.new_client')}</button></p>`}</div>
         <div class="field"><label>${kt(kind, 'number')}</label><input id="f-number" value="${draft.number}" placeholder="${at('documents.editor.number_auto')}"></div>
         <div class="field"><label>${at('documents.field.po_number')}</label><input id="f-po" value="${draft.po_number}"></div>
       </div>
@@ -707,7 +707,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     </div>
 
     <div class="card card-pad mt-16">
-      <div class="section-title"><h2>${at('documents.detail.items')}</h2><button class="btn sm" id="add-item">+ ${at('documents.editor.add_item')}</button></div>
+      <div class="section-title"><h2>${at('documents.detail.items')}</h2><button class="btn sm" id="add-item">${icon('plus')} ${at('documents.editor.add_item')}</button></div>
       <div class="item-head">
         <div>${at('common.field.description')}</div><div>${at('common.field.quantity')}</div><div>${at('documents.editor.col_unit_price')}</div><div>${at('documents.editor.col_vat')}</div><div>${at('documents.editor.col_discount')}</div><div class="right">${at('common.field.amount')}</div><div></div>
       </div>

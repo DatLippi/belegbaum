@@ -191,8 +191,8 @@ export async function renderTutorial(container, ctx, query = {}) {
               })}
             </ol>
             <footer class="tut-ch-foot">
-              ${chIndex > 0 ? html`<button class="btn ghost" data-ch="${CHAPTERS[chIndex - 1].id}">← ${chT(CHAPTERS[chIndex - 1].id, 'title')}</button>` : html`<span></span>`}
-              ${chIndex < CHAPTERS.length - 1 ? html`<button class="btn" data-ch="${CHAPTERS[chIndex + 1].id}">${chT(CHAPTERS[chIndex + 1].id, 'title')} →</button>` : ''}
+              ${chIndex > 0 ? html`<button class="btn ghost" data-ch="${CHAPTERS[chIndex - 1].id}">${icon('back')} ${chT(CHAPTERS[chIndex - 1].id, 'title')}</button>` : html`<span></span>`}
+              ${chIndex < CHAPTERS.length - 1 ? html`<button class="btn" data-ch="${CHAPTERS[chIndex + 1].id}">${chT(CHAPTERS[chIndex + 1].id, 'title')} ${icon('arrow')}</button>` : ''}
             </footer>
           </section>
         </div>

@@ -542,6 +542,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .icon-mail { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M2 3.5h12v9H2zM2 4l6 5 6-5'/%3E%3C/svg%3E"); }
 .icon-check { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='square'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E"); }
 .icon-arrow { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M2.5 8h10M9 4.5L12.5 8 9 11.5'/%3E%3C/svg%3E"); }
+.icon-back { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M13.5 8h-10M7 4.5L3.5 8 7 11.5'/%3E%3C/svg%3E"); }
 /* Navigation (Optik „Klassisch“ zeigt sie vor den Einträgen; Leitsystem nutzt die Bereichsmarken) */
 .icon-dashboard { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z'/%3E%3C/svg%3E"); }
 .icon-invoice { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M3.5 1.5h9v13l-1.5-1-1.5 1-1.5-1-1.5 1-1.5-1-1.5 1zM6 5h4M6 8h4M6 11h2'/%3E%3C/svg%3E"); }
@@ -593,7 +594,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   .topbar { min-height: 60px; }
   .topbar h1 { font-size: 20px; }
   .table-wrap td { white-space: nowrap; }
-  .kpi .value { font-size: 20px; white-space: nowrap; }
+  .kpi .value { font-size: clamp(16px, 5vw, 20px); white-space: nowrap; }
   .content { padding: 16px; }
   .item-head { display: none; }
   .item-row { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; }
@@ -1186,7 +1187,17 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   .tut-ch-body { display: none; }
   .tut-ch-num { width: auto; height: auto; background: none; border: 0; font-size: 14px; }
   .tut-ch.complete .tut-ch-num { background: none; color: var(--success); }
-  .dash-grid .next-card { order: -1; }
   .action-bar { justify-content: flex-start; }
   .tut-tools .tut-reset { margin-inline-start: 0; }
 }
+
+/* Dashboard: zwei Spalten, die unabhängig voneinander stapeln (keine Leerflächen) */
+.dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 1100px) {
+  .dash-col { display: contents; }
+  .dash-grid .next-card { order: -1; }
+}
+
+/* Tutorial: neues Kapitel gleitet ein (gleiche Kurve wie Meldungen) */
+.tut-chapter { animation: slideIn .2s cubic-bezier(.16, 1, .3, 1); }
+@media (prefers-reduced-motion: reduce) { .tut-chapter { animation: none; } }

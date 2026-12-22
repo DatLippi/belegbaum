@@ -183,7 +183,7 @@ export async function renderClients(container, ctx) {
           .map((g) => html`<option value="${g.id}" ${String(g.id) === query.group_id ? 'selected' : ''}>${g.name}</option>`)}</select>
         <button class="btn" id="manage-groups">${at('clients.list.groups')}</button>
         <div style="flex:1"></div>
-        <button class="btn primary" id="new-client">+ ${at('clients.modal.new')}</button>
+        <button class="btn primary" id="new-client">${icon('plus')} ${at('clients.modal.new')}</button>
       </div>
       <div class="card">
         <div class="table-wrap">
@@ -193,7 +193,7 @@ export async function renderClients(container, ctx) {
               ${rows.length ? rows.map(clientRow) : html`<tr><td colspan="6">${emptyState(at('clients.list.empty'), {
             illustration: 'client',
             valueProp: at('common.empty.value.clients'),
-            actionHtml: html`<button class="btn primary" id="new-client-empty">+ ${at('clients.modal.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-client-empty">${icon('plus')} ${at('clients.modal.new')}</button>`,
             secondaryAction: demoButton('client'),
           })}</td></tr>`}
             </tbody>
@@ -300,7 +300,7 @@ export async function renderClientDetail(container, ctx, id) {
   container.innerHTML = html`
     <div class="flex-between">
       <div>
-        <a href="#/clients" class="muted">← ${at('clients.detail.back')}</a>
+        <a href="#/clients" class="muted">${icon('back')} ${at('clients.detail.back')}</a>
         <h2 style="margin:8px 0 2px">${c.name}</h2>
         <div class="muted">${c.contact_name || ''} ${c.email ? '· ' + c.email : ''}</div>
       </div>
@@ -308,7 +308,7 @@ export async function renderClientDetail(container, ctx, id) {
         ${showInvoices && showPayments ? html`<button class="btn" id="stmt">${at('clients.detail.statement')}</button>` : ''}
         <button class="btn" id="portal-btn">${at('clients.detail.portal')}</button>
         <button class="btn" id="edit-client">${icon('edit')} ${at('common.action.edit')}</button>
-        ${ctx.can('invoices', 'write') ? html`<a class="btn primary" href="#/invoices/new?client=${c.id}">+ ${at('clients.detail.add_invoice')}</a>` : ''}
+        ${ctx.can('invoices', 'write') ? html`<a class="btn primary" href="#/invoices/new?client=${c.id}">${icon('plus')} ${at('clients.detail.add_invoice')}</a>` : ''}
       </div>
     </div>
 
