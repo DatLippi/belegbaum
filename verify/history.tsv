@@ -672,3 +672,40 @@ ts	id	event	commit	hash	note	result
 2026-12-22T07:00:34Z	tutorial-kapitel	run	66dcfb6	2ccd75021a3f21f5	exit 0, 0.2 s	holds
 2026-12-22T07:00:43Z	tutorial-kapitel	sync	66dcfb6	2ccd75021a3f21f5	Neuer Text unknown_hint in DE und EN, sonst unverändert; Prüfung läuft grün	holds
 2026-12-22T07:00:43Z	tutorial-kapitel	run	66dcfb6	2ccd75021a3f21f5	exit 0, 0.2 s	holds
+2026-12-22T07:24:29Z	tutorial-schrittzustand	amend	0601ea4	4cefd443fb04b582	was {"property":"Ein Schritt ist genau dann erledigt, wenn seine Datenregel erfüllt ist (Fakt ≥ min bzw. wahr) oder er ohne Datenregel von Hand abgehakt ist; ohne Leserecht oder mit Fakt null ist er gesperrt, nie erledigt","covers":"public/js/tutorial/progress.js","command":"node --test --test-name-pattern='Schrittzustand' test/tutorialProgress.test.js","level":"exhaustive"} evidence: Gutachten F9: Leser bekamen Schreibaufgaben	unchecked
+2026-12-22T07:24:29Z	tutorial-fortschritt-rechte	amend	0601ea4	419078dd834e3522	was {"property":"GET /api/onboard/progress zählt je Datenart nur, was die Firma hat, und nur bei Leserecht auf das Modul; ohne Leserecht null (auch für API-Tokens mit eingeschränkten Rechten), ohne Anmeldung 401","covers":"src/routes/onboard.js","command":"node --test --test-name-pattern='Fakten und Rechte' test/tutorialProgress.test.js && BELEGBAUM_TEST_DB=1 node --test --test-name-pattern=Tutorial-Fortschritt test/integration/http-onboard.integration.test.js","level":"sampled"} evidence: Gutachten F4/F5: Haken ohne eigene Tat	unchecked
+2026-12-22T07:24:34Z	tutorial-schrittzustand	mutate	0601ea4	4cefd443fb04b582	killed 61, survived 48, invalid 0. 109 planted. Report in verify/mutation/tutorial-schrittzustand.txt	killed 61 of 109
+2026-12-22T07:24:41Z	vorpruefung-schreibt-nicht	run	0601ea4	ab6a8ee793aa8765	exit 0, 1.3 s	holds
+2026-12-22T07:24:42Z	kette-unveraendert	run	0601ea4	ab6a8ee793aa8765	exit 0, 1.2 s	holds
+2026-12-22T07:24:44Z	exit-ehrlich	run	0601ea4	4ddb4a521f74d15f	exit 0, 2.7 s	holds
+2026-12-22T07:24:46Z	start-geschuetzt	run	0601ea4	4aaf24d9d5d85a24	exit 0, 2.4 s	holds
+2026-12-22T07:24:49Z	archiv-tiefenpruefung	run	0601ea4	d97f9065859d2c34	exit 0, 0.8 s	holds
+2026-12-22T07:24:49Z	sicherung-restore-manifest	run	0601ea4	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-22T07:24:49Z	rueckweg-ohne-server	run	0601ea4	bca8f1780c161f07	exit 0, 3.8 s	holds
+2026-12-22T07:24:53Z	bestand-erhalten	run	0601ea4	ab6a8ee793aa8765	exit 0, 1 s	holds
+2026-12-22T07:24:54Z	rueckweg-nennt-verluste	run	0601ea4	7f61b8aa6876e943	exit 0, 5.1 s	holds
+2026-12-22T07:24:59Z	fortsetzung-prueft-siegel	run	0601ea4	4ddb4a521f74d15f	exit 0, 9 s	holds
+2026-12-22T07:25:08Z	compose-rolle-eingaben	run	0601ea4	b57a4b0efe4637bd	exit 0, 0.1 s	holds
+2026-12-22T07:25:08Z	compose-rolle-verbindung	run	0601ea4	31ac05dad49a208d	exit 0, 0.1 s	holds
+2026-12-22T07:25:09Z	demo-hinweis-nur-mit-konto	run	0601ea4	d841741fceb53284	exit 0, 0.5 s	holds
+2026-12-22T07:25:09Z	auslieferung-punktordner	run	0601ea4	109ec6b5350861d4	exit 0, 1.3 s	holds
+2026-12-22T07:25:10Z	login-sprache	run	0601ea4	993f4534969d6309	exit 0, 0.5 s	holds
+2026-12-22T07:25:11Z	sitzung-ohne-anmeldebremse	run	0601ea4	2021762f85fe6df7	exit 0, 0.6 s	holds
+2026-12-22T07:25:12Z	mail-firmensprache	run	0601ea4	ff66570d111c7b25	exit 0, 1 s	holds
+2026-12-22T07:25:13Z	sitzung-optional	run	0601ea4	339c85fd6303fd47	exit 0, 0.6 s	holds
+2026-12-22T07:25:13Z	seed-force-nur-demo	run	0601ea4	ac5be3cf89e77c56	exit 0, 31.7 s	holds
+2026-12-22T07:25:45Z	konto-sprache	run	0601ea4	d723894340d838fa	exit 0, 0.6 s	holds
+2026-12-22T07:25:45Z	tutorial-schrittzustand	run	0601ea4	4cefd443fb04b582	exit 0, 0.1 s	holds
+2026-12-22T07:25:46Z	tutorial-zaehlung	run	0601ea4	4cefd443fb04b582	exit 0, 0.1 s	holds
+2026-12-22T07:25:46Z	tutorial-neu-erledigt	run	0601ea4	4cefd443fb04b582	exit 0, 0.1 s	holds
+2026-12-22T07:25:46Z	tutorial-als-naechstes	run	0601ea4	4cefd443fb04b582	exit 0, 0.1 s	holds
+2026-12-22T07:25:46Z	tutorial-startkapitel	run	0601ea4	4cefd443fb04b582	exit 0, 0.1 s	holds
+2026-12-22T07:25:46Z	tutorial-fortschritt-rechte	run	0601ea4	419078dd834e3522	exit 0, 1.3 s	holds
+2026-12-22T07:25:47Z	tutorial-kapitel	run	0601ea4	58c9c254098dadca	exit 0, 0.2 s	holds
+2026-12-22T07:25:48Z	tutorial-zaehlung	sync	0601ea4	4cefd443fb04b582	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
+2026-12-22T07:25:48Z	tutorial-neu-erledigt	sync	0601ea4	4cefd443fb04b582	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
+2026-12-22T07:25:48Z	tutorial-als-naechstes	sync	0601ea4	4cefd443fb04b582	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
+2026-12-22T07:25:48Z	tutorial-startkapitel	sync	0601ea4	4cefd443fb04b582	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
+2026-12-22T07:25:48Z	tutorial-kapitel	sync	0601ea4	58c9c254098dadca	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
+2026-12-22T07:27:01Z	tutorial-fortschritt-rechte	mutate	0601ea4	419078dd834e3522	killed 18, survived 42, invalid 0. 60 planted of 617 possible, seed 1. Report in verify/mutation/tutorial-fortschritt-rechte.txt	killed 18 of 60
+2026-12-22T07:27:29Z	tutorial-fortschritt-rechte	mutate	0601ea4	419078dd834e3522	killed 60, survived 0, invalid 0. 60 planted of 230 possible, seed 1. Report in verify/mutation/tutorial-fortschritt-rechte.txt	killed 60 of 60

@@ -3,7 +3,13 @@
 // Das zuletzt benutzte Kapitel merkt sich der Browser je Benutzer, damit „Tutorial“ dort weitermacht.
 
 const GUIDE_KEY = 'bb-tutorial:guide:v1';
-const lastKey = () => `bb-tutorial:last-chapter:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+const lastKey = () => `bb-tutorial:last-chapter:v1:${scopeId()}`;
+
+/** Fortschritt gehört zu einer Firma: Benutzer und Firma im Schlüssel, damit Haken nicht in die nächste Firma wandern. */
+export function scopeId() {
+  const { user, company } = window.__belegbaum || {};
+  return `${user?.id ?? 'anon'}:${company?.id ?? 0}`;
+}
 
 /** `repeat`: Der Schritt war beim Start schon erledigt; die Leiste meldet ihn dann nicht noch einmal als erledigt. */
 /** @typedef {{ step: string, chapter: string, repeat?: boolean }} Guide */

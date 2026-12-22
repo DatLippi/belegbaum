@@ -107,8 +107,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
    ändern und auch löschen kannst.
-2. **Rechnung ausstellen.** Im Entwurf „Bearbeiten“, Status auf „Offen“, speichern. Ab jetzt ist die Rechnung
-   ausgestellt: Sie steht im unveränderbaren Archiv, lässt sich nicht mehr löschen und wird nur noch per Gutschrift
+2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Ab jetzt ist die Rechnung
+   gültig: Sie steht im unveränderbaren Archiv, lässt sich nicht mehr löschen und wird nur noch per Gutschrift
    korrigiert.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
@@ -117,9 +117,10 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 ![Rechnungsansicht: Hauptaktionen sichtbar, Seltenes unter „Weitere“](media/tutorial/07-rechnung-weitere.png)
 
-In der Rechnung stehen oben die Hauptaktionen: **Zahlung erfassen** (solange etwas offen ist), **PDF**,
-**E-Mail senden** und **Bearbeiten**. Unter **Weitere** liegen Link kopieren (öffentlicher Beleglink für den Kunden),
-XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen – Löschen.
+In der Rechnung stehen oben höchstens drei Aktionen, passend zum Stand: im Entwurf **Ausstellen**, **PDF** und
+**Bearbeiten**, bei offenem Betrag **Zahlung erfassen**, **PDF** und **E-Mail senden**. Alles andere liegt unter
+**Weitere**: Link kopieren (öffentlicher Beleglink für den Kunden), XRechnung (XML), Anzahlungen verrechnen, Gutschrift
+und – nur bei Entwürfen – Löschen.
 
 ## Kapitel 4: Angebote
 
@@ -127,7 +128,8 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 1. **Angebot schreiben.** Verkauf → Angebote → „Neues Angebot“. Wie bei Rechnungen, dazu „Gültig bis“.
 2. **Angebot angenommen.** Über den Beleglink kann der Kunde online annehmen (auf Wunsch mit Unterschrift); dann steht
-   das Angebot auf „Angenommen“. Du kannst den Status auch selbst setzen.
+   das Angebot auf „Angenommen“. Sagt er am Telefon zu,
+   wählst du „Weitere“ → „Als angenommen markieren“.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
    „Weitere“ legst du stattdessen eine Anzahlungsrechnung an.
 
@@ -227,8 +229,10 @@ Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 
 **Die E-Rechnung fehlt im PDF.** Die Rechnungsansicht nennt fehlende Pflichtangaben (meist Anschrift oder Steuernummer
 von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnung.
 
-**Ein Schritt im Tutorial ist gesperrt.** Deine Rolle darf den Bereich nicht lesen. Der Eigentümer der Firma kann die
+**Ein Schritt im Tutorial ist gesperrt.** Deine Rolle darf diese Aufgabe nicht ausführen. Der Eigentümer der Firma kann die
 Rechte unter Einstellungen → Team & Mandanten ändern.
+
+**Beispieldaten geladen, aber kein Haken?** Haken gibt es nur für das, was du selbst anlegst; Beispieldaten zählen nicht.
 
 **Ich habe einen Schritt von Hand abgehakt und will ihn zurück.** Im Schritt „Wieder öffnen“ oder unten auf der
 Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben, weil sie aus den Daten kommen.
@@ -240,7 +244,7 @@ Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben,
 ## Für Mitwirkende: Tutorial pflegen
 
 - Kapitel und Schritte stehen in `public/js/tutorial/chapters.js`: je Schritt `id`, optional `fact` (+ `min`) als
-  Datenregel, `module` für das Leserecht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“.
+  Datenregel, `module` und `level` für das nötige Recht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“.
 - Die Regel „erledigt“ ist eine reine Funktion in `public/js/tutorial/progress.js`; geprüft in
   `test/tutorialProgress.test.js` (erschöpfend über Faktwerte, Haken und Rechte, dazu: jeder Fakt kommt vom Endpunkt,
   jeder Text existiert in DE und EN).

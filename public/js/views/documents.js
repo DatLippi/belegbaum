@@ -255,8 +255,18 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   // ZUGFeRD eingeschaltet: Das Rechnungs-PDF enthält die E-Rechnung (nicht bei Proforma-Rechnungen)
   const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma';
 
+  // Höchstens drei Aktionen sichtbar, genau eine davon hervorgehoben: Ausstellen (Entwurf), Zahlung bzw. Umwandeln, sonst PDF
+  const canIssue = kind === 'invoice' && d.status === 'draft' && !depositLocked;
+  const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
+  const canConvert = kind === 'quote' && d.status !== 'converted';
+  const pdfIsMain = !canIssue && !canPay && !canConvert;
+  const editAttrs = depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : '';
+
   // Seltener gebrauchte Aktionen stehen unter „Weitere“; IDs bleiben, die Handler unten finden sie wie bisher
   const moreActions = [
+    canPay ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
+    canIssue ? html`<button class="dropdown-item" role="menuitem" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : '',
+    kind === 'quote' && ['draft', 'sent'].includes(d.status) ? html`<button class="dropdown-item" role="menuitem" id="btn-accept">${icon('check')} ${at('documents.detail.accept')}</button>` : '',
     d.public_token ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
     kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
     kind === 'quote' && d.status !== 'converted' ? html`<button class="dropdown-item" role="menuitem" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : '',
@@ -265,10 +275,6 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     kind === 'invoice' && d.status !== 'draft' ? '' : html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash')} ${at('common.action.delete')}</button>`,
   ].filter(Boolean);
 
-  // Genau eine Hauptaktion: Zahlung bzw. Umwandeln, sonst Bearbeiten (Entwurf) oder PDF
-  const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
-  const canConvert = kind === 'quote' && d.status !== 'converted';
-  const mainAction = canPay || canConvert ? null : d.status === 'draft' && !depositLocked ? 'edit' : 'pdf';
   container.innerHTML = html`
     <div class="flex-between doc-head">
       <div>
@@ -277,11 +283,12 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
       <div class="action-bar">
+        ${canIssue ? html`<button class="btn primary" id="btn-issue">${icon('check')} ${at('documents.detail.issue')}</button>` : ''}
         ${canPay ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
         ${canConvert ? html`<button class="btn primary" id="btn-convert">${icon('arrow')} ${at('documents.detail.convert')}</button>` : ''}
-        <button class="btn${mainAction === 'pdf' ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
-        ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
-        <button class="btn${mainAction === 'edit' ? ' primary' : ''}" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
+        <button class="btn${pdfIsMain ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
+        ${kind === 'invoice' && !canIssue ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
+        ${canPay ? '' : html`<button class="btn" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>`}
         ${moreActions.length ? html`<div class="dropdown">
           <button class="btn" id="btn-more" data-menu-toggle aria-haspopup="menu" aria-expanded="false">${icon('more')} ${at('documents.detail.more')}</button>
           <div class="dropdown-menu" role="menu">${moreActions}</div>
@@ -461,6 +468,23 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   if (applyBtn) applyBtn.onclick = () => openApplyDepositsModal(d, cur, () => renderDocumentDetail(container, ctx, kind, id));
   const payBtn = $('#btn-pay', container);
   if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency }, () => renderDocumentDetail(container, ctx, kind, id));
+  // Statusaktionen: Ausstellen lässt sich nicht zurücknehmen (GoBD), deshalb mit Rückfrage
+  const statusAction = (selector, status, question, okLabel, done) => {
+    const btn = $(selector, container);
+    if (!btn) return;
+    btn.onclick = async () => {
+      if (!(await confirmDialog(question, { danger: false, okLabel }))) return;
+      try {
+        await api.post(`${meta.base}/${d.id}/status`, { status });
+        toast(done, 'success');
+        renderDocumentDetail(container, ctx, kind, id);
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    };
+  };
+  statusAction('#btn-issue', 'sent', at('documents.detail.issue_confirm', { number: d.number }), at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }));
+  statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
   $('#btn-edit', container).onclick = () => {
     if (!depositLocked) location.hash = `#${meta.base}/${d.id}/edit`;
   };
@@ -912,7 +936,11 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     };
     if (!payload.client_id) return toast(at('documents.editor.pick_client'), 'error');
     try {
-      const res = existing ? await api.put(`${meta.base}/${id}`, payload) : await api.post(meta.base, payload);
+      // Der Server ändert den Status bestehender Belege nur über die Statusaktion: erst Inhalt, dann Status
+      const res = existing
+        ? await api.put(`${meta.base}/${id}`, { ...payload, status: existing.status })
+        : await api.post(meta.base, payload);
+      if (existing && payload.status !== existing.status) await api.post(`${meta.base}/${id}/status`, { status: payload.status });
       toast(at('common.state.saved'), 'success');
       location.hash = `#${meta.base}/${res.data.id}`;
     } catch (e) {

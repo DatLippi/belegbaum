@@ -3,7 +3,7 @@
 /**
  * Tutorial-Fortschritt (public/js/tutorial/progress.js) und Kapitel (public/js/tutorial/chapters.js).
  * Prüft die Regel erschöpfend auf einem kleinen Modell: jeder Schritt mit jedem Faktwert (null, 0, 1, 2, true, false),
- * jeder manuellen Markierung und jedem Leserecht. Dazu: jede Datenregel nennt einen Fakt, den der Endpunkt
+ * jeder manuellen Markierung und jedem Recht (Modul und Stufe). Dazu: jede Datenregel nennt einen Fakt, den der Endpunkt
  * `GET /api/onboard/progress` liefert, und jeder Schritt hat Texte in DE und EN.
  */
 const test = require('node:test');
@@ -63,6 +63,23 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
   assert.equal(cases, steps.length * values.length * 4);
 });
 
+test('Schrittzustand: die Stufe des Schritts entscheidet, ohne Angabe genügt Leserecht', async () => {
+  const { stepState } = await load('public/js/tutorial/progress.js');
+  const ranks = { none: 0, read: 1, write: 2 };
+  for (const level of [undefined, 'read', 'write']) {
+    for (const [granted, rank] of Object.entries(ranks)) {
+      const asked = [];
+      const can = (mod, lvl) => {
+        asked.push([mod, lvl]);
+        return rank >= ranks[lvl];
+      };
+      const st = stepState({ id: 'a', module: 'm', level, route: '/' }, {}, new Set(['a']), can);
+      assert.equal(st, rank >= ranks[level || 'read'] ? 'done' : 'locked', `Stufe ${level}, Recht ${granted}`);
+      assert.deepEqual(asked, [['m', level || 'read']]);
+    }
+  }
+});
+
 test('Schrittzustand ohne Rechteangabe: alles lesbar', async () => {
   const { stepState } = await load('public/js/tutorial/progress.js');
   assert.equal(stepState({ id: 'a', fact: 'x', module: 'm', route: '/' }, { x: 1 }, new Set()), 'done');
@@ -118,7 +135,10 @@ test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, R
     for (const s of c.steps) {
       if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: Fakt ${s.fact} liefert der Endpunkt nicht`);
       if (s.module) assert.ok(MODULE_IDS.includes(s.module), `${s.id}: Modul ${s.module} gibt es nicht`);
-      if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, undefined, `${s.id}: Firmenangabe sieht jeder, also kein Modul`);
+      // Wer nur lesen darf, bekommt keine Aufgabe, die er nicht ausführen kann
+      if (s.level) assert.ok(s.module && ['read', 'write'].includes(s.level), `${s.id}: Stufe ${s.level} braucht ein Modul`);
+      if (s.fact) assert.equal(s.level, 'write', `${s.id}: wer den Fakt erzeugt, muss schreiben dürfen`);
+      if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, 'admin', `${s.id}: Firmenangaben ändert die Verwaltung`);
       assert.match(s.route, /^\/[a-z]/, `${s.id}: Route`);
       assert.ok(s.target, `${s.id}: Ziel`);
     }

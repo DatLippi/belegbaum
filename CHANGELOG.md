@@ -9,7 +9,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
   me" opens the right page and highlights the button, and steps tick themselves off from the company's own data
-  (`GET /api/onboard/progress`, counts only for modules the user may read). While a step is open, a bar leads back to
+  (`GET /api/onboard/progress`, counts only for modules the user may read, sample data left out).
+  Steps the user's role may not carry out are locked. While a step is open, a bar leads back to
   the chapter; on return the page shows what was completed since the last visit. The same guide with screenshots:
   `docs/tutorial.md`.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
@@ -24,6 +25,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- Draft invoices have an "Issue" button, quotes "Mark as accepted" under "More"; a status changed in the editor is now
+  saved instead of being rejected. Leaving a dialog with unsaved input asks first, and switching the look keeps input.
 - Settings are grouped, with jump links on long pages. Invoices and quotes show one main action; rare actions moved
   to "More". Buttons use icons instead of text characters, and dunning is a card list on phones.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a

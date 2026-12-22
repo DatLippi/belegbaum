@@ -1003,6 +1003,8 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 :root[data-look="klassisch"] .avatar { border-radius: 999px; background: var(--primary); }
 .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-menu { min-width: 280px; color: var(--text); }
+/* Handy im Querformat: auch „Abmelden“ bleibt erreichbar */
+.topbar .dropdown-menu { max-height: calc(100dvh - 72px); overflow-y: auto; }
 .user-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-size: 13px; }
 .user-menu-head .muted { font-size: 12px; overflow-wrap: anywhere; }
 .user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; font-size: 13px; }

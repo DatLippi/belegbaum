@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { mountNotice, mountFeedback, mountFeedbackMenuItem, unmountFeedback } from './instance.js';
-import { $, $$, html, toast, icon, labelStackTables } from './ui.js';
+import { $, $$, html, toast, icon, labelStackTables, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, startTour, initDemoButtons } from './onboard.js';
 import { renderDashboard } from './views/dashboard.js';
@@ -22,7 +22,7 @@ import { renderBanks } from './views/banks.js';
 import { renderPortal } from './views/portal.js';
 import { renderPublicDocument } from './views/public.js';
 import { renderInvite } from './views/invite.js';
-import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL, chapterForPath, sidebarHidden, updateGuidePill } from './views/tutorial.js';
+import { renderTutorial, tutorialSummary, loadFacts, invalidateFacts, GUIDE_URL, chapterForPath, sidebarHidden, updateGuidePill } from './views/tutorial.js';
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
 } from './i18n/admin.js';
@@ -230,11 +230,12 @@ async function route() {
   view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   // `data-path` nennt die fertig gezeichnete Route (das Tutorial wartet darauf, bevor es ein Ziel hervorhebt)
   delete view.dataset.path;
+  view.dataset.dirty = '';
   try {
     await matched.route.render(view, query, ...matched.params);
     view.dataset.path = path;
     // Läuft eine Führung aus dem Tutorial, prüft die Leiste unten den Schritt (lädt dabei frische Fakten)
-    updateGuidePill(path, tutorialCanRead).then(() => updateTutorialBadge());
+    updateGuidePill(path, tutorialCan).then(() => updateTutorialBadge());
     updateHelpContext(path);
     // Tooltips für neu gerenderte Views initialisieren
     initCoreTooltips();
@@ -268,6 +269,14 @@ function closeMenus() {
   });
 }
 
+/** Rechtsbündiges Menü nach rechts rücken, wenn sein Knopf weit links steht (schmale Handys). @param {HTMLElement} menu */
+function keepInViewport(menu) {
+  const EDGE = 8;
+  menu.style.right = '';
+  const { left } = menu.getBoundingClientRect();
+  if (left < EDGE) menu.style.right = `${Math.floor(left - EDGE)}px`;
+}
+
 /**
  * Aufklappmenüs in Kopfzeile und Ansichten (z. B. „Weitere“ in der Belegansicht), delegiert für alle Ansichten:
  * Knopf `[data-menu-toggle]` öffnet das folgende `.dropdown-menu`; Klick daneben, ein Eintrag, Esc oder ein
@@ -283,6 +292,7 @@ document.addEventListener('click', (e) => {
     if (menu && open) {
       menu.classList.add('open');
       toggle.setAttribute('aria-expanded', 'true');
+      keepInViewport(/** @type {HTMLElement} */ (menu));
     }
     return;
   }
@@ -293,11 +303,27 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 window.addEventListener('hashchange', closeMenus);
-// Ein offenes Fenster (z. B. „Neuer Kunde“) gehört zur verlassenen Seite
-window.addEventListener('hashchange', () => document.querySelectorAll('#modal-root .modal-overlay').forEach((o) => o.remove()));
+/** Offene Fenster (z. B. „Neuer Kunde“). @returns {HTMLElement[]} */
+const openModals = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#modal-root .modal-overlay')]);
 
-/** Leserecht für Tutorial-Schritte: Modulrecht, Verwaltungsschritte nur für Admins. @param {string} mod */
-const tutorialCanRead = (mod) => canRead(mod) && (mod !== 'admin' || ctx().can('admin'));
+const confirmDiscard = () => confirmDialog(at('app.discard.text'), { title: at('app.discard.title'), okLabel: at('app.discard.ok') });
+
+// Ein offenes Fenster gehört zur verlassenen Seite und schließt mit ihr. Stehen Eingaben darin, bleibt die Seite
+// stehen, bis der Benutzer das Verwerfen bestätigt. Angemeldet vor `route`, damit das Anhalten dort ankommt.
+window.addEventListener('hashchange', async (e) => {
+  const modals = openModals();
+  const closeAll = () => modals.forEach((m) => m.dispatchEvent(new Event('bb-close')));
+  if (!modals.some((m) => m.dataset.dirty)) return closeAll();
+  e.stopImmediatePropagation();
+  const { oldURL, newURL } = e;
+  history.pushState(null, '', oldURL);
+  if (!(await confirmDiscard())) return;
+  closeAll();
+  location.href = newURL;
+});
+
+/** Rechte für Tutorial-Schritte. @param {string} mod @param {string} [level] */
+const tutorialCan = (mod, level = 'read') => ctx().can(mod, level);
 
 /** Fortschritt des Tutorials in der Seitenleiste (höchstens alle 20 s neu vom Server, sofort nach Änderungen). */
 let tutorialCheckedAt = 0;
@@ -308,12 +334,33 @@ async function updateTutorialBadge(force = false) {
     tutorialCheckedAt = Date.now();
     await loadFacts();
   }
-  const sum = await tutorialSummary(tutorialCanRead);
+  const sum = await tutorialSummary(tutorialCan);
+  if (!sum) { // Stand gerade nicht bekannt: keine Zahl statt „0 %“
+    badge.textContent = '';
+    badge.title = '';
+    return;
+  }
   const doneAll = sum.total > 0 && sum.done === sum.total;
   badge.textContent = doneAll ? '' : at('tutorial.sidebar_progress', { percent: sum.percent });
   badge.classList.toggle('done', doneAll);
   badge.title = at('tutorial.overall', { done: sum.done, total: sum.total });
 }
+
+// Nach jedem Speichern sind die Fakten alt: Seitenleiste und Leiste der laufenden Führung nachziehen. Gebündelt, weil
+// manche Aktionen mehrere Anfragen schicken. Gespeicherte Eingaben brauchen keine Rückfrage beim Verlassen mehr.
+const PROGRESS_DELAY_MS = 400;
+let progressTimer = 0;
+window.addEventListener('belegbaum:changed', () => {
+  invalidateFacts();
+  openModals().forEach((m) => { m.dataset.dirty = ''; });
+  clearTimeout(progressTimer);
+  progressTimer = window.setTimeout(async () => {
+    const path = document.getElementById('view')?.dataset.path;
+    if (!state.user || !path) return;
+    await updateTutorialBadge(true);
+    await updateGuidePill(path, tutorialCan);
+  }, PROGRESS_DELAY_MS);
+});
 
 /** Hilfe-Menü: „Zu dieser Seite“ verweist auf das Tutorial-Kapitel, das die offene Seite erklärt. */
 function updateHelpContext(path) {
@@ -398,6 +445,10 @@ function renderShell() {
   // Listen mit `table.stack` bekommen ihre Spaltennamen in jede Zelle, egal wann die Ansicht neu zeichnet
   const view = $('#view', app);
   new MutationObserver(() => labelStackTables(view)).observe(view, { childList: true, subtree: true });
+  // Eingaben in Formularen merken (Suche und Filter zählen nicht); der Sprachwechsel fragt dann nach
+  view.addEventListener('input', (e) => {
+    if (/** @type {Element} */ (e.target).closest('form') || $('#save-doc', view)) view.dataset.dirty = '1';
+  });
   $('#menu-toggle', app).onclick = () => $('#sidebar', app).classList.toggle('open');
   const globalSearch = $('#global-search', app);
   if (globalSearch)
@@ -423,27 +474,32 @@ function renderShell() {
     await api.post('/auth/logout');
     state.user = null;
     state.company = null;
+    document.getElementById('guide-pill')?.remove();
     location.hash = '#/dashboard';
     renderAuth(app, onAuthSuccess);
   };
   updateTutorialBadge(true);
 }
 
-/** Optik wechseln: sofort anwenden, im Benutzerprofil speichern (wie Einstellungen → Konto), Shell neu zeichnen. */
+/** Optik wechseln: sofort anwenden und im Profil speichern. Nur CSS; die Ansicht bleibt samt Eingaben stehen. */
 async function changeLook(value) {
   const look = applyLook(value);
+  $$('#user-menu [data-look]', app).forEach((b) => {
+    const active = b.dataset.look === look;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
   try {
     await api.put('/settings/profile', { look });
     if (state.user) state.user.look = look;
   } catch (e) {
     toast(e.message, 'error');
   }
-  renderShell();
-  route();
 }
 
-/** Sprache wechseln: sofort anwenden, im Benutzerprofil speichern, Shell und Ansicht neu zeichnen. */
+/** Sprache wechseln: im Profil speichern, Shell und Ansicht neu zeichnen; bei Eingaben vorher nachfragen. */
 async function changeLocale(value) {
+  if ($('#view', app)?.dataset.dirty && !(await confirmDiscard())) return;
   const locale = setAdminLocale(value);
   document.title = at('app.doc_title');
   try {

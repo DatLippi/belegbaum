@@ -9,7 +9,7 @@ import '../i18n/locales/tutorial.js';
 import { CHAPTERS } from '../tutorial/chapters.js';
 import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone, startChapter } from '../tutorial/progress.js';
 import { spotlight } from '../onboard.js';
-import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter } from '../tutorial/guide.js';
+import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter, scopeId } from '../tutorial/guide.js';
 
 /** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
 export const GUIDE_URL = 'https://github.com/datlippi/belegbaum/blob/main/docs/tutorial.md';
@@ -53,7 +53,7 @@ export function chapterForPath(path) {
   return i >= 0 ? { id: CHAPTERS[i].id, n: i + 1 } : null;
 }
 
-const manualKey = () => `bb-tutorial:manual:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+const manualKey = () => `bb-tutorial:manual:v1:${scopeId()}`;
 
 /** Von Hand abgehakte Schritte aus dem Browserspeicher (ohne Speicherzugriff: leer). @returns {Set<string>} */
 export function loadManual() {
@@ -76,28 +76,39 @@ function saveManual(set) {
 
 /** Zuletzt geladene Fakten; die Seitenleiste zeigt daraus den Gesamtfortschritt. */
 let lastFacts = null;
+/** Zählt jedes Verfallen mit, damit eine noch laufende Abfrage keinen alten Stand nachträgt. */
+let factsVersion = 0;
+
+/** Nach dem Speichern oder Abmelden: gemerkte Fakten gelten nicht mehr. */
+export function invalidateFacts() {
+  factsVersion++;
+  lastFacts = null;
+}
 
 /** Fakten vom Server; bei Fehler `null` (dann sind alle Datenschritte gesperrt, ein Hinweis erscheint). */
 export async function loadFacts() {
+  const version = factsVersion;
+  /** @type {Record<string, number | boolean | null> | null} */
+  let facts = null;
   try {
-    const res = await api.get('/onboard/progress');
-    lastFacts = res.facts || {};
+    facts = (await api.get('/onboard/progress')).facts || {};
   } catch (_) {
-    lastFacts = null;
+    /* Stand unbekannt */
   }
-  return lastFacts;
+  if (version === factsVersion) lastFacts = facts;
+  return facts;
 }
 
 /**
- * Gesamtfortschritt für die Anzeige in der Seitenleiste.
- * @param {(mod: string) => boolean} canRead
+ * Gesamtfortschritt für Seitenleiste und Dashboard; `null`, wenn der Stand gerade nicht bekannt ist.
+ * @param {(mod: string, level?: string) => boolean} can
  */
-export async function tutorialSummary(canRead) {
+export async function tutorialSummary(can) {
   const facts = lastFacts ?? (await loadFacts());
-  return overallProgress(CHAPTERS, facts || {}, loadManual(), canRead);
+  return facts ? overallProgress(CHAPTERS, facts, loadManual(), can) : null;
 }
 
-const seenKey = () => `bb-tutorial:seen:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+const seenKey = () => `bb-tutorial:seen:v1:${scopeId()}`;
 
 /** Beim letzten Besuch erledigte Schritte (`null`: noch nie gesehen). @returns {string[] | null} */
 function loadSeen() {
@@ -135,13 +146,13 @@ function bar(done, total, label, from = done) {
 }
 
 export async function renderTutorial(container, ctx, query = {}) {
-  /** Leserecht je Modul (ohne Rechteangabe: alles); der Server prüft ohnehin selbst. */
-  const canRead = (mod) => (typeof ctx.can === 'function' ? ctx.can(mod) : true);
+  /** Recht je Modul und Stufe (ohne Rechteangabe: alles); der Server prüft ohnehin selbst. */
+  const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   let facts = await loadFacts();
   let manual = loadManual();
   // Seit dem letzten Besuch erledigt: Haken springen sichtbar um, der Balken wächst vom alten Stand
   const seen = loadSeen();
-  const fresh = new Set(freshlyDone(seen, doneIds(CHAPTERS, facts || {}, manual, canRead)));
+  const fresh = new Set(freshlyDone(seen, doneIds(CHAPTERS, facts || {}, manual, can)));
   let barFrom = seen ? seen.length : null;
   // Wieder im Tutorial: die Führung ist zu Ende. Ohne Kapitel in der Adresse geht es dort weiter, wo zuletzt etwas
   // erledigt oder gezeigt wurde; das bestimmt auch „Als Nächstes“.
@@ -153,19 +164,19 @@ export async function renderTutorial(container, ctx, query = {}) {
   let firstDraw = true;
 
   const draw = () => {
-    const overall = overallProgress(CHAPTERS, facts || {}, manual, canRead, prefer);
+    const overall = overallProgress(CHAPTERS, facts || {}, manual, can, prefer);
     if (!current) current = overall.next?.chapter || CHAPTERS[0].id;
     const chIndex = CHAPTERS.findIndex((c) => c.id === current);
     const chapter = CHAPTERS[chIndex];
-    const cp = chapterProgress(chapter, facts || {}, manual, canRead);
+    const cp = chapterProgress(chapter, facts || {}, manual, can);
     const nextStep = overall.next ? CHAPTERS.find((c) => c.id === overall.next.chapter).steps.find((s) => s.id === overall.next.step) : null;
 
     const chapterButtons = CHAPTERS.map((c, i) => {
-      const p = chapterProgress(c, facts || {}, manual, canRead);
+      const p = chapterProgress(c, facts || {}, manual, can);
       return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}">
         <span class="tut-ch-num">${p.complete ? icon('check') : i + 1}</span>
         <span class="tut-ch-body"><span class="tut-ch-title">${chT(c.id, 'title')}</span>
-          <span class="tut-ch-meta">${p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : facts ? at('tutorial.chapter_locked') : '–'}</span>
+          <span class="tut-ch-meta">${!facts ? '–' : p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : at('tutorial.chapter_locked')}</span>
           ${bar(p.done, p.total, chT(c.id, 'title'))}</span>
       </button>`;
     });
@@ -176,10 +187,10 @@ export async function renderTutorial(container, ctx, query = {}) {
           <div class="tut-hero-text">
             <p class="tut-lead">${at('tutorial.lead')}</p>
             <div class="tut-overall">
-              <strong>${overall.total && overall.done === overall.total ? at('tutorial.overall_done') : at('tutorial.overall', { done: overall.done, total: overall.total })}</strong>
-              <span class="muted nowrap">${overall.percent} %</span>
+              <strong>${!facts ? at('tutorial.unknown_hint') : overall.total && overall.done === overall.total ? at('tutorial.overall_done') : at('tutorial.overall', { done: overall.done, total: overall.total })}</strong>
+              ${facts ? html`<span class="muted nowrap">${overall.percent} %</span>` : ''}
             </div>
-            ${bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }), barFrom == null ? overall.done : Math.min(barFrom, overall.done))}
+            ${facts ? bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }), barFrom == null ? overall.done : Math.min(barFrom, overall.done)) : ''}
             ${fresh.size ? html`<p class="tut-fresh" role="status">${icon('check')} <span>${at('tutorial.just_done', { list: [...fresh].map((id) => stepT(id, 'title')).join(' · ') })}</span></p>` : ''}
             ${facts ? '' : html`<p class="tut-warn">${at('tutorial.load_failed')}</p>`}
           </div>
@@ -204,15 +215,15 @@ export async function renderTutorial(container, ctx, query = {}) {
 
           <section class="card tut-chapter" data-bereich="${chapter.bereich}" aria-labelledby="tut-ch-title">
             <header class="tut-ch-head">
-              <div class="label">${at('tutorial.chapter_n_of', { n: chIndex + 1, total: CHAPTERS.length })} · ${at('tutorial.chapter_done', { done: cp.done, total: cp.total })}</div>
+              <div class="label">${at('tutorial.chapter_n_of', { n: chIndex + 1, total: CHAPTERS.length })}${facts ? html` · ${cp.total ? at('tutorial.chapter_done', { done: cp.done, total: cp.total }) : at('tutorial.chapter_locked')}` : ''}</div>
               <h2 id="tut-ch-title">${chT(chapter.id, 'title')}</h2>
               <p class="muted">${chT(chapter.id, 'intro')}</p>
             </header>
             <ol class="tut-steps">
               ${chapter.steps.map((s, i) => {
-                const state = stepState(s, facts || {}, manual, canRead);
+                const state = stepState(s, facts || {}, manual, can);
                 // Fortschritt nicht geladen: Der Stand ist unbekannt, nicht gesperrt; „Zeig es mir“ geht trotzdem
-                const unknown = !facts && state === 'locked' && (!s.module || canRead(s.module));
+                const unknown = !facts && state === 'locked' && (!s.module || can(s.module, s.level || 'read'));
                 const st = unknown ? 'open' : state;
                 const isNext = overall.next?.step === s.id;
                 return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''} ${fresh.has(s.id) && st === 'done' ? 'just-done' : ''}" data-step="${s.id}">
@@ -273,7 +284,7 @@ export async function renderTutorial(container, ctx, query = {}) {
       b.onclick = () => {
         const found = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => s.id === b.dataset.show);
         if (!found) return;
-        startGuide({ step: found.s.id, chapter: found.c.id, repeat: stepState(found.s, facts || {}, manual, canRead) === 'done' });
+        startGuide({ step: found.s.id, chapter: found.c.id, repeat: stepState(found.s, facts || {}, manual, can) === 'done' });
         spotlight({
           route: found.s.route,
           target: found.s.target,
@@ -312,7 +323,7 @@ export async function renderTutorial(container, ctx, query = {}) {
     }
     firstDraw = false;
     barFrom = null;
-    saveSeen(doneIds(CHAPTERS, facts || {}, manual, canRead));
+    if (facts) saveSeen(doneIds(CHAPTERS, facts || {}, manual, can));
   };
   draw();
 }
@@ -321,9 +332,9 @@ export async function renderTutorial(container, ctx, query = {}) {
  * Leiste unten während einer Führung aus dem Tutorial („Zeig es mir“): nennt den Schritt und führt zurück ins Kapitel.
  * Meldet der Server den Schritt als erledigt, wird sie grün. Im Tutorial selbst verschwindet sie.
  * @param {string} path aktuelle Route
- * @param {(mod: string) => boolean} canRead
+ * @param {(mod: string, level?: string) => boolean} can
  */
-export async function updateGuidePill(path, canRead) {
+export async function updateGuidePill(path, can) {
   const guide = currentGuide();
   let pill = document.getElementById('guide-pill');
   const found = guide && CHAPTERS.find((c) => c.id === guide.chapter)?.steps.find((s) => s.id === guide.step);
@@ -333,13 +344,17 @@ export async function updateGuidePill(path, canRead) {
   }
   const facts = await loadFacts();
   if (currentGuide()?.step !== guide.step) return; // inzwischen beendet
-  const done = !guide.repeat && stepState(found, facts || {}, loadManual(), canRead) === 'done';
+  const done = !guide.repeat && stepState(found, facts || {}, loadManual(), can) === 'done';
   if (!pill) {
     pill = document.createElement('div');
     pill.id = 'guide-pill';
     pill.setAttribute('role', 'status');
     document.body.appendChild(pill);
   }
+  // Nur bei Änderung neu schreiben: `role=status` würde sonst jedes Mal vorgelesen
+  const shown = `${guide.step}:${done}:${document.documentElement.lang}`;
+  if (pill.dataset.shown === shown) return;
+  pill.dataset.shown = shown;
   pill.className = `guide-pill${done ? ' done' : ''}`;
   pill.innerHTML = String(html`${icon(done ? 'check' : 'map')}
     <span class="guide-pill-text"><strong>${done ? at('tutorial.guide.done', { step: stepT(found.id, 'title') }) : stepT(found.id, 'title')}</strong>

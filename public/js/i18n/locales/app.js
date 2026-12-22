@@ -47,6 +47,9 @@ registerMessages('app', {
     'error.no_access.text': 'Für „{name}" fehlt Ihnen das Leserecht. Bitte wenden Sie sich an den Eigentümer oder einen Administrator.',
     'error.title': 'Diese Seite ließ sich nicht laden',
     'error.retry': 'Erneut versuchen',
+    'discard.title': 'Eingaben verwerfen?',
+    'discard.text': 'Deine Eingaben sind noch nicht gespeichert und gehen verloren.',
+    'discard.ok': 'Verwerfen',
     'toast.language_failed': 'Die Sprache konnte nicht gespeichert werden: {message}',
   },
   en: {
@@ -94,6 +97,9 @@ registerMessages('app', {
     'error.no_access.text': 'You do not have read permission for "{name}". Please contact the owner or an administrator.',
     'error.title': 'This page could not be loaded',
     'error.retry': 'Try again',
+    'discard.title': 'Discard your input?',
+    'discard.text': 'Your input has not been saved and will be lost.',
+    'discard.ok': 'Discard',
     'toast.language_failed': 'The language could not be saved: {message}',
   },
 });

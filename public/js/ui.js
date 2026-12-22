@@ -164,9 +164,9 @@ export function toast(message, type = 'info') {
 /**
  * Modal öffnen. `title` wird maskiert; `bodyHtml`/`footerHtml` sind Markup (am besten aus dem `html`-Tag).
  * @param {{ title?: string, bodyHtml?: string | SafeHtml, footerHtml?: string | SafeHtml, wide?: boolean,
- *   onMount?: (modal: any) => void }} opts
+ *   onMount?: (modal: any) => void, onClose?: () => void }} opts  `onClose` läuft genau einmal, egal wie das Fenster schließt
  */
-export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMount }) {
+export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMount, onClose }) {
   const root = $('#modal-root');
   // Ein neuer Dialog verdrängt Erfolgsmeldungen; Fehler bleiben stehen, bis sie verblassen
   [...($('#toast-root')?.children || [])].filter((el) => !el.classList.contains('error')).forEach((el) => el.remove());
@@ -184,17 +184,25 @@ export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMo
     </div>`);
   root.appendChild(overlay);
 
-  const close = () => overlay.remove();
+  let closed = false;
+  const onEsc = (/** @type {KeyboardEvent} */ e) => {
+    if (e.key === 'Escape') close();
+  };
+  function close() {
+    if (closed) return;
+    closed = true;
+    overlay.remove();
+    document.removeEventListener('keydown', onEsc);
+    if (onClose) onClose();
+  }
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay) close();
   });
   overlay.querySelector('.modal-close').addEventListener('click', close);
-  document.addEventListener('keydown', function onEsc(e) {
-    if (e.key === 'Escape') {
-      close();
-      document.removeEventListener('keydown', onEsc);
-    }
-  });
+  document.addEventListener('keydown', onEsc);
+  // app.js schließt das Fenster beim Seitenwechsel (`bb-close`) und fragt vorher nach, wenn Eingaben darin stehen
+  overlay.addEventListener('bb-close', close);
+  overlay.addEventListener('input', () => { overlay.dataset.dirty = '1'; });
 
   const modal = { el: overlay, body: overlay.querySelector('.modal-body'), close };
   if (onMount) onMount(modal);
@@ -209,14 +217,12 @@ export function confirmDialog(message, { danger = true, okLabel = at('common.act
       footerHtml: html`
         <button class="btn" data-cancel>${at('common.action.cancel')}</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${okLabel}</button>`,
+      onClose: () => resolve(false), // Abbrechen, ×, Esc, Klick daneben, Seitenwechsel
       onMount({ el, close }) {
-        el.querySelector('[data-cancel]').onclick = () => {
-          close();
-          resolve(false);
-        };
+        el.querySelector('[data-cancel]').onclick = close;
         el.querySelector('[data-ok]').onclick = () => {
-          close();
           resolve(true);
+          close();
         };
       },
     });

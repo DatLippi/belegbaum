@@ -1,12 +1,12 @@
 // Tutorial-Fortschritt als reine Funktionen: Eingaben sind die Fakten vom Server (`GET /api/onboard/progress`),
-// die von Hand abgehakten Schritte und die Leserechte; kein DOM, kein Speicher. Geprüft in test/tutorialProgress.test.js.
+// die von Hand abgehakten Schritte und die Rechte; kein DOM, kein Speicher. Geprüft in test/tutorialProgress.test.js.
 //
 // Regel: Ein Schritt mit Datenregel (`fact`) ist erledigt genau dann, wenn der Server die Zahl bzw. den Wert bestätigt;
 // von Hand abhaken lässt er sich nicht. Ein Schritt ohne Datenregel ist erledigt genau dann, wenn er von Hand abgehakt
-// ist. Fehlt das Leserecht (Fakt `null` oder Modul ohne Recht), ist der Schritt gesperrt: nie erledigt, nie gezählt.
+// ist. Fehlt das nötige Recht (Fakt `null` oder Modul ohne die Stufe `level`), ist der Schritt gesperrt: nie erledigt, nie gezählt.
 
 /**
- * @typedef {{ id: string, fact?: string, min?: number, module?: string, route: string, target?: string }} TutorialStep
+ * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string }} TutorialStep
  * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState
@@ -17,11 +17,11 @@
  * @param {TutorialStep} step
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual  von Hand abgehakte Schritt-IDs
- * @param {(module: string) => boolean} [canRead]  Leserecht je Modul (Standard: alles erlaubt)
+ * @param {(module: string, level: string) => boolean} [can]  Recht je Modul und Stufe (Standard: alles erlaubt)
  * @returns {StepState}
  */
-export function stepState(step, facts, manual, canRead = () => true) {
-  if (step.module && !canRead(step.module)) return 'locked';
+export function stepState(step, facts, manual, can = () => true) {
+  if (step.module && !can(step.module, step.level || 'read')) return 'locked';
   if (step.fact) {
     const value = facts ? facts[step.fact] : undefined;
     if (value === null || value === undefined) return 'locked';
@@ -41,10 +41,10 @@ export function isManual(step) {
  * @param {TutorialChapter} chapter
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual
- * @param {(module: string) => boolean} [canRead]
+ * @param {(module: string, level: string) => boolean} [can]
  */
-export function chapterProgress(chapter, facts, manual, canRead) {
-  const states = chapter.steps.map((s) => stepState(s, facts, manual, canRead));
+export function chapterProgress(chapter, facts, manual, can) {
+  const states = chapter.steps.map((s) => stepState(s, facts, manual, can));
   const total = states.filter((s) => s !== 'locked').length;
   const done = states.filter((s) => s === 'done').length;
   return { states, done, total, complete: total > 0 && done === total };
@@ -57,16 +57,16 @@ export function chapterProgress(chapter, facts, manual, canRead) {
  * @param {TutorialChapter[]} chapters
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual
- * @param {(module: string) => boolean} [canRead]
+ * @param {(module: string, level: string) => boolean} [can]
  * @param {string | null} [preferChapter]
  */
-export function overallProgress(chapters, facts, manual, canRead, preferChapter = null) {
+export function overallProgress(chapters, facts, manual, can, preferChapter = null) {
   let done = 0;
   let total = 0;
   /** @type {{ chapter: string, step: string } | null} */
   let next = null;
   for (const ch of chapters) {
-    const p = chapterProgress(ch, facts, manual, canRead);
+    const p = chapterProgress(ch, facts, manual, can);
     done += p.done;
     total += p.total;
     const i = p.states.indexOf('open');
@@ -80,10 +80,10 @@ export function overallProgress(chapters, facts, manual, canRead, preferChapter 
  * @param {Array<{steps: TutorialStep[]}>} chapters
  * @param {Facts} facts
  * @param {Set<string>} manual
- * @param {(mod: string) => boolean} canRead
+ * @param {(mod: string, level: string) => boolean} can
  */
-export function doneIds(chapters, facts, manual, canRead) {
-  return chapters.flatMap((c) => c.steps.filter((s) => stepState(s, facts, manual, canRead) === 'done').map((s) => s.id));
+export function doneIds(chapters, facts, manual, can) {
+  return chapters.flatMap((c) => c.steps.filter((s) => stepState(s, facts, manual, can) === 'done').map((s) => s.id));
 }
 
 /**

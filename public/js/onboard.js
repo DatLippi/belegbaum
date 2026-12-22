@@ -342,6 +342,7 @@ export async function spotlight({ route, target, title, text, backHash }) {
   const until = Date.now() + 4000;
   while (target && !el && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 80));
+    if (location.hash !== wanted) return false; // inzwischen woanders hingegangen
     // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') === path) el = firstVisible(target);
   }
@@ -349,6 +350,7 @@ export async function spotlight({ route, target, title, text, backHash }) {
     // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
     await new Promise((r) => setTimeout(r, 150));
+    if (location.hash !== wanted) return false;
   }
   const d = factory({
     animate: true,
@@ -367,11 +369,29 @@ export async function spotlight({ route, target, title, text, backHash }) {
       location.hash = backHash;
     },
     onDestroyStarted: (_el, _step, { driver }) => driver.destroy(),
-    onDestroyed: () => window.removeEventListener('hashchange', leave),
+    onDestroyed: () => {
+      window.removeEventListener('hashchange', leave);
+      el?.removeEventListener('click', handOver, true);
+      el?.removeEventListener('focusin', handOver, true);
+      dialogs.disconnect();
+    },
   });
   // Verlässt man die Seite (Zurück-Taste, Link), gehört die Hervorhebung nicht mehr dazu
   function leave() { if (location.hash !== wanted) d.destroy(); }
   window.addEventListener('hashchange', leave);
+  // Fasst der Benutzer das Ziel an oder geht ein Fenster auf, gibt die Hervorhebung die Seite frei: driver.js sperrt
+  // sonst alles außerhalb des Ziels, auch das eben geöffnete Formular
+  /** @param {Event} e */
+  function handOver(e) {
+    const field = e.type === 'focusin' ? /** @type {HTMLElement} */ (e.target) : null;
+    d.destroy();
+    if (field) setTimeout(() => field.focus(), 0); // driver.js gibt den Fokus an die vorige Stelle zurück
+  }
+  const dialogs = new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length)) d.destroy(); });
+  el?.addEventListener('click', handOver, true);
+  el?.addEventListener('focusin', handOver, true);
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot) dialogs.observe(modalRoot, { childList: true });
   d.drive();
   return !!el;
 }

@@ -84,7 +84,7 @@ export async function renderDashboard(container, ctx) {
 
   // „Als Nächstes“: konkrete Aufgaben aus den Zahlen (überfällig, Entwürfe, offen) und der nächste Tutorial-Schritt
   const count = (st) => d.statusCounts.find((x) => x.status === st)?.count || 0;
-  const can = (mod) => (typeof ctx.can === 'function' ? ctx.can(mod) : true);
+  const can = (mod, level = 'read') => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   const tut = await tutorialSummary(can).catch(() => null);
   const todo = [
     k.overdue > 0 && can('invoices') ? { tone: 'danger', href: '#/dunning', title: at('dashboard.next.overdue'), value: money(k.overdue, cur) } : null,

@@ -92,20 +92,68 @@ test('Beispieldaten: gesperrte Periode verhindert das Anlegen (423)', opts, asyn
   assert.equal((await c.get('/api/clients')).data.total, 0);
 });
 
+test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt', opts, async () => {
+  const db = require('../../src/db');
+  const { log } = require('../../src/utils');
+  const own = (await seedUser({ email: 'schritte@demo.test', companyName: 'Schritte GmbH' })).company;
+  const c = app.client();
+  await c.login('schritte@demo.test');
+  const facts = async () => (await c.get('/api/onboard/progress')).data.facts;
+
+  // Beispieldaten haken nichts ab
+  assert.equal((await c.post('/api/onboard/demo-data', {})).status, 200);
+  const demo = await facts();
+  for (const key of ['clients', 'products', 'invoices', 'expenses']) assert.equal(demo[key], 0, `${key}: Beispieldaten zählen nicht`);
+
+  // Ausstellen ist kein Versand; ein fehlgeschlagener Versand auch nicht
+  const client = (await c.post('/api/clients', { name: 'Eigener Kunde', email: 'kunde@example.org' })).data.data;
+  const items = [{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }];
+  const inv = (await c.post('/api/invoices', { client_id: client.id, items })).data.data;
+  assert.equal((await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' })).status, 200);
+  assert.equal((await facts()).invoices_issued, 1);
+  assert.equal((await facts()).invoices_emailed, 0, 'ausgestellt, aber nicht gemailt');
+  await log(own.id, null, 'invoice', inv.id, 'emailed', `Rechnung ${inv.number} an kunde@example.org (failed)`);
+  assert.equal((await facts()).invoices_emailed, 0, 'Versand fehlgeschlagen');
+  assert.equal((await c.post(`/api/invoices/${inv.id}/email`, { attach_pdf: false })).status, 200);
+  assert.equal((await facts()).invoices_emailed, 1, 'versendet');
+
+  // Mahnlauf: nur zugestellte Mahnstufen, keine Zahlungserinnerung (Stufe 0)
+  const reminder = (level, status) => db.run('INSERT INTO invoice_reminders (company_id, invoice_id, level, status) VALUES (?,?,?,?)', own.id, inv.id, level, status);
+  await reminder(0, 'sent');
+  await reminder(1, 'failed');
+  await reminder(1, 'sending');
+  assert.equal((await facts()).reminders, 0, 'Erinnerung, Fehlschlag und laufender Versand zählen nicht');
+  await reminder(2, 'sent');
+  assert.equal((await facts()).reminders, 1);
+
+  // Angebot: Umwandeln allein ist keine Annahme; angenommen bleibt nach dem Umwandeln angenommen
+  const quote = async () => (await c.post('/api/quotes', { client_id: client.id, items })).data.data;
+  const direct = await quote();
+  assert.ok((await c.post(`/api/quotes/${direct.id}/convert`, {})).status < 300);
+  assert.equal((await facts()).quotes_accepted, 0, 'nur umgewandelt');
+  const accepted = await quote();
+  assert.equal((await c.post(`/api/quotes/${accepted.id}/status`, { status: 'approved' })).status, 200);
+  assert.equal((await facts()).quotes_accepted, 1, 'angenommen');
+  assert.ok((await c.post(`/api/quotes/${accepted.id}/convert`, {})).status < 300);
+  assert.equal((await facts()).quotes_accepted, 1, 'angenommen und umgewandelt');
+});
+
 test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht', opts, async () => {
   const p = await owner.get('/api/onboard/progress');
   assert.equal(p.status, 200);
   const f = p.data.facts;
-  const clients = (await owner.get('/api/clients')).data.total;
+  const db = require('../../src/db');
+  const demoCount = async (entity) => (await db.get('SELECT COUNT(*)::int AS n FROM demo_records WHERE company_id=? AND entity=?', company.id, entity)).n;
+  const clients = (await owner.get('/api/clients')).data.total - (await demoCount('client'));
   const invoices = (await owner.get('/api/invoices')).data.data;
-  assert.equal(f.clients, clients, 'Kunden wie in der Liste');
-  assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length, 'Rechnungen wie in der Liste');
+  assert.equal(f.clients, clients, 'Kunden wie in der Liste, ohne Beispielkunden');
+  assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length - (await demoCount('invoice')), 'Rechnungen ohne Beispielrechnungen');
   assert.equal(f.invoices_issued, invoices.filter((i) => i.invoice_type === 'invoice' && i.status !== 'draft').length, 'ausgestellt = nicht Entwurf');
   assert.equal(f.team_members, 3, 'Eigentümer, Leser, Mitglied');
   assert.equal(typeof f.lock_date, 'boolean');
 
   // Firmenprofil: erledigt nur mit Name, Straße, PLZ, Ort und USt-IdNr. oder Steuernummer
-  const company = (await owner.get('/api/settings/company')).data;
+  const saved = (await owner.get('/api/settings/company')).data;
   const profile = { name: 'Profil GmbH', address1: 'Musterstraße 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE123456789', tax_number: '' };
   await owner.put('/api/settings/company', profile);
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'vollständig');
@@ -117,7 +165,7 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'Steuernummer statt USt-IdNr.');
   await owner.put('/api/settings/company', { ...profile, vat_number: '', tax_number: '' });
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, 'ohne Steuerangabe');
-  await owner.put('/api/settings/company', { name: company.name, address1: company.address1, postal_code: company.postal_code, city: company.city, vat_number: company.vat_number, tax_number: company.tax_number });
+  await owner.put('/api/settings/company', { name: saved.name, address1: saved.address1, postal_code: saved.postal_code, city: saved.city, vat_number: saved.vat_number, tax_number: saved.tax_number });
 
   // Logo: hinterlegt → erledigt, entfernt → offen
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
