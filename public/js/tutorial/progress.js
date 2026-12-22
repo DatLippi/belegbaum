@@ -1,0 +1,75 @@
+// Tutorial-Fortschritt als reine Funktionen: Eingaben sind die Fakten vom Server (`GET /api/onboard/progress`),
+// die von Hand abgehakten Schritte und die Leserechte; kein DOM, kein Speicher. Geprüft in test/tutorialProgress.test.js.
+//
+// Regel: Ein Schritt mit Datenregel (`fact`) ist erledigt genau dann, wenn der Server die Zahl bzw. den Wert bestätigt;
+// von Hand abhaken lässt er sich nicht. Ein Schritt ohne Datenregel ist erledigt genau dann, wenn er von Hand abgehakt
+// ist. Fehlt das Leserecht (Fakt `null` oder Modul ohne Recht), ist der Schritt gesperrt: nie erledigt, nie gezählt.
+
+/**
+ * @typedef {{ id: string, fact?: string, min?: number, module?: string, route: string, target?: string }} TutorialStep
+ * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
+ * @typedef {Record<string, number | boolean | null | undefined>} Facts
+ * @typedef {'done' | 'open' | 'locked'} StepState
+ */
+
+/**
+ * Zustand eines Schritts.
+ * @param {TutorialStep} step
+ * @param {Facts} facts
+ * @param {ReadonlySet<string>} manual  von Hand abgehakte Schritt-IDs
+ * @param {(module: string) => boolean} [canRead]  Leserecht je Modul (Standard: alles erlaubt)
+ * @returns {StepState}
+ */
+export function stepState(step, facts, manual, canRead = () => true) {
+  if (step.module && !canRead(step.module)) return 'locked';
+  if (step.fact) {
+    const value = facts ? facts[step.fact] : undefined;
+    if (value === null || value === undefined) return 'locked';
+    if (typeof value === 'boolean') return value ? 'done' : 'open';
+    return Number(value) >= (step.min ?? 1) ? 'done' : 'open';
+  }
+  return manual.has(step.id) ? 'done' : 'open';
+}
+
+/** Darf ein Schritt von Hand abgehakt werden? Nur ohne Datenregel. */
+export function isManual(step) {
+  return !step.fact;
+}
+
+/**
+ * Fortschritt eines Kapitels: erledigte und zählbare (nicht gesperrte) Schritte.
+ * @param {TutorialChapter} chapter
+ * @param {Facts} facts
+ * @param {ReadonlySet<string>} manual
+ * @param {(module: string) => boolean} [canRead]
+ */
+export function chapterProgress(chapter, facts, manual, canRead) {
+  const states = chapter.steps.map((s) => stepState(s, facts, manual, canRead));
+  const total = states.filter((s) => s !== 'locked').length;
+  const done = states.filter((s) => s === 'done').length;
+  return { states, done, total, complete: total > 0 && done === total };
+}
+
+/**
+ * Gesamtfortschritt und der nächste offene Schritt (erster offener Schritt in Kapitelreihenfolge).
+ * @param {TutorialChapter[]} chapters
+ * @param {Facts} facts
+ * @param {ReadonlySet<string>} manual
+ * @param {(module: string) => boolean} [canRead]
+ */
+export function overallProgress(chapters, facts, manual, canRead) {
+  let done = 0;
+  let total = 0;
+  /** @type {{ chapter: string, step: string } | null} */
+  let next = null;
+  for (const ch of chapters) {
+    const p = chapterProgress(ch, facts, manual, canRead);
+    done += p.done;
+    total += p.total;
+    if (!next) {
+      const i = p.states.indexOf('open');
+      if (i >= 0) next = { chapter: ch.id, step: ch.steps[i].id };
+    }
+  }
+  return { done, total, next, percent: total ? Math.round((done / total) * 100) : 0 };
+}

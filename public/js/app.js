@@ -22,11 +22,13 @@ import { renderBanks } from './views/banks.js';
 import { renderPortal } from './views/portal.js';
 import { renderPublicDocument } from './views/public.js';
 import { renderInvite } from './views/invite.js';
+import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL } from './views/tutorial.js';
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
 } from './i18n/admin.js';
 import './i18n/locales/app.js';
-import { applyLook, storedLook } from './look.js';
+import './i18n/locales/tutorial.js';
+import { applyLook, storedLook, LOOKS, normalizeLook } from './look.js';
 
 const app = $('#app');
 const state = { user: null, company: null, role: null, permissions: null };
@@ -45,6 +47,7 @@ function canRead(mod) {
 const NAV = [
   { groupKey: 'app.nav.group.overview' },
   { path: '/dashboard', labelKey: 'app.nav.dashboard', icon: 'dashboard' },
+  { path: '/tutorial', labelKey: 'tutorial.sidebar', icon: 'map' },
   { groupKey: 'app.nav.group.sales' },
   { path: '/invoices', labelKey: 'app.nav.invoices', icon: 'invoice', module: 'invoices' },
   { path: '/quotes', labelKey: 'app.nav.quotes', icon: 'quote', module: 'quotes' },
@@ -94,6 +97,7 @@ const ROUTES = [
   { p: '/archive', titleKey: 'app.nav.archive', render: (v) => renderArchive(v, ctx()) },
   { p: '/search', titleKey: 'app.title.search', render: (v, q) => renderSearch(v, ctx(), q) },
   { p: '/settings', titleKey: 'app.nav.settings', render: (v) => renderSettings(v, ctx()) },
+  { p: '/tutorial', titleKey: 'tutorial.title', render: (v, q) => renderTutorial(v, ctx(), q) },
 ].map((r) => {
   const names = [];
   const regex = new RegExp(
@@ -224,8 +228,12 @@ async function route() {
   $('.layout', app).dataset.bereich = bereichOf(path);
   $('#sidebar', app)?.classList.remove('open');
   view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
+  // `data-path` nennt die fertig gezeichnete Route (das Tutorial wartet darauf, bevor es ein Ziel hervorhebt)
+  delete view.dataset.path;
   try {
     await matched.route.render(view, query, ...matched.params);
+    view.dataset.path = path;
+    updateTutorialBadge();
     // Tooltips für neu gerenderte Views initialisieren
     initCoreTooltips();
   } catch (e) {
@@ -243,7 +251,58 @@ function visibleNav() {
   return items.filter((item, i) => !item.groupKey || (items[i + 1] && !items[i + 1].groupKey));
 }
 
+/** Anfangsbuchstaben für das Benutzermenü (Name, sonst E-Mail). */
+function initials(user) {
+  const src = String(user?.name || user?.email || '?').trim();
+  const parts = src.split(/[\s@.]+/).filter(Boolean);
+  return ((parts[0]?.[0] || '?') + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
+}
+
+/**
+ * Aufklappmenüs der Kopfzeile: Knopf `[data-menu-toggle]` öffnet das folgende `.dropdown-menu`, Klick daneben, Esc
+ * oder ein Seitenwechsel schließen es. Es ist immer höchstens ein Menü offen.
+ * @param {HTMLElement} root
+ */
+function wireMenus(root) {
+  const closeAll = () => $$('.dropdown-menu.open', root).forEach((m) => {
+    m.classList.remove('open');
+    m.previousElementSibling?.setAttribute('aria-expanded', 'false');
+  });
+  $$('[data-menu-toggle]', root).forEach((btn) => {
+    const menu = /** @type {HTMLElement} */ (btn.nextElementSibling);
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const open = !menu.classList.contains('open');
+      closeAll();
+      menu.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', String(open));
+    };
+    menu.onclick = (e) => e.stopPropagation();
+  });
+  document.addEventListener('click', closeAll);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+  window.addEventListener('hashchange', closeAll);
+  return closeAll;
+}
+
+/** Fortschritt des Tutorials in der Seitenleiste (höchstens alle 20 s neu vom Server, sofort nach Änderungen). */
+let tutorialCheckedAt = 0;
+async function updateTutorialBadge(force = false) {
+  const badge = document.getElementById('nav-tut-progress');
+  if (!badge || !state.user) return;
+  if (force || Date.now() - tutorialCheckedAt > 20000) {
+    tutorialCheckedAt = Date.now();
+    await loadFacts();
+  }
+  const sum = await tutorialSummary((mod) => canRead(mod) && (mod !== 'admin' || ctx().can('admin')));
+  const doneAll = sum.total > 0 && sum.done === sum.total;
+  badge.textContent = doneAll ? '' : at('tutorial.sidebar_progress', { percent: sum.percent });
+  badge.classList.toggle('done', doneAll);
+  badge.title = at('tutorial.overall', { done: sum.done, total: sum.total });
+}
+
 function renderShell() {
+  const look = normalizeLook(state.user?.look);
   app.innerHTML = html`
     <div class="layout">
       <aside class="sidebar" id="sidebar">
@@ -252,36 +311,57 @@ function renderShell() {
           ${visibleNav().map((item) =>
             item.groupKey
               ? html`<div class="group">${at(item.groupKey)}</div>`
-              : html`<a href="#${item.path}" data-bereich="${bereichOf(item.path)}"><span class="ic">${icon(item.icon)}</span> ${at(item.labelKey)}</a>`
+              : html`<a href="#${item.path}" data-bereich="${bereichOf(item.path)}"><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
           )}
         </nav>
         <div class="foot">
           <div class="who" id="side-company">${state.company?.name || ''}</div>
           <div class="who-sub" id="side-user">${state.user?.email || ''}</div>
-          <a href="#/portal" class="foot-link">${at('app.sidebar.portal')}</a>
-          <a href="/docs" target="_blank" rel="noopener" class="foot-link">${at('app.sidebar.api_docs')}</a>
-          <div><button class="btn ghost sm" id="logout">${at('app.sidebar.logout')}</button></div>
         </div>
       </aside>
       <div class="main">
         <header class="topbar">
           <button class="menu-toggle" id="menu-toggle" aria-label="${at('app.topbar.menu')}">${icon('menu')}</button>
           <h1 id="page-title">${at('app.nav.dashboard')}</h1>
-          <input class="search" id="global-search" placeholder="${at('app.topbar.search')}" style="max-width:240px">
-          <div class="flex-between">
-            <select id="lang-switch" class="lang-switch" aria-label="${at('app.topbar.language')}">
-              ${SUPPORTED_LOCALES.map((l) => html`<option value="${l}" ${l === getAdminLocale() ? 'selected' : ''}>${LOCALE_NAMES[l]}</option>`)}
-            </select>
-            <div class="topbar-actions">
-              <div class="dropdown" id="help-dropdown">
-                <button class="btn ghost" id="help-btn" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
-                <div class="dropdown-menu" id="help-menu" role="menu">
-                  <button class="dropdown-item" data-tour>${icon('play')} ${at('onboard.tour.title')}</button>
-                  <button class="dropdown-item" data-welcome>${icon('refresh')} ${at('onboard.welcome.reopen')}</button>
-                  <a class="dropdown-item" href="/docs" target="_blank" rel="noopener">${icon('external-link')} ${at('app.sidebar.api_docs')}</a>
-                </div>
+          <input class="search" id="global-search" type="search" placeholder="${at('app.topbar.search')}" aria-label="${at('app.topbar.search')}">
+          <div class="topbar-actions">
+            <div class="dropdown" id="help-dropdown">
+              <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
+              <div class="dropdown-menu" id="help-menu" role="menu">
+                <a class="dropdown-item" href="#/tutorial" role="menuitem">${icon('map')} ${at('tutorial.help.tutorial')}</a>
+                <button class="dropdown-item" data-tour role="menuitem">${icon('play')} ${at('onboard.tour.title')}</button>
+                <button class="dropdown-item" data-welcome role="menuitem">${icon('refresh')} ${at('onboard.welcome.reopen')}</button>
+                <a class="dropdown-item" href="${GUIDE_URL}" target="_blank" rel="noopener" role="menuitem">${icon('external-link')} ${at('tutorial.help.guide')}</a>
               </div>
-              <span class="chip">${state.user?.name || state.user?.email || ''}</span>
+            </div>
+            <div class="dropdown" id="user-dropdown">
+              <button class="user-btn" id="user-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="${at('tutorial.menu.open')}">
+                <span class="avatar" aria-hidden="true">${initials(state.user)}</span>
+                <span class="user-name">${state.user?.name || state.user?.email || ''}</span>
+              </button>
+              <div class="dropdown-menu user-menu" id="user-menu" role="menu">
+                <div class="user-menu-head">
+                  <strong>${state.user?.name || state.user?.email || ''}</strong>
+                  <span class="muted">${state.user?.email || ''}</span>
+                  <span class="muted">${state.company?.name || ''}</span>
+                </div>
+                <a class="dropdown-item" href="#/settings?tab=account" role="menuitem">${icon('user')} ${at('tutorial.menu.account')}</a>
+                <div class="user-menu-row">
+                  <span class="user-menu-label">${at('tutorial.menu.language')}</span>
+                  <div class="seg" role="group" aria-label="${at('tutorial.menu.language')}">
+                    ${SUPPORTED_LOCALES.map((l) => html`<button data-locale="${l}" class="${l === getAdminLocale() ? 'active' : ''}" aria-pressed="${l === getAdminLocale() ? 'true' : 'false'}">${LOCALE_NAMES[l]}</button>`)}
+                  </div>
+                </div>
+                <div class="user-menu-row">
+                  <span class="user-menu-label">${at('tutorial.menu.look')}</span>
+                  <div class="seg" role="group" aria-label="${at('tutorial.menu.look')}">
+                    ${LOOKS.map((l) => html`<button data-look="${l}" class="${l === look ? 'active' : ''}" aria-pressed="${l === look ? 'true' : 'false'}">${at(`tutorial.menu.look_${l}`)}</button>`)}
+                  </div>
+                </div>
+                <a class="dropdown-item" href="#/portal" role="menuitem">${icon('clients')} ${at('tutorial.menu.portal')}</a>
+                <a class="dropdown-item" href="/docs" target="_blank" rel="noopener" role="menuitem">${icon('external-link')} ${at('tutorial.menu.api_docs')}</a>
+                <button class="dropdown-item" id="logout" role="menuitem">${icon('logout')} ${at('tutorial.menu.logout')}</button>
+              </div>
             </div>
           </div>
         </header>
@@ -300,24 +380,20 @@ function renderShell() {
         location.hash = '#/search?q=' + encodeURIComponent(globalSearch.value.trim());
       }
     };
-  $('#lang-switch', app).onchange = (e) => changeLocale(e.target.value);
-  // Help dropdown
-  const helpBtn = $('#help-btn', app);
+  const closeMenus = wireMenus(app);
   const helpMenu = $('#help-menu', app);
   mountFeedbackMenuItem(helpMenu);
   mountFeedback($('.topbar-actions', app));
-  if (helpBtn && helpMenu) {
-    helpBtn.onclick = (e) => {
-      e.stopPropagation();
-      helpMenu.classList.toggle('open');
-    };
-    document.addEventListener('click', () => helpMenu.classList.remove('open'));
-    helpMenu.onclick = (e) => e.stopPropagation();
-    const tourBtn = helpMenu.querySelector('[data-tour]');
-    if (tourBtn) tourBtn.onclick = () => { helpMenu.classList.remove('open'); startTour(); };
-    const welcomeBtn = helpMenu.querySelector('[data-welcome]');
-    if (welcomeBtn) welcomeBtn.onclick = () => { helpMenu.classList.remove('open'); showWelcomeScreen(); };
-  }
+  const tourBtn = helpMenu.querySelector('[data-tour]');
+  if (tourBtn) tourBtn.onclick = () => { closeMenus(); startTour(); };
+  const welcomeBtn = helpMenu.querySelector('[data-welcome]');
+  if (welcomeBtn) welcomeBtn.onclick = () => { closeMenus(); showWelcomeScreen(); };
+  $$('[data-locale]', app).forEach((b) => {
+    b.onclick = () => { if (b.dataset.locale !== getAdminLocale()) changeLocale(b.dataset.locale); };
+  });
+  $$('#user-menu [data-look]', app).forEach((b) => {
+    b.onclick = () => changeLook(b.dataset.look);
+  });
   $('#logout', app).onclick = async () => {
     await api.post('/auth/logout');
     state.user = null;
@@ -325,6 +401,20 @@ function renderShell() {
     location.hash = '#/dashboard';
     renderAuth(app, onAuthSuccess);
   };
+  updateTutorialBadge(true);
+}
+
+/** Optik wechseln: sofort anwenden, im Benutzerprofil speichern (wie Einstellungen → Konto), Shell neu zeichnen. */
+async function changeLook(value) {
+  const look = applyLook(value);
+  try {
+    await api.put('/settings/profile', { look });
+    if (state.user) state.user.look = look;
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+  renderShell();
+  route();
 }
 
 /** Sprache wechseln: sofort anwenden, im Benutzerprofil speichern, Shell und Ansicht neu zeichnen. */
@@ -362,9 +452,10 @@ async function startOnboarding(userId) {
     return;
   }
   // Nach „Loslegen“ die Ansicht neu zeichnen, damit frisch geladene Beispieldaten sofort erscheinen
-  await showWelcomeScreen(() => {
+  await showWelcomeScreen((started) => {
     initCoreTooltips();
-    route();
+    if (started && location.hash !== '#/tutorial') location.hash = '#/tutorial';
+    else route();
   });
 }
 
@@ -390,6 +481,8 @@ window.addEventListener('belegbaum:user', (e) => {
     applyLook(detail.look);
   }
 });
+// Haken im Tutorial geändert: Anzeige in der Seitenleiste nachziehen
+document.addEventListener('bb-tutorial-progress', () => updateTutorialBadge());
 // Klickbare Tabellenzeilen (`data-href`) ohne Inline-Handler – Voraussetzung für die Content-Security-Policy.
 // Elemente mit `data-stop` (z. B. Checkboxen, Aktions-Buttons) lösen keine Navigation aus.
 document.addEventListener('click', (e) => {

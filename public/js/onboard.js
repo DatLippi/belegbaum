@@ -87,7 +87,11 @@ export function initDemoButtons(onLoaded) {
   });
 }
 
-/** Zeigt den Willkommens-Screen (Modal). */
+/**
+ * Zeigt den Willkommens-Screen (Modal). `onDone(true)` nach „Loslegen“ (app.js öffnet dann das Tutorial),
+ * `onDone(false)` nach „Später erkunden“.
+ * @param {(started: boolean) => void} [onDone]
+ */
 export async function showWelcomeScreen(onDone) {
   const draw = (withDemo, demoAllowed) => {
     const modal = openModal({
@@ -133,7 +137,7 @@ export async function showWelcomeScreen(onDone) {
         }
         mark('welcome');
         modal.close();
-        onDone?.();
+        onDone?.(true);
         toast(at('onboard.toast.welcome_done'), 'success');
       } catch (err) {
         toast(err.message, 'error');
@@ -145,7 +149,7 @@ export async function showWelcomeScreen(onDone) {
       await api.post('/onboard/welcome');
       mark('welcome');
       modal.close();
-      onDone?.();
+      onDone?.(false);
     };
   };
 
@@ -288,20 +292,82 @@ async function waitFor(selector, timeoutMs = 3000) {
   }
 }
 
+/** Erstes sichtbares Element zu einer Selektorliste (Komma = Alternativen, in der angegebenen Reihenfolge). */
+function firstVisible(selectorList) {
+  for (const sel of selectorList.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return /** @type {HTMLElement} */ (el);
+    }
+  }
+  return null;
+}
+
+/**
+ * Lädt driver.js 1.x aus `public/vendor/` (siehe dortige README) einmalig.
+ * @returns {Promise<any>} Fabrik `driver()` oder `null`, wenn das Skript nicht lädt
+ */
+async function ensureDriver() {
+  if (createDriver) return createDriver;
+  try {
+    loadStyle('/vendor/driver.css');
+    await loadScript('/vendor/driver.js.iife.js');
+  } catch (_) {
+    /* Netzfehler: unten als fehlgeschlagen gemeldet */
+  }
+  createDriver = /** @type {any} */ (window).driver?.js?.driver || null;
+  if (!createDriver) toast(at('onboard.toast.tour_failed'), 'error');
+  return createDriver;
+}
+
+/**
+ * „Zeig es mir“ aus dem Tutorial: öffnet die Seite des Schritts, wartet, bis das Ziel sichtbar ist, und hebt es mit
+ * einer Erklärung hervor. Fehlt das Ziel (leere Liste, fehlendes Recht), erscheint die Erklärung mittig mit Hinweis.
+ * Der Knopf der Erklärung führt zurück ins Tutorial; × schließt nur.
+ * @param {{ route: string, target?: string, title: string, text: string, backHash: string }} spot
+ * @returns {Promise<boolean>} ob das Ziel gefunden wurde
+ */
+export async function spotlight({ route, target, title, text, backHash }) {
+  const factory = await ensureDriver();
+  if (!factory) return false;
+  const wanted = '#' + route;
+  if (location.hash !== wanted) location.hash = wanted;
+  const path = route.split('?')[0];
+  let el = null;
+  const until = Date.now() + 4000;
+  while (target && !el && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 80));
+    // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
+    if (document.querySelector('#view')?.getAttribute('data-path') === path) el = firstVisible(target);
+  }
+  const d = factory({
+    animate: true,
+    overlayOpacity: 0.55,
+    allowClose: true,
+    showButtons: ['next', 'close'],
+    doneBtnText: at('tutorial.back'),
+    closeBtnLabel: at('common.action.close'),
+    popoverClass: 'bb-spotlight',
+    steps: [{
+      ...(el ? { element: el } : {}),
+      popover: { title, description: el ? text : `${text} ${at('tutorial.not_found')}`, side: 'bottom', align: 'start' },
+    }],
+    onNextClick: (_el, _step, { driver }) => {
+      driver.destroy();
+      location.hash = backHash;
+    },
+    onDestroyStarted: (_el, _step, { driver }) => driver.destroy(),
+  });
+  d.drive();
+  return !!el;
+}
+
 /**
  * Startet die geführte Tour (driver.js 1.x aus `public/vendor/`, siehe dortige README).
  * Die Tour läuft auf dem Dashboard, weil dort alle Schritte ein Ziel haben.
  */
 export async function startTour() {
-  if (!createDriver) {
-    loadStyle('/vendor/driver.css');
-    await loadScript('/vendor/driver.js.iife.js');
-    createDriver = /** @type {any} */ (window).driver?.js?.driver;
-    if (!createDriver) {
-      toast(at('onboard.toast.tour_failed'), 'error');
-      return;
-    }
-  }
+  if (!(await ensureDriver())) return;
   if (!location.hash.startsWith('#/dashboard')) location.hash = '#/dashboard';
   await waitFor('.kpi');
   const tour = createDriver({

@@ -1,0 +1,215 @@
+// Tutorial (#/tutorial?ch=<kapitel>): Kapitel mit Schritten, Fortschritt aus den echten Daten der Firma
+// (`GET /api/onboard/progress`) und „Zeig es mir“ (Seite öffnen, Ziel hervorheben). Kapitel und Regeln:
+// public/js/tutorial/chapters.js, Fortschritt als reine Funktion: public/js/tutorial/progress.js. Von Hand abgehakte
+// Schritte (nur Schritte ohne Datenregel) merkt sich der Browser je Benutzer.
+import { api } from '../api.js';
+import { $, $$, html, icon, confirmDialog } from '../ui.js';
+import { at } from '../i18n/admin.js';
+import '../i18n/locales/tutorial.js';
+import { CHAPTERS } from '../tutorial/chapters.js';
+import { stepState, chapterProgress, overallProgress, isManual } from '../tutorial/progress.js';
+import { spotlight } from '../onboard.js';
+
+/** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
+export const GUIDE_URL = 'https://github.com/datlippi/belegbaum/blob/main/docs/tutorial.md';
+
+const manualKey = () => `bb-tutorial:manual:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+
+/** Von Hand abgehakte Schritte aus dem Browserspeicher (ohne Speicherzugriff: leer). @returns {Set<string>} */
+export function loadManual() {
+  try {
+    const list = JSON.parse(localStorage.getItem(manualKey()) || '[]');
+    return new Set(Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+/** @param {Set<string>} set */
+function saveManual(set) {
+  try {
+    localStorage.setItem(manualKey(), JSON.stringify([...set]));
+  } catch (_) {
+    /* privater Modus: Haken gelten nur bis zum Neuladen */
+  }
+}
+
+/** Zuletzt geladene Fakten; die Seitenleiste zeigt daraus den Gesamtfortschritt. */
+let lastFacts = null;
+
+/** Fakten vom Server; bei Fehler `null` (dann sind alle Datenschritte gesperrt, ein Hinweis erscheint). */
+export async function loadFacts() {
+  try {
+    const res = await api.get('/onboard/progress');
+    lastFacts = res.facts || {};
+  } catch (_) {
+    lastFacts = null;
+  }
+  return lastFacts;
+}
+
+/**
+ * Gesamtfortschritt für die Anzeige in der Seitenleiste.
+ * @param {(mod: string) => boolean} canRead
+ */
+export async function tutorialSummary(canRead) {
+  const facts = lastFacts ?? (await loadFacts());
+  return overallProgress(CHAPTERS, facts || {}, loadManual(), canRead);
+}
+
+const stepT = (id, part) => at(`tutorial.step.${id}.${part}`);
+const chT = (id, part) => at(`tutorial.ch.${id}.${part}`);
+
+/** Quadratischer Zustandsmarker eines Schritts (Leitsystem: gefüllt = erledigt). */
+function marker(state, n) {
+  if (state === 'done') return html`<span class="tut-mark done" aria-label="${at('tutorial.state.done')}">${icon('check')}</span>`;
+  if (state === 'locked') return html`<span class="tut-mark locked" aria-label="${at('tutorial.state.locked')}">${icon('lock')}</span>`;
+  return html`<span class="tut-mark open" aria-label="${at('tutorial.state.open')}">${n}</span>`;
+}
+
+/** Fortschrittsbalken mit Anteil; `label` liest ein Screenreader vor. */
+function bar(done, total, label) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return html`<div class="tut-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${label}"><span style="width:${pct}%"></span></div>`;
+}
+
+export async function renderTutorial(container, ctx, query = {}) {
+  /** Leserecht je Modul (ohne Rechteangabe: alles); der Server prüft ohnehin selbst. */
+  const canRead = (mod) => (typeof ctx.can === 'function' ? ctx.can(mod) : true);
+  let facts = await loadFacts();
+  let manual = loadManual();
+  let current = CHAPTERS.some((c) => c.id === query.ch) ? query.ch : null;
+
+  const draw = () => {
+    const overall = overallProgress(CHAPTERS, facts || {}, manual, canRead);
+    if (!current) current = overall.next?.chapter || CHAPTERS[0].id;
+    const chIndex = CHAPTERS.findIndex((c) => c.id === current);
+    const chapter = CHAPTERS[chIndex];
+    const cp = chapterProgress(chapter, facts || {}, manual, canRead);
+    const nextStep = overall.next ? CHAPTERS.find((c) => c.id === overall.next.chapter).steps.find((s) => s.id === overall.next.step) : null;
+
+    container.innerHTML = html`
+      <div class="tutorial">
+        <section class="card tut-hero">
+          <div class="tut-hero-text">
+            <p class="tut-lead">${at('tutorial.lead')}</p>
+            <div class="tut-overall">
+              <strong>${overall.total && overall.done === overall.total ? at('tutorial.overall_done') : at('tutorial.overall', { done: overall.done, total: overall.total })}</strong>
+              <span class="muted">${overall.percent} %</span>
+            </div>
+            ${bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }))}
+            ${facts ? '' : html`<p class="tut-warn">${at('tutorial.load_failed')}</p>`}
+          </div>
+          <div class="tut-next">
+            <div class="label">${at('tutorial.next')}</div>
+            ${nextStep
+              ? html`<div class="tut-next-title">${stepT(nextStep.id, 'title')}</div>
+                <div class="muted tut-next-ch">${chT(overall.next.chapter, 'title')}</div>
+                <button class="btn primary" data-show="${nextStep.id}">${icon('arrow')} ${at('tutorial.show')}</button>`
+              : html`<div class="muted">${at('tutorial.next_none')}</div>`}
+          </div>
+        </section>
+
+        <div class="tut-layout">
+          <nav class="tut-chapters" aria-label="${at('tutorial.chapters')}">
+            ${CHAPTERS.map((c, i) => {
+              const p = chapterProgress(c, facts || {}, manual, canRead);
+              return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}">
+                <span class="tut-ch-num">${p.complete ? icon('check') : i + 1}</span>
+                <span class="tut-ch-body"><span class="tut-ch-title">${chT(c.id, 'title')}</span>
+                  <span class="tut-ch-meta">${p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : at('tutorial.chapter_locked')}</span>
+                  ${bar(p.done, p.total, chT(c.id, 'title'))}</span>
+              </button>`;
+            })}
+          </nav>
+
+          <section class="card tut-chapter" data-bereich="${chapter.bereich}" aria-labelledby="tut-ch-title">
+            <header class="tut-ch-head">
+              <div class="label">${at('tutorial.chapter_n', { n: chIndex + 1 })} · ${at('tutorial.chapter_progress', { done: cp.done, total: cp.total })}</div>
+              <h2 id="tut-ch-title">${chT(chapter.id, 'title')}</h2>
+              <p class="muted">${chT(chapter.id, 'intro')}</p>
+            </header>
+            <ol class="tut-steps">
+              ${chapter.steps.map((s, i) => {
+                const st = stepState(s, facts || {}, manual, canRead);
+                const isNext = overall.next?.step === s.id;
+                return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''}" data-step="${s.id}">
+                  ${marker(st, i + 1)}
+                  <div class="tut-step-body">
+                    <h3>${stepT(s.id, 'title')} ${isNext ? html`<span class="badge sent">${at('tutorial.next')}</span>` : ''}</h3>
+                    <p>${stepT(s.id, 'text')}</p>
+                    <div class="tut-step-foot">
+                      <span class="muted tut-hint">${st === 'locked' ? at('tutorial.locked_hint') : isManual(s) ? at('tutorial.manual_hint') : at('tutorial.auto_hint')}</span>
+                      <span class="btn-group">
+                        ${st !== 'locked' && isManual(s)
+                          ? html`<button class="btn sm ghost" data-toggle="${s.id}">${st === 'done' ? at('tutorial.mark_open') : html`${icon('check')} ${at('tutorial.mark_done')}`}</button>`
+                          : ''}
+                        ${st !== 'locked' ? html`<button class="btn sm ${isNext ? 'primary' : ''}" data-show="${s.id}">${icon('arrow')} ${at('tutorial.show')}</button>` : ''}
+                      </span>
+                    </div>
+                  </div>
+                </li>`;
+              })}
+            </ol>
+            <footer class="tut-ch-foot">
+              ${chIndex > 0 ? html`<button class="btn ghost" data-ch="${CHAPTERS[chIndex - 1].id}">← ${chT(CHAPTERS[chIndex - 1].id, 'title')}</button>` : html`<span></span>`}
+              ${chIndex < CHAPTERS.length - 1 ? html`<button class="btn" data-ch="${CHAPTERS[chIndex + 1].id}">${chT(CHAPTERS[chIndex + 1].id, 'title')} →</button>` : ''}
+            </footer>
+          </section>
+        </div>
+
+        <div class="tut-tools">
+          <a class="btn ghost sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.guide_link')}</a>
+          <button class="btn ghost sm" id="tut-refresh">${icon('refresh')} ${at('tutorial.refresh')}</button>
+          <button class="btn ghost sm" id="tut-reset">${at('tutorial.reset')}</button>
+        </div>
+      </div>`;
+
+    $$('[data-ch]', container).forEach((b) => {
+      b.onclick = () => {
+        current = b.dataset.ch;
+        history.replaceState(null, '', `#/tutorial?ch=${current}`);
+        draw();
+        $('.tut-chapter', container)?.scrollIntoView({ block: 'nearest' });
+      };
+    });
+    $$('[data-toggle]', container).forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.toggle;
+        const next = new Set(manual);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        manual = next;
+        saveManual(manual);
+        draw();
+        document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
+      };
+    });
+    $$('[data-show]', container).forEach((b) => {
+      b.onclick = () => {
+        const found = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => s.id === b.dataset.show);
+        if (!found) return;
+        spotlight({
+          route: found.s.route,
+          target: found.s.target,
+          title: stepT(found.s.id, 'title'),
+          text: stepT(found.s.id, 'show'),
+          backHash: `#/tutorial?ch=${found.c.id}`,
+        });
+      };
+    });
+    $('#tut-refresh', container).onclick = async () => {
+      facts = await loadFacts();
+      draw();
+      document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
+    };
+    $('#tut-reset', container).onclick = async () => {
+      if (!(await confirmDialog(at('tutorial.reset_confirm'), { danger: false, okLabel: at('tutorial.reset') }))) return;
+      manual = new Set();
+      saveManual(manual);
+      draw();
+      document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
+    };
+  };
+  draw();
+}

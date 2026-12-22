@@ -52,6 +52,61 @@ router.get('/status', requireAuth, async (req, res) => {
   });
 });
 
+/**
+ * Zählungen für den Tutorial-Fortschritt: je Datenart eine Abfrage, scharf auf die Firma. Ein Eintrag zählt nur, wenn
+ * der Aufrufer das Modul lesen darf; sonst bleibt er `null` (das Tutorial zeigt den Schritt dann als nicht freigegeben).
+ * Nur feste SQL-Texte, keine Eingaben des Aufrufers.
+ * @type {Array<[string, string, string]>} [Schlüssel, Modul, SQL mit genau einem Platzhalter für company_id]
+ */
+const PROGRESS_COUNTS = [
+  ['clients', 'clients', 'SELECT COUNT(*)::int AS n FROM clients WHERE company_id=?'],
+  ['products', 'products', 'SELECT COUNT(*)::int AS n FROM products WHERE company_id=?'],
+  ['invoices', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice'"],
+  ['invoices_issued', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft'"],
+  ['invoices_emailed', 'invoices', 'SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND sent_at IS NOT NULL'],
+  ['credit_notes', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type<>'invoice'"],
+  ['recurring_invoices', 'invoices', 'SELECT COUNT(*)::int AS n FROM recurring_invoices WHERE company_id=?'],
+  ['reminders', 'invoices', 'SELECT COUNT(*)::int AS n FROM invoice_reminders WHERE company_id=?'],
+  ['quotes', 'quotes', 'SELECT COUNT(*)::int AS n FROM quotes WHERE company_id=?'],
+  ['quotes_accepted', 'quotes', "SELECT COUNT(*)::int AS n FROM quotes WHERE company_id=? AND status IN ('approved','converted')"],
+  ['payments', 'payments', 'SELECT COUNT(*)::int AS n FROM payments WHERE company_id=?'],
+  ['bank_transactions', 'payments', 'SELECT COUNT(*)::int AS n FROM bank_transactions WHERE company_id=?'],
+  ['expenses', 'expenses', 'SELECT COUNT(*)::int AS n FROM expenses WHERE company_id=?'],
+  ['einvoices_received', 'expenses', 'SELECT COUNT(*)::int AS n FROM expenses WHERE company_id=? AND einvoice IS NOT NULL'],
+  ['vendors', 'expenses', 'SELECT COUNT(*)::int AS n FROM vendors WHERE company_id=?'],
+  ['projects', 'projects', 'SELECT COUNT(*)::int AS n FROM projects WHERE company_id=?'],
+  ['time_entries', 'projects', 'SELECT COUNT(*)::int AS n FROM time_entries WHERE company_id=?'],
+];
+
+/**
+ * GET /api/onboard/progress – Fakten für den Tutorial-Fortschritt (Zahlen je Datenart, `null` ohne Leserecht) und
+ * Angaben aus den Firmendaten, die jeder Angemeldete sieht.
+ */
+router.get('/progress', requireAuth, async (req, res) => {
+  const c = req.company;
+  /** @type {Record<string, number | boolean | null>} */
+  const facts = {
+    company_profile: !!(c.name && c.address1 && c.postal_code && c.city && (c.vat_number || c.tax_number)),
+    company_logo: false,
+    lock_date: !!c.lock_date,
+    team_members: null,
+  };
+  const counts = await Promise.all(
+    PROGRESS_COUNTS.map(async ([key, mod, sql]) => {
+      if (typeof req.can !== 'function' || !req.can(mod, 'read')) return [key, null];
+      const row = await db.get(sql, c.id);
+      return [key, row ? row.n : 0];
+    })
+  );
+  for (const [key, n] of counts) facts[key] = n;
+  const team = await db.get('SELECT COUNT(*)::int AS n FROM company_users WHERE company_id=?', c.id);
+  facts.team_members = team ? team.n : 0;
+  // Das Logo lädt `requireAuth` nicht mit (große Data-URL); hier nur, ob eines hinterlegt ist
+  const logo = await db.get("SELECT (logo IS NOT NULL AND logo<>'') AS has FROM companies WHERE id=?", c.id);
+  facts.company_logo = !!logo?.has;
+  res.json({ facts });
+});
+
 /** POST /api/onboard/welcome – Markiert Welcome-Screen als gesehen. */
 router.post('/welcome', requireAuth, async (req, res) => {
   await db.run('UPDATE users SET onboarding_seen_at=now() WHERE id=?', req.user.id);
@@ -203,4 +258,4 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   res.json({ ok: true, kept });
 });
 
-module.exports = Object.assign(router, { demoAllowed, DEMO_MODULES });
+module.exports = Object.assign(router, { demoAllowed, DEMO_MODULES, PROGRESS_COUNTS });
