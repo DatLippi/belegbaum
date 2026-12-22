@@ -617,8 +617,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 body.has-instance-notice { padding-bottom: 34px; }
 body.has-instance-notice .sidebar { bottom: 34px; }
 body.has-instance-notice #toast-root { bottom: 54px; }
-#feedback-btn { text-decoration: none; }
-@media print { #instance-notice, #feedback-btn { display: none; } body.has-instance-notice { padding-bottom: 0; } }
+@media print { #instance-notice { display: none; } body.has-instance-notice { padding-bottom: 0; } }
 
 /* ---------- Onboarding: Empty States 2.0 ---------- */
 .empty {
@@ -821,9 +820,6 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 
 /* ---------- Help Dropdown ---------- */
-.dropdown-item.feedback-item { display: none; }
-/* Handy, Tablet, Touch: Feedback steht im Hilfe-Menü, die Kopfzeile hat dort keinen Platz für den Knopf */
-@media (max-width: 600px), (max-height: 500px), (pointer: coarse) { .dropdown-item.feedback-item { display: flex; } #feedback-btn { display: none; } }
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -961,8 +957,10 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 :root[data-look="klassisch"] .avatar { border-radius: 999px; background: var(--primary); }
 .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-menu { min-width: 280px; color: var(--text); }
-/* Handy im Querformat: auch „Abmelden“ bleibt erreichbar */
+/* Handy im Querformat: Das Menü scrollt, „Abmelden“ bleibt unten stehen */
 .topbar .dropdown-menu { max-height: calc(100dvh - 72px); overflow-y: auto; }
+.user-menu.user-menu { padding-bottom: 0; }
+.user-menu #logout { position: sticky; bottom: 0; background: var(--panel); }
 .user-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-size: 13px; }
 .user-menu-head .muted { font-size: 12px; overflow-wrap: anywhere; }
 .user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; font-size: 13px; }
@@ -1003,10 +1001,10 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 .settings-nav button:hover { background: var(--panel); }
 .settings-nav button.active { background: var(--panel); border-inline-start-color: var(--primary); font-weight: 700; }
-.section-index { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-.section-index span { font-size: 12px; color: var(--muted); align-self: center; margin-inline-end: 4px; }
-.section-index button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: var(--radius-pill); cursor: pointer; }
-.section-index button:hover { border-color: var(--primary); color: var(--primary); }
+.settings-nav--side { max-height: calc(100dvh - 120px); overflow-y: auto; scrollbar-width: thin; }
+.settings-sub { display: flex; flex-direction: column; margin: 0 0 6px 15px; border-inline-start: 1px solid var(--border); }
+.settings-nav .settings-sub button { font-size: 13px; padding: 5px 12px; color: var(--muted); border: 0; }
+.settings-nav .settings-sub button:hover { color: var(--primary); }
 @media (max-width: 900px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .settings-nav--side { display: none; }
@@ -1065,7 +1063,18 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-step h3 { margin: 4px 0 6px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tut-step p { margin: 0 0 10px; line-height: 1.55; max-width: 72ch; }
 .tut-step.done h3 { color: var(--muted); }
-.tut-step.locked { opacity: .65; }
+.tut-step.locked { align-items: center; padding-block: 10px; }
+.tut-step.locked h3 { margin: 0; color: var(--muted); font-weight: 600; }
+.tut-locked-note { display: flex; align-items: center; gap: 8px; margin-top: 10px !important; font-size: 13px; }
+.tut-locked-note .icon { flex: none; }
+/* Schritte als Titelzeile; ausgeklappt ist nur der nächste */
+.tut-step-body > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; cursor: pointer; list-style: none; }
+.tut-step-body > summary::-webkit-details-marker { display: none; }
+.tut-step-body > summary h3 { margin: 0; }
+.tut-step-body > summary .icon { flex: none; color: var(--muted); }
+.tut-step-body[open] > summary .icon { transform: rotate(180deg); }
+.tut-step-body[open] > p { margin-top: 8px; }
+.tut-step:has(> details:not([open])) { padding-block: 10px; }
 .tut-step.is-next { background: linear-gradient(90deg, var(--primary-soft), transparent 70%); margin-inline: -28px; padding-inline: 28px; }
 .tut-mark {
   width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
@@ -1080,6 +1089,16 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tut-tools .tut-reset { margin-inline-start: auto; color: var(--danger); }
 .driver-popover.bb-spotlight { max-width: 360px; }
+/* Zurück ist hier der Nebenweg: Die Aufgabe ist der hervorgehobene Knopf, nicht dieser */
+.driver-popover.bb-spotlight .driver-popover-footer .driver-popover-next-btn { background: transparent; border-color: transparent; color: var(--primary); padding-inline: 0; }
+.driver-popover.bb-spotlight .driver-popover-footer .driver-popover-next-btn:hover { background: transparent; text-decoration: underline; }
+/* Ohne Platz neben dem Ziel: Streifen am unteren Rand (dockSpot in onboard.js) */
+.driver-popover.bb-spotlight--dock { inset: auto 8px 8px 8px !important; width: auto; max-width: none; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 10px 44px 10px 14px; }
+.bb-spotlight--dock .driver-popover-arrow { display: none; }
+.bb-spotlight--dock .driver-popover-title, .bb-spotlight--dock .driver-popover-description { grid-column: 1; margin: 0; }
+.bb-spotlight--dock .driver-popover-footer { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+@media (max-width: 700px) { .bb-spotlight--dock .driver-popover-footer { grid-column: 1; grid-row: auto; justify-self: start; } }
+@media (max-height: 500px) { #view * { scroll-margin-top: 72px; } }
 
 @media (max-width: 1100px) {
   .tut-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1121,18 +1140,12 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .help-context-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .dropdown-item[hidden] { display: none; }
 
-/* ---------- Touch: Tippziele mindestens 44 px, Sprungmarken als eine Zeile ---------- */
+/* ---------- Touch: Tippziele mindestens 44 px ---------- */
 @media (pointer: coarse) {
   .topbar .icon-btn, .user-btn { min-width: 44px; min-height: 44px; }
-  .settings-nav button, .section-index button, .seg button { min-height: 44px; }
+  .settings-nav button, .seg button { min-height: 44px; }
   .dropdown-item { min-height: 44px; }
 }
-@media (max-width: 900px), (max-height: 500px) {
-  .section-index { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-  .section-index span { flex: none; }
-  .section-index button { flex: none; white-space: nowrap; }
-}
-
 /* Touch: Textlinks in Tabellen und Rücksprung bekommen eine größere Trefferfläche, ohne das Layout zu verschieben */
 @media (pointer: coarse) {
   td a:not(.btn), .doc-head > div > a.muted { display: inline-block; padding-block: 12px; margin-block: -12px; }
@@ -1154,6 +1167,10 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 /* Tutorial: neues Kapitel gleitet ein (gleiche Kurve wie Meldungen) */
 .tut-chapter { animation: slideIn .2s cubic-bezier(.16, 1, .3, 1); }
 @media (prefers-reduced-motion: reduce) { .tut-chapter { animation: none; } }
+
+/* Belegansicht: lange Beschreibungen brechen um, damit der Betrag im Bild bleibt */
+.table-wrap table.items-stack td:nth-child(2) { white-space: normal; }
+@media (max-width: 900px) { .doc-head { flex-direction: column; align-items: stretch; } .doc-head .action-bar { justify-content: flex-start; } }
 
 /* Belegansicht: Karten so hoch wie ihr Inhalt */
 .doc-body { align-items: start; }
@@ -1223,15 +1240,15 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 .guide-pill-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .guide-pill-text span { color: var(--muted); font-size: 12px; }
 .guide-pill .btn { flex: none; }
+.guide-pill-short { display: none; }
 .guide-pill-close { flex: none; min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; border-radius: var(--radius-sm); }
 .guide-pill-close:hover { background: var(--panel-soft); color: var(--text); }
 @media (pointer: coarse) { .guide-pill-close { min-width: 44px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide-pill { animation: none; } }
 
-/* Handy: Reiterleisten scrollen in einer Zeile, Berichtstabellen kompakter */
+/* Handy: Reiterleisten brechen um, damit kein Filter außer Sicht liegt; Berichtstabellen kompakter */
 @media (max-width: 700px) {
-  .pill-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .pill-tabs > * { flex: none; }
+  .pill-tabs { flex-wrap: wrap; }
   #report-body .card-pad { padding-inline: 10px; }
   #report-body .table-wrap th, #report-body .table-wrap td { padding-inline: 4px; font-size: 12px; }
   #report-body .table-wrap th { letter-spacing: 0; }
@@ -1239,8 +1256,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 @media (max-width: 600px), (max-height: 500px) {
   .guide-pill { inset-inline: 12px; transform: none; max-width: none; bottom: 12px; }
   .guide-pill > .icon, .guide-pill-text span, .guide-pill-back { display: none; }
+  .guide-pill .guide-pill-short { display: inline; }
   .guide-pill { padding: 6px 6px 6px 12px; gap: 6px; }
-  .guide-pill-text strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .guide-pill-text strong { line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .guide-pill .btn { min-width: 44px; min-height: 44px; justify-content: center; }
 }
 /* Platz unter der Seite, damit die Leiste den letzten Knopf nicht verdeckt */
@@ -1280,3 +1298,17 @@ body.driver-active .guide-pill { display: none; }
 /* Kleine Bildschirme: die Einleitung weicht den Schritten */
 @media (max-width: 700px), (max-height: 500px) { .tut-hero .tut-lead { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tut-track-step.just-done .tut-mark { animation: none; } }
+
+/* Abschluss der ersten Rechnung: der fertige Beleg und der nächste Schritt */
+.tut-finish { border-top-color: var(--success-fill); }
+.tut-finish h2 { display: flex; align-items: flex-start; gap: 10px; }
+.tut-finish h2 .tut-mark { flex: none; animation: tut-pop .45s cubic-bezier(.16, 1, .3, 1) both .2s; }
+.tut-finish-body { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 32px; padding: 16px 28px 28px; }
+.tut-receipt { display: flex; flex-direction: column; gap: 4px; width: min(300px, 100%); padding: 18px 20px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--marke-verkauf); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); animation: slideIn .4s cubic-bezier(.16, 1, .3, 1) both .1s; }
+.tut-receipt:hover { text-decoration: none; border-color: var(--primary); }
+.tut-receipt-top { display: flex; justify-content: space-between; gap: 12px; }
+.tut-receipt-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 22px; font-weight: 800; text-align: end; font-variant-numeric: tabular-nums; }
+.tut-finish-next h3 { margin: 0 0 10px; font-size: 16px; }
+.tut-finish-next .btn-group { flex-wrap: wrap; }
+@media (max-width: 700px) { .tut-finish-body { padding: 14px 16px 20px; } .tut-finish-next, .tut-finish-next .btn-group { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .tut-finish h2 .tut-mark, .tut-receipt { animation: none; } }

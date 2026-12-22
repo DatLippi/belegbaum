@@ -105,8 +105,17 @@ test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt
   const demo = await facts();
   for (const key of ['clients', 'products', 'invoices', 'expenses']) assert.equal(demo[key], 0, `${key}: Beispieldaten zählen nicht`);
 
-  // Ausstellen ist kein Versand; ein fehlgeschlagener Versand auch nicht
+  // Leer gespeicherte Belege (keine Beschreibung oder 0 €) zählen nicht als erledigt, auch nicht ausgestellt
   const client = (await c.post('/api/clients', { name: 'Eigener Kunde', email: 'kunde@example.org' })).data.data;
+  for (const blank of [{ description: ' ', quantity: 1, unit_price: 50, tax_rate: 19 }, { description: 'Leistung', quantity: 1, unit_price: 0, tax_rate: 19 }]) {
+    const b = (await c.post('/api/invoices', { client_id: client.id, items: [blank] })).data.data;
+    assert.equal((await c.post(`/api/invoices/${b.id}/status`, { status: 'sent' })).status, 200);
+    assert.equal((await c.post('/api/quotes', { client_id: client.id, items: [blank] })).status, 201);
+  }
+  const empty = await facts();
+  for (const key of ['invoices', 'invoices_issued', 'quotes']) assert.equal(empty[key], 0, `${key}: leerer Beleg zählt nicht`);
+
+  // Ausstellen ist kein Versand; ein fehlgeschlagener Versand auch nicht
   const items = [{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }];
   const inv = (await c.post('/api/invoices', { client_id: client.id, items })).data.data;
   assert.equal((await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' })).status, 200);

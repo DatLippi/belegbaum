@@ -335,6 +335,15 @@ async function ensureDriver() {
 
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select, textarea';
 
+/**
+ * Kein Platz neben dem Ziel (Handy quer, sehr hohes Ziel): Die Erklärung steht dann als schmaler Streifen unten, das Ziel
+ * rückt unter die Kopfzeile.
+ * @param {HTMLElement} el
+ */
+function dockSpot(el) {
+  return window.innerHeight <= 500 || (window.innerWidth <= 700 && el.getBoundingClientRect().height > window.innerHeight * 0.45);
+}
+
 /** So lange nach dem Zeichnen der Ansicht darf eine Liste noch laden, bevor das Ersatzziel gilt. */
 const LIST_GRACE_MS = 900;
 
@@ -373,9 +382,11 @@ export async function spotlight({ route, target, field = false, title, text, bac
     }
   }
   if (!el && quiet) return false;
+  let dock = false;
   if (el) {
     // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
-    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    dock = dockSpot(el);
+    el.scrollIntoView({ block: dock ? 'start' : 'center', inline: 'nearest' });
     await new Promise((r) => setTimeout(r, 150));
     if (location.hash !== wanted) return false;
   }
@@ -386,7 +397,7 @@ export async function spotlight({ route, target, field = false, title, text, bac
     showButtons: ['next', 'close'],
     doneBtnText: at('tutorial.back'),
     closeBtnLabel: at('common.action.close'),
-    popoverClass: 'bb-spotlight',
+    popoverClass: `bb-spotlight${dock ? ' bb-spotlight--dock' : ''}`,
     steps: [{
       ...(el ? { element: el } : {}),
       popover: { title, description: el ? text : `${text} ${at('tutorial.not_found')}`, side: 'bottom', align: 'start' },

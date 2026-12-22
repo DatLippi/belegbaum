@@ -61,24 +61,32 @@ const ownRow = (table, entity) =>
   `NOT EXISTS (SELECT 1 FROM demo_records d WHERE d.company_id=${table}.company_id AND d.entity='${entity}' AND d.entity_id=${table}.id)`;
 
 /**
+ * SQL-Bedingung „Beleg mit Inhalt“: ein Betrag und mindestens eine beschriebene Position. Ein leer gespeicherter Beleg
+ * über 0 € ist kein erledigter Schritt. Feste Namen aus PROGRESS_COUNTS, nie Eingaben.
+ * @param {'invoice' | 'quote'} kind
+ */
+const filled = (kind) =>
+  `${kind}s.total>0 AND EXISTS (SELECT 1 FROM ${kind}_items it WHERE it.${kind}_id=${kind}s.id AND btrim(it.description)<>'')`;
+
+/**
  * Zählungen für den Tutorial-Fortschritt: je Datenart eine Abfrage, scharf auf die Firma. Ein Eintrag zählt nur, wenn
  * der Aufrufer das Modul lesen darf; sonst bleibt er `null` (das Tutorial zeigt den Schritt dann als nicht freigegeben).
  * Nur feste SQL-Texte, keine Eingaben des Aufrufers. Gezählt wird nur, was der Schritt wirklich verlangt: Beispieldaten
- * (`demo_records`) zählen nicht als selbst angelegt, „gesendet“ heißt Mail verschickt (nicht nur Status „Offen“),
+ * (`demo_records`) zählen nicht als selbst angelegt, Rechnungen und Angebote nur mit Inhalt (`filled`), „gesendet“ heißt Mail verschickt (nicht nur Status „Offen“),
  * „angenommen“ gilt auch nach der Umwandlung, aber nur mit vermerkter Annahme.
  * @type {Array<[string, string, string]>} [Schlüssel, Modul, SQL mit genau einem Platzhalter für company_id]
  */
 const PROGRESS_COUNTS = [
   ['clients', 'clients', `SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND ${ownRow('clients', 'client')}`],
   ['products', 'products', `SELECT COUNT(*)::int AS n FROM products WHERE company_id=? AND ${ownRow('products', 'product')}`],
-  ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND ${ownRow('invoices', 'invoice')}`],
-  ['invoices_issued', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft'"],
+  ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND ${filled('invoice')} AND ${ownRow('invoices', 'invoice')}`],
+  ['invoices_issued', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft' AND ${filled('invoice')}`],
   ['invoices_emailed', 'invoices', `SELECT COUNT(DISTINCT entity_id)::int AS n FROM activity_log
     WHERE company_id=? AND entity='invoice' AND action='emailed' AND message NOT LIKE '%(failed)' AND message NOT LIKE '%(simulated)'`],
   ['credit_notes', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type<>'invoice'"],
   ['recurring_invoices', 'invoices', 'SELECT COUNT(*)::int AS n FROM recurring_invoices WHERE company_id=?'],
   ['reminders', 'invoices', "SELECT COUNT(*)::int AS n FROM invoice_reminders WHERE company_id=? AND level>0 AND status NOT IN ('failed','sending')"],
-  ['quotes', 'quotes', 'SELECT COUNT(*)::int AS n FROM quotes WHERE company_id=?'],
+  ['quotes', 'quotes', `SELECT COUNT(*)::int AS n FROM quotes WHERE company_id=? AND ${filled('quote')}`],
   ['quotes_accepted', 'quotes', `SELECT COUNT(*)::int AS n FROM quotes WHERE company_id=? AND (status='approved' OR (status='converted' AND EXISTS (
     SELECT 1 FROM activity_log a WHERE a.company_id=quotes.company_id AND a.entity='quote' AND a.entity_id=quotes.id
       AND (a.action IN ('approved','signed','signed_onsite') OR (a.action='status' AND a.message LIKE '%→ approved%')))))`],

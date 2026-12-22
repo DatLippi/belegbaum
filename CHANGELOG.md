@@ -9,13 +9,13 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
   me" opens the right page and highlights the button or field, and steps tick themselves off from the company's own data
-  (`GET /api/onboard/progress`, counts only for modules the user may read, sample data left out).
+  (`GET /api/onboard/progress`, counts only for modules the user may read, sample data and blank documents left out).
   Steps the user's role may not carry out are locked.
   "Show me" continues inside the opened invoice or quote to the button itself, and points to "New" when none fits. While a step is open, a bar leads back to
   the tutorial; on return the page shows what was completed since the last visit. The same guide with screenshots:
   `docs/tutorial.md`.
 - New companies start the tutorial with a short track, "Your first invoice in 4 steps"; the chapters are folded below
-  it. Their dashboard shows only the way to the first invoice until there are figures.
+  it, and it ends with the finished invoice and what to do next. Their dashboard shows only the way to the first invoice until there are figures.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
 - User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
@@ -33,7 +33,10 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - The tour and the welcome screen moved from the Help menu to the bottom of the tutorial page. On narrow screens the
   settings are a grouped, expandable list. Arrow keys move through the header menus. Read-only users no longer see
   "New invoice" on the dashboard.
-- Settings are grouped, with jump links on long pages. Invoices and quotes show one main action; rare actions moved
+- An invoice or quote can only be saved in the editor with at least one described line item; issuing one for 0.00 and
+  sending an invoice by email ask first, naming the amount or the recipient.
+- Feedback is an entry in the Help menu on every screen size; the button in the header is gone.
+- Settings are grouped, with the sections of a long page listed under it. Invoices and quotes show one main action; rare actions moved
   to "More". Buttons use icons instead of text characters, and dunning is a card list on phones.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a
   system mail whenever the instance has a mail server, for new and existing accounts.

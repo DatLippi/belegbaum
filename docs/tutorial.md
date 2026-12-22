@@ -12,7 +12,8 @@ zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer
 
 In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 4 Schritten** (Kunde,
 Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
-die erste Rechnung fertig ist.
+die erste Rechnung fertig ist. Zum Abschluss siehst du sie noch einmal und wählst, wie es weitergeht. Eine leere
+Rechnung zählt nicht: Sie braucht mindestens eine beschriebene Position und einen Betrag.
 
 ![Einstieg in einer neuen Firma: vier Schritte bis zur ersten Rechnung](media/tutorial/18-erste-rechnung.png)
 
@@ -81,10 +82,11 @@ jeweils mit einem Klick auf der richtigen Seite. Solange es noch keine Rechnung 
 
 Was auf jedem Beleg steht, trägst du einmal ein.
 
-![Einstellungen: Gruppen links, Sprungmarken oben, Firmendaten](media/tutorial/04-einstellungen.png)
+![Einstellungen: Gruppen links, Abschnitte darunter, Firmendaten](media/tutorial/04-einstellungen.png)
 
 Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung, Zugang, Daten, Instanz). Der Reiter
-„Firma & Nummern“ ist lang; die Sprungmarken oben („Auf dieser Seite“) bringen dich direkt zu einem Abschnitt.
+„Firma & Nummern“ ist lang; die Abschnitte stehen links unter dem Reiter und bringen dich direkt hin
+(am Handy in der aufklappbaren Liste).
 
 1. **Firmendaten eintragen.** Einstellungen → Firma & Nummern: Firmenname, Straße, PLZ, Ort und USt-IdNr. oder
    Steuernummer, dann „Firma speichern“. Ohne diese Angaben entsteht keine gültige E-Rechnung; die Rechnungsansicht nennt
@@ -119,7 +121,7 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    korrigiert.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
-4. **Rechnung per E-Mail senden.** „E-Mail senden“ schickt das PDF an die Adresse des Kunden; den Text legst du in den
+4. **Rechnung per E-Mail senden.** „E-Mail senden“ nennt dir die Adresse des Kunden und schickt das PDF nach deinem Ja; den Text legst du in den
    E-Mail-Vorlagen fest. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
    mit einem echten Versand.
 
@@ -255,7 +257,8 @@ Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben,
   Datenregel, `module` und `level` für das nötige Recht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“,
   `then` für den Knopf im geöffneten Eintrag und `fallback` für das Ziel, wenn der passende Beleg fehlt. `field` hebt das
   erste leere Eingabefeld hervor, `needs` führt bei fehlender Voraussetzung (z. B. keine ausgestellte Rechnung) dorthin,
-  wo sie entsteht. `MISSION` nennt die Schritte der Strecke „Deine erste Rechnung“.
+  wo sie entsteht. `onUse` hakt einen Schritt ohne Datenregel ab, sobald die Seite
+  `stepDone(id)` meldet (z. B. PDF geladen). `MISSION` nennt die Schritte der Strecke „Deine erste Rechnung“.
 - Die Regel „erledigt“ ist eine reine Funktion in `public/js/tutorial/progress.js`; geprüft in
   `test/tutorialProgress.test.js` (erschöpfend über Faktwerte, Haken und Rechte, dazu: jeder Fakt kommt vom Endpunkt,
   jeder Text existiert in DE und EN).

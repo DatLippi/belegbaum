@@ -852,3 +852,24 @@ ts	id	event	commit	hash	note	result
 2026-12-22T08:40:32Z	tutorial-einstieg	run	f92bbd6	ec4e5620f2d1f5b1	exit 0, 0.1 s	holds
 2026-12-22T08:40:32Z	tutorial-voraussetzung	run	f92bbd6	ec4e5620f2d1f5b1	exit 0, 0.1 s	holds
 2026-12-22T08:40:32Z	tutorial-fuehrung-erledigt	run	f92bbd6	ec4e5620f2d1f5b1	exit 0, 0.1 s	holds
+2026-12-22T09:06:43Z	tutorial-einstieg	amend	bb59c99	378aebf67a550723	was {"property":"Die Strecke „Deine erste Rechnung“ gilt genau dann, wenn der Stand bekannt und kein Schritt gesperrt ist und entweder noch keine Rechnung ausgestellt ist oder sie begonnen wurde und nur Schritte zum Abhaken fehlen; Als Nächstes ist ihr erster offener Schritt","covers":"public/js/tutorial/progress.js","command":"node --test --test-name-pattern='Erste Rechnung' test/tutorialProgress.test.js","level":"exhaustive"} evidence: Runde 4: Abschluss mit missionComplete ergänzt	unchecked
+2026-12-22T09:06:43Z	tutorial-fortschritt-rechte	amend	bb59c99	d697c6d1934a415a	was {"property":"GET /api/onboard/progress zählt je Datenart nur eigene Datensätze der Firma (keine Beispieldaten), Mailversand, Mahnung und Angebotsannahme nur wenn wirklich geschehen, und nur bei Leserecht auf das Modul; ohne Leserecht null (auch für API-Tokens), ohne Anmeldung 401","covers":"src/routes/onboard.js","command":"node --test --test-name-pattern='Fakten und Rechte' test/tutorialProgress.test.js && BELEGBAUM_TEST_DB=1 node --test --test-name-pattern=Tutorial-Fortschritt test/integration/http-onboard.integration.test.js","level":"sampled"} evidence: Runde 4: leere Rechnung über 0 € wurde abgehakt	unchecked
+2026-12-22T09:07:00Z	tutorial-schrittzustand	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:01Z	tutorial-zaehlung	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:01Z	tutorial-neu-erledigt	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:01Z	tutorial-als-naechstes	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:01Z	tutorial-startkapitel	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:01Z	tutorial-kapitel	run	bb59c99	7ec012c59ea47ef6	exit 0, 0.3 s	holds
+2026-12-22T09:07:02Z	tutorial-einstieg	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:02Z	tutorial-voraussetzung	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:02Z	tutorial-fuehrung-erledigt	run	bb59c99	378aebf67a550723	exit 0, 0.1 s	holds
+2026-12-22T09:07:02Z	tutorial-fortschritt-rechte	run	bb59c99	d697c6d1934a415a	exit 0, 1.5 s	holds
+2026-12-22T09:07:04Z	tutorial-schrittzustand	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:04Z	tutorial-zaehlung	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:04Z	tutorial-neu-erledigt	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:04Z	tutorial-als-naechstes	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:05Z	tutorial-startkapitel	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:05Z	tutorial-voraussetzung	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:05Z	tutorial-fuehrung-erledigt	sync	bb59c99	378aebf67a550723	progress.js: missionComplete und Typfeld onUse ergänzt, geprüfte Funktion unverändert, Prüfung grün	holds
+2026-12-22T09:07:05Z	tutorial-kapitel	sync	bb59c99	7ec012c59ea47ef6	onUse bei invoice_pdf, Texte für Abschluss und Hinweise DE/EN, grün	holds
+2026-12-22T09:07:11Z	tutorial-einstieg	mutate	bb59c99	378aebf67a550723	killed 37, survived 2, invalid 0. 39 planted. Report in verify/mutation/tutorial-einstieg.txt	killed 37 of 39

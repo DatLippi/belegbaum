@@ -13,6 +13,8 @@
 // `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste samt Beschriftung. `needs`: Fakt, ohne
 // den der Schritt nicht geht (Zahl 0), und wo man ihn schafft (Text `step.<id>.missing`).
 
+// `onUse`: ohne Datenregel, aber die Seite selbst hakt ab, sobald man die Aktion benutzt (stepDone in views/tutorial.js).
+
 const NEW_INVOICE = '#view a[href="#/invoices/new"]';
 const NEW_QUOTE = '#view a[href="#/quotes/new"]';
 
@@ -43,7 +45,7 @@ export const CHAPTERS = [
     steps: [
       { id: 'invoice_draft', fact: 'invoices', module: 'invoices', level: 'write', route: '/invoices', target: '#view a[href="#/invoices/new"]' },
       { id: 'invoice_issue', fact: 'invoices_issued', module: 'invoices', level: 'write', route: '/invoices', target: '#view tr[data-row-status="draft"]', then: '#btn-issue', fallback: NEW_INVOICE },
-      { id: 'invoice_pdf', module: 'invoices', route: '/invoices', target: '#view tr[data-row-status]', then: '#btn-pdf', fallback: NEW_INVOICE },
+      { id: 'invoice_pdf', onUse: true, module: 'invoices', route: '/invoices', target: '#view tr[data-row-status]', then: '#btn-pdf', fallback: NEW_INVOICE },
       { id: 'invoice_send', fact: 'invoices_emailed', module: 'invoices', level: 'write', route: '/invoices', target: '#view tr[data-row-status]:not([data-row-status="draft"]):not([data-row-status="cancelled"])', then: '#btn-send', fallback: NEW_INVOICE },
     ],
   },

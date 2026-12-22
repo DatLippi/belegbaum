@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { mountNotice, mountFeedback, mountFeedbackMenuItem, unmountFeedback } from './instance.js';
+import { mountNotice, mountFeedbackMenuItem } from './instance.js';
 import { $, $$, html, toast, icon, labelStackTables, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, initDemoButtons } from './onboard.js';
@@ -481,7 +481,6 @@ function renderShell() {
     };
   const helpMenu = $('#help-menu', app);
   mountFeedbackMenuItem(helpMenu);
-  mountFeedback($('.topbar-actions', app));
   $$('[data-locale]', app).forEach((b) => {
     b.onclick = () => { if (b.dataset.locale !== getAdminLocale()) changeLocale(b.dataset.locale); };
   });
@@ -585,7 +584,11 @@ window.addEventListener('belegbaum:user', (e) => {
   }
 });
 // Haken im Tutorial geändert: Anzeige in der Seitenleiste nachziehen
-document.addEventListener('bb-tutorial-progress', () => updateTutorialBadge());
+document.addEventListener('bb-tutorial-progress', () => {
+  updateTutorialBadge();
+  const path = document.getElementById('view')?.dataset.path;
+  if (path) updateGuidePill(path, tutorialCan);
+});
 // Tutorial in der Seitenleiste ein- oder ausgeblendet (Knopf im Tutorial); Hilfe-Menü und Dashboard führen weiter hin
 document.addEventListener('bb-tutorial-sidebar', () => {
   const link = /** @type {HTMLElement | null} */ (document.querySelector('.nav a[href="#/tutorial"]'));
@@ -602,7 +605,6 @@ document.addEventListener('click', (e) => {
 window.addEventListener('belegbaum:unauthorized', () => {
   if (state.user) {
     state.user = null;
-    unmountFeedback();
     renderAuth(app, onAuthSuccess);
   }
 });

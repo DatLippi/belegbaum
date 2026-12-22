@@ -2,7 +2,7 @@
   "files": {
     "public/js/instance.js": {
       "name": "Hinweiszeile, Sperr-Pop-up, Feedback",
-      "description": "Zeigt die Zeile unten, das Pop-up „nicht möglich“ bei gesperrten Funktionen und den Feedback-Knopf mit Formular; auf dem Handy steht Feedback im Hilfe-Menü."
+      "description": "Zeigt die Zeile unten, das Pop-up „nicht möglich“ bei gesperrten Funktionen und den Eintrag „Feedback“ im Hilfe-Menü samt Formular."
     },
     "public/js/look.js": {
       "name": "Optik-Umschalter",
@@ -26,11 +26,11 @@
     },
     "public/js/tutorial/guide.js": {
       "name": "Laufende Führung",
-      "description": "Merkt sich im Browser, welcher Schritt gerade gezeigt wird, welches Kapitel zuletzt offen war und ob die Strecke „Deine erste Rechnung“ begonnen wurde."
+      "description": "Merkt sich im Browser, welcher Schritt gerade gezeigt wird, welches Kapitel zuletzt offen war und ob die Strecke „Deine erste Rechnung“ begonnen oder abgeschlossen wurde."
     },
     "public/js/tutorial/progress.js": {
       "name": "Regeln für den Fortschritt",
-      "description": "Entscheidet, welche Schritte erledigt, offen oder gesperrt sind, wohin „Zeig es mir“ bei fehlender Voraussetzung führt, was als Nächstes kommt und was seit dem letzten Besuch neu erledigt ist."
+      "description": "Entscheidet, welche Schritte erledigt, offen oder gesperrt sind, wohin „Zeig es mir“ bei fehlender Voraussetzung führt, was als Nächstes kommt, ob die erste Rechnung geschafft ist und was seit dem letzten Besuch neu erledigt ist."
     }
   }
 }

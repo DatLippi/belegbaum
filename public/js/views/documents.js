@@ -3,6 +3,7 @@ import { mountAttachments } from '../widgets.js';
 import { $, $$, money, number, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
+import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
 import '../i18n/locales/documents.js';
 
@@ -352,7 +353,10 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       </div>
     </div>`;
 
-  $('#btn-pdf', container).onclick = () => downloadPdf(`${meta.base}/${d.id}/pdf`, `${d.number}.pdf`);
+  $('#btn-pdf', container).onclick = async () => {
+    await downloadPdf(`${meta.base}/${d.id}/pdf`, `${d.number}.pdf`);
+    if (kind === 'invoice') stepDone('invoice_pdf');
+  };
   if (zugferd) showZugferdHint($('#einvoice-hint', container), d.id);
   mountAttachments($('#doc-attachments', container), kind, d.id).catch(() => {});
   if (kind === 'invoice') loadMailStatus($('#doc-mailstatus', container), d.id);
@@ -363,9 +367,15 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       () => toast(publicUrl)
     );
   };
+  // Ausgestellt ist endgültig: ohne beschriebene Position weder ausstellen noch senden
+  const described = d.items.some((it) => String(it.description || '').trim());
   const sendBtn = $('#btn-send', container);
   if (sendBtn) {
     sendBtn.onclick = async () => {
+      // Geht wirklich an den Kunden: vorher Empfänger nennen (ohne Adresse meldet der Server, was fehlt)
+      if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
+      const to = d.client?.email;
+      if (to && !(await confirmDialog(at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to }), { danger: false, okLabel: at('documents.detail.send_email') }))) return;
       sendBtn.disabled = true;
       try {
         const res = await api.post(`/invoices/${d.id}/email`, { to: d.client ? d.client.email : undefined });
@@ -483,7 +493,11 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       }
     };
   };
-  statusAction('#btn-issue', 'sent', at('documents.detail.issue_confirm', { number: d.number }), at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }));
+  // Über 0 € nur mit deutlicher Rückfrage
+  const issueQuestion = at(Number(d.total) > 0 ? 'documents.detail.issue_confirm' : 'documents.detail.issue_confirm_zero', { number: d.number });
+  statusAction('#btn-issue', 'sent', issueQuestion, at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }));
+  const issueBtn = $('#btn-issue', container);
+  if (issueBtn && !described) issueBtn.onclick = () => toast(at('documents.editor.describe_item'), 'error');
   statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
   $('#btn-edit', container).onclick = () => {
     if (!depositLocked) location.hash = `#${meta.base}/${d.id}/edit`;
@@ -935,6 +949,11 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       items: readItems(),
     };
     if (!payload.client_id) return toast(at('documents.editor.pick_client'), 'error');
+    if (!payload.items.some((it) => String(it.description || '').trim())) {
+      toast(at('documents.editor.describe_item'), 'error');
+      /** @type {HTMLElement | null} */ (itemsRoot.querySelector('[data-f=description]'))?.focus();
+      return;
+    }
     try {
       // Der Server ändert den Status bestehender Belege nur über die Statusaktion: erst Inhalt, dann Status
       const res = existing

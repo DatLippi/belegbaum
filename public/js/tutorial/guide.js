@@ -47,7 +47,7 @@ export function endGuide() {
 
 const missionKey = () => `bb-tutorial:mission:v1:${scopeId()}`;
 
-/** Hat dieser Browser die Strecke „Deine erste Rechnung“ schon gezeigt? */
+/** Läuft in diesem Browser die Strecke „Deine erste Rechnung“ (gezeigt, Abschluss noch nicht)? */
 export function missionStarted() {
   try {
     return localStorage.getItem(missionKey()) === '1';
@@ -61,6 +61,15 @@ export function startMission() {
     localStorage.setItem(missionKey(), '1');
   } catch (_) {
     /* privater Modus: die Strecke endet dann mit der ausgestellten Rechnung */
+  }
+}
+
+/** Abschluss gezeigt: Ab jetzt öffnet das Tutorial normal mit den Kapiteln. */
+export function endMission() {
+  try {
+    localStorage.setItem(missionKey(), 'done');
+  } catch (_) {
+    /* privater Modus: nichts gemerkt, also auch kein Abschluss */
   }
 }
 

@@ -73,21 +73,28 @@ export async function renderSettings(container, ctx) {
 }
 
 /**
- * Sprungmarken über einem Reiter mit vielen Karten (z. B. „Firma & Nummern“): je Kartenüberschrift ein Knopf, der
- * die Karte in den Blick holt. Unter drei Karten entfällt die Leiste.
+ * Unterpunkte in der Navigation für einen Reiter mit vielen Karten (z. B. „Firma & Nummern“): je Kartenüberschrift ein
+ * Eintrag unter dem aktiven Reiter, der die Karte in den Blick holt. Unter drei Karten entfallen sie.
  * @param {HTMLElement} body
  */
 function sectionIndex(body) {
   const heads = [...body.querySelectorAll(':scope > .card > .section-title h2, :scope > .card > h2')];
   if (heads.length < 3) return;
-  const nav = document.createElement('nav');
-  nav.className = 'section-index';
-  nav.setAttribute('aria-label', at('settings.section_index'));
-  nav.innerHTML = String(html`<span>${at('settings.section_index')}</span>${heads.map((h, i) => html`<button type="button" data-jump="${i}">${h.textContent}</button>`)}`);
-  body.prepend(nav);
-  nav.querySelectorAll('[data-jump]').forEach((b) => {
-    /** @type {HTMLButtonElement} */ (b).onclick = () => heads[Number(/** @type {HTMLElement} */ (b).dataset.jump)].closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  for (const active of body.closest('.settings-layout')?.querySelectorAll('.settings-nav [data-tab].active') || []) {
+    const sub = document.createElement('div');
+    sub.className = 'settings-sub';
+    sub.setAttribute('role', 'group');
+    sub.setAttribute('aria-label', at('settings.section_index'));
+    sub.innerHTML = String(html`${heads.map((h, i) => html`<button type="button" data-jump="${i}">${h.textContent}</button>`)}`);
+    active.after(sub);
+    sub.querySelectorAll('[data-jump]').forEach((b) => {
+      /** @type {HTMLButtonElement} */ (b).onclick = () => {
+        /** @type {HTMLDetailsElement | null} */ (b.closest('details'))?.removeAttribute('open');
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        heads[Number(/** @type {HTMLElement} */ (b).dataset.jump)].closest('.card')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      };
+    });
+  }
 }
 
 async function renderCompany(body, ctx) {

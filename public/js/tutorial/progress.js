@@ -7,7 +7,7 @@
 
 /**
  * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string,
- *   then?: string, fallback?: string, field?: boolean, needs?: { fact: string, route: string, target: string } }} TutorialStep
+ *   then?: string, fallback?: string, field?: boolean, onUse?: boolean, needs?: { fact: string, route: string, target: string } }} TutorialStep
  * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState
@@ -104,6 +104,21 @@ export function missionState(chapters, ids, facts, manual, can, started = false)
   const goalReached = !goal || goal.state === 'done';
   if (goalReached && !(started && open.every((s) => isManual(s.step)))) return null;
   return { steps, done: steps.length - open.length, total: steps.length, next: { chapter: open[0].chapter, step: open[0].step.id } };
+}
+
+/**
+ * Ist die begonnene Strecke geschafft (alle Schritte erledigt)? Dann zeigt das Tutorial einmal den Abschluss.
+ * @param {TutorialChapter[]} chapters
+ * @param {string[]} ids
+ * @param {Facts | null} facts
+ * @param {ReadonlySet<string>} manual
+ * @param {(module: string, level: string) => boolean} [can]
+ * @param {boolean} [started]
+ */
+export function missionComplete(chapters, ids, facts, manual, can, started = false) {
+  if (!facts || !started) return false;
+  const steps = chapters.flatMap((c) => c.steps);
+  return ids.every((id) => stepState(steps.find((s) => s.id === id), facts, manual, can) === 'done');
 }
 
 /**

@@ -70,7 +70,7 @@
     },
     "public/js/views/tutorial.js": {
       "name": "Tutorial",
-      "description": "Die Tutorial-Seite mit dem Einstieg „Deine erste Rechnung“, Gesamtfortschritt, Kapiteln, Tour und Willkommensseite; dazu die Leiste, die während einer Führung zurück zum Tutorial bringt."
+      "description": "Die Tutorial-Seite mit dem Einstieg „Deine erste Rechnung“, Gesamtfortschritt, Abschluss, Kapiteln, Tour und Willkommensseite; dazu die Leiste, die während einer Führung zurück zum Tutorial bringt."
     }
   }
 }

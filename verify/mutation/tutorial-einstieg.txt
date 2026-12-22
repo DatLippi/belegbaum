@@ -1,14 +1,15 @@
 $ node --test --test-name-pattern='Erste Rechnung' test/tutorialProgress.test.js
 mutate tutorial-einstieg
-files public/js/tutorial/progress.js (lines 93 to 117)
-planted 28 edits, every one this command can make here.
-killed    27. The check failed on a planted defect.
-survived  1. The check passed with the defect in place.
+files public/js/tutorial/progress.js (lines 93 to 123)
+planted 39 edits, every one this command can make here.
+killed    37. The check failed on a planted defect.
+survived  2. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     27 of 28 caught of the defects that ran, 96.4%.
+score     37 of 39 caught of the defects that ran, 94.9%.
 
 survivors. Each is a defect the check did not notice.
   public/js/tutorial/progress.js:94  condition: !facts becomes false
+  public/js/tutorial/progress.js:119  operand: delete !facts ||
 
 next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
@@ -46,3 +47,14 @@ every defect
   killed    public/js/tutorial/progress.js:106  arithmetic: - becomes +. exit 1
   killed    public/js/tutorial/progress.js:106  number: 0 becomes 1. exit 1
   killed    public/js/tutorial/progress.js:106  number: 0 becomes 1. exit 1
+  killed    public/js/tutorial/progress.js:118  boolean: false becomes true. exit 1
+  killed    public/js/tutorial/progress.js:119  condition: !facts || !started becomes true. exit 1
+  killed    public/js/tutorial/progress.js:119  condition: !facts || !started becomes false. exit 1
+  survived  public/js/tutorial/progress.js:119  operand: delete !facts ||
+  killed    public/js/tutorial/progress.js:119  operand: delete || !started. exit 1
+  killed    public/js/tutorial/progress.js:119  logic: || becomes &&. exit 1
+  killed    public/js/tutorial/progress.js:119  boolean: false becomes true. exit 1
+  killed    public/js/tutorial/progress.js:121  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:121  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:121  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:121  word: 'done' becomes 'open'. exit 1

@@ -4,14 +4,14 @@
 // Schritte (nur Schritte ohne Datenregel) merkt sich der Browser je Benutzer. Neue Firmen sehen zuerst eine kurze Strecke
 // „Deine erste Rechnung“ (MISSION); die Kapitel liegen darunter eingeklappt.
 import { api } from '../api.js';
-import { $, $$, html, icon, confirmDialog } from '../ui.js';
+import { $, $$, html, icon, confirmDialog, money, date, statusBadge } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/tutorial.js';
 import '../i18n/locales/onboard.js';
 import { CHAPTERS, MISSION } from '../tutorial/chapters.js';
-import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone, startChapter, missionState, spotFor, guideDone } from '../tutorial/progress.js';
+import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone, startChapter, missionState, missionComplete, spotFor, guideDone } from '../tutorial/progress.js';
 import { spotlight, startTour, showWelcomeScreen } from '../onboard.js';
-import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter, scopeId, missionStarted, startMission, guideBack } from '../tutorial/guide.js';
+import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter, scopeId, missionStarted, startMission, endMission, guideBack } from '../tutorial/guide.js';
 
 /** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
 export const GUIDE_URL = 'https://github.com/datlippi/belegbaum/blob/main/docs/tutorial.md';
@@ -76,6 +76,19 @@ function saveManual(set) {
   }
 }
 
+/**
+ * Eine Seite meldet: Diese Aktion wurde gerade benutzt (z. B. PDF geöffnet). Gilt nur für Schritte mit `onUse`; der Haken
+ * liegt wie die von Hand gesetzten im Browser. Läuft gerade die Führung zu diesem Schritt, ist sie damit am Ziel.
+ * @param {string} id
+ */
+export function stepDone(id) {
+  if (!CHAPTERS.some((c) => c.steps.some((s) => s.id === id && s.onUse))) return;
+  saveManual(loadManual().add(id));
+  const guide = currentGuide();
+  if (guide?.step === id) startGuide({ ...guide, repeat: false });
+  document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
+}
+
 /** Zuletzt geladene Fakten; die Seitenleiste zeigt daraus den Gesamtfortschritt. */
 let lastFacts = null;
 /** Zählt jedes Verfallen mit, damit eine noch laufende Abfrage keinen alten Stand nachträgt. */
@@ -118,7 +131,7 @@ export async function tutorialSummary(can) {
   if (!facts) return null;
   const manual = loadManual();
   const first = mission(facts, manual, can);
-  const overall = overallProgress(CHAPTERS, facts, manual, can);
+  const overall = overallProgress(CHAPTERS, facts, manual, can, openingChapter(facts, manual, can).prefer);
   return { ...overall, next: first?.next || overall.next, mission: !!first };
 }
 
@@ -140,6 +153,28 @@ function saveSeen(ids) {
     localStorage.setItem(seenKey(), JSON.stringify(ids));
   } catch (_) {
     /* privater Modus: dann gibt es keine „neu erledigt“-Meldung */
+  }
+}
+
+/**
+ * Kapitel, mit dem das Tutorial öffnet, und Kapitel für „Als Nächstes“. Dashboard und Tutorial rechnen beide hiermit,
+ * damit sie denselben nächsten Schritt nennen.
+ * @param {Record<string, number | boolean | null> | null} facts
+ * @param {Set<string>} manual
+ * @param {(mod: string, level?: string) => boolean} can
+ * @param {string} [query] Kapitel aus der Adresse
+ */
+function openingChapter(facts, manual, can, query) {
+  const fresh = new Set(freshlyDone(loadSeen(), doneIds(CHAPTERS, facts || {}, manual, can)));
+  return { ...startChapter(CHAPTERS, { query, guide: currentGuide()?.chapter, fresh, last: lastChapter() }), fresh };
+}
+
+/** Die zuletzt ausgestellte Rechnung für den Abschluss der Strecke; ohne Antwort bleibt der Beleg weg. */
+async function latestIssued() {
+  try {
+    return (await api.get('/invoices?limit=20')).data.find((i) => i.status !== 'draft' && Number(i.total) > 0) || null;
+  } catch (_) {
+    return null;
   }
 }
 
@@ -166,19 +201,23 @@ export async function renderTutorial(container, ctx, query = {}) {
   let manual = loadManual();
   // Seit dem letzten Besuch erledigt: Haken springen sichtbar um, der Balken wächst vom alten Stand
   const seen = loadSeen();
-  const fresh = new Set(freshlyDone(seen, doneIds(CHAPTERS, facts || {}, manual, can)));
   let barFrom = seen ? seen.length : null;
   // Wieder im Tutorial: die Führung ist zu Ende. Ohne Kapitel in der Adresse geht es dort weiter, wo zuletzt etwas
   // erledigt oder gezeigt wurde; das bestimmt auch „Als Nächstes“.
-  const guide = currentGuide();
+  const start = openingChapter(facts, manual, can, query.ch);
+  const { fresh } = start;
   endGuide();
-  const start = startChapter(CHAPTERS, { query: query.ch, guide: guide?.chapter, fresh, last: lastChapter() });
-  const prefer = start.prefer;
+  let prefer = start.prefer;
+  // Merken, damit das Dashboard danach denselben nächsten Schritt nennt
+  if (prefer) rememberChapter(prefer);
   let current = start.current;
   let firstDraw = true;
   // Einstieg „Deine erste Rechnung“: Die Kapitel liegen eingeklappt darunter, außer die Adresse nennt eines
   let allOpen = !!start.current && !!query.ch;
-  let missionFinished = false;
+  // Alle vier Schritte geschafft: einmal den Abschluss mit der fertigen Rechnung zeigen
+  let finished = missionComplete(CHAPTERS, MISSION, facts, manual, can, missionStarted());
+  let receipt = finished ? await latestIssued() : null;
+  if (finished) endMission();
 
   const draw = () => {
     const track = mission(facts, manual, can);
@@ -226,6 +265,31 @@ export async function renderTutorial(container, ctx, query = {}) {
             })}
           </ol>
         </section>`;
+    const sendOpen = facts && stepState(CHAPTERS.flatMap((c) => c.steps).find((s) => s.id === 'invoice_send'), facts, manual, can) === 'open';
+    const finishCard = () => html`
+        <section class="card tut-mission tut-finish" aria-labelledby="tut-mission-title">
+          <header>
+            <h2 id="tut-mission-title" tabindex="-1"><span class="tut-mark done" aria-hidden="true">${icon('check')}</span> ${at('tutorial.mission.done_title')}</h2>
+            <p class="muted">${at('tutorial.mission.finished')}</p>
+          </header>
+          <div class="tut-finish-body">
+            ${receipt
+              ? html`<a class="tut-receipt" href="#/invoices/${receipt.id}">
+                  <span class="tut-receipt-top"><strong>${receipt.number}</strong> ${statusBadge(receipt.effective_status || receipt.status)}</span>
+                  <span>${receipt.client_name}</span>
+                  <span class="muted">${date(receipt.invoice_date)}</span>
+                  <span class="tut-receipt-total">${money(receipt.total, receipt.currency)}</span>
+                </a>`
+              : ''}
+            <div class="tut-finish-next">
+              <h3>${at('tutorial.mission.next_title')}</h3>
+              <span class="btn-group">
+                ${sendOpen ? html`<button class="btn primary" data-show="invoice_send">${icon('mail')} ${at('tutorial.mission.next_send')}</button>` : ''}
+                <button class="btn" data-ch="firma">${at('tutorial.mission.next_company')}</button>
+              </span>
+            </div>
+          </div>
+        </section>`;
     const hero = () => html`
         <section class="card tut-hero">
           <div class="tut-hero-text">
@@ -235,7 +299,7 @@ export async function renderTutorial(container, ctx, query = {}) {
               ${facts ? html`<span class="muted nowrap">${overall.percent} %</span>` : ''}
             </div>
             ${facts ? bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }), barFrom == null ? overall.done : Math.min(barFrom, overall.done)) : ''}
-            ${missionFinished ? html`<p class="tut-fresh" role="status">${icon('check')} <span>${at('tutorial.mission.finished')}</span></p>` : freshLine}
+            ${freshLine}
             ${facts ? '' : html`<p class="tut-warn">${at('tutorial.load_failed')}</p>`}
           </div>
           <div class="tut-next">
@@ -247,6 +311,15 @@ export async function renderTutorial(container, ctx, query = {}) {
               : html`<div class="muted">${at('tutorial.next_none')}</div>`}
           </div>
         </section>`;
+    const states = chapter.steps.map((s) => {
+      const state = stepState(s, facts || {}, manual, can);
+      // Fortschritt nicht geladen: Der Stand ist unbekannt, nicht gesperrt; „Zeig es mir“ geht trotzdem
+      const unknown = !facts && state === 'locked' && (!s.module || can(s.module, s.level || 'read'));
+      return { st: unknown ? 'open' : state, unknown };
+    });
+    // Nur ein Schritt ist ausgeklappt: der nächste, sonst der erste offene des Kapitels
+    const nextHere = chapter.steps.findIndex((s) => s.id === overall.next?.step);
+    const unfolded = nextHere >= 0 ? nextHere : states.findIndex((x) => x.st === 'open');
     const chapters = () => html`
         <div class="tut-layout">
           <nav class="tut-chapters" aria-label="${at('tutorial.chapters')}">
@@ -262,29 +335,27 @@ export async function renderTutorial(container, ctx, query = {}) {
               <div class="label">${at('tutorial.chapter_n_of', { n: chIndex + 1, total: CHAPTERS.length })}${facts ? html` · ${cp.total ? at('tutorial.chapter_done', { done: cp.done, total: cp.total }) : at('tutorial.chapter_locked')}` : ''}</div>
               <h2 id="tut-ch-title" tabindex="-1">${chT(chapter.id, 'title')}</h2>
               <p class="muted">${chT(chapter.id, 'intro')}</p>
+              ${states.some((x) => x.st === 'locked') ? html`<p class="tut-locked-note">${icon('lock')} <span>${at('tutorial.locked_hint')}</span></p>` : ''}
             </header>
             <ol class="tut-steps">
               ${chapter.steps.map((s, i) => {
-                const state = stepState(s, facts || {}, manual, can);
-                // Fortschritt nicht geladen: Der Stand ist unbekannt, nicht gesperrt; „Zeig es mir“ geht trotzdem
-                const unknown = !facts && state === 'locked' && (!s.module || can(s.module, s.level || 'read'));
-                const st = unknown ? 'open' : state;
-                const isNext = overall.next?.step === s.id;
+                const { st, unknown } = states[i];
+                const isNext = i === nextHere;
                 return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''} ${fresh.has(s.id) && st === 'done' ? 'just-done' : ''}" data-step="${s.id}">
                   ${marker(st, i + 1)}
-                  <div class="tut-step-body">
-                    <h3>${stepT(s.id, 'title')} ${isNext ? html`<span class="badge sent">${at('tutorial.next')}</span>` : ''}</h3>
+                  ${st === 'locked' ? html`<h3>${stepT(s.id, 'title')}</h3>` : html`<details class="tut-step-body" ${i === unfolded ? 'open' : ''}>
+                    <summary><h3>${stepT(s.id, 'title')} ${isNext ? html`<span class="badge sent">${at('tutorial.next')}</span>` : ''}</h3> ${icon('chevron')}</summary>
                     <p>${stepT(s.id, 'text')}</p>
                     <div class="tut-step-foot">
-                      <span class="muted tut-hint">${unknown ? at('tutorial.unknown_hint') : st === 'locked' ? at('tutorial.locked_hint') : isManual(s) ? at('tutorial.manual_hint') : at('tutorial.auto_hint')}</span>
+                      <span class="muted tut-hint">${unknown ? at('tutorial.unknown_hint') : s.onUse ? at('tutorial.use_hint') : isManual(s) ? at('tutorial.manual_hint') : at('tutorial.auto_hint')}</span>
                       <span class="btn-group">
-                        ${st !== 'locked' && isManual(s)
+                        ${isManual(s)
                           ? html`<button class="btn sm ghost" data-toggle="${s.id}">${st === 'done' ? at('tutorial.mark_open') : html`${icon('check')} ${at('tutorial.mark_done')}`}</button>`
                           : ''}
-                        ${st !== 'locked' ? html`<button class="btn sm" data-show="${s.id}">${icon('arrow')} ${at('tutorial.show')}</button>` : ''}
+                        <button class="btn sm" data-show="${s.id}">${icon('arrow')} ${at('tutorial.show')}</button>
                       </span>
                     </div>
-                  </div>
+                  </details>`}
                 </li>`;
               })}
             </ol>
@@ -303,7 +374,7 @@ export async function renderTutorial(container, ctx, query = {}) {
               <summary>${at('tutorial.mission.all', { n: CHAPTERS.length })} <span class="muted">${at('tutorial.overall', { done: overall.done, total: overall.total })}</span> ${icon('chevron')}</summary>
               ${chapters()}
             </details>`
-          : html`${hero()}${chapters()}`}
+          : html`${finished ? finishCard() : hero()}${chapters()}`}
 
         <div class="tut-tools">
           <a class="btn ghost sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.guide_link')}</a>
@@ -318,6 +389,7 @@ export async function renderTutorial(container, ctx, query = {}) {
     $$('[data-ch]', container).forEach((b) => {
       b.onclick = () => {
         current = b.dataset.ch;
+        prefer = current; // „Als Nächstes“ folgt dem gewählten Kapitel
         rememberChapter(current);
         history.replaceState(null, '', `#/tutorial?ch=${current}`);
         draw();
@@ -327,16 +399,20 @@ export async function renderTutorial(container, ctx, query = {}) {
       };
     });
     $$('[data-toggle]', container).forEach((b) => {
-      b.onclick = () => {
+      b.onclick = async () => {
         const id = b.dataset.toggle;
         const next = new Set(manual);
         if (next.has(id)) next.delete(id);
         else next.add(id);
         manual = next;
         saveManual(manual);
-        missionFinished = !!track && !mission(facts, manual, can);
+        if (track && missionComplete(CHAPTERS, MISSION, facts, manual, can, true)) {
+          finished = true;
+          receipt = await latestIssued();
+          endMission();
+        }
         draw();
-        ($(`[data-toggle="${id}"]`, container) || $('#tut-mission-title', container) || $('#tut-ch-title', container))?.focus({ preventScroll: true });
+        (track ? $('#tut-mission-title', container) : $(`[data-step="${id}"] summary`, container) || $('#tut-ch-title', container))?.focus({ preventScroll: true });
         document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
       };
     });
@@ -396,11 +472,12 @@ export async function renderTutorial(container, ctx, query = {}) {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(grow));
     else grow();
     // Beim Zurückkommen zum ersten frisch erledigten Schritt scrollen, damit man den Haken umspringen sieht
-    const justDone = firstDraw ? $(track && !allOpen ? '.tut-track-step.just-done' : '.tut-step.just-done', container) : null;
+    const justDone = firstDraw && !finished ? $(track && !allOpen ? '.tut-track-step.just-done' : '.tut-step.just-done', container) : null;
     if (justDone && typeof justDone.scrollIntoView === 'function') {
       const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       justDone.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     }
+    if (firstDraw && finished) window.scrollTo?.(0, 0); // Abschluss von oben zeigen, nicht an der alten Stelle
     // Link auf ein Kapitel, während oben noch der Einstieg steht: das Kapitel in den Blick holen
     if (firstDraw && track && allOpen && !justDone) $('.tut-chapter', container)?.scrollIntoView?.({ block: 'start' });
     firstDraw = false;
@@ -442,7 +519,7 @@ export async function updateGuidePill(path, can) {
   pill.innerHTML = String(html`${icon(done ? 'check' : 'map')}
     <span class="guide-pill-text"><strong>${done ? at('tutorial.guide.done', { step: stepT(found.id, 'title') }) : stepT(found.id, 'title')}</strong>
       <span>${chT(guide.chapter, 'title')}</span></span>
-    <a class="btn sm${done ? ' primary' : ''}" href="${guideBack(guide)}" aria-label="${at('tutorial.back')}">${icon('back')} <span class="guide-pill-back">${at('tutorial.back')}</span></a>
+    <a class="btn sm${done ? ' primary' : ''}" href="${guideBack(guide)}" aria-label="${at('tutorial.back')}">${icon('back')} <span class="guide-pill-back">${at('tutorial.back')}</span><span class="guide-pill-short">${at('tutorial.title')}</span></a>
     <button type="button" class="guide-pill-close" aria-label="${at('tutorial.guide.close')}">×</button>`);
   /** @type {HTMLButtonElement} */ (pill.querySelector('.guide-pill-close')).onclick = () => {
     endGuide();

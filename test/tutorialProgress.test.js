@@ -281,6 +281,21 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
   assert.equal(missionState(only, ['m'], {}, new Set(), undefined, true).next.step, 'm');
 });
 
+test('Erste Rechnung geschafft: nur begonnen und mit allen Schritten erledigt', async () => {
+  const { missionComplete } = await load('public/js/tutorial/progress.js');
+  const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
+  const all = { clients: 1, invoices: 1, invoices_issued: 1 };
+  const pdf = new Set(['invoice_pdf']);
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, undefined, true), true);
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf), false, 'nicht begonnen');
+  assert.equal(missionComplete(CHAPTERS, MISSION, null, pdf, undefined, true), false, 'Stand unbekannt');
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, new Set(), undefined, true), false, 'PDF fehlt');
+  for (const key of Object.keys(all)) for (const v of [0, null]) {
+    assert.equal(missionComplete(CHAPTERS, MISSION, { ...all, [key]: v }, pdf, undefined, true), false, `${key}=${v}`);
+  }
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, (_mod, level) => level === 'read', true), false, 'gesperrt');
+});
+
 test('Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteht; sonst zum Schritt', async () => {
   const { spotFor } = await load('public/js/tutorial/progress.js');
   const step = { id: 's', route: '/a', target: '#a', needs: { fact: 'x', route: '/b', target: '#b' } };
