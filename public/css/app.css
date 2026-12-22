@@ -291,6 +291,8 @@ tfoot td { border-top: 1px solid var(--text); }
 .row-link { cursor: pointer; }
 .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
 
+/* Lange Wörter (Variablennamen, Adressen) brechen um, statt die Seite breiter zu machen */
+.card p { overflow-wrap: break-word; }
 /* Listen als Karten auf Handy und Tablet: Spaltennamen kommen aus data-label (labelStackTables in ui.js) */
 @media (max-width: 900px) {
   table.stack thead { display: none; }

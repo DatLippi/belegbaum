@@ -1320,14 +1320,14 @@ async function renderBackup(body, ctx) {
         <div class="inline"><input type="file" id="bk-file" accept=".gz,.tgz,application/gzip" style="width:auto"><button class="btn danger" id="bk-upload">${at('settings.backup.restore_upload')}</button></div>
       </div>
     </div>
-    <div class="card mt-16"><div class="table-wrap"><table>
+    <div class="card mt-16"><div class="table-wrap"><table class="stack">
       <thead><tr><th>${at('settings.backup.th_created')}</th><th>${at('common.field.type')}</th><th class="num">${at('settings.backup.th_size')}</th><th class="num">${at('settings.backup.th_companies')}</th><th>${at('settings.backup.th_file')}</th><th></th></tr></thead>
       <tbody>${
         list.length
           ? list
               .map(
                 (b) => html`<tr>
-        <td>${dateTime(b.created_at)}</td>
+        <td class="stack-title">${dateTime(b.created_at)}</td>
         <td><span class="badge ${b.kind === 'pre-restore' || b.kind === 'update' ? 'partial' : 'neutral'}">${BACKUP_KIND[b.kind] ? at(BACKUP_KIND[b.kind]) : b.kind}</span></td>
         <td class="num">${fileSize(b.size)}</td>
         <td class="num">${b.companies_count ?? '–'}</td>
