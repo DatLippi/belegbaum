@@ -1,0 +1,48 @@
+$ node --test --test-name-pattern='Erste Rechnung' test/tutorialProgress.test.js
+mutate tutorial-einstieg
+files public/js/tutorial/progress.js (lines 93 to 117)
+planted 28 edits, every one this command can make here.
+killed    27. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     27 of 28 caught of the defects that ran, 96.4%.
+
+survivors. Each is a defect the check did not notice.
+  public/js/tutorial/progress.js:94  condition: !facts becomes false
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    public/js/tutorial/progress.js:93  boolean: false becomes true. exit 1
+  killed    public/js/tutorial/progress.js:94  condition: !facts becomes true. exit 1
+  survived  public/js/tutorial/progress.js:94  condition: !facts becomes false
+  killed    public/js/tutorial/progress.js:96  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:97  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:100  condition: steps.some((s) => s.state === 'locked') becomes true. exit 1
+  killed    public/js/tutorial/progress.js:100  condition: steps.some((s) => s.state === 'locked') becomes false. exit 1
+  killed    public/js/tutorial/progress.js:100  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:100  word: 'locked' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:100  word: 'locked' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:101  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:101  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:101  word: 'open' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:102  condition: !open.length becomes true. exit 1
+  killed    public/js/tutorial/progress.js:102  condition: !open.length becomes false. exit 1
+  killed    public/js/tutorial/progress.js:104  logic: || becomes &&. exit 1
+  killed    public/js/tutorial/progress.js:104  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:104  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:104  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:105  condition: goalReached && !(started && open.every((s) => isManual(s.step))) becomes true. exit 1
+  killed    public/js/tutorial/progress.js:105  condition: goalReached && !(started && open.every((s) => isManual(s.step))) becomes false. exit 1
+  killed    public/js/tutorial/progress.js:105  operand: delete goalReached &&. exit 1
+  killed    public/js/tutorial/progress.js:105  operand: delete && !(started && open.every((s) => isManual(s.step))). exit 1
+  killed    public/js/tutorial/progress.js:105  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:105  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:106  arithmetic: - becomes +. exit 1
+  killed    public/js/tutorial/progress.js:106  number: 0 becomes 1. exit 1
+  killed    public/js/tutorial/progress.js:106  number: 0 becomes 1. exit 1

@@ -6,9 +6,15 @@ denselben elf Kapiteln wie das Tutorial in der App (**Hilfe → Tutorial** oder 
 
 Das Tutorial in der App hakt jeden Schritt selbst ab, sobald er in deinen Daten steht, und „Zeig es mir“ öffnet die
 richtige Seite und hebt den passenden Knopf hervor. Solange du an einem gezeigten Schritt arbeitest, bleibt unten eine
-Leiste mit dem Schritt stehen; „Zurück zum Kapitel“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
+Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
 zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
 „Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
+
+In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 4 Schritten** (Kunde,
+Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
+die erste Rechnung fertig ist.
+
+![Einstieg in einer neuen Firma: vier Schritte bis zur ersten Rechnung](media/tutorial/18-erste-rechnung.png)
 
 Alle Bilder stammen aus der Demo-Instanz (`npm run seed`, erfundene Firma „Mustermann IT-Services“).
 
@@ -64,11 +70,12 @@ Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens z
 Klassisch), Kundenportal, API-Dokumentation und Abmelden. Sprache und Optik gelten für dein Konto auf jedem Gerät.
 
 **Hilfe-Menü** (Fragezeichen): „Hilfe zu dieser Seite“ springt ins Tutorial-Kapitel, das die offene Seite erklärt.
-Darunter: das Tutorial, die kurze Tour durch die Oberfläche, die Willkommensseite und diese Anleitung.
+Darunter: das Tutorial und diese Anleitung. Die kurze Tour durch die Oberfläche und die Willkommensseite startest du unten
+auf der Tutorial-Seite.
 
 **Dashboard.** Vier Kennzahlen (Umsatz, offene Forderungen, Überfälliges, Ausgaben), der Verlauf der letzten zwölf
 Monate und rechts **Als Nächstes**: überfällige Rechnungen, Entwürfe, offene Rechnungen und der nächste Tutorial-Schritt,
-jeweils mit einem Klick auf der richtigen Seite.
+jeweils mit einem Klick auf der richtigen Seite. Solange es noch keine Rechnung gibt, steht hier nur der Weg zur ersten.
 
 ## Kapitel 1: Firma einrichten
 
@@ -246,12 +253,17 @@ Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben,
 
 - Kapitel und Schritte stehen in `public/js/tutorial/chapters.js`: je Schritt `id`, optional `fact` (+ `min`) als
   Datenregel, `module` und `level` für das nötige Recht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“,
-  `then` für den Knopf im geöffneten Eintrag und `fallback` für das Ziel, wenn der passende Beleg fehlt.
+  `then` für den Knopf im geöffneten Eintrag und `fallback` für das Ziel, wenn der passende Beleg fehlt. `field` hebt das
+  erste leere Eingabefeld hervor, `needs` führt bei fehlender Voraussetzung (z. B. keine ausgestellte Rechnung) dorthin,
+  wo sie entsteht. `MISSION` nennt die Schritte der Strecke „Deine erste Rechnung“.
 - Die Regel „erledigt“ ist eine reine Funktion in `public/js/tutorial/progress.js`; geprüft in
   `test/tutorialProgress.test.js` (erschöpfend über Faktwerte, Haken und Rechte, dazu: jeder Fakt kommt vom Endpunkt,
   jeder Text existiert in DE und EN).
 - Die Fakten liefert `GET /api/onboard/progress` (`src/routes/onboard.js`, Liste `PROGRESS_COUNTS`): Zahlen je Datenart
   der Firma, `null` ohne Leserecht. Eine neue Datenregel braucht dort einen Eintrag und eine Zeile in `src/openapi.js`.
-- Texte: `public/js/i18n/locales/tutorial.js` (`tutorial.ch.<id>.title|intro`, `tutorial.step.<id>.title|text|show`).
+- Texte: `public/js/i18n/locales/tutorial.js` (`tutorial.ch.<id>.title|intro`, `tutorial.step.<id>.title|text|show`,
+  dazu `then` und `missing`). `show` sagt, was als Nächstes einzutragen oder zu klicken ist und woran man merkt, dass es
+  geklappt hat; den Namen des Knopfs nur zu wiederholen hilft niemandem.
 - Diese Anleitung und ihre Bilder (`docs/media/tutorial/`) entstehen aus der Demo-Instanz; nach Änderungen an der
-  Oberfläche die Bilder neu aufnehmen, nur mit Demo-Daten.
+  Oberfläche die Bilder neu aufnehmen, nur mit Demo-Daten aus einer frisch gefüllten Datenbank: `npm run test:ui`
+  hinterlässt XSS-Proben als Kundennamen.

@@ -95,17 +95,17 @@ export function initDemoButtons(onLoaded) {
 export async function showWelcomeScreen(onDone) {
   const draw = (withDemo, demoAllowed) => {
     const modal = openModal({
-      title: '',
+      title: at('onboard.welcome.title'),
       bodyHtml: html`
         <div class="onboard-welcome">
-          <div class="onboard-brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
-          <h1>${at('onboard.welcome.title')}</h1>
           <p class="muted">${at('onboard.welcome.subtitle')}</p>
-          <ul class="onboard-steps">
+          <ol class="onboard-steps">
             <li>${at('onboard.welcome.step1')}</li>
             <li>${at('onboard.welcome.step2')}</li>
             <li>${at('onboard.welcome.step3')}</li>
-          </ul>
+            <li>${at('onboard.welcome.step4')}</li>
+          </ol>
+          <p class="muted">${at('onboard.welcome.after')}</p>
           ${demoAllowed
             ? html`<label class="onboard-demo">
                 <input type="checkbox" id="onboard-demo" ${withDemo ? 'checked' : ''}>
@@ -308,6 +308,14 @@ function firstVisible(selectorList) {
   return null;
 }
 
+/** Erstes leeres Eingabefeld der Selektorliste, sonst das erste sichtbare; mit Beschriftung (umgebendes `.field`). */
+function firstField(selectorList) {
+  const all = [...document.querySelectorAll(selectorList)].filter((el) => el.getClientRects().length);
+  const empty = all.find((el) => el instanceof HTMLInputElement && !['checkbox', 'file'].includes(el.type) && !el.value.trim());
+  const el = empty || firstVisible(selectorList);
+  return /** @type {HTMLElement | null} */ (el?.closest('.field') || el);
+}
+
 /**
  * Lädt driver.js 1.x aus `public/vendor/` (siehe dortige README) einmalig.
  * @returns {Promise<any>} Fabrik `driver()` oder `null`, wenn das Skript nicht lädt
@@ -325,6 +333,8 @@ async function ensureDriver() {
   return createDriver;
 }
 
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select, textarea';
+
 /** So lange nach dem Zeichnen der Ansicht darf eine Liste noch laden, bevor das Ersatzziel gilt. */
 const LIST_GRACE_MS = 900;
 
@@ -334,12 +344,13 @@ const LIST_GRACE_MS = 900;
  * Der Knopf der Erklärung führt zurück ins Tutorial; × schließt nur.
  * `fallback`: anderes Ziel, wenn die Liste keinen passenden Beleg hat (z. B. „Neue Rechnung“), mit eigenem Text.
  * `then`: Öffnet der Benutzer danach einen Eintrag der Liste, geht die Hervorhebung dort auf den Knopf der Aufgabe über.
- * @param {{ route: string, target?: string, title: string, text: string, backHash: string,
+ * `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste.
+ * @param {{ route: string, target?: string, field?: boolean, title: string, text: string, backHash: string,
  *   fallback?: { target: string, text: string }, then?: { target: string, text: string }, quiet?: boolean }} spot
  *   `quiet`: ohne Ziel nichts zeigen
  * @returns {Promise<boolean>} ob das Ziel gefunden wurde
  */
-export async function spotlight({ route, target, title, text, backHash, fallback, then, quiet = false }) {
+export async function spotlight({ route, target, field = false, title, text, backHash, fallback, then, quiet = false }) {
   const factory = await ensureDriver();
   if (!factory) return false;
   const wanted = '#' + route;
@@ -354,7 +365,7 @@ export async function spotlight({ route, target, title, text, backHash, fallback
     // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
     drawnAt = drawnAt || Date.now();
-    el = firstVisible(target);
+    el = field ? firstField(target) : firstVisible(target);
     // Die Liste lädt nach der Ansicht; erst danach steht fest, dass der passende Beleg fehlt
     if (!el && fallback && Date.now() - drawnAt > LIST_GRACE_MS) {
       el = firstVisible(fallback.target);
@@ -384,7 +395,12 @@ export async function spotlight({ route, target, title, text, backHash, fallback
       driver.destroy();
       location.hash = backHash;
     },
-    onDestroyStarted: (_el, _step, { driver }) => driver.destroy(),
+    onDestroyStarted: (_el, _step, { driver }) => {
+      driver.destroy();
+      // Esc oder ×: Der Fokus geht auf das gezeigte Ziel, sonst stünde er wieder am Seitenanfang
+      const goal = /** @type {HTMLElement | null | undefined} */ (el?.matches(FOCUSABLE) ? el : el?.querySelector(FOCUSABLE));
+      setTimeout(() => goal?.isConnected && goal.focus({ preventScroll: true }), 0);
+    },
     onDestroyed: () => {
       window.removeEventListener('hashchange', leave);
       el?.removeEventListener('click', handOver, true);
@@ -399,9 +415,9 @@ export async function spotlight({ route, target, title, text, backHash, fallback
   // sonst alles außerhalb des Ziels, auch das eben geöffnete Formular
   /** @param {Event} e */
   function handOver(e) {
-    const field = e.type === 'focusin' ? /** @type {HTMLElement} */ (e.target) : null;
+    const touched = e.type === 'focusin' ? /** @type {HTMLElement} */ (e.target) : null;
     d.destroy();
-    if (field) setTimeout(() => field.focus(), 0); // driver.js gibt den Fokus an die vorige Stelle zurück
+    if (touched) setTimeout(() => touched.focus(), 0); // driver.js gibt den Fokus an die vorige Stelle zurück
   }
   const dialogs = new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length)) d.destroy(); });
   el?.addEventListener('click', handOver, true);
@@ -426,7 +442,7 @@ export async function spotlight({ route, target, title, text, backHash, fallback
 export async function startTour() {
   if (!(await ensureDriver())) return;
   if (!location.hash.startsWith('#/dashboard')) location.hash = '#/dashboard';
-  await waitFor('.kpi');
+  await waitFor('#view .card');
   const tour = createDriver({
     animate: true,
     overlayOpacity: 0.55,

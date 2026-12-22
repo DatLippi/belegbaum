@@ -29,7 +29,7 @@ export async function renderBanks(container, ctx) {
       </div>
       <div class="card"><div class="table-wrap"><table>
         <thead><tr><th>${at('common.field.date')}</th><th>${at('banks.col.counterparty')}</th><th>${at('banks.col.reference')}</th><th class="num">${at('common.field.amount')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
-        <tbody>${txns.length ? txns.map((t) => html`<tr>
+        <tbody>${txns.length ? txns.map((t) => html`<tr data-txn="${t.id}">
           <td>${date(t.booking_date)}</td>
           <td><strong>${t.counterparty || '–'}</strong></td>
           <td class="muted">${(t.reference || '').slice(0, 50)}</td>

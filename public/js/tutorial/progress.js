@@ -7,7 +7,7 @@
 
 /**
  * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string,
- *   then?: string, fallback?: string }} TutorialStep
+ *   then?: string, fallback?: string, field?: boolean, needs?: { fact: string, route: string, target: string } }} TutorialStep
  * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState
@@ -74,6 +74,65 @@ export function overallProgress(chapters, facts, manual, can, preferChapter = nu
     if (i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter))) next = { chapter: ch.id, step: ch.steps[i].id };
   }
   return { done, total, next, percent: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/**
+ * Der Einstieg „Deine erste Rechnung“: wenige Schritte aus verschiedenen Kapiteln als eine kurze Strecke. Ziel ist der
+ * letzte Schritt mit Datenregel (die ausgestellte Rechnung). Solange es offen ist, gilt die Strecke; danach nur noch,
+ * wenn sie begonnen wurde (`started`) und ausschließlich Schritte zum Abhaken fehlen. Wer schon Rechnungen
+ * ausgestellt hat oder einen der Schritte nicht darf, bekommt sie nicht (`null`), ebenso bei unbekanntem Stand.
+ * @param {TutorialChapter[]} chapters
+ * @param {string[]} ids  Schritt-IDs in der Reihenfolge der Strecke
+ * @param {Facts | null} facts
+ * @param {ReadonlySet<string>} manual
+ * @param {(module: string, level: string) => boolean} [can]
+ * @param {boolean} [started]
+ * @returns {{ steps: Array<{ chapter: string, step: TutorialStep, state: StepState }>, done: number, total: number,
+ *   next: { chapter: string, step: string } } | null}
+ */
+export function missionState(chapters, ids, facts, manual, can, started = false) {
+  if (!facts) return null;
+  const steps = ids.map((id) => {
+    const chapter = chapters.find((c) => c.steps.some((s) => s.id === id));
+    const step = chapter.steps.find((s) => s.id === id);
+    return { chapter: chapter.id, step, state: stepState(step, facts, manual, can) };
+  });
+  if (steps.some((s) => s.state === 'locked')) return null;
+  const open = steps.filter((s) => s.state === 'open');
+  if (!open.length) return null;
+  const goal = steps.filter((s) => s.step.fact).pop();
+  const goalReached = !goal || goal.state === 'done';
+  if (goalReached && !(started && open.every((s) => isManual(s.step)))) return null;
+  return { steps, done: steps.length - open.length, total: steps.length, next: { chapter: open[0].chapter, step: open[0].step.id } };
+}
+
+/**
+ * Wohin „Zeig es mir“ führt: Fehlt nachweislich die Voraussetzung (`needs`, z. B. eine ausgestellte Rechnung vor der
+ * Zahlung), dorthin, wo sie entsteht, mit dem Text `missing`; sonst zum Schritt selbst. Ein unbekannter Stand hält
+ * niemanden auf.
+ * @param {TutorialStep} step
+ * @param {Facts | null} facts
+ * @returns {{ route: string, target: string | undefined, text: 'show' | 'missing' }}
+ */
+export function spotFor(step, facts) {
+  if (step.needs && facts && facts[step.needs.fact] === 0) return { route: step.needs.route, target: step.needs.target, text: 'missing' };
+  return { route: step.route, target: step.target, text: 'show' };
+}
+
+/**
+ * Hat die laufende Führung ihr Ziel erreicht? War der Schritt beim Start offen, genügt „erledigt“. War er schon
+ * erledigt (`before` = Zahl beim Start, z. B. mit Demo-Daten), zählt nur, was seitdem dazukam.
+ * @param {TutorialStep} step
+ * @param {Facts | null} facts
+ * @param {ReadonlySet<string>} manual
+ * @param {(module: string, level: string) => boolean} [can]
+ * @param {{ repeat?: boolean, before?: number | null }} [guide]
+ */
+export function guideDone(step, facts, manual, can, { repeat = false, before = null } = {}) {
+  if (stepState(step, facts || {}, manual, can) !== 'done') return false;
+  if (!repeat) return true;
+  const now = step.fact ? facts?.[step.fact] : null;
+  return typeof now === 'number' && typeof before === 'number' && now > before;
 }
 
 /**

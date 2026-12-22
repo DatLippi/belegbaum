@@ -8,12 +8,14 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 ### Added
 
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
-  me" opens the right page and highlights the button, and steps tick themselves off from the company's own data
+  me" opens the right page and highlights the button or field, and steps tick themselves off from the company's own data
   (`GET /api/onboard/progress`, counts only for modules the user may read, sample data left out).
   Steps the user's role may not carry out are locked.
   "Show me" continues inside the opened invoice or quote to the button itself, and points to "New" when none fits. While a step is open, a bar leads back to
-  the chapter; on return the page shows what was completed since the last visit. The same guide with screenshots:
+  the tutorial; on return the page shows what was completed since the last visit. The same guide with screenshots:
   `docs/tutorial.md`.
+- New companies start the tutorial with a short track, "Your first invoice in 4 steps"; the chapters are folded below
+  it. Their dashboard shows only the way to the first invoice until there are figures.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
 - User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
@@ -28,6 +30,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 - Draft invoices have an "Issue" button, quotes "Mark as accepted" under "More"; a status changed in the editor is now
   saved instead of being rejected. Leaving a dialog with unsaved input asks first, and switching the look keeps input.
+- The tour and the welcome screen moved from the Help menu to the bottom of the tutorial page. On narrow screens the
+  settings are a grouped, expandable list. Arrow keys move through the header menus. Read-only users no longer see
+  "New invoice" on the dashboard.
 - Settings are grouped, with jump links on long pages. Invoices and quotes show one main action; rare actions moved
   to "More". Buttons use icons instead of text characters, and dunning is a card list on phones.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a

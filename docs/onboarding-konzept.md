@@ -266,4 +266,11 @@ Durchgespielt im Browser gegen eine Wegwerf-Datenbank, mit neuem Konto über das
 | „Beispieldaten entfernen“ gab es nur als API | Karte in Einstellungen → Firma & Nummern, solange Beispieldaten da sind |
 | Hilfe-Menü nannte die Willkommensseite „Später erkunden“; `#/` zeigte „Seite nicht gefunden“ | Eintrag „Willkommensseite“; `#/` führt zum Dashboard |
 
+### Nachtrag 2026-12-22: Einstieg, Tour, Willkommen
+
+- Der Willkommens-Screen nennt vier Schritte (Kunde, Rechnung, Ausstellen, PDF); „Tutorial starten“ öffnet dieselben vier
+  als Strecke „Deine erste Rechnung“ über den eingeklappten Kapiteln.
+- Tour und Willkommensseite stehen unten auf der Tutorial-Seite statt im Hilfe-Menü: Fünf Einträge, darunter Tour und
+  Tutorial nebeneinander, waren für neue Nutzer nicht zu unterscheiden (Gutachten Runde 3).
+
 *Anhang: driver.js-Lizenz (MIT) – erlaubt Selbsthosting und Änderung. Lizenztext: `public/vendor/driver.js.LICENSE`.*

@@ -1,0 +1,34 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Führung erledigt' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:131 boolean: false becomes true
+# exit: 1
+# digest: a53dd53c3221a8f6
+FAIL  tutorial-fuehrung-erledigt. a planted defect made the check fail at public/js/tutorial/progress.js:131: boolean: false becomes true (exit 1)
+✖ Führung erledigt: offen gestartet zählt „erledigt“, wiederholt nur ein weiterer Eintrag, gesperrt nie (3.314555ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71.650311
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:292:1
+✖ Führung erledigt: offen gestartet zählt „erledigt“, wiederholt nur ein weiterer Eintrag, gesperrt nie (3.314555ms)
+  AssertionError [ERR_ASSERTION]: ohne Angaben gilt: offen gestartet
+  
+  false !== true
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:303:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

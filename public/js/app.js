@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { mountNotice, mountFeedback, mountFeedbackMenuItem, unmountFeedback } from './instance.js';
 import { $, $$, html, toast, icon, labelStackTables, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
-import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, startTour, initDemoButtons } from './onboard.js';
+import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, initDemoButtons } from './onboard.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderClients, renderClientDetail } from './views/clients.js';
 import { renderProducts } from './views/products.js';
@@ -302,7 +302,26 @@ document.addEventListener('click', (e) => {
   if (inMenu && !target.closest('.dropdown-item')) return;
   closeMenus();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+// Tastatur in Aufklappmenüs: Pfeile, Pos1 und Ende wandern durch die Einträge, Esc schließt und kehrt zum Knopf zurück
+document.addEventListener('keydown', (e) => {
+  const open = document.querySelector('.dropdown-menu.open');
+  if (!open) return;
+  const toggle = /** @type {HTMLElement | null} */ (open.previousElementSibling);
+  if (e.key === 'Escape') {
+    if (open.contains(document.activeElement)) toggle?.focus();
+    closeMenus();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  if (!open.contains(document.activeElement) && document.activeElement !== toggle) return;
+  const items = /** @type {HTMLElement[]} */ ([...open.querySelectorAll('a[href], button:not(:disabled)')]).filter((el) => el.getClientRects().length);
+  if (!items.length) return;
+  e.preventDefault();
+  const at0 = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  const last = items.length - 1;
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? last : e.key === 'ArrowDown' ? (at0 >= last ? 0 : at0 + 1) : at0 <= 0 ? last : at0 - 1;
+  items[next].focus();
+});
 window.addEventListener('hashchange', closeMenus);
 /** Offene Fenster (z. B. „Neuer Kunde“). @returns {HTMLElement[]} */
 const openModals = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#modal-root .modal-overlay')]);
@@ -403,27 +422,25 @@ function renderShell() {
           <input class="search" id="global-search" type="search" placeholder="${at('app.topbar.search')}" aria-label="${at('app.topbar.search')}">
           <div class="topbar-actions">
             <div class="dropdown" id="help-dropdown">
-              <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
-              <div class="dropdown-menu" id="help-menu" role="menu">
-                <a class="dropdown-item help-context" id="help-context" href="#/tutorial" role="menuitem" hidden></a>
-                <a class="dropdown-item" href="#/tutorial" role="menuitem">${icon('map')} ${at('tutorial.help.tutorial')}</a>
-                <button class="dropdown-item" data-tour role="menuitem">${icon('play')} ${at('onboard.tour.title')}</button>
-                <button class="dropdown-item" data-welcome role="menuitem">${icon('refresh')} ${at('onboard.welcome.reopen')}</button>
-                <a class="dropdown-item" href="${GUIDE_URL}" target="_blank" rel="noopener" role="menuitem">${icon('external-link')} ${at('tutorial.help.guide')}</a>
+              <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
+              <div class="dropdown-menu" id="help-menu">
+                <a class="dropdown-item help-context" id="help-context" href="#/tutorial" hidden></a>
+                <a class="dropdown-item" href="#/tutorial">${icon('map')} ${at('tutorial.help.tutorial')}</a>
+                <a class="dropdown-item" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.help.guide')}</a>
               </div>
             </div>
             <div class="dropdown" id="user-dropdown">
-              <button class="user-btn" id="user-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="${at('tutorial.menu.open')}">
+              <button class="user-btn" id="user-btn" data-menu-toggle aria-expanded="false" aria-label="${at('tutorial.menu.open')}">
                 <span class="avatar" aria-hidden="true">${initials(state.user)}</span>
                 <span class="user-name">${state.user?.name || state.user?.email || ''}</span>
               </button>
-              <div class="dropdown-menu user-menu" id="user-menu" role="menu">
+              <div class="dropdown-menu user-menu" id="user-menu">
                 <div class="user-menu-head">
                   <strong>${state.user?.name || state.user?.email || ''}</strong>
                   <span class="muted">${state.user?.email || ''}</span>
                   <span class="muted">${state.company?.name || ''}</span>
                 </div>
-                <a class="dropdown-item" href="#/settings?tab=account" role="menuitem">${icon('user')} ${at('tutorial.menu.account')}</a>
+                <a class="dropdown-item" href="#/settings?tab=account">${icon('user')} ${at('tutorial.menu.account')}</a>
                 <div class="user-menu-row">
                   <span class="user-menu-label">${at('tutorial.menu.language')}</span>
                   <div class="seg" role="group" aria-label="${at('tutorial.menu.language')}">
@@ -436,9 +453,9 @@ function renderShell() {
                     ${LOOKS.map((l) => html`<button data-look="${l}" class="${l === look ? 'active' : ''}" aria-pressed="${l === look ? 'true' : 'false'}">${at(`tutorial.menu.look_${l}`)}</button>`)}
                   </div>
                 </div>
-                <a class="dropdown-item" href="#/portal" role="menuitem">${icon('clients')} ${at('tutorial.menu.portal')}</a>
-                <a class="dropdown-item" href="/docs" target="_blank" rel="noopener" role="menuitem">${icon('external-link')} ${at('tutorial.menu.api_docs')}</a>
-                <button class="dropdown-item" id="logout" role="menuitem">${icon('logout')} ${at('tutorial.menu.logout')}</button>
+                <a class="dropdown-item" href="#/portal">${icon('clients')} ${at('tutorial.menu.portal')}</a>
+                <a class="dropdown-item" href="/docs" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.menu.api_docs')}</a>
+                <button class="dropdown-item" id="logout">${icon('logout')} ${at('tutorial.menu.logout')}</button>
               </div>
             </div>
           </div>
@@ -465,10 +482,6 @@ function renderShell() {
   const helpMenu = $('#help-menu', app);
   mountFeedbackMenuItem(helpMenu);
   mountFeedback($('.topbar-actions', app));
-  const tourBtn = helpMenu.querySelector('[data-tour]');
-  if (tourBtn) tourBtn.onclick = () => { closeMenus(); startTour(); };
-  const welcomeBtn = helpMenu.querySelector('[data-welcome]');
-  if (welcomeBtn) welcomeBtn.onclick = () => { closeMenus(); showWelcomeScreen(); };
   $$('[data-locale]', app).forEach((b) => {
     b.onclick = () => { if (b.dataset.locale !== getAdminLocale()) changeLocale(b.dataset.locale); };
   });

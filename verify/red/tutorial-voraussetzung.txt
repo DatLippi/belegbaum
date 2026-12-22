@@ -1,0 +1,42 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Zeig es mir' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:118 condition: step.needs && facts && facts[step.needs.fact] === 0 becomes true
+# exit: 1
+# digest: 33896a0281794465
+FAIL  tutorial-voraussetzung. a planted defect made the check fail at public/js/tutorial/progress.js:118: condition: step.needs && facts && facts[step.needs.fact] === 0 becomes true (exit 1)
+✖ Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteht; sonst zum Schritt (3.007809ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76.668642
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:284:1
+✖ Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteht; sonst zum Schritt (3.007809ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   route: '/b',
+  +   target: '#b',
+  +   text: 'missing'
+  -   route: '/a',
+  -   target: '#a',
+  -   text: 'show'
+    }
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:288:75)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { route: '/b', target: '#b', text: 'missing' },
+    expected: { route: '/a', target: '#a', text: 'show' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

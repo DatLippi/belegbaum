@@ -145,7 +145,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
     `BELEGBAUM_UI_LOCALE=en npm run test:ui`. *Reason:* parity of keys and placeholders would otherwise only show up in
     operation.
 23. Browser libraries lie unchanged in `public/vendor/` (origin, version and checksum in `public/vendor/README.md`);
-    after an update, click through Help → tour in the browser. Onboarding changes (welcome screen, tour, tooltips,
+    after an update, click through Tutorial → "Belegbaum Tour" (bottom of the page) in the browser. Onboarding changes (welcome screen, tour, tooltips,
     empty states) are checked in a real browser in both looks, not only with `npm run test:ui`.
     *Reason:* jsdom did not notice that the old `driver.min.js` never started the tour, nor the missing spacing
     variables (browser check of 2026-12-09).

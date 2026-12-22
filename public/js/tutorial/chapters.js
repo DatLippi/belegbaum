@@ -10,6 +10,9 @@
 // `then`: Knopf im geöffneten Eintrag, auf den die Hervorhebung danach übergeht (Text `step.<id>.then`); `fallback`:
 // Ziel, wenn die Liste keinen passenden Beleg hat (Text `step.<id>.missing`).
 
+// `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste samt Beschriftung. `needs`: Fakt, ohne
+// den der Schritt nicht geht (Zahl 0), und wo man ihn schafft (Text `step.<id>.missing`).
+
 const NEW_INVOICE = '#view a[href="#/invoices/new"]';
 const NEW_QUOTE = '#view a[href="#/quotes/new"]';
 
@@ -19,10 +22,10 @@ export const CHAPTERS = [
     id: 'firma',
     bereich: 'system',
     steps: [
-      { id: 'company_profile', fact: 'company_profile', module: 'admin', level: 'write', route: '/settings?tab=company', target: '#company-form' },
-      { id: 'company_logo', fact: 'company_logo', module: 'admin', level: 'write', route: '/settings?tab=company', target: '#logo-file' },
-      { id: 'numbers', module: 'admin', level: 'write', route: '/settings?tab=company', target: '#numbers-form' },
-      { id: 'mail', module: 'admin', level: 'write', route: '/settings?tab=email', target: '#smtp-form' },
+      { id: 'company_profile', fact: 'company_profile', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#company-form [name="name"], #company-form [name="address1"], #company-form [name="postal_code"], #company-form [name="city"], #company-form [name="vat_number"]' },
+      { id: 'company_logo', fact: 'company_logo', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#logo-file' },
+      { id: 'numbers', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#numbers-form [name="invoice_prefix"]' },
+      { id: 'mail', module: 'admin', level: 'write', route: '/settings?tab=email', field: true, target: '#smtp-form [name="smtp_host"]' },
     ],
   },
   {
@@ -57,9 +60,10 @@ export const CHAPTERS = [
     id: 'zahlung',
     bereich: 'finanzen',
     steps: [
-      { id: 'payment', fact: 'payments', module: 'payments', level: 'write', route: '/payments', target: '#new-payment' },
+      { id: 'payment', fact: 'payments', module: 'payments', level: 'write', route: '/payments', target: '#new-payment',
+        needs: { fact: 'invoices_issued', route: '/invoices', target: `#view tr[data-row-status="draft"], ${NEW_INVOICE}` } },
       { id: 'bank_import', fact: 'bank_transactions', module: 'payments', level: 'write', route: '/banks', target: '#import-bank' },
-      { id: 'bank_match', module: 'payments', level: 'write', route: '/banks', target: '#auto-match' },
+      { id: 'bank_match', module: 'payments', level: 'write', route: '/banks', target: '#view:has(tr[data-txn]) #auto-match', fallback: '#import-bank' },
     ],
   },
   {
@@ -68,7 +72,7 @@ export const CHAPTERS = [
     steps: [
       { id: 'dunning_overview', module: 'invoices', route: '/dunning', target: '#dunning-body' },
       { id: 'dunning_levels', module: 'invoices', level: 'write', route: '/dunning', target: '#view [data-tab="levels"]' },
-      { id: 'dunning_run', fact: 'reminders', module: 'invoices', level: 'write', route: '/dunning', target: '#run-dunning' },
+      { id: 'dunning_run', fact: 'reminders', module: 'invoices', level: 'write', route: '/dunning', target: '#run-dunning:not(:disabled)', fallback: '#run-dunning' },
     ],
   },
   {
@@ -85,7 +89,7 @@ export const CHAPTERS = [
     bereich: 'verkauf',
     steps: [
       { id: 'recurring', fact: 'recurring_invoices', module: 'invoices', level: 'write', route: '/recurring', target: '#new-rec' },
-      { id: 'reminder_before', module: 'admin', level: 'write', route: '/settings?tab=company', target: '#reminder-form' },
+      { id: 'reminder_before', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#reminder-form [name="reminder_before_enabled"]' },
     ],
   },
   {
@@ -94,7 +98,7 @@ export const CHAPTERS = [
     steps: [
       { id: 'project', fact: 'projects', module: 'projects', level: 'write', route: '/projects', target: '#new-proj, #new-proj-empty' },
       { id: 'time', fact: 'time_entries', module: 'projects', level: 'write', route: '/time', target: '#timer-box, #new-time' },
-      { id: 'time_invoice', module: 'projects', level: 'write', route: '/time', target: '#invoice-selected' },
+      { id: 'time_invoice', module: 'projects', level: 'write', route: '/time', target: '#view .check-hit', fallback: '#new-time' },
     ],
   },
   {
@@ -102,9 +106,9 @@ export const CHAPTERS = [
     bereich: 'system',
     steps: [
       { id: 'reports', module: 'reports', route: '/reports', target: '#report-tabs' },
-      { id: 'export', module: 'exports', route: '/settings?tab=export', target: '#datev-form, [data-ex="datev"]' },
+      { id: 'export', module: 'exports', route: '/settings?tab=export', field: true, target: '#datev-form [name="datev_consultant_number"], #datev-form [name="datev_client_number"], [data-ex="datev"]' },
       { id: 'archive', module: 'audit', route: '/archive', target: '#go-verify' },
-      { id: 'lock', fact: 'lock_date', module: 'admin', level: 'write', route: '/settings?tab=company', target: '#lock-form' },
+      { id: 'lock', fact: 'lock_date', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#lock-form [name="lock_date"]' },
     ],
   },
   {
@@ -117,6 +121,9 @@ export const CHAPTERS = [
     ],
   },
 ];
+
+/** Der Einstieg für neue Firmen: „Deine erste Rechnung“ als kurze Strecke (Regel: missionState in progress.js). */
+export const MISSION = ['client', 'invoice_draft', 'invoice_issue', 'invoice_pdf'];
 
 /** Alle Schritte mit ihrem Kapitel, in Reihenfolge. */
 export function allSteps() {

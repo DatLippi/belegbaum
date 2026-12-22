@@ -141,6 +141,7 @@ test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, R
       if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, 'admin', `${s.id}: Firmenangaben ändert die Verwaltung`);
       assert.match(s.route, /^\/[a-z]/, `${s.id}: Route`);
       assert.ok(s.target, `${s.id}: Ziel`);
+      if (s.needs) assert.ok(facts.has(s.needs.fact) && /^\/[a-z]/.test(s.needs.route) && s.needs.target, `${s.id}: Voraussetzung vollständig`);
     }
   }
 });
@@ -157,7 +158,7 @@ test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () =>
         assert.notEqual(admin.at(key), key, `${locale}: ${key}`);
       }
       for (const s of c.steps) {
-        for (const part of ['title', 'text', 'show', ...(s.then ? ['then'] : []), ...(s.fallback ? ['missing'] : [])]) {
+        for (const part of ['title', 'text', 'show', ...(s.then ? ['then'] : []), ...(s.fallback || s.needs ? ['missing'] : [])]) {
           const key = `tutorial.step.${s.id}.${part}`;
           assert.notEqual(admin.at(key), key, `${locale}: ${key}`);
         }
@@ -246,3 +247,62 @@ test('Fakten und Rechte: jede Zählung hat einen eigenen Schlüssel und prüft d
   for (const s of steps) assert.equal(moduleOf.get(s.fact), s.module, `${s.id}: Fakt ${s.fact} gehört zu Modul ${s.module}`);
 });
 
+test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen und nur für Schritte zum Abhaken', async () => {
+  const { missionState, stepState } = await load('public/js/tutorial/progress.js');
+  const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
+  const byId = Object.fromEntries(CHAPTERS.flatMap((c) => c.steps.map((s) => [s.id, { chapter: c.id, step: s }])));
+  assert.deepEqual(MISSION, ['client', 'invoice_draft', 'invoice_issue', 'invoice_pdf']);
+  assert.equal(missionState(CHAPTERS, MISSION, null, new Set(), undefined, true), null, 'Stand unbekannt');
+  const values = [null, 0, 1];
+  let shown = 0;
+  for (const clients of values) for (const invoices of values) for (const invoices_issued of values)
+    for (const pdf of [false, true]) for (const started of [false, true]) for (const rights of ['all', 'no-clients', 'read-only']) {
+      const facts = { clients, invoices, invoices_issued };
+      const manual = new Set(pdf ? ['invoice_pdf'] : []);
+      const can = (mod, level) => (rights === 'read-only' ? level === 'read' : !(rights === 'no-clients' && mod === 'clients'));
+      const got = missionState(CHAPTERS, MISSION, facts, manual, can, started);
+      const states = MISSION.map((id) => stepState(byId[id].step, facts, manual, can));
+      const label = JSON.stringify({ facts, pdf, started, rights });
+      const onlyPdfOpen = clients === 1 && invoices === 1 && invoices_issued === 1 && !pdf;
+      const expected = rights === 'all' && !states.includes('locked') && (invoices_issued === 0 || (started && onlyPdfOpen));
+      assert.equal(!!got, expected, label);
+      if (!got) continue;
+      shown++;
+      assert.deepEqual(got.steps.map((x) => x.state), states, label);
+      assert.deepEqual(got.steps.map((x) => x.step.id), MISSION);
+      const open = states.indexOf('open');
+      assert.deepEqual(got.next, { chapter: byId[MISSION[open]].chapter, step: MISSION[open] }, label);
+      assert.deepEqual([got.done, got.total], [states.filter((x) => x === 'done').length, 4], label);
+    }
+  assert.ok(shown > 8);
+  // Ohne Datenschritt zählt nur, ob begonnen wurde; ohne Angabe gilt: nicht begonnen
+  const only = [{ id: 'k', bereich: 'x', steps: [{ id: 'm', route: '/' }] }];
+  assert.equal(missionState(only, ['m'], {}, new Set()), null);
+  assert.equal(missionState(only, ['m'], {}, new Set(), undefined, true).next.step, 'm');
+});
+
+test('Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteht; sonst zum Schritt', async () => {
+  const { spotFor } = await load('public/js/tutorial/progress.js');
+  const step = { id: 's', route: '/a', target: '#a', needs: { fact: 'x', route: '/b', target: '#b' } };
+  assert.deepEqual(spotFor(step, { x: 0 }), { route: '/b', target: '#b', text: 'missing' });
+  for (const facts of [null, {}, { x: null }, { x: 1 }, { x: 7 }]) assert.deepEqual(spotFor(step, facts), { route: '/a', target: '#a', text: 'show' });
+  assert.deepEqual(spotFor({ id: 't', route: '/c', target: '#c' }, { x: 0 }), { route: '/c', target: '#c', text: 'show' });
+});
+
+test('Führung erledigt: offen gestartet zählt „erledigt“, wiederholt nur ein weiterer Eintrag, gesperrt nie', async () => {
+  const { guideDone } = await load('public/js/tutorial/progress.js');
+  const step = { id: 's', fact: 'x', module: 'm', route: '/' };
+  const none = new Set();
+  const yes = () => true;
+  for (const now of [null, 0, 1, 2, 3, true]) for (const before of [null, 0, 1, 2]) for (const repeat of [false, true]) {
+    const reached = now === true || Number(now) >= 1;
+    const expected = now !== null && reached && (!repeat || (typeof now === 'number' && before !== null && now > before));
+    assert.equal(guideDone(step, { x: now }, none, yes, { repeat, before }), expected, JSON.stringify({ now, before, repeat }));
+    assert.equal(guideDone(step, { x: now }, none, () => false, { repeat, before }), false, 'ohne Recht nie');
+  }
+  assert.equal(guideDone(step, { x: 1 }, none, yes), true, 'ohne Angaben gilt: offen gestartet');
+  assert.equal(guideDone(step, null, none, yes, {}), false, 'Stand unbekannt');
+  const hand = { id: 'h', route: '/' };
+  assert.equal(guideDone(hand, {}, new Set(['h']), yes, {}), true);
+  assert.equal(guideDone(hand, {}, new Set(['h']), yes, { repeat: true, before: 0 }), false, 'von Hand Abgehaktes wiederholt sich nicht');
+});

@@ -34,12 +34,16 @@ export async function renderSettings(container, ctx) {
   if (!tabs.some(([v]) => v === tab)) tab = 'company';
 
   const draw = async () => {
+    const links = groups.map(([groupKey, list]) => html`<div class="settings-group">${at(groupKey)}</div>
+            ${list.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}" aria-current="${tab === v ? 'page' : 'false'}">${at(labelKey)}</button>`)}`);
+    // Schmale Bildschirme: dieselben Gruppen in einer aufklappbaren Liste, damit kein Reiter außer Sicht liegt
     container.innerHTML = html`
       <div class="settings-layout">
-        <nav class="settings-nav" aria-label="${at('app.nav.settings')}">
-          ${groups.map(([groupKey, list]) => html`<div class="settings-group">${at(groupKey)}</div>
-            ${list.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}" aria-current="${tab === v ? 'page' : 'false'}">${at(labelKey)}</button>`)}`)}
-        </nav>
+        <nav class="settings-nav settings-nav--side" aria-label="${at('app.nav.settings')}">${links}</nav>
+        <details class="settings-pick">
+          <summary><strong>${at(tabs.find(([v]) => v === tab)[1])}</strong> <span class="muted">${at('settings.pick_all')}</span> ${icon('chevron')}</summary>
+          <nav class="settings-nav" aria-label="${at('app.nav.settings')}">${links}</nav>
+        </details>
         <div id="settings-body"><div class="empty"><span class="spinner"></span></div></div>
       </div>`;
     $$('[data-tab]', container).forEach((b) => {

@@ -1,5 +1,5 @@
 // Laufende Führung aus dem Tutorial: Nach „Zeig es mir“ merkt sich der Tab den Schritt. Solange man unterwegs ist,
-// steht unten eine Leiste „Zurück zum Kapitel“; sobald der Server den Schritt als erledigt meldet, wird sie grün.
+// steht unten eine Leiste „Zurück zum Tutorial“; sobald der Server den Schritt als erledigt meldet, wird sie grün.
 // Das zuletzt benutzte Kapitel merkt sich der Browser je Benutzer, damit „Tutorial“ dort weitermacht.
 
 const guideKey = () => `bb-tutorial:guide:v1:${scopeId()}`;
@@ -11,14 +11,17 @@ export function scopeId() {
   return `${user?.id ?? 'anon'}:${company?.id ?? 0}`;
 }
 
-/** `repeat`: Der Schritt war beim Start schon erledigt; die Leiste meldet ihn dann nicht noch einmal als erledigt. */
-/** @typedef {{ step: string, chapter: string, repeat?: boolean }} Guide */
+/**
+ * `repeat`: Der Schritt war beim Start schon erledigt; dann zählt erst ein weiterer Eintrag (`before` = Zahl beim Start).
+ * `mission`: gestartet aus „Deine erste Rechnung“; zurück geht es dorthin statt ins Kapitel.
+ * @typedef {{ step: string, chapter: string, repeat?: boolean, before?: number | null, mission?: boolean }} Guide
+ */
 
 /** @returns {Guide | null} */
 export function currentGuide() {
   try {
     const g = JSON.parse(sessionStorage.getItem(guideKey()) || 'null');
-    return g && typeof g.step === 'string' && typeof g.chapter === 'string' ? { step: g.step, chapter: g.chapter, repeat: g.repeat === true } : null;
+    return g && typeof g.step === 'string' && typeof g.chapter === 'string' ? { step: g.step, chapter: g.chapter, repeat: g.repeat === true, before: typeof g.before === 'number' ? g.before : null, mission: g.mission === true } : null;
   } catch (_) {
     return null;
   }
@@ -41,6 +44,28 @@ export function endGuide() {
     /* nichts zu tun */
   }
 }
+
+const missionKey = () => `bb-tutorial:mission:v1:${scopeId()}`;
+
+/** Hat dieser Browser die Strecke „Deine erste Rechnung“ schon gezeigt? */
+export function missionStarted() {
+  try {
+    return localStorage.getItem(missionKey()) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+export function startMission() {
+  try {
+    localStorage.setItem(missionKey(), '1');
+  } catch (_) {
+    /* privater Modus: die Strecke endet dann mit der ausgestellten Rechnung */
+  }
+}
+
+/** Adresse zurück ins Tutorial: zur Strecke oder ins Kapitel. @param {Guide} guide */
+export const guideBack = (guide) => (guide.mission ? '#/tutorial' : `#/tutorial?ch=${guide.chapter}`);
 
 /** @param {string} id */
 export function rememberChapter(id) {
