@@ -2,7 +2,7 @@
 // steht unten eine Leiste „Zurück zum Kapitel“; sobald der Server den Schritt als erledigt meldet, wird sie grün.
 // Das zuletzt benutzte Kapitel merkt sich der Browser je Benutzer, damit „Tutorial“ dort weitermacht.
 
-const GUIDE_KEY = 'bb-tutorial:guide:v1';
+const guideKey = () => `bb-tutorial:guide:v1:${scopeId()}`;
 const lastKey = () => `bb-tutorial:last-chapter:v1:${scopeId()}`;
 
 /** Fortschritt gehört zu einer Firma: Benutzer und Firma im Schlüssel, damit Haken nicht in die nächste Firma wandern. */
@@ -17,7 +17,7 @@ export function scopeId() {
 /** @returns {Guide | null} */
 export function currentGuide() {
   try {
-    const g = JSON.parse(sessionStorage.getItem(GUIDE_KEY) || 'null');
+    const g = JSON.parse(sessionStorage.getItem(guideKey()) || 'null');
     return g && typeof g.step === 'string' && typeof g.chapter === 'string' ? { step: g.step, chapter: g.chapter, repeat: g.repeat === true } : null;
   } catch (_) {
     return null;
@@ -27,7 +27,7 @@ export function currentGuide() {
 /** @param {Guide} guide */
 export function startGuide(guide) {
   try {
-    sessionStorage.setItem(GUIDE_KEY, JSON.stringify(guide));
+    sessionStorage.setItem(guideKey(), JSON.stringify(guide));
   } catch (_) {
     /* ohne Speicher keine Rückkehr-Leiste */
   }
@@ -36,7 +36,7 @@ export function startGuide(guide) {
 
 export function endGuide() {
   try {
-    sessionStorage.removeItem(GUIDE_KEY);
+    sessionStorage.removeItem(guideKey());
   } catch (_) {
     /* nichts zu tun */
   }

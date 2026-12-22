@@ -186,7 +186,8 @@ export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMo
 
   let closed = false;
   const onEsc = (/** @type {KeyboardEvent} */ e) => {
-    if (e.key === 'Escape') close();
+    // Liegt ein weiteres Fenster darüber (z. B. eine Rückfrage), gilt Esc nur diesem
+    if (e.key === 'Escape' && overlay === root.lastElementChild) close();
   };
   function close() {
     if (closed) return;

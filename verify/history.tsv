@@ -709,3 +709,37 @@ ts	id	event	commit	hash	note	result
 2026-12-22T07:25:48Z	tutorial-kapitel	sync	0601ea4	58c9c254098dadca	Runde 1: canRead heißt can und bekommt die Stufe; Zähl- und Reihenfolgeregeln unverändert, Kapitel tragen Modul und Stufe	holds
 2026-12-22T07:27:01Z	tutorial-fortschritt-rechte	mutate	0601ea4	419078dd834e3522	killed 18, survived 42, invalid 0. 60 planted of 617 possible, seed 1. Report in verify/mutation/tutorial-fortschritt-rechte.txt	killed 18 of 60
 2026-12-22T07:27:29Z	tutorial-fortschritt-rechte	mutate	0601ea4	419078dd834e3522	killed 60, survived 0, invalid 0. 60 planted of 230 possible, seed 1. Report in verify/mutation/tutorial-fortschritt-rechte.txt	killed 60 of 60
+2026-12-22T07:47:52Z	vorpruefung-schreibt-nicht	run	54143e9	ab6a8ee793aa8765	exit 0, 1.4 s	holds
+2026-12-22T07:47:53Z	kette-unveraendert	run	54143e9	ab6a8ee793aa8765	exit 0, 1.2 s	holds
+2026-12-22T07:47:54Z	exit-ehrlich	run	54143e9	4ddb4a521f74d15f	exit 0, 2.7 s	holds
+2026-12-22T07:47:57Z	start-geschuetzt	run	54143e9	4aaf24d9d5d85a24	exit 0, 2.3 s	holds
+2026-12-22T07:47:59Z	archiv-tiefenpruefung	run	54143e9	d97f9065859d2c34	exit 0, 0.7 s	holds
+2026-12-22T07:48:00Z	sicherung-restore-manifest	run	54143e9	7f61b8aa6876e943	exit 0, 0.1 s	holds
+2026-12-22T07:48:00Z	rueckweg-ohne-server	run	54143e9	bca8f1780c161f07	exit 0, 3.7 s	holds
+2026-12-22T07:48:04Z	bestand-erhalten	run	54143e9	ab6a8ee793aa8765	exit 0, 1 s	holds
+2026-12-22T07:48:05Z	rueckweg-nennt-verluste	run	54143e9	7f61b8aa6876e943	exit 0, 5.2 s	holds
+2026-12-22T07:48:10Z	fortsetzung-prueft-siegel	run	54143e9	4ddb4a521f74d15f	exit 0, 9 s	holds
+2026-12-22T07:48:19Z	compose-rolle-eingaben	run	54143e9	b57a4b0efe4637bd	exit 0, 0.1 s	holds
+2026-12-22T07:48:19Z	compose-rolle-verbindung	run	54143e9	31ac05dad49a208d	exit 0, 0.1 s	holds
+2026-12-22T07:48:19Z	demo-hinweis-nur-mit-konto	run	54143e9	d841741fceb53284	exit 0, 0.5 s	holds
+2026-12-22T07:48:20Z	auslieferung-punktordner	run	54143e9	109ec6b5350861d4	exit 0, 1.3 s	holds
+2026-12-22T07:48:21Z	login-sprache	run	54143e9	993f4534969d6309	exit 0, 0.6 s	holds
+2026-12-22T07:48:22Z	sitzung-ohne-anmeldebremse	run	54143e9	2021762f85fe6df7	exit 0, 0.6 s	holds
+2026-12-22T07:48:22Z	mail-firmensprache	run	54143e9	ff66570d111c7b25	exit 0, 1 s	holds
+2026-12-22T07:48:23Z	sitzung-optional	run	54143e9	339c85fd6303fd47	exit 0, 0.6 s	holds
+2026-12-22T07:48:24Z	seed-force-nur-demo	run	54143e9	ac5be3cf89e77c56	exit 0, 31.8 s	holds
+2026-12-22T07:48:56Z	konto-sprache	run	54143e9	d723894340d838fa	exit 0, 0.6 s	holds
+2026-12-22T07:48:56Z	tutorial-schrittzustand	run	54143e9	0138c04dbbb66e79	exit 0, 0.1 s	holds
+2026-12-22T07:48:56Z	tutorial-zaehlung	run	54143e9	0138c04dbbb66e79	exit 0, 0.1 s	holds
+2026-12-22T07:48:56Z	tutorial-neu-erledigt	run	54143e9	0138c04dbbb66e79	exit 0, 0.1 s	holds
+2026-12-22T07:48:57Z	tutorial-als-naechstes	run	54143e9	0138c04dbbb66e79	exit 0, 0.1 s	holds
+2026-12-22T07:48:57Z	tutorial-startkapitel	run	54143e9	0138c04dbbb66e79	exit 0, 0.1 s	holds
+2026-12-22T07:48:57Z	tutorial-fortschritt-rechte	run	54143e9	84b697f1502beb03	exit 0, 1.3 s	holds
+2026-12-22T07:48:58Z	tutorial-kapitel	run	54143e9	f1227869dc34d00d	exit 0, 0.2 s	holds
+2026-12-22T07:48:59Z	tutorial-schrittzustand	sync	54143e9	0138c04dbbb66e79	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-zaehlung	sync	54143e9	0138c04dbbb66e79	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-neu-erledigt	sync	54143e9	0138c04dbbb66e79	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-als-naechstes	sync	54143e9	0138c04dbbb66e79	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-startkapitel	sync	54143e9	0138c04dbbb66e79	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-fortschritt-rechte	sync	54143e9	84b697f1502beb03	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds
+2026-12-22T07:48:59Z	tutorial-kapitel	sync	54143e9	f1227869dc34d00d	Runde 2: simulierter Mailversand zählt nicht; Schritte haben zweite Stufe (then) und Ersatzziel (fallback), Zählregeln unverändert	holds

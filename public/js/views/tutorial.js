@@ -290,6 +290,8 @@ export async function renderTutorial(container, ctx, query = {}) {
           target: found.s.target,
           title: stepT(found.s.id, 'title'),
           text: stepT(found.s.id, 'show'),
+          ...(found.s.then ? { then: { target: found.s.then, text: stepT(found.s.id, 'then') } } : {}),
+          ...(found.s.fallback ? { fallback: { target: found.s.fallback, text: stepT(found.s.id, 'missing') } } : {}),
           backHash: `#/tutorial?ch=${found.c.id}`,
         });
       };

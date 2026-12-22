@@ -325,27 +325,43 @@ async function ensureDriver() {
   return createDriver;
 }
 
+/** So lange nach dem Zeichnen der Ansicht darf eine Liste noch laden, bevor das Ersatzziel gilt. */
+const LIST_GRACE_MS = 900;
+
 /**
  * „Zeig es mir“ aus dem Tutorial: öffnet die Seite des Schritts, wartet, bis das Ziel sichtbar ist, und hebt es mit
  * einer Erklärung hervor. Fehlt das Ziel (leere Liste, fehlendes Recht), erscheint die Erklärung mittig mit Hinweis.
  * Der Knopf der Erklärung führt zurück ins Tutorial; × schließt nur.
- * @param {{ route: string, target?: string, title: string, text: string, backHash: string }} spot
+ * `fallback`: anderes Ziel, wenn die Liste keinen passenden Beleg hat (z. B. „Neue Rechnung“), mit eigenem Text.
+ * `then`: Öffnet der Benutzer danach einen Eintrag der Liste, geht die Hervorhebung dort auf den Knopf der Aufgabe über.
+ * @param {{ route: string, target?: string, title: string, text: string, backHash: string,
+ *   fallback?: { target: string, text: string }, then?: { target: string, text: string }, quiet?: boolean }} spot
+ *   `quiet`: ohne Ziel nichts zeigen
  * @returns {Promise<boolean>} ob das Ziel gefunden wurde
  */
-export async function spotlight({ route, target, title, text, backHash }) {
+export async function spotlight({ route, target, title, text, backHash, fallback, then, quiet = false }) {
   const factory = await ensureDriver();
   if (!factory) return false;
   const wanted = '#' + route;
   if (location.hash !== wanted) location.hash = wanted;
   const path = route.split('?')[0];
   let el = null;
+  let drawnAt = 0;
   const until = Date.now() + 4000;
   while (target && !el && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 80));
     if (location.hash !== wanted) return false; // inzwischen woanders hingegangen
     // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
-    if (document.querySelector('#view')?.getAttribute('data-path') === path) el = firstVisible(target);
+    if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
+    drawnAt = drawnAt || Date.now();
+    el = firstVisible(target);
+    // Die Liste lädt nach der Ansicht; erst danach steht fest, dass der passende Beleg fehlt
+    if (!el && fallback && Date.now() - drawnAt > LIST_GRACE_MS) {
+      el = firstVisible(fallback.target);
+      if (el) { text = fallback.text; then = undefined; }
+    }
   }
+  if (!el && quiet) return false;
   if (el) {
     // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -392,6 +408,13 @@ export async function spotlight({ route, target, title, text, backHash }) {
   el?.addEventListener('focusin', handOver, true);
   const modalRoot = document.getElementById('modal-root');
   if (modalRoot) dialogs.observe(modalRoot, { childList: true });
+  if (then && el) {
+    const next = then;
+    window.addEventListener('hashchange', () => {
+      const opened = location.hash.slice(1);
+      if (opened.startsWith(`${path}/`) && /\/\d+$/.test(opened)) spotlight({ route: opened, ...next, title, backHash, quiet: true });
+    }, { once: true });
+  }
   d.drive();
   return !!el;
 }

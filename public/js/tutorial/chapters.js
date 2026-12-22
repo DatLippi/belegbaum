@@ -7,6 +7,12 @@
 // „Zeig es mir“: Seite öffnen, Element hervorheben. Das Ziel ist eine Liste von Selektoren, der erste Treffer gilt.
 // Die Ziele prüft der Browserlauf `.100x/tools/tutorial-targets.mjs` bzw. docs/tutorial.md (Abschnitt Pflege).
 
+// `then`: Knopf im geöffneten Eintrag, auf den die Hervorhebung danach übergeht (Text `step.<id>.then`); `fallback`:
+// Ziel, wenn die Liste keinen passenden Beleg hat (Text `step.<id>.missing`).
+
+const NEW_INVOICE = '#view a[href="#/invoices/new"]';
+const NEW_QUOTE = '#view a[href="#/quotes/new"]';
+
 /** @type {import('./progress.js').TutorialChapter[]} */
 export const CHAPTERS = [
   {
@@ -33,9 +39,9 @@ export const CHAPTERS = [
     bereich: 'verkauf',
     steps: [
       { id: 'invoice_draft', fact: 'invoices', module: 'invoices', level: 'write', route: '/invoices', target: '#view a[href="#/invoices/new"]' },
-      { id: 'invoice_issue', fact: 'invoices_issued', module: 'invoices', level: 'write', route: '/invoices', target: '#view [data-status="draft"]' },
-      { id: 'invoice_pdf', module: 'invoices', route: '/invoices', target: '#view table tbody tr' },
-      { id: 'invoice_send', fact: 'invoices_emailed', module: 'invoices', level: 'write', route: '/invoices', target: '#view table tbody tr' },
+      { id: 'invoice_issue', fact: 'invoices_issued', module: 'invoices', level: 'write', route: '/invoices', target: '#view tr[data-row-status="draft"]', then: '#btn-issue', fallback: NEW_INVOICE },
+      { id: 'invoice_pdf', module: 'invoices', route: '/invoices', target: '#view tr[data-row-status]', then: '#btn-pdf', fallback: NEW_INVOICE },
+      { id: 'invoice_send', fact: 'invoices_emailed', module: 'invoices', level: 'write', route: '/invoices', target: '#view tr[data-row-status]:not([data-row-status="draft"]):not([data-row-status="cancelled"])', then: '#btn-send', fallback: NEW_INVOICE },
     ],
   },
   {
@@ -43,8 +49,8 @@ export const CHAPTERS = [
     bereich: 'verkauf',
     steps: [
       { id: 'quote_create', fact: 'quotes', module: 'quotes', level: 'write', route: '/quotes', target: '#view a[href="#/quotes/new"]' },
-      { id: 'quote_accept', fact: 'quotes_accepted', module: 'quotes', level: 'write', route: '/quotes', target: '#view [data-status="approved"]' },
-      { id: 'quote_convert', module: 'quotes', level: 'write', route: '/quotes', target: '#view table tbody tr' },
+      { id: 'quote_accept', fact: 'quotes_accepted', module: 'quotes', level: 'write', route: '/quotes', target: '#view tr[data-row-status="sent"], #view tr[data-row-status="draft"]', then: '#btn-more', fallback: NEW_QUOTE },
+      { id: 'quote_convert', module: 'quotes', level: 'write', route: '/quotes', target: '#view tr[data-row-status="approved"], #view tr[data-row-status="sent"], #view tr[data-row-status="draft"]', then: '#btn-convert', fallback: NEW_QUOTE },
     ],
   },
   {

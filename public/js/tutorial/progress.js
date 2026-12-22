@@ -6,7 +6,8 @@
 // ist. Fehlt das nötige Recht (Fakt `null` oder Modul ohne die Stufe `level`), ist der Schritt gesperrt: nie erledigt, nie gezählt.
 
 /**
- * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string }} TutorialStep
+ * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string,
+ *   then?: string, fallback?: string }} TutorialStep
  * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState

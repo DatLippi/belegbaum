@@ -10,7 +10,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
   me" opens the right page and highlights the button, and steps tick themselves off from the company's own data
   (`GET /api/onboard/progress`, counts only for modules the user may read, sample data left out).
-  Steps the user's role may not carry out are locked. While a step is open, a bar leads back to
+  Steps the user's role may not carry out are locked.
+  "Show me" continues inside the opened invoice or quote to the button itself, and points to "New" when none fits. While a step is open, a bar leads back to
   the chapter; on return the page shows what was completed since the last visit. The same guide with screenshots:
   `docs/tutorial.md`.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.

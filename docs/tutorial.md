@@ -113,7 +113,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
 4. **Rechnung per E-Mail senden.** „E-Mail senden“ schickt das PDF an die Adresse des Kunden; den Text legst du in den
-   E-Mail-Vorlagen fest. Der Versand wird an der Rechnung vermerkt.
+   E-Mail-Vorlagen fest. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
+   mit einem echten Versand.
 
 ![Rechnungsansicht: Hauptaktionen sichtbar, Seltenes unter „Weitere“](media/tutorial/07-rechnung-weitere.png)
 
@@ -244,7 +245,8 @@ Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben,
 ## Für Mitwirkende: Tutorial pflegen
 
 - Kapitel und Schritte stehen in `public/js/tutorial/chapters.js`: je Schritt `id`, optional `fact` (+ `min`) als
-  Datenregel, `module` und `level` für das nötige Recht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“.
+  Datenregel, `module` und `level` für das nötige Recht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“,
+  `then` für den Knopf im geöffneten Eintrag und `fallback` für das Ziel, wenn der passende Beleg fehlt.
 - Die Regel „erledigt“ ist eine reine Funktion in `public/js/tutorial/progress.js`; geprüft in
   `test/tutorialProgress.test.js` (erschöpfend über Faktwerte, Haken und Rechte, dazu: jeder Fakt kommt vom Endpunkt,
   jeder Text existiert in DE und EN).

@@ -22,6 +22,7 @@ import { renderBanks } from './views/banks.js';
 import { renderPortal } from './views/portal.js';
 import { renderPublicDocument } from './views/public.js';
 import { renderInvite } from './views/invite.js';
+import { endGuide } from './tutorial/guide.js';
 import { renderTutorial, tutorialSummary, loadFacts, invalidateFacts, GUIDE_URL, chapterForPath, sidebarHidden, updateGuidePill } from './views/tutorial.js';
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
@@ -315,11 +316,10 @@ window.addEventListener('hashchange', async (e) => {
   const closeAll = () => modals.forEach((m) => m.dispatchEvent(new Event('bb-close')));
   if (!modals.some((m) => m.dataset.dirty)) return closeAll();
   e.stopImmediatePropagation();
-  const { oldURL, newURL } = e;
-  history.pushState(null, '', oldURL);
+  history.pushState(null, '', e.oldURL);
   if (!(await confirmDiscard())) return;
   closeAll();
-  location.href = newURL;
+  history.back(); // der Eintrag davor ist das Ziel; ein neuer Eintrag brächte die Zurück-Taste durcheinander
 });
 
 /** Rechte für Tutorial-Schritte. @param {string} mod @param {string} [level] */
@@ -350,9 +350,14 @@ async function updateTutorialBadge(force = false) {
 // manche Aktionen mehrere Anfragen schicken. Gespeicherte Eingaben brauchen keine Rückfrage beim Verlassen mehr.
 const PROGRESS_DELAY_MS = 400;
 let progressTimer = 0;
+let savingLook = false;
 window.addEventListener('belegbaum:changed', () => {
   invalidateFacts();
-  openModals().forEach((m) => { m.dataset.dirty = ''; });
+  // Gespeichert hat das offene Fenster, sonst die Seite: Ein im Beleg angelegter Kunde sichert nicht den Beleg
+  const modals = openModals();
+  const view = document.getElementById('view');
+  modals.forEach((m) => { m.dataset.dirty = ''; });
+  if (!modals.length && view && !savingLook) view.dataset.dirty = '';
   clearTimeout(progressTimer);
   progressTimer = window.setTimeout(async () => {
     const path = document.getElementById('view')?.dataset.path;
@@ -472,6 +477,7 @@ function renderShell() {
   });
   $('#logout', app).onclick = async () => {
     await api.post('/auth/logout');
+    endGuide();
     state.user = null;
     state.company = null;
     document.getElementById('guide-pill')?.remove();
@@ -489,11 +495,14 @@ async function changeLook(value) {
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', String(active));
   });
+  savingLook = true; // sichert nur die Optik, nicht die Eingaben der Seite
   try {
     await api.put('/settings/profile', { look });
     if (state.user) state.user.look = look;
   } catch (e) {
     toast(e.message, 'error');
+  } finally {
+    savingLook = false;
   }
 }
 

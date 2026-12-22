@@ -157,7 +157,7 @@ test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () =>
         assert.notEqual(admin.at(key), key, `${locale}: ${key}`);
       }
       for (const s of c.steps) {
-        for (const part of ['title', 'text', 'show']) {
+        for (const part of ['title', 'text', 'show', ...(s.then ? ['then'] : []), ...(s.fallback ? ['missing'] : [])]) {
           const key = `tutorial.step.${s.id}.${part}`;
           assert.notEqual(admin.at(key), key, `${locale}: ${key}`);
         }

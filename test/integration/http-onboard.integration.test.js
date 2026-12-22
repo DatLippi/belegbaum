@@ -115,6 +115,8 @@ test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt
   await log(own.id, null, 'invoice', inv.id, 'emailed', `Rechnung ${inv.number} an kunde@example.org (failed)`);
   assert.equal((await facts()).invoices_emailed, 0, 'Versand fehlgeschlagen');
   assert.equal((await c.post(`/api/invoices/${inv.id}/email`, { attach_pdf: false })).status, 200);
+  assert.equal((await facts()).invoices_emailed, 0, 'ohne SMTP nur simuliert');
+  await log(own.id, null, 'invoice', inv.id, 'emailed', `Rechnung ${inv.number} an kunde@example.org (sent)`);
   assert.equal((await facts()).invoices_emailed, 1, 'versendet');
 
   // Mahnlauf: nur zugestellte Mahnstufen, keine Zahlungserinnerung (Stufe 0)

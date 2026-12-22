@@ -74,7 +74,7 @@ const PROGRESS_COUNTS = [
   ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND ${ownRow('invoices', 'invoice')}`],
   ['invoices_issued', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft'"],
   ['invoices_emailed', 'invoices', `SELECT COUNT(DISTINCT entity_id)::int AS n FROM activity_log
-    WHERE company_id=? AND entity='invoice' AND action='emailed' AND message NOT LIKE '%(failed)'`],
+    WHERE company_id=? AND entity='invoice' AND action='emailed' AND message NOT LIKE '%(failed)' AND message NOT LIKE '%(simulated)'`],
   ['credit_notes', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type<>'invoice'"],
   ['recurring_invoices', 'invoices', 'SELECT COUNT(*)::int AS n FROM recurring_invoices WHERE company_id=?'],
   ['reminders', 'invoices', "SELECT COUNT(*)::int AS n FROM invoice_reminders WHERE company_id=? AND level>0 AND status NOT IN ('failed','sending')"],

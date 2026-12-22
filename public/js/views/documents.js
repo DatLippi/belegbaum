@@ -190,7 +190,7 @@ export async function renderDocuments(container, ctx, kind) {
 
 function docRow(d, kind, cur) {
   const base = KIND[kind].base;
-  return html`<tr class="row-link" data-href="#${base}/${d.id}">
+  return html`<tr class="row-link" data-row-status="${d.status}" data-href="#${base}/${d.id}">
     <td><label class="check-hit" data-stop><input type="checkbox" data-check="${d.id}" aria-label="${d.number}"></label></td>
     <td class="nowrap"><strong>${d.number}</strong></td>
     <td>${d.client_name}</td>

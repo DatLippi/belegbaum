@@ -1276,5 +1276,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 }
 @media (max-width: 600px) {
   .guide-pill { inset-inline: 12px; transform: none; max-width: none; bottom: 12px; }
-  .guide-pill > .icon { display: none; }
+  .guide-pill > .icon, .guide-pill-text span { display: none; }
 }
+/* Platz unter der Seite, damit die Leiste den letzten Knopf nicht verdeckt */
+body:has(#guide-pill) #view { padding-bottom: 96px; }
