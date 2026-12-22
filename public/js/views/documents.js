@@ -265,6 +265,10 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     kind === 'invoice' && d.status !== 'draft' ? '' : html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash')} ${at('common.action.delete')}</button>`,
   ].filter(Boolean);
 
+  // Genau eine Hauptaktion: Zahlung bzw. Umwandeln, sonst Bearbeiten (Entwurf) oder PDF
+  const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
+  const canConvert = kind === 'quote' && d.status !== 'converted';
+  const mainAction = canPay || canConvert ? null : d.status === 'draft' && !depositLocked ? 'edit' : 'pdf';
   container.innerHTML = html`
     <div class="flex-between doc-head">
       <div>
@@ -273,11 +277,11 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
       <div class="action-bar">
-        ${kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled' ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
-        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn primary" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
-        <button class="btn" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
+        ${canPay ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
+        ${canConvert ? html`<button class="btn primary" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
+        <button class="btn${mainAction === 'pdf' ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
         ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
-        <button class="btn" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
+        <button class="btn${mainAction === 'edit' ? ' primary' : ''}" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
         ${moreActions.length ? html`<div class="dropdown">
           <button class="btn" id="btn-more" data-menu-toggle aria-haspopup="menu" aria-expanded="false">${icon('more')} ${at('documents.detail.more')}</button>
           <div class="dropdown-menu" role="menu">${moreActions}</div>

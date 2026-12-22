@@ -1116,7 +1116,8 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-step-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tut-hint { font-size: 12px; }
 .tut-ch-foot { display: flex; justify-content: space-between; gap: 12px; padding: 16px 28px 24px; border-top: 1px solid var(--line); }
-.tut-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.tut-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tut-tools .tut-reset { margin-inline-start: auto; color: var(--danger); }
 .driver-popover.bb-spotlight { max-width: 360px; }
 
 @media (max-width: 1100px) {
@@ -1165,8 +1166,27 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   .settings-nav button, .section-index button, .seg button { min-height: 44px; }
   .dropdown-item { min-height: 44px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 900px), (max-height: 500px) {
   .section-index { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
   .section-index span { flex: none; }
   .section-index button { flex: none; white-space: nowrap; }
+}
+
+/* Touch: Textlinks in Tabellen und Rücksprung bekommen eine größere Trefferfläche, ohne das Layout zu verschieben */
+@media (pointer: coarse) {
+  td a:not(.btn), .doc-head > div > a.muted { display: inline-block; padding-block: 12px; margin-block: -12px; }
+}
+
+/* Handy: Kapitel als Raster aller elf Nummern, „Als Nächstes“ vor dem Diagramm, Belegaktionen linksbündig */
+@media (max-width: 700px) {
+  .tut-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; overflow: visible; }
+  .tut-ch { min-width: 0; padding: 0; min-height: 44px; justify-content: center; align-items: center; border-inline-start-width: 1px; border-top: 4px solid var(--marke); }
+  .tut-ch:hover { border-inline-start-color: var(--muted); }
+  .tut-ch.active { border-inline-start-color: var(--primary); }
+  .tut-ch-body { display: none; }
+  .tut-ch-num { width: auto; height: auto; background: none; border: 0; font-size: 14px; }
+  .tut-ch.complete .tut-ch-num { background: none; color: var(--success); }
+  .dash-grid .next-card { order: -1; }
+  .action-bar { justify-content: flex-start; }
+  .tut-tools .tut-reset { margin-inline-start: 0; }
 }

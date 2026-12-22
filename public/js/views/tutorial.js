@@ -153,7 +153,7 @@ export async function renderTutorial(container, ctx, query = {}) {
           <nav class="tut-chapters" aria-label="${at('tutorial.chapters')}">
             ${CHAPTERS.map((c, i) => {
               const p = chapterProgress(c, facts || {}, manual, canRead);
-              return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}">
+              return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}" title="${at('tutorial.chapter_n', { n: i + 1 })}: ${chT(c.id, 'title')}">
                 <span class="tut-ch-num">${p.complete ? icon('check') : i + 1}</span>
                 <span class="tut-ch-body"><span class="tut-ch-title">${chT(c.id, 'title')}</span>
                   <span class="tut-ch-meta">${p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : at('tutorial.chapter_locked')}</span>
@@ -164,7 +164,7 @@ export async function renderTutorial(container, ctx, query = {}) {
 
           <section class="card tut-chapter" data-bereich="${chapter.bereich}" aria-labelledby="tut-ch-title">
             <header class="tut-ch-head">
-              <div class="label">${at('tutorial.chapter_n', { n: chIndex + 1 })} · ${at('tutorial.chapter_progress', { done: cp.done, total: cp.total })}</div>
+              <div class="label">${at('tutorial.chapter_n_of', { n: chIndex + 1, total: CHAPTERS.length })} · ${at('tutorial.chapter_done', { done: cp.done, total: cp.total })}</div>
               <h2 id="tut-ch-title">${chT(chapter.id, 'title')}</h2>
               <p class="muted">${chT(chapter.id, 'intro')}</p>
             </header>
@@ -183,7 +183,7 @@ export async function renderTutorial(container, ctx, query = {}) {
                         ${st !== 'locked' && isManual(s)
                           ? html`<button class="btn sm ghost" data-toggle="${s.id}">${st === 'done' ? at('tutorial.mark_open') : html`${icon('check')} ${at('tutorial.mark_done')}`}</button>`
                           : ''}
-                        ${st !== 'locked' ? html`<button class="btn sm ${isNext ? 'primary' : ''}" data-show="${s.id}">${icon('arrow')} ${at('tutorial.show')}</button>` : ''}
+                        ${st !== 'locked' ? html`<button class="btn sm" data-show="${s.id}">${icon('arrow')} ${at('tutorial.show')}</button>` : ''}
                       </span>
                     </div>
                   </div>
@@ -200,8 +200,8 @@ export async function renderTutorial(container, ctx, query = {}) {
         <div class="tut-tools">
           <a class="btn ghost sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.guide_link')}</a>
           <button class="btn ghost sm" id="tut-refresh">${icon('refresh')} ${at('tutorial.refresh')}</button>
-          <button class="btn ghost sm" id="tut-reset">${at('tutorial.reset')}</button>
           <button class="btn ghost sm" id="tut-sidebar">${sidebarHidden() ? at('tutorial.sidebar_show') : at('tutorial.sidebar_hide')}</button>
+          <button class="btn ghost sm tut-reset" id="tut-reset">${at('tutorial.reset')}</button>
         </div>
       </div>`;
 

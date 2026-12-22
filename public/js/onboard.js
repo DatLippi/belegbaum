@@ -357,7 +357,11 @@ export async function spotlight({ route, target, title, text, backHash }) {
       location.hash = backHash;
     },
     onDestroyStarted: (_el, _step, { driver }) => driver.destroy(),
+    onDestroyed: () => window.removeEventListener('hashchange', leave),
   });
+  // Verlässt man die Seite (Zurück-Taste, Link), gehört die Hervorhebung nicht mehr dazu
+  function leave() { if (location.hash !== wanted) d.destroy(); }
+  window.addEventListener('hashchange', leave);
   d.drive();
   return !!el;
 }
