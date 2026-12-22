@@ -1035,7 +1035,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 /* ---------- Einstellungen: gruppierte Navigation links, Sprungmarken im Reiter ---------- */
 .settings-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { position: sticky; top: 100px; display: flex; flex-direction: column; gap: 2px; }
-.settings-nav .settings-group { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 14px 12px 4px; }
+.settings-nav .settings-group { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 14px 12px 4px; }
 .settings-nav .settings-group:first-child { padding-top: 0; }
 .settings-nav button {
   text-align: start; font: inherit; font-size: 14px; padding: 8px 12px; background: transparent; color: var(--text);
@@ -1197,6 +1197,10 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 
 /* Belegansicht: Karten so hoch wie ihr Inhalt */
 .doc-body { align-items: start; }
+@media (min-width: 1101px) { .grid.doc-body { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); } }
+.doc-body .table-wrap :is(th, td), .dash-side .table-wrap :is(th, td) { padding-inline: 8px; }
+.dash-side .table-wrap :is(th, td) { padding-inline: 4px; white-space: nowrap; }
+.dash-side .table-wrap th { letter-spacing: .02em; }
 
 /* Dateifelder: Knopf im Stil der übrigen Knöpfe (Beschriftung kommt vom Browser in dessen Sprache) */
 input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); }

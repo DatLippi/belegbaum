@@ -5,11 +5,20 @@ Rechnungen schreiben, Zahlungen zuordnen, mahnen, Ausgaben erfassen, Zeit abrech
 denselben elf Kapiteln wie das Tutorial in der App (**Hilfe → Tutorial** oder **Tutorial** in der Seitenleiste).
 
 Das Tutorial in der App hakt jeden Schritt selbst ab, sobald er in deinen Daten steht, und „Zeig es mir“ öffnet die
-richtige Seite und hebt den passenden Knopf hervor. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
+richtige Seite und hebt den passenden Knopf hervor. Solange du an einem gezeigten Schritt arbeitest, bleibt unten eine
+Leiste mit dem Schritt stehen; „Zurück zum Kapitel“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
+zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
+„Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
 
 Alle Bilder stammen aus der Demo-Instanz (`npm run seed`, erfundene Firma „Mustermann IT-Services“).
 
 ![Das Tutorial in der App: Gesamtfortschritt, nächster Schritt, Kapitel links](media/tutorial/02-tutorial.png)
+
+![„Zeig es mir“: Seite geöffnet, Knopf hervorgehoben, kurze Erklärung](media/tutorial/03-zeig-es-mir.png)
+
+Am Handy steht „Als Nächstes“ oben, alle Kapitel liegen in einer aufklappbaren Liste:
+
+<img src="media/tutorial/17-handy-tutorial.png" alt="Tutorial am Handy mit aufklappbarer Kapitelliste" width="300">
 
 ## Inhalt
 

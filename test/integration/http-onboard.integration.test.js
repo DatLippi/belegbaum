@@ -104,6 +104,47 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
   assert.equal(f.team_members, 3, 'Eigentümer, Leser, Mitglied');
   assert.equal(typeof f.lock_date, 'boolean');
 
+  // Firmenprofil: erledigt nur mit Name, Straße, PLZ, Ort und USt-IdNr. oder Steuernummer
+  const company = (await owner.get('/api/settings/company')).data;
+  const profile = { name: 'Profil GmbH', address1: 'Musterstraße 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE123456789', tax_number: '' };
+  await owner.put('/api/settings/company', profile);
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'vollständig');
+  for (const field of ['address1', 'postal_code', 'city']) {
+    await owner.put('/api/settings/company', { ...profile, [field]: '' });
+    assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, `ohne ${field}`);
+  }
+  await owner.put('/api/settings/company', { ...profile, vat_number: '', tax_number: '30/123/45678' });
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'Steuernummer statt USt-IdNr.');
+  await owner.put('/api/settings/company', { ...profile, vat_number: '', tax_number: '' });
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, 'ohne Steuerangabe');
+  await owner.put('/api/settings/company', { name: company.name, address1: company.address1, postal_code: company.postal_code, city: company.city, vat_number: company.vat_number, tax_number: company.tax_number });
+
+  // Logo: hinterlegt → erledigt, entfernt → offen
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  assert.equal((await owner.put('/api/settings/company', { logo: png })).status, 200);
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, true, 'mit Logo');
+  await owner.put('/api/settings/company', { logo: '' });
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, false, 'ohne Logo');
+
+  // Je Modul ein Token nur mit dessen Leserecht: genau die Schlüssel dieses Moduls zählen, mit denselben Zahlen wie für den Eigentümer
+  // Erwartete Zuordnung fest im Test, nicht aus dem geprüften Modul gelesen
+  const PROGRESS_COUNTS = Object.entries({
+    clients: 'clients', products: 'products', invoices: 'invoices', invoices_issued: 'invoices', invoices_emailed: 'invoices',
+    credit_notes: 'invoices', recurring_invoices: 'invoices', reminders: 'invoices', quotes: 'quotes', quotes_accepted: 'quotes',
+    payments: 'payments', bank_transactions: 'payments', expenses: 'expenses', einvoices_received: 'expenses', vendors: 'expenses',
+    projects: 'projects', time_entries: 'projects',
+  });
+  const full = (await owner.get('/api/onboard/progress')).data.facts;
+  for (const key of PROGRESS_COUNTS.map(([k]) => k)) assert.equal(typeof full[key], 'number', `${key} für den Eigentümer gezählt`);
+  for (const mod of [...new Set(PROGRESS_COUNTS.map(([, m]) => m))]) {
+    const t = (await owner.post('/api/api-tokens', { password: PASSWORD, name: `Nur ${mod}`, scopes: { [mod]: 'read' } })).data.data.token;
+    const cl = app.client();
+    cl.headers['X-Api-Token'] = t;
+    const got = (await cl.get('/api/onboard/progress')).data.facts;
+    for (const [key, m] of PROGRESS_COUNTS) assert.equal(got[key], m === mod ? full[key] : null, `${key} mit Token nur für ${mod}`);
+    assert.equal(got.team_members, full.team_members, `Team mit Token nur für ${mod}`);
+  }
+
   // Neuer Kunde: Zahl steigt sofort
   await owner.post('/api/clients', { name: 'Fortschritt KG' });
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients + 1);

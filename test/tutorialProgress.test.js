@@ -8,6 +8,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -62,6 +63,12 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
   assert.equal(cases, steps.length * values.length * 4);
 });
 
+test('Schrittzustand ohne Rechteangabe: alles lesbar', async () => {
+  const { stepState } = await load('public/js/tutorial/progress.js');
+  assert.equal(stepState({ id: 'a', fact: 'x', module: 'm', route: '/' }, { x: 1 }, new Set()), 'done');
+  assert.equal(stepState({ id: 'a', fact: 'x', module: 'm', route: '/' }, { x: 0 }, new Set()), 'open');
+});
+
 test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächster Schritt ist der erste offene', async () => {
   const { chapterProgress, overallProgress, stepState } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
@@ -81,6 +88,7 @@ test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächste
       const p = chapterProgress(ch, facts, manual, canRead);
       assert.ok(p.done <= p.total, 'erledigt ≤ zählbar');
       assert.equal(p.total, ch.steps.filter((s) => stepState(s, facts, manual, canRead) !== 'locked').length);
+      assert.equal(p.done, ch.steps.filter((s) => stepState(s, facts, manual, canRead) === 'done').length, 'erledigt genau gezählt');
       assert.equal(p.complete, p.total > 0 && p.done === p.total);
       done += p.done;
       total += p.total;
@@ -88,6 +96,7 @@ test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächste
     const o = overallProgress(CHAPTERS, facts, manual, canRead);
     assert.equal(o.done, done);
     assert.equal(o.total, total);
+    assert.equal(o.percent, total ? Math.round((done / total) * 100) : 0, 'Prozent aus erledigt/zählbar');
     const firstOpen = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => stepState(s, facts, manual, canRead) === 'open');
     assert.deepEqual(o.next, firstOpen ? { chapter: firstOpen.c.id, step: firstOpen.s.id } : null);
   }
@@ -100,10 +109,16 @@ test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, R
   assert.equal(new Set(ids).size, ids.length, 'Schritt-IDs eindeutig');
   assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, CHAPTERS.length, 'Kapitel-IDs eindeutig');
   assert.ok(CHAPTERS.length >= 8, 'mindestens 8 Kapitel');
+  const { MODULE_IDS } = require('../src/permissions');
+  const COMPANY_FACTS = ['company_profile', 'company_logo', 'lock_date', 'team_members'];
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public/css/app.css'), 'utf8');
   for (const c of CHAPTERS) {
+    assert.ok(css.includes(`[data-bereich="${c.bereich}"]`), `${c.id}: Bereich ${c.bereich} hat eine Farbe`);
     assert.ok(c.steps.length >= 2 && c.steps.length <= 5, `${c.id}: 2–5 Schritte`);
     for (const s of c.steps) {
       if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: Fakt ${s.fact} liefert der Endpunkt nicht`);
+      if (s.module) assert.ok(MODULE_IDS.includes(s.module), `${s.id}: Modul ${s.module} gibt es nicht`);
+      if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, undefined, `${s.id}: Firmenangabe sieht jeder, also kein Modul`);
       assert.match(s.route, /^\/[a-z]/, `${s.id}: Route`);
       assert.ok(s.target, `${s.id}: Ziel`);
     }
@@ -158,13 +173,19 @@ test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt
     { id: 'k3', bereich: 'x', steps: [{ id: 'e', fact: 'e', route: '/' }] },
   ];
   const ids = ['a', 'b', 'c', 'd', 'e'];
+  // Nichts zählbar (alles gesperrt): 0 %, kein nächster Schritt
+  const none = overallProgress(chapters, Object.fromEntries(ids.map((id) => [id, null])), new Set(), undefined, 'k2');
+  assert.deepEqual([none.done, none.total, none.percent, none.next], [0, 0, 0, null]);
   for (let m = 0; m < 1 << ids.length; m++) {
     const facts = Object.fromEntries(ids.map((id, i) => [id, (m >> i) & 1 ? 1 : 0]));
-    const plain = overallProgress(chapters, facts, new Set());
+    const doneCount = ids.filter((id) => facts[id]).length;
+    const firstOpen = chapters.flatMap((c) => c.steps.map((s) => ({ chapter: c.id, step: s.id }))).find((x) => !facts[x.step]) || null;
+    const plain = { next: firstOpen };
     for (const prefer of [null, 'k1', 'k2', 'k3', 'gibtsnicht']) {
       const got = overallProgress(chapters, facts, new Set(), undefined, prefer);
-      assert.equal(got.done, plain.done);
-      assert.equal(got.total, plain.total);
+      assert.equal(got.done, doneCount);
+      assert.equal(got.total, ids.length);
+      assert.equal(got.percent, Math.round((doneCount / ids.length) * 100));
       const pc = chapters.find((c) => c.id === prefer);
       const openInPrefer = pc ? pc.steps.find((s) => !facts[s.id]) : null;
       if (openInPrefer) assert.deepEqual(got.next, { chapter: prefer, step: openInPrefer.id });
@@ -172,3 +193,36 @@ test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt
     }
   }
 });
+
+test('Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benutzt; Unbekanntes zählt nie', async () => {
+  const { startChapter } = await load('public/js/tutorial/progress.js');
+  const chapters = [
+    { id: 'k1', bereich: 'x', steps: [{ id: 'a', route: '/' }] },
+    { id: 'k2', bereich: 'x', steps: [{ id: 'b', route: '/' }, { id: 'c', route: '/' }] },
+    { id: 'k3', bereich: 'x', steps: [{ id: 'd', route: '/' }] },
+  ];
+  const ids = [null, 'k1', 'k2', 'k3', 'xx'];
+  const freshSets = [new Set(), new Set(['c']), new Set(['d', 'a']), new Set(['zz'])];
+  const known = (id) => (id && chapters.some((c) => c.id === id) ? id : null);
+  for (const query of ids) for (const guide of ids) for (const last of ids) for (const fresh of freshSets) {
+    const got = startChapter(chapters, { query, guide, fresh, last });
+    const freshCh = chapters.find((c) => c.steps.some((s) => fresh.has(s.id)))?.id || null;
+    const prefer = known(guide) || freshCh || known(last);
+    assert.equal(got.prefer, prefer);
+    assert.equal(got.current, known(query) || prefer);
+    for (const v of [got.current, got.prefer]) assert.ok(v === null || chapters.some((c) => c.id === v), 'nur bekannte Kapitel');
+  }
+});
+
+test('Fakten und Rechte: jede Zählung hat einen eigenen Schlüssel und prüft dasselbe Modul wie ihre Tutorial-Schritte', async () => {
+  const onboard = require('../src/routes/onboard');
+  const { PROGRESS_COUNTS } = onboard;
+  const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
+  const keys = PROGRESS_COUNTS.map(([k]) => k);
+  assert.equal(new Set(keys).size, keys.length, 'Schlüssel eindeutig');
+  const moduleOf = new Map(PROGRESS_COUNTS.map(([k, mod]) => [k, mod]));
+  const steps = CHAPTERS.flatMap((c) => c.steps).filter((s) => moduleOf.has(s.fact));
+  assert.ok(steps.length >= 15, 'die Zählungen werden im Tutorial benutzt');
+  for (const s of steps) assert.equal(moduleOf.get(s.fact), s.module, `${s.id}: Fakt ${s.fact} gehört zu Modul ${s.module}`);
+});
+

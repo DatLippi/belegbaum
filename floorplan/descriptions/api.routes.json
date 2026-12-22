@@ -1,8 +1,8 @@
 {
   "files": {
     "src/routes/onboard.js": {
-      "name": "Einstieg und Beispieldaten",
-      "description": "Merkt sich, ob der Willkommensbildschirm gesehen wurde, und legt Beispieldaten an oder entfernt sie wieder – nur durch Eigentümer und Administratoren."
+      "name": "Einstieg, Tutorial-Fortschritt und Beispieldaten",
+      "description": "Merkt sich, ob der Willkommensbildschirm gesehen wurde, zählt für das Tutorial, was die Firma schon angelegt hat, und legt Beispieldaten an oder entfernt sie wieder – nur durch Eigentümer und Administratoren."
     }
   },
   "routes": {
@@ -21,6 +21,10 @@
     "DELETE /api/onboard/demo-data": {
       "name": "Beispieldaten entfernen",
       "description": "Löscht die angelegten Beispieldaten, soweit sie noch nicht weiterverwendet wurden, und nennt, was bleiben musste."
+    },
+    "GET /api/onboard/progress": {
+      "name": "Fortschritt im Tutorial",
+      "description": "Zählt je Bereich, was die Firma schon hat (Kunden, Rechnungen, Zahlungen …); Bereiche ohne Leserecht bleiben leer."
     }
   }
 }

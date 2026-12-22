@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:edf5ded6109d -->
+<!-- translated-from: README.md sha256:6548c3a70d46 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -206,6 +206,7 @@ Belegbaum ist Software, keine Steuer- oder Rechtsberatung.
 
 | Datei | Inhalt |
 |---|---|
+| [`docs/tutorial.md`](docs/tutorial.md) | Anleitung in elf Kapiteln mit Bildern, derselbe Weg wie das Tutorial in der App |
 | [`docs/architektur.md`](docs/architektur.md) | Aufbau, Anfrageweg, Mechaniken, Datenbank, Fehlersuche |
 | [`docs/api.md`](docs/api.md) | REST-API: Anmeldung, Tokens, Rechte, Routen, Konventionen |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Eigener Server mit `deploy/belegbaum-host`: Einrichtung, Instanzen, Sicherung, Update |

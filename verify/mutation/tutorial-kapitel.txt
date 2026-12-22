@@ -1,0 +1,80 @@
+$ node --test --test-name-pattern='Kapitel:|Tutorial-Texte|Fakten und Rechte' test/tutorialProgress.test.js
+mutate tutorial-kapitel
+files public/js/tutorial/chapters.js
+planted 60 of 637 possible edits (sampled, seed 1, at most 60).
+killed    59. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     59 of 60 caught of the defects that ran, 98.3%.
+
+survivors. Each is a defect the check did not notice.
+  public/js/tutorial/chapters.js:100  word: 'lock_date' becomes 'company_profile'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    public/js/tutorial/chapters.js:15  word: 'company_profile' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:15  word: 'company_profile' becomes 'admin'. exit 1
+  killed    public/js/tutorial/chapters.js:16  word: 'company_logo' becomes 'admin'. exit 1
+  killed    public/js/tutorial/chapters.js:18  word: 'mail' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:18  word: 'admin' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:25  word: 'clients' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:26  word: 'product' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:26  word: 'products' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:35  word: 'invoice_issue' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:35  word: 'invoices_issued' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:35  word: 'invoices_issued' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:35  word: 'invoices' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:36  word: 'invoices' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:37  word: 'invoices_emailed' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:44  word: 'quote_create' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:44  word: 'quote_create' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:44  word: 'quotes' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:45  word: 'quotes_accepted' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:45  word: 'quotes_accepted' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:45  word: 'quotes' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:46  word: 'quote_convert' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:46  word: 'quote_convert' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:46  word: 'quotes' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:50  word: 'zahlung' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:51  word: 'finanzen' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:54  word: 'bank_import' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:54  word: 'bank_transactions' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:54  word: 'bank_transactions' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:55  word: 'bank_match' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:55  word: 'payments' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:59  word: 'mahnung' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:59  word: 'mahnung' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:60  word: 'finanzen' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:60  word: 'finanzen' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:62  word: 'dunning_overview' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:62  word: 'invoices' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:64  word: 'reminders' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:64  word: 'invoices' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:71  word: 'expenses' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:72  word: 'einvoice_in' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:73  word: 'vendor' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:73  word: 'expenses' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:77  word: 'automatik' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:78  word: 'verkauf' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:80  word: 'recurring' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:80  word: 'recurring_invoices' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:85  word: 'projekte' becomes 'company_profile'. exit 1
+  killed    public/js/tutorial/chapters.js:85  word: 'projekte' becomes 'mail'. exit 1
+  killed    public/js/tutorial/chapters.js:88  word: 'projects' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:90  word: 'time_invoice' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:94  word: 'abschluss' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:95  word: 'system' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:97  word: 'reports' becomes 'company_logo'. exit 1
+  killed    public/js/tutorial/chapters.js:98  word: 'exports' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:98  word: 'exports' becomes 'system'. exit 1
+  killed    public/js/tutorial/chapters.js:98  word: 'exports' becomes 'numbers'. exit 1
+  killed    public/js/tutorial/chapters.js:99  word: 'audit' becomes 'mail'. exit 1
+  survived  public/js/tutorial/chapters.js:100  word: 'lock_date' becomes 'company_profile'
+  killed    public/js/tutorial/chapters.js:108  word: 'twofa' becomes 'firma'. exit 1
+  killed    public/js/tutorial/chapters.js:108  word: 'twofa' becomes 'numbers'. exit 1

@@ -7,7 +7,7 @@ import { $, $$, html, icon, confirmDialog } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/tutorial.js';
 import { CHAPTERS } from '../tutorial/chapters.js';
-import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone } from '../tutorial/progress.js';
+import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone, startChapter } from '../tutorial/progress.js';
 import { spotlight } from '../onboard.js';
 import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter } from '../tutorial/guide.js';
 
@@ -139,7 +139,6 @@ export async function renderTutorial(container, ctx, query = {}) {
   const canRead = (mod) => (typeof ctx.can === 'function' ? ctx.can(mod) : true);
   let facts = await loadFacts();
   let manual = loadManual();
-  let current = CHAPTERS.some((c) => c.id === query.ch) ? query.ch : null;
   // Seit dem letzten Besuch erledigt: Haken springen sichtbar um, der Balken wächst vom alten Stand
   const seen = loadSeen();
   const fresh = new Set(freshlyDone(seen, doneIds(CHAPTERS, facts || {}, manual, canRead)));
@@ -148,11 +147,9 @@ export async function renderTutorial(container, ctx, query = {}) {
   // erledigt oder gezeigt wurde; das bestimmt auch „Als Nächstes“.
   const guide = currentGuide();
   endGuide();
-  const freshChapter = CHAPTERS.find((c) => c.steps.some((st) => fresh.has(st.id)))?.id || null;
-  // Vorrang: das Kapitel der eben beendeten Führung, dann das mit frisch Erledigtem, dann das zuletzt benutzte
-  const remembered = lastChapter();
-  const prefer = guide?.chapter || freshChapter || (CHAPTERS.some((c) => c.id === remembered) ? remembered : null);
-  if (!current) current = prefer;
+  const start = startChapter(CHAPTERS, { query: query.ch, guide: guide?.chapter, fresh, last: lastChapter() });
+  const prefer = start.prefer;
+  let current = start.current;
   let firstDraw = true;
 
   const draw = () => {
@@ -168,7 +165,7 @@ export async function renderTutorial(container, ctx, query = {}) {
       return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}">
         <span class="tut-ch-num">${p.complete ? icon('check') : i + 1}</span>
         <span class="tut-ch-body"><span class="tut-ch-title">${chT(c.id, 'title')}</span>
-          <span class="tut-ch-meta">${p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : at('tutorial.chapter_locked')}</span>
+          <span class="tut-ch-meta">${p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : facts ? at('tutorial.chapter_locked') : '–'}</span>
           ${bar(p.done, p.total, chT(c.id, 'title'))}</span>
       </button>`;
     });
@@ -180,7 +177,7 @@ export async function renderTutorial(container, ctx, query = {}) {
             <p class="tut-lead">${at('tutorial.lead')}</p>
             <div class="tut-overall">
               <strong>${overall.total && overall.done === overall.total ? at('tutorial.overall_done') : at('tutorial.overall', { done: overall.done, total: overall.total })}</strong>
-              <span class="muted">${overall.percent} %</span>
+              <span class="muted nowrap">${overall.percent} %</span>
             </div>
             ${bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }), barFrom == null ? overall.done : Math.min(barFrom, overall.done))}
             ${fresh.size ? html`<p class="tut-fresh" role="status">${icon('check')} <span>${at('tutorial.just_done', { list: [...fresh].map((id) => stepT(id, 'title')).join(' · ') })}</span></p>` : ''}
@@ -213,7 +210,10 @@ export async function renderTutorial(container, ctx, query = {}) {
             </header>
             <ol class="tut-steps">
               ${chapter.steps.map((s, i) => {
-                const st = stepState(s, facts || {}, manual, canRead);
+                const state = stepState(s, facts || {}, manual, canRead);
+                // Fortschritt nicht geladen: Der Stand ist unbekannt, nicht gesperrt; „Zeig es mir“ geht trotzdem
+                const unknown = !facts && state === 'locked' && (!s.module || canRead(s.module));
+                const st = unknown ? 'open' : state;
                 const isNext = overall.next?.step === s.id;
                 return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''} ${fresh.has(s.id) && st === 'done' ? 'just-done' : ''}" data-step="${s.id}">
                   ${marker(st, i + 1)}
@@ -221,7 +221,7 @@ export async function renderTutorial(container, ctx, query = {}) {
                     <h3>${stepT(s.id, 'title')} ${isNext ? html`<span class="badge sent">${at('tutorial.next')}</span>` : ''}</h3>
                     <p>${stepT(s.id, 'text')}</p>
                     <div class="tut-step-foot">
-                      <span class="muted tut-hint">${st === 'locked' ? at('tutorial.locked_hint') : isManual(s) ? at('tutorial.manual_hint') : at('tutorial.auto_hint')}</span>
+                      <span class="muted tut-hint">${unknown ? at('tutorial.unknown_hint') : st === 'locked' ? at('tutorial.locked_hint') : isManual(s) ? at('tutorial.manual_hint') : at('tutorial.auto_hint')}</span>
                       <span class="btn-group">
                         ${st !== 'locked' && isManual(s)
                           ? html`<button class="btn sm ghost" data-toggle="${s.id}">${st === 'done' ? at('tutorial.mark_open') : html`${icon('check')} ${at('tutorial.mark_done')}`}</button>`
@@ -273,7 +273,7 @@ export async function renderTutorial(container, ctx, query = {}) {
       b.onclick = () => {
         const found = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => s.id === b.dataset.show);
         if (!found) return;
-        startGuide({ step: found.s.id, chapter: found.c.id });
+        startGuide({ step: found.s.id, chapter: found.c.id, repeat: stepState(found.s, facts || {}, manual, canRead) === 'done' });
         spotlight({
           route: found.s.route,
           target: found.s.target,
@@ -333,7 +333,7 @@ export async function updateGuidePill(path, canRead) {
   }
   const facts = await loadFacts();
   if (currentGuide()?.step !== guide.step) return; // inzwischen beendet
-  const done = stepState(found, facts || {}, loadManual(), canRead) === 'done';
+  const done = !guide.repeat && stepState(found, facts || {}, loadManual(), canRead) === 'done';
   if (!pill) {
     pill = document.createElement('div');
     pill.id = 'guide-pill';

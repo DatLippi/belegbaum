@@ -1,0 +1,62 @@
+$ node --test --test-name-pattern='Schrittzustand' test/tutorialProgress.test.js
+mutate tutorial-schrittzustand
+files public/js/tutorial/progress.js (lines 23 to 37)
+planted 47 edits, every one this command can make here.
+killed    47. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     47 of 47 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    public/js/tutorial/progress.js:23  boolean: true becomes false. exit 1
+  killed    public/js/tutorial/progress.js:24  condition: step.module && !canRead(step.module) becomes true. exit 1
+  killed    public/js/tutorial/progress.js:24  condition: step.module && !canRead(step.module) becomes false. exit 1
+  killed    public/js/tutorial/progress.js:24  operand: delete step.module &&. exit 1
+  killed    public/js/tutorial/progress.js:24  operand: delete && !canRead(step.module). exit 1
+  killed    public/js/tutorial/progress.js:24  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:25  condition: step.fact becomes true. exit 1
+  killed    public/js/tutorial/progress.js:25  condition: step.fact becomes false. exit 1
+  killed    public/js/tutorial/progress.js:27  condition: value === null || value === undefined becomes true. exit 1
+  killed    public/js/tutorial/progress.js:27  condition: value === null || value === undefined becomes false. exit 1
+  killed    public/js/tutorial/progress.js:27  operand: delete value === null ||. exit 1
+  killed    public/js/tutorial/progress.js:27  operand: delete || value === undefined. exit 1
+  killed    public/js/tutorial/progress.js:27  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:27  logic: || becomes &&. exit 1
+  killed    public/js/tutorial/progress.js:27  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  condition: typeof value === 'boolean' becomes true. exit 1
+  killed    public/js/tutorial/progress.js:28  condition: typeof value === 'boolean' becomes false. exit 1
+  killed    public/js/tutorial/progress.js:28  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:29  compare: >= becomes >. exit 1
+  killed    public/js/tutorial/progress.js:29  number: 1 becomes 0. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'done'. exit 1

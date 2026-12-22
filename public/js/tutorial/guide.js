@@ -5,13 +5,14 @@
 const GUIDE_KEY = 'bb-tutorial:guide:v1';
 const lastKey = () => `bb-tutorial:last-chapter:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
 
-/** @typedef {{ step: string, chapter: string }} Guide */
+/** `repeat`: Der Schritt war beim Start schon erledigt; die Leiste meldet ihn dann nicht noch einmal als erledigt. */
+/** @typedef {{ step: string, chapter: string, repeat?: boolean }} Guide */
 
 /** @returns {Guide | null} */
 export function currentGuide() {
   try {
     const g = JSON.parse(sessionStorage.getItem(GUIDE_KEY) || 'null');
-    return g && typeof g.step === 'string' && typeof g.chapter === 'string' ? { step: g.step, chapter: g.chapter } : null;
+    return g && typeof g.step === 'string' && typeof g.chapter === 'string' ? { step: g.step, chapter: g.chapter, repeat: g.repeat === true } : null;
   } catch (_) {
     return null;
   }

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:edf5ded6109d -->
+<!-- translated-from: README.md sha256:6548c3a70d46 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -218,6 +218,7 @@ Belegbaum es software, no asesoramiento fiscal ni jurídico.
 
 | Archivo | Contenido |
 |---|---|
+| [`docs/tutorial.md`](docs/tutorial.md) | Guía paso a paso en once capítulos con capturas, el mismo recorrido que el tutorial de la aplicación (en alemán) |
 | [`docs/architektur.md`](docs/architektur.md) | Estructura, ruta de las solicitudes, mecanismos, base de datos, resolución de problemas |
 | [`docs/api.md`](docs/api.md) | API REST: inicio de sesión, tokens, permisos, rutas, convenciones |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Servidor propio con `deploy/belegbaum-host`: configuración, instancias, copia de seguridad, actualización |

@@ -67,6 +67,10 @@
     "public/js/views/vendors.js": {
       "name": "Lieferanten und Bestellungen",
       "description": "Zeigt Lieferanten und Bestellungen, lässt sie anlegen und löschen und macht aus einer Bestellung eine Ausgabe."
+    },
+    "public/js/views/tutorial.js": {
+      "name": "Tutorial",
+      "description": "Die Tutorial-Seite mit Gesamtfortschritt, nächstem Schritt und Kapiteln; dazu die Leiste, die während einer Führung zurück zum Kapitel bringt."
     }
   }
 }

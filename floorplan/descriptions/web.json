@@ -10,7 +10,7 @@
     },
     "public/js/onboard.js": {
       "name": "Willkommen, Tour und Beispieldaten",
-      "description": "Zeigt neuen Benutzern nach der Anmeldung den Willkommensbildschirm, startet die geführte Tour über das Dashboard, blendet einmalige Hinweise an Kernfunktionen ein und lädt auf Knopfdruck Beispieldaten – Knöpfe dafür nur für Eigentümer und Administratoren."
+      "description": "Zeigt neuen Benutzern den Willkommensbildschirm mit dem Weg ins Tutorial, startet die kurze Tour, hebt für „Zeig es mir“ die passende Stelle hervor und lädt auf Knopfdruck Beispieldaten – Knöpfe dafür nur für Eigentümer und Administratoren."
     },
     "public/vendor/driver.css": {
       "name": "Grundaussehen der Tour",
@@ -19,6 +19,18 @@
     "public/vendor/driver.js.iife.js": {
       "name": "Tour-Bibliothek driver.js",
       "description": "Fremdbibliothek driver.js 1.14.0 (MIT), unverändert übernommen; hebt bei der geführten Tour nacheinander Teile der Seite hervor. Wird erst beim Start der Tour nachgeladen."
+    },
+    "public/js/tutorial/chapters.js": {
+      "name": "Kapitel und Schritte des Tutorials",
+      "description": "Die Liste der elf Kapitel: welcher Schritt wohin führt und woran erkennbar ist, dass er erledigt ist."
+    },
+    "public/js/tutorial/guide.js": {
+      "name": "Laufende Führung",
+      "description": "Merkt sich im Browser, welcher Schritt gerade gezeigt wird und welches Kapitel zuletzt offen war."
+    },
+    "public/js/tutorial/progress.js": {
+      "name": "Regeln für den Fortschritt",
+      "description": "Entscheidet, welche Schritte erledigt, offen oder gesperrt sind, was als Nächstes kommt und was seit dem letzten Besuch neu erledigt ist."
     }
   }
 }

@@ -7,6 +7,13 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Added
 
+- Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
+  me" opens the right page and highlights the button, and steps tick themselves off from the company's own data
+  (`GET /api/onboard/progress`, counts only for modules the user may read). While a step is open, a bar leads back to
+  the chapter; on return the page shows what was completed since the last visit. The same guide with screenshots:
+  `docs/tutorial.md`.
+- Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
+- User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
   `POST /api/auth/password/reset`, pages `#/password-forgot` and `#/password-reset/<token>`. The link goes out as a
   system mail of the instance (`BELEGBAUM_SMTP_HOST`), is valid for 60 minutes and once, ends all sessions of the
@@ -17,6 +24,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- Settings are grouped, with jump links on long pages. Invoices and quotes show one main action; rare actions moved
+  to "More". Buttons use icons instead of text characters, and dunning is a card list on phones.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a
   system mail whenever the instance has a mail server, for new and existing accounts.
 - System mails (confirmation, invitations, forgot password, feedback) also work with `BELEGBAUM_OFFLINE=1`; a test

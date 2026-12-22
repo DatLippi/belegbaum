@@ -97,3 +97,20 @@ export function freshlyDone(prev, now) {
   const before = new Set(prev);
   return now.filter((id) => !before.has(id));
 }
+
+/**
+ * Kapitel beim Öffnen des Tutorials. `prefer` ist das Kapitel, an dem gerade gearbeitet wird (es bestimmt auch
+ * „Als Nächstes“): das der eben beendeten Führung, sonst das erste mit frisch Erledigtem, sonst das zuletzt benutzte.
+ * `current` ist das Kapitel aus der Adresse, sonst `prefer`; `null` heißt: Kapitel des nächsten offenen Schritts.
+ * Unbekannte Kapitel-IDs (alte Speicherstände, Tippfehler in der Adresse) zählen nicht.
+ * @param {TutorialChapter[]} chapters
+ * @param {{ query?: string | null, guide?: string | null, fresh?: ReadonlySet<string>, last?: string | null }} hints
+ * @returns {{ current: string | null, prefer: string | null }}
+ */
+export function startChapter(chapters, { query = null, guide = null, fresh = new Set(), last = null }) {
+  const known = (/** @type {string | null} */ id) => (id && chapters.some((c) => c.id === id) ? id : null);
+  const freshChapter = chapters.find((c) => c.steps.some((st) => fresh.has(st.id)))?.id || null;
+  const prefer = known(guide) || freshChapter || known(last);
+  return { current: known(query) || prefer, prefer };
+}
+
