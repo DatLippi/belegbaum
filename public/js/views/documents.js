@@ -295,13 +295,13 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     <div class="grid cols-3 mt-16">
       <div class="card kpi accent"><div class="label">${at('documents.detail.kpi_total')}</div><div class="value">${money(d.total, cur)}</div></div>
       ${kind === 'invoice' ? html`
-      <div class="card kpi success"><div class="label">${at('common.status.paid')}</div><div class="value">${money(d.amount_paid, cur)}</div></div>
+      <div class="card kpi${d.amount_paid > 0 ? ' success' : ''}"><div class="label">${at('common.status.paid')}</div><div class="value">${money(d.amount_paid, cur)}</div></div>
       <div class="card kpi warning"><div class="label">${at('documents.col.balance')}</div><div class="value">${money(d.balance, cur)}</div></div>` : html`
       <div class="card kpi"><div class="label">${at('common.field.date')}</div><div class="value" style="font-size:18px">${date(d.quote_date)}</div></div>
       <div class="card kpi"><div class="label">${at('documents.field.valid_until')}</div><div class="value" style="font-size:18px">${date(d.valid_until)}</div></div>`}
     </div>
 
-    <div class="grid cols-2 mt-16">
+    <div class="grid cols-2 mt-16 doc-body">
       <div class="card card-pad">
         <div class="section-title"><h2>${at('documents.detail.items')}</h2></div>
         <div class="table-wrap"><table class="items-stack">

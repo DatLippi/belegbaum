@@ -268,8 +268,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; min-height: 72px; }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 14px; row-gap: 0; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inline input[type="file"] { max-width: 100%; }
 
@@ -1201,3 +1201,22 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 /* Tutorial: neues Kapitel gleitet ein (gleiche Kurve wie Meldungen) */
 .tut-chapter { animation: slideIn .2s cubic-bezier(.16, 1, .3, 1); }
 @media (prefers-reduced-motion: reduce) { .tut-chapter { animation: none; } }
+
+/* Belegansicht: Karten so hoch wie ihr Inhalt */
+.doc-body { align-items: start; }
+
+/* Dateifelder: Knopf im Stil der übrigen Knöpfe (Beschriftung kommt vom Browser in dessen Sprache) */
+input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); }
+input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 600; margin-inline-end: 10px; padding: 7px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text);
+  transition: background-color .15s, border-color .15s;
+}
+input[type="file"]::file-selector-button:hover { border-color: var(--primary); background: var(--primary-soft); }
+
+/* Handy-Kapitelraster: gleich breite Zeilen, Auswahl gefüllt (vom Fokusring unterscheidbar) */
+@media (max-width: 700px) {
+  .tut-chapters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tut-ch.active { box-shadow: none; background: var(--primary); border-color: var(--primary); }
+  .tut-ch.active .tut-ch-num, .tut-ch.active.complete .tut-ch-num { color: #fff; }
+}

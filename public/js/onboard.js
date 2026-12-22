@@ -259,7 +259,12 @@ export function registerTooltip(feature, options) {
   target.addEventListener('mouseenter', show);
   target.addEventListener('focus', show);
   target.addEventListener('mouseleave', scheduleHide);
-  target.addEventListener('blur', scheduleHide);
+  // Tastatur: Wandert der Fokus weiter (nicht in die Box), schließt die Box sofort statt verzögert
+  target.addEventListener('blur', (e) => {
+    const next = /** @type {Node | null} */ (e.relatedTarget);
+    if (next && tip && !tip.contains(next)) close();
+    else scheduleHide();
+  });
 }
 
 /** Positioniert die Infobox am Ziel (`position: fixed`, also Fensterkoordinaten ohne Scrollversatz). */
@@ -339,6 +344,11 @@ export async function spotlight({ route, target, title, text, backHash }) {
     await new Promise((r) => setTimeout(r, 80));
     // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') === path) el = firstVisible(target);
+  }
+  if (el) {
+    // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    await new Promise((r) => setTimeout(r, 150));
   }
   const d = factory({
     animate: true,
