@@ -954,3 +954,5 @@ ts	id	event	commit	hash	note	result
 2026-12-22T19:08:37Z	waived-public-js-onboard-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
 2026-12-22T19:08:37Z	waived-public-js-tutorial-guide-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
 2026-12-22T19:08:37Z	waived-public-js-views-tutorial-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
+2026-12-22T19:21:55Z	tutorial-kapitel	run	90fd38e	82b28095feb1c51c	exit 0, 0.2 s	holds
+2026-12-22T19:21:56Z	tutorial-kapitel	sync	90fd38e	82b28095feb1c51c	Nur Kommentar geändert, Prüfung grün	holds
