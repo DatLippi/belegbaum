@@ -1178,15 +1178,8 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   td a:not(.btn), .doc-head > div > a.muted { display: inline-block; padding-block: 12px; margin-block: -12px; }
 }
 
-/* Handy: Kapitel als Raster aller elf Nummern, „Als Nächstes“ vor dem Diagramm, Belegaktionen linksbündig */
+/* Handy: Belegaktionen linksbündig */
 @media (max-width: 700px) {
-  .tut-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; overflow: visible; }
-  .tut-ch { min-width: 0; padding: 0; min-height: 44px; justify-content: center; align-items: center; border-inline-start-width: 1px; border-top: 4px solid var(--marke); }
-  .tut-ch:hover { border-inline-start-color: var(--muted); }
-  .tut-ch.active { border-inline-start-color: var(--primary); }
-  .tut-ch-body { display: none; }
-  .tut-ch-num { width: auto; height: auto; background: none; border: 0; font-size: 14px; }
-  .tut-ch.complete .tut-ch-num { background: none; color: var(--success); }
   .action-bar { justify-content: flex-start; }
   .tut-tools .tut-reset { margin-inline-start: 0; }
 }
@@ -1214,12 +1207,6 @@ input[type="file"]::file-selector-button {
 }
 input[type="file"]::file-selector-button:hover { border-color: var(--primary); background: var(--primary-soft); }
 
-/* Handy-Kapitelraster: gleich breite Zeilen, Auswahl gefüllt (vom Fokusring unterscheidbar) */
-@media (max-width: 700px) {
-  .tut-chapters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .tut-ch.active { box-shadow: none; background: var(--primary); border-color: var(--primary); }
-  .tut-ch.active .tut-ch-num, .tut-ch.active.complete .tut-ch-num { color: #fff; }
-}
 
 /* Tutorial-Moment: was seit dem letzten Besuch erledigt wurde, springt sichtbar um */
 .tut-fresh {
@@ -1240,4 +1227,48 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 @media (prefers-reduced-motion: reduce) {
   .tut-fresh, .tut-step.just-done, .tut-step.just-done .tut-mark { animation: none; }
   .tut-bar > span { transition: none; }
+}
+
+/* Tutorial am Handy: statt der Kapitelleiste eine aufklappbare Liste mit Titeln */
+.tut-ch-pick { display: none; }
+@media (max-width: 1100px) {
+  .tut-layout > .tut-chapters { display: none; }
+  .tut-ch-pick { display: block; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .tut-ch-pick summary { cursor: pointer; padding: 12px 16px; min-height: 44px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .tut-ch-pick summary .muted { margin-inline-start: auto; font-size: 12px; }
+  .tut-ch-pick[open] summary { border-bottom: 1px solid var(--line); }
+  .tut-chapters--list { position: static; display: flex; flex-direction: column; gap: 6px; padding: 10px; overflow: visible; }
+  .tut-chapters--list .tut-ch { min-width: 0; }
+}
+
+/* Rückkehr-Leiste während einer Führung aus dem Tutorial */
+.guide-pill {
+  position: fixed; inset-inline-start: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90;
+  display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 10px 10px 16px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); border-inline-start: 4px solid var(--primary);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); font-size: 13px;
+  animation: slideIn .2s cubic-bezier(.16, 1, .3, 1);
+}
+.guide-pill.done { border-inline-start-color: var(--success-fill); background: var(--success-soft); }
+.guide-pill > .icon { flex: none; color: var(--primary); }
+.guide-pill.done > .icon { color: var(--success); }
+.guide-pill-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.guide-pill-text span { color: var(--muted); font-size: 12px; }
+.guide-pill .btn { flex: none; }
+.guide-pill-close { flex: none; min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; border-radius: var(--radius-sm); }
+.guide-pill-close:hover { background: var(--panel-soft); color: var(--text); }
+@media (pointer: coarse) { .guide-pill-close { min-width: 44px; min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .guide-pill { animation: none; } }
+
+/* Handy: Reiterleisten scrollen in einer Zeile, Berichtstabellen kompakter */
+@media (max-width: 700px) {
+  .pill-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .pill-tabs > * { flex: none; }
+  #report-body .card-pad { padding-inline: 10px; }
+  #report-body .table-wrap th, #report-body .table-wrap td { padding-inline: 4px; font-size: 12px; }
+  #report-body .table-wrap th { letter-spacing: 0; }
+}
+@media (max-width: 600px) {
+  .guide-pill { inset-inline: 12px; transform: none; max-width: none; bottom: 12px; }
+  .guide-pill > .icon { display: none; }
 }

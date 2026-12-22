@@ -37,17 +37,17 @@ export async function renderDunning(container, ctx) {
 
     const body = $('#dunning-body', container);
     if (tab === 'preview') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_overdue')}</th><th class="num">${at('dunning.col.open')}</th><th>${at('dunning.col.next_level')}</th><th class="num">${at('dunning.col.fee')}</th><th class="num">${at('dunning.col.default_interest')}</th></tr></thead>
         <tbody>${preview.length ? preview.map((x) => html`<tr>
-          <td><strong>${x.invoice.number}</strong></td>
-          <td>${x.invoice.client_name || ''}</td>
-          <td>${date(x.invoice.due_date)}</td>
-          <td class="num">${x.days_overdue}</td>
-          <td class="num">${money(x.invoice.balance, cur)}</td>
-          <td><span class="badge ${x.level.level >= 3 ? 'overdue' : 'partial'}">${at('dunning.level_n', { level: x.level.level })}</span></td>
-          <td class="num">${money(x.level.fee, cur)}</td>
-          <td class="num">${x.interest ? money(x.interest, cur) : '–'}</td>
+          <td class="stack-title"><strong>${x.invoice.number}</strong></td>
+          <td data-label="${at('common.field.client')}">${x.invoice.client_name || ''}</td>
+          <td data-label="${at('common.field.due_date')}">${date(x.invoice.due_date)}</td>
+          <td class="num" data-label="${at('dunning.col.days_overdue')}">${x.days_overdue}</td>
+          <td class="num" data-label="${at('dunning.col.open')}">${money(x.invoice.balance, cur)}</td>
+          <td data-label="${at('dunning.col.next_level')}"><span class="badge ${x.level.level >= 3 ? 'overdue' : 'partial'}">${at('dunning.level_n', { level: x.level.level })}</span></td>
+          <td class="num" data-label="${at('dunning.col.fee')}">${money(x.level.fee, cur)}</td>
+          <td class="num" data-label="${at('dunning.col.default_interest')}">${x.interest ? money(x.interest, cur) : '–'}</td>
         </tr>`) : html`<tr><td colspan="8">${emptyState(at('dunning.preview.empty'))}</td></tr>`}</tbody>
       </table></div></div>
       ${preview.length ? html`<p class="muted mt-16">${at('dunning.preview.hint')}</p>` : ''}`;

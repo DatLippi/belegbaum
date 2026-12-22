@@ -22,7 +22,7 @@ import { renderBanks } from './views/banks.js';
 import { renderPortal } from './views/portal.js';
 import { renderPublicDocument } from './views/public.js';
 import { renderInvite } from './views/invite.js';
-import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL, chapterForPath, sidebarHidden } from './views/tutorial.js';
+import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL, chapterForPath, sidebarHidden, updateGuidePill } from './views/tutorial.js';
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
 } from './i18n/admin.js';
@@ -233,7 +233,8 @@ async function route() {
   try {
     await matched.route.render(view, query, ...matched.params);
     view.dataset.path = path;
-    updateTutorialBadge();
+    // Läuft eine Führung aus dem Tutorial, prüft die Leiste unten den Schritt (lädt dabei frische Fakten)
+    updateGuidePill(path, tutorialCanRead).then(() => updateTutorialBadge());
     updateHelpContext(path);
     // Tooltips für neu gerenderte Views initialisieren
     initCoreTooltips();
@@ -292,6 +293,11 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 window.addEventListener('hashchange', closeMenus);
+// Ein offenes Fenster (z. B. „Neuer Kunde“) gehört zur verlassenen Seite
+window.addEventListener('hashchange', () => document.querySelectorAll('#modal-root .modal-overlay').forEach((o) => o.remove()));
+
+/** Leserecht für Tutorial-Schritte: Modulrecht, Verwaltungsschritte nur für Admins. @param {string} mod */
+const tutorialCanRead = (mod) => canRead(mod) && (mod !== 'admin' || ctx().can('admin'));
 
 /** Fortschritt des Tutorials in der Seitenleiste (höchstens alle 20 s neu vom Server, sofort nach Änderungen). */
 let tutorialCheckedAt = 0;
@@ -302,7 +308,7 @@ async function updateTutorialBadge(force = false) {
     tutorialCheckedAt = Date.now();
     await loadFacts();
   }
-  const sum = await tutorialSummary((mod) => canRead(mod) && (mod !== 'admin' || ctx().can('admin')));
+  const sum = await tutorialSummary(tutorialCanRead);
   const doneAll = sum.total > 0 && sum.done === sum.total;
   badge.textContent = doneAll ? '' : at('tutorial.sidebar_progress', { percent: sum.percent });
   badge.classList.toggle('done', doneAll);
@@ -470,7 +476,7 @@ async function startOnboarding(userId) {
     initCoreTooltips();
     return;
   }
-  // Nach „Loslegen“ die Ansicht neu zeichnen, damit frisch geladene Beispieldaten sofort erscheinen
+  // Nach „Tutorial starten“ die Ansicht neu zeichnen, damit frisch geladene Beispieldaten sofort erscheinen
   await showWelcomeScreen((started) => {
     initCoreTooltips();
     if (started && location.hash !== '#/tutorial') location.hash = '#/tutorial';

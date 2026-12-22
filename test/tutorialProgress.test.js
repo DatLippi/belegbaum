@@ -149,3 +149,26 @@ test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten
   assert.deepEqual(doneIds(chapters, { x: 1, y: 3 }, new Set(['r']), () => true), ['p', 'q', 'r']);
   assert.deepEqual(doneIds(chapters, { x: 0, y: 3 }, new Set(), (mod) => mod !== 'm'), [], 'gesperrt zählt nicht als erledigt');
 });
+
+test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt; Zählung bleibt gleich', async () => {
+  const { overallProgress } = await load('public/js/tutorial/progress.js');
+  const chapters = [
+    { id: 'k1', bereich: 'x', steps: [{ id: 'a', fact: 'a', route: '/' }, { id: 'b', fact: 'b', route: '/' }] },
+    { id: 'k2', bereich: 'x', steps: [{ id: 'c', fact: 'c', route: '/' }, { id: 'd', fact: 'd', route: '/' }] },
+    { id: 'k3', bereich: 'x', steps: [{ id: 'e', fact: 'e', route: '/' }] },
+  ];
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  for (let m = 0; m < 1 << ids.length; m++) {
+    const facts = Object.fromEntries(ids.map((id, i) => [id, (m >> i) & 1 ? 1 : 0]));
+    const plain = overallProgress(chapters, facts, new Set());
+    for (const prefer of [null, 'k1', 'k2', 'k3', 'gibtsnicht']) {
+      const got = overallProgress(chapters, facts, new Set(), undefined, prefer);
+      assert.equal(got.done, plain.done);
+      assert.equal(got.total, plain.total);
+      const pc = chapters.find((c) => c.id === prefer);
+      const openInPrefer = pc ? pc.steps.find((s) => !facts[s.id]) : null;
+      if (openInPrefer) assert.deepEqual(got.next, { chapter: prefer, step: openInPrefer.id });
+      else assert.deepEqual(got.next, plain.next, 'ohne offenen Schritt im bevorzugten Kapitel gilt die Kapitelreihenfolge');
+    }
+  }
+});

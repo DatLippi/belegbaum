@@ -88,7 +88,7 @@ export function initDemoButtons(onLoaded) {
 }
 
 /**
- * Zeigt den Willkommens-Screen (Modal). `onDone(true)` nach „Loslegen“ (app.js öffnet dann das Tutorial),
+ * Zeigt den Willkommens-Screen (Modal). `onDone(true)` nach „Tutorial starten“ (app.js öffnet dann das Tutorial),
  * `onDone(false)` nach „Später erkunden“.
  * @param {(started: boolean) => void} [onDone]
  */
@@ -137,8 +137,8 @@ export async function showWelcomeScreen(onDone) {
         }
         mark('welcome');
         modal.close();
+        // Weiter geht es im Tutorial (app.js); eine Erfolgsmeldung darüber würde nur die Kopfzeile verdecken
         onDone?.(true);
-        toast(at('onboard.toast.welcome_done'), 'success');
       } catch (err) {
         toast(err.message, 'error');
         startBtn.disabled = false;

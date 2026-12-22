@@ -51,13 +51,16 @@ export function chapterProgress(chapter, facts, manual, canRead) {
 }
 
 /**
- * Gesamtfortschritt und der nächste offene Schritt (erster offener Schritt in Kapitelreihenfolge).
+ * Gesamtfortschritt und der nächste offene Schritt: der erste offene Schritt im bevorzugten Kapitel (das, an dem
+ * gerade gearbeitet wird), sonst der erste offene in Kapitelreihenfolge. So reißt der Faden nicht ab, wenn ein
+ * früheres Kapitel noch Lücken hat.
  * @param {TutorialChapter[]} chapters
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual
  * @param {(module: string) => boolean} [canRead]
+ * @param {string | null} [preferChapter]
  */
-export function overallProgress(chapters, facts, manual, canRead) {
+export function overallProgress(chapters, facts, manual, canRead, preferChapter = null) {
   let done = 0;
   let total = 0;
   /** @type {{ chapter: string, step: string } | null} */
@@ -66,10 +69,8 @@ export function overallProgress(chapters, facts, manual, canRead) {
     const p = chapterProgress(ch, facts, manual, canRead);
     done += p.done;
     total += p.total;
-    if (!next) {
-      const i = p.states.indexOf('open');
-      if (i >= 0) next = { chapter: ch.id, step: ch.steps[i].id };
-    }
+    const i = p.states.indexOf('open');
+    if (i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter))) next = { chapter: ch.id, step: ch.steps[i].id };
   }
   return { done, total, next, percent: total ? Math.round((done / total) * 100) : 0 };
 }
