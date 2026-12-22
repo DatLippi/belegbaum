@@ -124,7 +124,7 @@ try {
     '/dashboard', '/invoices', '/invoices/new', '/invoices/1', '/invoices/1/edit',
     '/quotes', '/quotes/new', '/quotes/1', '/clients', '/clients/1',
     '/products', '/payments', '/banks', '/expenses', '/reports', '/archive', '/search', '/settings',
-    '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors',
+    '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
     // Einstellungs-Tabs mit eigener Datenladung (Instanz-Admin: Demo-Benutzer = erster Benutzer)
     '/settings?tab=payments', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
     // Detailseiten der XSS-Probe

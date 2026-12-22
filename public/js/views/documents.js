@@ -255,25 +255,33 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   // ZUGFeRD eingeschaltet: Das Rechnungs-PDF enthält die E-Rechnung (nicht bei Proforma-Rechnungen)
   const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma';
 
+  // Seltener gebrauchte Aktionen stehen unter „Weitere“; IDs bleiben, die Handler unten finden sie wie bisher
+  const moreActions = [
+    d.public_token ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
+    kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
+    kind === 'quote' && d.status !== 'converted' ? html`<button class="dropdown-item" role="menuitem" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : '',
+    kind === 'invoice' && (d.available_deposits || []).length ? html`<button class="dropdown-item" role="menuitem" id="btn-apply-deposits">% ${at('documents.detail.apply_deposits')}</button>` : '',
+    kind === 'invoice' && (!d.invoice_type || d.invoice_type === 'invoice') && d.status !== 'draft' && !depositLocked ? html`<button class="dropdown-item" role="menuitem" id="btn-credit">${icon('repeat')} ${at('documents.detail.credit')}</button>` : '',
+    kind === 'invoice' && d.status !== 'draft' ? '' : html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash')} ${at('common.action.delete')}</button>`,
+  ].filter(Boolean);
+
   container.innerHTML = html`
-    <div class="flex-between">
+    <div class="flex-between doc-head">
       <div>
         <a href="#${meta.base}" class="muted">← ${kt(kind, 'plural')}</a>
         <h2 style="margin:8px 0 2px">${d.number} ${statusBadge(eff)}${kind === 'invoice' && d.is_deposit ? html` <span class="badge converted">${at('documents.deposit.badge')}</span>` : ''}</h2>
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
-      <div class="btn-group">
-        <button class="btn" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
-        ${d.public_token ? html`<button class="btn" id="btn-copy-link">${at('documents.detail.copy_link')}</button>` : ''}
-        ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${at('documents.detail.send_email')}</button>` : ''}
-        ${kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="btn" id="btn-xrechnung">XRechnung (XML)</button>` : ''}
-        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : ''}
-        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
-        ${kind === 'invoice' && (d.available_deposits || []).length ? html`<button class="btn" id="btn-apply-deposits">% ${at('documents.detail.apply_deposits')}</button>` : ''}
-        ${kind === 'invoice' && (!d.invoice_type || d.invoice_type === 'invoice') && d.status !== 'draft' && !depositLocked ? html`<button class="btn" id="btn-credit">${at('documents.detail.credit')}</button>` : ''}
+      <div class="action-bar">
         ${kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled' ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
+        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn primary" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
+        <button class="btn" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
+        ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
         <button class="btn" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
-        ${kind === 'invoice' && d.status !== 'draft' ? '' : html`<button class="btn danger" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash', at('common.action.delete'))}</button>`}
+        ${moreActions.length ? html`<div class="dropdown">
+          <button class="btn" id="btn-more" data-menu-toggle aria-haspopup="menu" aria-expanded="false">${icon('more')} ${at('documents.detail.more')}</button>
+          <div class="dropdown-menu" role="menu">${moreActions}</div>
+        </div>` : ''}
       </div>
     </div>
     ${kind === 'invoice' ? depositInfoHtml(d, cur) : ''}

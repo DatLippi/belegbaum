@@ -15,28 +15,38 @@ export async function renderSettings(container, ctx) {
   // Verwaltungs-Tabs nur mit Modul „admin“ (Owner/Admin), Import/Export mit Modul „exports“
   const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   const isAdmin = can('admin', 'read');
-  const tabs = [
-    ['company', 'settings.tab.company'],
-    ...(isAdmin ? [['payments', 'settings.tab.payments'], ['email', 'settings.tab.email'], ['inbox', 'settings.tab.inbox']] : []),
-    ['account', 'settings.tab.account'],
-    ['team', 'settings.tab.team'],
-    ...(isAdmin ? [['api', 'settings.tab.api'], ['custom', 'settings.tab.custom']] : []),
-    ...(can('exports', 'write') ? [['import', 'settings.tab.import']] : []),
-    ...(can('exports', 'read') ? [['export', 'settings.tab.export']] : []),
+  // Reiter in Gruppen; Gruppen ohne sichtbaren Reiter entfallen
+  /** @type {Array<[string, string[][]]>} */
+  const allGroups = [
+    ['settings.group.company', [['company', 'settings.tab.company'], ...(isAdmin ? [['custom', 'settings.tab.custom']] : [])]],
+    ['settings.group.money', isAdmin ? [['payments', 'settings.tab.payments']] : []],
+    ['settings.group.mail', isAdmin ? [['email', 'settings.tab.email'], ['inbox', 'settings.tab.inbox']] : []],
+    ['settings.group.access', [['account', 'settings.tab.account'], ['team', 'settings.tab.team'], ...(isAdmin ? [['api', 'settings.tab.api']] : [])]],
+    ['settings.group.data', [
+      ...(can('exports', 'write') ? [['import', 'settings.tab.import']] : []),
+      ...(can('exports', 'read') ? [['export', 'settings.tab.export']] : []),
+    ]],
     // Instanzweite Verwaltung (alle Mandanten) – nur für Instanz-Admins
-    ...(ctx.user?.instance_admin ? [['backup', 'settings.tab.backup'], ['system', 'settings.tab.system']] : []),
+    ['settings.group.instance', ctx.user?.instance_admin ? [['backup', 'settings.tab.backup'], ['system', 'settings.tab.system']] : []],
   ];
+  const groups = allGroups.filter(([, list]) => list.length);
+  const tabs = groups.flatMap(([, list]) => list);
   if (!tabs.some(([v]) => v === tab)) tab = 'company';
 
   const draw = async () => {
     container.innerHTML = html`
-      <div class="pill-tabs">
-        ${tabs.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}">${at(labelKey)}</button>`)}
-      </div>
-      <div id="settings-body" class="mt-16"><div class="empty"><span class="spinner"></span></div></div>`;
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="${at('app.nav.settings')}">
+          ${groups.map(([groupKey, list]) => html`<div class="settings-group">${at(groupKey)}</div>
+            ${list.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}" aria-current="${tab === v ? 'page' : 'false'}">${at(labelKey)}</button>`)}`)}
+        </nav>
+        <div id="settings-body"><div class="empty"><span class="spinner"></span></div></div>
+      </div>`;
     $$('[data-tab]', container).forEach((b) => {
       b.onclick = () => {
         tab = b.dataset.tab;
+        // Reiter in der Adresse, damit Links (Tutorial, Lesezeichen) und Neuladen ihn wiederfinden
+        history.replaceState(null, '', `#/settings?tab=${tab}`);
         draw();
       };
     });
@@ -53,8 +63,27 @@ export async function renderSettings(container, ctx) {
     else if (tab === 'export') await renderExport(body, ctx);
     else if (tab === 'backup') await renderBackup(body, ctx);
     else if (tab === 'system') await renderSystem(body);
+    sectionIndex(body);
   };
   await draw();
+}
+
+/**
+ * Sprungmarken über einem Reiter mit vielen Karten (z. B. „Firma & Nummern“): je Kartenüberschrift ein Knopf, der
+ * die Karte in den Blick holt. Unter drei Karten entfällt die Leiste.
+ * @param {HTMLElement} body
+ */
+function sectionIndex(body) {
+  const heads = [...body.querySelectorAll(':scope > .card > .section-title h2, :scope > .card > h2')];
+  if (heads.length < 3) return;
+  const nav = document.createElement('nav');
+  nav.className = 'section-index';
+  nav.setAttribute('aria-label', at('settings.section_index'));
+  nav.innerHTML = String(html`<span>${at('settings.section_index')}</span>${heads.map((h, i) => html`<button type="button" data-jump="${i}">${h.textContent}</button>`)}`);
+  body.prepend(nav);
+  nav.querySelectorAll('[data-jump]').forEach((b) => {
+    /** @type {HTMLButtonElement} */ (b).onclick = () => heads[Number(/** @type {HTMLElement} */ (b).dataset.jump)].closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 }
 
 async function renderCompany(body, ctx) {

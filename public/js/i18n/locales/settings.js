@@ -13,6 +13,13 @@ registerMessages('settings', {
     'state.off': 'aus',
 
     // Tabs
+    'group.company': 'Firma',
+    'group.money': 'Geld',
+    'group.mail': 'Post & E-Rechnung',
+    'group.access': 'Zugang',
+    'group.data': 'Daten',
+    'group.instance': 'Instanz',
+    'section_index': 'Auf dieser Seite:',
     'tab.company': 'Firma & Nummern',
     'tab.payments': 'Zahlungen & Bank',
     'tab.email': 'E-Mail / SMTP',
@@ -548,6 +555,13 @@ registerMessages('settings', {
     'state.off': 'off',
 
     // Tabs
+    'group.company': 'Company',
+    'group.money': 'Money',
+    'group.mail': 'Mail & e-invoice',
+    'group.access': 'Access',
+    'group.data': 'Data',
+    'group.instance': 'Instance',
+    'section_index': 'On this page:',
     'tab.company': 'Company & numbering',
     'tab.payments': 'Payments & bank',
     'tab.email': 'Email / SMTP',

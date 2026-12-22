@@ -91,3 +91,32 @@ test('Beispieldaten: gesperrte Periode verhindert das Anlegen (423)', opts, asyn
   assert.equal((await c.post('/api/onboard/demo-data', {})).status, 423);
   assert.equal((await c.get('/api/clients')).data.total, 0);
 });
+
+test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht', opts, async () => {
+  const p = await owner.get('/api/onboard/progress');
+  assert.equal(p.status, 200);
+  const f = p.data.facts;
+  const clients = (await owner.get('/api/clients')).data.total;
+  const invoices = (await owner.get('/api/invoices')).data.data;
+  assert.equal(f.clients, clients, 'Kunden wie in der Liste');
+  assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length, 'Rechnungen wie in der Liste');
+  assert.equal(f.invoices_issued, invoices.filter((i) => i.invoice_type === 'invoice' && i.status !== 'draft').length, 'ausgestellt = nicht Entwurf');
+  assert.equal(f.team_members, 3, 'Eigentümer, Leser, Mitglied');
+  assert.equal(typeof f.lock_date, 'boolean');
+
+  // Neuer Kunde: Zahl steigt sofort
+  await owner.post('/api/clients', { name: 'Fortschritt KG' });
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients + 1);
+
+  // Token nur mit Leserecht auf Rechnungen: alle anderen Module null, keine Zahl
+  const token = (await owner.post('/api/api-tokens', { password: PASSWORD, name: 'Nur Rechnungen', scopes: { invoices: 'read' } })).data.data.token;
+  const api = app.client();
+  api.headers['X-Api-Token'] = token;
+  const r = await api.get('/api/onboard/progress');
+  assert.equal(r.status, 200);
+  assert.equal(typeof r.data.facts.invoices, 'number');
+  for (const key of ['clients', 'products', 'quotes', 'payments', 'bank_transactions', 'expenses', 'einvoices_received', 'vendors', 'projects', 'time_entries']) {
+    assert.equal(r.data.facts[key], null, `${key} ohne Leserecht`);
+  }
+  assert.equal((await app.client().get('/api/onboard/progress')).status, 401, 'ohne Anmeldung');
+});

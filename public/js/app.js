@@ -258,32 +258,39 @@ function initials(user) {
   return ((parts[0]?.[0] || '?') + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
 }
 
-/**
- * Aufklappmenüs der Kopfzeile: Knopf `[data-menu-toggle]` öffnet das folgende `.dropdown-menu`, Klick daneben, Esc
- * oder ein Seitenwechsel schließen es. Es ist immer höchstens ein Menü offen.
- * @param {HTMLElement} root
- */
-function wireMenus(root) {
-  const closeAll = () => $$('.dropdown-menu.open', root).forEach((m) => {
+/** Schließt alle offenen Aufklappmenüs (`[data-menu-toggle]` + folgendes `.dropdown-menu`). */
+function closeMenus() {
+  document.querySelectorAll('.dropdown-menu.open').forEach((m) => {
     m.classList.remove('open');
     m.previousElementSibling?.setAttribute('aria-expanded', 'false');
   });
-  $$('[data-menu-toggle]', root).forEach((btn) => {
-    const menu = /** @type {HTMLElement} */ (btn.nextElementSibling);
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      const open = !menu.classList.contains('open');
-      closeAll();
-      menu.classList.toggle('open', open);
-      btn.setAttribute('aria-expanded', String(open));
-    };
-    menu.onclick = (e) => e.stopPropagation();
-  });
-  document.addEventListener('click', closeAll);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
-  window.addEventListener('hashchange', closeAll);
-  return closeAll;
 }
+
+/**
+ * Aufklappmenüs in Kopfzeile und Ansichten (z. B. „Weitere“ in der Belegansicht), delegiert für alle Ansichten:
+ * Knopf `[data-menu-toggle]` öffnet das folgende `.dropdown-menu`; Klick daneben, ein Eintrag, Esc oder ein
+ * Seitenwechsel schließen es. Es ist immer höchstens ein Menü offen.
+ */
+document.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  const toggle = /** @type {HTMLElement | null} */ (target?.closest('[data-menu-toggle]'));
+  if (toggle) {
+    const menu = toggle.nextElementSibling;
+    const open = !menu?.classList.contains('open');
+    closeMenus();
+    if (menu && open) {
+      menu.classList.add('open');
+      toggle.setAttribute('aria-expanded', 'true');
+    }
+    return;
+  }
+  const inMenu = target?.closest('.dropdown-menu');
+  // Klick auf einen Eintrag (Knopf, Link) schließt; Klick auf Text oder Umschalter im Menü (Sprache, Optik) nicht
+  if (inMenu && !target.closest('.dropdown-item')) return;
+  closeMenus();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+window.addEventListener('hashchange', closeMenus);
 
 /** Fortschritt des Tutorials in der Seitenleiste (höchstens alle 20 s neu vom Server, sofort nach Änderungen). */
 let tutorialCheckedAt = 0;
@@ -380,7 +387,6 @@ function renderShell() {
         location.hash = '#/search?q=' + encodeURIComponent(globalSearch.value.trim());
       }
     };
-  const closeMenus = wireMenus(app);
   const helpMenu = $('#help-menu', app);
   mountFeedbackMenuItem(helpMenu);
   mountFeedback($('.topbar-actions', app));

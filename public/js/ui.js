@@ -59,7 +59,8 @@ export function html(strings, ...values) {
 /**
  * @typedef {'trash'|'edit'|'download'|'play'|'menu'|'plus'|'mail'|'check'|'arrow'
  *   |'dashboard'|'invoice'|'quote'|'repeat'|'clients'|'box'|'coin'|'bank'|'receipt'|'bell'
- *   |'folder'|'tasks'|'clock'|'truck'|'chart'|'lock'|'gear'|'user'|'help'|'refresh'|'external-link'} IconName
+ *   |'folder'|'tasks'|'clock'|'truck'|'chart'|'lock'|'gear'|'user'|'help'|'refresh'|'external-link'
+ *   |'map'|'more'|'logout'|'chevron'} IconName
  */
 
 /**
