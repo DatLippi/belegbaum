@@ -1066,7 +1066,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-bar > span { display: block; height: 100%; background: var(--success-fill); border-radius: inherit; transition: width .3s ease-out; }
 .tut-next { padding: 24px 28px; background: var(--marke-uebersicht); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-inline-start: 1px solid var(--border); }
 :root[data-look="klassisch"] .tut-next { background: var(--primary-soft); }
-.tut-next .label, .tut-ch-head .label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tut-next .label, .tut-ch-head .label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .tut-next-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
 .tut-next-ch { font-size: 13px; margin-bottom: 8px; }
 
@@ -1158,3 +1158,15 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .help-context { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 10px; align-items: flex-start; }
 .help-context-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .dropdown-item[hidden] { display: none; }
+
+/* ---------- Touch: Tippziele mindestens 44 px, Sprungmarken als eine Zeile ---------- */
+@media (pointer: coarse) {
+  .topbar .icon-btn, .user-btn { min-width: 44px; min-height: 44px; }
+  .settings-nav button, .section-index button, .seg button { min-height: 44px; }
+  .dropdown-item { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  .section-index { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .section-index span { flex: none; }
+  .section-index button { flex: none; white-space: nowrap; }
+}
