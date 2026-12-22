@@ -7,7 +7,7 @@ import { $, $$, html, icon, confirmDialog } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/tutorial.js';
 import { CHAPTERS } from '../tutorial/chapters.js';
-import { stepState, chapterProgress, overallProgress, isManual } from '../tutorial/progress.js';
+import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshlyDone } from '../tutorial/progress.js';
 import { spotlight } from '../onboard.js';
 
 /** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
@@ -96,6 +96,27 @@ export async function tutorialSummary(canRead) {
   return overallProgress(CHAPTERS, facts || {}, loadManual(), canRead);
 }
 
+const seenKey = () => `bb-tutorial:seen:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+
+/** Beim letzten Besuch erledigte Schritte (`null`: noch nie gesehen). @returns {string[] | null} */
+function loadSeen() {
+  try {
+    const list = JSON.parse(localStorage.getItem(seenKey()) || 'null');
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** @param {string[]} ids */
+function saveSeen(ids) {
+  try {
+    localStorage.setItem(seenKey(), JSON.stringify(ids));
+  } catch (_) {
+    /* privater Modus: dann gibt es keine „neu erledigt“-Meldung */
+  }
+}
+
 const stepT = (id, part) => at(`tutorial.step.${id}.${part}`);
 const chT = (id, part) => at(`tutorial.ch.${id}.${part}`);
 
@@ -107,9 +128,9 @@ function marker(state, n) {
 }
 
 /** Fortschrittsbalken mit Anteil; `label` liest ein Screenreader vor. */
-function bar(done, total, label) {
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return html`<div class="tut-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${label}"><span style="width:${pct}%"></span></div>`;
+function bar(done, total, label, from = done) {
+  const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+  return html`<div class="tut-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${label}"><span style="width:${pct(from)}%" data-to="${pct(done)}"></span></div>`;
 }
 
 export async function renderTutorial(container, ctx, query = {}) {
@@ -118,6 +139,10 @@ export async function renderTutorial(container, ctx, query = {}) {
   let facts = await loadFacts();
   let manual = loadManual();
   let current = CHAPTERS.some((c) => c.id === query.ch) ? query.ch : null;
+  // Seit dem letzten Besuch erledigt: Haken springen sichtbar um, der Balken wächst vom alten Stand
+  const seen = loadSeen();
+  const fresh = new Set(freshlyDone(seen, doneIds(CHAPTERS, facts || {}, manual, canRead)));
+  let barFrom = seen ? seen.length : null;
 
   const draw = () => {
     const overall = overallProgress(CHAPTERS, facts || {}, manual, canRead);
@@ -136,7 +161,8 @@ export async function renderTutorial(container, ctx, query = {}) {
               <strong>${overall.total && overall.done === overall.total ? at('tutorial.overall_done') : at('tutorial.overall', { done: overall.done, total: overall.total })}</strong>
               <span class="muted">${overall.percent} %</span>
             </div>
-            ${bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }))}
+            ${bar(overall.done, overall.total, at('tutorial.overall', { done: overall.done, total: overall.total }), barFrom == null ? overall.done : Math.min(barFrom, overall.done))}
+            ${fresh.size ? html`<p class="tut-fresh" role="status">${icon('check')} <span>${at('tutorial.just_done', { list: [...fresh].map((id) => stepT(id, 'title')).join(' · ') })}</span></p>` : ''}
             ${facts ? '' : html`<p class="tut-warn">${at('tutorial.load_failed')}</p>`}
           </div>
           <div class="tut-next">
@@ -172,7 +198,7 @@ export async function renderTutorial(container, ctx, query = {}) {
               ${chapter.steps.map((s, i) => {
                 const st = stepState(s, facts || {}, manual, canRead);
                 const isNext = overall.next?.step === s.id;
-                return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''}" data-step="${s.id}">
+                return html`<li class="tut-step ${st} ${isNext ? 'is-next' : ''} ${fresh.has(s.id) && st === 'done' ? 'just-done' : ''}" data-step="${s.id}">
                   ${marker(st, i + 1)}
                   <div class="tut-step-body">
                     <h3>${stepT(s.id, 'title')} ${isNext ? html`<span class="badge sent">${at('tutorial.next')}</span>` : ''}</h3>
@@ -254,6 +280,13 @@ export async function renderTutorial(container, ctx, query = {}) {
       draw();
       document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
     };
+    // Balken nach dem Zeichnen auf den neuen Stand fahren (CSS-Übergang), danach gilt der neue Stand als gesehen
+    const grow = () => $$('.tut-bar > span[data-to]', container).forEach((el) => { el.style.width = `${el.dataset.to}%`; });
+    // Ohne Bildwechsel-Takt (ältere Umgebungen, jsdom) sofort auf den neuen Stand
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(grow));
+    else grow();
+    barFrom = null;
+    saveSeen(doneIds(CHAPTERS, facts || {}, manual, canRead));
   };
   draw();
 }

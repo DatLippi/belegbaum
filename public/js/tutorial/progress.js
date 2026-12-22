@@ -73,3 +73,26 @@ export function overallProgress(chapters, facts, manual, canRead) {
   }
   return { done, total, next, percent: total ? Math.round((done / total) * 100) : 0 };
 }
+
+/**
+ * IDs aller erledigten Schritte in Kapitelreihenfolge.
+ * @param {Array<{steps: TutorialStep[]}>} chapters
+ * @param {Facts} facts
+ * @param {Set<string>} manual
+ * @param {(mod: string) => boolean} canRead
+ */
+export function doneIds(chapters, facts, manual, canRead) {
+  return chapters.flatMap((c) => c.steps.filter((s) => stepState(s, facts, manual, canRead) === 'done').map((s) => s.id));
+}
+
+/**
+ * Schritte, die seit dem letzten Besuch erledigt wurden, in der Reihenfolge von `now`.
+ * Ohne früheren Stand (erster Besuch, `prev` null) gilt nichts als neu: sonst würde alles Vorhandene gefeiert.
+ * @param {string[] | null} prev
+ * @param {string[]} now
+ */
+export function freshlyDone(prev, now) {
+  if (!Array.isArray(prev)) return [];
+  const before = new Set(prev);
+  return now.filter((id) => !before.has(id));
+}

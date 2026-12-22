@@ -130,3 +130,22 @@ test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () =>
     }
   }
 });
+
+test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten Besuch, Reihenfolge wie jetzt', async () => {
+  const { freshlyDone, doneIds } = await load('public/js/tutorial/progress.js');
+  const ids = ['a', 'b', 'c', 'd'];
+  // Alle Teilmengen als früherer und jetziger Stand
+  const subsets = [];
+  for (let m = 0; m < 1 << ids.length; m++) subsets.push(ids.filter((_, i) => m & (1 << i)));
+  for (const now of subsets) {
+    assert.deepEqual(freshlyDone(null, now), [], 'erster Besuch feiert nichts');
+    for (const prev of subsets) {
+      const got = freshlyDone(prev, now);
+      assert.deepEqual(got, now.filter((x) => !prev.includes(x)));
+      assert.ok(got.every((x) => now.includes(x) && !prev.includes(x)));
+    }
+  }
+  const chapters = [{ steps: [{ id: 'p', fact: 'x' }, { id: 'q', fact: 'y', module: 'm' }, { id: 'r' }] }];
+  assert.deepEqual(doneIds(chapters, { x: 1, y: 3 }, new Set(['r']), () => true), ['p', 'q', 'r']);
+  assert.deepEqual(doneIds(chapters, { x: 0, y: 3 }, new Set(), (mod) => mod !== 'm'), [], 'gesperrt zählt nicht als erledigt');
+});

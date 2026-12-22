@@ -82,11 +82,11 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 ## Kapitel 2: Kunden und Produkte
 
-![Kundenliste mit Suche, Gruppenfilter und „+ Neuer Kunde“](media/tutorial/05-kunden.png)
+![Kundenliste mit Suche, Gruppenfilter und „Neuer Kunde“](media/tutorial/05-kunden.png)
 
-1. **Ersten Kunden anlegen.** Verkauf → Kunden → „+ Neuer Kunde“. Für E-Rechnungen an Firmen braucht der Kunde eine
+1. **Ersten Kunden anlegen.** Verkauf → Kunden → „Neuer Kunde“. Für E-Rechnungen an Firmen braucht der Kunde eine
    vollständige Anschrift; Behörden brauchen zusätzlich die Leitweg-ID.
-2. **Produkt oder Leistung anlegen.** Verkauf → Produkte → „+ Neues Produkt“ mit Preis, Einheit und Steuersatz. Im Beleg
+2. **Produkt oder Leistung anlegen.** Verkauf → Produkte → „Neues Produkt“ mit Preis, Einheit und Steuersatz. Im Beleg
    reicht dann der Anfang des Namens.
 3. **Kundengruppen (optional).** „Gruppen“ in der Kundenliste: Gruppen wie „Großkunden“ bekommen einen eigenen Rabatt oder
    eigene Preise. In der App hakst du diesen Schritt selbst ab.
@@ -95,7 +95,7 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 ![Neue Rechnung: Kunde, Daten, Positionen, Summen rechts](media/tutorial/06-neue-rechnung.png)
 
-1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „+ Neue Rechnung“. Kunde wählen, mit „+ Position“ Zeilen
+1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
    ändern und auch löschen kannst.
 2. **Rechnung ausstellen.** Im Entwurf „Bearbeiten“, Status auf „Offen“, speichern. Ab jetzt ist die Rechnung
@@ -116,7 +116,7 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 ![Angebot mit „In Rechnung umwandeln“ als Hauptaktion](media/tutorial/08-angebot.png)
 
-1. **Angebot schreiben.** Verkauf → Angebote → „+ Neues Angebot“. Wie bei Rechnungen, dazu „Gültig bis“.
+1. **Angebot schreiben.** Verkauf → Angebote → „Neues Angebot“. Wie bei Rechnungen, dazu „Gültig bis“.
 2. **Angebot angenommen.** Über den Beleglink kann der Kunde online annehmen (auf Wunsch mit Unterschrift); dann steht
    das Angebot auf „Angenommen“. Du kannst den Status auch selbst setzen.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
@@ -126,7 +126,7 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 ![Bankabgleich mit „Umsätze importieren“ und „Automatisch zuordnen“](media/tutorial/09-bankabgleich.png)
 
-1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „+ Zahlung erfassen“.
+1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „Zahlung erfassen“.
    Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
 2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: eine CSV aus dem Onlinebanking mit
    Spalten wie Datum, Betrag, Empfänger, Verwendungszweck (Semikolon oder Komma).
@@ -146,20 +146,20 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 ## Kapitel 7: Ausgaben und E-Rechnungen empfangen
 
-![Ausgaben mit „E-Rechnung importieren“ und „+ Ausgabe erfassen“](media/tutorial/11-ausgaben.png)
+![Ausgaben mit „E-Rechnung importieren“ und „Ausgabe erfassen“](media/tutorial/11-ausgaben.png)
 
-1. **Ausgabe erfassen.** Finanzen → Ausgaben → „+ Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum, Beleg als Datei.
+1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum, Beleg als Datei.
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
    aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
    empfangen können. Ein eigenes Postfach für eingehende E-Rechnungen richtest du unter Einstellungen →
    E-Rechnungs-Postfach ein.
-3. **Lieferanten anlegen.** Arbeit → Lieferanten → „+ Lieferant“; dort schreibst du auch Bestellungen. Beim Import erkennt
+3. **Lieferanten anlegen.** Arbeit → Lieferanten → „Lieferant“; dort schreibst du auch Bestellungen. Beim Import erkennt
    Belegbaum Lieferanten an USt-IdNr. oder Namen, nie an der IBAN.
 
 ## Kapitel 8: Automatisch erledigen
 
-1. **Wiederkehrende Rechnung.** Verkauf → Wiederkehrend → „+ Neue Vorlage“: Kunde, Positionen, Rhythmus (z. B. monatlich).
+1. **Wiederkehrende Rechnung.** Verkauf → Wiederkehrend → „Neue Vorlage“: Kunde, Positionen, Rhythmus (z. B. monatlich).
    Belegbaum erzeugt die Rechnungen zum Termin; „Fällige jetzt erzeugen“ stößt es von Hand an. Dasselbe gibt es für
    Angebote und Ausgaben.
 2. **Erinnerung vor Fälligkeit.** Einstellungen → Firma & Nummern → Zahlungserinnerungen: eine freundliche Mail einige
@@ -169,10 +169,10 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 ![Zeiterfassung mit Timer, Einträgen und „Auswahl abrechnen“](media/tutorial/12-zeiterfassung.png)
 
-1. **Projekt anlegen.** Arbeit → Projekte → „+ Neues Projekt“ mit Kunde, Stundensatz und Budget. Aufgaben verwaltest du
+1. **Projekt anlegen.** Arbeit → Projekte → „Neues Projekt“ mit Kunde, Stundensatz und Budget. Aufgaben verwaltest du
    als Liste oder Tafel unter Arbeit → Aufgaben.
 2. **Zeit erfassen.** Arbeit → Zeiterfassung: Projekt und Beschreibung wählen, „Timer starten“; oder nachträglich mit
-   „+ Zeit erfassen“.
+   „Zeit erfassen“.
 3. **Zeiten abrechnen.** Offene Einträge anhaken, „Auswahl abrechnen“: Daraus entsteht ein Rechnungsentwurf mit einer
    Position je Eintrag.
 
@@ -196,12 +196,12 @@ XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen �
 
 ## Kapitel 11: Team und Zugänge
 
-1. **Teammitglied einladen.** Einstellungen → Team & Mandanten → „+ Mitglied“: E-Mail-Adresse und Rolle (Admin,
+1. **Teammitglied einladen.** Einstellungen → Team & Mandanten → „Mitglied“: E-Mail-Adresse und Rolle (Admin,
    Mitarbeiter, Buchhaltung, Nur Lesen) oder Rechte je Bereich. Die Person bekommt einen Link und legt ihr Passwort
    selbst fest.
 2. **Zwei-Faktor-Anmeldung einschalten.** Einstellungen → Konto & 2FA: QR-Code mit einer Authenticator-App scannen, Code
    bestätigen. Danach braucht jede Anmeldung zusätzlich den sechsstelligen Code.
-3. **API und Webhooks (optional).** Einstellungen → API & Webhooks → „+ Token“: Tokens mit begrenzten Rechten für andere
+3. **API und Webhooks (optional).** Einstellungen → API & Webhooks → „Token“: Tokens mit begrenzten Rechten für andere
    Programme. Alle Endpunkte beschreibt die API-Dokumentation (Benutzermenü) bzw. [`api.md`](api.md).
 
 ## Häufige Fragen
