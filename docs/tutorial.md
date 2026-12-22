@@ -95,7 +95,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 2. **Logo hochladen.** Im selben Formular ein PNG oder JPEG wählen. Es erscheint auf PDF, Kundenportal und Beleglink.
    Darunter wählst du das PDF-Design; „Vorschau“ zeigt es mit Beispieldaten.
 3. **Nummernkreise prüfen.** Präfix und nächste Nummer je Belegart, darunter die Vorlage (z. B. `{prefix}{YYYY}-{0000}`
-   ergibt `RE-2026-0001`). Vor der ersten echten Rechnung festlegen: Rechnungsnummern müssen eindeutig und lückenlos sein.
+   ergibt `RE-2026-0001`). Vor der ersten echten Rechnung festlegen: Rechnungsnummern müssen fortlaufend
+   sein, und jede darf nur einmal vorkommen.
 4. **Mailversand einrichten.** Einstellungen → E-Mail / SMTP: Server, Port, Benutzer und Passwort deines Postfachs, dann
    „Testmail senden“. Ohne SMTP werden Mails nur simuliert und im Mailprotokoll vermerkt.
 
@@ -122,8 +123,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    oder unter „Hinweise“, Belegbaum hat dafür kein eigenes Feld.
 2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Fehlen deine Anschrift, deine Steuernummer,
    die Anschrift des Kunden oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Ab jetzt ist die Rechnung
-   gültig: Sie steht im unveränderbaren Archiv, lässt sich nicht mehr löschen und wird nur noch per Gutschrift
-   korrigiert.
+   gültig: Sie steht im unveränderbaren Archiv und lässt sich nicht mehr löschen. Hat der Kunde sie schon, korrigierst
+   du sie mit einer Gutschrift. Technisch lässt sie sich noch bearbeiten; jede Änderung bleibt als neue Version im Archiv.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
 4. **Rechnung per E-Mail senden.** „E-Mail senden“ nennt dir die Adresse des Kunden und schickt das PDF nach deinem Ja; fehlt die
@@ -135,7 +136,7 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 In der Rechnung stehen oben höchstens drei Aktionen, passend zum Stand: im Entwurf **Ausstellen**, **PDF** und
 **Bearbeiten**, bei offenem Betrag **Zahlung erfassen**, **PDF** und **E-Mail senden**. Alles andere liegt unter
-**Weitere**: Link kopieren (öffentlicher Beleglink für den Kunden), XRechnung (XML), Anzahlungen verrechnen, Gutschrift
+**Weitere**: Link kopieren (öffentlicher Beleglink für den Kunden), XRechnung (XML), Anzahlungen anrechnen, Gutschrift
 und – nur bei Entwürfen – Löschen.
 
 ## Kapitel 4: Angebote
@@ -234,7 +235,8 @@ und – nur bei Entwürfen – Löschen.
 ## Häufige Fragen
 
 **Warum kann ich eine Rechnung nicht löschen?** Ausgestellte Rechnungen (Status nicht mehr „Entwurf“) sind
-GoBD-relevant und bleiben. Korrigiert wird mit einer Gutschrift (Rechnung → Weitere → Gutschrift).
+GoBD-relevant und bleiben. Hat der Kunde die Rechnung schon, korrigierst du sie mit einer Gutschrift (Rechnung →
+Weitere → Gutschrift). Bearbeitest du sie stattdessen, bewahrt das Archiv jede Version auf.
 
 **Eine Mail ist nicht angekommen.** Einstellungen → E-Mail / SMTP prüfen und „Testmail senden“. Ohne eingerichteten
 Server werden Mails nur simuliert; das Mailprotokoll in denselben Einstellungen zeigt jeden Versuch.
@@ -245,8 +247,13 @@ Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 
 **Die E-Rechnung fehlt im PDF.** Die Rechnungsansicht nennt fehlende Pflichtangaben (meist Anschrift oder Steuernummer
 von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnung.
 
-**Können Kunden online bezahlen?** Ja, über Stripe und PayPal (Einstellungen → Zahlungen & Bank), beides ist aber noch
-experimentell. Prüf Zahlungseingänge vorerst zusätzlich beim Anbieter.
+**Können Kunden online bezahlen?** Ja, über Stripe und PayPal (Einstellungen → Zahlungen & Bank), beides ist aber
+experimentell: mit nachgebildeten Anbieterantworten getestet, nicht mit echten Konten abgenommen. Vorerst nur mit
+Testzugängen ausprobieren, siehe [`zahlungen.md`](zahlungen.md).
+
+**Ich bin Kleinunternehmer (§ 19 UStG).** Einen eigenen Modus gibt es dafür nicht. Setz in jeder Position die USt. auf 0 und
+schreib den Hinweis auf die Steuerbefreiung für Kleinunternehmer unter „Hinweise“. In XRechnung und ZUGFeRD steht der Befreiungsgrund dann
+nicht als eigene Angabe; klär das vorher mit deiner Steuerberatung.
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen

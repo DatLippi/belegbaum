@@ -5,7 +5,7 @@ import { todayIso } from './ui.js';
 const blank = (v) => !String(v ?? '').trim();
 
 /**
- * Angaben, die auf einer Rechnung stehen müssen und noch leer sind, in der Reihenfolge des Belegs.
+ * Angaben, die vor dem Ausstellen noch fehlen, in der Reihenfolge des Belegs. Die Fälligkeit ist eine Empfehlung, keine Pflicht.
  * `company.*` ergänzt man in den Einstellungen, `client.address` beim Kunden, `invoice.due_date` in der Rechnung.
  * @param {Record<string, any>} invoice  Rechnung mit `client`
  * @param {Record<string, any>} company

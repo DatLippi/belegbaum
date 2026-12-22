@@ -18,6 +18,7 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   it, and it ends with the finished invoice and what to do next. Their dashboard shows only the way to the first invoice until there are figures.
 - Issuing or sending a draft names what is still missing (own address, tax number, client address, due date) and leads
   there; "Issue anyway" stays possible. New invoices get their due date from the company's payment term.
+- The guide says how to invoice as a small business under § 19 UStG and that there is no dedicated mode for it.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
 - User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
@@ -41,6 +42,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - Settings are grouped, with the sections of a long page listed under it. Invoices and quotes show one main action; rare actions moved
   to "More". Buttons use icons instead of text characters. Below 900 px the lists are cards instead of cut-off tables, and
   the header has a search icon.
+- On phones the fields of a line item are labelled. An issued invoice no longer offers the status "Draft" in the editor
+  (the server refused it after saving the content), and "Send reminders" is disabled when there are none.
 - A dunning run and sending reminders ask first and name the number. "Send email" opens the client when the address is
   missing.
 - Team invitations that the company's mail could not deliver (none set up, error, offline operation) now go out as a

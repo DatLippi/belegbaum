@@ -348,7 +348,7 @@ const tutorialCan = (mod, level = 'read') => ctx().can(mod, level);
 let tutorialCheckedAt = 0;
 async function updateTutorialBadge(force = false) {
   const badge = document.getElementById('nav-tut-progress');
-  if (!badge || !state.user) return;
+  if (!badge || !state.user || sidebarHidden()) return; // ausgeblendet: keine Abfrage für eine unsichtbare Zahl
   if (force || Date.now() - tutorialCheckedAt > 20000) {
     tutorialCheckedAt = Date.now();
     await loadFacts();
@@ -594,6 +594,7 @@ document.addEventListener('bb-tutorial-progress', () => {
 document.addEventListener('bb-tutorial-sidebar', () => {
   const link = /** @type {HTMLElement | null} */ (document.querySelector('.nav a[href="#/tutorial"]'));
   if (link) link.hidden = sidebarHidden();
+  updateTutorialBadge(true); // wieder eingeblendet: Zahl nachladen
 });
 // Klickbare Tabellenzeilen (`data-href`) ohne Inline-Handler – Voraussetzung für die Content-Security-Policy.
 // Elemente mit `data-stop` (z. B. Checkboxen, Aktions-Buttons) lösen keine Navigation aus.

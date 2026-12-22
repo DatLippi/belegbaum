@@ -5,7 +5,7 @@
 // ohne `fact` hakt der Nutzer ab. `module` + `level` (Standard `read`) nennen das Recht, das der Schritt braucht;
 // ohne es ist er gesperrt. `route` und `target` braucht
 // „Zeig es mir“: Seite öffnen, Element hervorheben. Das Ziel ist eine Liste von Selektoren, der erste Treffer gilt.
-// Die Ziele prüft der Browserlauf `.100x/tools/tutorial-targets.mjs` bzw. docs/tutorial.md (Abschnitt Pflege).
+// Ändert sich ein Ziel in einer Ansicht, „Zeig es mir“ dieses Schritts im Browser prüfen (docs/tutorial.md, Pflege).
 
 // `then`: Knopf im geöffneten Eintrag, auf den die Hervorhebung danach übergeht (Text `step.<id>.then`); `fallback`:
 // Ziel, wenn die Liste keinen passenden Beleg hat (Text `step.<id>.missing`).

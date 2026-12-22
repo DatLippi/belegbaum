@@ -30,7 +30,7 @@ export async function renderDunning(container, ctx) {
         </div>
         <div style="flex:1"></div>
         ${tab === 'preview' ? html`<button class="btn primary" id="run-dunning" ${preview.length ? '' : 'disabled'}>${at('dunning.run.button', { n: preview.length })}</button>` : ''}
-        ${tab === 'reminders' ? html`<button class="btn primary" id="run-reminders">${at('dunning.run.reminders_button', { n: previewReminders.length })}</button>` : ''}
+        ${tab === 'reminders' ? html`<button class="btn primary" id="run-reminders" ${previewReminders.length ? '' : 'disabled'}>${at('dunning.run.reminders_button', { n: previewReminders.length })}</button>` : ''}
       </div>
       ${ctx.company.dunning_enabled ? '' : html`<p class="muted">${at('dunning.auto_disabled')}</p>`}
       <div id="dunning-body"></div>`;

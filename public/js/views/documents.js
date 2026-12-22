@@ -410,8 +410,8 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
       const to = d.client?.email;
       if (!to && d.client_id && ctx.can('clients', 'write')) {
-        toast(at('documents.detail.send_needs_email'), 'info');
-        return editClient('email');
+        await editClient('email'); // erst der Dialog: er räumt vorhandene Hinweise weg
+        return toast(at('documents.detail.send_needs_email'), 'info');
       }
       const question = at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to });
       if (to && !(await (missing.length ? askIncomplete(question, at('documents.incomplete.send_anyway')) : confirmDialog(question, { danger: false, okLabel: at('documents.detail.send_email') })))) return;
@@ -927,11 +927,11 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     const row = document.createElement('div');
     row.className = 'item-row';
     row.innerHTML = String(html`
-      <input list="products-list" data-f="description" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
-      <input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}">
-      <input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}">
-      <input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}">
-      <input type="number" step="0.01" data-f="discount" value="${it.discount ?? 0}">
+      <input class="item-desc" list="products-list" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
+      <label class="item-f"><span>${at('common.field.quantity')}</span><input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_vat')}</span><input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_discount')}</span><input type="number" step="0.01" data-f="discount" value="${it.discount ?? 0}"></label>
       <div class="line-total">–</div>
       <button class="btn ghost sm" title="${at('common.action.remove')}">✕</button>`);
     row.dataset.productId = it.product_id ? String(it.product_id) : '';
@@ -1069,9 +1069,10 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
 }
 
 function statusOptions(kind, current) {
+  // Ausgestellte Rechnungen können nicht zurück auf Entwurf (GoBD), deshalb steht er dann nicht zur Wahl
   const base =
     kind === 'invoice'
-      ? [['draft', at('common.status.draft')], ['sent', at('common.status.sent')], ['cancelled', at('common.status.cancelled')]]
+      ? [...(!current || current === 'draft' ? [['draft', at('common.status.draft')]] : []), ['sent', at('common.status.sent')], ['cancelled', at('common.status.cancelled')]]
       : [['draft', at('common.status.draft')], ['sent', at('common.status.sent')], ['approved', at('common.status.approved')], ['expired', at('common.status.expired')]];
   if (current && !base.some(([v]) => v === current)) {
     base.push([current, at('documents.editor.status_current', { status: STATUS_LABEL[current] || current })]);

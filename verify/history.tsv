@@ -944,3 +944,13 @@ ts	id	event	commit	hash	note	result
 2026-12-22T09:43:38Z	tutorial-voraussetzung	run	3847ed5	378aebf67a550723	exit 0, 0.1 s	holds
 2026-12-22T09:43:38Z	tutorial-fuehrung-erledigt	run	3847ed5	378aebf67a550723	exit 0, 0.1 s	holds
 2026-12-22T09:43:38Z	rechnung-pflichtangaben	run	3847ed5	edca3857c5caf44c	exit 0, 0.1 s	holds
+2026-12-22T19:08:22Z	tutorial-kapitel	run	9d2b890	7d35992926f27369	exit 0, 0.2 s	holds
+2026-12-22T19:08:22Z	tutorial-kapitel	sync	9d2b890	7d35992926f27369	Nur Kommentar geändert, Regel und Code unverändert; Prüfung grün	holds
+2026-12-22T19:08:22Z	rechnung-pflichtangaben	run	9d2b890	1b43d3a8c33ecd75	exit 0, 0.1 s	holds
+2026-12-22T19:08:22Z	rechnung-pflichtangaben	sync	9d2b890	1b43d3a8c33ecd75	Nur Kommentar geändert, Regel und Code unverändert; Prüfung grün	holds
+2026-12-22T19:08:36Z	waived-public-js-onboard-js	retire	9d2b890		Begründung nannte ein nicht versioniertes Skript, wird neu gefasst	retired
+2026-12-22T19:08:37Z	waived-public-js-tutorial-guide-js	retire	9d2b890		Begründung nannte ein nicht versioniertes Skript, wird neu gefasst	retired
+2026-12-22T19:08:37Z	waived-public-js-views-tutorial-js	retire	9d2b890		Begründung nannte ein nicht versioniertes Skript, wird neu gefasst	retired
+2026-12-22T19:08:37Z	waived-public-js-onboard-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
+2026-12-22T19:08:37Z	waived-public-js-tutorial-guide-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
+2026-12-22T19:08:37Z	waived-public-js-views-tutorial-js	waive	9d2b890		Oberflächen-Klebstoff ohne eigene Regel: Hervorhebung, Speicher der Führung, Darstellung. Die Logik dahinter liegt in progress.js mit fünf Regeln; der Klickweg wird von Hand im echten Browser in 1440 und 390 px geprüft	waived
