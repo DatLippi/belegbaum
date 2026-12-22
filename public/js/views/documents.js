@@ -370,7 +370,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   };
   // Ausgestellt ist endgültig: ohne beschriebene Position weder ausstellen noch senden
   const described = d.items.some((it) => String(it.description || '').trim());
-  // Fehlende Pflichtangaben nennen und zu ihnen führen, solange die Rechnung noch änderbar ist
+  // Fehlende Angaben nennen und zu ihnen führen, bevor die Rechnung ausgestellt ist
   const missing = canIssue && d.invoice_type === 'invoice' ? missingInvoiceDetails(d, ctx.company) : [];
   const editClient = async (focus = '') => {
     try {

@@ -293,7 +293,7 @@ registerMessages('tutorial', {
     'step.company_logo.text': 'A PNG or JPEG appears at the top of the PDF, the client portal and document links. Below it you pick the PDF design and see it at once with “Preview”.',
     'step.company_logo.show': 'Choose a PNG or JPEG file from your device. After “Save company” the logo is on every new PDF; “Preview” shows it at once.',
     'step.numbers.title': 'Check number ranges',
-    'step.numbers.text': 'Invoice numbers must be consecutive, and each may be used only once. Set prefix and next number before issuing your first real invoice; the pattern below turns it into e.g. RE-2026-0001.',
+    'step.numbers.text': 'Invoice numbers must be sequential, and each may be used only once. Set prefix and next number before issuing your first real invoice; the pattern below turns it into e.g. RE-2026-0001.',
     'step.numbers.show': 'This is the prefix, next to it the next number. If you continue from another program, enter the next free number there and click “Save number ranges”.',
     'step.mail.title': 'Set up email delivery',
     'step.mail.text': 'To send invoices and reminders by email, enter your mailbox server under Email / SMTP. “Send test email” checks it. Without SMTP, mails are only simulated.',

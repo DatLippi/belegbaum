@@ -252,8 +252,9 @@ experimentell: mit nachgebildeten Anbieterantworten getestet, nicht mit echten K
 Testzugängen ausprobieren, siehe [`zahlungen.md`](zahlungen.md).
 
 **Ich bin Kleinunternehmer (§ 19 UStG).** Einen eigenen Modus gibt es dafür nicht. Setz in jeder Position die USt. auf 0 und
-schreib den Hinweis auf die Steuerbefreiung für Kleinunternehmer unter „Hinweise“. In XRechnung und ZUGFeRD steht der Befreiungsgrund dann
-nicht als eigene Angabe; klär das vorher mit deiner Steuerberatung.
+schreib den Hinweis auf die Steuerbefreiung für Kleinunternehmer unter „Hinweise“. XRechnung und ZUGFeRD führen die
+Positionen dann als Nullsatz (Kategorie Z), nicht als steuerbefreit mit Befreiungsgrund; klär vorher mit deiner
+Steuerberatung, ob das für dich passt.
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen
@@ -287,6 +288,8 @@ Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben,
   jeder Text existiert in DE und EN).
 - Die Fakten liefert `GET /api/onboard/progress` (`src/routes/onboard.js`, Liste `PROGRESS_COUNTS`): Zahlen je Datenart
   der Firma, `null` ohne Leserecht. Eine neue Datenregel braucht dort einen Eintrag und eine Zeile in `src/openapi.js`.
+- Ändert sich ein Knopf oder Feld in einer Ansicht, „Zeig es mir“ der betroffenen Schritte im Browser prüfen; eine
+  automatische Prüfung der Ziele gibt es nicht.
 - Texte: `public/js/i18n/locales/tutorial.js` (`tutorial.ch.<id>.title|intro`, `tutorial.step.<id>.title|text|show`,
   dazu `then` und `missing`). `show` sagt, was als Nächstes einzutragen oder zu klicken ist und woran man merkt, dass es
   geklappt hat; den Namen des Knopfs nur zu wiederholen hilft niemandem.
