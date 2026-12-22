@@ -22,7 +22,7 @@ import { renderBanks } from './views/banks.js';
 import { renderPortal } from './views/portal.js';
 import { renderPublicDocument } from './views/public.js';
 import { renderInvite } from './views/invite.js';
-import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL } from './views/tutorial.js';
+import { renderTutorial, tutorialSummary, loadFacts, GUIDE_URL, chapterForPath, sidebarHidden } from './views/tutorial.js';
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
 } from './i18n/admin.js';
@@ -234,6 +234,7 @@ async function route() {
     await matched.route.render(view, query, ...matched.params);
     view.dataset.path = path;
     updateTutorialBadge();
+    updateHelpContext(path);
     // Tooltips für neu gerenderte Views initialisieren
     initCoreTooltips();
   } catch (e) {
@@ -308,6 +309,17 @@ async function updateTutorialBadge(force = false) {
   badge.title = at('tutorial.overall', { done: sum.done, total: sum.total });
 }
 
+/** Hilfe-Menü: „Zu dieser Seite“ verweist auf das Tutorial-Kapitel, das die offene Seite erklärt. */
+function updateHelpContext(path) {
+  const link = /** @type {HTMLAnchorElement | null} */ (document.getElementById('help-context'));
+  if (!link) return;
+  const found = chapterForPath(path);
+  link.hidden = !found;
+  if (!found) return;
+  link.href = `#/tutorial?ch=${found.id}`;
+  link.innerHTML = String(html`${icon('help')} <span><span class="help-context-label">${at('tutorial.help.context')}</span>${at('tutorial.chapter_n', { n: found.n })}: ${at(`tutorial.ch.${found.id}.title`)}</span>`);
+}
+
 function renderShell() {
   const look = normalizeLook(state.user?.look);
   app.innerHTML = html`
@@ -318,7 +330,7 @@ function renderShell() {
           ${visibleNav().map((item) =>
             item.groupKey
               ? html`<div class="group">${at(item.groupKey)}</div>`
-              : html`<a href="#${item.path}" data-bereich="${bereichOf(item.path)}"><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
+              : html`<a href="#${item.path}" data-bereich="${bereichOf(item.path)}" ${item.path === '/tutorial' && sidebarHidden() ? 'hidden' : ''}><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
           )}
         </nav>
         <div class="foot">
@@ -335,6 +347,7 @@ function renderShell() {
             <div class="dropdown" id="help-dropdown">
               <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
               <div class="dropdown-menu" id="help-menu" role="menu">
+                <a class="dropdown-item help-context" id="help-context" href="#/tutorial" role="menuitem" hidden></a>
                 <a class="dropdown-item" href="#/tutorial" role="menuitem">${icon('map')} ${at('tutorial.help.tutorial')}</a>
                 <button class="dropdown-item" data-tour role="menuitem">${icon('play')} ${at('onboard.tour.title')}</button>
                 <button class="dropdown-item" data-welcome role="menuitem">${icon('refresh')} ${at('onboard.welcome.reopen')}</button>
@@ -489,6 +502,11 @@ window.addEventListener('belegbaum:user', (e) => {
 });
 // Haken im Tutorial geändert: Anzeige in der Seitenleiste nachziehen
 document.addEventListener('bb-tutorial-progress', () => updateTutorialBadge());
+// Tutorial in der Seitenleiste ein- oder ausgeblendet (Knopf im Tutorial); Hilfe-Menü und Dashboard führen weiter hin
+document.addEventListener('bb-tutorial-sidebar', () => {
+  const link = /** @type {HTMLElement | null} */ (document.querySelector('.nav a[href="#/tutorial"]'));
+  if (link) link.hidden = sidebarHidden();
+});
 // Klickbare Tabellenzeilen (`data-href`) ohne Inline-Handler – Voraussetzung für die Content-Security-Policy.
 // Elemente mit `data-stop` (z. B. Checkboxen, Aktions-Buttons) lösen keine Navigation aus.
 document.addEventListener('click', (e) => {

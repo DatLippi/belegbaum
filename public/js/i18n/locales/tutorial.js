@@ -183,6 +183,9 @@ registerMessages('tutorial', {
     'menu.open': 'Benutzermenü',
     'help.tutorial': 'Tutorial',
     'help.guide': 'Anleitung mit Bildern',
+    'help.context': 'Hilfe zu dieser Seite',
+    'sidebar_hide': 'Aus der Seitenleiste nehmen',
+    'sidebar_show': 'In der Seitenleiste zeigen',
   },
   en: {
     'title': 'Tutorial',
@@ -364,5 +367,8 @@ registerMessages('tutorial', {
     'menu.open': 'User menu',
     'help.tutorial': 'Tutorial',
     'help.guide': 'Guide with pictures',
+    'help.context': 'Help for this page',
+    'sidebar_hide': 'Remove from sidebar',
+    'sidebar_show': 'Show in sidebar',
   },
 });

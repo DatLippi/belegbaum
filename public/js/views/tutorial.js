@@ -13,6 +13,45 @@ import { spotlight } from '../onboard.js';
 /** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
 export const GUIDE_URL = 'https://github.com/datlippi/belegbaum/blob/main/docs/tutorial.md';
 
+const hiddenKey = () => `bb-tutorial:sidebar-hidden:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
+
+/** Hat der Benutzer das Tutorial aus der Seitenleiste genommen? (Hilfe-Menü und Dashboard führen weiter hin) */
+export function sidebarHidden() {
+  try {
+    return localStorage.getItem(hiddenKey()) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+/** @param {boolean} hidden */
+function setSidebarHidden(hidden) {
+  try {
+    if (hidden) localStorage.setItem(hiddenKey(), '1');
+    else localStorage.removeItem(hiddenKey());
+  } catch (_) {
+    /* privater Modus */
+  }
+  document.dispatchEvent(new CustomEvent('bb-tutorial-sidebar'));
+}
+
+/**
+ * Kapitel, das eine Seite erklärt (erstes Kapitel mit einem Schritt auf derselben Hauptroute), mit Nummer.
+ * Für die Einstellungen zählt der Reiter aus der Adresse.
+ * @param {string} path
+ */
+export function chapterForPath(path) {
+  const seg = path.split('/')[1];
+  if (!seg || seg === 'tutorial' || seg === 'dashboard') return null;
+  const tab = seg === 'settings' ? new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'company' : null;
+  const i = CHAPTERS.findIndex((c) => c.steps.some((s) => {
+    const [p, q] = s.route.split('?');
+    if (p.split('/')[1] !== seg) return false;
+    return tab ? new URLSearchParams(q || '').get('tab') === tab : true;
+  }));
+  return i >= 0 ? { id: CHAPTERS[i].id, n: i + 1 } : null;
+}
+
 const manualKey = () => `bb-tutorial:manual:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
 
 /** Von Hand abgehakte Schritte aus dem Browserspeicher (ohne Speicherzugriff: leer). @returns {Set<string>} */
@@ -162,6 +201,7 @@ export async function renderTutorial(container, ctx, query = {}) {
           <a class="btn ghost sm" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.guide_link')}</a>
           <button class="btn ghost sm" id="tut-refresh">${icon('refresh')} ${at('tutorial.refresh')}</button>
           <button class="btn ghost sm" id="tut-reset">${at('tutorial.reset')}</button>
+          <button class="btn ghost sm" id="tut-sidebar">${sidebarHidden() ? at('tutorial.sidebar_show') : at('tutorial.sidebar_hide')}</button>
         </div>
       </div>`;
 
@@ -202,6 +242,10 @@ export async function renderTutorial(container, ctx, query = {}) {
       facts = await loadFacts();
       draw();
       document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
+    };
+    $('#tut-sidebar', container).onclick = () => {
+      setSidebarHidden(!sidebarHidden());
+      draw();
     };
     $('#tut-reset', container).onclick = async () => {
       if (!(await confirmDialog(at('tutorial.reset_confirm'), { danger: false, okLabel: at('tutorial.reset') }))) return;

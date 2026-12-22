@@ -1,0 +1,242 @@
+# Tutorial: Belegbaum Schritt für Schritt
+
+Diese Anleitung führt durch alles, was ein kleiner Betrieb mit Belegbaum täglich und monatlich tut: Firma einrichten,
+Rechnungen schreiben, Zahlungen zuordnen, mahnen, Ausgaben erfassen, Zeit abrechnen und den Monat abschließen. Sie folgt
+denselben elf Kapiteln wie das Tutorial in der App (**Hilfe → Tutorial** oder **Tutorial** in der Seitenleiste).
+
+Das Tutorial in der App hakt jeden Schritt selbst ab, sobald er in deinen Daten steht, und „Zeig es mir“ öffnet die
+richtige Seite und hebt den passenden Knopf hervor. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
+
+Alle Bilder stammen aus der Demo-Instanz (`npm run seed`, erfundene Firma „Mustermann IT-Services“).
+
+![Das Tutorial in der App: Gesamtfortschritt, nächster Schritt, Kapitel links](media/tutorial/02-tutorial.png)
+
+## Inhalt
+
+- [Zurechtfinden](#zurechtfinden)
+- [Kapitel 1: Firma einrichten](#kapitel-1-firma-einrichten)
+- [Kapitel 2: Kunden und Produkte](#kapitel-2-kunden-und-produkte)
+- [Kapitel 3: Die erste Rechnung](#kapitel-3-die-erste-rechnung)
+- [Kapitel 4: Angebote](#kapitel-4-angebote)
+- [Kapitel 5: Geld kommt rein](#kapitel-5-geld-kommt-rein)
+- [Kapitel 6: Mahnwesen](#kapitel-6-mahnwesen)
+- [Kapitel 7: Ausgaben und E-Rechnungen empfangen](#kapitel-7-ausgaben-und-e-rechnungen-empfangen)
+- [Kapitel 8: Automatisch erledigen](#kapitel-8-automatisch-erledigen)
+- [Kapitel 9: Projekte und Zeiterfassung](#kapitel-9-projekte-und-zeiterfassung)
+- [Kapitel 10: Monatsabschluss und GoBD](#kapitel-10-monatsabschluss-und-gobd)
+- [Kapitel 11: Team und Zugänge](#kapitel-11-team-und-zugänge)
+- [Häufige Fragen](#häufige-fragen)
+- [Für Mitwirkende: Tutorial pflegen](#für-mitwirkende-tutorial-pflegen)
+
+## Zurechtfinden
+
+![Dashboard mit Kennzahlen, Diagramm und der Karte „Als Nächstes“](media/tutorial/01-dashboard.png)
+
+**Seitenleiste.** Links stehen alle Bereiche in vier Gruppen. In der Optik „Leitsystem“ hat jede Gruppe eine Farbe,
+die oben im Kopfband der Seite wiederkehrt:
+
+| Gruppe | Farbe | Was drin ist |
+|---|---|---|
+| Verkauf | Grün | Rechnungen, Angebote, Wiederkehrend, Kunden, Produkte |
+| Finanzen | Blau | Zahlungen, Bankabgleich, Ausgaben, Mahnwesen |
+| Arbeit | Gelb | Projekte, Aufgaben, Zeiterfassung, Lieferanten |
+| System | Grau | Berichte, Archiv & GoBD, Einstellungen |
+
+Unter „Übersicht“ stehen Dashboard und Tutorial; die Zahl am Tutorial ist dein Fortschritt in Prozent. Wer das
+Tutorial nicht mehr braucht, nimmt es unten auf der Tutorial-Seite mit „Aus der Seitenleiste nehmen“ heraus; über das
+Hilfe-Menü bleibt es erreichbar. Auf Tablets und Handys klappt die Seitenleiste über das Menüsymbol oben links auf.
+
+**Kopfzeile.** Oben stehen der Titel der Seite, die Suche, das Hilfe-Menü (Fragezeichen) und dein Benutzermenü.
+Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens zwei Zeichen eintippen, Enter drücken.
+
+![Benutzermenü mit Sprache, Optik, Kundenportal, API-Dokumentation und Abmelden](media/tutorial/14-benutzermenue.png)
+
+**Benutzermenü** (Klick auf deinen Namen): Konto und Sicherheit, Sprache (Deutsch/English), Optik (Leitsystem oder
+Klassisch), Kundenportal, API-Dokumentation und Abmelden. Sprache und Optik gelten für dein Konto auf jedem Gerät.
+
+**Hilfe-Menü** (Fragezeichen): „Hilfe zu dieser Seite“ springt ins Tutorial-Kapitel, das die offene Seite erklärt.
+Darunter: das Tutorial, die kurze Tour durch die Oberfläche, die Willkommensseite und diese Anleitung.
+
+**Dashboard.** Vier Kennzahlen (Umsatz, offene Forderungen, Überfälliges, Ausgaben), der Verlauf der letzten zwölf
+Monate und rechts **Als Nächstes**: überfällige Rechnungen, Entwürfe, offene Rechnungen und der nächste Tutorial-Schritt,
+jeweils mit einem Klick auf der richtigen Seite.
+
+## Kapitel 1: Firma einrichten
+
+Was auf jedem Beleg steht, trägst du einmal ein.
+
+![Einstellungen: Gruppen links, Sprungmarken oben, Firmendaten](media/tutorial/04-einstellungen.png)
+
+Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung, Zugang, Daten, Instanz). Der Reiter
+„Firma & Nummern“ ist lang; die Sprungmarken oben („Auf dieser Seite“) bringen dich direkt zu einem Abschnitt.
+
+1. **Firmendaten eintragen.** Einstellungen → Firma & Nummern: Firmenname, Straße, PLZ, Ort und USt-IdNr. oder
+   Steuernummer, dann „Firma speichern“. Ohne diese Angaben entsteht keine gültige E-Rechnung; die Rechnungsansicht nennt
+   dann, was fehlt.
+2. **Logo hochladen.** Im selben Formular ein PNG oder JPEG wählen. Es erscheint auf PDF, Kundenportal und Beleglink.
+   Darunter wählst du das PDF-Design; „Vorschau“ zeigt es mit Beispieldaten.
+3. **Nummernkreise prüfen.** Präfix und nächste Nummer je Belegart, darunter die Vorlage (z. B. `{prefix}{YYYY}-{0000}`
+   ergibt `RE-2026-0001`). Vor der ersten echten Rechnung festlegen: Rechnungsnummern müssen eindeutig und lückenlos sein.
+4. **Mailversand einrichten.** Einstellungen → E-Mail / SMTP: Server, Port, Benutzer und Passwort deines Postfachs, dann
+   „Testmail senden“. Ohne SMTP werden Mails nur simuliert und im Mailprotokoll vermerkt.
+
+## Kapitel 2: Kunden und Produkte
+
+![Kundenliste mit Suche, Gruppenfilter und „+ Neuer Kunde“](media/tutorial/05-kunden.png)
+
+1. **Ersten Kunden anlegen.** Verkauf → Kunden → „+ Neuer Kunde“. Für E-Rechnungen an Firmen braucht der Kunde eine
+   vollständige Anschrift; Behörden brauchen zusätzlich die Leitweg-ID.
+2. **Produkt oder Leistung anlegen.** Verkauf → Produkte → „+ Neues Produkt“ mit Preis, Einheit und Steuersatz. Im Beleg
+   reicht dann der Anfang des Namens.
+3. **Kundengruppen (optional).** „Gruppen“ in der Kundenliste: Gruppen wie „Großkunden“ bekommen einen eigenen Rabatt oder
+   eigene Preise. In der App hakst du diesen Schritt selbst ab.
+
+## Kapitel 3: Die erste Rechnung
+
+![Neue Rechnung: Kunde, Daten, Positionen, Summen rechts](media/tutorial/06-neue-rechnung.png)
+
+1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „+ Neue Rechnung“. Kunde wählen, mit „+ Position“ Zeilen
+   hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
+   ändern und auch löschen kannst.
+2. **Rechnung ausstellen.** Im Entwurf „Bearbeiten“, Status auf „Offen“, speichern. Ab jetzt ist die Rechnung
+   ausgestellt: Sie steht im unveränderbaren Archiv, lässt sich nicht mehr löschen und wird nur noch per Gutschrift
+   korrigiert.
+3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
+   steckt die E-Rechnung maschinenlesbar im PDF.
+4. **Rechnung per E-Mail senden.** „E-Mail senden“ schickt das PDF an die Adresse des Kunden; den Text legst du in den
+   E-Mail-Vorlagen fest. Der Versand wird an der Rechnung vermerkt.
+
+![Rechnungsansicht: Hauptaktionen sichtbar, Seltenes unter „Weitere“](media/tutorial/07-rechnung-weitere.png)
+
+In der Rechnung stehen oben die Hauptaktionen: **Zahlung erfassen** (solange etwas offen ist), **PDF**,
+**E-Mail senden** und **Bearbeiten**. Unter **Weitere** liegen Link kopieren (öffentlicher Beleglink für den Kunden),
+XRechnung (XML), Anzahlungen verrechnen, Gutschrift und – nur bei Entwürfen – Löschen.
+
+## Kapitel 4: Angebote
+
+![Angebot mit „In Rechnung umwandeln“ als Hauptaktion](media/tutorial/08-angebot.png)
+
+1. **Angebot schreiben.** Verkauf → Angebote → „+ Neues Angebot“. Wie bei Rechnungen, dazu „Gültig bis“.
+2. **Angebot angenommen.** Über den Beleglink kann der Kunde online annehmen (auf Wunsch mit Unterschrift); dann steht
+   das Angebot auf „Angenommen“. Du kannst den Status auch selbst setzen.
+3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
+   „Weitere“ legst du stattdessen eine Anzahlungsrechnung an.
+
+## Kapitel 5: Geld kommt rein
+
+![Bankabgleich mit „Umsätze importieren“ und „Automatisch zuordnen“](media/tutorial/09-bankabgleich.png)
+
+1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „+ Zahlung erfassen“.
+   Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
+2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: eine CSV aus dem Onlinebanking mit
+   Spalten wie Datum, Betrag, Empfänger, Verwendungszweck (Semikolon oder Komma).
+3. **Umsätze zuordnen.** „Automatisch zuordnen“ sucht Rechnungsnummer und Betrag im Verwendungszweck und bucht passende
+   Zahlungen. Den Rest ordnest du je Zeile von Hand zu.
+
+## Kapitel 6: Mahnwesen
+
+![Mahnwesen: fällige Mahnungen mit Tagen über Fälligkeit und nächster Stufe](media/tutorial/10-mahnwesen.png)
+
+1. **Fällige Mahnungen ansehen.** Finanzen → Mahnwesen zeigt jede überfällige Rechnung mit Tagen über Fälligkeit, offenem
+   Betrag und nächster Stufe. Vorher prüfen, ob nicht schon gezahlt wurde (Bankabgleich).
+2. **Mahnstufen festlegen.** Reiter „Mahnstufen“: nach wie vielen Tagen erinnert oder gemahnt wird, Gebühr, Text und
+   Verzugszinsen.
+3. **Mahnlauf starten.** „Mahnlauf starten“ verschickt alle fälligen Mahnungen auf einmal und vermerkt sie in der
+   Historie. Ist in den Einstellungen der automatische Mahnlauf an, läuft er täglich von selbst.
+
+## Kapitel 7: Ausgaben und E-Rechnungen empfangen
+
+![Ausgaben mit „E-Rechnung importieren“ und „+ Ausgabe erfassen“](media/tutorial/11-ausgaben.png)
+
+1. **Ausgabe erfassen.** Finanzen → Ausgaben → „+ Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum, Beleg als Datei.
+   Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
+2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
+   aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
+   empfangen können. Ein eigenes Postfach für eingehende E-Rechnungen richtest du unter Einstellungen →
+   E-Rechnungs-Postfach ein.
+3. **Lieferanten anlegen.** Arbeit → Lieferanten → „+ Lieferant“; dort schreibst du auch Bestellungen. Beim Import erkennt
+   Belegbaum Lieferanten an USt-IdNr. oder Namen, nie an der IBAN.
+
+## Kapitel 8: Automatisch erledigen
+
+1. **Wiederkehrende Rechnung.** Verkauf → Wiederkehrend → „+ Neue Vorlage“: Kunde, Positionen, Rhythmus (z. B. monatlich).
+   Belegbaum erzeugt die Rechnungen zum Termin; „Fällige jetzt erzeugen“ stößt es von Hand an. Dasselbe gibt es für
+   Angebote und Ausgaben.
+2. **Erinnerung vor Fälligkeit.** Einstellungen → Firma & Nummern → Zahlungserinnerungen: eine freundliche Mail einige
+   Tage vor Fälligkeit. Das spart oft die erste Mahnung.
+
+## Kapitel 9: Projekte und Zeiterfassung
+
+![Zeiterfassung mit Timer, Einträgen und „Auswahl abrechnen“](media/tutorial/12-zeiterfassung.png)
+
+1. **Projekt anlegen.** Arbeit → Projekte → „+ Neues Projekt“ mit Kunde, Stundensatz und Budget. Aufgaben verwaltest du
+   als Liste oder Tafel unter Arbeit → Aufgaben.
+2. **Zeit erfassen.** Arbeit → Zeiterfassung: Projekt und Beschreibung wählen, „Timer starten“; oder nachträglich mit
+   „+ Zeit erfassen“.
+3. **Zeiten abrechnen.** Offene Einträge anhaken, „Auswahl abrechnen“: Daraus entsteht ein Rechnungsentwurf mit einer
+   Position je Eintrag.
+
+## Kapitel 10: Monatsabschluss und GoBD
+
+![Archiv & GoBD: Integrität bestätigt, Hash-Kette, archivierte Belege](media/tutorial/13-archiv.png)
+
+1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
+   eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden.
+2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
+   den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV.
+3. **Archiv prüfen.** System → Archiv & GoBD → „Neu prüfen“: Jede Belegversion ist per Hash mit der vorherigen verknüpft.
+   Grün heißt, dass nichts nachträglich verändert wurde. „Verfahrensdokumentation“ erzeugt die Vorlage mit deinen
+   Firmendaten.
+4. **Monat sperren.** Einstellungen → Firma & Nummern → Periodensperre: Sperrdatum wählen, Grund eintragen, „Sperre
+   speichern“. Belege bis zu diesem Datum lassen sich nicht mehr ändern oder löschen; wer es versucht, bekommt den
+   Hinweis „Diese Periode ist gesperrt (GoBD)“. Ein Versehen kann der Eigentümer innerhalb von 24 Stunden mit Begründung zurücknehmen;
+   danach rückt die Sperre nur noch vor.
+
+![Berichte: Gewinn- und Verlustrechnung nach Monaten](media/tutorial/15-berichte.png)
+
+## Kapitel 11: Team und Zugänge
+
+1. **Teammitglied einladen.** Einstellungen → Team & Mandanten → „+ Mitglied“: E-Mail-Adresse und Rolle (Admin,
+   Mitarbeiter, Buchhaltung, Nur Lesen) oder Rechte je Bereich. Die Person bekommt einen Link und legt ihr Passwort
+   selbst fest.
+2. **Zwei-Faktor-Anmeldung einschalten.** Einstellungen → Konto & 2FA: QR-Code mit einer Authenticator-App scannen, Code
+   bestätigen. Danach braucht jede Anmeldung zusätzlich den sechsstelligen Code.
+3. **API und Webhooks (optional).** Einstellungen → API & Webhooks → „+ Token“: Tokens mit begrenzten Rechten für andere
+   Programme. Alle Endpunkte beschreibt die API-Dokumentation (Benutzermenü) bzw. [`api.md`](api.md).
+
+## Häufige Fragen
+
+**Warum kann ich eine Rechnung nicht löschen?** Ausgestellte Rechnungen (Status nicht mehr „Entwurf“) sind
+GoBD-relevant und bleiben. Korrigiert wird mit einer Gutschrift (Rechnung → Weitere → Gutschrift).
+
+**Eine Mail ist nicht angekommen.** Einstellungen → E-Mail / SMTP prüfen und „Testmail senden“. Ohne eingerichteten
+Server werden Mails nur simuliert; das Mailprotokoll in denselben Einstellungen zeigt jeden Versuch.
+
+**„Diese Periode ist gesperrt (GoBD)“ beim Speichern.** Das Datum des Belegs liegt vor dem Sperrdatum (Kapitel 10). Den Beleg mit einem
+Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 24 Stunden zurücknehmen.
+
+**Die E-Rechnung fehlt im PDF.** Die Rechnungsansicht nennt fehlende Pflichtangaben (meist Anschrift oder Steuernummer
+von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnung.
+
+**Ein Schritt im Tutorial ist gesperrt.** Deine Rolle darf den Bereich nicht lesen. Der Eigentümer der Firma kann die
+Rechte unter Einstellungen → Team & Mandanten ändern.
+
+**Ich habe einen Schritt von Hand abgehakt und will ihn zurück.** Im Schritt „Wieder öffnen“ oder unten auf der
+Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben, weil sie aus den Daten kommen.
+
+**Die Oberfläche in einer anderen Optik.** Benutzermenü → Optik: „Leitsystem“ mit Bereichsfarben oder „Klassisch“.
+
+![Tutorial in der Optik „Klassisch“](media/tutorial/16-klassisch-tutorial.png)
+
+## Für Mitwirkende: Tutorial pflegen
+
+- Kapitel und Schritte stehen in `public/js/tutorial/chapters.js`: je Schritt `id`, optional `fact` (+ `min`) als
+  Datenregel, `module` für das Leserecht, `route` und `target` (Selektoren, Komma = Alternativen) für „Zeig es mir“.
+- Die Regel „erledigt“ ist eine reine Funktion in `public/js/tutorial/progress.js`; geprüft in
+  `test/tutorialProgress.test.js` (erschöpfend über Faktwerte, Haken und Rechte, dazu: jeder Fakt kommt vom Endpunkt,
+  jeder Text existiert in DE und EN).
+- Die Fakten liefert `GET /api/onboard/progress` (`src/routes/onboard.js`, Liste `PROGRESS_COUNTS`): Zahlen je Datenart
+  der Firma, `null` ohne Leserecht. Eine neue Datenregel braucht dort einen Eintrag und eine Zeile in `src/openapi.js`.
+- Texte: `public/js/i18n/locales/tutorial.js` (`tutorial.ch.<id>.title|intro`, `tutorial.step.<id>.title|text|show`).
+- Diese Anleitung und ihre Bilder (`docs/media/tutorial/`) entstehen aus der Demo-Instanz; nach Änderungen an der
+  Oberfläche die Bilder neu aufnehmen, nur mit Demo-Daten.
