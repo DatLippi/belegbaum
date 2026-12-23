@@ -288,8 +288,10 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -427,6 +429,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -457,6 +460,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js

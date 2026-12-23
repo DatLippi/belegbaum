@@ -274,8 +274,10 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -413,6 +415,7 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -443,6 +446,7 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js
