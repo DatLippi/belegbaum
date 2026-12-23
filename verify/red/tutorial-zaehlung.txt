@@ -1,0 +1,34 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Kapitel und Gesamt' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:48 compare: !== becomes ===
+# exit: 1
+# digest: dd6db5f61a08b041
+FAIL  tutorial-zaehlung. a planted defect made the check fail at public/js/tutorial/progress.js:48: compare: !== becomes === (exit 1)
+✖ Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächster Schritt ist der erste offene (5.60967ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.222508
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:71:1
+✖ Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächster Schritt ist der erste offene (5.60967ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:89:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -3,7 +3,9 @@ import { mountAttachments } from '../widgets.js';
 import { $, $$, money, number, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
+import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
+import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
 import '../i18n/locales/documents.js';
 
 const KIND = {
@@ -88,9 +90,9 @@ export async function renderDocuments(container, ctx, kind) {
         ? html`<div class="flex-between mt-16">
             <span class="muted">${at('documents.list.range', { from: state.offset + 1, to: Math.min(state.offset + rows.length, total), total })}</span>
             <div class="btn-group">
-              <button class="btn" id="page-prev" ${state.offset <= 0 ? 'disabled' : ''}>← ${at('common.action.back')}</button>
+              <button class="btn" id="page-prev" ${state.offset <= 0 ? 'disabled' : ''}>${icon('back')} ${at('common.action.back')}</button>
               <span class="chip">${at('documents.list.page', { page, pages: pageCount })}</span>
-              <button class="btn" id="page-next" ${state.offset + state.limit >= total ? 'disabled' : ''}>${at('documents.list.next')} →</button>
+              <button class="btn" id="page-next" ${state.offset + state.limit >= total ? 'disabled' : ''}>${at('documents.list.next')} ${icon('arrow')}</button>
             </div>
           </div>`
         : '';
@@ -106,7 +108,7 @@ export async function renderDocuments(container, ctx, kind) {
           ${statusTabs.map(([v, l]) => html`<button data-status="${v}" class="${state.status === v ? 'active' : ''}">${l}</button>`)}
         </div>
         <div style="flex:1"></div>
-        <a class="btn primary" href="#${meta.base}/new">+ ${kt(kind, 'new')}</a>
+        <a class="btn primary" href="#${meta.base}/new">${icon('plus')} ${kt(kind, 'new')}</a>
       </div>
       <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th style="width:28px"><label class="check-hit"><input type="checkbox" id="doc-all" aria-label="${at('common.select_all')}"></label></th><th>${at('documents.col.number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${kind === 'invoice' ? at('common.field.due_date') : at('documents.field.valid_until')}</th><th>${at('common.field.status')}</th><th class="num">${at('documents.col.total')}</th>${kind === 'invoice' ? html`<th class="num">${at('documents.col.balance')}</th>` : ''}<th></th></tr></thead>
@@ -116,7 +118,7 @@ export async function renderDocuments(container, ctx, kind) {
             valueProp: kind === 'invoice'
               ? at('common.empty.value.invoices')
               : at('common.empty.value.quotes'),
-            actionHtml: html`<a class="btn primary" href="#${meta.base}/new">+ ${kt(kind, 'new')}</a>`,
+            actionHtml: html`<a class="btn primary" href="#${meta.base}/new">${icon('plus')} ${kt(kind, 'new')}</a>`,
             secondaryAction: kind === 'invoice' ? demoButton('invoice') : '',
           })}</td></tr>`}
         </tbody>
@@ -190,7 +192,7 @@ export async function renderDocuments(container, ctx, kind) {
 
 function docRow(d, kind, cur) {
   const base = KIND[kind].base;
-  return html`<tr class="row-link" data-href="#${base}/${d.id}">
+  return html`<tr class="row-link" data-row-status="${d.status}" data-href="#${base}/${d.id}">
     <td><label class="check-hit" data-stop><input type="checkbox" data-check="${d.id}" aria-label="${d.number}"></label></td>
     <td class="nowrap"><strong>${d.number}</strong></td>
     <td>${d.client_name}</td>
@@ -248,32 +250,51 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
 
   const payments = (d.payments || [])
     .map(
-      (p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}</td></tr>`
+      (p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}</td></tr>`
     );
 
   const publicUrl = `${location.origin}/#/public/${kind}/${d.public_token}`;
   // ZUGFeRD eingeschaltet: Das Rechnungs-PDF enthält die E-Rechnung (nicht bei Proforma-Rechnungen)
   const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma';
 
+  // Höchstens drei Aktionen sichtbar, genau eine davon hervorgehoben: Ausstellen (Entwurf), Zahlung bzw. Umwandeln, sonst PDF
+  const canIssue = kind === 'invoice' && d.status === 'draft' && !depositLocked;
+  const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
+  const canConvert = kind === 'quote' && d.status !== 'converted';
+  const pdfIsMain = !canIssue && !canPay && !canConvert;
+  const editAttrs = depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : '';
+
+  // Seltener gebrauchte Aktionen stehen unter „Weitere“; IDs bleiben, die Handler unten finden sie wie bisher
+  const moreActions = [
+    canPay ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
+    canIssue ? html`<button class="dropdown-item" role="menuitem" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : '',
+    kind === 'quote' && ['draft', 'sent'].includes(d.status) ? html`<button class="dropdown-item" role="menuitem" id="btn-accept">${icon('check')} ${at('documents.detail.accept')}</button>` : '',
+    d.public_token ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
+    kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
+    kind === 'quote' && d.status !== 'converted' ? html`<button class="dropdown-item" role="menuitem" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : '',
+    kind === 'invoice' && (d.available_deposits || []).length ? html`<button class="dropdown-item" role="menuitem" id="btn-apply-deposits">% ${at('documents.detail.apply_deposits')}</button>` : '',
+    kind === 'invoice' && (!d.invoice_type || d.invoice_type === 'invoice') && d.status !== 'draft' && !depositLocked ? html`<button class="dropdown-item" role="menuitem" id="btn-credit">${icon('repeat')} ${at('documents.detail.credit')}</button>` : '',
+    kind === 'invoice' && d.status !== 'draft' ? '' : html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash')} ${at('common.action.delete')}</button>`,
+  ].filter(Boolean);
+
   container.innerHTML = html`
-    <div class="flex-between">
+    <div class="flex-between doc-head">
       <div>
-        <a href="#${meta.base}" class="muted">← ${kt(kind, 'plural')}</a>
+        <a href="#${meta.base}" class="muted">${icon('back')} ${kt(kind, 'plural')}</a>
         <h2 style="margin:8px 0 2px">${d.number} ${statusBadge(eff)}${kind === 'invoice' && d.is_deposit ? html` <span class="badge converted">${at('documents.deposit.badge')}</span>` : ''}</h2>
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
-      <div class="btn-group">
-        <button class="btn" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
-        ${d.public_token ? html`<button class="btn" id="btn-copy-link">${at('documents.detail.copy_link')}</button>` : ''}
-        ${kind === 'invoice' ? html`<button class="btn" id="btn-send">${at('documents.detail.send_email')}</button>` : ''}
-        ${kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="btn" id="btn-xrechnung">XRechnung (XML)</button>` : ''}
-        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : ''}
-        ${kind === 'quote' && d.status !== 'converted' ? html`<button class="btn" id="btn-convert">→ ${at('documents.detail.convert')}</button>` : ''}
-        ${kind === 'invoice' && (d.available_deposits || []).length ? html`<button class="btn" id="btn-apply-deposits">% ${at('documents.detail.apply_deposits')}</button>` : ''}
-        ${kind === 'invoice' && (!d.invoice_type || d.invoice_type === 'invoice') && d.status !== 'draft' && !depositLocked ? html`<button class="btn" id="btn-credit">${at('documents.detail.credit')}</button>` : ''}
-        ${kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled' ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
-        <button class="btn" id="btn-edit" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('edit')} ${at('common.action.edit')}</button>
-        ${kind === 'invoice' && d.status !== 'draft' ? '' : html`<button class="btn danger" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash', at('common.action.delete'))}</button>`}
+      <div class="action-bar">
+        ${canIssue ? html`<button class="btn primary" id="btn-issue">${icon('check')} ${at('documents.detail.issue')}</button>` : ''}
+        ${canPay ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
+        ${canConvert ? html`<button class="btn primary" id="btn-convert">${icon('arrow')} ${at('documents.detail.convert')}</button>` : ''}
+        <button class="btn${pdfIsMain ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
+        ${kind === 'invoice' && !canIssue ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
+        ${canPay ? '' : html`<button class="btn" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>`}
+        ${moreActions.length ? html`<div class="dropdown">
+          <button class="btn" id="btn-more" data-menu-toggle aria-haspopup="menu" aria-expanded="false">${icon('more')} ${at('documents.detail.more')}</button>
+          <div class="dropdown-menu" role="menu">${moreActions}</div>
+        </div>` : ''}
       </div>
     </div>
     ${kind === 'invoice' ? depositInfoHtml(d, cur) : ''}
@@ -283,13 +304,13 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     <div class="grid cols-3 mt-16">
       <div class="card kpi accent"><div class="label">${at('documents.detail.kpi_total')}</div><div class="value">${money(d.total, cur)}</div></div>
       ${kind === 'invoice' ? html`
-      <div class="card kpi success"><div class="label">${at('common.status.paid')}</div><div class="value">${money(d.amount_paid, cur)}</div></div>
+      <div class="card kpi${d.amount_paid > 0 ? ' success' : ''}"><div class="label">${at('common.status.paid')}</div><div class="value">${money(d.amount_paid, cur)}</div></div>
       <div class="card kpi warning"><div class="label">${at('documents.col.balance')}</div><div class="value">${money(d.balance, cur)}</div></div>` : html`
       <div class="card kpi"><div class="label">${at('common.field.date')}</div><div class="value" style="font-size:18px">${date(d.quote_date)}</div></div>
       <div class="card kpi"><div class="label">${at('documents.field.valid_until')}</div><div class="value" style="font-size:18px">${date(d.valid_until)}</div></div>`}
     </div>
 
-    <div class="grid cols-2 mt-16">
+    <div class="grid cols-2 mt-16 doc-body">
       <div class="card card-pad">
         <div class="section-title"><h2>${at('documents.detail.items')}</h2></div>
         <div class="table-wrap"><table class="items-stack">
@@ -323,7 +344,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         ${kind === 'invoice' && payments.length ? html`
         <div class="card card-pad mt-16">
           <div class="section-title"><h2>${at('documents.detail.payments')}</h2></div>
-          <div class="table-wrap"><table><thead><tr><th>${at('documents.col.number')}</th><th>${at('common.field.date')}</th><th>${at('documents.col.method')}</th><th class="num">${at('common.field.amount')}</th></tr></thead><tbody>${payments}</tbody></table></div>
+          <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('documents.col.number')}</th><th>${at('common.field.date')}</th><th>${at('documents.col.method')}</th><th class="num">${at('common.field.amount')}</th></tr></thead><tbody>${payments}</tbody></table></div>
         </div>` : ''}
       </div>
 
@@ -333,7 +354,10 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       </div>
     </div>`;
 
-  $('#btn-pdf', container).onclick = () => downloadPdf(`${meta.base}/${d.id}/pdf`, `${d.number}.pdf`);
+  $('#btn-pdf', container).onclick = async () => {
+    await downloadPdf(`${meta.base}/${d.id}/pdf`, `${d.number}.pdf`);
+    if (kind === 'invoice') stepDone('invoice_pdf');
+  };
   if (zugferd) showZugferdHint($('#einvoice-hint', container), d.id);
   mountAttachments($('#doc-attachments', container), kind, d.id).catch(() => {});
   if (kind === 'invoice') loadMailStatus($('#doc-mailstatus', container), d.id);
@@ -344,9 +368,53 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       () => toast(publicUrl)
     );
   };
+  // Ausgestellt ist endgültig: ohne beschriebene Position weder ausstellen noch senden
+  const described = d.items.some((it) => String(it.description || '').trim());
+  // Fehlende Angaben nennen und zu ihnen führen, bevor die Rechnung ausgestellt ist
+  const missing = canIssue && d.invoice_type === 'invoice' ? missingInvoiceDetails(d, ctx.company) : [];
+  const editClient = async (focus = '') => {
+    try {
+      const client = (await api.get(`/clients/${d.client_id}`)).data;
+      await openClientModal(client, () => renderDocumentDetail(container, ctx, kind, id));
+      if (focus) /** @type {HTMLElement | null} */ (document.querySelector(`#client-form [name="${focus}"]`))?.focus();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+  /** Rückfrage mit den fehlenden Angaben; `true` nur bei „Trotzdem …“. */
+  const askIncomplete = (/** @type {any} */ question, /** @type {string} */ okLabel) => new Promise((resolve) => {
+    const has = (/** @type {string} */ scope) => missing.some((m) => m.startsWith(scope));
+    const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.tax') ? 'vat_number' : ''].filter(Boolean).join(',');
+    openModal({
+      title: at('documents.incomplete.title'),
+      bodyHtml: html`<p style="margin-top:0">${at('documents.incomplete.intro')}</p>
+        <ul id="missing-details">${missing.map((m) => html`<li>${at(`documents.incomplete.${m}`)}</li>`)}</ul>
+        <p class="muted mb-0">${question}</p>`,
+      footerHtml: html`<button class="btn ghost" data-ok>${okLabel}</button>
+        ${has('invoice') ? html`<a class="btn" href="#${meta.base}/${d.id}/edit" data-close>${at('documents.xr.fix_invoice')}</a>` : ''}
+        ${has('client') && d.client_id && ctx.can('clients', 'write') ? html`<button class="btn${has('company') ? '' : ' primary'}" data-fix-client>${at('documents.xr.fix_client')}</button>` : ''}
+        ${has('company') && ctx.can('admin', 'write') ? html`<a class="btn primary" href="#/settings?tab=company&need=${need}&back=${encodeURIComponent(`#${meta.base}/${d.id}`)}" data-close>${at('documents.xr.fix_company')}</a>` : ''}`,
+      onClose: () => resolve(false),
+      onMount({ el, close }) {
+        el.querySelectorAll('[data-close]').forEach((/** @type {any} */ a) => { a.onclick = close; });
+        el.querySelector('[data-ok]').onclick = () => { resolve(true); close(); };
+        const fix = el.querySelector('[data-fix-client]');
+        if (fix) fix.onclick = () => { close(); void editClient('address1'); };
+      },
+    });
+  });
   const sendBtn = $('#btn-send', container);
   if (sendBtn) {
     sendBtn.onclick = async () => {
+      // Geht wirklich an den Kunden: vorher Empfänger nennen; ohne E-Mail-Adresse erst zum Kunden
+      if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
+      const to = d.client?.email;
+      if (!to && d.client_id && ctx.can('clients', 'write')) {
+        await editClient('email'); // erst der Dialog: er räumt vorhandene Hinweise weg
+        return toast(at('documents.detail.send_needs_email'), 'info');
+      }
+      const question = at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to });
+      if (to && !(await (missing.length ? askIncomplete(question, at('documents.incomplete.send_anyway')) : confirmDialog(question, { danger: false, okLabel: at('documents.detail.send_email') })))) return;
       sendBtn.disabled = true;
       try {
         const res = await api.post(`/invoices/${d.id}/email`, { to: d.client ? d.client.email : undefined });
@@ -449,6 +517,27 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   if (applyBtn) applyBtn.onclick = () => openApplyDepositsModal(d, cur, () => renderDocumentDetail(container, ctx, kind, id));
   const payBtn = $('#btn-pay', container);
   if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency }, () => renderDocumentDetail(container, ctx, kind, id));
+  // Statusaktionen: Ausstellen lässt sich nicht zurücknehmen (GoBD), deshalb mit Rückfrage
+  const statusAction = (selector, status, question, okLabel, done, ask = () => confirmDialog(question, { danger: false, okLabel })) => {
+    const btn = $(selector, container);
+    if (!btn) return;
+    btn.onclick = async () => {
+      if (!(await ask())) return;
+      try {
+        await api.post(`${meta.base}/${d.id}/status`, { status });
+        toast(done, 'success');
+        renderDocumentDetail(container, ctx, kind, id);
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    };
+  };
+  // Über 0 € nur mit deutlicher Rückfrage
+  const issueQuestion = at(Number(d.total) > 0 ? 'documents.detail.issue_confirm' : 'documents.detail.issue_confirm_zero', { number: d.number });
+  statusAction('#btn-issue', 'sent', issueQuestion, at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }), missing.length ? () => askIncomplete(issueQuestion, at('documents.incomplete.issue_anyway')) : undefined);
+  const issueBtn = $('#btn-issue', container);
+  if (issueBtn && !described) issueBtn.onclick = () => toast(at('documents.editor.describe_item'), 'error');
+  statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
   $('#btn-edit', container).onclick = () => {
     if (!depositLocked) location.hash = `#${meta.base}/${d.id}/edit`;
   };
@@ -493,7 +582,7 @@ function depositRows(list, cur) {
   return list
     .map(
       (x) => html`<tr>
-        <td><a href="#/invoices/${x.id}">${x.number}</a></td>
+        <td class="stack-title"><a href="#/invoices/${x.id}">${x.number}</a></td>
         <td>${date(x.invoice_date)}</td>
         <td>${statusBadge(x.status)}</td>
         <td class="num">${money(x.subtotal - (x.discount_total || 0), cur)}</td>
@@ -508,7 +597,7 @@ const depositHead = () => html`<thead><tr><th>${at('documents.col.number')}</th>
 function quoteDepositsCard(d, cur) {
   return html`<div class="card card-pad mt-16">
     <div class="section-title"><h2>${at('documents.deposit.title')}</h2></div>
-    <div class="table-wrap"><table>${depositHead()}<tbody>${depositRows(d.deposits, cur)}</tbody></table></div>
+    <div class="table-wrap"><table class="stack stack-full">${depositHead()}<tbody>${depositRows(d.deposits, cur)}</tbody></table></div>
     <p class="muted mb-0">${at('documents.deposit.remaining', { amount: money(d.deposit_remaining, cur) })}</p>
   </div>`;
 }
@@ -640,7 +729,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const draft = existing || {
     number: '',
     [meta.dateField]: today,
-    due_date: '',
+    due_date: dueDateFor(today, ctx.company.payment_terms_days),
     valid_until: '',
     po_number: '',
     client_id: query.client_id ? Number(query.client_id) : clients[0]?.id || '',
@@ -661,7 +750,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   container.innerHTML = html`
     <div class="flex-between">
       <div>
-        <a href="#${meta.base}" class="muted">← ${kt(kind, 'plural')}</a>
+        <a href="#${meta.base}" class="muted">${icon('back')} ${kt(kind, 'plural')}</a>
         <h2 style="margin:8px 0 0">${existing ? kt(kind, 'edit_title', { number: existing.number }) : kt(kind, 'new')}</h2>
       </div>
       <div class="btn-group">
@@ -673,7 +762,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     <div class="card card-pad mt-16">
       <div class="form-row-3">
         <div class="field"><label>${at('documents.editor.client')}</label><select id="f-client">${clientOptions}</select>
-          ${clients.length ? '' : html`<p class="muted mt-8">${at('documents.editor.no_clients')} <button type="button" class="btn sm" id="f-client-new">+ ${at('documents.editor.new_client')}</button></p>`}</div>
+          ${clients.length ? '' : html`<p class="muted mt-8">${at('documents.editor.no_clients')} <button type="button" class="btn sm" id="f-client-new">${icon('plus')} ${at('documents.editor.new_client')}</button></p>`}</div>
         <div class="field"><label>${kt(kind, 'number')}</label><input id="f-number" value="${draft.number}" placeholder="${at('documents.editor.number_auto')}"></div>
         <div class="field"><label>${at('documents.field.po_number')}</label><input id="f-po" value="${draft.po_number}"></div>
       </div>
@@ -695,7 +784,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     </div>
 
     <div class="card card-pad mt-16">
-      <div class="section-title"><h2>${at('documents.detail.items')}</h2><button class="btn sm" id="add-item">+ ${at('documents.editor.add_item')}</button></div>
+      <div class="section-title"><h2>${at('documents.detail.items')}</h2><button class="btn sm" id="add-item">${icon('plus')} ${at('documents.editor.add_item')}</button></div>
       <div class="item-head">
         <div>${at('common.field.description')}</div><div>${at('common.field.quantity')}</div><div>${at('documents.editor.col_unit_price')}</div><div>${at('documents.editor.col_vat')}</div><div>${at('documents.editor.col_discount')}</div><div class="right">${at('common.field.amount')}</div><div></div>
       </div>
@@ -712,7 +801,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
 
       <div class="grid cols-2 mt-16">
         <div>
-          <div class="field"><label>${at('documents.editor.notes')}</label><textarea id="f-notes">${draft.notes}</textarea></div>
+          <div class="field"><label>${at('documents.editor.notes')}</label><textarea id="f-notes" ${kind === 'invoice' ? html`placeholder="${at('documents.editor.notes_ph')}"` : ''}>${draft.notes}</textarea></div>
           <div class="field"><label>${at('documents.field.terms')}</label><textarea id="f-terms">${draft.terms}</textarea></div>
           <div class="field"><label>${at('documents.editor.footer')}</label><textarea id="f-footer">${draft.footer}</textarea></div>
         </div>
@@ -763,6 +852,17 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     newClientBtn.onclick = () =>
       void openClientModal(null, (/** @type {any} */ saved) =>
         renderDocumentEditor(container, ctx, kind, id, { ...(query || {}), client_id: saved && saved.id }));
+  }
+  // Neue Rechnung: Fälligkeit folgt dem Rechnungsdatum, bis jemand sie selbst ändert
+  if (kind === 'invoice' && !existing) {
+    const dateInput = /** @type {HTMLInputElement} */ ($('#f-date', container));
+    const dueInput = /** @type {HTMLInputElement} */ ($('#f-due', container));
+    let auto = dueInput.value;
+    dateInput.addEventListener('change', () => {
+      if (dueInput.value !== auto) return;
+      auto = dueDateFor(dateInput.value, ctx.company.payment_terms_days);
+      dueInput.value = auto;
+    });
   }
   $('#f-client', container).onchange = async (e) => {
     await loadProducts(e.target.value);
@@ -827,11 +927,11 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     const row = document.createElement('div');
     row.className = 'item-row';
     row.innerHTML = String(html`
-      <input list="products-list" data-f="description" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
-      <input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}">
-      <input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}">
-      <input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}">
-      <input type="number" step="0.01" data-f="discount" value="${it.discount ?? 0}">
+      <input class="item-desc" list="products-list" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
+      <label class="item-f"><span>${at('common.field.quantity')}</span><input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_vat')}</span><input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}"></label>
+      <label class="item-f"><span>${at('documents.editor.col_discount')}</span><input type="number" step="0.01" data-f="discount" value="${it.discount ?? 0}"></label>
       <div class="line-total">–</div>
       <button class="btn ghost sm" title="${at('common.action.remove')}">✕</button>`);
     row.dataset.productId = it.product_id ? String(it.product_id) : '';
@@ -899,8 +999,24 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       items: readItems(),
     };
     if (!payload.client_id) return toast(at('documents.editor.pick_client'), 'error');
+    if (!payload.items.some((it) => String(it.description || '').trim())) {
+      toast(at('documents.editor.describe_item'), 'error');
+      /** @type {HTMLElement | null} */ (itemsRoot.querySelector('[data-f=description]'))?.focus();
+      return;
+    }
+    // Als „Offen“ gespeichert ist die Rechnung ausgestellt: auch auf diesem Weg vorher sagen, was fehlt
+    if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
+      const client = clients.find((c) => c.id === payload.client_id);
+      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, client }, ctx.company);
+      const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
+      if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
+    }
     try {
-      const res = existing ? await api.put(`${meta.base}/${id}`, payload) : await api.post(meta.base, payload);
+      // Der Server ändert den Status bestehender Belege nur über die Statusaktion: erst Inhalt, dann Status
+      const res = existing
+        ? await api.put(`${meta.base}/${id}`, { ...payload, status: existing.status })
+        : await api.post(meta.base, payload);
+      if (existing && payload.status !== existing.status) await api.post(`${meta.base}/${id}/status`, { status: payload.status });
       toast(at('common.state.saved'), 'success');
       location.hash = `#${meta.base}/${res.data.id}`;
     } catch (e) {
@@ -953,9 +1069,10 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
 }
 
 function statusOptions(kind, current) {
+  // Ausgestellte Rechnungen können nicht zurück auf Entwurf (GoBD), deshalb steht er dann nicht zur Wahl
   const base =
     kind === 'invoice'
-      ? [['draft', at('common.status.draft')], ['sent', at('common.status.sent')], ['cancelled', at('common.status.cancelled')]]
+      ? [...(!current || current === 'draft' ? [['draft', at('common.status.draft')]] : []), ['sent', at('common.status.sent')], ['cancelled', at('common.status.cancelled')]]
       : [['draft', at('common.status.draft')], ['sent', at('common.status.sent')], ['approved', at('common.status.approved')], ['expired', at('common.status.expired')]];
   if (current && !base.some(([v]) => v === current)) {
     base.push([current, at('documents.editor.status_current', { status: STATUS_LABEL[current] || current })]);

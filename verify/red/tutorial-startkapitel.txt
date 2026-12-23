@@ -1,0 +1,34 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Startkapitel' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:111 logic: && becomes ||
+# exit: 1
+# digest: 2e4f4be61cc138b7
+FAIL  tutorial-startkapitel. a planted defect made the check fail at public/js/tutorial/progress.js:111: logic: && becomes || (exit 1)
+✖ Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benutzt; Unbekanntes zählt nie (3.544388ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.897549
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:176:1
+✖ Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benutzt; Unbekanntes zählt nie (3.544388ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'xx' !== null
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:190:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'xx',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

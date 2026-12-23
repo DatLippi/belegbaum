@@ -46,30 +46,7 @@ export async function mountNotice() {
 }
 
 /**
- * Feedback-Knopf in der Kopfzeile neben der Hilfe, nur angemeldet (BELEGBAUM_FEEDBACK: intern, Link oder aus).
- * Er steht im Fluss der Kopfzeile und verdeckt so nie Inhalt; auf Handy und Touch übernimmt der Eintrag im Hilfe-Menü.
- * @param {Element | null} target Behälter der Kopfzeilen-Aktionen
- */
-export async function mountFeedback(target) {
-  const { feedback } = await loadInstance();
-  if (!target || !feedback || feedback.mode === 'aus' || document.getElementById('feedback-btn')) return;
-  const btn = document.createElement(feedback.mode === 'link' ? 'a' : 'button');
-  btn.id = 'feedback-btn';
-  btn.className = 'btn sm';
-  btn.textContent = at('instance.feedback.button');
-  if (feedback.mode === 'link') {
-    /** @type {HTMLAnchorElement} */ (btn).href = feedback.url;
-    /** @type {HTMLAnchorElement} */ (btn).target = '_blank';
-    /** @type {HTMLAnchorElement} */ (btn).rel = 'noopener';
-  } else {
-    btn.onclick = openFeedback;
-  }
-  target.prepend(btn);
-}
-
-/**
- * Derselbe Feedback-Weg als Eintrag im Hilfe-Menü. Auf Handy und Touch ersetzt er den Knopf in der Kopfzeile, für den
- * dort kein Platz ist (CSS: #feedback-btn und .feedback-item wechseln unter 600 px Breite, 500 px Höhe oder bei Touch).
+ * Feedback als Eintrag im Hilfe-Menü, je nach Instanz als Formular oder Link; bei „aus“ fehlt er.
  * @param {HTMLElement | null} menu
  */
 export async function mountFeedbackMenuItem(menu) {
@@ -87,11 +64,6 @@ export async function mountFeedbackMenuItem(menu) {
     item.onclick = openFeedback;
   }
   menu.appendChild(item);
-}
-
-export function unmountFeedback() {
-  const btn = document.getElementById('feedback-btn');
-  if (btn) btn.remove();
 }
 
 function openFeedback() {

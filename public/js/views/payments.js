@@ -21,9 +21,9 @@ export async function renderPayments(container, ctx) {
         <input class="search" id="pay-search" placeholder="${at('payments.list.search_ph')}" value="${q}">
         <div style="flex:1"></div>
         <span class="chip">${at('payments.list.total')} <strong>${money(total, cur)}</strong></span>
-        <button class="btn primary" id="new-payment">+ ${at('payments.create.title')}</button>
+        <button class="btn primary" id="new-payment">${icon('plus')} ${at('payments.create.title')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('payments.col.number')}</th><th>${at('common.field.client')}</th><th>${at('payments.col.invoice')}</th><th>${at('common.field.date')}</th><th>${at('payments.col.method')}</th><th>${at('payments.col.reference')}</th><th class="num">${at('common.field.amount')}</th><th></th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((p) => html`

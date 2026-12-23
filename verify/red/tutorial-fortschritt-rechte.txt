@@ -1,0 +1,34 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Fakten und Rechte' test/tutorialProgress.test.js && BELEGBAUM_TEST_DB=1 node --test --test-name-pattern=Tutorial-Fortschritt test/integration/http-onboard.integration.test.js
+# defect: src/routes/onboard.js:72 word: 'clients' becomes 'invoices_issued'
+# exit: 1
+# digest: a78cc92805db0865
+FAIL  tutorial-fortschritt-rechte. a planted defect made the check fail at src/routes/onboard.js:72: word: 'clients' becomes 'invoices_issued' (exit 1)
+✖ Fakten und Rechte: jede Zählung hat einen eigenen Schlüssel und prüft dasselbe Modul wie ihre Tutorial-Schritte (97.390312ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 152.354618
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:237:1
+✖ Fakten und Rechte: jede Zählung hat einen eigenen Schlüssel und prüft dasselbe Modul wie ihre Tutorial-Schritte (97.390312ms)
+  AssertionError [ERR_ASSERTION]: Schlüssel eindeutig
+  
+  16 !== 17
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:242:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 16,
+    expected: 17,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

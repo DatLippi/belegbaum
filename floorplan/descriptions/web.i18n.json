@@ -99,6 +99,10 @@
     "public/js/i18n/locales/onboard.js": {
       "name": "Texte für den Einstieg",
       "description": "Deutsche und englische Texte für Willkommensbildschirm, Rundgang, Hinweise an Kernfunktionen und Beispieldaten."
+    },
+    "public/js/i18n/locales/tutorial.js": {
+      "name": "Texte: Tutorial",
+      "description": "Alle Texte des Tutorials auf Deutsch und Englisch: Kapitel, Schritte und die Hinweise bei „Zeig es mir“."
     }
   }
 }

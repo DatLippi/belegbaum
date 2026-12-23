@@ -25,7 +25,7 @@ const baseRules = {
 
 module.exports = [
   // floorplan/: erzeugte Projektkarte (eigenes Skriptformat, kein Anwendungscode)
-  { ignores: ['node_modules/**', 'data/**', 'work/**', 'public/js/package.json', 'floorplan/**', 'public/vendor/**'] },
+  { ignores: ['node_modules/**', 'data/**', 'work/**', 'public/js/package.json', 'floorplan/**', 'public/vendor/**', '.100x/**'] },
   js.configs.recommended,
   {
     // Backend, Tests, CLI-Skripte: CommonJS, Node-Globals

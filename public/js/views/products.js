@@ -58,9 +58,9 @@ export async function renderProducts(container, ctx) {
       <div class="toolbar">
         <input class="search" id="prod-search" placeholder="${at('products.list.search_ph')}" value="${q}">
         <div style="flex:1"></div>
-        <button class="btn primary" id="new-prod">+ ${at('products.modal.new')}</button>
+        <button class="btn primary" id="new-prod">${icon('plus')} ${at('products.modal.new')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('products.col.name')}</th><th>${at('common.field.description')}</th><th>${at('products.col.unit')}</th><th class="num">${at('common.field.price')}</th><th class="num">${at('products.col.vat')}</th><th class="num">${at('products.col.stock')}</th><th></th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((p) => html`
@@ -78,7 +78,7 @@ export async function renderProducts(container, ctx) {
             </tr>`) : html`<tr><td colspan="7">${emptyState(at('products.list.empty'), {
             illustration: 'invoice',  // reuse invoice icon for products/services
             valueProp: at('common.empty.value.products'),
-            actionHtml: html`<button class="btn primary" id="new-prod-empty">+ ${at('products.modal.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-prod-empty">${icon('plus')} ${at('products.modal.new')}</button>`,
             secondaryAction: demoButton('product'),
           })}</td></tr>`}
         </tbody>

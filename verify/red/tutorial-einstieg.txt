@@ -1,0 +1,54 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Erste Rechnung' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:93 boolean: false becomes true
+# exit: 1
+# digest: 615b4870eb66a1fd
+FAIL  tutorial-einstieg. a planted defect made the check fail at public/js/tutorial/progress.js:93: boolean: false becomes true (exit 1)
+✖ Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen und nur für Schritte zum Abhaken (10.767231ms)
+✔ Erste Rechnung geschafft: nur begonnen und mit allen Schritten erledigt (0.390677ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 74.173017
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:250:1
+✖ Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen und nur für Schritte zum Abhaken (10.767231ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + {
+  +   done: 0,
+  +   next: {
+  +     chapter: 'k',
+  +     step: 'm'
+  +   },
+  +   steps: [
+  +     {
+  +       chapter: 'k',
+  +       state: 'open',
+  +       step: {
+  +         id: 'm',
+  +         route: '/'
+  +       }
+  +     }
+  +   ],
+  +   total: 1
+  + }
+  - null
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:280:10)
+      at async Test.run (node:internal/test_runner/test:1453:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:363:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { steps: [ [Object] ], done: 0, total: 1, next: { chapter: 'k', step: 'm' } },
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

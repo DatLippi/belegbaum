@@ -1,0 +1,176 @@
+$ node --test --test-name-pattern='Schrittzustand' test/tutorialProgress.test.js
+mutate tutorial-schrittzustand
+files public/js/tutorial/progress.js
+planted 109 edits, every one this command can make here.
+killed    61. The check failed on a planted defect.
+survived  48. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     61 of 109 caught of the defects that ran, 56%.
+
+survivors. Each is a defect the check did not notice.
+  public/js/tutorial/progress.js:48  compare: !== becomes ===
+  public/js/tutorial/progress.js:48  word: 'locked' becomes 'read'
+  public/js/tutorial/progress.js:48  word: 'locked' becomes 'boolean'
+  public/js/tutorial/progress.js:48  word: 'locked' becomes 'done'
+  public/js/tutorial/progress.js:48  word: 'locked' becomes 'open'
+  public/js/tutorial/progress.js:49  compare: === becomes !==
+  public/js/tutorial/progress.js:49  word: 'done' becomes 'read'
+  public/js/tutorial/progress.js:49  word: 'done' becomes 'locked'
+  public/js/tutorial/progress.js:49  word: 'done' becomes 'boolean'
+  public/js/tutorial/progress.js:49  word: 'done' becomes 'open'
+  public/js/tutorial/progress.js:50  compare: > becomes >=
+  public/js/tutorial/progress.js:50  number: 0 becomes 1
+  public/js/tutorial/progress.js:50  logic: && becomes ||
+  public/js/tutorial/progress.js:50  compare: === becomes !==
+  public/js/tutorial/progress.js:64  number: 0 becomes 1
+  public/js/tutorial/progress.js:65  number: 0 becomes 1
+  public/js/tutorial/progress.js:72  word: 'open' becomes 'read'
+  public/js/tutorial/progress.js:72  word: 'open' becomes 'locked'
+  public/js/tutorial/progress.js:72  word: 'open' becomes 'boolean'
+  public/js/tutorial/progress.js:72  word: 'open' becomes 'done'
+  public/js/tutorial/progress.js:73  condition: i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter)) becomes true
+  public/js/tutorial/progress.js:73  condition: i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter)) becomes false
+  public/js/tutorial/progress.js:73  operand: delete i >= 0 &&
+  public/js/tutorial/progress.js:73  operand: delete && (!next || (ch.id === preferChapter && next.chapter !== preferChapter))
+  public/js/tutorial/progress.js:73  compare: >= becomes >
+  public/js/tutorial/progress.js:73  number: 0 becomes 1
+  public/js/tutorial/progress.js:73  logic: && becomes ||
+  public/js/tutorial/progress.js:73  logic: || becomes &&
+  public/js/tutorial/progress.js:73  compare: === becomes !==
+  public/js/tutorial/progress.js:73  logic: && becomes ||
+  public/js/tutorial/progress.js:73  compare: !== becomes ===
+  public/js/tutorial/progress.js:75  arithmetic: / becomes *
+  public/js/tutorial/progress.js:75  arithmetic: * becomes /
+  public/js/tutorial/progress.js:75  number: 100 becomes 101
+  public/js/tutorial/progress.js:75  number: 0 becomes 1
+  public/js/tutorial/progress.js:86  compare: === becomes !==
+  public/js/tutorial/progress.js:86  word: 'done' becomes 'read'
+  public/js/tutorial/progress.js:86  word: 'done' becomes 'locked'
+  public/js/tutorial/progress.js:86  word: 'done' becomes 'boolean'
+  public/js/tutorial/progress.js:86  word: 'done' becomes 'open'
+  public/js/tutorial/progress.js:96  condition: !Array.isArray(prev) becomes true
+  public/js/tutorial/progress.js:96  condition: !Array.isArray(prev) becomes false
+  public/js/tutorial/progress.js:111  logic: && becomes ||
+  public/js/tutorial/progress.js:111  compare: === becomes !==
+  public/js/tutorial/progress.js:112  logic: || becomes &&
+  public/js/tutorial/progress.js:113  logic: || becomes &&
+  public/js/tutorial/progress.js:113  logic: || becomes &&
+  public/js/tutorial/progress.js:114  logic: || becomes &&
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    public/js/tutorial/progress.js:23  boolean: true becomes false. exit 1
+  killed    public/js/tutorial/progress.js:24  condition: step.module && !can(step.module, step.level || 'read') becomes true. exit 1
+  killed    public/js/tutorial/progress.js:24  condition: step.module && !can(step.module, step.level || 'read') becomes false. exit 1
+  killed    public/js/tutorial/progress.js:24  operand: delete step.module &&. exit 1
+  killed    public/js/tutorial/progress.js:24  operand: delete && !can(step.module, step.level || 'read'). exit 1
+  killed    public/js/tutorial/progress.js:24  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:24  logic: || becomes &&. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'read' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'read' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'read' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'read' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:24  word: 'locked' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:25  condition: step.fact becomes true. exit 1
+  killed    public/js/tutorial/progress.js:25  condition: step.fact becomes false. exit 1
+  killed    public/js/tutorial/progress.js:27  condition: value === null || value === undefined becomes true. exit 1
+  killed    public/js/tutorial/progress.js:27  condition: value === null || value === undefined becomes false. exit 1
+  killed    public/js/tutorial/progress.js:27  operand: delete value === null ||. exit 1
+  killed    public/js/tutorial/progress.js:27  operand: delete || value === undefined. exit 1
+  killed    public/js/tutorial/progress.js:27  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:27  logic: || becomes &&. exit 1
+  killed    public/js/tutorial/progress.js:27  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:27  word: 'locked' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  condition: typeof value === 'boolean' becomes true. exit 1
+  killed    public/js/tutorial/progress.js:28  condition: typeof value === 'boolean' becomes false. exit 1
+  killed    public/js/tutorial/progress.js:28  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'boolean' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:28  word: 'open' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:29  compare: >= becomes >. exit 1
+  killed    public/js/tutorial/progress.js:29  number: 1 becomes 0. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:29  word: 'open' becomes 'done'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'done' becomes 'open'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'read'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'locked'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'boolean'. exit 1
+  killed    public/js/tutorial/progress.js:31  word: 'open' becomes 'done'. exit 1
+  survived  public/js/tutorial/progress.js:48  compare: !== becomes ===
+  survived  public/js/tutorial/progress.js:48  word: 'locked' becomes 'read'
+  survived  public/js/tutorial/progress.js:48  word: 'locked' becomes 'boolean'
+  survived  public/js/tutorial/progress.js:48  word: 'locked' becomes 'done'
+  survived  public/js/tutorial/progress.js:48  word: 'locked' becomes 'open'
+  survived  public/js/tutorial/progress.js:49  compare: === becomes !==
+  survived  public/js/tutorial/progress.js:49  word: 'done' becomes 'read'
+  survived  public/js/tutorial/progress.js:49  word: 'done' becomes 'locked'
+  survived  public/js/tutorial/progress.js:49  word: 'done' becomes 'boolean'
+  survived  public/js/tutorial/progress.js:49  word: 'done' becomes 'open'
+  survived  public/js/tutorial/progress.js:50  compare: > becomes >=
+  survived  public/js/tutorial/progress.js:50  number: 0 becomes 1
+  survived  public/js/tutorial/progress.js:50  logic: && becomes ||
+  survived  public/js/tutorial/progress.js:50  compare: === becomes !==
+  survived  public/js/tutorial/progress.js:64  number: 0 becomes 1
+  survived  public/js/tutorial/progress.js:65  number: 0 becomes 1
+  survived  public/js/tutorial/progress.js:72  word: 'open' becomes 'read'
+  survived  public/js/tutorial/progress.js:72  word: 'open' becomes 'locked'
+  survived  public/js/tutorial/progress.js:72  word: 'open' becomes 'boolean'
+  survived  public/js/tutorial/progress.js:72  word: 'open' becomes 'done'
+  survived  public/js/tutorial/progress.js:73  condition: i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter)) becomes true
+  survived  public/js/tutorial/progress.js:73  condition: i >= 0 && (!next || (ch.id === preferChapter && next.chapter !== preferChapter)) becomes false
+  survived  public/js/tutorial/progress.js:73  operand: delete i >= 0 &&
+  survived  public/js/tutorial/progress.js:73  operand: delete && (!next || (ch.id === preferChapter && next.chapter !== preferChapter))
+  survived  public/js/tutorial/progress.js:73  compare: >= becomes >
+  survived  public/js/tutorial/progress.js:73  number: 0 becomes 1
+  survived  public/js/tutorial/progress.js:73  logic: && becomes ||
+  survived  public/js/tutorial/progress.js:73  logic: || becomes &&
+  survived  public/js/tutorial/progress.js:73  compare: === becomes !==
+  survived  public/js/tutorial/progress.js:73  logic: && becomes ||
+  survived  public/js/tutorial/progress.js:73  compare: !== becomes ===
+  survived  public/js/tutorial/progress.js:75  arithmetic: / becomes *
+  survived  public/js/tutorial/progress.js:75  arithmetic: * becomes /
+  survived  public/js/tutorial/progress.js:75  number: 100 becomes 101
+  survived  public/js/tutorial/progress.js:75  number: 0 becomes 1
+  survived  public/js/tutorial/progress.js:86  compare: === becomes !==
+  survived  public/js/tutorial/progress.js:86  word: 'done' becomes 'read'
+  survived  public/js/tutorial/progress.js:86  word: 'done' becomes 'locked'
+  survived  public/js/tutorial/progress.js:86  word: 'done' becomes 'boolean'
+  survived  public/js/tutorial/progress.js:86  word: 'done' becomes 'open'
+  survived  public/js/tutorial/progress.js:96  condition: !Array.isArray(prev) becomes true
+  survived  public/js/tutorial/progress.js:96  condition: !Array.isArray(prev) becomes false
+  survived  public/js/tutorial/progress.js:111  logic: && becomes ||
+  survived  public/js/tutorial/progress.js:111  compare: === becomes !==
+  survived  public/js/tutorial/progress.js:112  logic: || becomes &&
+  survived  public/js/tutorial/progress.js:113  logic: || becomes &&
+  survived  public/js/tutorial/progress.js:113  logic: || becomes &&
+  survived  public/js/tutorial/progress.js:114  logic: || becomes &&

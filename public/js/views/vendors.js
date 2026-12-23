@@ -25,13 +25,13 @@ export async function renderVendors(container, ctx) {
           <button data-tab="pos" class="${tab === 'pos' ? 'active' : ''}">${at('vendors.tab.pos')}</button>
         </div>
         <div style="flex:1"></div>
-        ${tab === 'vendors' ? html`<button class="btn primary" id="new-vendor">${at('vendors.list.new_vendor')}</button>` : html`<button class="btn primary" id="new-po">${at('vendors.list.new_po')}</button>`}
+        ${tab === 'vendors' ? html`<button class="btn primary" id="new-vendor">${icon('plus')} ${at('vendors.list.new_vendor')}</button>` : html`<button class="btn primary" id="new-po">${icon('plus')} ${at('vendors.list.new_po')}</button>`}
       </div>
       <div id="vendor-body"></div>`;
 
     const body = $('#vendor-body', container);
     if (tab === 'vendors') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.name')}</th><th>${at('vendors.list.col.contact')}</th><th>${at('common.field.city')}</th><th>${at('vendors.field.vat_id')}</th><th>IBAN</th><th></th></tr></thead>
         <tbody>${vendors.length ? vendors.map((v) => html`<tr>
           <td><strong>${v.name}</strong></td>
@@ -41,7 +41,7 @@ export async function renderVendors(container, ctx) {
         </tr>`) : html`<tr><td colspan="6">${emptyState(at('vendors.list.empty'), {
             illustration: 'expense',  // vendor = expense side
             valueProp: at('common.empty.value.vendors'),
-            actionHtml: html`<button class="btn primary" id="new-vendor-empty">${at('vendors.list.new_vendor')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-vendor-empty">${icon('plus')} ${at('vendors.list.new_vendor')}</button>`,
                       })}</td></tr>`}</tbody>
       </table></div></div>`;
       $('#new-vendor', container).onclick = () => vendorModal(null, draw);
@@ -57,17 +57,17 @@ export async function renderVendors(container, ctx) {
         };
       });
     } else {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.number')}</th><th>${at('common.field.vendor')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('vendors.po.col.total')}</th><th></th></tr></thead>
         <tbody>${pos.length ? pos.map((p) => html`<tr>
           <td><strong>${p.number}</strong></td><td>${p.vendor_name}</td><td>${date(p.po_date)}</td>
           <td><span class="badge ${p.status === 'invoiced' ? 'paid' : 'neutral'}">${poStatus(p.status)}</span></td>
           <td class="num">${money(p.total, cur)}</td>
-          <td class="right"><button class="btn sm" data-expense="${p.id}">${at('vendors.po.to_expense')}</button><button class="btn ghost sm" data-delpo="${p.id}">${icon('trash', at('common.action.delete'))}</button></td>
+          <td class="right"><button class="btn sm" data-expense="${p.id}">${icon('arrow')} ${at('vendors.po.to_expense')}</button><button class="btn ghost sm" data-delpo="${p.id}">${icon('trash', at('common.action.delete'))}</button></td>
         </tr>`) : html`<tr><td colspan="6">${emptyState(at('vendors.po.empty'), {
             illustration: 'project',  // PO icon
             valueProp: at('common.empty.value.purchase_orders'),
-            actionHtml: html`<button class="btn primary" id="new-po-empty">${at('vendors.list.new_po')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-po-empty">${icon('plus')} ${at('vendors.list.new_po')}</button>`,
           })}</td></tr>`}</tbody>
       </table></div></div>`;
       $('#new-po', container).onclick = () => poModal(vendors, draw);

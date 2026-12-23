@@ -204,6 +204,7 @@ Belegbaum is software, not tax or legal advice.
 
 | File | Content |
 |---|---|
+| [`docs/tutorial.md`](docs/tutorial.md) | Step-by-step guide in eleven chapters with screenshots, the same path as the tutorial in the app |
 | [`docs/architektur.md`](docs/architektur.md) | Structure, request path, mechanisms, database, troubleshooting |
 | [`docs/api.md`](docs/api.md) | REST API: sign-in, tokens, rights, routes, conventions |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Own server with `deploy/belegbaum-host`: setup, instances, backup, update |

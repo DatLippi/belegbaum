@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, money, date, toast, openModal, emptyState, html } from '../ui.js';
+import { $, $$, money, date, toast, openModal, confirmDialog, emptyState, html } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dunning.js';
 
@@ -29,37 +29,39 @@ export async function renderDunning(container, ctx) {
           <button data-tab="history" class="${tab === 'history' ? 'active' : ''}">${at('dunning.tab.history')}</button>
         </div>
         <div style="flex:1"></div>
-        ${tab === 'preview' ? html`<button class="btn primary" id="run-dunning">${at('dunning.run.button', { n: preview.length })}</button>` : ''}
-        ${tab === 'reminders' ? html`<button class="btn primary" id="run-reminders">${at('dunning.run.reminders_button', { n: previewReminders.length })}</button>` : ''}
+        ${tab === 'preview' ? html`<button class="btn primary" id="run-dunning" ${preview.length ? '' : 'disabled'}>${at('dunning.run.button', { n: preview.length })}</button>` : ''}
+        ${tab === 'reminders' ? html`<button class="btn primary" id="run-reminders" ${previewReminders.length ? '' : 'disabled'}>${at('dunning.run.reminders_button', { n: previewReminders.length })}</button>` : ''}
       </div>
       ${ctx.company.dunning_enabled ? '' : html`<p class="muted">${at('dunning.auto_disabled')}</p>`}
       <div id="dunning-body"></div>`;
 
     const body = $('#dunning-body', container);
     if (tab === 'preview') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_overdue')}</th><th class="num">${at('dunning.col.open')}</th><th>${at('dunning.col.next_level')}</th><th class="num">${at('dunning.col.fee')}</th><th class="num">${at('dunning.col.default_interest')}</th></tr></thead>
         <tbody>${preview.length ? preview.map((x) => html`<tr>
-          <td><strong>${x.invoice.number}</strong></td>
-          <td>${x.invoice.client_name || ''}</td>
-          <td>${date(x.invoice.due_date)}</td>
-          <td class="num">${x.days_overdue}</td>
-          <td class="num">${money(x.invoice.balance, cur)}</td>
-          <td><span class="badge ${x.level.level >= 3 ? 'overdue' : 'partial'}">${at('dunning.level_n', { level: x.level.level })}</span></td>
-          <td class="num">${money(x.level.fee, cur)}</td>
-          <td class="num">${x.interest ? money(x.interest, cur) : '–'}</td>
+          <td class="stack-title"><strong>${x.invoice.number}</strong></td>
+          <td data-label="${at('common.field.client')}">${x.invoice.client_name || ''}</td>
+          <td data-label="${at('common.field.due_date')}">${date(x.invoice.due_date)}</td>
+          <td class="num" data-label="${at('dunning.col.days_overdue')}">${x.days_overdue}</td>
+          <td class="num" data-label="${at('dunning.col.open')}">${money(x.invoice.balance, cur)}</td>
+          <td data-label="${at('dunning.col.next_level')}"><span class="badge ${x.level.level >= 3 ? 'overdue' : 'partial'}">${at('dunning.level_n', { level: x.level.level })}</span></td>
+          <td class="num" data-label="${at('dunning.col.fee')}">${money(x.level.fee, cur)}</td>
+          <td class="num" data-label="${at('dunning.col.default_interest')}">${x.interest ? money(x.interest, cur) : '–'}</td>
         </tr>`) : html`<tr><td colspan="8">${emptyState(at('dunning.preview.empty'))}</td></tr>`}</tbody>
       </table></div></div>
       ${preview.length ? html`<p class="muted mt-16">${at('dunning.preview.hint')}</p>` : ''}`;
       const runBtn = $('#run-dunning', container);
       if (runBtn)
         runBtn.onclick = async () => {
+          // Geht an alle Kunden auf einmal: Anzahl nennen und bestätigen lassen
+          if (!(await confirmDialog(at('dunning.run.confirm', { n: preview.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run');
           toast(at('dunning.run.toast_processed', { count: res.data.count }), 'success');
           draw();
         };
     } else if (tab === 'reminders') {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_until_due')}</th><th class="num">${at('dunning.col.open')}</th></tr></thead>
         <tbody>${previewReminders.length ? previewReminders.map((x) => html`<tr>
           <td><strong>${x.invoice.number}</strong></td>
@@ -73,6 +75,7 @@ export async function renderDunning(container, ctx) {
       const runRem = $('#run-reminders', container);
       if (runRem)
         runRem.onclick = async () => {
+          if (!(await confirmDialog(at('dunning.run.confirm_reminders', { n: previewReminders.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run-reminders');
           toast(at('dunning.run.toast_reminders', { count: res.data.count }), 'success');
           draw();
@@ -132,7 +135,7 @@ export async function renderDunning(container, ctx) {
           },
         });
     } else {
-      body.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.date')}</th><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('dunning.col.level')}</th><th class="num">${at('dunning.col.fee')}</th><th class="num">${at('dunning.col.interest')}</th><th>${at('dunning.col.recipient')}</th><th>${at('common.field.status')}</th></tr></thead>
         <tbody>${history.length ? history.map((r) => html`<tr>
           <td>${date(r.sent_at)}</td><td><strong>${r.number}</strong></td><td>${r.client_name}</td>

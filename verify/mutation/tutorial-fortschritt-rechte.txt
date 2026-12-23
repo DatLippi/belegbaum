@@ -1,0 +1,75 @@
+$ node --test --test-name-pattern='Fakten und Rechte' test/tutorialProgress.test.js && BELEGBAUM_TEST_DB=1 node --test --test-name-pattern=Tutorial-Fortschritt test/integration/http-onboard.integration.test.js
+mutate tutorial-fortschritt-rechte
+files src/routes/onboard.js (lines 60 to 120)
+planted 60 of 230 possible edits (sampled, seed 1, at most 60).
+killed    60. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     60 of 60 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    src/routes/onboard.js:72  word: 'clients' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:72  word: 'clients' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:72  word: 'clients' becomes 'recurring_invoices'. exit 1
+  killed    src/routes/onboard.js:72  word: 'clients' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:72  word: 'clients' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:73  word: 'products' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:74  word: 'invoices' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:74  word: 'invoices' becomes 'recurring_invoices'. exit 1
+  killed    src/routes/onboard.js:75  word: 'invoices_issued' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:75  word: 'invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices_emailed' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices_emailed' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices_emailed' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:76  word: 'invoices' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:78  word: 'invoices' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:78  word: 'invoices' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:78  word: 'invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:79  word: 'recurring_invoices' becomes 'clients'. exit 1
+  killed    src/routes/onboard.js:79  word: 'recurring_invoices' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:79  word: 'recurring_invoices' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:79  word: 'recurring_invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:79  word: 'recurring_invoices' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:79  word: 'invoices' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:79  word: 'invoices' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:79  word: 'invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:80  word: 'invoices' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:80  word: 'invoices' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:80  word: 'invoices' becomes 'recurring_invoices'. exit 1
+  killed    src/routes/onboard.js:81  word: 'quotes' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:81  word: 'quotes' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:82  word: 'quotes' becomes 'clients'. exit 1
+  killed    src/routes/onboard.js:85  word: 'payments' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:85  word: 'payments' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:86  word: 'bank_transactions' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:86  word: 'bank_transactions' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:87  word: 'expenses' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:87  word: 'expenses' becomes 'clients'. exit 1
+  killed    src/routes/onboard.js:87  word: 'expenses' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:87  word: 'expenses' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:88  word: 'einvoices_received' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:89  word: 'vendors' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:89  word: 'expenses' becomes 'products'. exit 1
+  killed    src/routes/onboard.js:89  word: 'expenses' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:90  word: 'projects' becomes 'clients'. exit 1
+  killed    src/routes/onboard.js:90  word: 'projects' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:90  word: 'projects' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:91  word: 'time_entries' becomes 'clients'. exit 1
+  killed    src/routes/onboard.js:91  word: 'time_entries' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:91  word: 'time_entries' becomes 'invoices_emailed'. exit 1
+  killed    src/routes/onboard.js:91  word: 'projects' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:91  word: 'projects' becomes 'invoices_issued'. exit 1
+  killed    src/routes/onboard.js:109  condition: typeof req.can !== 'function' || !req.can(mod, 'read') becomes true. exit 1
+  killed    src/routes/onboard.js:109  compare: !== becomes ===. exit 1
+  killed    src/routes/onboard.js:109  word: 'function' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:109  word: 'function' becomes 'credit_notes'. exit 1
+  killed    src/routes/onboard.js:109  logic: || becomes &&. exit 1
+  killed    src/routes/onboard.js:109  word: 'read' becomes 'invoices'. exit 1
+  killed    src/routes/onboard.js:109  word: 'read' becomes 'credit_notes'. exit 1
