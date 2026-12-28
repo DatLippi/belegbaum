@@ -30,10 +30,14 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ### Language and form
 
-1. **German** for comments, documentation and commit messages. Customer-facing texts (PDF, email, public links, customer
-   portal) in DE **and** EN in `src/i18n.js` resp. `public/js/i18n.js`; the administration is switchable per user
-   (ADR-0008, `users.locale`).
-   *Reason:* the product is German-language; mixed languages are a visible error, and documents go to customers.
+1. **English** for everything a developer or operator reads: comments, identifiers, file names, commands, options,
+   output, log lines, error messages in the code, tests, commit messages, issues and pull requests. Texts for users come
+   from translation files in DE **and** EN: customer-facing ones (PDF, email, public links, customer portal) from
+   `src/i18n.js` resp. `public/js/i18n.js`, server messages from `src/errorMessages.js`; the administration is switchable
+   per user (ADR-0008, `users.locale`). `docs/` stays German.
+   *Reason:* the maintainers' decision of 2026-12-28; the project is public, and a German/English mix in the code shuts
+   out contributors. The older German parts are being converted. Until `src/errorMessages.js` is turned around, new
+   server messages follow the existing pattern (German in the code, English entry in the catalogue).
 1a. German texts of the administration address the user with **du**; texts for the customers of a company (PDF, email,
    public links, customer portal) use **Sie**. Older administration texts with "Sie" are changed when touched.
    *Reason:* the maintainers' decision of 2026-12-28; a mix of both reads as a mistake.
@@ -262,7 +266,7 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
   CSP). Writing cookie requests from foreign sites get 403 (`sameOriginGuard`, CSRF).
 - Errors without `err.status` reach the client only as "Interner Serverfehler" + `request_id`; throw user-facing
   messages with a `status`, never send `e.message` from a `catch` yourself (per-item errors: `itemError()`).
-  Messages stay German in code; `localizeErrors` (`src/errorMessages.js`) translates them per UI language (`X-UI-Locale`
+  Messages are still German in the code until the conversion (rule 1); `localizeErrors` (`src/errorMessages.js`) translates them per UI language (`X-UI-Locale`
   header → portal company → `users.locale`). Every new message needs an English entry in `EN` there (placeholders
   `{0}`…; enforced by `test/errorMessages.test.js`).
 - Stored credentials/TOTP secrets are encrypted: write with `sealText()`, read with `openText()` (`src/secretBox.js`,
@@ -293,7 +297,7 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
   and `GET /api/search` are mounted —
   any new mounted router **must** be documented in `src/openapi.js` (enforced by `test/openapi.test.js`).
 - Backend is CommonJS with `'use strict';`; frontend (`public/js`, `"type": "module"`) is
-  build-free ES modules. Code comments and commit messages are in **German**. Admin UI text is DE/EN per
+  build-free ES modules. Code comments and commit messages are in **English** (rule 1). Admin UI text is DE/EN per
   user (`users.locale`, ADR-0008): never literals in views — use `at('<view>.…')` from `public/js/i18n/admin.js` with keys
   in `public/js/i18n/locales/<view>.js` (DE + EN, shared ones in `common.js`), resolved at render time; check with
   `node scripts/i18n-check.mjs` and `BELEGBAUM_UI_LOCALE=en npm run test:ui`. Customer-facing strings (PDF, portal,
@@ -321,7 +325,7 @@ files or structure it is updated; `floorplan/.cache/` stays out of Git. After ev
 `README.md` and `AGENTS.md` are written in English. `README.de.md` is the German translation of the README: whoever
 changes `README.md` updates the translations in the same commit. The stamp in their first line
 (`<!-- translated-from: README.md sha256:… -->`) marks the README version a translation follows; the maintainers
-refresh it. Plans, decisions and reports in `docs/` stay German.
+refresh it. The code is English (rule 1); `docs/` stays German.
 
 ## README sections
 

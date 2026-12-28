@@ -4,9 +4,10 @@ Danke für das Interesse an Belegbaum. Beiträge sind als Issue oder Pull Reques
 
 ## Sprache
 
-Code-Kommentare, Doku, Commit-Nachrichten, Issues und Pull Requests sind auf Deutsch. Englisch geht auch; wer den
-Beitrag übernimmt, übersetzt dann bei Bedarf. Texte für Kunden (PDF, Mail, Portal) und die Oberfläche brauchen immer
-Deutsch und Englisch. Auf Deutsch duzt die Verwaltung, Texte für Kunden siezen.
+Code, Kommentare, Befehle, Commit-Nachrichten, Issues und Pull Requests sind auf Englisch; ältere deutsche Stellen
+werden gerade umgestellt. Issues auf Deutsch sind auch willkommen. Die Doku in `docs/` ist deutsch. Texte für Kunden
+(PDF, Mail, Portal) und die Oberfläche brauchen immer Deutsch und Englisch. Auf Deutsch duzt die Verwaltung, Texte für
+Kunden siezen.
 
 ## Ablauf
 
