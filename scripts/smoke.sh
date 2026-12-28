@@ -28,7 +28,7 @@ check "Login" 200 "$code"
 # Protected endpoints
 for ep in dashboard clients products invoices quotes payments expenses \
           reports/profit-loss reports/aged-receivables reports/tax-summary \
-          reports/sales-by-client reports/expenses-by-category reports/activity time/timer client-groups recurring-quotes email/settings email/log settings/pdf-designs tasks import/templates/invoices; do
+          reports/sales-by-client reports/expenses-by-category reports/activity time/timer client-groups recurring-quotes email/settings email/log text-snippets settings/pdf-designs tasks import/templates/invoices; do
   code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE/api/$ep")
   check "GET /api/$ep" 200 "$code"
 done
