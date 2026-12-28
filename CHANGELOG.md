@@ -114,9 +114,24 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   19 % with a 10 % discount appeared as 190 € VAT instead of 171 €. The report now shows the same amounts per tax rate
   as the invoices. If you gave such discounts and used the report for a VAT return, open it again for those periods and
   compare. The invoices themselves, their PDFs and e-invoices were always correct.
-- **Check earlier DATEV exports.** The DATEV booking batch had the same fault in the net amount: it posted the revenue
-  before the discount on the whole invoice; the VAT amount was correct. Export the affected periods again and tell your
-  tax adviser. The report builder was not affected.
+- **Do not use earlier DATEV exports; export the periods again.** If your tax adviser has imported one, tell them. The old
+  file did not follow the DATEV format and posted wrongly: it contained drafts and pro forma invoices, booked credit notes
+  as revenue, ignored exchange rates and the discount on the whole invoice, put VAT on the wrong sides, charged clients
+  only the net amount, used one account for all VAT rates, and posted expenses from account 1200 to 1200 without input
+  tax. The invoices themselves were always correct.
+- The DATEV export now follows the
+  [DATEV description](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch) of
+  the booking batch (version 13, 125 fields). It posts gross amounts per VAT rate to automatic accounts and expenses with
+  the tax key for input tax. It is a preview, not reviewed by a tax adviser and not yet tried in a DATEV program. Rules and
+  limits: `docs/tutorial.md`, chapter 10.
+- DATEV accounts: choose SKR 03 or SKR 04 and, if needed, an account per kind of revenue. The former defaults 8400 and 1200
+  are replaced by the defaults of the chart; accounts you entered yourself stay. If you had chosen 1200 on purpose, enter
+  it again.
+- After a DATEV download the page lists documents the file could not contain, with the reason
+  (`GET /api/exports/datev/check`). A DATEV export covers at most one calendar year; `GET /api/exports/datev.csv` without a
+  period returns the current year, and a period over two years returns 400.
+- A dunning fee on a final invoice with a discount applied the discount to the deducted deposit too and changed the
+  invoice total.
 - Recurring invoices and quotes: on phones the line items wrap like in the document editor; quantity, unit price and
   VAT are labelled, full-width and easy to tap instead of 27 to 52 px wide. The desktop layout is unchanged.
 - The hint for the bank import matches the menu entry it belongs to, and the empty task board no longer says the same

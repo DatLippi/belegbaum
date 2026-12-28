@@ -212,7 +212,8 @@ und – nur bei Entwürfen – Löschen.
    eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
    wie deine Rechnungen, Rabatte sind abgezogen. Sie ist eine Übersicht, keine fertige Umsatzsteuer-Voranmeldung.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
-   den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV.
+   den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
+   und was nicht, steht im [Abschnitt zum DATEV-Export](#datev-export-im-einzelnen).
 3. **Archiv prüfen.** System → Archiv & GoBD → „Neu prüfen“: Jede Belegversion ist per Hash mit der vorherigen verknüpft.
    Grün heißt, dass nichts nachträglich verändert wurde. „Verfahrensdokumentation“ erzeugt die Vorlage mit deinen
    Firmendaten.
@@ -222,6 +223,34 @@ und – nur bei Entwürfen – Löschen.
    danach rückt die Sperre nur noch vor.
 
 ![Berichte: Gewinn- und Verlustrechnung nach Monaten](media/tutorial/15-berichte.png)
+
+### DATEV-Export im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Sprich Konten und den ersten Import mit deiner Steuerberatung ab.
+
+- **Enthalten** sind ausgestellte Rechnungen, Gutschriften und Ausgaben des Zeitraums. Entwürfe, Proforma-Rechnungen und
+  stornierte Rechnungen fehlen, Zahlungen ebenso. Fremdwährungsrechnungen rechnet Belegbaum mit dem Kurs der Rechnung um.
+- **Bruttobeträge:** Jede Rechnung ergibt eine Buchung je Steuersatz, Forderungen an Erlöse. DATEV rechnet die
+  Umsatzsteuer über das Automatikkonto selbst heraus. Bei Ausgaben steht dafür der Steuerschlüssel 9 (19 %) oder
+  8 (7 %) in der Buchung.
+- **Ausgaben mit mehreren Steuersätzen:** Eine Ausgabe speichert nur Brutto und Steuer. Passt die Steuer weder zu 19 %
+  noch zu 7 %, teilt Belegbaum den Betrag in einen Teil mit 19 % und einen ohne Steuer auf. Vorsteuer und Gesamtbetrag
+  stimmen dann, die Aufteilung auf die Sätze nicht. Belegbaum nennt diese Ausgaben zum Prüfen: Ausländische Steuer unter
+  19 % sieht genauso aus, ist aber keine deutsche Vorsteuer.
+- **Reverse Charge:** Das Konto richtet sich nach USt-IdNr. und Land des Kunden (Inland, EU, Drittland). Ohne beides gilt der
+  Kunde als deutsch.
+- **Konten:** Unter „DATEV-Konten“ wählst du SKR 03 oder SKR 04. Leere Felder nutzen das graue Standardkonto. Alle Ausgaben
+  laufen auf ein Konto; Lieferant und Kategorie stehen im Buchungstext, damit die Kanzlei umbuchen kann.
+- **Zeitraum:** höchstens ein Kalenderjahr je Datei, weil die Buchungszeilen nur Tag und Monat enthalten. Ein abweichendes
+  Wirtschaftsjahr wird nicht unterstützt.
+- **Nicht buchbare Belege** nennt Belegbaum nach dem Laden mit Grund: andere Steuersätze als 19 %, 7 % und 0 %, Belege in
+  Fremdwährung ohne Kurs (Ausgaben haben nie einen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr. Gib sie gesondert an die Steuerberatung.
+- **Prüfen lassen:** Anzahlungsrechnungen werden wie normale Rechnungen gebucht, Mahngebühren wie Erlöse mit 0 %,
+  bei steuerfreien Auslandsrechnungen also auf dem Konto dieser Rechnung.
+
+Grundlage sind die [Formatbeschreibung von DATEV](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)
+(Buchungsstapel, Version 13), die DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026) und die Steuerschlüssel-Tabelle von
+DATEV. In einem DATEV-Programm wurde der Import noch nicht erprobt.
 
 ## Kapitel 11: Team und Zugänge
 

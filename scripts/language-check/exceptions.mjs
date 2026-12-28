@@ -102,6 +102,11 @@ export const exceptions = [
     reason: 'column names, country names and values that German CSV files contain; exported files keep their columns',
   },
   {
+    files: ['src/datev.js'],
+    kinds: ['string'],
+    reason: 'column names, format name and file name of the DATEV format, default posting text for the German tax adviser',
+  },
+  {
     files: ['src/routes/import.js', 'src/routes/exports.js', 'src/routes/expenses.js', 'src/routes/clients.js', 'src/einvoiceInbox.js', 'public/js/api.js', 'public/js/views/clients.js', 'public/js/views/portal.js', 'public/js/views/settings.js'],
     kinds: ['string'],
     words: [

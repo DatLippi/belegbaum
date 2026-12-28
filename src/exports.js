@@ -1,7 +1,6 @@
 'use strict';
 
 const db = require('./db');
-const { businessClock } = require('./utils');
 
 /*
  * Formula injection: Excel/LibreOffice evaluate cells that start with = + - @ tab or CR as a formula (=HYPERLINK(…),
@@ -150,60 +149,6 @@ async function productList(company) {
     ],
     rows
   );
-}
-
-/** Simplified DATEV booking batch (EXTF, category 21). */
-async function datevExtf(company, { from = "", to = "" }) {
-  const invoices = await db.all(
-    `SELECT i.*, c.name AS client_name FROM invoices i JOIN clients c ON c.id=i.client_id
-     WHERE i.company_id=? AND i.status!='cancelled' ${from ? 'AND i.invoice_date >= ?' : ''} ${to ? 'AND i.invoice_date <= ?' : ''}
-     ORDER BY i.invoice_date`,
-    ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
-  );
-  const expenses = await db.all(
-    `SELECT * FROM expenses WHERE company_id=? ${from ? 'AND expense_date >= ?' : ''} ${to ? 'AND expense_date <= ?' : ''}
-     ORDER BY expense_date`,
-    ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
-  );
-
-  // "Created at" in the header of the booking batch: local time of the company, not the (mostly UTC) time of the server
-  const c = businessClock();
-  const stamp = `${c.year}${c.month}${c.day}${c.hour}${c.minute}${c.second}`;
-  const revenueAccount = company.datev_account_revenue || '8400';
-  const debitAccount = company.datev_account_debit || '1200';
-
-  const header = [
-    'EXTF', '700', '21', 'Buchungsstapel', '13', stamp, '', '', 'Belegbaum',
-    datevText(company.name), datevText(company.datev_consultant_number), datevText(company.datev_client_number),
-    (from || `${c.year}0101`).replace(/-/g, ''), '4', (from || '').replace(/-/g, ''), (to || '').replace(/-/g, ''),
-    datevText(`Belegbaum Export ${company.name || ''}`), '', '0', '0', '0', '', '', '', '', '', '', '', '', '', '', '', '',
-  ].join(';');
-
-  const rows = [];
-  for (const inv of invoices) {
-    // Net after the document discount: `subtotal` is the sum of the items before it
-    const net = Number(inv.subtotal) - Number(inv.discount_total);
-    rows.push([
-      `${debitAccount}`, `${revenueAccount}`, deDate(inv.invoice_date).replace(/\./g, ''),
-      datevText(inv.number).slice(0, 12), datevText(inv.client_name).slice(0, 30),
-      net.toFixed(2), 'S', '', '', '', '0',
-    ].join(';'));
-    if (Number(inv.tax_total) > 0) {
-      rows.push([
-        `${revenueAccount}`, '1776', deDate(inv.invoice_date).replace(/\./g, ''),
-        datevText(inv.number).slice(0, 12), datevText('USt. ' + inv.number), Number(inv.tax_total).toFixed(2), 'H', '', '', '', '0',
-      ].join(';'));
-    }
-  }
-  for (const e of expenses) {
-    rows.push([
-      `${company.datev_account_debit || '1200'}`, '1200', deDate(e.expense_date).replace(/\./g, ''),
-      `AUS${e.id}`, datevText(e.vendor || e.category || 'Ausgabe').slice(0, 30),
-      Number(e.amount).toFixed(2), 'H', '', '', '', '0',
-    ].join(';'));
-  }
-
-  return '\ufeff' + header + '\r\n' + rows.join('\r\n') + '\r\n';
 }
 
 /* ---------------------------------------------------------------- *
@@ -574,6 +519,6 @@ function xrechnung(invoice, company, client, items) {
 }
 
 module.exports = {
-  toCsv, csvEscape, datevText, invoiceList, expenseList, paymentList, clientList, productList, datevExtf, xrechnung, xrechnungTotals,
+  toCsv, csvEscape, datevText, invoiceList, expenseList, paymentList, clientList, productList, xrechnung, xrechnungTotals,
   xrechnungIssues, countryCode, validIban, bankAccount, taxCategory, deDate,
 };

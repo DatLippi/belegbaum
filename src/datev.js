@@ -1,0 +1,294 @@
+'use strict';
+
+/**
+ * DATEV booking batch ("Buchungsstapel", EXTF header 700, category 21, format version 13).
+ *
+ * Sources:
+ * - Format: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch, header and
+ *   character set on the pages next to it (read 2026-12-28)
+ * - Accounts: DATEV charts SKR 03 (Art.-Nr. 11174) and SKR 04 (Art.-Nr. 11175), edition 2026-01-01
+ * - Tax keys 8 and 9 (input tax 7 % and 19 %): DATEV tax key table SKR03/SKR04, document 0907049
+ *
+ * Every booking carries the gross amount. DATEV splits off the VAT itself: for revenue through the automatic account
+ * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
+ */
+const db = require('./db');
+const { addInvoice } = require('./taxReport');
+const { countryCode, datevText } = require('./exports');
+const { businessClock, businessToday, round } = require('./utils');
+
+/** Default accounts per chart; companies.<column> overrides them. */
+const ACCOUNTS = {
+  datev_account_debit: { '03': '1410', '04': '1210' },
+  datev_account_revenue: { '03': '8400', '04': '4400' },
+  datev_account_revenue_reduced: { '03': '8300', '04': '4300' },
+  datev_account_revenue_zero: { '03': '8200', '04': '4200' },
+  datev_account_reverse_charge: { '03': '8337', '04': '4337' },
+  datev_account_eu_services: { '03': '8336', '04': '4336' },
+  datev_account_foreign_services: { '03': '8338', '04': '4338' },
+  datev_account_intra_eu: { '03': '8125', '04': '4125' },
+  datev_account_export: { '03': '8120', '04': '4120' },
+  datev_account_expense: { '03': '4900', '04': '6300' },
+  datev_account_payables: { '03': '1610', '04': '3310' },
+};
+const CHARTS = ['03', '04'];
+/** These two may also be personal accounts, which are one digit longer than general ledger accounts. */
+const MAY_BE_PERSONAL = ['datev_account_debit', 'datev_account_payables'];
+
+const isAccount = (key, v) => (MAY_BE_PERSONAL.includes(key) ? /^(?!0+$)\d{4,9}$/ : /^(?!0+$)\d{4,8}$/).test(String(v));
+
+const numbered = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1)).flat();
+
+/** Column names as in the sample file that DATEV publishes with the format. */
+const COLUMNS = [
+  'Umsatz (ohne Soll/Haben-Kz)', 'Soll/Haben-Kennzeichen', 'WKZ Umsatz', 'Kurs', 'Basis-Umsatz', 'WKZ Basis-Umsatz', 'Konto',
+  'Gegenkonto (ohne BU-Schlüssel)', 'BU-Schlüssel', 'Belegdatum', 'Belegfeld 1', 'Belegfeld 2', 'Skonto', 'Buchungstext',
+  'Postensperre', 'Diverse Adressnummer', 'Geschäftspartnerbank', 'Sachverhalt', 'Zinssperre', 'Beleglink',
+  ...numbered(8, (i) => [`Beleginfo - Art ${i}`, `Beleginfo - Inhalt ${i}`]),
+  'KOST1 - Kostenstelle', 'KOST2 - Kostenstelle', 'Kost-Menge', 'EU-Land u. UStID (Bestimmung)', 'EU-Steuersatz (Bestimmung)',
+  'Abw. Versteuerungsart', 'Sachverhalt L+L', 'Funktionsergänzung L+L', 'BU 49 Hauptfunktionstyp', 'BU 49 Hauptfunktionsnummer',
+  'BU 49 Funktionsergänzung',
+  ...numbered(20, (i) => [`Zusatzinformation - Art ${i}`, `Zusatzinformation- Inhalt ${i}`]),
+  'Stück', 'Gewicht', 'Zahlweise', 'Forderungsart', 'Veranlagungsjahr', 'Zugeordnete Fälligkeit', 'Skontotyp', 'Auftragsnummer',
+  'Buchungstyp', 'USt-Schlüssel (Anzahlungen)', 'EU-Land (Anzahlungen)', 'Sachverhalt L+L (Anzahlungen)',
+  'EU-Steuersatz (Anzahlungen)', 'Erlöskonto (Anzahlungen)', 'Herkunft-Kz', 'Buchungs GUID', 'KOST-Datum', 'SEPA-Mandatsreferenz',
+  'Skontosperre', 'Gesellschaftername', 'Beteiligtennummer', 'Identifikationsnummer', 'Zeichnernummer', 'Postensperre bis',
+  'Bezeichnung SoBil-Sachverhalt', 'Kennzeichen SoBil-Buchung', 'Festschreibung', 'Leistungsdatum', 'Datum Zuord. Steuerperiode',
+  'Fälligkeit', 'Generalumkehr (GU)', 'Steuersatz', 'Land', 'Abrechnungsreferenz', 'BVV-Position', 'EU-Land u. UStID (Ursprung)',
+  'EU-Steuersatz (Ursprung)', 'Abw. Skontokonto',
+];
+
+const quoted = (s) => `"${s}"`;
+/** Text field without control characters and quotation marks, cut to the length that DATEV allows. */
+// eslint-disable-next-line no-control-regex
+const text = (v, max) => quoted(datevText(String(v ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ')).replace(/ {2,}/g, ' ').trim().slice(0, max));
+/** Document number: DATEV allows only letters without umlauts, digits and $ & % * + - / (at most 36). */
+const documentField = (v) => quoted(String(v ?? '').trim().replace(/[^\w$&%*+\-/]+/g, '-').slice(0, 36));
+const amount = (n) => Math.abs(n).toFixed(2).replace('.', ',');
+const compact = (iso) => iso.replace(/-/g, '');
+
+const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
+const isDate = (s) => /^20\d\d-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+
+/**
+ * Period of the batch. The booking lines contain only day and month; DATEV takes the year from the header. A batch must
+ * therefore stay within one year (financial year = calendar year).
+ */
+function batchPeriod({ from = '', to = '' } = {}) {
+  for (const d of [from, to]) if (d && !(typeof d === 'string' && isDate(d))) throw badRequest('Invalid date (format: YYYY-MM-DD).');
+  const year = (from || to || businessToday()).slice(0, 4);
+  const period = { from: from || `${year}-01-01`, to: to || `${year}-12-31` };
+  if (period.from > period.to) throw badRequest('The start of the period is after its end.');
+  if (period.to.slice(0, 4) !== year) throw badRequest('A DATEV export covers at most one calendar year. Please export each year separately.');
+  return period;
+}
+
+/** Accounts of the company, all general ledger accounts filled up to one length (DATEV: 8400 = 84000 with five digits). */
+function accountsOf(company) {
+  const chart = CHARTS.includes(company.datev_chart) ? company.datev_chart : '03';
+  const own = (key) => String(company[key] || '').trim();
+  const ledger = Object.keys(ACCOUNTS).filter((key) => !MAY_BE_PERSONAL.includes(key));
+  // A personal account has exactly one digit more than the ledger accounts, so it sets the length too
+  const length = Math.min(8, Math.max(4, ...ledger.map((key) => own(key).length), ...MAY_BE_PERSONAL.map((key) => own(key).length - 1)));
+  const accounts = Object.fromEntries(Object.entries(ACCOUNTS).map(([key, defaults]) => [key, (own(key) || defaults[chart]).padEnd(length, '0')]));
+  return { chart, length, accounts };
+}
+
+/** VAT ID with a country code from another EU country, else ''. */
+function euVatId(v) {
+  const id = String(v || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  return /^(AT|BE|BG|CY|CZ|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[A-Z0-9]{2,13}$/.test(id) ? id : '';
+}
+
+const EU_COUNTRIES = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
+
+/** Reverse charge: the account depends on where the client is based. Without a country, a client counts as German. */
+function reverseCharge(invoice) {
+  const id = euVatId(invoice.client_vat_number);
+  // Northern Ireland (XI) belongs to the EU for goods only
+  if (id && !id.startsWith('XI')) return { key: 'datev_account_eu_services' };
+  const vat = String(invoice.client_vat_number || '').replace(/\s/g, '').toUpperCase();
+  if (/^DE\d/.test(vat)) return { key: 'datev_account_reverse_charge' };
+  const country = invoice.client_country ? countryCode(invoice.client_country) : '';
+  if (EU_COUNTRIES.includes(country)) return { reason: 'vat_id' };
+  // A foreign VAT ID outside the EU (CHE…, GB…, XI…) or a country outside the EU
+  if (/^[A-Z]{2}/.test(vat) || (country && country !== 'DE')) return { key: 'datev_account_foreign_services' };
+  return country === null ? { reason: 'country' } : { key: 'datev_account_reverse_charge' };
+}
+
+/** Revenue account (`key`) for a tax rate, or the `reason` why there is none. */
+function revenueKey(invoice, rate) {
+  if (rate === 19) return { key: 'datev_account_revenue' };
+  if (rate === 7) return { key: 'datev_account_revenue_reduced' };
+  if (rate !== 0) return { reason: 'tax_rate' };
+  if (invoice.tax_mode === 'reverse_charge') return reverseCharge(invoice);
+  if (invoice.tax_mode === 'intra_eu') return euVatId(invoice.client_vat_number) ? { key: 'datev_account_intra_eu' } : { reason: 'vat_id' };
+  if (invoice.tax_mode === 'export') return { key: 'datev_account_export' };
+  return { key: 'datev_account_revenue_zero' };
+}
+
+/**
+ * Bookings of an invoice: receivables to revenue, one gross amount per tax rate in the company currency.
+ * The rounding difference between the rates and the invoice total goes to the largest amount, so that receivables match
+ * the document. Returns `{ reason }` when the invoice cannot be posted.
+ */
+function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
+  // The API stores 1 when no rate was given: a foreign amount would be posted as if it were the company currency
+  if (invoice.currency && invoice.currency !== currency && Number(invoice.exchange_rate) === 1) return { reason: 'currency' };
+  const groups = new Map();
+  addInvoice(groups, invoice, items);
+  const parts = [...groups].map(([rate, g]) => ({ ...revenueKey(invoice, Number(rate)), gross: round(g.net + g.tax) }));
+  const blocked = parts.find((p) => p.reason && p.gross);
+  if (blocked) return { reason: blocked.reason };
+  const total = round(Number(invoice.total) * Number(invoice.exchange_rate) * (invoice.invoice_type === 'credit' ? -1 : 1));
+  const difference = round(total - parts.reduce((s, p) => s + p.gross, 0));
+  // A cent per rate (in the document currency) is rounding; more means that total and items do not belong together
+  if (Math.abs(difference) > 0.01 * (parts.length + 1) * Math.max(1, Number(invoice.exchange_rate)) + 0.001) return { reason: 'total' };
+  if (difference && parts.length) parts.reduce((a, b) => (Math.abs(b.gross) > Math.abs(a.gross) ? b : a)).gross += difference;
+  const needsVatId = ['datev_account_eu_services', 'datev_account_intra_eu'];
+  return {
+    bookings: parts.map((p) => ({
+      gross: round(p.gross),
+      account: accounts.datev_account_debit,
+      contra: accounts[p.key],
+      key: '',
+      date: invoice.invoice_date,
+      document: invoice.number,
+      text: invoice.client_name,
+      vatId: needsVatId.includes(p.key) ? euVatId(invoice.client_vat_number) : '',
+    })).filter((b) => b.gross),
+  };
+}
+
+/**
+ * Bookings of an expense: expense to payables. The expense stores only gross and tax, not the rate: if the tax fits 19 %
+ * or 7 %, the whole amount gets that key. Otherwise (several rates on one receipt) the part that yields exactly this tax
+ * at 19 % gets the key and the rest none, so that input tax and total are right. `review: 'split'` asks the user to check
+ * this: foreign VAT below 19 % looks the same and is not German input tax.
+ */
+function expenseBookings(expense, accounts, currency) {
+  if ((expense.currency || currency) !== currency) return { reason: 'currency' };
+  const gross = Number(expense.amount);
+  const tax = Number(expense.tax_amount);
+  const base = {
+    account: accounts.datev_account_payables,
+    contra: accounts.datev_account_expense,
+    date: expense.expense_date,
+    document: expense.document_number || `AUS${expense.id}`,
+    text: [expense.vendor, expense.category].filter(Boolean).join(', ') || 'Ausgabe',
+    vatId: '',
+  };
+  // Payables are credited: the sign is the other way round than for receivables
+  const booking = (value, key) => ({ ...base, gross: round(-value), key });
+  if (!tax) return { bookings: [booking(gross, '')].filter((b) => b.gross) };
+  const fits = (rate) => Math.abs((gross * rate) / (100 + rate) - tax) < 0.015;
+  if (fits(19)) return { bookings: [booking(gross, '9')] };
+  if (fits(7)) return { bookings: [booking(gross, '8')] };
+  const at19 = round((tax * 119) / 19);
+  // Rounding per item can exceed 19 % by a few cents
+  if (Math.abs((gross * 19) / 119 - tax) <= 0.05 && Math.sign(tax) === Math.sign(gross)) return { bookings: [booking(gross, '9')] };
+  // More tax than 19 % or a different sign: foreign VAT or a typing error
+  if (Math.sign(at19) !== Math.sign(gross) || Math.abs(at19) > Math.abs(gross)) return { reason: 'tax_rate' };
+  return { bookings: [booking(at19, '9'), booking(gross - at19, '')], review: 'split' };
+}
+
+/** One line with all 125 fields; empty fields stay empty. */
+function bookingLine(b) {
+  const fields = Array(COLUMNS.length).fill('');
+  const set = (name, value) => { fields[COLUMNS.indexOf(name)] = value; };
+  const [, month, day] = String(b.date).slice(0, 10).split('-');
+  set('Umsatz (ohne Soll/Haben-Kz)', amount(b.gross));
+  set('Soll/Haben-Kennzeichen', quoted(b.gross > 0 ? 'S' : 'H'));
+  set('Konto', b.account);
+  set('Gegenkonto (ohne BU-Schlüssel)', b.contra);
+  if (b.key) set('BU-Schlüssel', quoted(b.key));
+  set('Belegdatum', day + month);
+  set('Belegfeld 1', documentField(b.document));
+  set('Buchungstext', text(b.text, 60));
+  if (b.vatId) set('EU-Land u. UStID (Bestimmung)', quoted(b.vatId));
+  // 0 = not finalised: the tax adviser can still correct the batch. Empty would finalise it.
+  set('Festschreibung', '0');
+  return fields.join(';');
+}
+
+function headerLine(company, period, { chart, length }) {
+  const c = businessClock();
+  const milliseconds = String(new Date().getMilliseconds()).padStart(3, '0');
+  const digits = (v) => String(v || '').replace(/\D/g, '');
+  return [
+    '"EXTF"', '700', '21', '"Buchungsstapel"', '13', `${c.year}${c.month}${c.day}${c.hour}${c.minute}${c.second}${milliseconds}`, '',
+    '"BB"', '"Belegbaum"', '""', digits(company.datev_consultant_number), digits(company.datev_client_number),
+    `${period.from.slice(0, 4)}0101`, String(length), compact(period.from), compact(period.to),
+    quoted(`Belegbaum ${period.from.slice(0, 7)} - ${period.to.slice(0, 7)}`), '""', '1', '0', '0',
+    quoted(company.currency || 'EUR'), '', '""', '', '', quoted(chart), '', '', '""', '""',
+  ].join(';');
+}
+
+/**
+ * Bookings of the period and the documents that cannot be posted: `skipped` with `type`, `id`, `number` and `reason`
+ * (`tax_rate` no DATEV account for the rate, `currency` foreign currency without a rate, `vat_id` EU client without a VAT ID,
+ * `country` unknown country of the client, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
+ */
+async function collect(company, query) {
+  const period = batchPeriod(query);
+  const settings = accountsOf(company);
+  // Invoice and items in one statement: an edit saved in between must not mix old and new amounts
+  const rows = await db.all(
+    `SELECT i.id, i.number, i.invoice_date, i.invoice_type, i.exchange_rate, i.discount_total, i.total, i.tax_mode, i.currency,
+            c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
+            ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id
+     FROM invoices i JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+     LEFT JOIN invoice_items ii ON ii.invoice_id=i.id
+     WHERE i.company_id=? AND i.status NOT IN ('cancelled','draft') AND COALESCE(i.invoice_type,'invoice') <> 'proforma'
+       AND i.invoice_date BETWEEN ? AND ?
+     ORDER BY i.invoice_date, i.id, ii.sort_order, ii.id`,
+    company.id, period.from, period.to
+  );
+  const expenses = await db.all(
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number FROM expenses
+     WHERE company_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date, id`,
+    company.id, period.from, period.to
+  );
+  const invoices = new Map();
+  for (const r of rows) {
+    if (!invoices.has(r.id)) invoices.set(r.id, { invoice: r, items: [] });
+    if (r.item_id) invoices.get(r.id).items.push(r);
+  }
+
+  const bookings = [];
+  const skipped = [];
+  const review = [];
+  const add = (type, id, number, result) => {
+    if (result.reason) skipped.push({ type, id, number, reason: result.reason });
+    else bookings.push(...result.bookings);
+    if (result.review) review.push({ type, id, number, reason: result.review });
+  };
+  const currency = company.currency || 'EUR';
+  for (const { invoice, items } of invoices.values()) add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
+  for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency));
+  return { period, settings, bookings, skipped, review };
+}
+
+/** The file: header, column names, bookings; UTF-8 with BOM, which DATEV reads besides Windows-1252. */
+async function bookingBatch(company, query = {}) {
+  const { period, settings, bookings } = await collect(company, query);
+  const lines = [headerLine(company, period, settings), COLUMNS.join(';'), ...bookings.map(bookingLine)];
+  return { filename: `EXTF_Buchungsstapel_${period.from}_${period.to}.csv`, content: '\ufeff' + lines.join('\r\n') + '\r\n' };
+}
+
+/** What the file for the period contains and what is missing, for the notice in the interface. */
+async function checkBatch(company, query = {}) {
+  const { period, bookings, skipped, review } = await collect(company, query);
+  const consultant = Number(company.datev_consultant_number);
+  const client = Number(company.datev_client_number);
+  return {
+    ...period,
+    bookings: bookings.length,
+    skipped,
+    review,
+    // Ranges from the description of the header, fields 11 and 12
+    numbers_missing: !(consultant >= 1001 && consultant <= 9999999 && client >= 1 && client <= 99999),
+  };
+}
+
+module.exports = { ACCOUNTS, CHARTS, COLUMNS, accountsOf, isAccount, batchPeriod, bookingLine, bookingBatch, checkBatch, expenseBookings, headerLine, invoiceBookings };

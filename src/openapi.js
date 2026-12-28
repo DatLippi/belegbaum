@@ -1981,12 +1981,58 @@ for (const [ep, summary] of [
   ['payments.csv', 'Payments as CSV'],
   ['clients.csv', 'Clients as CSV'],
   ['products.csv', 'Products as CSV'],
-  ['datev.csv', 'DATEV posting batch (CSV)'],
 ]) {
   paths[`/api/exports/${ep}`] = {
     get: { tags: ['Export & import'], summary, responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } } } },
   };
 }
+const DATEV_RANGE = [
+  { name: 'from', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 1 January of the year of `to`, else of the current year' },
+  { name: 'to', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 31 December of the same year. The period must stay within one calendar year.' },
+];
+const DATEV_DOCUMENTS = (description, reasons) => ({
+  type: 'array',
+  description,
+  items: {
+    type: 'object',
+    properties: {
+      type: { type: 'string', enum: ['invoice', 'expense'] },
+      id: { type: 'integer' },
+      number: { type: 'string' },
+      reason: { type: 'string', enum: reasons },
+    },
+  },
+});
+paths['/api/exports/datev.csv'] = {
+  get: {
+    tags: ['Export & import'],
+    summary: 'DATEV posting batch (EXTF 700, category 21, version 13)',
+    description: 'Issued invoices, credit notes and expenses with gross amounts in the company currency. Not reviewed by a tax adviser. Documents that cannot be posted are missing from the file; `/api/exports/datev/check` lists them.',
+    parameters: DATEV_RANGE,
+    responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }, 400: ERR('Invalid period or more than one calendar year') },
+  },
+};
+paths['/api/exports/datev/check'] = {
+  get: {
+    tags: ['Export & import'],
+    summary: 'Check the DATEV posting batch: number of bookings, documents it cannot contain',
+    parameters: DATEV_RANGE,
+    responses: {
+      200: out('OK', {
+        type: 'object',
+        properties: {
+          from: { type: 'string', format: 'date' },
+          to: { type: 'string', format: 'date' },
+          bookings: { type: 'integer' },
+          skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'country', 'total']),
+          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax', ['split']),
+          numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
+        },
+      }),
+      400: ERR('Invalid period or more than one calendar year'),
+    },
+  },
+};
 const IMPORT_KINDS = [
   ['clients', 'Clients', 'The same name + email within the company counts as a duplicate and is skipped (note in `warnings`).'],
   ['products', 'Products', 'The same name counts as a duplicate and is skipped (note in `warnings`). Empty tax rate = 19 %, 0 is allowed.'],
