@@ -70,9 +70,9 @@ router.post('/invoice/:id', async (req, res) => {
   );
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // As in the dunning run: only issued, open invoices with a due date (no drafts, cancellations, credit notes)
-  const mahnbar =
+  const canBeReminded =
     !['draft', 'cancelled', 'paid'].includes(inv.status) && Number(inv.balance) > 0 && (inv.invoice_type || 'invoice') === 'invoice' && inv.due_date;
-  if (!mahnbar) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
+  if (!canBeReminded) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
   const levels = await dunning.getLevels(req.company.id);
   const level = await dunning.nextLevelFor(inv, levels);
   if (!level) return res.status(400).json({ error: 'No dunning level is currently due for this invoice.' });

@@ -23,7 +23,7 @@ const NEW_QUOTE = '#view a[href="#/quotes/new"]';
 export const CHAPTERS = [
   {
     id: 'firma',
-    bereich: 'system',
+    area: 'system',
     steps: [
       { id: 'company_profile', fact: 'company_profile', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#company-form [name="name"], #company-form [name="address1"], #company-form [name="postal_code"], #company-form [name="city"], #company-form [name="vat_number"]' },
       { id: 'company_logo', fact: 'company_logo', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#logo-file' },
@@ -33,7 +33,7 @@ export const CHAPTERS = [
   },
   {
     id: 'stammdaten',
-    bereich: 'verkauf',
+    area: 'sales',
     steps: [
       { id: 'client', fact: 'clients', module: 'clients', level: 'write', route: '/clients', target: '#new-client, #new-client-empty' },
       { id: 'product', fact: 'products', module: 'products', level: 'write', route: '/products', target: '#new-prod, #new-prod-empty' },
@@ -42,7 +42,7 @@ export const CHAPTERS = [
   },
   {
     id: 'rechnung',
-    bereich: 'verkauf',
+    area: 'sales',
     steps: [
       { id: 'invoice_draft', fact: 'invoices', module: 'invoices', level: 'write', route: '/invoices', target: '#view a[href="#/invoices/new"]' },
       { id: 'invoice_issue', fact: 'invoices_issued', module: 'invoices', level: 'write', route: '/invoices', target: '#view tr[data-row-status="draft"]', then: '#btn-issue', fallback: NEW_INVOICE },
@@ -52,7 +52,7 @@ export const CHAPTERS = [
   },
   {
     id: 'angebot',
-    bereich: 'verkauf',
+    area: 'sales',
     steps: [
       { id: 'quote_create', fact: 'quotes', module: 'quotes', level: 'write', route: '/quotes', target: '#view a[href="#/quotes/new"]' },
       { id: 'quote_accept', fact: 'quotes_accepted', module: 'quotes', level: 'write', route: '/quotes', target: '#view tr[data-row-status="sent"], #view tr[data-row-status="draft"]', then: '#btn-more', fallback: NEW_QUOTE },
@@ -61,7 +61,7 @@ export const CHAPTERS = [
   },
   {
     id: 'zahlung',
-    bereich: 'finanzen',
+    area: 'finance',
     steps: [
       { id: 'payment', fact: 'payments', module: 'payments', level: 'write', route: '/payments', target: '#new-payment',
         needs: { fact: 'invoices_issued', route: '/invoices', target: `#view tr[data-row-status="draft"], ${NEW_INVOICE}` } },
@@ -71,7 +71,7 @@ export const CHAPTERS = [
   },
   {
     id: 'mahnung',
-    bereich: 'finanzen',
+    area: 'finance',
     steps: [
       { id: 'dunning_overview', module: 'invoices', route: '/dunning', target: '#dunning-body' },
       { id: 'dunning_levels', module: 'invoices', level: 'write', route: '/dunning', target: '#view [data-tab="levels"]' },
@@ -80,7 +80,7 @@ export const CHAPTERS = [
   },
   {
     id: 'ausgaben',
-    bereich: 'finanzen',
+    area: 'finance',
     steps: [
       { id: 'expense', fact: 'expenses', module: 'expenses', level: 'write', route: '/expenses', target: '#new-exp, #new-exp-empty' },
       { id: 'einvoice_in', fact: 'einvoices_received', module: 'expenses', level: 'write', route: '/expenses', target: '#import-einvoice' },
@@ -89,7 +89,7 @@ export const CHAPTERS = [
   },
   {
     id: 'automatik',
-    bereich: 'verkauf',
+    area: 'sales',
     steps: [
       { id: 'recurring', fact: 'recurring_invoices', module: 'invoices', level: 'write', route: '/recurring', target: '#new-rec' },
       { id: 'reminder_before', module: 'admin', level: 'write', route: '/settings?tab=company', field: true, target: '#reminder-form [name="reminder_before_enabled"]' },
@@ -97,7 +97,7 @@ export const CHAPTERS = [
   },
   {
     id: 'projekte',
-    bereich: 'arbeit',
+    area: 'work',
     steps: [
       { id: 'project', fact: 'projects', module: 'projects', level: 'write', route: '/projects', target: '#new-proj, #new-proj-empty' },
       { id: 'time', fact: 'time_entries', module: 'projects', level: 'write', route: '/time', target: '#timer-box, #new-time' },
@@ -106,7 +106,7 @@ export const CHAPTERS = [
   },
   {
     id: 'abschluss',
-    bereich: 'system',
+    area: 'system',
     steps: [
       { id: 'reports', module: 'reports', route: '/reports', target: '#report-tabs' },
       { id: 'export', module: 'exports', route: '/settings?tab=export', field: true, target: '#datev-form [name="datev_consultant_number"], #datev-form [name="datev_client_number"], [data-ex="datev"]' },
@@ -116,7 +116,7 @@ export const CHAPTERS = [
   },
   {
     id: 'team',
-    bereich: 'system',
+    area: 'system',
     steps: [
       { id: 'team_invite', fact: 'team_members', min: 2, module: 'admin', level: 'write', route: '/settings?tab=team', target: '#add-user' },
       { id: 'twofa', route: '/settings?tab=account', target: '#tfa-box' },

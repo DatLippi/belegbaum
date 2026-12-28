@@ -255,7 +255,7 @@ const NEXT_STEP = {
   unbekannt: 'Use the newer program version this database belongs to; do not turn anything back.',
   werkzeug: 'Provide pg_dump/pg_restore in the major version of the database server (BELEGBAUM_PG_DUMP/BELEGBAUM_PG_RESTORE), then try again. Only if the way back is secured in another way: --ignore-tools.',
   worm: 'Switch the write protection on again (ALTER TABLE <table> ENABLE TRIGGER <trigger>) and find out who switched it off; then try again.',
-  kette: 'Do not repair the chain: find the cause and document it (docs/GoBD-Verfahrensdokumentation.md section 12). Keep using the previous version until then. If you have to update anyway: docs/betrieb.md „Kette schon vor dem Update gebrochen“.',
+  kette: 'Do not repair the chain: find the cause and document it (docs/GoBD-Verfahrensdokumentation.md section 12). Keep using the previous version until then. If you have to update anyway: docs/betrieb.md, section on a chain that was already broken before the update.',
   unerreichbar: `Check the connection (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE; target ${databaseTarget()}), then try again.`,
   sicherung: 'Make the backup possible (is pg_dump there and does it match the server version? Is there space in the backup folder?), then try again.',
   migration: 'Fix the cause of the migration error (message above), then try again; keep using the previous program version until then.',

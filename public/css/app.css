@@ -3,7 +3,7 @@
  *
  * Two looks, selectable per user (`users.look`, set as `<html data-look="…">`):
  *  - "leitsystem" (default, :root): every area has its colour as in a wayfinding system; dark green
- *    sidebar, header band in the area colour (`.layout[data-bereich]`), square surfaces, 1 px lines,
+ *    sidebar, header band in the area colour (`.layout[data-area]`), square surfaces, 1 px lines,
  *    status as a square mark plus capitals. Orange stands only for "open" and "overdue".
  *  - "klassisch" (:root[data-look="klassisch"]): the earlier industry standard with a blue accent and round cards.
  * Colours, radii and shadows are variables at the top; views use only these variables.
@@ -66,14 +66,14 @@
   --auth-bg: var(--sidebar);
   --chart-a: #3f9b5a;
   --chart-b: #4aa3d8;
-  /* Area colours: the same colour for the mark in the sidebar and the header band (--modul) */
-  --marke-uebersicht: #e6dfce;
-  --marke-verkauf: #5cb874;
-  --marke-finanzen: #4aa3d8;
-  --marke-arbeit: #f2c230;
-  --marke-system: #c9ccc4;
-  --modul: var(--marke-uebersicht);
-  --modul-ink: #1e2a24;
+  /* Area colours: the same colour for the mark in the sidebar and the header band (--band) */
+  --area-overview: #e6dfce;
+  --area-sales: #5cb874;
+  --area-finance: #4aa3d8;
+  --area-work: #f2c230;
+  --area-system: #c9ccc4;
+  --band: var(--area-overview);
+  --band-ink: #1e2a24;
   --font: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   /* Spacing for onboarding, empty views and tooltips (applies to both looks) */
   --spacing-xs: 4px;
@@ -84,10 +84,10 @@
   font-family: var(--font);
   accent-color: var(--primary);
 }
-.layout[data-bereich="verkauf"] { --modul: var(--marke-verkauf); --modul-ink: #10241a; }
-.layout[data-bereich="finanzen"] { --modul: var(--marke-finanzen); --modul-ink: #0d2233; }
-.layout[data-bereich="arbeit"] { --modul: var(--marke-arbeit); }
-.layout[data-bereich="system"] { --modul: var(--marke-system); }
+.layout[data-area="sales"] { --band: var(--area-sales); --band-ink: #10241a; }
+.layout[data-area="finance"] { --band: var(--area-finance); --band-ink: #0d2233; }
+.layout[data-area="work"] { --band: var(--area-work); }
+.layout[data-area="system"] { --band: var(--area-system); }
 
 /* ---------- Look "Klassisch" (industry standard) ---------- */
 :root[data-look="klassisch"] {
@@ -129,7 +129,7 @@
   --chart-b: #fca5a5;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
-:root[data-look="klassisch"] .layout { --modul: var(--panel); --modul-ink: var(--text); }
+:root[data-look="klassisch"] .layout { --band: var(--panel); --band-ink: var(--text); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -166,11 +166,11 @@ a:hover { text-decoration: underline; }
   display: flex; align-items: center; gap: 12px; padding: 8px 20px;
   color: var(--sidebar-text); font-weight: 500; cursor: pointer;
 }
-.nav a::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--marke, var(--marke-uebersicht)); }
-.nav a[data-bereich="verkauf"] { --marke: var(--marke-verkauf); }
-.nav a[data-bereich="finanzen"] { --marke: var(--marke-finanzen); }
-.nav a[data-bereich="arbeit"] { --marke: var(--marke-arbeit); }
-.nav a[data-bereich="system"] { --marke: var(--marke-system); }
+.nav a::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--area, var(--area-overview)); }
+.nav a[data-area="sales"] { --area: var(--area-sales); }
+.nav a[data-area="finance"] { --area: var(--area-finance); }
+.nav a[data-area="work"] { --area: var(--area-work); }
+.nav a[data-area="system"] { --area: var(--area-system); }
 .nav a:hover { background: var(--sidebar-hover); color: #fff; text-decoration: none; }
 .nav a.active { background: var(--sidebar-active); color: #fff; font-weight: 700; }
 .nav a.active { box-shadow: inset 0 -1px 0 var(--sidebar-line), inset 0 1px 0 var(--sidebar-line); }
@@ -194,11 +194,11 @@ a:hover { text-decoration: underline; }
 
 .main { margin-inline-start: 240px; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .topbar {
-  min-height: 76px; background: var(--modul); color: var(--modul-ink); border-bottom: 1px solid var(--head-line);
+  min-height: 76px; background: var(--band); color: var(--band-ink); border-bottom: 1px solid var(--head-line);
   display: flex; align-items: center; gap: 16px; padding: 0 28px; position: sticky; top: 0; z-index: 30;
 }
 .topbar h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin: 0; flex: 1; }
-.topbar :focus-visible, .topbar input:focus-visible, .topbar select:focus-visible { outline: 2px solid var(--modul-ink); outline-offset: 2px; }
+.topbar :focus-visible, .topbar input:focus-visible, .topbar select:focus-visible { outline: 2px solid var(--band-ink); outline-offset: 2px; }
 .topbar .search { max-width: 240px; }
 .topbar .search, .topbar .lang-switch { border-color: transparent; }
 .topbar .chip { background: rgba(255, 255, 255, .45); color: inherit; font-weight: 600; }
@@ -1064,7 +1064,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-warn { margin: 0; color: var(--warning); font-size: 13px; }
 .tut-bar { height: 8px; background: var(--line); border-radius: var(--radius-pill); overflow: hidden; }
 .tut-bar > span { display: block; height: 100%; background: var(--success-fill); border-radius: inherit; transition: width .3s ease-out; }
-.tut-next { padding: 24px 28px; background: var(--marke-uebersicht); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-inline-start: 1px solid var(--border); }
+.tut-next { padding: 24px 28px; background: var(--area-overview); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-inline-start: 1px solid var(--border); }
 :root[data-look="klassisch"] .tut-next { background: var(--primary-soft); }
 .tut-next .label, .tut-ch-head .label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .tut-next-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
@@ -1073,17 +1073,17 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .tut-chapters { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 100px; }
 .tut-ch {
-  --marke: var(--marke-uebersicht);
+  --area: var(--area-overview);
   display: flex; gap: 12px; align-items: flex-start; text-align: start; width: 100%;
   padding: 10px 12px; background: var(--panel); color: var(--text); border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--marke); border-radius: var(--radius-sm); font: inherit; cursor: pointer;
+  border-inline-start: 4px solid var(--area); border-radius: var(--radius-sm); font: inherit; cursor: pointer;
 }
-.tut-ch[data-bereich="verkauf"], .tut-chapter[data-bereich="verkauf"] { --marke: var(--marke-verkauf); }
-.tut-ch[data-bereich="finanzen"], .tut-chapter[data-bereich="finanzen"] { --marke: var(--marke-finanzen); }
-.tut-ch[data-bereich="arbeit"], .tut-chapter[data-bereich="arbeit"] { --marke: var(--marke-arbeit); }
-.tut-ch[data-bereich="system"], .tut-chapter[data-bereich="system"] { --marke: var(--marke-system); }
-.tut-ch:hover { border-color: var(--muted); border-inline-start-color: var(--marke); }
-.tut-ch.active { box-shadow: 0 0 0 2px var(--primary); border-color: var(--primary); border-inline-start-color: var(--marke); }
+.tut-ch[data-area="sales"], .tut-chapter[data-area="sales"] { --area: var(--area-sales); }
+.tut-ch[data-area="finance"], .tut-chapter[data-area="finance"] { --area: var(--area-finance); }
+.tut-ch[data-area="work"], .tut-chapter[data-area="work"] { --area: var(--area-work); }
+.tut-ch[data-area="system"], .tut-chapter[data-area="system"] { --area: var(--area-system); }
+.tut-ch:hover { border-color: var(--muted); border-inline-start-color: var(--area); }
+.tut-ch.active { box-shadow: 0 0 0 2px var(--primary); border-color: var(--primary); border-inline-start-color: var(--area); }
 .tut-ch-num {
   width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 800; background: var(--panel-soft); border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -1094,7 +1094,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-ch-meta { font-size: 12px; color: var(--muted); }
 .tut-ch .tut-bar { height: 4px; }
 
-.tut-chapter { --marke: var(--marke-uebersicht); border-top: 6px solid var(--marke); }
+.tut-chapter { --area: var(--area-overview); border-top: 6px solid var(--area); }
 .tut-ch-head { padding: 24px 28px 8px; }
 .tut-ch-head h2 { margin: 6px 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 .tut-ch-head p { margin: 0; max-width: 70ch; line-height: 1.55; }
@@ -1346,7 +1346,7 @@ body.driver-active .guide-pill { display: none; }
 .tut-finish h2 { display: flex; align-items: flex-start; gap: 10px; }
 .tut-finish h2 .tut-mark { flex: none; animation: tut-pop .45s cubic-bezier(.16, 1, .3, 1) both .2s; }
 .tut-finish-body { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 32px; padding: 16px 28px 28px; }
-.tut-receipt { display: flex; flex-direction: column; gap: 4px; width: min(300px, 100%); padding: 18px 20px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--marke-verkauf); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); animation: slideIn .4s cubic-bezier(.16, 1, .3, 1) both .1s; }
+.tut-receipt { display: flex; flex-direction: column; gap: 4px; width: min(300px, 100%); padding: 18px 20px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--area-sales); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); animation: slideIn .4s cubic-bezier(.16, 1, .3, 1) both .1s; }
 .tut-receipt:hover { text-decoration: none; border-color: var(--primary); }
 .tut-receipt-top { display: flex; justify-content: space-between; gap: 12px; }
 .tut-receipt-total { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 22px; font-weight: 800; text-align: end; font-variant-numeric: tabular-nums; }

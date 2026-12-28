@@ -2315,7 +2315,7 @@ paths['/api/audit/export'] = {
     tags: ['Archive & GoBD'],
     summary: 'Download the complete audit export (JSON)',
     description: 'Archived documents only of the document types with the read right (`invoices`/`quotes`); missing ones are listed in `archive_omitted`.',
-    responses: { 200: { description: 'JSON-Export' } },
+    responses: { 200: { description: 'JSON export' } },
   },
 };
 paths['/api/audit/verfahrensdokumentation'] = {
@@ -2463,7 +2463,7 @@ crud('/api/custom-fields', 'Custom fields', { input: 'CustomField', model: 'Cust
 
 /* --- Email --- */
 paths['/api/email/settings'] = {
-  get: { tags: ['E-Mail'], summary: 'SMTP-Einstellungen', responses: { 200: out('OK') } },
+  get: { tags: ['E-Mail'], summary: 'Read the SMTP settings', responses: { 200: out('OK') } },
   put: { tags: ['E-Mail'], summary: 'Save the SMTP settings', responses: { 200: out('OK') } },
 };
 paths['/api/email/templates'] = {

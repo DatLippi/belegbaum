@@ -31,6 +31,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- The mail to the operator about new feedback, the output of the check and demo scripts and `THIRD_PARTY_NOTICES.md` are
+  in English. The variables of the area colours in the stylesheet are now called `--area-*` and `--band`.
 - `CONTRIBUTING.md`, `SECURITY.md` and the templates for issues and pull requests are in English.
 - `deploy/belegbaum-host` has English commands, options and output (`setup`, `new`, `backup`, `check`, `rollback` …; `help`
   lists them). The former German names keep working, also in timers and in an existing `instanz.env`. Folders, files and

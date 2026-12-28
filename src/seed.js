@@ -49,7 +49,7 @@ async function run() {
 
   const existing = await db.get('SELECT id FROM users WHERE email=?', DEMO_EMAIL);
   if (existing && !process.argv.includes('--force')) {
-    console.log('Demo-Benutzer existiert bereits. Nutze "node src/seed.js --force" zum Zurücksetzen.');
+    console.log('The demo user already exists. Use "node src/seed.js --force" to start over.');
     return;
   }
   if (existing) {
@@ -365,10 +365,10 @@ async function run() {
     0
   );
 
-  console.log('\n  Demo-Daten wurden angelegt!');
+  console.log('\n  Demo data created!');
   console.log('  ─────────────────────────────');
-  console.log(`  E-Mail:   ${DEMO_EMAIL}`);
-  console.log(`  Passwort: ${DEMO_PASSWORD}\n`);
+  console.log(`  Email:    ${DEMO_EMAIL}`);
+  console.log(`  Password: ${DEMO_PASSWORD}\n`);
   void round;
 }
 
@@ -376,7 +376,7 @@ if (require.main === module) {
   run()
     .then(() => db.pool.end())
     .catch((e) => {
-      console.error('Seed fehlgeschlagen:', e.message);
+      console.error('Seed failed:', e.message);
       process.exit(1);
     });
 }

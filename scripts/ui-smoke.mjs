@@ -66,11 +66,11 @@ try {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'demo@example.org', password: 'demo1234' }),
   });
-  if (!loginRes.ok) throw new Error('Login fehlgeschlagen – läuft der Server und wurden Demo-Daten angelegt? (' + loginRes.status + ')');
+  if (!loginRes.ok) throw new Error('Sign-in failed – is the server running and was the demo data created? (' + loginRes.status + ')');
   authToken = (await loginRes.json()).token;
   const setUiLocale = (locale) =>
     fetch('/api/settings/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale }) });
-  if (!(await setUiLocale(UI_LOCALE)).ok) throw new Error(`Oberflächensprache ${UI_LOCALE} ließ sich nicht setzen`);
+  if (!(await setUiLocale(UI_LOCALE)).ok) throw new Error(`Could not set the interface language ${UI_LOCALE}`);
 
   // XSS probe: records whose text fields contain HTML – in text as well as attribute context.
   // After every page there must be no element with `data-xss` in the DOM (otherwise esc()/html`` is missing somewhere).
@@ -78,7 +78,7 @@ try {
   const api = async (method, url, body) => {
     const res = await fetch('/api' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`XSS-Probe: ${method} ${url} → ${res.status} ${JSON.stringify(data)}`);
+    if (!res.ok) throw new Error(`XSS probe: ${method} ${url} → ${res.status} ${JSON.stringify(data)}`);
     return data.data;
   };
   const item = { description: XSS, quantity: 1, unit_price: 1, tax_rate: 19 };
@@ -110,7 +110,7 @@ try {
   const upload = new NodeFormData();
   upload.append('file', new NodeBlob([ubl], { type: 'application/xml' }), 'xss.xml');
   const imported = await fetch('/api/expenses/einvoice', { method: 'POST', body: upload }).then((r) => r.json());
-  if (!imported.data) throw new Error(`XSS-Probe: E-Rechnung → ${JSON.stringify(imported)}`);
+  if (!imported.data) throw new Error(`XSS probe: e-invoice → ${JSON.stringify(imported)}`);
   probe.einvoice = imported.data.expense;
   // Report builder: name and filter value of a saved report end up in <option> or value attributes
   probe.report = await api('POST', '/reports/saved', {
@@ -150,12 +150,12 @@ try {
 
   let pass = 0;
   let fail = 0;
-  console.log(`\n== Belegbaum UI-Smoke-Test (Sprache: ${UI_LOCALE}) ==`);
+  console.log(`\n== Belegbaum UI smoke test (language: ${UI_LOCALE}) ==`);
   if (!document.querySelector('.layout')) {
-    console.log('  ✗ App-Shell wurde nicht gerendert');
+    console.log('  ✗ The app shell was not rendered');
     fail++;
   } else {
-    console.log('  ✓ App-Shell gerendert');
+    console.log('  ✓ App shell rendered');
     pass++;
   }
 
@@ -186,13 +186,13 @@ try {
         /<\/?(?:a|br|button|code|div|em|form|h[1-6]|img|input|label|li|ol|option|p|select|small|span|strong|svg|table|tbody|td|th|thead|tr|ul)\b[^<>]*>|&(?:lt|gt|amp|quot|#39);/i
       ) ||
       values.match(/&(?:lt|gt|amp|quot|#39);/) ||
-      (brokenAttr && [`Attribut ${brokenAttr.name}="${brokenAttr.value}"`]);
+      (brokenAttr && [`Attribute ${brokenAttr.name}="${brokenAttr.value}"`]);
     if (injected) {
-      console.log(`  ✗ ${route.padEnd(18)} XSS: ungefiltertes HTML im DOM (${injected.outerHTML.slice(0, 80)})`);
+      console.log(`  ✗ ${route.padEnd(18)} XSS: unfiltered HTML in the DOM (${injected.outerHTML.slice(0, 80)})`);
       injected.removeAttribute('data-xss');
       fail++;
     } else if (leaked) {
-      console.log(`  ✗ ${route.padEnd(18)} doppelt maskiert – sichtbar: „${leaked[0].slice(0, 60)}“`);
+      console.log(`  ✗ ${route.padEnd(18)} escaped twice – visible: "${leaked[0].slice(0, 60)}"`);
       fail++;
     } else if (bad) {
       console.log(`  ✗ ${route.padEnd(18)} ${text.slice(0, 100)}`);
@@ -237,16 +237,16 @@ try {
   await setUiLocale('de').catch(() => {});
 
   if (i18nWarnings.length) {
-    console.log('  ✗ Wörterbuch: ' + i18nWarnings.length + ' fehlende Schlüssel/Übersetzungen\n    ' + [...new Set(i18nWarnings)].join('\n    '));
+    console.log('  ✗ Dictionary: ' + i18nWarnings.length + ' missing keys/translations\n    ' + [...new Set(i18nWarnings)].join('\n    '));
     fail++;
   }
-  console.log('\nErgebnis: ' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
+  console.log('\nResult: ' + pass + ' passed, ' + fail + ' failed');
   if (errors.length) {
-    console.log('JS-Fehler:\n  ' + errors.join('\n  '));
+    console.log('JS errors:\n  ' + errors.join('\n  '));
     fail += errors.length;
   }
   process.exit(fail === 0 ? 0 : 1);
 } catch (e) {
-  console.error('UI-Test abgebrochen:', e.message);
+  console.error('UI test aborted:', e.message);
   process.exit(1);
 }

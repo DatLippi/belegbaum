@@ -234,7 +234,7 @@ export async function renderTutorial(container, ctx, query = {}) {
 
     const chapterButtons = CHAPTERS.map((c, i) => {
       const p = chapterProgress(c, facts || {}, manual, can);
-      return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-bereich="${c.bereich}" aria-current="${c.id === current ? 'step' : 'false'}">
+      return html`<button class="tut-ch ${c.id === current ? 'active' : ''} ${p.complete ? 'complete' : ''}" data-ch="${c.id}" data-area="${c.area}" aria-current="${c.id === current ? 'step' : 'false'}">
         <span class="tut-ch-num">${p.complete ? icon('check') : i + 1}</span>
         <span class="tut-ch-body"><span class="tut-ch-title">${chT(c.id, 'title')}</span>
           <span class="tut-ch-meta">${!facts ? '–' : p.total ? at('tutorial.chapter_progress', { done: p.done, total: p.total }) : at('tutorial.chapter_locked')}</span>
@@ -332,7 +332,7 @@ export async function renderTutorial(container, ctx, query = {}) {
             <nav class="tut-chapters tut-chapters--list" aria-label="${at('tutorial.chapters')}">${chapterButtons}</nav>
           </details>
 
-          <section class="card tut-chapter" data-bereich="${chapter.bereich}" aria-labelledby="tut-ch-title">
+          <section class="card tut-chapter" data-area="${chapter.area}" aria-labelledby="tut-ch-title">
             <header class="tut-ch-head">
               <div class="label">${at('tutorial.chapter_n_of', { n: chIndex + 1, total: CHAPTERS.length })}${facts ? html` · ${cp.total ? at('tutorial.chapter_done', { done: cp.done, total: cp.total }) : at('tutorial.chapter_locked')}` : ''}</div>
               <h2 id="tut-ch-title" tabindex="-1">${chT(chapter.id, 'title')}</h2>

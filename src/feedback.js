@@ -48,14 +48,14 @@ async function save({ companyId, userId, kind, message, page, userAgent, appVers
     String(userAgent || '').slice(0, 300),
     String(appVersion || '').slice(0, 40)
   );
-  benachrichtigen({ ...row, companyId, userId, kind: k, message: text, page, userAgent, appVersion }).catch(() => {});
+  notifyOperator({ ...row, companyId, userId, kind: k, message: text, page, userAgent, appVersion }).catch(() => {});
   return row;
 }
 
-const ART = { bug: 'Fehler', stoert: 'Stört', idee: 'Idee' };
+const KIND_LABEL = { bug: 'Bug', stoert: 'Annoyance', idee: 'Idea' };
 
 /** Recipients from BELEGBAUM_FEEDBACK_MAIL. @param {NodeJS.ProcessEnv} [env] */
-function empfaenger(env = process.env) {
+function recipients(env = process.env) {
   return String(env.BELEGBAUM_FEEDBACK_MAIL || '')
     .split(',')
     .map((s) => s.trim())
@@ -63,49 +63,49 @@ function empfaenger(env = process.env) {
 }
 
 /** Subject and text of the notification (without database access, so that it can be tested). */
-function mailInhalt(f, { email = '', firma = '', instanz = '' } = {}) {
-  const art = ART[f.kind] || f.kind;
-  const subject = `[Belegbaum-Feedback] ${art}${firma ? ` · ${firma}` : ''}`;
+function mailContent(f, { email = '', company = '', instance = '' } = {}) {
+  const kind = KIND_LABEL[f.kind] || f.kind;
+  const subject = `[Belegbaum feedback] ${kind}${company ? ` · ${company}` : ''}`;
   const text = [
-    `Neue Rückmeldung (${art}) in ${instanz || 'Belegbaum'}`,
+    `New feedback (${kind}) in ${instance || 'Belegbaum'}`,
     '',
-    `Von: ${email || `Benutzer #${f.userId}`}${firma ? ` (${firma})` : ''}`,
-    `Seite: ${f.page || '–'}`,
+    `From: ${email || `User #${f.userId}`}${company ? ` (${company})` : ''}`,
+    `Page: ${f.page || '–'}`,
     `Version: ${f.appVersion || '–'}`,
     `Browser: ${f.userAgent || '–'}`,
-    `Zeit: ${f.created_at instanceof Date ? f.created_at.toISOString() : String(f.created_at || '')}`,
-    `Nr.: ${f.id}`,
+    `Time: ${f.created_at instanceof Date ? f.created_at.toISOString() : String(f.created_at || '')}`,
+    `No.: ${f.id}`,
     '',
     f.message,
     '',
-    'Alle Rückmeldungen: belegbaum-host feedback',
+    'All feedback: belegbaum-host feedback',
   ].join('\n');
   return { subject, text };
 }
 
 /** Notification to BELEGBAUM_FEEDBACK_MAIL; returns the results per recipient. */
-async function benachrichtigen(f) {
-  const an = empfaenger();
-  if (!an.length) return [];
+async function notifyOperator(f) {
+  const addresses = recipients();
+  if (!addresses.length) return [];
   const [user, company] = await Promise.all([
     db.get('SELECT email FROM users WHERE id=?', f.userId),
     f.companyId ? db.get('SELECT name FROM companies WHERE id=?', f.companyId) : null,
   ]);
-  const { subject, text } = mailInhalt(f, {
+  const { subject, text } = mailContent(f, {
     email: user ? user.email : '',
-    firma: company ? company.name : '',
-    instanz: process.env.BELEGBAUM_PUBLIC_URL || '',
+    company: company ? company.name : '',
+    instance: process.env.BELEGBAUM_PUBLIC_URL || '',
   });
   const { sendSystemMail } = require('./accountVerify');
-  const ergebnisse = [];
-  for (const to of an) {
+  const results = [];
+  for (const to of addresses) {
     const r = await sendSystemMail({ to, subject, text });
     if (r.status === 'failed') {
       console.error(JSON.stringify({ level: 'warn', type: 'feedback-mail', feedback_id: f.id, to, error: r.error }));
     }
-    ergebnisse.push({ to, ...r });
+    results.push({ to, ...r });
   }
-  return ergebnisse;
+  return results;
 }
 
-module.exports = { target, save, KINDS, empfaenger, mailInhalt, benachrichtigen };
+module.exports = { target, save, KINDS, recipients, mailContent, notifyOperator };

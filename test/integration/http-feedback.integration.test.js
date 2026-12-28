@@ -96,12 +96,12 @@ test('Feedback wird gespeichert und als Mail an den Betreiber geschickt', opts, 
   assert.ok(await warten(() => smtp.mails.length === 1), 'eine Mail kommt an');
   const [mail] = smtp.mails;
   assert.deepEqual(mail.to, ['bugs@example.org'], 'nur gültige Adressen aus BELEGBAUM_FEEDBACK_MAIL');
-  assert.match(mail.data, /Subject: \[Belegbaum-Feedback\] St=C3=B6rt|Subject: =\?UTF-8\?/);
+  assert.match(mail.data, /Subject: \[Belegbaum feedback\] Annoyance|Subject: =\?UTF-8\?/);
   assert.match(mail.data, /tester@example\.org/);
   assert.match(mail.data, /Muster GmbH/);
   assert.match(mail.data, /#\/invoices/);
   assert.match(mail.data, /https:\/\/beta\.example\.org/);
-  assert.match(mail.data, new RegExp(`Nr\\.: ${id}`));
+  assert.match(mail.data, new RegExp(`No\\.: ${id}`));
 });
 
 test('Ohne erreichbaren Mailserver bleibt die Rückmeldung gespeichert', opts, async () => {

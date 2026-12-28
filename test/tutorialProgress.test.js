@@ -130,7 +130,7 @@ test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, R
   const COMPANY_FACTS = ['company_profile', 'company_logo', 'lock_date', 'team_members'];
   const css = fs.readFileSync(path.join(__dirname, '..', 'public/css/app.css'), 'utf8');
   for (const c of CHAPTERS) {
-    assert.ok(css.includes(`[data-bereich="${c.bereich}"]`), `${c.id}: Bereich ${c.bereich} hat eine Farbe`);
+    assert.ok(css.includes(`[data-area="${c.area}"]`), `${c.id}: Bereich ${c.area} hat eine Farbe`);
     assert.ok(c.steps.length >= 2 && c.steps.length <= 5, `${c.id}: 2–5 Schritte`);
     for (const s of c.steps) {
       if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: Fakt ${s.fact} liefert der Endpunkt nicht`);
@@ -189,9 +189,9 @@ test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten
 test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt; Zählung bleibt gleich', async () => {
   const { overallProgress } = await load('public/js/tutorial/progress.js');
   const chapters = [
-    { id: 'k1', bereich: 'x', steps: [{ id: 'a', fact: 'a', route: '/' }, { id: 'b', fact: 'b', route: '/' }] },
-    { id: 'k2', bereich: 'x', steps: [{ id: 'c', fact: 'c', route: '/' }, { id: 'd', fact: 'd', route: '/' }] },
-    { id: 'k3', bereich: 'x', steps: [{ id: 'e', fact: 'e', route: '/' }] },
+    { id: 'k1', area: 'x', steps: [{ id: 'a', fact: 'a', route: '/' }, { id: 'b', fact: 'b', route: '/' }] },
+    { id: 'k2', area: 'x', steps: [{ id: 'c', fact: 'c', route: '/' }, { id: 'd', fact: 'd', route: '/' }] },
+    { id: 'k3', area: 'x', steps: [{ id: 'e', fact: 'e', route: '/' }] },
   ];
   const ids = ['a', 'b', 'c', 'd', 'e'];
   // Nothing countable (everything locked): 0 %, no next step
@@ -218,9 +218,9 @@ test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt
 test('Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benutzt; Unbekanntes zählt nie', async () => {
   const { startChapter } = await load('public/js/tutorial/progress.js');
   const chapters = [
-    { id: 'k1', bereich: 'x', steps: [{ id: 'a', route: '/' }] },
-    { id: 'k2', bereich: 'x', steps: [{ id: 'b', route: '/' }, { id: 'c', route: '/' }] },
-    { id: 'k3', bereich: 'x', steps: [{ id: 'd', route: '/' }] },
+    { id: 'k1', area: 'x', steps: [{ id: 'a', route: '/' }] },
+    { id: 'k2', area: 'x', steps: [{ id: 'b', route: '/' }, { id: 'c', route: '/' }] },
+    { id: 'k3', area: 'x', steps: [{ id: 'd', route: '/' }] },
   ];
   const ids = [null, 'k1', 'k2', 'k3', 'xx'];
   const freshSets = [new Set(), new Set(['c']), new Set(['d', 'a']), new Set(['zz'])];
@@ -276,7 +276,7 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
     }
   assert.ok(shown > 8);
   // Without a data step only whether it was begun counts; if not given: not begun
-  const only = [{ id: 'k', bereich: 'x', steps: [{ id: 'm', route: '/' }] }];
+  const only = [{ id: 'k', area: 'x', steps: [{ id: 'm', route: '/' }] }];
   assert.equal(missionState(only, ['m'], {}, new Set()), null);
   assert.equal(missionState(only, ['m'], {}, new Set(), undefined, true).next.step, 'm');
 });

@@ -30,14 +30,14 @@ colors:
   info: "#1f5f8f"
   info-soft: "#e4f0f8"
   info-fill: "#4aa3d8"
-  marke-uebersicht: "#f4efe4"
-  marke-verkauf: "#5cb874"
-  marke-finanzen: "#4aa3d8"
-  marke-arbeit: "#f2c230"
-  marke-system: "#c9ccc4"
-  modul-ink: "#1e2a24"
-  modul-ink-verkauf: "#10241a"
-  modul-ink-finanzen: "#0d2233"
+  area-overview: "#f4efe4"
+  area-sales: "#5cb874"
+  area-finance: "#4aa3d8"
+  area-work: "#f2c230"
+  area-system: "#c9ccc4"
+  band-ink: "#1e2a24"
+  band-ink-sales: "#10241a"
+  band-ink-finance: "#0d2233"
 typography:
   display:
     fontFamily: "Archivo, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif"
@@ -135,23 +135,23 @@ components:
     backgroundColor: "{colors.sidebar-active}"
     textColor: "{colors.panel}"
     padding: "8px 20px"
-  topbar-uebersicht:
-    backgroundColor: "{colors.marke-uebersicht}"
-    textColor: "{colors.modul-ink}"
+  topbar-overview:
+    backgroundColor: "{colors.area-overview}"
+    textColor: "{colors.band-ink}"
     typography: "{typography.display}"
     height: "76px"
-  topbar-verkauf:
-    backgroundColor: "{colors.marke-verkauf}"
-    textColor: "{colors.modul-ink-verkauf}"
-  topbar-finanzen:
-    backgroundColor: "{colors.marke-finanzen}"
-    textColor: "{colors.modul-ink-finanzen}"
-  topbar-arbeit:
-    backgroundColor: "{colors.marke-arbeit}"
-    textColor: "{colors.modul-ink}"
+  topbar-sales:
+    backgroundColor: "{colors.area-sales}"
+    textColor: "{colors.band-ink-sales}"
+  topbar-finance:
+    backgroundColor: "{colors.area-finance}"
+    textColor: "{colors.band-ink-finance}"
+  topbar-work:
+    backgroundColor: "{colors.area-work}"
+    textColor: "{colors.band-ink}"
   topbar-system:
-    backgroundColor: "{colors.marke-system}"
-    textColor: "{colors.modul-ink}"
+    backgroundColor: "{colors.area-system}"
+    textColor: "{colors.band-ink}"
   tab-active:
     backgroundColor: "{colors.text}"
     textColor: "{colors.panel}"
@@ -189,13 +189,13 @@ Ein ruhiges Waldgrün als Rahmen, ein warmer Steingrund und fünf helle, heitere
 - **Linkgrün** (`link`): Textlinks; unterstrichen erst beim Hover.
 
 ### Secondary: Bereichsfarben
-- **Kalkweiß** (`marke-uebersicht`): Übersicht und Dashboard.
-- **Verkaufsgrün** (`marke-verkauf`): Rechnungen, Angebote, Wiederkehrend, Kunden, Produkte. Text im Band `modul-ink-verkauf`.
-- **Finanzblau** (`marke-finanzen`): Zahlungen, Bankabgleich, Ausgaben, Mahnwesen. Text im Band `modul-ink-finanzen`.
-- **Arbeitsgelb** (`marke-arbeit`): Projekte, Aufgaben, Zeiterfassung, Lieferanten.
-- **Silbergrau** (`marke-system`): Einstellungen, Archiv, Berichte und übrige Systemseiten.
+- **Kalkweiß** (`area-overview`): Übersicht und Dashboard.
+- **Verkaufsgrün** (`area-sales`): Rechnungen, Angebote, Wiederkehrend, Kunden, Produkte. Text im Band `band-ink-sales`.
+- **Finanzblau** (`area-finance`): Zahlungen, Bankabgleich, Ausgaben, Mahnwesen. Text im Band `band-ink-finance`.
+- **Arbeitsgelb** (`area-work`): Projekte, Aufgaben, Zeiterfassung, Lieferanten.
+- **Silbergrau** (`area-system`): Einstellungen, Archiv, Berichte und übrige Systemseiten.
 
-Die Zuordnung ergibt sich aus der Gruppe in der Navigation (`GROUP_BEREICH` in `public/js/app.js`); `.layout[data-bereich]` setzt `--modul` und `--modul-ink`. Das Zeichen `public/img/belegbaum-mark.svg` trägt dieselben Farben auf Waldgrün.
+Die Zuordnung ergibt sich aus der Gruppe in der Navigation (`GROUP_AREA` in `public/js/app.js`); `.layout[data-area]` setzt `--band` und `--band-ink`. Das Zeichen `public/img/belegbaum-mark.svg` trägt dieselben Farben auf Waldgrün.
 
 ### Tertiary: Zustandsfarben
 - **Erledigt-Grün** (`success`, Füllung `success-fill`, Fläche `success-soft`): bezahlt, angenommen, Integritätsprüfung bestanden.
@@ -221,7 +221,7 @@ Die Zuordnung ergibt sich aus der Gruppe in der Navigation (`GROUP_BEREICH` in `
 
 **The Orange-heißt-offen Rule.** `warning` und `warning-fill` stehen ausschließlich für Geld, das offen oder überfällig ist. Fehler sind rot, Hinweise blau; Orange wird nie als Schmuck verwendet.
 
-**The Dunkle-Tinte-im-Band Rule.** Text im Kopfband ist immer dunkel (`modul-ink` bzw. die Bereichsvariante), auf jeder Bereichsfarbe; Fokusringe im Band nehmen dieselbe Tinte.
+**The Dunkle-Tinte-im-Band Rule.** Text im Kopfband ist immer dunkel (`band-ink` bzw. die Bereichsvariante), auf jeder Bereichsfarbe; Fokusringe im Band nehmen dieselbe Tinte.
 
 ## Typography
 
@@ -323,7 +323,7 @@ Tabellenkopf in Label-Schrift auf Weiß, abgeschlossen mit 1-px-Linie in Tinte; 
 - **Mobil:** Schublade unter 900 px, Menüknopf mit gezeichnetem Symbol.
 
 ### Kopfband (Signatur)
-Volle Breite der Hauptspalte, klebt oben, Fläche `--modul` in der Bereichsfarbe, Text `--modul-ink`. Trägt nur Titel, Suche, Sprache, Benutzer; die Primäraktion der Ansicht bleibt in der Werkzeugleiste darunter.
+Volle Breite der Hauptspalte, klebt oben, Fläche `--band` in der Bereichsfarbe, Text `--band-ink`. Trägt nur Titel, Suche, Sprache, Benutzer; die Primäraktion der Ansicht bleibt in der Werkzeugleiste darunter.
 
 ### Dialoge und Toasts
 Dialog weiß, 2 px, max. 620 px (breit 980 px), Kopf und Fuß durch 1-px-Linien getrennt, Overlay-Schatten. Toast in Tinte (Erfolg `success`, Fehler `danger`), unten rechts, fährt in 0.2 s mit `cubic-bezier(.16, 1, .3, 1)` 10 px hoch; bei reduzierter Bewegung ohne Animation.
@@ -331,12 +331,12 @@ Dialog weiß, 2 px, max. 620 px (breit 980 px), Kopf und Fuß durch 1-px-Linien 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** jede neue Ansicht einer Navigationsgruppe zuordnen; Marke und Kopfband ergeben sich daraus (`data-bereich`).
+- **Do** jede neue Ansicht einer Navigationsgruppe zuordnen; Marke und Kopfband ergeben sich daraus (`data-area`).
 - **Do** Farben, Rundungen und Schatten nur über die Variablen in `public/css/app.css` setzen, damit „Klassisch“ mitzieht.
 - **Do** Beträge in `.num`-Spalten mit tabellarischen Ziffern setzen.
 - **Do** Zustände über `.badge.<status>` zeigen, damit Form und Farbe zusammen tragen.
 - **Do** Symbole über `icon()` als gezeichnete Masken einbinden.
-- **Do** Text im Kopfband dunkel halten (`modul-ink`), auch auf Finanzblau und Verkaufsgrün.
+- **Do** Text im Kopfband dunkel halten (`band-ink`), auch auf Finanzblau und Verkaufsgrün.
 
 ### Don't:
 - **Don't** Bereichsfarben auf Knöpfe, Karten, Diagramme oder Statusmarken legen.

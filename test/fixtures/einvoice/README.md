@@ -1,12 +1,12 @@
-# Test-E-Rechnungen fremder Erzeuger
+# Test e-invoices from other generators
 
-Eingangsdateien für `test/einvoiceImport.test.js` und die HTTP-E2E-Tests des E-Rechnungs-Imports. Sie stammen bewusst
-nicht aus Belegbaums eigenen Exporten, damit der Import auch andere Schreibweisen abdeckt. Die Inhalte sind
-Beispieldaten (keine echten Firmen).
+Input files for `test/einvoiceImport.test.js` and the HTTP end-to-end tests of the e-invoice import. They deliberately do
+not come from Belegbaum's own exports, so that the import also covers other ways of writing the same thing. The contents
+are sample data (no real companies).
 
-| Datei | Erzeugt mit | Inhalt |
+| File | Generated with | Content |
 |---|---|---|
-| `peppol-ubl-mustang.xml` | Mustang 2.17.0 `--action ubl` (CII → UBL) | PEPPOL-BIS-3-Rechnung RE-1001, Standard-Namensraum ohne Präfix für `Invoice` |
-| `zugferd-pdfbox.pdf` | Mustang 2.17.0 `--action combine` (Apache PDFBox), ZUGFeRD 2 Profil EN 16931 | PDF/A-3 mit eingebetteter `zugferd-invoice.xml` (Rechnung RE-1001) |
+| `peppol-ubl-mustang.xml` | Mustang 2.17.0 `--action ubl` (CII → UBL) | PEPPOL BIS 3 invoice RE-1001, default namespace without a prefix for `Invoice` |
+| `zugferd-pdfbox.pdf` | Mustang 2.17.0 `--action combine` (Apache PDFBox), ZUGFeRD 2 profile EN 16931 | PDF/A-3 with embedded `zugferd-invoice.xml` (invoice RE-1001) |
 
-Beide Dateien sind laut Mustang-Validator gültig (XSD, EN16931-Schematron, PDF/A-3).
+According to the Mustang validator, both files are valid (XSD, EN16931 Schematron, PDF/A-3).

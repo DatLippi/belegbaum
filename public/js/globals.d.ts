@@ -1,4 +1,4 @@
-// Globale Typ-Deklarationen für das Frontend (ES-Module, kein Build-Schritt).
+// Global type declarations for the frontend (ES modules, no build step).
 export {};
 
 declare global {

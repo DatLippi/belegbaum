@@ -23,7 +23,7 @@ const { app } = require('../src/server');
     times.length = 0;
     const t = performance.now();
     await (await fetch(base + path, { headers: h })).arrayBuffer();
-    console.log(`\n${path}: ${(performance.now() - t).toFixed(0)} ms gesamt, SQL-Top 5:`);
+    console.log(`\n${path}: ${(performance.now() - t).toFixed(0)} ms in total, SQL top 5:`);
     times.sort((a, b) => b[0] - a[0]).slice(0, 5).forEach(([ms, q]) => console.log(`  ${ms.toFixed(0).padStart(5)} ms  ${q}`));
   }
   srv.close(); await db.pool.end();

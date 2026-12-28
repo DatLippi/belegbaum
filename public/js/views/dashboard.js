@@ -73,14 +73,14 @@ export async function renderDashboard(container, ctx) {
     : html`<tr><td colspan="4" class="muted">${at('dashboard.payments.empty')}</td></tr>`;
 
   const can = (mod, level = 'read') => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
-  const tut = await tutorialSummary(can).catch(() => null);
+  const tutorial = await tutorialSummary(can).catch(() => null);
   // New company without a single invoice: first the way to the first invoice instead of empty key figures
   const noInvoicesYet = !d.hidden.includes('invoices') && !d.statusCounts.length && !d.recentInvoices.length && can('invoices', 'write');
   const start = noInvoicesYet
     ? html`<div class="card" style="margin-bottom:16px">${emptyState(at('dashboard.start.title'), {
         illustration: 'invoice',
         valueProp: at('dashboard.start.value'),
-        actionHtml: tut?.mission
+        actionHtml: tutorial?.mission
           ? html`<a href="#/tutorial" class="btn primary">${icon('map')} ${at('dashboard.start.tutorial')}</a><a href="#/invoices/new" class="btn">${at('dashboard.start.action')}</a>`
           : html`<a href="#/invoices/new" class="btn primary">${at('dashboard.start.action')}</a>`,
       })}</div>`
@@ -92,7 +92,7 @@ export async function renderDashboard(container, ctx) {
     k.overdue > 0 && can('invoices', 'write') ? { tone: 'danger', href: '#/dunning', title: at('dashboard.next.overdue'), value: money(k.overdue, cur) } : null,
     count('draft') > 0 && can('invoices', 'write') ? { tone: 'neutral', href: '#/invoices', title: at('dashboard.next.drafts'), value: String(count('draft')) } : null,
     count('sent') + count('partial') > 0 ? { tone: 'info', href: '#/invoices', title: at('dashboard.next.open'), value: String(count('sent') + count('partial')) } : null,
-    tut && tut.next ? { tone: 'tutorial', href: tut.mission ? '#/tutorial' : `#/tutorial?ch=${tut.next.chapter}`, title: at('dashboard.next.tutorial', { step: at(`tutorial.step.${tut.next.step}.title`) }), value: `${tut.percent} %` } : null,
+    tutorial && tutorial.next ? { tone: 'tutorial', href: tutorial.mission ? '#/tutorial' : `#/tutorial?ch=${tutorial.next.chapter}`, title: at('dashboard.next.tutorial', { step: at(`tutorial.step.${tutorial.next.step}.title`) }), value: `${tutorial.percent} %` } : null,
   ].filter(Boolean);
   const nextCard = html`<div class="card card-pad next-card">
     <div class="section-title"><h2>${at('dashboard.next.title')}</h2></div>

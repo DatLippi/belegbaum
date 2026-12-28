@@ -21,7 +21,7 @@ const login = await fetch(`${BASE}/api/auth/login`, {
   body: JSON.stringify({ email: process.env.BELEGBAUM_LOADTEST_EMAIL || 'demo@example.org', password: process.env.BELEGBAUM_LOADTEST_PASSWORD || 'demo1234' }),
 });
 if (!login.ok) {
-  console.error(`Login fehlgeschlagen (${login.status}) – läuft der Server mit Demo-Daten?`);
+  console.error(`Sign-in failed (${login.status}) – is the server running with demo data?`);
   process.exit(1);
 }
 const { token } = await login.json();
@@ -79,8 +79,8 @@ async function run([name, method, path, body]) {
   return { name, rps: lat.length / SECONDS, p50: pct(lat, 50), p95: pct(lat, 95), p99: pct(lat, 99), n: lat.length, errors, firstError };
 }
 
-console.log(`Lasttest gegen ${BASE}: ${SECONDS} s je Szenario, ${CONCURRENCY} parallele Verbindungen\n`);
-console.log('Szenario'.padEnd(18), 'Anfr./s'.padStart(8), 'p50 ms'.padStart(8), 'p95 ms'.padStart(8), 'p99 ms'.padStart(8), 'Fehler'.padStart(7));
+console.log(`Load test against ${BASE}: ${SECONDS} s per scenario, ${CONCURRENCY} parallel connections\n`);
+console.log('Scenario'.padEnd(18), 'Req./s'.padStart(8), 'p50 ms'.padStart(8), 'p95 ms'.padStart(8), 'p99 ms'.padStart(8), 'Errors'.padStart(7));
 let failed = 0;
 for (const s of SCENARIOS) {
   const r = await run(s);

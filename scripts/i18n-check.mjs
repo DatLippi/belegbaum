@@ -25,18 +25,18 @@ export function checkParity(msgs) {
   const errors = [];
   const de = msgs.de || {};
   const en = msgs.en || {};
-  for (const key of Object.keys(de)) if (!(key in en)) errors.push(`EN fehlt: ${key}`);
-  for (const key of Object.keys(en)) if (!(key in de)) errors.push(`DE fehlt: ${key}`);
+  for (const key of Object.keys(de)) if (!(key in en)) errors.push(`EN missing: ${key}`);
+  for (const key of Object.keys(en)) if (!(key in de)) errors.push(`DE missing: ${key}`);
   for (const [lang, dict] of [['de', de], ['en', en]]) {
     for (const [key, text] of Object.entries(dict)) {
-      if (typeof text !== 'string' || text.trim() === '') errors.push(`Leerer Wert (${lang}): ${key}`);
+      if (typeof text !== 'string' || text.trim() === '') errors.push(`Empty value (${lang}): ${key}`);
     }
   }
   for (const key of Object.keys(de)) {
     if (!(key in en) || typeof de[key] !== 'string' || typeof en[key] !== 'string') continue;
     const a = placeholders(de[key]).join(',');
     const b = placeholders(en[key]).join(',');
-    if (a !== b) errors.push(`Platzhalter verschieden: ${key} (de: {${a}} / en: {${b}})`);
+    if (a !== b) errors.push(`Different placeholders: ${key} (de: {${a}} / en: {${b}})`);
   }
   return errors;
 }
@@ -98,15 +98,15 @@ async function main() {
     .map((f) => fs.readFileSync(f, 'utf8'));
   const unused = findUnused(keys, sources);
 
-  console.log(`Wörterbuchdateien: ${files.length} · Schlüssel (de): ${keys.length} · Schlüssel (en): ${Object.keys(msgs.en || {}).length}`);
+  console.log(`Dictionary files: ${files.length} · keys (de): ${keys.length} · keys (en): ${Object.keys(msgs.en || {}).length}`);
   if (errors.length) {
-    console.log(`\nFEHLER (${errors.length}):`);
+    console.log(`\nERRORS (${errors.length}):`);
     for (const e of errors) console.log('  ✗ ' + e);
   } else {
-    console.log('Parität DE/EN: ok');
+    console.log('DE/EN parity: ok');
   }
   if (unused.length) {
-    console.log(`\nWarnung: ${unused.length} ungenutzte Schlüssel:`);
+    console.log(`\nWarning: ${unused.length} unused keys:`);
     for (const k of unused) console.log('  - ' + k);
   }
 
@@ -114,8 +114,8 @@ async function main() {
     .map((f) => ({ file: path.relative(JS_DIR, f), count: countGermanLiterals(fs.readFileSync(f, 'utf8')) }))
     .filter((r) => r.count >= threshold)
     .sort((a, b) => b.count - a.count);
-  console.log(`\nExtraktions-Fortschritt (Info): Views mit >= ${threshold} deutschen Literalen (Heuristik)`);
-  if (!rows.length) console.log('  keine – alles extrahiert');
+  console.log(`\nExtraction progress (info): views with >= ${threshold} German literals (heuristic)`);
+  if (!rows.length) console.log('  none – everything extracted');
   for (const r of rows) console.log(`  ${String(r.count).padStart(4)}  ${r.file}`);
 
   process.exit(errors.length ? 1 : 0);

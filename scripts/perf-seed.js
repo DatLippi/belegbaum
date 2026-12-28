@@ -18,12 +18,12 @@ const n = (base) => Math.max(1, Math.round(base * SCALE));
 async function main() {
   const dbName = process.env.PGDATABASE || '';
   if (!/_perf$/.test(dbName)) {
-    console.error(`Abbruch: PGDATABASE „${dbName}“ endet nicht auf _perf – das Skript schreibt Massendaten.`);
+    console.error(`Aborted: PGDATABASE "${dbName}" does not end in _perf – the script writes bulk data.`);
     process.exit(1);
   }
   await db.init();
   const company = await db.get("SELECT c.id FROM companies c JOIN users u ON u.id=c.user_id WHERE u.email='demo@example.org' ORDER BY c.id LIMIT 1");
-  if (!company) throw new Error('Demo-Firma fehlt – zuerst `npm run seed` ausführen.');
+  if (!company) throw new Error('The demo company is missing – run `npm run seed` first.');
   const cid = company.id;
   const counts = { clients: n(5000), products: n(500), invoices: n(50000), quotes: n(10000), expenses: n(20000), projects: n(200), tasks: n(2000), time: n(30000) };
   const t0 = Date.now();
@@ -78,7 +78,7 @@ async function main() {
       FROM generate_series(1, ${counts.time}) g, (SELECT array_agg(id) AS ids FROM projects WHERE company_id=${cid} AND name LIKE 'Perf-Projekt %') p;
     ANALYZE;
   `);
-  console.log(`Perf-Daten angelegt in ${((Date.now() - t0) / 1000).toFixed(1)} s:`, counts);
+  console.log(`Performance data created in ${((Date.now() - t0) / 1000).toFixed(1)} s:`, counts);
   await db.pool.end();
 }
 

@@ -201,7 +201,7 @@ async function log(companyId, userId, entity, entityId, action, rawMessage = '',
  * ------------------------------------------------------------------ */
 class PeriodLockedError extends Error {
   constructor(message) {
-    super(message || 'Diese Periode ist gesperrt (GoBD). Änderungen sind nicht möglich.');
+    super(message);
     this.name = 'PeriodLockedError';
     this.status = 423;
   }
