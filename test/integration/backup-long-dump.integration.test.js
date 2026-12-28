@@ -16,12 +16,12 @@ const { execFileSync } = require('child_process');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 
-test('Sicherung übersteht ein pg_dump, das länger als das Leerlauf-Limit läuft', { skip: !enabled }, async (t) => {
+test('a backup survives a pg_dump that runs longer than the idle limit', { skip: !enabled }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-lang-'));
   process.env.BELEGBAUM_BACKUP_DIR = path.join(dir, 'backups');
-  const echt = execFileSync('sh', ['-c', 'command -v pg_dump']).toString().trim();
+  const original = execFileSync('sh', ['-c', 'command -v pg_dump']).toString().trim();
   const wrapper = path.join(dir, 'pg_dump');
-  fs.writeFileSync(wrapper, `#!/bin/sh\nsleep 3\nexec "${echt}" "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(wrapper, `#!/bin/sh\nsleep 3\nexec "${original}" "$@"\n`, { mode: 0o755 });
   process.env.BELEGBAUM_PG_DUMP = wrapper;
   // testDb sets PGDATABASE before src/db.js is loaded
   const testDb = require('../helpers/testDb');
@@ -32,7 +32,7 @@ test('Sicherung übersteht ein pg_dump, das länger als das Leerlauf-Limit läuf
     await db.pool.end();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  const ergebnis = await backup.createBackup({ kind: 'update' });
-  assert.ok(ergebnis.name, 'Sicherung hat einen Namen');
-  assert.ok(fs.existsSync(path.join(process.env.BELEGBAUM_BACKUP_DIR, ergebnis.name)), 'Archiv liegt vor');
+  const result = await backup.createBackup({ kind: 'update' });
+  assert.ok(result.name, 'the backup has a name');
+  assert.ok(fs.existsSync(path.join(process.env.BELEGBAUM_BACKUP_DIR, result.name)), 'the archive exists');
 });

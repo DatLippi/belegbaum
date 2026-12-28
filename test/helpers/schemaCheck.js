@@ -31,37 +31,37 @@ function validate(schema, value, opts = {}, at = '$') {
   const s = deref(schema);
   if (!s) return [];
   if (value === null) {
-    return opts.nullTolerant || s.nullable ? [] : [`${at}: null, aber nicht nullable`];
+    return opts.nullTolerant || s.nullable ? [] : [`${at}: null but not nullable`];
   }
   const errors = [];
   if (s.allOf) {
     for (const part of s.allOf) errors.push(...validate(part, value, opts, at));
   }
-  if (s.enum && !s.enum.includes(value)) errors.push(`${at}: ${JSON.stringify(value)} nicht in ${JSON.stringify(s.enum)}`);
+  if (s.enum && !s.enum.includes(value)) errors.push(`${at}: ${JSON.stringify(value)} not in ${JSON.stringify(s.enum)}`);
   switch (s.type) {
     case 'integer':
-      if (!isInteger(value)) errors.push(`${at}: Ganzzahl erwartet, ${JSON.stringify(value)}`);
+      if (!isInteger(value)) errors.push(`${at}: integer expected, ${JSON.stringify(value)}`);
       break;
     case 'number':
-      if (typeof value !== 'number') errors.push(`${at}: Zahl erwartet, ${JSON.stringify(value)}`);
+      if (typeof value !== 'number') errors.push(`${at}: number expected, ${JSON.stringify(value)}`);
       break;
     case 'string':
-      if (typeof value !== 'string') errors.push(`${at}: String erwartet, ${JSON.stringify(value)}`);
+      if (typeof value !== 'string') errors.push(`${at}: string expected, ${JSON.stringify(value)}`);
       break;
     case 'boolean':
-      if (typeof value !== 'boolean') errors.push(`${at}: Boolean erwartet, ${JSON.stringify(value)}`);
+      if (typeof value !== 'boolean') errors.push(`${at}: boolean expected, ${JSON.stringify(value)}`);
       break;
     case 'array':
-      if (!Array.isArray(value)) errors.push(`${at}: Array erwartet`);
+      if (!Array.isArray(value)) errors.push(`${at}: array expected`);
       else if (s.items) value.forEach((v, i) => errors.push(...validate(s.items, v, opts, `${at}[${i}]`)));
       break;
     case 'object':
       if (typeof value !== 'object' || Array.isArray(value)) {
-        errors.push(`${at}: Objekt erwartet`);
+        errors.push(`${at}: object expected`);
         break;
       }
       for (const key of s.required || []) {
-        if (!(key in value)) errors.push(`${at}.${key}: Pflichtfeld fehlt`);
+        if (!(key in value)) errors.push(`${at}.${key}: required field is missing`);
       }
       for (const [key, sub] of Object.entries(s.properties || {})) {
         if (key in value) errors.push(...validate(sub, value[key], opts, `${at}.${key}`));
@@ -82,11 +82,11 @@ function validate(schema, value, opts = {}, at = '$') {
  */
 function checkResponse(specPath, method, status, body, opts = { nullTolerant: true }) {
   const op = spec.paths[specPath] && spec.paths[specPath][method];
-  if (!op) return [`${method.toUpperCase()} ${specPath}: nicht in der Spec`];
+  if (!op) return [`${method.toUpperCase()} ${specPath}: not in the spec`];
   const res = op.responses[String(status)];
-  if (!res) return [`${method.toUpperCase()} ${specPath}: Status ${status} nicht dokumentiert`];
+  if (!res) return [`${method.toUpperCase()} ${specPath}: Status ${status} not documented`];
   const schema = res.content && res.content['application/json'] && res.content['application/json'].schema;
-  if (!schema) return [`${method.toUpperCase()} ${specPath} (${status}): kein JSON-Schema in der Spec`];
+  if (!schema) return [`${method.toUpperCase()} ${specPath} (${status}): no JSON schema in the spec`];
   return validate(schema, body, opts);
 }
 

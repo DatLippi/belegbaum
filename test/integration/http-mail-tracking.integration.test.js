@@ -53,7 +53,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Standard: Tracking ist aus, Mail bekommt keinen Token', opts, async () => {
+test('default: tracking is off, the mail gets no token', opts, async () => {
   const settings = (await a.get('/api/email/settings')).data.data;
   assert.equal(settings.track_email_opens, false);
   assert.equal(settings.tracking_available, true);
@@ -68,13 +68,13 @@ test('Standard: Tracking ist aus, Mail bekommt keinen Token', opts, async () => 
   assert.equal((await logRow(log[0].id)).tracking_token, null);
 });
 
-test('Viewer darf die Tracking-Einstellung nicht ändern', opts, async () => {
+test('the viewer may not change the tracking setting', opts, async () => {
   const res = await viewer.put('/api/email/settings', { track_email_opens: true });
   assert.equal(res.status, 403);
   assert.equal((await a.get('/api/email/settings')).data.data.track_email_opens, false);
 });
 
-test('Schalter an: Versand erzeugt Token, Pixel setzt opened_at einmalig und zählt hoch', opts, async () => {
+test('switch on: sending creates a token, the pixel sets opened_at once and counts up', opts, async () => {
   assert.equal((await a.put('/api/email/settings', { track_email_opens: true })).status, 200);
   assert.equal((await a.get('/api/email/settings')).data.data.track_email_opens, true);
   assert.equal((await a.get('/api/settings/company')).data.data.track_email_opens, true);
@@ -88,7 +88,7 @@ test('Schalter an: Versand erzeugt Token, Pixel setzt opened_at einmalig und zä
   assert.equal(log[0].tracked, true);
   assert.equal(log[0].opened_at, null);
   assert.equal(log[0].open_count, 0);
-  assert.ok(!('tracking_token' in log[0]), 'Token wird nie ausgeliefert');
+  assert.ok(!('tracking_token' in log[0]), 'the token is never delivered');
 
   const row = await logRow(log[0].id);
   assert.match(row.tracking_token, /^[a-f0-9]{32}$/);
@@ -103,14 +103,14 @@ test('Schalter an: Versand erzeugt Token, Pixel setzt opened_at einmalig und zä
   assert.equal(first.data.subarray(0, 6).toString('latin1'), GIF_MAGIC);
 
   const afterFirst = await logRow(row.id);
-  assert.ok(afterFirst.opened_at, 'opened_at gesetzt');
+  assert.ok(afterFirst.opened_at, 'opened_at is set');
   assert.equal(afterFirst.open_count, 1);
 
   await new Promise((r) => setTimeout(r, 20));
   await pixel(row.tracking_token);
   const afterSecond = await logRow(row.id);
   assert.equal(afterSecond.open_count, 2);
-  assert.equal(new Date(afterSecond.opened_at).getTime(), new Date(afterFirst.opened_at).getTime(), 'opened_at bleibt die erste Öffnung');
+  assert.equal(new Date(afterSecond.opened_at).getTime(), new Date(afterFirst.opened_at).getTime(), 'opened_at stays the first opening');
 
   // cap on counting
   await db.run('UPDATE email_log SET open_count=1000 WHERE id=?', row.id);
@@ -126,7 +126,7 @@ test('Schalter an: Versand erzeugt Token, Pixel setzt opened_at einmalig und zä
   assert.equal(shown.open_count, 1000);
 });
 
-test('Unbekannter oder ungültiger Token: gleiches GIF, keine Änderung in der DB', opts, async () => {
+test('unknown or invalid token: the same GIF, no change in the database', opts, async () => {
   const known = await pixel('00000000000000000000000000000000');
   const bogus = await pixel('nicht-vorhanden');
   const before = await db.get('SELECT COALESCE(SUM(open_count),0)::int AS n, COUNT(opened_at)::int AS opened FROM email_log');
@@ -143,7 +143,7 @@ test('Unbekannter oder ungültiger Token: gleiches GIF, keine Änderung in der D
   assert.deepEqual(before, after);
 });
 
-test('Pixel ändert den Rechnungsstatus nie (auch nicht sent -> viewed)', opts, async () => {
+test('the pixel never changes the status of the invoice (not sent -> viewed either)', opts, async () => {
   const inv = await newInvoice(a, clientA);
   await a.post(`/api/invoices/${inv.id}/email`, {});
   const row = await db.get(`SELECT * FROM email_log WHERE entity='invoice' AND entity_id=?`, inv.id);
@@ -153,7 +153,7 @@ test('Pixel ändert den Rechnungsstatus nie (auch nicht sent -> viewed)', opts, 
   assert.equal(after.effective_status, 'sent');
 });
 
-test('Schalter wieder aus: neue Mails ohne Token', opts, async () => {
+test('switch off again: new mails without a token', opts, async () => {
   assert.equal((await a.put('/api/email/settings', { track_email_opens: false })).status, 200);
   const inv = await newInvoice(a, clientA);
   await a.post(`/api/invoices/${inv.id}/email`, {});
@@ -161,7 +161,7 @@ test('Schalter wieder aus: neue Mails ohne Token', opts, async () => {
   assert.equal(row.tracking_token, null);
 });
 
-test('Ohne BELEGBAUM_PUBLIC_URL entsteht auch bei aktivem Schalter kein Token', opts, async () => {
+test('without BELEGBAUM_PUBLIC_URL there is no token even with the switch on', opts, async () => {
   await a.put('/api/email/settings', { track_email_opens: true });
   const saved = process.env.BELEGBAUM_PUBLIC_URL;
   delete process.env.BELEGBAUM_PUBLIC_URL;
@@ -177,9 +177,9 @@ test('Ohne BELEGBAUM_PUBLIC_URL entsteht auch bei aktivem Schalter kein Token', 
   }
 });
 
-test('Mandantentrennung: E-Mail-Log und Einstellung sind je Firma getrennt', opts, async () => {
+test('tenant separation: email log and setting are separate per company', opts, async () => {
   const logB = (await b.get('/api/email/log')).data.data;
-  assert.equal(logB.length, 0, 'Firma B sieht keine Mails von A');
+  assert.equal(logB.length, 0, 'company B sees no mails of A');
   assert.equal((await b.get(`/api/email/log?entity=invoice&entity_id=${invoiceA.id}`)).data.data.length, 0);
   assert.equal((await b.get('/api/email/settings')).data.data.track_email_opens, false);
   assert.equal((await b.get('/api/email/log?entity_id=abc')).status, 400);

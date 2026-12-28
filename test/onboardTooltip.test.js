@@ -44,25 +44,25 @@ function link(href) {
   return a;
 }
 
-test('Infobox schließt beim Verlassen des Ziels und erscheint beim nächsten Überfahren wieder', async () => {
+test('the tooltip closes when leaving the target and appears again on the next hover', async () => {
   const { registerTooltip } = await load();
   const a = link('#/banks');
   registerTooltip('t-leave', { selector: 'a[href="#/banks"]', textKey: 'onboard.tooltip.bank_import' });
 
   fire(a, 'mouseenter');
-  assert.equal(tips().length, 1, 'beim Überfahren sichtbar');
+  assert.equal(tips().length, 1, 'visible on hover');
   fire(a, 'mouseleave');
   await sleep(400);
-  assert.equal(tips().length, 0, 'nach dem Verlassen wieder weg');
+  assert.equal(tips().length, 0, 'gone again after leaving');
 
   fire(a, 'mouseenter');
-  assert.equal(tips().length, 1, 'beim nächsten Überfahren wieder da');
+  assert.equal(tips().length, 1, 'there again on the next hover');
   fire(a, 'mouseleave');
   await sleep(400);
   assert.equal(tips().length, 0);
 });
 
-test('Maus auf die Infobox selbst hält sie offen, Verlassen der Box schließt sie', async () => {
+test('the mouse on the tooltip itself keeps it open, leaving the box closes it', async () => {
   const { registerTooltip } = await load();
   const a = link('#/dunning');
   registerTooltip('t-hold', { selector: 'a[href="#/dunning"]', textKey: 'onboard.tooltip.dunning' });
@@ -72,26 +72,26 @@ test('Maus auf die Infobox selbst hält sie offen, Verlassen der Box schließt s
   const tip = tips()[0];
   fire(tip, 'mouseenter');
   await sleep(400);
-  assert.equal(tips().length, 1, 'bleibt, solange die Maus auf der Box ist (× erreichbar)');
+  assert.equal(tips().length, 1, 'stays as long as the mouse is on the box (× can be reached)');
   fire(tip, 'mouseleave');
   await sleep(400);
   assert.equal(tips().length, 0);
 });
 
-test('Über mehrere Links fahren: höchstens eine Infobox offen', async () => {
+test('moving across several links: at most one tooltip open', async () => {
   const { registerTooltip } = await load();
   const hrefs = ['#/projects', '#/expenses', '#/reports'];
   for (const h of hrefs) link(h);
   for (const h of hrefs) registerTooltip(`t-many${h}`, { selector: `a[href="${h}"]`, textKey: 'onboard.tooltip.projects' });
 
   for (const h of hrefs) fire(document.querySelector(`a[href="${h}"]`), 'mouseenter');
-  assert.equal(tips().length, 1, 'die neue ersetzt die alte');
+  assert.equal(tips().length, 1, 'the new one replaces the old one');
   fire(document.querySelector('a[href="#/reports"]'), 'mouseleave');
   await sleep(400);
   assert.equal(tips().length, 0);
 });
 
-test('× blendet die Infobox für immer aus; Seitenwechsel schließt eine offene', async () => {
+test('× hides the tooltip for good; a change of page closes an open one', async () => {
   const { registerTooltip } = await load();
   const a = link('#/invoices/new');
   registerTooltip('t-dismiss', { selector: 'a[href="#/invoices/new"]', textKey: 'onboard.tooltip.invoice_create' });
@@ -100,36 +100,36 @@ test('× blendet die Infobox für immer aus; Seitenwechsel schließt eine offene
   /** @type {any} */ (tips()[0].querySelector('.onboard-tooltip-dismiss')).click();
   assert.equal(tips().length, 0);
   fire(a, 'mouseenter');
-  assert.equal(tips().length, 0, 'nach × nicht mehr');
+  assert.equal(tips().length, 0, 'not again after ×');
 
   const b = link('#/settings');
   registerTooltip('t-hash', { selector: 'a[href="#/settings"]', textKey: 'onboard.tooltip.period_lock' });
   fire(b, 'mouseenter');
   assert.equal(tips().length, 1);
   dom.window.dispatchEvent(new dom.window.Event('hashchange'));
-  assert.equal(tips().length, 0, 'Seitenwechsel räumt auf');
+  assert.equal(tips().length, 0, 'a change of page tidies up');
 });
 
-test('Fokus auf dem Ziel: Klick aufs × schließt nicht schon beim Fokusverlust, sondern blendet aus', async () => {
+test('focus on the target: a click on × does not close it on losing the focus but hides it for good', async () => {
   const { registerTooltip } = await load();
   const a = link('#/clients');
   registerTooltip('t-focus', { selector: 'a[href="#/clients"]', textKey: 'onboard.tooltip.einvoice' });
 
   a.focus();
-  assert.equal(tips().length, 1, 'Fokus zeigt die Box');
+  assert.equal(tips().length, 1, 'focus shows the box');
   const tip = tips()[0];
   fire(tip, 'mouseenter');
   /** @type {any} */ (tip.querySelector('.onboard-tooltip-dismiss')).focus(); // Loss of focus at the target
   await sleep(400);
-  assert.equal(tips().length, 1, 'Box wartet auf den Klick');
+  assert.equal(tips().length, 1, 'the box waits for the click');
   /** @type {any} */ (tip.querySelector('.onboard-tooltip-dismiss')).click();
   assert.equal(tips().length, 0);
-  assert.equal(localStorage.getItem('bb-onboard:tooltip:t-focus:v1:null'), '1', 'als gesehen gemerkt');
+  assert.equal(localStorage.getItem('bb-onboard:tooltip:t-focus:v1:null'), '1', 'remembered as seen');
 
   const b = link('#/products');
   registerTooltip('t-blur', { selector: 'a[href="#/products"]', textKey: 'onboard.tooltip.einvoice' });
   b.focus();
   b.blur();
   await sleep(400);
-  assert.equal(tips().length, 0, 'Fokus weg ohne Maus auf der Box: schließt');
+  assert.equal(tips().length, 0, 'focus gone without the mouse on the box: closes');
 });

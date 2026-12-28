@@ -34,7 +34,7 @@ function withEnv(values, fn) {
 /** Request with a forged host. */
 const evil = /** @type {any} */ ({ protocol: 'https', get: (/** @type {string} */ h) => (h.toLowerCase() === 'host' ? 'angreifer.example' : undefined) });
 
-test('Link-Basis folgt in Produktion nur BELEGBAUM_PUBLIC_URL, nie dem Host-Header', () => {
+test('in production the link base only follows BELEGBAUM_PUBLIC_URL, never the Host header', () => {
   withEnv({ NODE_ENV: 'production', BELEGBAUM_PUBLIC_URL: 'https://belege.example.org/' }, () => {
     assert.equal(portalBaseUrl(evil), 'https://belege.example.org');
   });
@@ -43,7 +43,7 @@ test('Link-Basis folgt in Produktion nur BELEGBAUM_PUBLIC_URL, nie dem Host-Head
   });
 });
 
-test('Link-Basis außerhalb der Produktion: fremder Host fällt auf localhost zurück', () => {
+test('link base outside production: a foreign host falls back to localhost', () => {
   withEnv({ NODE_ENV: 'test', BELEGBAUM_PUBLIC_URL: undefined }, () => {
     const base = portalBaseUrl(evil);
     assert.match(base, /^http:\/\/localhost:\d+$/);
@@ -51,7 +51,7 @@ test('Link-Basis außerhalb der Produktion: fremder Host fällt auf localhost zu
   });
 });
 
-test('Passwort vergessen ist in Produktion ohne gültige HTTPS-Adresse aus', () => {
+test('in production "forgot password" is off without a valid HTTPS address', () => {
   const smtp = { BELEGBAUM_SMTP_HOST: 'mail.example.org' };
   withEnv({ ...smtp, NODE_ENV: 'production', BELEGBAUM_PUBLIC_URL: undefined }, () => assert.equal(passwordReset.enabled(), false));
   withEnv({ ...smtp, NODE_ENV: 'production', BELEGBAUM_PUBLIC_URL: 'http://belege.example.org' }, () => assert.equal(passwordReset.enabled(), false));

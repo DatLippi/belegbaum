@@ -17,7 +17,7 @@ let app;
 let c;
 let company;
 let client;
-const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.011, `${msg || ''} erwartet ${b}, erhalten ${a}`);
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.011, `${msg || ''} expected ${b}, received ${a}`);
 
 /** Read text from a (compressed) pdfkit PDF: unpack streams, decode TJ hex strings. */
 function pdfText(buf) {
@@ -71,7 +71,7 @@ const MIXED = [
   { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7 },
 ];
 
-test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlung rechnet an', opts, async () => {
+test('deposit by percentage and amount, several tax rates, limits, the conversion deducts it', opts, async () => {
   const quote = await newQuote(MIXED);
   assert.equal(quote.subtotal, 1200);
   assert.equal(quote.total, 1404);
@@ -133,15 +133,15 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.match(conv.data.notice, new RegExp(dep3.number));
 
   const deductions = fin.items.filter((it) => it.deposit_invoice_id);
-  assert.equal(deductions.length, 4, 'je Anzahlung und Steuersatz eine Abzugszeile');
+  assert.equal(deductions.length, 4, 'one deduction line per deposit and tax rate');
   for (const it of deductions) {
     assert.equal(it.quantity, -1);
-    assert.ok(it.unit_price > 0, 'kein negativer Einzelpreis (BR-27)');
+    assert.ok(it.unit_price > 0, 'no negative unit price (BR-27)');
     assert.match(it.description, /^abzgl\. Anzahlung /);
   }
   assert.equal(fin.subtotal, 240);
-  near(fin.tax_total, 204 - 61.2 - 102, 'Steuer');
-  near(fin.total, quote.total - dep1.total - dep2.total, 'Summe = Angebot − Anzahlungen');
+  near(fin.tax_total, 204 - 61.2 - 102, 'tax');
+  near(fin.total, quote.total - dep1.total - dep2.total, 'total = quote − deposits');
   assert.equal(fin.applied_deposits.length, 2);
 
   const d1 = (await c.get(`/api/invoices/${dep1.id}`)).data.data;
@@ -169,7 +169,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal(twice.status, 400);
   assert.match(twice.data.error, /bereits angerechnet/);
   assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [] })).status, 400);
-  assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [fin.id] })).status, 400, 'keine Anzahlungsrechnung');
+  assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [fin.id] })).status, 400, 'not a deposit invoice');
 
   // Editing the final invoice: deductions are kept, also in a round trip with deduction lines in the body
   const before = (await c.get(`/api/invoices/${fin.id}`)).data.data;
@@ -179,7 +179,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal(put.data.data.items.length, before.items.length);
   assert.equal(put.data.data.total, before.total);
   put = await c.put(`/api/invoices/${fin.id}`, { ...before, items: before.items });
-  assert.equal(put.data.data.items.length, before.items.length, 'keine doppelten Abzugszeilen');
+  assert.equal(put.data.data.items.length, before.items.length, 'no duplicate deduction lines');
   assert.equal(put.data.data.total, before.total);
   const otherClient = (await c.post('/api/clients', { name: 'Anderer Kunde' })).data.data;
   assert.equal((await c.put(`/api/invoices/${fin.id}`, { ...before, client_id: otherClient.id, items: regular })).status, 400);
@@ -201,7 +201,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   const xml = (await c.get(`/api/invoices/${fin.id}/xrechnung`)).data;
   assert.match(xml, /<cbc:InvoiceTypeCode>380<\/cbc:InvoiceTypeCode>/);
   assert.doesNotMatch(xml, /<cbc:PriceAmount[^>]*>-/);
-  assert.ok(xml.includes(`<cbc:ID>${dep1.number}</cbc:ID>`), 'BillingReference auf Anzahlung');
+  assert.ok(xml.includes(`<cbc:ID>${dep1.number}</cbc:ID>`), 'BillingReference to the deposit');
   const finNow = (await c.get(`/api/invoices/${fin.id}`)).data.data;
   const payable = Number(/<cbc:PayableAmount[^>]*>([-\d.]+)</.exec(xml)[1]);
   near(payable, finNow.total, 'PayableAmount');
@@ -215,11 +215,11 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.ok(depText.includes('Anzahlungsrechnung'), depText.slice(0, 300));
   const finText = pdfText((await c.get(`/api/invoices/${fin.id}/pdf`, { raw: true })).data);
   assert.ok(!finText.includes('Anzahlungsrechnung'));
-  assert.ok(finText.includes('abzgl. Anzahlung'), 'Abzugszeilen im PDF');
-  assert.ok(finText.includes('MwSt. 19 %') && finText.includes('MwSt. 7 %'), 'Steueraufschlüsselung je Satz');
+  assert.ok(finText.includes('abzgl. Anzahlung'), 'deduction lines in the PDF');
+  assert.ok(finText.includes('MwSt. 19 %') && finText.includes('MwSt. 7 %'), 'tax breakdown per rate');
 });
 
-test('Belegrabatt wirkt nicht auf Abzugszeilen: Schlussrechnung = Angebot − Anzahlung', opts, async () => {
+test('the document discount does not affect deduction lines: final invoice = quote − deposit', opts, async () => {
   const quote = await newQuote([{ description: 'Anlage', quantity: 1, unit_price: 1000, tax_rate: 19 }], { discount: 10 });
   assert.equal(quote.total, 1071);
   const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 50 })).data.data;
@@ -238,7 +238,7 @@ test('Belegrabatt wirkt nicht auf Abzugszeilen: Schlussrechnung = Angebot − An
   assert.match(xml, /<cbc:PayableAmount currencyID="EUR">535.50</);
 });
 
-test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperrt', opts, async () => {
+test('cancelling the final invoice frees the deposits; reactivating is blocked', opts, async () => {
   const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 500, tax_rate: 19 }]);
   const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 100 })).data.data;
   await send(dep.id);
@@ -258,7 +258,7 @@ test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperr
   // Something that is not a draft can no longer be added to
   await send(fresh.id);
   const dep2 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 50 }));
-  assert.equal(dep2.status, 400, 'Angebot ist bereits umgewandelt');
+  assert.equal(dep2.status, 400, 'the quote has already been converted');
 
   // An issued final invoice cannot be deleted (GoBD) – cancelling it releases the deposit
   assert.equal((await c.del(`/api/invoices/${fresh.id}`)).status, 409);
@@ -267,7 +267,7 @@ test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperr
   assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, null);
 });
 
-test('Periodensperre ⇒ 423, fremdes Angebot ⇒ 404, Viewer ⇒ 403', opts, async () => {
+test('period lock ⇒ 423, quote of another company ⇒ 404, viewer ⇒ 403', opts, async () => {
   const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }]);
   // Lock until today as the server sees it (business date), load only after startApp()
   const today = require('../../src/utils').businessToday();
@@ -289,7 +289,7 @@ test('Periodensperre ⇒ 423, fremdes Angebot ⇒ 404, Viewer ⇒ 403', opts, as
   const otherClient = (await other.post('/api/clients', { name: 'Fremdkunde' })).data.data;
   const otherInv = (await other.post('/api/invoices', { client_id: otherClient.id, items: [{ description: 'x', quantity: 1, unit_price: 10, tax_rate: 19 }] })).data.data;
   const cross = await other.post(`/api/invoices/${otherInv.id}/apply-deposits`, { deposit_ids: [dep.data.data.id] });
-  assert.equal(cross.status, 400, 'fremde Anzahlung nicht anrechenbar');
+  assert.equal(cross.status, 400, 'a deposit of another company cannot be deducted');
   assert.equal((await other.post(`/api/invoices/${dep.data.data.id}/apply-deposits`, { deposit_ids: [dep.data.data.id] })).status, 404);
 
   const viewer = app.client();
@@ -299,11 +299,11 @@ test('Periodensperre ⇒ 423, fremdes Angebot ⇒ 404, Viewer ⇒ 403', opts, as
   assert.equal((await viewer.post(`/api/invoices/${dep.data.data.id}/apply-deposits`, { deposit_ids: [1] })).status, 403);
 });
 
-test('GoBD: Hash-Kette und Archiv bleiben gültig, Anrechnung ist archiviert', opts, async () => {
+test('GoBD: hash chain and archive stay valid, the deduction is archived', opts, async () => {
   const verify = await c.get('/api/audit/verify?deep=1');
   assert.equal(verify.status, 200);
   assert.equal(verify.data.data.ok, true, JSON.stringify(verify.data.data));
   const log = await c.get('/api/audit?limit=500');
   assert.equal(log.status, 200);
-  assert.ok(JSON.stringify(log.data).includes('angerechnet'), 'Anrechnung ist protokolliert');
+  assert.ok(JSON.stringify(log.data).includes('angerechnet'), 'the deduction is logged');
 });

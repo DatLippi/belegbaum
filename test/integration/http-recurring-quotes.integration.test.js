@@ -40,7 +40,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Anlegen: Pflichtfeld Kunde, fremde Kunden/Produkte abgelehnt', opts, async () => {
+test('creating: client is mandatory, clients/products of other companies rejected', opts, async () => {
   assert.equal((await a.post('/api/recurring-quotes', { items })).status, 400);
   assert.equal((await a.post('/api/recurring-quotes', { client_id: clientB.id, items })).status, 400);
   assert.equal((await a.post('/api/recurring-quotes', { client_id: clientA.id, items: [{ product_id: productB.id, description: 'x', quantity: 1, unit_price: 1 }] })).status, 400);
@@ -50,12 +50,12 @@ test('Anlegen: Pflichtfeld Kunde, fremde Kunden/Produkte abgelehnt', opts, async
   assert.equal(ok.data.data.items.length, 1);
 });
 
-test('Ausführung: erzeugt Entwurf mit Gültigkeit, schreibt Vorlage fort und archiviert', opts, async () => {
+test('run: creates a draft with a validity, moves the template on and archives', opts, async () => {
   const rec = (await a.post('/api/recurring-quotes', { client_id: clientA.id, frequency: 'monthly', start_date: daysAgo(3), valid_days: 14, remaining_cycles: 2, items })).data.data;
   const run = await a.post('/api/recurring-quotes/run', {});
   assert.equal(run.status, 200);
   const made = run.data.data.created.find((c) => c.recurring_id === rec.id);
-  assert.ok(made, 'Angebot wurde erzeugt');
+  assert.ok(made, 'the quote was created');
 
   const quote = (await a.get(`/api/quotes/${made.quote_id}`)).data.data;
   assert.equal(quote.status, 'draft');
@@ -75,10 +75,10 @@ test('Ausführung: erzeugt Entwurf mit Gültigkeit, schreibt Vorlage fort und ar
   assert.equal(again.data.data.created.filter((c) => c.recurring_id === rec.id).length, 0);
 
   const audit = await a.get('/api/audit/verify?deep=1');
-  assert.equal(audit.data.data.ok, true, 'GoBD-Kette bleibt gültig');
+  assert.equal(audit.data.data.ok, true, 'the GoBD chain stays valid');
 });
 
-test('Ausführung: letzter Zyklus setzt die Vorlage auf abgeschlossen, mark_sent → versendet', opts, async () => {
+test('run: the last cycle sets the template to completed, mark_sent → sent', opts, async () => {
   const rec = (await a.post('/api/recurring-quotes', { client_id: clientA.id, frequency: 'yearly', start_date: daysAgo(1), remaining_cycles: 1, mark_sent: true, items })).data.data;
   const run = await a.post('/api/recurring-quotes/run', {});
   const made = run.data.data.created.find((c) => c.recurring_id === rec.id);
@@ -86,7 +86,7 @@ test('Ausführung: letzter Zyklus setzt die Vorlage auf abgeschlossen, mark_sent
   assert.equal((await a.get(`/api/recurring-quotes/${rec.id}`)).data.data.status, 'completed');
 });
 
-test('Periodensperre: fehlerhafte Vorlage wird zurückgesetzt, andere laufen weiter', opts, async () => {
+test('period lock: a faulty template is reset, others continue', opts, async () => {
   const locked = (await a.post('/api/recurring-quotes', { client_id: clientA.id, start_date: daysAgo(40), items })).data.data;
   const fine = (await a.post('/api/recurring-quotes', { client_id: clientA.id, frequency: 'weekly', start_date: daysAgo(1), items })).data.data;
   // Lock until 10 days ago: the old template (date 40 days ago) fails, the new one does not
@@ -95,10 +95,10 @@ test('Periodensperre: fehlerhafte Vorlage wird zurückgesetzt, andere laufen wei
   const run = await a.post('/api/recurring-quotes/run', {});
   assert.equal(run.status, 200);
   assert.ok(run.data.data.errors.some((e) => e.recurring_id === locked.id));
-  assert.ok(run.data.data.created.some((c) => c.recurring_id === fine.id), 'andere Vorlage lief weiter');
+  assert.ok(run.data.data.created.some((c) => c.recurring_id === fine.id), 'the other template continued');
 
   const after = (await a.get(`/api/recurring-quotes/${locked.id}`)).data.data;
-  assert.equal(after.generated_count, 0, 'Fortschreibung zurückgenommen');
+  assert.equal(after.generated_count, 0, 'moving on was taken back');
   assert.equal(after.next_run_date.slice(0, 10), daysAgo(40));
   assert.equal(after.status, 'active');
   assert.match(after.last_error, /.+/);
@@ -106,7 +106,7 @@ test('Periodensperre: fehlerhafte Vorlage wird zurückgesetzt, andere laufen wei
   await a.put('/api/settings/company', { lock_date: '', lock_reason: 'Testende' });
 });
 
-test('Mandantentrennung + Rollen', opts, async () => {
+test('tenant separation + roles', opts, async () => {
   const rec = (await a.post('/api/recurring-quotes', { client_id: clientA.id, items })).data.data;
   assert.equal((await b.get(`/api/recurring-quotes/${rec.id}`)).status, 404);
   assert.equal((await b.put(`/api/recurring-quotes/${rec.id}`, { notes: 'x' })).status, 404);

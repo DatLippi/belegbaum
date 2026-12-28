@@ -37,7 +37,7 @@ test.after(async () => {
 
 const item = { description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 };
 
-test('Zeitzone kommt aus BELEGBAUM_TIMEZONE; Tippfehler ⇒ Startwarnung', opts, async () => {
+test('the time zone comes from BELEGBAUM_TIMEZONE; a typo ⇒ start warning', opts, async () => {
   assert.equal(utils.BUSINESS_TZ, TZ);
   assert.equal(today, utils.businessToday(new Date(), TZ));
   const { startupWarnings } = require('../../src/securityChecks');
@@ -50,26 +50,26 @@ test('Zeitzone kommt aus BELEGBAUM_TIMEZONE; Tippfehler ⇒ Startwarnung', opts,
   }
 });
 
-test('Vorgabedaten neuer Belege, Zahlungen, Ausgaben und Zeiten = Geschäftsdatum', opts, async () => {
+test('default dates of new documents, payments, expenses and times = business date', opts, async () => {
   const inv = (await a.post('/api/invoices', { client_id: clientId, status: 'sent', items: [item] })).data.data;
-  assert.equal(String(inv.invoice_date).slice(0, 10), today, 'Rechnungsdatum');
-  assert.match(inv.number, new RegExp(`^RE-${today.slice(0, 4)}-`), 'Nummern-Muster {YYYY} nach Geschäftsdatum');
+  assert.equal(String(inv.invoice_date).slice(0, 10), today, 'invoice date');
+  assert.match(inv.number, new RegExp(`^RE-${today.slice(0, 4)}-`), 'number pattern {YYYY} by business date');
 
   const quote = (await a.post('/api/quotes', { client_id: clientId, items: [item] })).data.data;
-  assert.equal(String(quote.quote_date).slice(0, 10), today, 'Angebotsdatum');
+  assert.equal(String(quote.quote_date).slice(0, 10), today, 'quote date');
 
   const { payment_id } = (await a.post('/api/payments', { client_id: clientId, invoice_id: inv.id, amount: 10 })).data.data;
   const pay = (await a.get(`/api/payments/${payment_id}`)).data.data;
-  assert.equal(String(pay.payment_date).slice(0, 10), today, 'Zahlungsdatum');
+  assert.equal(String(pay.payment_date).slice(0, 10), today, 'payment date');
 
   const exp = (await a.post('/api/expenses', { vendor: 'Lieferant', amount: 5 })).data.data;
-  assert.equal(String(exp.expense_date).slice(0, 10), today, 'Ausgabedatum');
+  assert.equal(String(exp.expense_date).slice(0, 10), today, 'expense date');
 
   const conv = (await a.post(`/api/quotes/${quote.id}/convert`, {})).data.data;
-  assert.equal(String(conv.invoice_date).slice(0, 10), today, 'Umwandlung Angebot → Rechnung');
+  assert.equal(String(conv.invoice_date).slice(0, 10), today, 'conversion quote → invoice');
 });
 
-test('Überfällig, Mahnlauf und Altersstruktur rechnen gegen das Geschäftsdatum', opts, async () => {
+test('overdue, dunning run and ageing analysis calculate against the business date', opts, async () => {
   const yesterday = utils.addDays(today, -1);
   const inv = (
     await a.post('/api/invoices', { client_id: clientId, invoice_date: utils.addDays(today, -30), due_date: yesterday, status: 'sent', items: [item] })
@@ -79,7 +79,7 @@ test('Überfällig, Mahnlauf und Altersstruktur rechnen gegen das Geschäftsdatu
   ).data.data;
 
   assert.equal((await a.get(`/api/invoices/${inv.id}`)).data.data.effective_status, 'overdue');
-  assert.notEqual((await a.get(`/api/invoices/${dueToday.id}`)).data.data.effective_status, 'overdue', 'heute fällig ist noch nicht überfällig');
+  assert.notEqual((await a.get(`/api/invoices/${dueToday.id}`)).data.data.effective_status, 'overdue', 'due today is not overdue yet');
 
   const aged = (await a.get('/api/reports/aged-receivables')).data.data;
   const row = aged.rows.find((r) => r.id === inv.id);
@@ -91,12 +91,12 @@ test('Überfällig, Mahnlauf und Altersstruktur rechnen gegen das Geschäftsdatu
   assert.equal((await a.put('/api/dunning/levels', { levels: [{ level: 1, days_after_due: 1, fee: 0 }] })).status, 200);
   const preview = (await a.get('/api/dunning/preview')).data.data;
   const hit = preview.find((p) => p.invoice.id === inv.id);
-  assert.ok(hit, 'gestern fällige Rechnung ist mahnfähig');
+  assert.ok(hit, 'an invoice due yesterday can be reminded');
   assert.equal(hit.days_overdue, 1);
-  assert.ok(!preview.some((p) => p.invoice.id === dueToday.id), 'heute fällige Rechnung nicht');
+  assert.ok(!preview.some((p) => p.invoice.id === dueToday.id), 'an invoice due today cannot');
 });
 
-test('Periodensperre bis heute sperrt Belege ohne Datum (Vorgabe = Geschäftsdatum)', opts, async () => {
+test('a period lock up to today locks documents without a date (default = business date)', opts, async () => {
   assert.equal((await a.put('/api/settings/company', { lock_date: today })).status, 200);
   try {
     assert.equal((await a.post('/api/invoices', { client_id: clientId, items: [item] })).status, 423);

@@ -125,11 +125,11 @@ test.beforeEach(() => {
   if (enabled) reset();
 });
 
-test('Gerät registrieren: ohne Token in der Antwort, in der Liste der Sitzung, ungültige Angaben 400', opts, async () => {
+test('registering a device: no token in the response, in the list of the session, invalid details 400', opts, async () => {
   const device = await register(ownerApp, 'owner-phone');
   assert.equal(device.platform, 'android');
   assert.deepEqual([...device.events].sort(), ALL_EVENTS);
-  assert.equal(JSON.stringify(device).includes('xxx'), false, 'Das Gerätetoken kommt nie zurück');
+  assert.equal(JSON.stringify(device).includes('xxx'), false, 'the device token never comes back');
 
   const list = await ownerApp.client.get('/api/devices');
   assert.deepEqual(list.data.data.map((d) => d.id), [device.id]);
@@ -142,10 +142,10 @@ test('Gerät registrieren: ohne Token in der Antwort, in der Liste der Sitzung, 
   assert.equal((await ownerApp.client.post('/api/devices', { fcm_token: tokenFor('x2'), events: 'payment_received' })).status, 400);
   assert.equal((await ownerApp.client.post('/api/devices', { fcm_token: tokenFor('x3'), locale: 'fr' })).status, 400);
   assert.equal((await ownerApp.client.post('/api/devices', { fcm_token: tokenFor('x4'), platform: 'windows' })).status, 400);
-  assert.equal((await db.get(`SELECT COUNT(*)::int AS n FROM push_devices WHERE user_id=${userId('push-owner@test.de')}`)).n, 1, 'fehlerhafte Anfragen legen nichts an');
+  assert.equal((await db.get(`SELECT COUNT(*)::int AS n FROM push_devices WHERE user_id=${userId('push-owner@test.de')}`)).n, 1, 'faulty requests create nothing');
 });
 
-test('Nur mit App-Sitzung: Browser-Sitzung und API-Token werden abgewiesen', opts, async () => {
+test('only with an app session: browser session and API token are rejected', opts, async () => {
   assert.equal((await owner.post('/api/devices', { fcm_token: tokenFor('browser') })).status, 403);
   assert.equal((await owner.get('/api/devices')).status, 403);
 
@@ -158,11 +158,11 @@ test('Nur mit App-Sitzung: Browser-Sitzung und API-Token werden abgewiesen', opt
   assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token IN (?,?,?)', tokenFor('browser'), tokenFor('apitoken'), tokenFor('anon'))).n, 0);
 });
 
-test('Neues Token der Sitzung ersetzt das alte; dasselbe Token bei einem anderen Konto wechselt den Besitzer', opts, async () => {
+test('a new token of the session replaces the old one; the same token at another account changes its owner', opts, async () => {
   const first = await register(accountant, 'acc-old');
   const second = await register(accountant, 'acc-new');
   assert.notEqual(first.id, second.id);
-  assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token=?', tokenFor('acc-old'))).n, 0, 'altes Token der Sitzung entfällt');
+  assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token=?', tokenFor('acc-old'))).n, 0, 'the old token of the session is dropped');
 
   // Same device, different account: the row then belongs to the new account, the predecessor gets nothing any more
   await register(noPayments, 'acc-new');
@@ -175,7 +175,7 @@ test('Neues Token der Sitzung ersetzt das alte; dasselbe Token bei einem anderen
   await register(noPayments, 'nopay-phone');
 });
 
-test('Ereignisse und Sprache ändern, abmelden – nur das eigene Gerät der eigenen Sitzung', opts, async () => {
+test('change events and language, unregister – only the own device of the own session', opts, async () => {
   const mine = (await ownerApp.client.get('/api/devices')).data.data[0];
 
   const changed = await ownerApp.client.put(`/api/devices/${mine.id}`, { events: ['quote_accepted'], locale: 'en' });
@@ -183,7 +183,7 @@ test('Ereignisse und Sprache ändern, abmelden – nur das eigene Gerät der eig
   assert.deepEqual(changed.data.data.events, ['quote_accepted']);
   assert.equal(changed.data.data.locale, 'en');
   assert.equal((await ownerApp.client.put(`/api/devices/${mine.id}`, { events: ['kaputt'] })).status, 400);
-  assert.deepEqual((await ownerApp.client.get('/api/devices')).data.data[0].events, ['quote_accepted'], 'ungültige Änderung wirkt nicht');
+  assert.deepEqual((await ownerApp.client.get('/api/devices')).data.data[0].events, ['quote_accepted'], 'an invalid change has no effect');
 
   // Foreign session: neither change nor delete (404, not 403 – the ID reveals nothing)
   assert.equal((await accountant.client.put(`/api/devices/${mine.id}`, { events: [] })).status, 404);
@@ -197,32 +197,32 @@ test('Ereignisse und Sprache ändern, abmelden – nur das eigene Gerät der eig
   await register(stranger, 'stranger-phone');
 });
 
-test('Zahlung gebucht: Push nur an Geräte aktiver Sitzungen von Mitgliedern mit Leserecht auf Zahlungen', opts, async () => {
+test('payment booked: push only to devices of active sessions of members with the read right for payments', opts, async () => {
   const invoice = await newInvoice();
 
   const paid = await owner.post('/api/payments', { client_id: clientId, invoice_id: invoice.id, amount: 50 });
   assert.equal(paid.status, 201, JSON.stringify(paid.data));
 
   const tokens = await settled();
-  assert.deepEqual(tokens, [tokenFor('acc-new'), tokenFor('owner-phone')].sort(), 'Eigentümer und Buchhalter; weder das Mitglied ohne Recht noch die fremde Firma');
+  assert.deepEqual(tokens, [tokenFor('acc-new'), tokenFor('owner-phone')].sort(), 'owner and accountant; neither the member without the right nor the other company');
   const message = sent.find((s) => s.token === tokenFor('acc-new')).message;
   assert.deepEqual(message.data, { event: 'payment_received', company_id: String(company.id), entity: 'invoice', id: String(invoice.id) });
   assert.equal(message.notification.title, 'Zahlung eingegangen');
-  assert.doesNotMatch(JSON.stringify(message), /50|Kunde Push|Beratung|RE-/, 'weder Betrag noch Name noch Belegnummer');
+  assert.doesNotMatch(JSON.stringify(message), /50|Kunde Push|Beratung|RE-/, 'neither amount nor name nor document number');
 });
 
-test('Am Gerät ausgeschaltetes Ereignis: kein Push', opts, async () => {
+test('event switched off on the device: no push', opts, async () => {
   const mine = (await ownerApp.client.get('/api/devices')).data.data[0];
   await ownerApp.client.put(`/api/devices/${mine.id}`, { events: ['quote_accepted'] });
   try {
     await owner.post('/api/payments', { client_id: clientId, invoice_id: (await newInvoice()).id, amount: 10 });
-    assert.deepEqual(await settled(), [tokenFor('acc-new')], 'am Gerät des Eigentümers ist „Zahlung“ aus');
+    assert.deepEqual(await settled(), [tokenFor('acc-new')], '"payment" is off on the owner\'s device');
   } finally {
     await ownerApp.client.put(`/api/devices/${mine.id}`, { events: ALL_EVENTS });
   }
 });
 
-test('Beendete Sitzung (Abmelden) bekommt nichts mehr', opts, async () => {
+test('an ended session (sign-out) gets nothing any more', opts, async () => {
   const out = await app.client().post('/api/auth/app/logout', { refresh_token: accountant.refresh });
   assert.equal(out.status, 200, JSON.stringify(out.data));
   try {
@@ -234,14 +234,14 @@ test('Beendete Sitzung (Abmelden) bekommt nichts mehr', opts, async () => {
   }
 });
 
-test('Entfernte Mitgliedschaft und entzogenes Recht wirken sofort, obwohl die Sitzung weiterlebt', opts, async () => {
+test('a removed membership and a withdrawn right take effect at once, although the session lives on', opts, async () => {
   const who = userId('push-accountant@test.de');
   const row = await db.get(`SELECT role FROM company_users WHERE company_id=? AND user_id=${who}`, company.id);
 
   // Withdraw the right for payments
   await db.run(`UPDATE company_users SET permissions='{"payments":"none"}'::jsonb WHERE company_id=? AND user_id=${who}`, company.id);
   await push.notify(company.id, 'payment_received', { entity: 'invoice', id: 1 });
-  assert.deepEqual(tokensSent(), [tokenFor('owner-phone')], 'ohne Zahlungsrecht kein Push');
+  assert.deepEqual(tokensSent(), [tokenFor('owner-phone')], 'no push without the payment right');
   await db.run(`UPDATE company_users SET permissions=NULL WHERE company_id=? AND user_id=${who}`, company.id);
 
   // Remove the membership
@@ -249,22 +249,22 @@ test('Entfernte Mitgliedschaft und entzogenes Recht wirken sofort, obwohl die Si
   await db.run(`DELETE FROM company_users WHERE company_id=? AND user_id=${who}`, company.id);
   try {
     await push.notify(company.id, 'payment_received', { entity: 'invoice', id: 1 });
-    assert.deepEqual(tokensSent(), [tokenFor('owner-phone')], 'ohne Mitgliedschaft kein Push');
+    assert.deepEqual(tokensSent(), [tokenFor('owner-phone')], 'no push without a membership');
   } finally {
     await db.run(`INSERT INTO company_users (company_id, user_id, role) VALUES (?, ${who}, ?)`, company.id, row.role);
   }
 });
 
-test('Angebot angenommen: Push an Mitglieder mit Leserecht auf Angebote', opts, async () => {
+test('quote accepted: push to members with the read right for quotes', opts, async () => {
   const quote = (await owner.post('/api/quotes', { client_id: clientId, items })).data.data;
   const accepted = await owner.post(`/api/quotes/${quote.id}/accept-onsite`, { signer_name: 'Erika Muster', signature_data: PNG });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.data));
 
-  assert.deepEqual(await settled(), [tokenFor('acc-new'), tokenFor('owner-phone')].sort(), 'das Mitglied ohne Angebotsrecht fehlt');
+  assert.deepEqual(await settled(), [tokenFor('acc-new'), tokenFor('owner-phone')].sort(), 'the member without the quote right is missing');
   assert.deepEqual(sent[0].message.data, { event: 'quote_accepted', company_id: String(company.id), entity: 'quote', id: String(quote.id) });
 });
 
-test('Überfällig: höchstens einmal je Rechnung, eine Rechnung mit Verweis, mehrere als Liste', opts, async () => {
+test('overdue: at most once per invoice, one invoice with a reference, several as a list', opts, async () => {
   await db.run(`UPDATE invoices SET status='paid', balance=0 WHERE company_id=? AND due_date < ?::date`, company.id, utils.businessToday());
   await db.run('DELETE FROM push_sent WHERE company_id=?', company.id);
 
@@ -273,11 +273,11 @@ test('Überfällig: höchstens einmal je Rechnung, eine Rechnung mit Verweis, me
   await newInvoice({ due_date: yesterday(), status: 'draft' }); // a draft does not count
 
   assert.equal(await push.notifyOverdue(company), 1);
-  assert.deepEqual(await settled(), [tokenFor('acc-new'), tokenFor('nopay-phone'), tokenFor('owner-phone')].sort(), 'Rechnungen darf auch das Mitglied ohne Zahlungs- und Angebotsrecht lesen');
+  assert.deepEqual(await settled(), [tokenFor('acc-new'), tokenFor('nopay-phone'), tokenFor('owner-phone')].sort(), 'the member without the payment and quote right may read invoices too');
   assert.deepEqual(sent[0].message.data, { event: 'invoice_overdue', company_id: String(company.id), entity: 'invoice', id: String(one.id) });
 
   reset();
-  assert.equal(await push.notifyOverdue(company), 0, 'zweiter Lauf: nichts Neues');
+  assert.equal(await push.notifyOverdue(company), 0, 'second run: nothing new');
   assert.deepEqual(await settled(), []);
 
   await newInvoice({ due_date: yesterday() });
@@ -287,17 +287,17 @@ test('Überfällig: höchstens einmal je Rechnung, eine Rechnung mit Verweis, me
   assert.deepEqual(sent[0].message.data, { event: 'invoice_overdue', company_id: String(company.id), entity: 'invoices' });
 });
 
-test('Überfällig: parallele Läufe melden dieselbe Rechnung nur einmal', opts, async () => {
+test('overdue: parallel runs report the same invoice only once', opts, async () => {
   await db.run(`UPDATE invoices SET status='paid', balance=0 WHERE company_id=? AND due_date < ?::date`, company.id, utils.businessToday());
   const inv = await newInvoice({ due_date: yesterday() });
   const results = await Promise.all([push.notifyOverdue(company), push.notifyOverdue(company), push.notifyOverdue(company)]);
-  assert.equal(results.reduce((a, b) => a + b, 0), 1, 'genau ein Lauf beansprucht die Rechnung');
+  assert.equal(results.reduce((a, b) => a + b, 0), 1, 'exactly one run claims the invoice');
   await push.idle();
   assert.equal(sent.filter((s) => s.token === tokenFor('owner-phone')).length, 1);
   assert.equal(Number(sent[0].message.data.id), inv.id);
 });
 
-test('Totes Token wird gelöscht, ein Serverfehler bei einem Gerät hindert die anderen nicht', opts, async () => {
+test('a dead token is deleted, a server error with one device does not hold up the others', opts, async () => {
   dead.add(tokenFor('acc-new'));
   const result = await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
   assert.deepEqual(result, { sent: 1, removed: 1, failed: 0 });
@@ -309,16 +309,16 @@ test('Totes Token wird gelöscht, ein Serverfehler bei einem Gerät hindert die 
   const second = await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
   assert.deepEqual(second, { sent: 1, removed: 0, failed: 1 });
   assert.deepEqual(tokensSent(), [tokenFor('acc-again')]);
-  assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token=?', tokenFor('owner-phone'))).n, 1, 'bei einem Serverfehler bleibt das Gerät registriert');
+  assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token=?', tokenFor('owner-phone'))).n, 1, 'the device stays registered after a server error');
 });
 
-test('Sitzung mit veralteter Token-Version oder abgelaufener Gültigkeit bekommt nichts', opts, async () => {
+test('a session with an outdated token version or past its validity gets nothing', opts, async () => {
   const ownerRow = await db.get(`SELECT id FROM users WHERE email='push-owner@test.de'`);
   // Password change or the like: the user's token_version goes up, the session is no longer valid
   await db.run('UPDATE users SET token_version = token_version + 1 WHERE id=?', ownerRow.id);
   try {
     await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
-    assert.ok(!tokensSent().includes(tokenFor('owner-phone')), 'veraltete Token-Version');
+    assert.ok(!tokensSent().includes(tokenFor('owner-phone')), 'outdated token version');
   } finally {
     await db.run('UPDATE users SET token_version = token_version - 1 WHERE id=?', ownerRow.id);
   }
@@ -328,32 +328,32 @@ test('Sitzung mit veralteter Token-Version oder abgelaufener Gültigkeit bekommt
   await db.run(`UPDATE app_sessions SET expires_at = now() - interval '1 hour' WHERE id=?`, session.id);
   try {
     await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
-    assert.ok(!tokensSent().includes(tokenFor('owner-phone')), 'abgelaufene Sitzung');
+    assert.ok(!tokensSent().includes(tokenFor('owner-phone')), 'expired session');
   } finally {
     await db.run(`UPDATE app_sessions SET expires_at = now() + interval '30 days' WHERE id=?`, session.id);
   }
 
   reset();
   await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
-  assert.ok(tokensSent().includes(tokenFor('owner-phone')), 'danach wieder gültig');
+  assert.ok(tokensSent().includes(tokenFor('owner-phone')), 'valid again afterwards');
 });
 
-test('Altdaten-Eigentümer (Firma ohne Mitgliedszeilen) bekommt Push, sobald die Firma Mitglieder hat nur noch mit eigener Zeile', opts, async () => {
+test('owner from old data (company without member rows) gets push; as soon as the company has members, only with a row of their own', opts, async () => {
   const { company: legacy } = await seedUser({ email: 'push-legacy@test.de', companyName: 'Altdaten GmbH' });
   const legacyApp = await appLogin('push-legacy@test.de');
   await register(legacyApp, 'legacy-phone');
   await db.run('DELETE FROM company_users WHERE company_id=?', legacy.id);
 
   await push.notify(legacy.id, 'quote_accepted', { entity: 'quote', id: 1 });
-  assert.deepEqual(tokensSent(), [tokenFor('legacy-phone')], 'ohne Mitgliedszeilen gilt der Eigentümer der Firma als owner');
+  assert.deepEqual(tokensSent(), [tokenFor('legacy-phone')], 'without member rows the owner of the company counts as owner');
 
   reset();
   await seedUser({ email: 'push-legacy-member@test.de', companyId: legacy.id, role: 'member' });
   await push.notify(legacy.id, 'quote_accepted', { entity: 'quote', id: 1 });
-  assert.deepEqual(tokensSent(), [], 'sobald es Mitglieder gibt, braucht auch der Eigentümer eine eigene Zeile');
+  assert.deepEqual(tokensSent(), [], 'as soon as there are members, the owner needs a row too');
 });
 
-test('Viele Fehler in einem Versand: Abbruch nach wenigen Versuchen, ein einziges Fehlerereignis', opts, async () => {
+test('many errors in one dispatch: stop after a few attempts, a single error event', opts, async () => {
   const emails = [];
   for (let i = 0; i < 12; i += 1) {
     const email = `push-bulk-${i}@test.de`;
@@ -366,11 +366,11 @@ test('Viele Fehler in einem Versand: Abbruch nach wenigen Versuchen, ein einzige
   const result = await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
   assert.ok(result.failed >= 12, JSON.stringify(result));
   const after = (await db.get('SELECT COUNT(*)::int AS n FROM error_events')).n;
-  assert.ok(after - before <= 1, 'höchstens ein Fehlerereignis je Versand');
+  assert.ok(after - before <= 1, 'at most one error event per dispatch');
   await db.run('DELETE FROM users WHERE email = ANY(?)', [emails]);
 });
 
-test('Ohne FCM-Zugang: Registrierung klappt, aber es wird nichts gesendet und nichts schlägt fehl', opts, async () => {
+test('without FCM credentials: registration works, but nothing is sent and nothing fails', opts, async () => {
   delete process.env.BELEGBAUM_FCM_CREDENTIALS;
   push.reset();
   push.setTransport(fakeTransport());
@@ -388,7 +388,7 @@ test('Ohne FCM-Zugang: Registrierung klappt, aber es wird nichts gesendet und ni
   }
 });
 
-test('Bereinigung: alte Einträge der Entdoppelung werden entfernt, junge bleiben', opts, async () => {
+test('clean-up: old entries of the deduplication are removed, recent ones stay', opts, async () => {
   // on INSERT db.run appends RETURNING id; push_sent has no ID column
   await db.all(`INSERT INTO push_sent (company_id, event, entity_id, sent_at) VALUES (?, 'invoice_overdue', 900001, now() - interval '500 days') RETURNING entity_id`, company.id);
   await db.all(`INSERT INTO push_sent (company_id, event, entity_id, sent_at) VALUES (?, 'invoice_overdue', 900002, now() - interval '10 days') RETURNING entity_id`, company.id);

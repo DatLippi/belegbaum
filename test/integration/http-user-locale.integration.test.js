@@ -35,13 +35,13 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('/me liefert locale, Standard de', opts, async () => {
+test('/me returns locale, default de', opts, async () => {
   const me = (await owner.get('/api/auth/me')).data;
   assert.equal(me.locale, 'de');
   assert.equal(me.user.locale, 'de');
 });
 
-test('PUT /settings/profile speichert die Sprache; /me spiegelt sie', opts, async () => {
+test('PUT /settings/profile saves the language; /me reflects it', opts, async () => {
   const res = await owner.put('/api/settings/profile', { locale: 'en' });
   assert.equal(res.status, 200);
   assert.equal(res.data.data.locale, 'en');
@@ -53,14 +53,14 @@ test('PUT /settings/profile speichert die Sprache; /me spiegelt sie', opts, asyn
   assert.equal(comp.locale, 'de');
 });
 
-test('Profiländerung ohne locale lässt die Sprache unverändert', opts, async () => {
+test('a change of profile without locale leaves the language unchanged', opts, async () => {
   const res = await owner.put('/api/settings/profile', { name: 'Neuer Name' });
   assert.equal(res.status, 200);
   assert.equal(res.data.data.locale, 'en');
   assert.equal(res.data.data.name, 'Neuer Name');
 });
 
-test('ungültige Sprache -> 400, nichts wird geändert', opts, async () => {
+test('invalid language -> 400, nothing is changed', opts, async () => {
   for (const bad of ['fr', 'EN', '', 'de-DE', 5, {}]) {
     const res = await owner.put('/api/settings/profile', { locale: bad });
     assert.equal(res.status, 400, JSON.stringify(bad));
@@ -68,27 +68,27 @@ test('ungültige Sprache -> 400, nichts wird geändert', opts, async () => {
   assert.equal((await owner.get('/api/auth/me')).data.locale, 'en');
 });
 
-test('viewer darf die eigene Sprache ändern, andere Benutzer bleiben unberührt', opts, async () => {
+test('the viewer may change the own language, other users stay untouched', opts, async () => {
   const res = await viewer.put('/api/settings/profile', { locale: 'en' });
   assert.equal(res.status, 200);
   assert.equal((await viewer.get('/api/auth/me')).data.locale, 'en');
-  assert.equal((await other.get('/api/auth/me')).data.locale, 'de', 'anderer Benutzer der Firma unverändert');
+  assert.equal((await other.get('/api/auth/me')).data.locale, 'de', 'another user of the company is unchanged');
   await owner.put('/api/settings/profile', { locale: 'de' });
   assert.equal((await owner.get('/api/auth/me')).data.locale, 'de');
-  assert.equal((await viewer.get('/api/auth/me')).data.locale, 'en', 'Änderung des Owners wirkt nicht auf den viewer');
+  assert.equal((await viewer.get('/api/auth/me')).data.locale, 'en', 'the owner\'s change does not affect the viewer');
 });
 
-test('Fehlermeldungen: Sprache des Benutzers, Header der Oberfläche hat Vorrang, auch vor dem Login', opts, async () => {
+test('error messages: language of the user, the header of the interface takes precedence, also before signing in', opts, async () => {
   assert.equal((await other.get('/api/invoices/999999')).data.error, 'Rechnung nicht gefunden');
   assert.equal((await other.put('/api/settings/profile', { locale: 'en' })).status, 200);
   try {
     assert.equal((await other.get('/api/invoices/999999')).data.error, 'Invoice not found');
     const imp = (await other.post('/api/import/clients', { csv: 'Name;E-Mail\n;x@y.de' })).data.data;
-    assert.equal(imp.errors[0].message, 'Name missing', 'Zeilenfehler des Imports');
+    assert.equal(imp.errors[0].message, 'Name missing', 'row errors of the import');
     await viewer.put('/api/settings/profile', { locale: 'de' }); // an earlier test sets the viewer to English
     const perm = await viewer.post('/api/clients', { name: 'X' });
     assert.equal(perm.status, 403);
-    assert.match(perm.data.error, /^Keine Berechtigung/, 'viewer hat Deutsch');
+    assert.match(perm.data.error, /^Keine Berechtigung/, 'the viewer has German');
     // The header of the displayed interface takes precedence (e.g. language change before saving)
     const de = await other.request('GET', '/api/invoices/999999', { headers: { 'X-UI-Locale': 'de' } });
     assert.equal(de.data.error, 'Rechnung nicht gefunden');

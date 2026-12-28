@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { toDocShape, resolveLogo, resolveDesign, isValidLogo, createPdfCache } = require('../src/pdfService');
 
-test('toDocShape: Rechnung', () => {
+test('toDocShape: invoice', () => {
   const inv = {
     number: 'RE-1',
     status: 'sent',
@@ -21,7 +21,7 @@ test('toDocShape: Rechnung', () => {
   };
   const d = toDocShape(inv, 'invoice');
   assert.equal(d.kind, 'invoice');
-  assert.equal(d.currency, 'CHF', 'Belegwährung wird durchgereicht');
+  assert.equal(d.currency, 'CHF', 'the document currency is passed through');
   assert.equal(d.document_date, '2026-01-01');
   assert.equal(d.due_date, '2026-01-15');
   assert.equal(d.balance, 100);
@@ -29,7 +29,7 @@ test('toDocShape: Rechnung', () => {
   assert.equal(d.items.length, 1);
 });
 
-test('toDocShape: Angebot hat kein Fälligkeits-/Restbetrags-Feld', () => {
+test('toDocShape: a quote has no due date/remaining amount field', () => {
   const q = { number: 'AN-1', status: 'sent', quote_date: '2026-01-01', valid_until: '2026-02-01', total: 50 };
   const d = toDocShape(q, 'quote');
   assert.equal(d.kind, 'quote');
@@ -54,19 +54,19 @@ function pngHeader(w, h, interlace = 0) {
   return 'data:image/png;base64,' + Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), ihdr]).toString('base64');
 }
 
-test('resolveLogo: Data-URL-PNG wird erkannt', async () => {
+test('resolveLogo: a data URL PNG is recognised', async () => {
   const png = PNG_1X1;
   const r = await resolveLogo({ logo: png });
   assert.ok(r && r.buffer && r.mime === 'image/png');
 });
 
-test('resolveLogo: fehlendes/ungültiges Logo liefert null', async () => {
+test('resolveLogo: a missing/invalid logo returns null', async () => {
   assert.equal(await resolveLogo({}), null);
   assert.equal(await resolveLogo({ logo: 'data:image/gif;base64,R0lGOD' }), null);
-  assert.equal(await resolveLogo({ logo: pngHeader(14000, 14000) }), null, 'Dekompressionsbombe aus Altbestand');
+  assert.equal(await resolveLogo({ logo: pngHeader(14000, 14000) }), null, 'decompression bomb from old data');
 });
 
-test('resolveLogo: URLs und Dateipfade werden nicht geladen (SSRF/Dateizugriff)', async () => {
+test('resolveLogo: URLs and file paths are not loaded (SSRF/file access)', async () => {
   const originalFetch = global.fetch;
   let fetched = 0;
   global.fetch = async () => {
@@ -83,24 +83,24 @@ test('resolveLogo: URLs und Dateipfade werden nicht geladen (SSRF/Dateizugriff)'
   assert.equal(fetched, 0);
 });
 
-test('isValidLogo: nur PNG/JPEG als Base64-Data-URL', () => {
+test('isValidLogo: only PNG/JPEG as a base64 data URL', () => {
   assert.equal(isValidLogo(PNG_1X1), true);
   assert.equal(isValidLogo(pngHeader(2000, 1000)), true);
-  assert.equal(isValidLogo(pngHeader(14000, 14000)), false, 'zu groß (Dekompressionsbombe)');
+  assert.equal(isValidLogo(pngHeader(14000, 14000)), false, 'too large (decompression bomb)');
   assert.equal(isValidLogo(pngHeader(100, 100, 1)), false, 'Interlacing');
-  assert.equal(isValidLogo('data:image/png;base64,iVBORw0KGgo='), false, 'nur Signatur, keine Abmessungen');
+  assert.equal(isValidLogo('data:image/png;base64,iVBORw0KGgo='), false, 'only a signature, no dimensions');
   for (const v of ['http://example.com/logo.png', '/etc/passwd', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:image/png,roh', '', null]) {
     assert.equal(isValidLogo(v), false, String(v));
   }
 });
 
-test('toDocShape: Belegtyp (Gutschrift/Proforma) wird ans PDF gereicht, Standard ist Rechnung', () => {
+test('toDocShape: the document type (credit note/pro forma) is passed to the PDF, the default is invoice', () => {
   assert.equal(toDocShape({ number: 'GS-1', invoice_type: 'credit' }, 'invoice').invoice_type, 'credit');
   assert.equal(toDocShape({ number: 'PF-1', invoice_type: 'proforma' }, 'invoice').invoice_type, 'proforma');
   assert.equal(toDocShape({ number: 'RE-1' }, 'invoice').invoice_type, 'invoice');
 });
 
-test('resolveDesign: gültige Designs, sonst classic', () => {
+test('resolveDesign: valid designs, otherwise classic', () => {
   assert.equal(resolveDesign({ pdf_design: 'modern' }), 'modern');
   assert.equal(resolveDesign({ pdf_design: 'compact' }), 'compact');
   assert.equal(resolveDesign({ pdf_design: 'unbekannt' }), 'classic');
@@ -108,7 +108,7 @@ test('resolveDesign: gültige Designs, sonst classic', () => {
   assert.equal(resolveDesign(null), 'classic');
 });
 
-test('toDocShape: Anzahlung und Steueraufschlüsselung (Abzugszeilen ohne Belegrabatt)', () => {
+test('toDocShape: deposit and tax breakdown (deduction lines without the document discount)', () => {
   const shape = toDocShape(
     {
       number: 'RE-9',
@@ -127,7 +127,7 @@ test('toDocShape: Anzahlung und Steueraufschlüsselung (Abzugszeilen ohne Belegr
   assert.equal(toDocShape({ number: 'AN-1', is_deposit: true }, 'quote').is_deposit, false);
 });
 
-test('createPdfCache: gleicher Schlüssel innerhalb der TTL nur einmal erzeugt, danach neu', async () => {
+test('createPdfCache: the same key is generated only once within the TTL, anew afterwards', async () => {
   let clock = 1000;
   let builds = 0;
   const cached = createPdfCache({ ttlMs: 100, max: 10, now: () => clock });
@@ -146,7 +146,7 @@ test('createPdfCache: gleicher Schlüssel innerhalb der TTL nur einmal erzeugt, 
   assert.equal(builds, 3);
 });
 
-test('createPdfCache: Fehler werden nicht zwischengespeichert, höchstens max Einträge', async () => {
+test('createPdfCache: errors are not cached, at most max entries', async () => {
   let builds = 0;
   const cached = createPdfCache({ ttlMs: 60000, max: 2 });
   await assert.rejects(cached('x', async () => { builds++; throw new Error('kaputt'); }), /kaputt/);

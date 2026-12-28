@@ -53,7 +53,7 @@ test.after(async () => {
 
 const tokenFrom = (mail, kind) => {
   const m = String(mail.text).match(new RegExp(`/#/portal/${kind}/([A-Za-z0-9_-]+)`));
-  assert.ok(m, `kein ${kind}-Link in der Mail: ${mail.text}`);
+  assert.ok(m, `no ${kind}link in the mail: ${mail.text}`);
   return m[1];
 };
 const mailsTo = (addr) => mails.filter((m) => m.to === addr);
@@ -64,19 +64,19 @@ const requestLink = async (email) => {
   return res;
 };
 
-test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Hash gespeichert', opts, async () => {
+test('invitation: mail with a link, set a password, signed in; token stored only as a hash', opts, async () => {
   const k = await newClient(owner, 'Kunde Einladung', 'einladung@kunde.de');
   const res = await owner.post(`/api/clients/${k.id}/portal-invite`);
   assert.equal(res.status, 200, JSON.stringify(res.data));
-  assert.equal(res.data.mail_status, 'simulated', 'ohne SMTP wird nur simuliert');
+  assert.equal(res.data.mail_status, 'simulated', 'only simulated without SMTP');
   assert.equal(res.data.portal_enabled, true);
-  assert.equal(JSON.stringify(res.data).includes('/#/portal/invite/'), false, 'Link wird nicht an die Verwaltung ausgeliefert');
+  assert.equal(JSON.stringify(res.data).includes('/#/portal/invite/'), false, 'the link is not delivered to the administration');
   assert.equal((await owner.get(`/api/clients/${k.id}`)).data.data.portal_enabled, true);
 
   const mail = mailsTo('einladung@kunde.de').at(-1);
   assert.match(mail.subject, /Kundenportal von Portal GmbH/);
-  assert.ok(mail.text.includes(`${PUBLIC_URL}/#/portal/invite/`), 'Link-Basis aus BELEGBAUM_PUBLIC_URL');
-  assert.ok(mail.html.includes('<a href="https://portal.example.test/#/portal/invite/'), 'Link im HTML klickbar');
+  assert.ok(mail.text.includes(`${PUBLIC_URL}/#/portal/invite/`), 'link base from BELEGBAUM_PUBLIC_URL');
+  assert.ok(mail.html.includes('<a href="https://portal.example.test/#/portal/invite/'), 'link clickable in the HTML');
   const token = tokenFrom(mail, 'invite');
 
   // The database contains only the SHA-256 hash, nowhere the plain text
@@ -87,7 +87,7 @@ test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Ha
   assert.equal(JSON.stringify(rows).includes(token), false);
   const logged = await db.all('SELECT * FROM email_log WHERE entity=? AND entity_id=?', 'client', k.id);
   assert.equal(logged.length, 1);
-  assert.equal(JSON.stringify(logged).includes(token), false, 'Mail-Protokoll enthält den Token nicht');
+  assert.equal(JSON.stringify(logged).includes(token), false, 'the mail log does not contain the token');
 
   const info = await app.client().post('/api/portal/link-info', { token, purpose: 'invite' });
   assert.equal(info.status, 200);
@@ -98,7 +98,7 @@ test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Ha
   const short = await p.post('/api/portal/invite/accept', { token, password: 'kurz' });
   assert.equal(short.status, 400);
   const common = await p.post('/api/portal/invite/accept', { token, password: 'passwort123' });
-  assert.equal(common.status, 400, 'verbreitetes Passwort');
+  assert.equal(common.status, 400, 'common password');
   assert.match(common.data.error, /verbreitet/);
   const ok = await p.post('/api/portal/invite/accept', { token, password: 'neues-passwort' });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
@@ -117,7 +117,7 @@ test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Ha
   assert.equal(detail.portal_password_set, true);
 });
 
-test('Einmal-Links: falsch, abgelaufen, verbraucht oder durch neuere Einladung entwertet → 400 mit gleicher Meldung', opts, async () => {
+test('one-time links: wrong, expired, used up or replaced by a newer invitation → 400 with the same message', opts, async () => {
   const k = await newClient(owner, 'Kunde Ablauf', 'ablauf@kunde.de');
   await owner.post(`/api/clients/${k.id}/portal-invite`);
   const first = tokenFrom(mailsTo('ablauf@kunde.de').at(-1), 'invite');
@@ -147,7 +147,7 @@ test('Einmal-Links: falsch, abgelaufen, verbraucht oder durch neuere Einladung e
   assert.equal(expired.data.error, LINK_INVALID);
 });
 
-test('Anmeldelink: gleiche Antwort für bekannte/unbekannte E-Mail, Einlösen nur einmal per POST', opts, async () => {
+test('sign-in link: same response for a known/unknown email address, redeemed only once by POST', opts, async () => {
   const k = await newClient(owner, 'Kunde Link', 'link@kunde.de');
   await owner.post(`/api/clients/${k.id}/portal-invite`);
   const before = mails.length;
@@ -156,8 +156,8 @@ test('Anmeldelink: gleiche Antwort für bekannte/unbekannte E-Mail, Einlösen nu
   const unknown = await requestLink('niemand@kunde.de');
   assert.equal(known.status, 200);
   assert.equal(unknown.status, 200);
-  assert.deepEqual(known.data, unknown.data, 'identische Antwort');
-  assert.equal(mails.length, before + 1, 'nur die bekannte Adresse erhält eine Mail');
+  assert.deepEqual(known.data, unknown.data, 'identical response');
+  assert.equal(mails.length, before + 1, 'only the known address receives a mail');
 
   const mail = mailsTo('link@kunde.de').at(-1);
   assert.match(mail.text, /15 Minuten/);
@@ -180,10 +180,10 @@ test('Anmeldelink: gleiche Antwort für bekannte/unbekannte E-Mail, Einlösen nu
   // at most one link per client in 2 minutes
   const count = mails.length;
   assert.equal((await requestLink('link@kunde.de')).status, 200);
-  assert.equal(mails.length, count, 'zweiter Link innerhalb der Sperrfrist wird nicht versendet');
+  assert.equal(mails.length, count, 'a second link within the waiting time is not sent');
 });
 
-test('Anmeldelink: Rate-Limit je E-Mail greift – für bekannte und unbekannte Adressen gleich', opts, async () => {
+test('sign-in link: the rate limit per email address applies – the same for known and unknown addresses', opts, async () => {
   const k = await newClient(owner, 'Kunde Limit', 'limit@kunde.de');
   await owner.post(`/api/clients/${k.id}/portal-invite`);
   const statuses = async (email) => {
@@ -192,11 +192,11 @@ test('Anmeldelink: Rate-Limit je E-Mail greift – für bekannte und unbekannte 
     return out;
   };
   assert.deepEqual(await statuses('limit@kunde.de'), [200, 200, 200, 429]);
-  assert.deepEqual(await statuses('LIMIT@kunde.de'), [429, 429, 429, 429], 'Normalisierung der E-Mail');
+  assert.deepEqual(await statuses('LIMIT@kunde.de'), [429, 429, 429, 429], 'normalisation of the email address');
   assert.deepEqual(await statuses('unbekannt-limit@kunde.de'), [200, 200, 200, 429]);
 });
 
-test('Anmeldelink bei gleicher E-Mail in mehreren Firmen: je Firma ein eigener Link', opts, async () => {
+test('sign-in link with the same email address in several companies: one link of its own per company', opts, async () => {
   const MAIL = 'mehrfach-link@kunde.de';
   const a = await newClient(owner, 'Mehrfach A', MAIL);
   const b = await newClient(ownerB, 'Mehrfach B', MAIL);
@@ -207,7 +207,7 @@ test('Anmeldelink bei gleicher E-Mail in mehreren Firmen: je Firma ein eigener L
   const sent = mailsTo(MAIL).slice(before);
   assert.equal(sent.length, 2);
   const byCompany = Object.fromEntries(sent.map((m) => [m.company, tokenFrom(m, 'magic')]));
-  assert.ok(sent.find((m) => m.company === 'Zweite Firma AG').text.includes('Zweite Firma AG'), 'Mail nennt die Firma');
+  assert.ok(sent.find((m) => m.company === 'Zweite Firma AG').text.includes('Zweite Firma AG'), 'the mail names the company');
   for (const [name, token] of Object.entries(byCompany)) {
     const p = app.client();
     assert.equal((await p.post('/api/portal/magic-link/consume', { token })).status, 200);
@@ -215,7 +215,7 @@ test('Anmeldelink bei gleicher E-Mail in mehreren Firmen: je Firma ein eigener L
   }
 });
 
-test('Deaktivierter Zugang: kein Anmeldelink, offene Einladungen und Links werden ungültig', opts, async () => {
+test('deactivated access: no sign-in link, open invitations and links become invalid', opts, async () => {
   const k = await newClient(owner, 'Kunde Aus', 'aus@kunde.de');
   await owner.post(`/api/clients/${k.id}/portal-invite`);
   const invite = tokenFrom(mailsTo('aus@kunde.de').at(-1), 'invite');
@@ -229,13 +229,13 @@ test('Deaktivierter Zugang: kein Anmeldelink, offene Einladungen und Links werde
   const count = mails.length;
   await db.run("UPDATE portal_login_tokens SET created_at = now() - interval '1 hour' WHERE client_id=?", k.id);
   assert.equal((await requestLink('aus@kunde.de')).status, 200);
-  assert.equal(mails.length, count, 'kein Link für deaktivierten Zugang');
+  assert.equal(mails.length, count, 'no link for deactivated access');
 });
 
-test('Einladen: nur eigene Kunden, nicht als viewer, nur mit E-Mail', opts, async () => {
+test('inviting: only own clients, not as viewer, only with an email address', opts, async () => {
   const k = await newClient(owner, 'Kunde Mandant', 'mandant@kunde.de');
   const count = mails.length;
-  assert.equal((await ownerB.post(`/api/clients/${k.id}/portal-invite`)).status, 404, 'fremder Mandant');
+  assert.equal((await ownerB.post(`/api/clients/${k.id}/portal-invite`)).status, 404, 'other tenant');
   const viewer = app.client();
   await viewer.login('leser@test.de');
   assert.equal((await viewer.post(`/api/clients/${k.id}/portal-invite`)).status, 403, 'viewer');
@@ -246,7 +246,7 @@ test('Einladen: nur eigene Kunden, nicht als viewer, nur mit E-Mail', opts, asyn
   assert.equal((await owner.post(`/api/clients/${noMail.id}/portal-invite`)).status, 400);
 });
 
-test('Portal-Login: gleiche Meldung für unbekannte E-Mail, inaktiven Zugang und falsches Passwort', opts, async () => {
+test('portal sign-in: same message for an unknown email address, inactive access and a wrong password', opts, async () => {
   const active = await newClient(owner, 'Kunde Aktiv', 'aktiv@kunde.de');
   await owner.post(`/api/clients/${active.id}/portal`, { enabled: true, password: 'richtig-123' });
   const inactive = await newClient(owner, 'Kunde Inaktiv', 'inaktiv@kunde.de');

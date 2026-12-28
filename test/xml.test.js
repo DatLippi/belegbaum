@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseXml, first, all, text, child, children } = require('../src/xml');
 
-test('parseXml: Elemente, Attribute, Namensräume, Entitäten, CDATA, Kommentare', () => {
+test('parseXml: elements, attributes, namespaces, entities, CDATA, comments', () => {
   const root = parseXml(`\uFEFF<?xml version="1.0" encoding="UTF-8"?>
 <!-- Kommentar vor der Wurzel -->
 <rsm:Doc xmlns:rsm="urn:a" xmlns:ram="urn:b" xmlns="urn:default">
@@ -21,7 +21,7 @@ test('parseXml: Elemente, Attribute, Namensräume, Entitäten, CDATA, Kommentare
   assert.equal(name.ns, 'urn:b');
   assert.deepEqual(name.attrs, { lang: 'de', note: 'a > b' });
   assert.equal(name.text, 'Müller & Söhne € A');
-  assert.equal(child(root, 'Plain').ns, 'urn:default', 'Standard-Namensraum');
+  assert.equal(child(root, 'Plain').ns, 'urn:default', 'default namespace');
   assert.equal(text(root, 'Text'), '<kein> & Markup');
   assert.deepEqual(all(root, 'List/Item').map((e) => e.text), ['1', '2']);
   assert.equal(first(root, 'List/Item').text, '1');
@@ -30,7 +30,7 @@ test('parseXml: Elemente, Attribute, Namensräume, Entitäten, CDATA, Kommentare
   assert.equal(first(null, 'A'), null);
 });
 
-test('parseXml: DOCTYPE/ENTITY (XXE, Billion Laughs) und fehlerhaftes XML werden abgelehnt', () => {
+test('parseXml: DOCTYPE/ENTITY (XXE, billion laughs) and faulty XML are rejected', () => {
   /** @type {Array<[string, RegExp]>} */
   const bad = [
     ['<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>', /DOCTYPE/],
@@ -52,7 +52,7 @@ test('parseXml: DOCTYPE/ENTITY (XXE, Billion Laughs) und fehlerhaftes XML werden
   assert.doesNotThrow(() => parseXml('<a>'.repeat(100) + '</a>'.repeat(100)));
 });
 
-test('parseXml: Elementzahl begrenzt', () => {
+test('parseXml: number of elements limited', () => {
   assert.throws(() => parseXml(`<r>${'<a/>'.repeat(100001)}</r>`), /too many elements/);
   assert.throws(() => parseXml(`<r ${Array.from({ length: 101 }, (_, i) => `a${i}="1"`).join(' ')}/>`), /too many attributes/);
 });

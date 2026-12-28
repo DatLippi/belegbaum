@@ -24,7 +24,7 @@
       "name": "Stabilitäts-Tests aus dem Audit",
       "description": "Prüft, dass der Server bei fehlerhaften Eingaben nicht abstürzt, etwa bei fehlender Anhangdatei oder falscher Firmenauswahl beim Portal-Login."
     },
-    "test/integration/http-audit-entscheidungen.integration.test.js": {
+    "test/integration/http-audit-decisions.integration.test.js": {
       "name": "Audit-Tests zu Entscheidungen",
       "description": "Prüft drei Entscheidungen aus dem Sicherheitsaudit: ausgestellte Rechnungen bleiben unveränderbar, Abmelden beendet die Sitzung auf dem Server, Registrierung verrät keine bekannten Konten."
     },
@@ -32,15 +32,15 @@
       "name": "Audit-Tests zu Buchungsregeln",
       "description": "Prüft Befunde aus dem Sicherheitsaudit zu den Buchungsregeln (GoBD): Periodensperre, wiederkehrende Belege, Bestellung, Rechnungsversand und Zahlungen."
     },
-    "test/integration/http-audit-haertung.integration.test.js": {
+    "test/integration/http-audit-hardening.integration.test.js": {
       "name": "Audit-Tests zur Absicherung",
       "description": "Prüft Absicherungen aus dem Sicherheitsaudit, etwa API-Zugang nur mit Passwort und Rechnungsversand nur an die Kundenadresse."
     },
-    "test/integration/http-audit-logik.integration.test.js": {
+    "test/integration/http-audit-logic.integration.test.js": {
       "name": "Audit-Tests zu Geschäftsregeln",
       "description": "Prüft Regeln aus dem Sicherheitsaudit: gesperrte Preise, erlaubte Wertebereiche, Statuswechsel nur über die Statusaktion, Gutschriften, Anzahlungen und Mahnungen."
     },
-    "test/integration/http-audit-rechte.integration.test.js": {
+    "test/integration/http-audit-rights.integration.test.js": {
       "name": "Audit-Tests zu Rechten",
       "description": "Prüft Rechte-Befunde aus dem Sicherheitsaudit bei Kunden, Portalzugang, Angeboten, Sammelaktionen, Exporten, Berichten und öffentlichen Angebotslinks."
     },
@@ -56,7 +56,7 @@
       "name": "Audit-Tests Restpunkte 3",
       "description": "Prüft fünf weitere Befunde aus dem Audit, etwa Admins untereinander, interne Belegspalten bei öffentlichen Links und kleine Eingaben vor der Anmeldung."
     },
-    "test/integration/http-audit-schwer.integration.test.js": {
+    "test/integration/http-audit-severe.integration.test.js": {
       "name": "Audit-Tests mit hohem Risiko",
       "description": "Prüft schwerwiegende Befunde aus dem Audit: Löschen eines Kunden lässt dessen Belege bestehen, Doppelabrechnung wird verhindert."
     },

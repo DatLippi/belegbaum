@@ -39,25 +39,25 @@ test.after(async () => {
 
 const count = async (sql) => Number((await tdb.db.get(sql)).n);
 
-test('seed --force setzt eine reine Demo-Datenbank zurück', opts, async () => {
+test('seed --force resets a pure demo database', opts, async () => {
   assert.equal(seed().status, 0);
   assert.equal(seed(['--force']).status, 0);
   assert.equal(await count('SELECT count(*) AS n FROM users'), 1);
 });
 
-test('seed --force lässt eine Datenbank mit weiterem Konto samt Kette unberührt', opts, async () => {
-  const fremd = await tdb.db.run("INSERT INTO users (email, password_hash, name) VALUES ('kunde@example.org','x','Kunde')");
-  await tdb.db.run('INSERT INTO companies (user_id, name, currency) VALUES (?,?,?)', fremd.lastInsertRowid, 'Echte GmbH', 'EUR');
-  const vorher = { users: await count('SELECT count(*) AS n FROM users'), kette: await count('SELECT count(*) AS n FROM audit_chain') };
+test('seed --force leaves a database with a further account and its chain untouched', opts, async () => {
+  const foreign = await tdb.db.run("INSERT INTO users (email, password_hash, name) VALUES ('kunde@example.org','x','Kunde')");
+  await tdb.db.run('INSERT INTO companies (user_id, name, currency) VALUES (?,?,?)', foreign.lastInsertRowid, 'Echte GmbH', 'EUR');
+  const before = { users: await count('SELECT count(*) AS n FROM users'), links: await count('SELECT count(*) AS n FROM audit_chain') };
   const r = seed(['--force']);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /reine Demo-Datenbank/);
-  assert.equal(await count('SELECT count(*) AS n FROM users'), vorher.users);
-  assert.equal(await count('SELECT count(*) AS n FROM audit_chain'), vorher.kette);
+  assert.equal(await count('SELECT count(*) AS n FROM users'), before.users);
+  assert.equal(await count('SELECT count(*) AS n FROM audit_chain'), before.links);
   assert.equal(await count("SELECT count(*) AS n FROM companies WHERE name='Echte GmbH'"), 1);
 });
 
-test('seed legt in Produktion auf einer leeren Datenbank kein Demo-Konto an', opts, async () => {
+test('in production, seed creates no demo account in an empty database', opts, async () => {
   await tdb.reset();
   const r = seed([], { NODE_ENV: 'production', BELEGBAUM_SECRET: 'x'.repeat(64) });
   assert.equal(r.status, 1);
@@ -65,7 +65,7 @@ test('seed legt in Produktion auf einer leeren Datenbank kein Demo-Konto an', op
   assert.equal(await count('SELECT count(*) AS n FROM users'), 0);
 });
 
-test('seed --force verweigert in Produktion auch bei reiner Demo', opts, async () => {
+test('in production, seed --force refuses even with pure demo data', opts, async () => {
   await tdb.reset();
   assert.equal(seed().status, 0);
   const r = seed(['--force'], { NODE_ENV: 'production', BELEGBAUM_SECRET: 'x'.repeat(64) });

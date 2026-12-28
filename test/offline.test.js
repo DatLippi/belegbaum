@@ -4,17 +4,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const offline = require('../src/offline');
 
-test('offline: Schalter erkennt die üblichen Schreibweisen', () => {
+test('offline: the switch recognises the usual notations', () => {
   for (const v of ['1', 'true', 'JA', ' on ']) assert.equal(offline.isOffline({ BELEGBAUM_OFFLINE: v }), true, v);
   for (const v of ['', '0', 'nein', undefined]) assert.equal(offline.isOffline({ BELEGBAUM_OFFLINE: v }), false, String(v));
 });
 
-test('offline: assertOnline wirft 503 mit Meldung', () => {
+test('offline: assertOnline throws 503 with a message', () => {
   assert.doesNotThrow(() => offline.assertOnline({}));
   assert.throws(() => offline.assertOnline({ BELEGBAUM_OFFLINE: '1' }), (/** @type {any} */ err) => err.status === 503 && err.message === offline.OFFLINE_MESSAGE);
 });
 
-test('offline: install sperrt fetch nur im Offline-Betrieb', async () => {
+test('offline: install blocks fetch only in offline mode', async () => {
   const original = globalThis.fetch;
   try {
     offline.install({});
@@ -27,7 +27,7 @@ test('offline: install sperrt fetch nur im Offline-Betrieb', async () => {
   }
 });
 
-test('offline: netGuard lehnt im Offline-Betrieb jedes Ziel ab', async () => {
+test('offline: netGuard refuses every target in offline mode', async () => {
   const netGuard = require('../src/netGuard');
   const before = process.env.BELEGBAUM_OFFLINE;
   process.env.BELEGBAUM_OFFLINE = '1';
@@ -41,22 +41,22 @@ test('offline: netGuard lehnt im Offline-Betrieb jedes Ziel ab', async () => {
   }
 });
 
-test('offline: Hinweiszeile wird gekürzt und einzeilig', () => {
+test('offline: the notice line is shortened and put on one line', () => {
   assert.equal(offline.notice({}), '');
   assert.equal(offline.notice({ BELEGBAUM_NOTICE: '  Beta-Testlauf\n· keine Transaktionen  ' }), 'Beta-Testlauf · keine Transaktionen');
   assert.equal(offline.notice({ BELEGBAUM_NOTICE: 'x'.repeat(300) }).length, 200);
 });
 
-test('offline: Sperrhinweis mit Standardtext', () => {
+test('offline: blocked text with a default', () => {
   assert.equal(offline.blockedText({}), offline.DEFAULT_BLOCKED);
   assert.equal(offline.blockedText({ BELEGBAUM_BLOCKED_TEXT: ' Beta:\n nicht möglich ' }), 'Beta: nicht möglich');
 });
 
-test('offline: gesperrte Anfrage trägt die Kennung für das Pop-up', () => {
+test('offline: a blocked request carries the marker for the pop-up', () => {
   assert.throws(() => offline.assertOnline({ BELEGBAUM_OFFLINE: '1' }), (/** @type {any} */ err) => err.offline === true);
 });
 
-test('feedback: Ziel aus BELEGBAUM_FEEDBACK', () => {
+test('feedback: target from BELEGBAUM_FEEDBACK', () => {
   const { target } = require('../src/feedback');
   assert.deepEqual(target({}), { mode: 'intern' });
   assert.deepEqual(target({ BELEGBAUM_FEEDBACK: 'off' }), { mode: 'aus' });

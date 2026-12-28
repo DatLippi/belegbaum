@@ -35,7 +35,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Preissperre: kein Belegrabatt und keine Fremdwährung für Mitglieder', opts, async () => {
+test('price lock: no document discount and no foreign currency for members', opts, async () => {
   await owner.put('/api/settings/company', { lock_prices: true });
   await seedUser({ email: 'logik-member@test.de', companyId: company.id, role: 'member' });
   const m = app.client();
@@ -44,11 +44,11 @@ test('Preissperre: kein Belegrabatt und keine Fremdwährung für Mitglieder', op
   assert.equal((await m.post('/api/invoices', { client_id: clientId, currency: 'USD', items: [item()] })).status, 400);
   assert.equal((await m.post('/api/quotes', { client_id: clientId, discount: 10, items: [item()] })).status, 400);
   assert.equal((await m.post('/api/invoices', { client_id: clientId, items: [item()] })).status, 201);
-  assert.equal((await owner.post('/api/invoices', { client_id: clientId, discount: 50, currency: 'USD', items: [item()] })).status, 201, 'Owner darf');
+  assert.equal((await owner.post('/api/invoices', { client_id: clientId, discount: 50, currency: 'USD', items: [item()] })).status, 201, 'the owner may');
   await owner.put('/api/settings/company', { lock_prices: false });
 });
 
-test('Wertebereiche und Status: Rabatt/Steuer 0–100, Wechselkurs > 0, Status nur über die Statusaktion', opts, async () => {
+test('value ranges and status: discount/tax 0–100, exchange rate > 0, status only through the status action', opts, async () => {
   for (const body of [
     { items: [item({ discount: 150 })] },
     { items: [item({ tax_rate: -5 })] },
@@ -61,31 +61,31 @@ test('Wertebereiche und Status: Rabatt/Steuer 0–100, Wechselkurs > 0, Status n
   }
   const inv = (await owner.post('/api/invoices', { client_id: clientId, items: [item()] })).data.data;
   assert.equal((await owner.put(`/api/invoices/${inv.id}`, { status: 'paid', items: [item()] })).status, 400);
-  assert.equal((await owner.put(`/api/invoices/${inv.id}`, { status: 'draft', items: [item()] })).status, 200, 'unveränderter Status');
+  assert.equal((await owner.put(`/api/invoices/${inv.id}`, { status: 'draft', items: [item()] })).status, 200, 'status unchanged');
   const q = (await owner.post('/api/quotes', { client_id: clientId, items: [item()] })).data.data;
   assert.equal((await owner.put(`/api/quotes/${q.id}`, { status: 'approved', items: [item()] })).status, 400);
 });
 
-test('Gutschrift nur zu ausgestellter Rechnung und nur einmal', opts, async () => {
+test('credit note only for an issued invoice and only once', opts, async () => {
   const draft = (await owner.post('/api/invoices', { client_id: clientId, items: [item()] })).data.data;
   assert.equal((await owner.post(`/api/invoices/${draft.id}/credit`, {})).status, 400);
   const sent = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items: [item()] })).data.data;
   const credit = await owner.post(`/api/invoices/${sent.id}/credit`, {});
   assert.equal(credit.status, 201);
-  assert.equal((await owner.post(`/api/invoices/${sent.id}/credit`, {})).status, 409, 'zweite Gutschrift');
-  assert.equal((await owner.post(`/api/invoices/${credit.data.data.id}/credit`, {})).status, 400, 'Gutschrift auf Gutschrift');
+  assert.equal((await owner.post(`/api/invoices/${sent.id}/credit`, {})).status, 409, 'second credit note');
+  assert.equal((await owner.post(`/api/invoices/${credit.data.data.id}/credit`, {})).status, 400, 'credit note for a credit note');
 });
 
-test('Angebot mit Anzahlung: Summe nicht darunter, Kunde/Währung fest', opts, async () => {
+test('quote with a deposit: total not below it, client/currency fixed', opts, async () => {
   const q = (await owner.post('/api/quotes', { client_id: clientId, status: 'sent', items: [item({ unit_price: 1000, tax_rate: 0 })] })).data.data;
   assert.equal((await owner.post(`/api/quotes/${q.id}/deposit`, { percent: 50 })).status, 201);
-  assert.equal((await owner.put(`/api/quotes/${q.id}`, { items: [item({ unit_price: 100, tax_rate: 0 })] })).status, 400, 'unter Anzahlung');
+  assert.equal((await owner.put(`/api/quotes/${q.id}`, { items: [item({ unit_price: 100, tax_rate: 0 })] })).status, 400, 'below the deposit');
   const other = (await owner.post('/api/clients', { name: 'Anderer' })).data.data.id;
   assert.equal((await owner.put(`/api/quotes/${q.id}`, { client_id: other, items: [item({ unit_price: 1000, tax_rate: 0 })] })).status, 400);
   assert.equal((await owner.put(`/api/quotes/${q.id}`, { items: [item({ unit_price: 900, tax_rate: 0 })] })).status, 200);
 });
 
-test('Mahnung: je Stufe nur einmal, auch bei parallelen Aufrufen', opts, async () => {
+test('reminder: only once per level, also with parallel calls', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', invoice_date: '2026-01-01', due_date: '2026-01-15', items: [item()] })).data.data;
   const results = await Promise.all([1, 2, 3, 4, 5].map(() => owner.post(`/api/dunning/invoice/${inv.id}`, {})));
   assert.ok(results.every((r) => [200, 400].includes(r.status)), JSON.stringify(results.map((r) => r.status)));
@@ -94,12 +94,12 @@ test('Mahnung: je Stufe nur einmal, auch bei parallelen Aufrufen', opts, async (
     inv.id
   );
   assert.ok(perLevel.length >= 1);
-  assert.ok(perLevel.every((r) => r.n === 1), `je Stufe höchstens eine Mahnung: ${JSON.stringify(perLevel)}`);
+  assert.ok(perLevel.every((r) => r.n === 1), `at most one reminder per level: ${JSON.stringify(perLevel)}`);
   const fees = await db.get('SELECT COUNT(*)::int AS n FROM invoice_items WHERE invoice_id=? AND description LIKE ?', inv.id, 'Mahngebühr%');
-  assert.ok(fees.n <= perLevel.length, 'keine doppelte Gebühr');
+  assert.ok(fees.n <= perLevel.length, 'no double fee');
 });
 
-test('Bankabgleich: leere Referenz/Name matcht nichts, Abgänge und Überzahlung nicht zuordenbar', opts, async () => {
+test('bank reconciliation: an empty reference/name matches nothing, outgoing amounts and overpayment cannot be assigned', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items: [item({ unit_price: 50, tax_rate: 0 })] })).data.data;
   const add = (amount, reference = '', counterparty = '') =>
     db.run(
@@ -121,14 +121,14 @@ test('Bankabgleich: leere Referenz/Name matcht nichts, Abgänge und Überzahlung
   assert.equal((await owner.post(`/api/banks/${blank}/match`, { invoice_id: inv.id })).status, 200);
 });
 
-test('Abgerechnete Zeiten sind nicht mehr änderbar', opts, async () => {
+test('billed times can no longer be changed', opts, async () => {
   const t = (await owner.post('/api/time', { minutes: 60, hourly_rate: 80, description: 'Beratung' })).data.data;
   assert.equal((await owner.post('/api/time/invoice', { entry_ids: [t.id], client_id: clientId })).status, 201);
   assert.equal((await owner.put(`/api/time/${t.id}`, { minutes: 1 })).status, 409);
   assert.equal((await owner.del(`/api/time/${t.id}`)).status, 409);
 });
 
-test('Stornierte Rechnung bleibt storniert; Portal zeigt/bezahlt keine Stornos', opts, async () => {
+test('a cancelled invoice stays cancelled; the portal neither shows nor pays cancelled ones', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items: [item()] })).data.data;
   assert.equal((await owner.post(`/api/invoices/${inv.id}/status`, { status: 'cancelled' })).status, 200);
   await require('../../src/documents').recalcInvoicePayment(inv.id);

@@ -16,33 +16,33 @@ const opts = { skip: !enabled };
 function smtpServer() {
   const mails = [];
   const server = net.createServer((sock) => {
-    let daten = false;
-    let puffer = '';
+    let data = false;
+    let buffer = '';
     let mail = { to: [], data: '' };
     sock.write('220 test ESMTP\r\n');
     sock.on('data', (chunk) => {
-      puffer += chunk.toString('utf8');
+      buffer += chunk.toString('utf8');
       let i;
-      while ((i = daten ? puffer.indexOf('\r\n.\r\n') : puffer.indexOf('\r\n')) >= 0) {
-        if (daten) {
-          mail.data = puffer.slice(0, i);
-          puffer = puffer.slice(i + 5);
-          daten = false;
+      while ((i = data ? buffer.indexOf('\r\n.\r\n') : buffer.indexOf('\r\n')) >= 0) {
+        if (data) {
+          mail.data = buffer.slice(0, i);
+          buffer = buffer.slice(i + 5);
+          data = false;
           mails.push(mail);
           mail = { to: [], data: '' };
           sock.write('250 OK\r\n');
           continue;
         }
-        const zeile = puffer.slice(0, i);
-        puffer = puffer.slice(i + 2);
-        const cmd = zeile.slice(0, 4).toUpperCase();
+        const line = buffer.slice(0, i);
+        buffer = buffer.slice(i + 2);
+        const cmd = line.slice(0, 4).toUpperCase();
         if (cmd === 'EHLO' || cmd === 'HELO') sock.write('250 test\r\n');
         else if (cmd === 'RCPT') {
-          mail.to.push(zeile.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1'));
+          mail.to.push(line.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1'));
           sock.write('250 OK\r\n');
         } else if (cmd === 'DATA') {
-          daten = true;
-          sock.write('354 weiter\r\n');
+          data = true;
+          sock.write('354 go ahead\r\n');
         } else if (cmd === 'QUIT') sock.end('221 tschuess\r\n');
         else sock.write('250 OK\r\n');
       }
@@ -52,9 +52,9 @@ function smtpServer() {
 }
 
 /** Waits until the condition holds (the mail runs in the background). */
-async function warten(fn, ms = 5000) {
-  const ende = Date.now() + ms;
-  while (Date.now() < ende) {
+async function waitFor(fn, ms = 5000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
     if (fn()) return true;
     await new Promise((r) => setTimeout(r, 50));
   }
@@ -89,13 +89,13 @@ test.after(async () => {
   delete process.env.BELEGBAUM_FEEDBACK_MAIL;
 });
 
-test('Feedback wird gespeichert und als Mail an den Betreiber geschickt', opts, async () => {
+test('feedback is stored and sent to the operator as a mail', opts, async () => {
   const res = await client.post('/api/feedback', { kind: 'stoert', message: 'Der Knopf ist zu klein.\nZweite Zeile.', page: '#/invoices' });
   assert.equal(res.status, 201);
   const id = res.data.data.id;
-  assert.ok(await warten(() => smtp.mails.length === 1), 'eine Mail kommt an');
+  assert.ok(await waitFor(() => smtp.mails.length === 1), 'one mail arrives');
   const [mail] = smtp.mails;
-  assert.deepEqual(mail.to, ['bugs@example.org'], 'nur gültige Adressen aus BELEGBAUM_FEEDBACK_MAIL');
+  assert.deepEqual(mail.to, ['bugs@example.org'], 'only valid addresses from BELEGBAUM_FEEDBACK_MAIL');
   assert.match(mail.data, /Subject: \[Belegbaum feedback\] Annoyance|Subject: =\?UTF-8\?/);
   assert.match(mail.data, /tester@example\.org/);
   assert.match(mail.data, /Muster GmbH/);
@@ -104,7 +104,7 @@ test('Feedback wird gespeichert und als Mail an den Betreiber geschickt', opts, 
   assert.match(mail.data, new RegExp(`No\\.: ${id}`));
 });
 
-test('Ohne erreichbaren Mailserver bleibt die Rückmeldung gespeichert', opts, async () => {
+test('without a reachable mail server the feedback stays stored', opts, async () => {
   process.env.BELEGBAUM_SMTP_PORT = '1';
   try {
     const res = await client.post('/api/feedback', { kind: 'bug', message: 'Mailserver weg' });

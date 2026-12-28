@@ -50,7 +50,7 @@ async function enable2fa(c, steps = 0) {
   return { secret, code };
 }
 
-test('1.6: Instanz-Admin nicht über eine E-Mail-Variante (auch nicht aus Altdaten)', opts, async () => {
+test('1.6: no instance admin through a variant of the email address (nor from old data)', opts, async () => {
   await seedUser({ email: 'angreifer@test.de', companyName: 'Angreifer GmbH' });
   await seedUser({ email: 'kollege@test.de', companyName: 'Kollegen GmbH' });
   const c = await loggedIn('angreifer@test.de');
@@ -70,14 +70,14 @@ test('1.6: Instanz-Admin nicht über eine E-Mail-Variante (auch nicht aus Altdat
     assert.equal((await c.get('/api/backups')).status, 403);
     assert.equal((await c.get('/api/monitoring/status')).status, 403);
     const { startupWarnings } = require('../../src/securityChecks');
-    assert.ok((await startupWarnings()).some((w) => w.includes('CHEF@test.de')), 'Startwarnung nennt das Konto');
+    assert.ok((await startupWarnings()).some((w) => w.includes('CHEF@test.de')), 'the start warning names the account');
   } finally {
     await db.run("UPDATE users SET email='angreifer@test.de' WHERE email='CHEF@test.de'");
   }
   await assert.rejects(
     db.run("UPDATE users SET email='ADMIN@test.de' WHERE email='angreifer@test.de'"),
     /duplicate key|unique/i,
-    'Index verhindert Schreibvarianten vorhandener Adressen'
+    'the index prevents spelling variants of existing addresses'
   );
 
   // The real admin stays admin
@@ -85,12 +85,12 @@ test('1.6: Instanz-Admin nicht über eine E-Mail-Variante (auch nicht aus Altdat
   assert.equal((await realAdmin.get('/api/auth/me')).data.user.instance_admin, true);
 });
 
-test('1.6: E-Mail-Wechsel nur mit aktuellem Passwort, normalisiert, beendet andere Sitzungen', opts, async () => {
+test('1.6: change of the email address only with the current password, normalised, ends other sessions', opts, async () => {
   await seedUser({ email: 'wechsel@test.de', companyName: 'Wechsel GmbH' });
   const c = await loggedIn('wechsel@test.de');
   const other = await loggedIn('wechsel@test.de');
 
-  assert.equal((await c.put('/api/settings/profile', { email: 'neu-wechsel@test.de' })).status, 400, 'ohne Passwort');
+  assert.equal((await c.put('/api/settings/profile', { email: 'neu-wechsel@test.de' })).status, 400, 'without a password');
   assert.equal((await c.put('/api/settings/profile', { email: 'neu-wechsel@test.de', current_password: 'falsch' })).status, 400);
   assert.equal((await c.put('/api/settings/profile', { email: 'kein-at-zeichen', current_password: PASSWORD })).status, 400);
   // Changing only the name needs no password; an unchanged email does not count as a change
@@ -99,15 +99,15 @@ test('1.6: E-Mail-Wechsel nur mit aktuellem Passwort, normalisiert, beendet ande
   const changed = await c.put('/api/settings/profile', { email: '  Neu-Wechsel@Test.de ', current_password: PASSWORD });
   assert.equal(changed.status, 200);
   assert.equal(changed.data.data.email, 'neu-wechsel@test.de');
-  assert.equal((await c.get('/api/auth/me')).data.user.email, 'neu-wechsel@test.de', 'eigene Sitzung läuft weiter');
-  assert.equal((await other.get('/api/auth/me')).status, 401, 'andere Sitzung ist beendet');
+  assert.equal((await c.get('/api/auth/me')).data.user.email, 'neu-wechsel@test.de', 'the own session keeps running');
+  assert.equal((await other.get('/api/auth/me')).status, 401, 'the other session has ended');
   assert.equal((await app.client().post('/api/auth/login', { email: 'neu-wechsel@test.de', password: PASSWORD })).status, 200);
 
   const log = await db.get("SELECT message FROM activity_log WHERE action='email_changed' ORDER BY id DESC LIMIT 1");
   assert.match(log.message, /wechsel@test\.de auf neu-wechsel@test\.de/);
 });
 
-test('1.6: Team-Anlage und Registrierung – Admin-Adressen, Dubletten, abschaltbare Registrierung', opts, async () => {
+test('1.6: team creation and registration – admin addresses, duplicates, registration that can be switched off', opts, async () => {
   const { user } = await seedUser({ email: 'teamchef@test.de', companyName: 'Team GmbH' });
   const owner = await loggedIn('teamchef@test.de');
 
@@ -138,30 +138,30 @@ test('1.6: Team-Anlage und Registrierung – Admin-Adressen, Dubletten, abschalt
   assert.ok(user.id);
 });
 
-test('1.6: Startwarnung für nicht registrierte Admin-Adressen', opts, async () => {
+test('1.6: start warning for admin addresses that are not registered', opts, async () => {
   const { startupWarnings } = require('../../src/securityChecks');
   const warnings = await startupWarnings();
   assert.ok(warnings.some((w) => w.includes(UNREGISTERED_ADMIN)), JSON.stringify(warnings));
-  assert.ok(!warnings.some((w) => w.includes(ADMIN_EMAIL)), 'registrierter Admin erzeugt keine Warnung');
-  assert.ok(!warnings.some((w) => w.includes('idx_users_email_lower')), 'Index ist angelegt');
+  assert.ok(!warnings.some((w) => w.includes(ADMIN_EMAIL)), 'a registered admin causes no warning');
+  assert.ok(!warnings.some((w) => w.includes('idx_users_email_lower')), 'the index has been created');
   process.env.BELEGBAUM_REGISTRATION = 'closed';
   try {
-    assert.ok(!(await startupWarnings()).some((w) => w.includes(UNREGISTERED_ADMIN)), 'bei geschlossener Registrierung kein Risiko');
+    assert.ok(!(await startupWarnings()).some((w) => w.includes(UNREGISTERED_ADMIN)), 'no risk with closed registration');
   } finally {
     delete process.env.BELEGBAUM_REGISTRATION;
   }
 });
 
-test('1.9: 2FA lässt sich nicht ohne Code über /2fa/setup abschalten', opts, async () => {
+test('1.9: 2FA cannot be switched off through /2fa/setup without a code', opts, async () => {
   await seedUser({ email: 'tfa-setup@test.de', companyName: 'TFA GmbH' });
   const c = await loggedIn('tfa-setup@test.de');
   // Codes in ascending time steps (−1, 0, +1): each is valid only once
   const { secret, code: enableCode } = await enable2fa(c, -1);
 
-  assert.equal((await c.post('/api/2fa/setup')).status, 400, 'ohne Code');
-  assert.equal((await c.post('/api/2fa/setup', { token: '000000' })).status, 400, 'falscher Code');
-  assert.equal((await c.post('/api/2fa/setup', { token: enableCode })).status, 400, 'bereits verwendeter Code');
-  assert.equal((await c.get('/api/2fa/status')).data.enabled, true, '2FA bleibt aktiv');
+  assert.equal((await c.post('/api/2fa/setup')).status, 400, 'without a code');
+  assert.equal((await c.post('/api/2fa/setup', { token: '000000' })).status, 400, 'wrong code');
+  assert.equal((await c.post('/api/2fa/setup', { token: enableCode })).status, 400, 'code already used');
+  assert.equal((await c.get('/api/2fa/status')).data.enabled, true, '2FA stays active');
 
   const other = app.client();
   assert.equal((await other.post('/api/auth/login', { email: 'tfa-setup@test.de', password: PASSWORD, totp: codeAt(secret, 0) })).status, 200);
@@ -170,36 +170,36 @@ test('1.9: 2FA lässt sich nicht ohne Code über /2fa/setup abschalten', opts, a
   assert.equal(reset.status, 200);
   assert.ok(reset.data.data.secret);
   assert.equal((await c.get('/api/2fa/status')).data.enabled, false);
-  assert.equal((await other.get('/api/auth/me')).status, 401, 'andere Sitzung ist beendet');
+  assert.equal((await other.get('/api/auth/me')).status, 401, 'the other session has ended');
   const logged = await db.get("SELECT message FROM activity_log WHERE action='2fa_disabled' ORDER BY id DESC LIMIT 1");
-  assert.ok(logged, 'Abschalten ist protokolliert');
+  assert.ok(logged, 'switching off is logged');
 });
 
-test('1.9: Konto-Aktionen nie per API-Token', opts, async () => {
+test('1.9: account actions never by API token', opts, async () => {
   await seedUser({ email: 'token-konto@test.de', companyName: 'Token GmbH' });
   const c = await loggedIn('token-konto@test.de');
   const token = (await c.post('/api/api-tokens', { password: 'geheim123',  name: 'Integration' })).data.data.token;
   const api = app.client();
   api.headers.Authorization = `Bearer ${token}`;
 
-  assert.equal((await api.get('/api/api-tokens')).status, 200, 'Lesen bleibt erlaubt');
+  assert.equal((await api.get('/api/api-tokens')).status, 200, 'reading stays allowed');
   assert.equal((await api.post('/api/api-tokens', { password: 'geheim123',  name: 'Zweitzugang' })).status, 403);
   assert.equal((await api.post('/api/2fa/setup')).status, 403);
   assert.equal((await api.get('/api/2fa/status')).status, 403);
   assert.equal((await api.put('/api/settings/profile', { name: 'Per Token' })).status, 403);
   assert.equal((await api.put('/api/settings/password', { current: PASSWORD, next: 'neues-passwort' })).status, 403);
   assert.equal((await api.post('/api/auth/logout-all')).status, 403);
-  assert.equal((await api.get('/api/clients')).status, 200, 'Fachdaten weiterhin per Token');
+  assert.equal((await api.get('/api/clients')).status, 200, 'business data still by token');
 });
 
-test('2.1: Sitzungs-Widerruf – überall abmelden, Passwortwechsel, Altbestand ohne tv', opts, async () => {
+test('2.1: revoking sessions – sign out everywhere, change of password, old sessions without tv', opts, async () => {
   const { user } = await seedUser({ email: 'sitzung@test.de', companyName: 'Sitzung GmbH' });
   const a = await loggedIn('sitzung@test.de');
   const b = await loggedIn('sitzung@test.de');
   const bearer = app.client();
   bearer.headers.Authorization = `Bearer ${(await app.client().login('sitzung@test.de')).data.token}`;
   assert.equal((await bearer.get('/api/auth/me')).status, 200);
-  assert.equal((await a.get('/api/auth/me')).data.user.token_version, undefined, 'Token-Version wird nicht ausgeliefert');
+  assert.equal((await a.get('/api/auth/me')).data.user.token_version, undefined, 'the token version is not delivered');
 
   // Password change: the own session stays, all others (also bearer JWT) end
   assert.equal((await a.put('/api/settings/password', { current: PASSWORD, next: 'kurz' })).status, 400);
@@ -225,35 +225,35 @@ test('2.1: Sitzungs-Widerruf – überall abmelden, Passwortwechsel, Altbestand 
   assert.ok(user.id);
 });
 
-test('2.10: Fehlversuche beim Passwortwechsel werden gebremst', opts, async () => {
+test('2.10: failed attempts when changing the password are slowed down', opts, async () => {
   await seedUser({ email: 'brute@test.de', companyName: 'Brute GmbH' });
   const c = await loggedIn('brute@test.de');
   for (let i = 0; i < 5; i += 1) {
     assert.equal((await c.put('/api/settings/password', { current: `falsch-${i}`, next: 'egal-egal-1' })).status, 400);
   }
   const locked = await c.put('/api/settings/password', { current: PASSWORD, next: 'egal-egal-1' });
-  assert.equal(locked.status, 429, 'auch das richtige Passwort wird während der Sperre abgewiesen');
+  assert.equal(locked.status, 429, 'the correct password is rejected too during the lock');
   assert.ok(Number(locked.headers.get('retry-after')) > 0);
 });
 
-test('3.2: Passwort-Mindestlänge 8 für Registrierung, Team und Portal', opts, async () => {
+test('3.2: minimum password length of 8 for registration, team and portal', opts, async () => {
   assert.equal((await app.client().post('/api/auth/register', { email: 'sieben@test.de', password: '1234567' })).status, 400);
   assert.equal((await app.client().post('/api/auth/register', { email: 'acht@test.de', password: 'acht-zei' })).status, 200);
   await seedUser({ email: 'laenge@test.de', companyName: 'Länge GmbH' });
   const owner = await loggedIn('laenge@test.de');
-  const kurz = await inviteMember(app, owner, { email: 'kurz-pw@test.de', password: '1234567' });
-  assert.equal(kurz.joined.status, 400, 'Konto über die Einladung: Mindestlänge');
+  const short = await inviteMember(app, owner, { email: 'kurz-pw@test.de', password: '1234567' });
+  assert.equal(short.joined.status, 400, 'account through the invitation: minimum length');
   const client = (await owner.post('/api/clients', { name: 'Portal-Kunde', email: 'portal@kunde.de' })).data.data;
   assert.equal((await owner.post(`/api/clients/${client.id}/portal`, { enabled: true, password: '1234567' })).status, 400);
   assert.equal((await owner.post(`/api/clients/${client.id}/portal`, { enabled: true, password: 'acht-zei' })).status, 200);
 });
 
-test('3.2: Verbreitete Passwörter und die eigene E-Mail-Adresse werden überall abgelehnt', opts, async () => {
+test('3.2: common passwords and the own email address are refused everywhere', opts, async () => {
   const reg = await app.client().post('/api/auth/register', { email: 'verbreitet@test.de', password: 'Passwort123' });
   assert.equal(reg.status, 400);
   assert.match(reg.data.error, /verbreitet/);
-  assert.equal((await app.client().post('/api/auth/register', { email: 'verbreitet@test.de', password: 'verbreitet' })).status, 400, 'Namensteil der E-Mail');
-  assert.equal((await app.client().post('/api/auth/register', { email: 'verbreitet@test.de', password: 'zzzzzzzz' })).status, 400, 'ein Zeichen wiederholt');
+  assert.equal((await app.client().post('/api/auth/register', { email: 'verbreitet@test.de', password: 'verbreitet' })).status, 400, 'name part of the email address');
+  assert.equal((await app.client().post('/api/auth/register', { email: 'verbreitet@test.de', password: 'zzzzzzzz' })).status, 400, 'one character repeated');
   await seedUser({ email: 'pw-regeln@test.de', companyName: 'Regeln GmbH' });
   const owner = await loggedIn('pw-regeln@test.de');
   assert.equal((await owner.put('/api/settings/password', { current: PASSWORD, next: '12345678' })).status, 400);
@@ -267,7 +267,7 @@ test('3.2: Verbreitete Passwörter und die eigene E-Mail-Adresse werden überall
   assert.equal((await portal.post('/api/portal/password', { current: 'Kunde-2026!', new: 'iloveyou' })).status, 400);
 });
 
-test('3.9: Ein TOTP-Code gilt nur einmal – auch bei gleichzeitigen Anmeldungen', opts, async () => {
+test('3.9: a TOTP code counts only once – also with simultaneous sign-ins', opts, async () => {
   await seedUser({ email: 'replay@test.de', companyName: 'Replay GmbH' });
   const c = await loggedIn('replay@test.de');
   const { secret } = await enable2fa(c, -1);

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const gateways = require('../src/integrations');
 const payments = require('../src/payments');
 
-test('Gateway-Registry enthält Stripe, PayPal und Überweisung', () => {
+test('the gateway registry contains Stripe, PayPal and bank transfer', () => {
   const ids = gateways.list().map((g) => g.id);
   assert.ok(ids.includes('stripe'));
   assert.ok(ids.includes('paypal'));
@@ -13,7 +13,7 @@ test('Gateway-Registry enthält Stripe, PayPal und Überweisung', () => {
   assert.equal(gateways.get('gibtsnicht'), null);
 });
 
-test('Treiber deklarieren Methoden, Konfigurationsfelder und Bereitschaft', () => {
+test('drivers declare methods, configuration fields and readiness', () => {
   const bank = gateways.get('bank_transfer');
   assert.deepEqual(bank.methods, ['bank_transfer']);
   assert.equal(bank.isConfigured({}), true);
@@ -31,7 +31,7 @@ test('Treiber deklarieren Methoden, Konfigurationsfelder und Bereitschaft', () =
   assert.equal(paypal.isConfigured({ client_id: 'id', client_secret: 'secret' }), true);
 });
 
-test('bankInstructions über die Fassade', () => {
+test('bankInstructions through the facade', () => {
   const info = payments.bankInstructions(
     { currency: 'EUR', bank_details: 'IBAN DE00' },
     { number: 'RE-1', balance: 50, total: 100, currency: 'EUR' }
@@ -42,15 +42,15 @@ test('bankInstructions über die Fassade', () => {
   assert.equal(info.bank_details, 'IBAN DE00');
 });
 
-test('Fassade stellt Zahlungsarten und Bezeichnungen bereit', () => {
+test('the facade provides payment methods and labels', () => {
   assert.ok(payments.METHODS.includes('sepa'));
   assert.ok(payments.METHODS.includes('paypal'));
   assert.equal(payments.METHOD_LABEL.credit_card, 'Kreditkarte');
 });
 
-test('BELEGBAUM_GATEWAYS beschränkt die angebotenen Anbieter', (t) => {
-  const vorher = process.env.BELEGBAUM_GATEWAYS;
-  t.after(() => { if (vorher === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = vorher; });
+test('BELEGBAUM_GATEWAYS restricts the offered providers', (t) => {
+  const before = process.env.BELEGBAUM_GATEWAYS;
+  t.after(() => { if (before === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = before; });
 
   delete process.env.BELEGBAUM_GATEWAYS;
   assert.deepEqual(gateways.list().map((g) => g.id).sort(), ['bank_transfer', 'paypal', 'stripe']);

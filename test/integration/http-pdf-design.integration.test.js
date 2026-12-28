@@ -38,7 +38,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Standard ist classic; Designliste ist abrufbar', opts, async () => {
+test('the default is classic; the list of designs can be fetched', opts, async () => {
   const res = await owner.get('/api/settings/company');
   assert.equal(res.data.data.pdf_design, 'classic');
   const list = await owner.get('/api/settings/pdf-designs');
@@ -46,7 +46,7 @@ test('Standard ist classic; Designliste ist abrufbar', opts, async () => {
   assert.deepEqual(list.data.data.map((d) => d.id), ['classic', 'modern', 'compact']);
 });
 
-test('Design setzen und lesen; ungültiger Wert wird mit 400 abgelehnt', opts, async () => {
+test('set and read the design; an invalid value is rejected with 400', opts, async () => {
   for (const design of ['modern', 'compact', 'classic']) {
     const put = await owner.put('/api/settings/company', { pdf_design: design });
     assert.equal(put.status, 200);
@@ -56,14 +56,14 @@ test('Design setzen und lesen; ungültiger Wert wird mit 400 abgelehnt', opts, a
   await owner.put('/api/settings/company', { pdf_design: 'modern' });
   for (const bad of ['neon', '', 'MODERN', "classic'; DROP TABLE companies;--", 7, null]) {
     const res = await owner.put('/api/settings/company', { pdf_design: bad, name: 'Darf nicht gespeichert werden' });
-    assert.equal(res.status, 400, `Wert ${JSON.stringify(bad)}`);
+    assert.equal(res.status, 400, `value ${JSON.stringify(bad)}`);
   }
   const after = (await owner.get('/api/settings/company')).data.data;
-  assert.equal(after.pdf_design, 'modern', 'bleibt unverändert');
-  assert.equal(after.name, 'Design GmbH', 'bei 400 wird nichts gespeichert');
+  assert.equal(after.pdf_design, 'modern', 'stays unchanged');
+  assert.equal(after.name, 'Design GmbH', 'nothing is stored on 400');
 });
 
-test('Rechnungs-PDF mit jedem Design: 200 und application/pdf', opts, async () => {
+test('invoice PDF with every design: 200 and application/pdf', opts, async () => {
   const sizes = {};
   for (const design of ['classic', 'modern', 'compact']) {
     assert.equal((await owner.put('/api/settings/company', { pdf_design: design })).status, 200);
@@ -73,10 +73,10 @@ test('Rechnungs-PDF mit jedem Design: 200 und application/pdf', opts, async () =
     assert.equal(res.data.slice(0, 5).toString(), '%PDF-');
     sizes[design] = res.data.length;
   }
-  assert.ok(new Set(Object.values(sizes)).size > 1, 'die Designs erzeugen unterschiedliche PDFs');
+  assert.ok(new Set(Object.values(sizes)).size > 1, 'the designs create different PDFs');
 });
 
-test('Vorschau: Design per Query, Standard = gespeichertes Design, ungültig = 400', opts, async () => {
+test('preview: design by query, default = stored design, invalid = 400', opts, async () => {
   for (const design of ['classic', 'modern', 'compact']) {
     const res = await getPdf(owner, `/api/settings/pdf-preview?design=${design}`);
     assert.equal(res.status, 200, design);
@@ -96,7 +96,7 @@ test('Vorschau: Design per Query, Standard = gespeichertes Design, ungültig = 4
   assert.equal((await anon.get('/api/settings/pdf-preview?design=modern')).status, 401);
 });
 
-test('Viewer darf das Design nicht setzen (403), aber die Vorschau ansehen', opts, async () => {
+test('the viewer may not set the design (403) but may see the preview', opts, async () => {
   const v = app.client();
   await v.login('design-viewer@test.de');
   const before = (await owner.get('/api/settings/company')).data.data.pdf_design;
@@ -106,7 +106,7 @@ test('Viewer darf das Design nicht setzen (403), aber die Vorschau ansehen', opt
   assert.equal((await getPdf(v, '/api/settings/pdf-preview?design=modern')).status, 200);
 });
 
-test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werden nicht neu erzeugt)', opts, async () => {
+test('the deep check of the archive stays ok after a change of design (archived PDFs are not generated anew)', opts, async () => {
   const db = require('../../src/db');
   await owner.put('/api/settings/company', { pdf_design: 'classic' });
   // A change to the document creates an archived version with a PDF in the current design
@@ -122,7 +122,7 @@ test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werde
   );
   const archivedBefore = await snapshot();
   assert.ok(archivedBefore.length >= 1);
-  assert.ok(archivedBefore.every((r) => r.bytes > 0 && r.pdf_hash), 'PDF ist archiviert');
+  assert.ok(archivedBefore.every((r) => r.bytes > 0 && r.pdf_hash), 'the PDF is archived');
 
   const first = await owner.get('/api/audit/verify?deep=1');
   assert.equal(first.status, 200);
@@ -131,9 +131,9 @@ test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werde
   for (const design of ['modern', 'compact']) {
     await owner.put('/api/settings/company', { pdf_design: design });
     const res = await owner.get('/api/audit/verify?deep=1');
-    assert.equal(res.data.data.ok, true, `nach Wechsel auf ${design}`);
+    assert.equal(res.data.data.ok, true, `after changing to ${design}`);
   }
-  assert.deepEqual(await snapshot(), archivedBefore, 'bereits archivierte PDFs bleiben unverändert');
+  assert.deepEqual(await snapshot(), archivedBefore, 'PDFs already archived stay unchanged');
 
   // A new version in the new design is archived and checked correctly too
   await owner.put(`/api/invoices/${invoice.id}`, {
@@ -145,7 +145,7 @@ test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werde
   assert.equal((await owner.get('/api/audit/verify?deep=1')).data.data.ok, true);
 });
 
-test('Gutschrift-PDF (Titel „Gutschrift“ ist im Unit-Test geprüft) wird mit jedem Design erzeugt', opts, async () => {
+test('the credit note PDF (its title is checked in the unit test) is generated with every design', opts, async () => {
   await owner.post(`/api/invoices/${invoice.id}/status`, { status: 'sent' });
   const credit = await owner.post(`/api/invoices/${invoice.id}/credit`);
   assert.equal(credit.status, 201);

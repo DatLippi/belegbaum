@@ -4,7 +4,7 @@
       "name": "Stabilitäts-Tests aus dem Audit",
       "description": "Prüft, dass der Server bei fehlerhaften Eingaben nicht abstürzt, etwa bei fehlender Anhangdatei oder falscher Firmenauswahl beim Portal-Login."
     },
-    "test/integration/http-audit-entscheidungen.integration.test.js": {
+    "test/integration/http-audit-decisions.integration.test.js": {
       "name": "Audit-Tests zu Entscheidungen",
       "description": "Prüft drei Entscheidungen aus dem Sicherheitsaudit: ausgestellte Rechnungen bleiben unveränderbar, Abmelden beendet die Sitzung auf dem Server, Registrierung verrät keine bekannten Konten."
     },
@@ -12,15 +12,15 @@
       "name": "Audit-Tests zu Buchungsregeln",
       "description": "Prüft Befunde aus dem Sicherheitsaudit zu den Buchungsregeln (GoBD): Periodensperre, wiederkehrende Belege, Bestellung, Rechnungsversand und Zahlungen."
     },
-    "test/integration/http-audit-haertung.integration.test.js": {
+    "test/integration/http-audit-hardening.integration.test.js": {
       "name": "Audit-Tests zur Absicherung",
       "description": "Prüft Absicherungen aus dem Sicherheitsaudit, etwa API-Zugang nur mit Passwort und Rechnungsversand nur an die Kundenadresse."
     },
-    "test/integration/http-audit-logik.integration.test.js": {
+    "test/integration/http-audit-logic.integration.test.js": {
       "name": "Audit-Tests zu Geschäftsregeln",
       "description": "Prüft Regeln aus dem Sicherheitsaudit: gesperrte Preise, erlaubte Wertebereiche, Statuswechsel nur über die Statusaktion, Gutschriften, Anzahlungen und Mahnungen."
     },
-    "test/integration/http-audit-rechte.integration.test.js": {
+    "test/integration/http-audit-rights.integration.test.js": {
       "name": "Audit-Tests zu Rechten",
       "description": "Prüft Rechte-Befunde aus dem Sicherheitsaudit bei Kunden, Portalzugang, Angeboten, Sammelaktionen, Exporten, Berichten und öffentlichen Angebotslinks."
     },
@@ -36,7 +36,7 @@
       "name": "Audit-Tests Restpunkte 3",
       "description": "Prüft fünf weitere Befunde aus dem Audit, etwa Admins untereinander, interne Belegspalten bei öffentlichen Links und kleine Eingaben vor der Anmeldung."
     },
-    "test/integration/http-audit-schwer.integration.test.js": {
+    "test/integration/http-audit-severe.integration.test.js": {
       "name": "Audit-Tests mit hohem Risiko",
       "description": "Prüft schwerwiegende Befunde aus dem Audit: Löschen eines Kunden lässt dessen Belege bestehen, Doppelabrechnung wird verhindert."
     },
@@ -52,7 +52,7 @@
       "name": "Tests zum Update-Ablauf",
       "description": "Prüft mit echter Datenbank, dass Prüfung und Update-Ablauf Sicherung, Kettenvermerk und Protokoll richtig schreiben und bei Fehlern abbrechen."
     },
-    "test/integration/backup-lange-sicherung.integration.test.js": {
+    "test/integration/backup-long-dump.integration.test.js": {
       "name": "Test: lange Sicherung",
       "description": "Prüft, dass eine Sicherung nicht abbricht, wenn sie länger dauert als die Datenbank eine ruhende Verbindung offen hält."
     },
@@ -72,7 +72,7 @@
       "name": "Test: Beispieldaten",
       "description": "Prüft, wer Beispieldaten anlegen und löschen darf, dass nur die eigenen Beispieldaten verschwinden, dass gesperrte Zeiträume respektiert werden und die Prüfkette intakt bleibt."
     },
-    "test/integration/http-email-identitaet.integration.test.js": {
+    "test/integration/http-email-identity.integration.test.js": {
       "name": "Tests: E-Mail nur mit Nachweis",
       "description": "Prüft, dass neue Team-Adressen nur über eine Einladung ein Konto bekommen und eine neue Profiladresse erst nach dem Bestätigungslink gilt."
     },
@@ -80,19 +80,19 @@
       "name": "Anmeldebremse zählt nur Anmeldungen",
       "description": "Prüft, dass das Nachladen der Sitzung nicht gegen die Bremse für Anmeldeversuche zählt, Anmeldungen aber weiter gebremst werden."
     },
-    "test/integration/http-mail-sprache.integration.test.js": {
+    "test/integration/http-mail-locale.integration.test.js": {
       "name": "Mails in der Firmensprache",
       "description": "Prüft, dass Rechnungs-, Mahn- und Erinnerungsmails einer englischen Firma englisch sind (Text, Beträge, Daten, Zinsen, Mahngebühr) und deutsche Firmen deutsch bleiben."
     },
-    "test/integration/http-sitzung-optional.integration.test.js": {
+    "test/integration/http-optional-session.integration.test.js": {
       "name": "Test: Seitenstart ohne Anmeldung",
       "description": "Prüft, dass die Anmeldeseite beim Öffnen ohne Fehlermeldung erfährt, ob schon jemand angemeldet ist."
     },
-    "test/integration/http-passwort-vergessen.integration.test.js": {
+    "test/integration/http-password-reset.integration.test.js": {
       "name": "Tests Passwort vergessen und Einladungsmails",
       "description": "Prüft Passwort vergessen von der Anforderung bis zum neuen Passwort, die Grenzen je Adresse, den Offline-Betrieb und dass Einladungen über den Mailserver der Installation rausgehen."
     },
-    "test/integration/http-konto-sprache.integration.test.js": {
+    "test/integration/http-account-locale.integration.test.js": {
       "name": "Kontosprache bei der Anmeldung",
       "description": "Prüft, dass ein neues Konto die Sprache der Oberfläche übernimmt, in der man sich registriert oder eine Einladung annimmt, und die Firma ihre Sprache behält."
     },

@@ -82,7 +82,7 @@ const lastToken = (email, kind) => {
   return mail.text.match(new RegExp(`/#/portal/${kind}/([A-Za-z0-9_-]+)`))[1];
 };
 
-test('2FA: Einrichtung, Aktivierung und zweistufiger Login', opts, async () => {
+test('2FA: set-up, activation and sign-in in two steps', opts, async () => {
   const k = await portalClient('Kunde 2FA', 'zwei@kunde.de');
   const { p } = await session('zwei@kunde.de');
   const other = (await session('zwei@kunde.de')).p;
@@ -93,16 +93,16 @@ test('2FA: Einrichtung, Aktivierung und zweistufiger Login', opts, async () => {
   assert.match(url, /^otpauth:\/\/totp\/Marken%20GmbH:/);
   assert.ok(qr.startsWith('data:image/png;base64,'));
   const row = await db.get('SELECT portal_totp_secret, portal_totp_enabled FROM clients WHERE id=?', k.id);
-  assert.ok(row.portal_totp_secret.startsWith('v1:'), 'verschlüsselt gespeichert');
+  assert.ok(row.portal_totp_secret.startsWith('v1:'), 'stored encrypted');
   assert.equal(row.portal_totp_secret.includes(secret), false);
-  assert.equal(row.portal_totp_enabled, false, 'erst nach Bestätigung aktiv');
+  assert.equal(row.portal_totp_enabled, false, 'active only after confirming');
 
   assert.equal((await p.post('/api/portal/2fa/enable', { password: PW, code: '000000' })).status, 400);
   const enableCode = totp.totp(secret);
   assert.equal((await p.post('/api/portal/2fa/enable', { password: PW, code: enableCode })).status, 200);
   const me = (await p.get('/api/portal/me')).data;
-  assert.equal(me.client.totp_enabled, true, 'eigene Sitzung läuft mit neuem Cookie weiter');
-  assert.equal((await other.get('/api/portal/me')).status, 401, 'andere Sitzung ist widerrufen');
+  assert.equal(me.client.totp_enabled, true, 'the own session continues with a new cookie');
+  assert.equal((await other.get('/api/portal/me')).status, 401, 'the other session is revoked');
 
   // Stage 1: correct password → only totp_required, no cookie
   const step1 = await session('zwei@kunde.de');
@@ -128,7 +128,7 @@ test('2FA: Einrichtung, Aktivierung und zweistufiger Login', opts, async () => {
   assert.equal((await ok.p.get('/api/portal/me')).data.client.id, k.id);
 });
 
-test('2FA gilt auch für Anmeldelink und Einladung; Token wird erst mit gültigem Code verbraucht', opts, async () => {
+test('2FA also applies to the sign-in link and the invitation; the token is only used up with a valid code', opts, async () => {
   await portalClient('Kunde Link 2FA', 'link2fa@kunde.de');
   const secret = await enable2fa((await session('link2fa@kunde.de')).p, -1);
   const k = (await db.get("SELECT id FROM clients WHERE email='link2fa@kunde.de'"));
@@ -150,11 +150,11 @@ test('2FA gilt auch für Anmeldelink und Einladung; Token wird erst mit gültige
   const q = app.client();
   assert.deepEqual((await q.post('/api/portal/invite/accept', { token: invite, password: 'neu-passwort' })).data, { totp_required: true });
   assert.equal((await q.post('/api/portal/invite/accept', { token: invite, password: 'neu-passwort', code: codeAt(secret, 1) })).status, 200);
-  assert.equal((await p.get('/api/portal/me')).status, 401, 'neues Passwort widerruft ältere Sitzungen');
+  assert.equal((await p.get('/api/portal/me')).status, 401, 'a new password revokes older sessions');
   assert.equal((await q.get('/api/portal/me')).status, 200);
 });
 
-test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort durch Verwaltung', opts, async () => {
+test('revoking: sign out everywhere, change of password, switch off 2FA, password set by the administration', opts, async () => {
   const k = await portalClient('Kunde Widerruf', 'widerruf@kunde.de');
 
   // sign out everywhere
@@ -182,7 +182,7 @@ test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort du
   assert.equal((await c.post('/api/portal/2fa/disable', { password: PW })).status, 200);
   assert.equal((await c.get('/api/portal/me')).data.client.totp_enabled, false);
   assert.equal((await e.get('/api/portal/me')).status, 401);
-  assert.equal((await session('widerruf@kunde.de')).res.data.client.id, k.id, 'Login wieder ohne Code');
+  assert.equal((await session('widerruf@kunde.de')).res.data.client.id, k.id, 'sign-in without a code again');
 
   // the administration sets a new password → sessions end
   const f = (await session('widerruf@kunde.de')).p;
@@ -195,7 +195,7 @@ test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort du
   assert.equal((await g.get('/api/portal/me')).status, 200);
 });
 
-test('Admin: 2FA zurücksetzen (nur eigene Kunden, nicht als viewer), Secret nie in Antworten', opts, async () => {
+test('admin: reset 2FA (only own clients, not as viewer), secret never in responses', opts, async () => {
   const k = await portalClient('Kunde Reset', 'reset@kunde.de');
   const p = (await session('reset@kunde.de')).p;
   const secret = await enable2fa(p);
@@ -214,30 +214,30 @@ test('Admin: 2FA zurücksetzen (nur eigene Kunden, nicht als viewer), Secret nie
   for (const [name, body] of Object.entries(responses)) {
     const json = JSON.stringify(body);
     for (const needle of ['portal_totp_secret', 'portal_password_hash', sealed, secret]) {
-      assert.equal(json.includes(needle), false, `${name} enthält ${needle.slice(0, 20)}`);
+      assert.equal(json.includes(needle), false, `${name} contains ${needle.slice(0, 20)}`);
     }
   }
-  assert.ok(JSON.stringify(responses['GET /api/projects/:id']).includes('Kunde Reset'), 'Kunde bleibt im Projekt sichtbar');
-  assert.equal(responses['GET /api/clients/:id'].data.portal_totp_enabled, true, 'Admin sieht nur den Status');
+  assert.ok(JSON.stringify(responses['GET /api/projects/:id']).includes('Kunde Reset'), 'the client stays visible in the project');
+  assert.equal(responses['GET /api/clients/:id'].data.portal_totp_enabled, true, 'the admin only sees the status');
 
-  assert.equal((await ownerB.post(`/api/clients/${k.id}/portal-2fa-reset`)).status, 404, 'fremder Mandant');
+  assert.equal((await ownerB.post(`/api/clients/${k.id}/portal-2fa-reset`)).status, 404, 'other tenant');
   const viewer = app.client();
   await viewer.login('leser@test.de');
   assert.equal((await viewer.post(`/api/clients/${k.id}/portal-2fa-reset`)).status, 403);
   assert.equal((await p.get('/api/portal/me')).status, 200);
 
   assert.equal((await owner.post(`/api/clients/${k.id}/portal-2fa-reset`)).status, 200);
-  assert.equal((await p.get('/api/portal/me')).status, 401, 'Sitzungen enden');
+  assert.equal((await p.get('/api/portal/me')).status, 401, 'sessions end');
   const row = await db.get('SELECT portal_totp_secret, portal_totp_enabled FROM clients WHERE id=?', k.id);
   assert.equal(row.portal_totp_enabled, false);
   assert.equal(row.portal_totp_secret, null);
   const again = await session('reset@kunde.de');
-  assert.equal(again.res.data.client.id, k.id, 'Login ohne Code');
+  assert.equal(again.res.data.client.id, k.id, 'sign-in without a code');
   const audit = await db.get("SELECT * FROM activity_log WHERE entity='client' AND entity_id=? AND action='portal_2fa_reset'", k.id);
-  assert.ok(audit, 'Reset protokolliert');
+  assert.ok(audit, 'reset logged');
 });
 
-test('Branding: Logo, Markenfarbe und Begrüßung vor und nach der Anmeldung – nur öffentliche Firmenfelder', opts, async () => {
+test('branding: logo, brand colour and greeting before and after signing in – only public company fields', opts, async () => {
   const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   const put = await owner.put('/api/settings/company', {
     logo,
@@ -259,10 +259,10 @@ test('Branding: Logo, Markenfarbe und Begrüßung vor und nach der Anmeldung –
     'name', 'address1', 'address2', 'postal_code', 'city', 'state', 'country', 'email', 'phone', 'website', 'vat_number',
     'currency', 'locale', 'logo', 'brand_color', 'bank_details', 'invoice_footer', 'portal_welcome',
   ]);
-  for (const key of Object.keys(me.company)) assert.ok(allowed.has(key), `unerwartetes Firmenfeld ${key}`);
+  for (const key of Object.keys(me.company)) assert.ok(allowed.has(key), `unexpected company field ${key}`);
   const json = JSON.stringify(me);
   for (const needle of ['geheim-smtp', 'sk_test_geheim', 'intern', 'smtp', 'stripe', 'lock_']) {
-    assert.equal(json.includes(needle), false, `/me enthält ${needle}`);
+    assert.equal(json.includes(needle), false, `/me contains ${needle}`);
   }
 
   // before the sign-in: branding from the one-time link
@@ -272,12 +272,12 @@ test('Branding: Logo, Markenfarbe und Begrüßung vor und nach der Anmeldung –
   assert.equal(info.totp_required, false);
 });
 
-test('Passwort ändern bei aktiver 2FA nur mit Code (übernommene Sitzung macht sich nicht dauerhaft)', opts, async () => {
+test('changing the password with active 2FA only with a code (a hijacked session cannot make itself permanent)', opts, async () => {
   await portalClient('Code-Pflicht', 'codepflicht@kunde.de');
   const { p } = await session('codepflicht@kunde.de');
   const secret = await enable2fa(p);
-  const ohne = await p.post('/api/portal/password', { current: PW, new: 'ganz-neu-456' });
-  assert.equal(ohne.status, 400);
-  assert.match(ohne.data.error, /Code/);
+  const without = await p.post('/api/portal/password', { current: PW, new: 'ganz-neu-456' });
+  assert.equal(without.status, 400);
+  assert.match(without.data.error, /Code/);
   assert.equal((await p.post('/api/portal/password', { current: PW, new: 'ganz-neu-456', code: codeAt(secret, 1) })).status, 200);
 });

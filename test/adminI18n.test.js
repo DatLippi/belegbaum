@@ -12,23 +12,23 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
-test('at(): Platzhalter, Fallback auf Deutsch, dann Schlüssel', async () => {
+test('at(): placeholders, fallback to German, then the key', async () => {
   const i = await load('public/js/i18n/admin.js');
   i.registerMessages('t1', {
-    de: { hallo: 'Hallo {name}!', nur_de: 'Nur deutsch', zwei: '{a} und {b}' },
+    de: { hallo: 'Hallo {name}!', only_de: 'Nur deutsch', two: '{a} und {b}' },
     en: { hallo: 'Hello {name}!' },
   });
   i.initAdminI18n('de');
   assert.equal(i.at('t1.hallo', { name: 'Welt' }), 'Hallo Welt!');
   i.initAdminI18n('en');
   assert.equal(i.at('t1.hallo', { name: 'World' }), 'Hello World!');
-  assert.equal(i.at('t1.nur_de'), 'Nur deutsch', 'Fallback auf Deutsch');
-  assert.equal(i.at('t1.gibt_es_nicht'), 't1.gibt_es_nicht', 'Fallback auf den Schlüssel');
-  assert.equal(i.at('t1.zwei', { a: 1 }), '1 und {b}', 'unbekannte Platzhalter bleiben stehen');
+  assert.equal(i.at('t1.only_de'), 'Nur deutsch', 'fallback to German');
+  assert.equal(i.at('t1.gibt_es_nicht'), 't1.gibt_es_nicht', 'fallback to the key');
+  assert.equal(i.at('t1.two', { a: 1 }), '1 und {b}', 'unknown placeholders stay as they are');
   i.initAdminI18n('de');
 });
 
-test('at(): Pluralvarianten one/other mit {n}', async () => {
+test('at(): plural forms one/other with {n}', async () => {
   const i = await load('public/js/i18n/admin.js');
   i.registerMessages('t2', {
     de: { 'count.one': '{n} Rechnung', 'count.other': '{n} Rechnungen' },
@@ -43,25 +43,25 @@ test('at(): Pluralvarianten one/other mit {n}', async () => {
   i.initAdminI18n('de');
 });
 
-test('Sprache: Normalisierung, Browservorschlag, dir für RTL', async () => {
+test('language: normalisation, suggestion from the browser, dir for RTL', async () => {
   const i = await load('public/js/i18n/admin.js');
   assert.equal(i.normalizeLocale('en-US'), 'en');
   assert.equal(i.normalizeLocale('fr'), 'de');
   assert.equal(i.normalizeLocale(undefined), 'de');
   assert.equal(i.detectBrowserLocale('en-GB'), 'en');
-  assert.equal(i.detectBrowserLocale('ar-EG'), 'de', 'RTL nicht vorgeschlagen (ohne Übersetzung)');
+  assert.equal(i.detectBrowserLocale('ar-EG'), 'de', 'RTL is not suggested (no translation)');
   assert.equal(i.detectBrowserLocale('xx'), 'de');
   assert.equal(i.dirFor('de'), 'ltr');
   assert.equal(i.dirFor('en'), 'ltr');
   for (const l of i.RTL_LOCALES) assert.equal(i.dirFor(l), 'rtl', l);
   assert.equal(i.initAdminI18n('ar'), 'ar');
   assert.equal(i.getAdminDir(), 'rtl');
-  assert.deepEqual(i.SUPPORTED_LOCALES, ['de', 'en'], 'Umschalter zeigt nur DE/EN');
+  assert.deepEqual(i.SUPPORTED_LOCALES, ['de', 'en'], 'the switch only shows DE/EN');
   i.initAdminI18n('de');
   assert.equal(i.getAdminDir(), 'ltr');
 });
 
-test('setAdminLocale(): benachrichtigt nur bei echter Änderung', async () => {
+test('setAdminLocale(): notifies only on a real change', async () => {
   const i = await load('public/js/i18n/admin.js');
   i.initAdminI18n('de');
   const seen = [];
@@ -73,14 +73,14 @@ test('setAdminLocale(): benachrichtigt nur bei echter Änderung', async () => {
   assert.deepEqual(seen, ['en', 'de']);
 });
 
-test('Formatierung: Deutsch unverändert, Englisch lokalisiert', async () => {
+test('formatting: German unchanged, English localised', async () => {
   const i = await load('public/js/i18n/admin.js');
   i.initAdminI18n('de');
   assert.equal(i.fmtMoney(1234.5), '1.234,50 EUR');
   assert.equal(i.fmtNumber(1234.567, 1), '1.234,6');
   assert.equal(i.fmtDate('2026-09-29T10:00:00Z'), '29.09.2026');
   assert.equal(i.fmtDate(''), '–');
-  assert.equal(i.fmtDate('2026-02-31'), '31.02.2026', 'ungültige Tage bleiben unverändert');
+  assert.equal(i.fmtDate('2026-02-31'), '31.02.2026', 'invalid days stay unchanged');
   assert.equal(i.fmtDate('kein-datum'), 'kein-datum');
   i.initAdminI18n('en');
   assert.equal(i.fmtMoney(1234.5, 'USD'), '1,234.50 USD');
@@ -88,7 +88,7 @@ test('Formatierung: Deutsch unverändert, Englisch lokalisiert', async () => {
   i.initAdminI18n('de');
 });
 
-test('fehlender Schlüssel warnt einmalig (nur in Entwicklung)', async () => {
+test('a missing key warns once (only in development)', async () => {
   const i = await load('public/js/i18n/admin.js');
   i.resetI18nWarnings();
   const calls = [];
@@ -108,21 +108,21 @@ test('fehlender Schlüssel warnt einmalig (nur in Entwicklung)', async () => {
   }
 });
 
-test('Prüfwerkzeug: Parität, leere Werte, Platzhalter', async () => {
+test('check tool: parity, empty values, placeholders', async () => {
   const { checkParity } = await load('scripts/i18n-check.mjs');
   assert.deepEqual(checkParity({ de: { a: 'x {n}' }, en: { a: 'y {n}' } }), []);
   const errs = checkParity({
-    de: { nur_de: 'a', leer: 'b', ph: 'Hallo {name}', ok: 'ok' },
-    en: { nur_en: 'a', leer: '  ', ph: 'Hello {user}', ok: 'ok' },
+    de: { only_de: 'a', empty: 'b', ph: 'Hallo {name}', ok: 'ok' },
+    en: { only_en: 'a', empty: '  ', ph: 'Hello {user}', ok: 'ok' },
   });
-  assert.ok(errs.some((e) => e === 'EN missing: nur_de'));
-  assert.ok(errs.some((e) => e === 'DE missing: nur_en'));
-  assert.ok(errs.some((e) => e.startsWith('Empty value (en): leer')));
+  assert.ok(errs.some((e) => e === 'EN missing: only_de'));
+  assert.ok(errs.some((e) => e === 'DE missing: only_en'));
+  assert.ok(errs.some((e) => e.startsWith('Empty value (en): empty')));
   assert.ok(errs.some((e) => e.startsWith('Different placeholders: ph')));
   assert.equal(errs.length, 4);
 });
 
-test('Prüfwerkzeug: ungenutzte Schlüssel und Literal-Heuristik', async () => {
+test('check tool: unused keys and the heuristic for literals', async () => {
   const { findUnused, countGermanLiterals } = await load('scripts/i18n-check.mjs');
   const src = ["at('x.benutzt')", "labelKey: 'x.dyn'", "at('x.zahl', { n })"];
   assert.deepEqual(findUnused(['x.benutzt', 'x.dyn', 'x.zahl.one', 'x.zahl.other', 'x.frei'], src), ['x.frei']);
@@ -130,7 +130,7 @@ test('Prüfwerkzeug: ungenutzte Schlüssel und Literal-Heuristik', async () => {
   assert.equal(countGermanLiterals(code), 3);
 });
 
-test('Wörterbücher im Repository sind konsistent (DE/EN-Parität)', async () => {
+test('the dictionaries in the repository are consistent (DE/EN parity)', async () => {
   const admin = await load('public/js/i18n/admin.js');
   const { checkParity } = await load('scripts/i18n-check.mjs');
   await load('public/js/i18n/locales/app.js');
@@ -141,7 +141,7 @@ test('Wörterbücher im Repository sind konsistent (DE/EN-Parität)', async () =
   assert.deepEqual(checkParity({ de: real(all.de), en: real(all.en) }), []);
 });
 
-test('Jeder Schlüssel, den die Oberfläche mit at() nutzt, steht auf Deutsch und Englisch im Wörterbuch', async () => {
+test('every key that the interface uses with at() is in the dictionary in German and English', async () => {
   const fs = require('node:fs');
   const admin = await load('public/js/i18n/admin.js');
   const localeDir = path.join(ROOT, 'public/js/i18n/locales');

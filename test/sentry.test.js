@@ -11,7 +11,7 @@ function recorder() {
   return { calls, transport: async (url, init) => calls.push({ url, init }) };
 }
 
-test('sentry: DSN wird zu Envelope-URL und Schlüssel', () => {
+test('sentry: the DSN becomes the envelope URL and the key', () => {
   assert.deepEqual(sentry.parseDsn(DSN), {
     publicKey: 'abc123',
     projectId: '42',
@@ -20,11 +20,11 @@ test('sentry: DSN wird zu Envelope-URL und Schlüssel', () => {
   assert.equal(sentry.parseDsn('https://key@sentry.example.com/unter/7').envelopeUrl, 'https://sentry.example.com/unter/api/7/envelope/');
   assert.equal(sentry.parseDsn(''), null);
   assert.equal(sentry.parseDsn('kein-dsn'), null);
-  assert.equal(sentry.parseDsn('https://o1.ingest.sentry.io/42'), null, 'ohne Schlüssel');
+  assert.equal(sentry.parseDsn('https://o1.ingest.sentry.io/42'), null, 'without a key');
   assert.equal(sentry.parseDsn('ftp://k@host/1'), null);
 });
 
-test('sentry: ohne DSN deaktiviert – nichts wird gesendet', async () => {
+test('sentry: disabled without a DSN – nothing is sent', async () => {
   const r = recorder();
   const client = sentry.createClient({ dsn: '', transport: r.transport });
   assert.equal(client.enabled, false);
@@ -32,7 +32,7 @@ test('sentry: ohne DSN deaktiviert – nichts wird gesendet', async () => {
   assert.equal(r.calls.length, 0);
 });
 
-test('sentry: Envelope mit Auth-Header und datensparsamem Event', async () => {
+test('sentry: envelope with an auth header and a data-minimised event', async () => {
   const r = recorder();
   const client = sentry.createClient({ dsn: DSN, transport: r.transport });
   const ctx = {
@@ -64,15 +64,15 @@ test('sentry: Envelope mit Auth-Header und datensparsamem Event', async () => {
   assert.equal(event.tags.request_id, 'req-9');
   assert.equal(event.tags.company_id, '2');
   assert.deepEqual(event.user, { id: '5' });
-  assert.deepEqual(event.request, { method: 'GET', url: '/api/clients' }, 'Query (Suchbegriffe) wird entfernt');
+  assert.deepEqual(event.request, { method: 'GET', url: '/api/clients' }, 'the query (search terms) is removed');
   assert.deepEqual(event.fingerprint, ['fp1']);
   assert.match(event.event_id, /^[0-9a-f]{32}$/);
   for (const secret of ['max@example.com', 'geheim', 'Mustermann']) {
-    assert.ok(!init.body.includes(secret), `darf nicht übertragen werden: ${secret}`);
+    assert.ok(!init.body.includes(secret), `must not be transmitted: ${secret}`);
   }
 });
 
-test('sentry: gleiche Fehler werden gedrosselt', async () => {
+test('sentry: identical errors are throttled', async () => {
   const r = recorder();
   let now = 1_000_000;
   const client = sentry.createClient({ dsn: DSN, transport: r.transport, throttleMs: 60000, now: () => now });
@@ -84,7 +84,7 @@ test('sentry: gleiche Fehler werden gedrosselt', async () => {
   assert.equal(r.calls.length, 3);
 });
 
-test('sentry: Übertragungsfehler werfen nicht', async () => {
+test('sentry: transmission errors do not throw', async () => {
   const client = sentry.createClient({
     dsn: DSN,
     transport: async () => {
@@ -100,10 +100,10 @@ test('sentry: Übertragungsfehler werfen nicht', async () => {
   }
 });
 
-test('sentry: Stackframes älteste zuerst, eigene Dateien relativ und in_app', () => {
+test('sentry: stack frames oldest first, own files relative and in_app', () => {
   const frames = sentry.parseFrames(new Error('x').stack);
   const own = frames.filter((f) => f.in_app);
   assert.ok(own.length >= 1);
-  assert.equal(own[own.length - 1].filename, 'test/sentry.test.js', 'jüngster eigener Frame zuletzt');
+  assert.equal(own[own.length - 1].filename, 'test/sentry.test.js', 'latest own frame last');
   assert.ok(frames.every((f) => Number.isInteger(f.lineno)));
 });

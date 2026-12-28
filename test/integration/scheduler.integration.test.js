@@ -17,14 +17,14 @@ test.after(async () => {
   if (enabled) await db.pool.end();
 });
 
-test('runAllJobs: ohne Firmen keine Fehler', { skip: !enabled }, async () => {
+test('runAllJobs: no errors without companies', { skip: !enabled }, async () => {
   await reset();
   const summary = await scheduler.runAllJobs({ logger: quiet });
   assert.equal(summary.companies, 0);
   assert.deepEqual(summary.errors, []);
 });
 
-test('runAllJobs: fällige wiederkehrende Ausgabe wird erzeugt', { skip: !enabled }, async () => {
+test('runAllJobs: a due recurring expense is created', { skip: !enabled }, async () => {
   await reset();
   const { company } = await seedCompany();
   await db.run(
@@ -37,10 +37,10 @@ test('runAllJobs: fällige wiederkehrende Ausgabe wird erzeugt', { skip: !enable
   const row = await db.get('SELECT COUNT(*) AS n FROM expenses WHERE company_id=?', company.id);
   assert.equal(row.n, 1);
   const rec = await db.get('SELECT next_run_date FROM recurring_expenses WHERE company_id=?', company.id);
-  assert.ok(rec.next_run_date > '2000-01-01', 'next_run_date nicht fortgeschrieben');
+  assert.ok(rec.next_run_date > '2000-01-01', 'next_run_date not moved on');
 });
 
-test('runAllJobs: fällige wiederkehrende Rechnung wird erzeugt', { skip: !enabled }, async () => {
+test('runAllJobs: a due recurring invoice is created', { skip: !enabled }, async () => {
   await reset();
   const { company, client } = await seedCompany();
   const rec = await db.run(
@@ -59,7 +59,7 @@ test('runAllJobs: fällige wiederkehrende Rechnung wird erzeugt', { skip: !enabl
   assert.equal(inv.n, 1);
 });
 
-test('runAllJobs: überfällige Rechnung erzeugt Mahnung', { skip: !enabled }, async () => {
+test('runAllJobs: an overdue invoice creates a reminder', { skip: !enabled }, async () => {
   await reset();
   const { company, client } = await seedCompany();
   await db.run(
@@ -71,7 +71,7 @@ test('runAllJobs: überfällige Rechnung erzeugt Mahnung', { skip: !enabled }, a
   assert.equal((await scheduler.runAllJobs({ logger: quiet })).reminders, 0);
   await db.run('UPDATE companies SET dunning_enabled=true WHERE id=?', company.id);
   const summary = await scheduler.runAllJobs({ logger: quiet });
-  assert.ok(summary.reminders >= 1, `erwartet >=1 Mahnung, war ${summary.reminders}`);
+  assert.ok(summary.reminders >= 1, `expected >=1 reminder, got ${summary.reminders}`);
   const r = await db.get('SELECT COUNT(*) AS n FROM invoice_reminders WHERE company_id=?', company.id);
   assert.ok(r.n >= 1);
 });

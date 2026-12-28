@@ -80,7 +80,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Kennzahlen in Firmenwährung, nur eigene Firma', opts, async () => {
+test('key figures in company currency, only the own company', opts, async () => {
   const d = (await a.get('/api/dashboard')).data.data;
   const sum = (filter) => expenses.filter(filter).reduce((s, e) => s + e.amount, 0);
   assert.deepEqual(d.kpis, {
@@ -95,7 +95,7 @@ test('Kennzahlen in Firmenwährung, nur eigene Firma', opts, async () => {
   });
 });
 
-test('Status-Übersicht, Kunden-Rangliste und letzte Belege/Zahlungen', opts, async () => {
+test('status overview, client ranking and latest documents/payments', opts, async () => {
   const d = (await a.get('/api/dashboard')).data.data;
   const status = Object.fromEntries(d.statusCounts.map((s) => [s.status, [Number(s.count), Number(s.total)]]));
   assert.deepEqual(status, { paid: [2, 700], partial: [1, 100], draft: [1, 300], cancelled: [1, 400], sent: [1, 500] });
@@ -111,7 +111,7 @@ test('Status-Übersicht, Kunden-Rangliste und letzte Belege/Zahlungen', opts, as
   assert.deepEqual(d.recentPayments.map((p) => Number(p.amount)), [600, 50, 100]);
 });
 
-test('12-Monats-Reihe: Umsatz nach Zahlungsmonat, Ausgaben nach Belegdatum', opts, async () => {
+test('12-month series: revenue by month of payment, expenses by document date', opts, async () => {
   const d = (await a.get('/api/dashboard')).data.data;
   const months = utils.lastMonths(today.slice(0, 7), 12);
   assert.deepEqual(d.revenueByMonth.map((r) => r.month), months);
@@ -123,7 +123,7 @@ test('12-Monats-Reihe: Umsatz nach Zahlungsmonat, Ausgaben nach Belegdatum', opt
   assert.deepEqual(d.revenueByMonth, expected);
 });
 
-test('ohne Leserechte: Kennzahlen null, Listen leer, Bereiche in hidden', opts, async () => {
+test('without read rights: key figures null, lists empty, areas in hidden', opts, async () => {
   const { user } = await seedUser({ email: 'dash-viewer@test.de', companyId: companyA.id, role: 'viewer' });
   const rights = { invoices: 'none', expenses: 'none', reports: 'none' };
   assert.equal((await a.put(`/api/companies/users/${user.id}`, { role: 'viewer', permissions: rights })).status, 200);

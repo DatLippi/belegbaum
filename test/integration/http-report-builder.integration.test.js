@@ -69,7 +69,7 @@ test.after(async () => {
 
 const sumCol = (res, key) => res.data.data.reduce((s, r) => s + r[key], 0);
 
-test('Summen je Kunde und Monat stimmen (Entwurf raus, Gutschrift negativ)', opts, async () => {
+test('totals per client and month are right (draft out, credit note negative)', opts, async () => {
   const res = await a.post(RUN, {
     definition: {
       entity: 'invoices',
@@ -81,7 +81,7 @@ test('Summen je Kunde und Monat stimmen (Entwurf raus, Gutschrift negativ)', opt
   const rows = Object.fromEntries(res.data.data.map((r) => [`${r.client_name}|${r.invoice_date_month}`, r]));
   assert.equal(rows['Kunde Eins|2026-01'].sum_total, 357);
   assert.equal(rows['Kunde Eins|2026-01'].count, 2);
-  assert.equal(rows['Kunde Zwei|2026-02'].sum_total, 297.5, '357 - 59,50 Gutschrift');
+  assert.equal(rows['Kunde Zwei|2026-02'].sum_total, 297.5, '357 - 59.50 credit note');
   assert.equal(rows['Kunde Zwei|2026-02'].count, 2);
   assert.equal(res.data.data.length, 2);
   assert.equal(res.data.totals.sum_total, 654.5);
@@ -92,7 +92,7 @@ test('Summen je Kunde und Monat stimmen (Entwurf raus, Gutschrift negativ)', opt
   assert.equal(withDrafts.data.data[0].sum_total, 654.5 + 1190);
 });
 
-test('Filter, Zeitraum, Quartal, Durchschnitt/Min/Max', opts, async () => {
+test('filter, period, quarter, average/min/max', opts, async () => {
   const feb = await a.post(RUN, {
     definition: { entity: 'invoices', from: '2026-02-01', to: '2026-02-28', metrics: [{ fn: 'sum', field: 'total' }] },
   });
@@ -122,7 +122,7 @@ test('Filter, Zeitraum, Quartal, Durchschnitt/Min/Max', opts, async () => {
   assert.equal(between.data.data[0].count, 2);
 });
 
-test('weitere Datenquellen: Ausgaben, Zeiten, Einzelansicht mit Paginierung', opts, async () => {
+test('further data sources: expenses, times, single view with pagination', opts, async () => {
   const exp = await a.post(RUN, { definition: { entity: 'expenses', group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }], sort: { field: 'sum_amount', dir: 'desc' } } });
   assert.deepEqual(exp.data.data.map((r) => [r.category, r.sum_amount]), [['Büro', 100], ['Reise', 25]]);
   assert.equal(exp.data.totals.sum_amount, 125);
@@ -139,21 +139,21 @@ test('weitere Datenquellen: Ausgaben, Zeiten, Einzelansicht mit Paginierung', op
   assert.equal(detail.data.data.length, 2);
   assert.equal(detail.data.limit, 2);
   assert.equal(detail.data.offset, 1);
-  assert.equal(detail.data.data[0].expense_date, '2026-01-25', 'neueste zuerst, Offset 1');
+  assert.equal(detail.data.data[0].expense_date, '2026-01-25', 'newest first, offset 1');
 
   const capped = await a.post(RUN, { definition: { entity: 'expenses', limit: 2 } });
   assert.equal(capped.data.data.length, 2);
   assert.equal(capped.data.truncated, true);
 });
 
-test('Meta liefert Felder und Grenzen', opts, async () => {
+test('the metadata returns fields and limits', opts, async () => {
   const res = await a.get('/api/reports/builder/meta');
   assert.equal(res.status, 200);
   assert.ok(res.data.data.entities.invoices.fields.some((f) => f.key === 'total'));
   assert.equal(res.data.data.limits.max_rows, 5000);
 });
 
-test('Mandantentrennung: Firma B sieht nichts von A (und umgekehrt)', opts, async () => {
+test('tenant separation: company B sees nothing of A (and the other way round)', opts, async () => {
   const res = await b.post(RUN, { definition: { entity: 'invoices', group_by: ['client_name'], metrics: [{ fn: 'sum', field: 'total' }] } });
   assert.equal(res.status, 200);
   assert.deepEqual(res.data.data.map((r) => r.client_name), ['Kunde von B']);
@@ -164,7 +164,7 @@ test('Mandantentrennung: Firma B sieht nichts von A (und umgekehrt)', opts, asyn
   assert.equal(time.data.data[0].count, 0);
 });
 
-test('gespeicherte Auswertungen: CRUD, Ausführen, fremde Firma → 404', opts, async () => {
+test('saved reports: CRUD, running, other company → 404', opts, async () => {
   const definition = { entity: 'expenses', group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] };
   const bad = await a.post('/api/reports/saved', { name: '', definition });
   assert.equal(bad.status, 400);
@@ -175,7 +175,7 @@ test('gespeicherte Auswertungen: CRUD, Ausführen, fremde Firma → 404', opts, 
   assert.equal(created.status, 201);
   const id = created.data.data.id;
   assert.equal(created.data.data.definition.entity, 'expenses');
-  assert.equal((await a.post('/api/reports/saved', { name: 'Ausgaben je Kategorie', definition })).status, 409, 'Name je Firma eindeutig');
+  assert.equal((await a.post('/api/reports/saved', { name: 'Ausgaben je Kategorie', definition })).status, 409, 'name unique per company');
   // the same name in company B is allowed
   assert.equal((await b.post('/api/reports/saved', { name: 'Ausgaben je Kategorie', definition })).status, 201);
 
@@ -201,7 +201,7 @@ test('gespeicherte Auswertungen: CRUD, Ausführen, fremde Firma → 404', opts, 
   assert.equal((await a.post(`/api/reports/saved/${id}/run`)).status, 404);
 });
 
-test('Injection-Versuche → 400, ohne Wirkung', opts, async () => {
+test('injection attempts → 400, without effect', opts, async () => {
   const attempts = [
     { entity: 'invoices', filters: [{ field: 'id; DROP TABLE invoices; --', op: 'eq', value: 1 }] },
     { entity: 'invoices', filters: [{ field: 'total', op: "eq' OR '1'='1", value: 1 }] },
@@ -226,13 +226,13 @@ test('Injection-Versuche → 400, ohne Wirkung', opts, async () => {
   assert.equal(safe.status, 200);
   assert.equal(safe.data.data[0].count, 0);
   const still = await a.post(RUN, { definition: { entity: 'invoices', metrics: [{ fn: 'count' }] } });
-  assert.equal(still.data.data[0].count, 4, 'Tabelle unverändert (ohne Entwurf)');
+  assert.equal(still.data.data[0].count, 4, 'table unchanged (without the draft)');
   // Limits of the limit
   assert.equal((await a.post(RUN, { definition: { entity: 'invoices', limit: 5001 } })).status, 400);
   assert.equal((await a.post(RUN, { definition: { entity: 'invoices', group_by: ['status', 'currency', 'client_name', 'invoice_type'] } })).status, 400);
 });
 
-test('Englisch: Metadaten, Spalten und CSV in der Sprache des Benutzers', opts, async () => {
+test('English: metadata, columns and CSV in the language of the user', opts, async () => {
   assert.equal((await a.put('/api/settings/profile', { locale: 'en' })).status, 200);
   try {
     const meta = (await a.get('/api/reports/builder/meta')).data.data;
@@ -249,7 +249,7 @@ test('Englisch: Metadaten, Spalten und CSV in der Sprache des Benutzers', opts, 
   }
 });
 
-test('CSV-Export', opts, async () => {
+test('CSV export', opts, async () => {
   const res = await a.post(`${RUN}?format=csv`, { definition: { entity: 'expenses', group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] } });
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /text\/csv/);
@@ -264,7 +264,7 @@ test('CSV-Export', opts, async () => {
   assert.equal((await a.post(`${RUN}?format=csv`, { definition: { entity: 'nope' } })).status, 400);
 });
 
-test('Rollen: viewer/accountant führen aus, speichern nur mit Schreibrecht; reports:none → 403', opts, async () => {
+test('roles: viewer/accountant run, save only with the write right; reports:none → 403', opts, async () => {
   const definition = { entity: 'expenses', metrics: [{ fn: 'sum', field: 'amount' }] };
   const saved = (await a.post('/api/reports/saved', { name: 'Für Rollen', definition })).data.data;
 
@@ -303,5 +303,5 @@ test('Rollen: viewer/accountant führen aus, speichern nur mit Schreibrecht; rep
   ]) {
     assert.equal((await none.request(m, url, { body })).status, 403, `${m} ${url}`);
   }
-  assert.equal((await a.get('/api/reports/saved')).data.data.some((r) => r.id === saved.id), true, 'nichts wurde gelöscht');
+  assert.equal((await a.get('/api/reports/saved')).data.data.some((r) => r.id === saved.id), true, 'nothing was deleted');
 });

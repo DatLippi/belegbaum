@@ -22,7 +22,7 @@ function endpointFacts() {
 
 test.after(() => require('../src/db').pool.end());
 
-test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht', async () => {
+test('step state: exhaustive over fact, manual mark and read right', async () => {
   const { stepState, isManual } = await load('public/js/tutorial/progress.js');
   const values = [null, undefined, 0, 1, 2, true, false];
   const steps = [
@@ -42,7 +42,7 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
           const st = stepState(step, { x: v }, manual, () => allowed);
           const label = JSON.stringify({ step, v, manualOn, allowed, st });
           if (step.module && !allowed) {
-            assert.equal(st, 'locked', `ohne Leserecht gesperrt: ${label}`);
+            assert.equal(st, 'locked', `locked without the read right: ${label}`);
             continue;
           }
           if (step.fact) {
@@ -51,7 +51,7 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
             if (v === null || v === undefined) assert.equal(st, 'locked', label);
             else if (typeof v === 'boolean') assert.equal(st, v ? 'done' : 'open', label);
             else assert.equal(st, v >= (step.min ?? 1) ? 'done' : 'open', label);
-            assert.equal(stepState(step, { x: v }, new Set(), () => allowed), st, `manueller Haken wirkungslos: ${label}`);
+            assert.equal(stepState(step, { x: v }, new Set(), () => allowed), st, `manual tick without effect: ${label}`);
           } else {
             assert.equal(isManual(step), true);
             assert.equal(st, manualOn ? 'done' : 'open', label);
@@ -63,7 +63,7 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
   assert.equal(cases, steps.length * values.length * 4);
 });
 
-test('Schrittzustand: die Stufe des Schritts entscheidet, ohne Angabe genügt Leserecht', async () => {
+test('step state: the level of the step decides, the read right is enough if none is given', async () => {
   const { stepState } = await load('public/js/tutorial/progress.js');
   const ranks = { none: 0, read: 1, write: 2 };
   for (const level of [undefined, 'read', 'write']) {
@@ -74,19 +74,19 @@ test('Schrittzustand: die Stufe des Schritts entscheidet, ohne Angabe genügt Le
         return rank >= ranks[lvl];
       };
       const st = stepState({ id: 'a', module: 'm', level, route: '/' }, {}, new Set(['a']), can);
-      assert.equal(st, rank >= ranks[level || 'read'] ? 'done' : 'locked', `Stufe ${level}, Recht ${granted}`);
+      assert.equal(st, rank >= ranks[level || 'read'] ? 'done' : 'locked', `level ${level}, right ${granted}`);
       assert.deepEqual(asked, [['m', level || 'read']]);
     }
   }
 });
 
-test('Schrittzustand ohne Rechteangabe: alles lesbar', async () => {
+test('step state without rights given: everything readable', async () => {
   const { stepState } = await load('public/js/tutorial/progress.js');
   assert.equal(stepState({ id: 'a', fact: 'x', module: 'm', route: '/' }, { x: 1 }, new Set()), 'done');
   assert.equal(stepState({ id: 'a', fact: 'x', module: 'm', route: '/' }, { x: 0 }, new Set()), 'open');
 });
 
-test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächster Schritt ist der erste offene', async () => {
+test('chapter and total: done ≤ countable, locked does not count, the next step is the first open one', async () => {
   const { chapterProgress, overallProgress, stepState } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
   const keys = [...new Set(CHAPTERS.flatMap((c) => c.steps.map((s) => s.fact).filter(Boolean)))];
@@ -103,9 +103,9 @@ test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächste
     let total = 0;
     for (const ch of CHAPTERS) {
       const p = chapterProgress(ch, facts, manual, canRead);
-      assert.ok(p.done <= p.total, 'erledigt ≤ zählbar');
+      assert.ok(p.done <= p.total, 'done ≤ countable');
       assert.equal(p.total, ch.steps.filter((s) => stepState(s, facts, manual, canRead) !== 'locked').length);
-      assert.equal(p.done, ch.steps.filter((s) => stepState(s, facts, manual, canRead) === 'done').length, 'erledigt genau gezählt');
+      assert.equal(p.done, ch.steps.filter((s) => stepState(s, facts, manual, canRead) === 'done').length, 'done counted exactly');
       assert.equal(p.complete, p.total > 0 && p.done === p.total);
       done += p.done;
       total += p.total;
@@ -113,40 +113,40 @@ test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächste
     const o = overallProgress(CHAPTERS, facts, manual, canRead);
     assert.equal(o.done, done);
     assert.equal(o.total, total);
-    assert.equal(o.percent, total ? Math.round((done / total) * 100) : 0, 'Prozent aus erledigt/zählbar');
+    assert.equal(o.percent, total ? Math.round((done / total) * 100) : 0, 'percentage from done/countable');
     const firstOpen = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => stepState(s, facts, manual, canRead) === 'open');
     assert.deepEqual(o.next, firstOpen ? { chapter: firstOpen.c.id, step: firstOpen.s.id } : null);
   }
 });
 
-test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, Route und Ziel vorhanden', async () => {
+test('chapters: unique IDs, every data rule names a fact of the endpoint, route and target present', async () => {
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
   const facts = endpointFacts();
   const ids = CHAPTERS.flatMap((c) => c.steps.map((s) => s.id));
-  assert.equal(new Set(ids).size, ids.length, 'Schritt-IDs eindeutig');
-  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, CHAPTERS.length, 'Kapitel-IDs eindeutig');
-  assert.ok(CHAPTERS.length >= 8, 'mindestens 8 Kapitel');
+  assert.equal(new Set(ids).size, ids.length, 'step IDs unique');
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, CHAPTERS.length, 'chapter IDs unique');
+  assert.ok(CHAPTERS.length >= 8, 'at least 8 chapters');
   const { MODULE_IDS } = require('../src/permissions');
   const COMPANY_FACTS = ['company_profile', 'company_logo', 'lock_date', 'team_members'];
   const css = fs.readFileSync(path.join(__dirname, '..', 'public/css/app.css'), 'utf8');
   for (const c of CHAPTERS) {
-    assert.ok(css.includes(`[data-area="${c.area}"]`), `${c.id}: Bereich ${c.area} hat eine Farbe`);
-    assert.ok(c.steps.length >= 2 && c.steps.length <= 5, `${c.id}: 2–5 Schritte`);
+    assert.ok(css.includes(`[data-area="${c.area}"]`), `${c.id}: area ${c.area} has a colour`);
+    assert.ok(c.steps.length >= 2 && c.steps.length <= 5, `${c.id}: 2–5 steps`);
     for (const s of c.steps) {
-      if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: Fakt ${s.fact} liefert der Endpunkt nicht`);
-      if (s.module) assert.ok(MODULE_IDS.includes(s.module), `${s.id}: Modul ${s.module} gibt es nicht`);
+      if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: fact ${s.fact} is not returned by the endpoint`);
+      if (s.module) assert.ok(MODULE_IDS.includes(s.module), `${s.id}: module ${s.module} does not exist`);
       // Whoever may only read gets no task they cannot carry out
-      if (s.level) assert.ok(s.module && ['read', 'write'].includes(s.level), `${s.id}: Stufe ${s.level} braucht ein Modul`);
-      if (s.fact) assert.equal(s.level, 'write', `${s.id}: wer den Fakt erzeugt, muss schreiben dürfen`);
-      if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, 'admin', `${s.id}: Firmenangaben ändert die Verwaltung`);
-      assert.match(s.route, /^\/[a-z]/, `${s.id}: Route`);
-      assert.ok(s.target, `${s.id}: Ziel`);
-      if (s.needs) assert.ok(facts.has(s.needs.fact) && /^\/[a-z]/.test(s.needs.route) && s.needs.target, `${s.id}: Voraussetzung vollständig`);
+      if (s.level) assert.ok(s.module && ['read', 'write'].includes(s.level), `${s.id}: level ${s.level} needs a module`);
+      if (s.fact) assert.equal(s.level, 'write', `${s.id}: whoever creates the fact must have the write right`);
+      if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, 'admin', `${s.id}: the administration changes the company details`);
+      assert.match(s.route, /^\/[a-z]/, `${s.id}: route`);
+      assert.ok(s.target, `${s.id}: target`);
+      if (s.needs) assert.ok(facts.has(s.needs.fact) && /^\/[a-z]/.test(s.needs.route) && s.needs.target, `${s.id}: requirement complete`);
     }
   }
 });
 
-test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () => {
+test('tutorial texts: every chapter and every step in DE and EN', async () => {
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
   const admin = await load('public/js/i18n/admin.js');
   await load('public/js/i18n/locales/tutorial.js');
@@ -167,14 +167,14 @@ test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () =>
   }
 });
 
-test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten Besuch, Reihenfolge wie jetzt', async () => {
+test('done since the last visit: only what is new, never on the first visit, order as now', async () => {
   const { freshlyDone, doneIds } = await load('public/js/tutorial/progress.js');
   const ids = ['a', 'b', 'c', 'd'];
   // All subsets as the earlier and the present state
   const subsets = [];
   for (let m = 0; m < 1 << ids.length; m++) subsets.push(ids.filter((_, i) => m & (1 << i)));
   for (const now of subsets) {
-    assert.deepEqual(freshlyDone(null, now), [], 'erster Besuch feiert nichts');
+    assert.deepEqual(freshlyDone(null, now), [], 'the first visit celebrates nothing');
     for (const prev of subsets) {
       const got = freshlyDone(prev, now);
       assert.deepEqual(got, now.filter((x) => !prev.includes(x)));
@@ -183,10 +183,10 @@ test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten
   }
   const chapters = [{ steps: [{ id: 'p', fact: 'x' }, { id: 'q', fact: 'y', module: 'm' }, { id: 'r' }] }];
   assert.deepEqual(doneIds(chapters, { x: 1, y: 3 }, new Set(['r']), () => true), ['p', 'q', 'r']);
-  assert.deepEqual(doneIds(chapters, { x: 0, y: 3 }, new Set(), (mod) => mod !== 'm'), [], 'gesperrt zählt nicht als erledigt');
+  assert.deepEqual(doneIds(chapters, { x: 0, y: 3 }, new Set(), (mod) => mod !== 'm'), [], 'locked does not count as done');
 });
 
-test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt; Zählung bleibt gleich', async () => {
+test('up next: continue in the preferred chapter, otherwise the first open step; the count stays the same', async () => {
   const { overallProgress } = await load('public/js/tutorial/progress.js');
   const chapters = [
     { id: 'k1', area: 'x', steps: [{ id: 'a', fact: 'a', route: '/' }, { id: 'b', fact: 'b', route: '/' }] },
@@ -210,12 +210,12 @@ test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt
       const pc = chapters.find((c) => c.id === prefer);
       const openInPrefer = pc ? pc.steps.find((s) => !facts[s.id]) : null;
       if (openInPrefer) assert.deepEqual(got.next, { chapter: prefer, step: openInPrefer.id });
-      else assert.deepEqual(got.next, plain.next, 'ohne offenen Schritt im bevorzugten Kapitel gilt die Kapitelreihenfolge');
+      else assert.deepEqual(got.next, plain.next, 'without an open step in the preferred chapter the order of the chapters applies');
     }
   }
 });
 
-test('Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benutzt; Unbekanntes zählt nie', async () => {
+test('start chapter: address before tour before freshly done before last used; unknown ones never count', async () => {
   const { startChapter } = await load('public/js/tutorial/progress.js');
   const chapters = [
     { id: 'k1', area: 'x', steps: [{ id: 'a', route: '/' }] },
@@ -231,28 +231,28 @@ test('Startkapitel: Adresse vor Führung vor frisch Erledigtem vor zuletzt benut
     const prefer = known(guide) || freshCh || known(last);
     assert.equal(got.prefer, prefer);
     assert.equal(got.current, known(query) || prefer);
-    for (const v of [got.current, got.prefer]) assert.ok(v === null || chapters.some((c) => c.id === v), 'nur bekannte Kapitel');
+    for (const v of [got.current, got.prefer]) assert.ok(v === null || chapters.some((c) => c.id === v), 'only known chapters');
   }
 });
 
-test('Fakten und Rechte: jede Zählung hat einen eigenen Schlüssel und prüft dasselbe Modul wie ihre Tutorial-Schritte', async () => {
+test('facts and rights: every count has a key of its own and checks the same module as its tutorial steps', async () => {
   const onboard = require('../src/routes/onboard');
   const { PROGRESS_COUNTS } = onboard;
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
   const keys = PROGRESS_COUNTS.map(([k]) => k);
-  assert.equal(new Set(keys).size, keys.length, 'Schlüssel eindeutig');
+  assert.equal(new Set(keys).size, keys.length, 'keys unique');
   const moduleOf = new Map(PROGRESS_COUNTS.map(([k, mod]) => [k, mod]));
   const steps = CHAPTERS.flatMap((c) => c.steps).filter((s) => moduleOf.has(s.fact));
-  assert.ok(steps.length >= 15, 'die Zählungen werden im Tutorial benutzt');
-  for (const s of steps) assert.equal(moduleOf.get(s.fact), s.module, `${s.id}: Fakt ${s.fact} gehört zu Modul ${s.module}`);
+  assert.ok(steps.length >= 15, 'the counts are used in the tutorial');
+  for (const s of steps) assert.equal(moduleOf.get(s.fact), s.module, `${s.id}: fact ${s.fact} belongs to module ${s.module}`);
 });
 
-test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen und nur für Schritte zum Abhaken', async () => {
+test('first invoice: applies until the invoice is issued, afterwards only if started and only for steps to tick off', async () => {
   const { missionState, stepState } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
   const byId = Object.fromEntries(CHAPTERS.flatMap((c) => c.steps.map((s) => [s.id, { chapter: c.id, step: s }])));
   assert.deepEqual(MISSION, ['company_profile', 'client', 'invoice_draft', 'invoice_issue', 'invoice_pdf']);
-  assert.equal(missionState(CHAPTERS, MISSION, null, new Set(), undefined, true), null, 'Stand unbekannt');
+  assert.equal(missionState(CHAPTERS, MISSION, null, new Set(), undefined, true), null, 'state unknown');
   const values = [null, 0, 1];
   let shown = 0;
   for (const company_profile of [false, true]) for (const clients of values) for (const invoices of values) for (const invoices_issued of values)
@@ -281,22 +281,22 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
   assert.equal(missionState(only, ['m'], {}, new Set(), undefined, true).next.step, 'm');
 });
 
-test('Erste Rechnung geschafft: nur begonnen und mit allen Schritten erledigt', async () => {
+test('first invoice completed: only if started and with all steps done', async () => {
   const { missionComplete } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS, MISSION } = await load('public/js/tutorial/chapters.js');
   const all = { company_profile: true, clients: 1, invoices: 1, invoices_issued: 1 };
   const pdf = new Set(['invoice_pdf']);
   assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, undefined, true), true);
-  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf), false, 'nicht begonnen');
-  assert.equal(missionComplete(CHAPTERS, MISSION, null, pdf, undefined, true), false, 'Stand unbekannt');
-  assert.equal(missionComplete(CHAPTERS, MISSION, all, new Set(), undefined, true), false, 'PDF fehlt');
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf), false, 'not started');
+  assert.equal(missionComplete(CHAPTERS, MISSION, null, pdf, undefined, true), false, 'state unknown');
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, new Set(), undefined, true), false, 'PDF is missing');
   for (const key of Object.keys(all)) for (const v of [0, null]) {
     assert.equal(missionComplete(CHAPTERS, MISSION, { ...all, [key]: v }, pdf, undefined, true), false, `${key}=${v}`);
   }
-  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, (_mod, level) => level === 'read', true), false, 'gesperrt');
+  assert.equal(missionComplete(CHAPTERS, MISSION, all, pdf, (_mod, level) => level === 'read', true), false, 'locked');
 });
 
-test('Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteht; sonst zum Schritt', async () => {
+test('show me: if the requirement is known to be missing, go where it is created; otherwise to the step', async () => {
   const { spotFor } = await load('public/js/tutorial/progress.js');
   const step = { id: 's', route: '/a', target: '#a', needs: { fact: 'x', route: '/b', target: '#b' } };
   assert.deepEqual(spotFor(step, { x: 0 }), { route: '/b', target: '#b', text: 'missing' });
@@ -304,7 +304,7 @@ test('Zeig es mir: fehlt nachweislich die Voraussetzung, dorthin, wo sie entsteh
   assert.deepEqual(spotFor({ id: 't', route: '/c', target: '#c' }, { x: 0 }), { route: '/c', target: '#c', text: 'show' });
 });
 
-test('Führung erledigt: offen gestartet zählt „erledigt“, wiederholt nur ein weiterer Eintrag, gesperrt nie', async () => {
+test('tour done: started while open counts as done, repeated only with a further entry, locked never', async () => {
   const { guideDone } = await load('public/js/tutorial/progress.js');
   const step = { id: 's', fact: 'x', module: 'm', route: '/' };
   const none = new Set();
@@ -313,11 +313,11 @@ test('Führung erledigt: offen gestartet zählt „erledigt“, wiederholt nur e
     const reached = now === true || Number(now) >= 1;
     const expected = now !== null && reached && (!repeat || (typeof now === 'number' && before !== null && now > before));
     assert.equal(guideDone(step, { x: now }, none, yes, { repeat, before }), expected, JSON.stringify({ now, before, repeat }));
-    assert.equal(guideDone(step, { x: now }, none, () => false, { repeat, before }), false, 'ohne Recht nie');
+    assert.equal(guideDone(step, { x: now }, none, () => false, { repeat, before }), false, 'never without the right');
   }
-  assert.equal(guideDone(step, { x: 1 }, none, yes), true, 'ohne Angaben gilt: offen gestartet');
-  assert.equal(guideDone(step, null, none, yes, {}), false, 'Stand unbekannt');
+  assert.equal(guideDone(step, { x: 1 }, none, yes), true, 'if nothing is given: started while open');
+  assert.equal(guideDone(step, null, none, yes, {}), false, 'state unknown');
   const hand = { id: 'h', route: '/' };
   assert.equal(guideDone(hand, {}, new Set(['h']), yes, {}), true);
-  assert.equal(guideDone(hand, {}, new Set(['h']), yes, { repeat: true, before: 0 }), false, 'von Hand Abgehaktes wiederholt sich nicht');
+  assert.equal(guideDone(hand, {}, new Set(['h']), yes, { repeat: true, before: 0 }), false, 'what was ticked by hand does not repeat');
 });

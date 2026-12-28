@@ -16,7 +16,7 @@ const RUN = '/api/reports/builder/run';
 let app;
 let a;
 const ids = {};
-const near = (x, y, msg) => assert.ok(Math.abs(Number(x) - Number(y)) < 0.011, `${msg || ''}: erwartet ${y}, erhalten ${x}`);
+const near = (x, y, msg) => assert.ok(Math.abs(Number(x) - Number(y)) < 0.011, `${msg || ''}: expected ${y}, received ${x}`);
 
 test.before(async () => {
   if (!enabled) return;
@@ -77,45 +77,45 @@ const run = async (definition, client = a) => {
   return { ...res.data, rows: res.data.data };
 };
 
-test('Summe „Netto“ je Rechnung = Rechnungsnetto (Belegrabatt anteilig, Anzahlungsabzug unrabattiert, Gutschrift negativ)', opts, async () => {
+test('total "Netto" per invoice = net amount of the invoice (document discount pro rata, deposit deduction not discounted, credit note negative)', opts, async () => {
   const r = await run({ entity: 'invoice_items', group_by: ['invoice_number'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'tax' }], from: '2000-01-01' });
   const byNumber = Object.fromEntries(r.rows.map((x) => [x.invoice_number, x]));
   for (const inv of [ids.a, ids.b, ids.small, ids.credit, ids.deposit, ids.final]) {
     const full = (await a.get(`/api/invoices/${inv.id}`)).data.data;
     const sign = full.invoice_type === 'credit' ? -1 : 1;
     const expectedNet = sign * (full.subtotal - full.discount_total) * full.exchange_rate;
-    near(byNumber[full.number].sum_net, expectedNet, `Netto ${full.number}`);
-    near(byNumber[full.number].sum_tax, sign * full.tax_total * full.exchange_rate, `USt ${full.number}`);
+    near(byNumber[full.number].sum_net, expectedNet, `net ${full.number}`);
+    near(byNumber[full.number].sum_tax, sign * full.tax_total * full.exchange_rate, `VAT ${full.number}`);
   }
-  assert.ok(!(ids.draft.number in byNumber), 'Entwurf ausgeschlossen');
-  near(byNumber[ids.final.number].sum_net, 450, 'Schlussrechnung: 900 nach Rabatt − 450 Anzahlung');
+  assert.ok(!(ids.draft.number in byNumber), 'draft excluded');
+  near(byNumber[ids.final.number].sum_net, 450, 'final invoice: 900 after the discount − 450 deposit');
 });
 
-test('Umsatz je Produkt und Steuersatz, Menge mit Vorzeichen', opts, async () => {
+test('revenue per product and tax rate, quantity with its sign', opts, async () => {
   const r = await run({ entity: 'invoice_items', group_by: ['product_name'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'quantity' }], from: '2000-01-01' });
   const by = Object.fromEntries(r.rows.map((x) => [x.product_name == null ? '(ohne)' : x.product_name, x]));
   // Consulting: A 180 + B 45 + final invoice 900 (10 × 100 − 10 %) = 1125; quantity 2 + 1 + 10
-  near(by.Beratung.sum_net, 1125, 'Beratung');
-  near(by.Beratung.sum_quantity, 13, 'Menge Beratung');
+  near(by.Beratung.sum_net, 1125, 'consulting');
+  near(by.Beratung.sum_quantity, 13, 'quantity of consulting');
   // Hosting: A 54 + invoice 20 − credit note 20
   near(by.Hosting.sum_net, 54, 'Hosting');
-  near(by.Hosting.sum_quantity, 3, 'Menge Hosting (Gutschrift negativ)');
+  near(by.Hosting.sum_quantity, 3, 'quantity of hosting (credit note negative)');
   // Without a product: travel costs 45, deposit invoice 450, deduction line −450
-  near(by['(ohne)'].sum_net, 45, 'ohne Produkt');
-  near(r.totals.sum_net, 1125 + 54 + 45, 'Gesamtsumme');
+  near(by['(ohne)'].sum_net, 45, 'without a product');
+  near(r.totals.sum_net, 1125 + 54 + 45, 'grand total');
 
   const t = await run({ entity: 'invoice_items', group_by: ['tax_rate'], metrics: [{ fn: 'sum', field: 'net' }], from: '2000-01-01' });
-  assert.deepEqual(t.rows.map((x) => x.tax_rate), ['0', '19', '7'], 'Steuersätze als Text gruppiert');
+  assert.deepEqual(t.rows.map((x) => x.tax_rate), ['0', '19', '7'], 'tax rates grouped as text');
 
   const ded = await run({ entity: 'invoice_items', filters: [{ field: 'deposit_deduction', op: 'eq', value: true }], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'count' }], from: '2000-01-01' });
-  near(ded.rows[0].sum_net, -450, 'Anzahlungsabzug');
+  near(ded.rows[0].sum_net, -450, 'deposit deduction');
   assert.equal(Number(ded.rows[0].count), 1);
 });
 
-test('Einzelansicht, Entwürfe auf Wunsch, Beschriftungen DE/EN', opts, async () => {
+test('single view, drafts on request, labels DE/EN', opts, async () => {
   const detail = await run({ entity: 'invoice_items', from: '2000-01-01', exclude_drafts: false });
   assert.deepEqual(detail.columns.map((c) => c.key), ['invoice_date', 'invoice_number', 'client_name', 'product_name', 'description', 'quantity', 'net']);
-  assert.ok(detail.rows.some((x) => x.invoice_number === ids.draft.number), 'Entwurf mit exclude_drafts=false');
+  assert.ok(detail.rows.some((x) => x.invoice_number === ids.draft.number), 'draft with exclude_drafts=false');
 
   const de = (await a.get('/api/reports/builder/meta')).data.data;
   assert.equal(de.entities.invoice_items.label, 'Rechnungspositionen');

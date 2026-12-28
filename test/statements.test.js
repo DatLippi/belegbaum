@@ -14,7 +14,7 @@ const company = {
 };
 const client = { name: 'Kunde AG', address1: 'Weg 1', postal_code: '20095', city: 'Hamburg', country: 'DE' };
 
-test('buildStatementBuffer: gültiges PDF mit Belegen und Zahlungen', async () => {
+test('buildStatementBuffer: valid PDF with documents and payments', async () => {
   const buf = await buildStatementBuffer({
     company,
     client,
@@ -29,7 +29,7 @@ test('buildStatementBuffer: gültiges PDF mit Belegen und Zahlungen', async () =
   assert.ok(buf.length > 800);
 });
 
-test('buildStatementBuffer: leere Listen funktionieren', async () => {
+test('buildStatementBuffer: empty lists work', async () => {
   const buf = await buildStatementBuffer({ company, client, invoices: [], payments: [] });
   assert.equal(buf.slice(0, 5).toString(), '%PDF-');
 });

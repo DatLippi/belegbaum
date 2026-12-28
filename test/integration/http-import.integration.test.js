@@ -39,13 +39,13 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Vorlagen: alle Arten, BOM + Kopfzeile, unbekannte Art = 404', opts, async () => {
+test('templates: all kinds, BOM + header, unknown kind = 404', opts, async () => {
   for (const kind of ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices']) {
     const res = await a.get(`/api/import/templates/${kind}`, { raw: true }); // fetch().text() would remove the BOM
     assert.equal(res.status, 200, kind);
     assert.match(res.headers.get('content-type'), /text\/csv/);
     assert.deepEqual([...res.data.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${kind}: BOM`);
-    assert.ok(res.data.toString('utf8').trim().split('\n').length >= 2, `${kind}: Kopf- und Beispielzeile`);
+    assert.ok(res.data.toString('utf8').trim().split('\n').length >= 2, `${kind}: header and sample row`);
     if (kind === 'clients' || kind === 'products' || kind === 'vendors') {
       // The template itself must be importable (header rows match the aliases)
       const dry = await imp(a, kind, res.data.toString('utf8'), '?dry_run=1');
@@ -57,7 +57,7 @@ test('Vorlagen: alle Arten, BOM + Kopfzeile, unbekannte Art = 404', opts, async 
   assert.equal((await imp(a, 'unbekannt', 'a\n1')).status, 404);
 });
 
-test('Kunden: abwärtskompatibel, Duplikate, Zeilenfehler, Escapes und mehrzeilige Zellen', opts, async () => {
+test('clients: backwards compatible, duplicates, row errors, escapes and multi-line cells', opts, async () => {
   const csv = [
     'Name;E-Mail;Ort;USt-IdNr.',
     'Alpha GmbH;alpha@test.de;Berlin;DE123',
@@ -70,7 +70,7 @@ test('Kunden: abwärtskompatibel, Duplikate, Zeilenfehler, Escapes und mehrzeili
   assert.equal(dry.status, 200);
   assert.equal(dry.data.data.dry_run, true);
   assert.equal(dry.data.data.created, 3);
-  assert.equal(await count('clients'), 0, 'Trockenlauf schreibt nichts');
+  assert.equal(await count('clients'), 0, 'a dry run writes nothing');
 
   const res = await imp(a, 'clients', csv);
   assert.equal(res.status, 200);
@@ -78,13 +78,13 @@ test('Kunden: abwärtskompatibel, Duplikate, Zeilenfehler, Escapes und mehrzeili
   assert.equal(d.created, 3);
   assert.equal(d.skipped, 2);
   assert.equal(d.dry_run, false);
-  assert.deepEqual(d.errors.map((e) => e.row), [3], 'Zeile 3 (ohne Name); Kopfzeile zählt nicht');
+  assert.deepEqual(d.errors.map((e) => e.row), [3], 'row 3 (without a name); the header does not count');
   assert.match(d.errors[0].message, /Name/);
-  assert.deepEqual(d.warnings.map((w) => w.row), [4], 'Duplikat in Zeile 4');
+  assert.deepEqual(d.warnings.map((w) => w.row), [4], 'duplicate in row 4');
   const beta = await db.get("SELECT * FROM clients WHERE company_id=? AND email='beta@test.de'", companyA.id);
   assert.equal(beta.name, 'Beta "Bau" AG');
   assert.equal(beta.city, 'Ham-\nburg');
-  assert.equal((await db.get("SELECT vat_number FROM clients WHERE company_id=? AND name='Alpha GmbH'", companyA.id)).vat_number, 'DE123', 'Header „USt-IdNr.“ wird erkannt');
+  assert.equal((await db.get("SELECT vat_number FROM clients WHERE company_id=? AND name='Alpha GmbH'", companyA.id)).vat_number, 'DE123', 'the header "USt-IdNr." is recognised');
 
   // Import again: all duplicates or errors
   const again = (await imp(a, 'clients', csv)).data.data;
@@ -92,7 +92,7 @@ test('Kunden: abwärtskompatibel, Duplikate, Zeilenfehler, Escapes und mehrzeili
   assert.equal(await count('clients'), 3);
 });
 
-test('Produkte: Steuersatz 0 bleibt 0, leer = 19, Duplikate werden übersprungen', opts, async () => {
+test('products: tax rate 0 stays 0, empty = 19, duplicates are skipped', opts, async () => {
   const csv = 'Bezeichnung;Preis;Einheit;Steuersatz\nBuch;12,50;Stk.;0\nBeratung;95;Std.;\nBuch;1;Stk.;7\nKaputt;abc;Stk.;19';
   const res = await imp(a, 'products', csv);
   const d = res.data.data;
@@ -107,7 +107,7 @@ test('Produkte: Steuersatz 0 bleibt 0, leer = 19, Duplikate werden übersprungen
   assert.equal(Number(rows[1].tax_rate), 19);
 });
 
-test('Ausgaben, Projekte, Aufgaben: Erfolg, Fehlerzeilen und Kundenauflösung per Name', opts, async () => {
+test('expenses, projects, tasks: success, error rows and resolving the client by name', opts, async () => {
   const exp = await imp(a, 'expenses', [
     'Datum;Lieferant;Kategorie;Betrag;Steuerbetrag;Kunde;Abrechenbar',
     '15.01.2025;Büro GmbH;Bürobedarf;119,00;19,00;Alpha GmbH;ja',
@@ -135,15 +135,15 @@ test('Ausgaben, Projekte, Aufgaben: Erfolg, Fehlerzeilen und Kundenauflösung pe
   assert.deepEqual(tk.data.data.errors.map((e) => e.row), [3, 4]);
   const tasks = await db.all('SELECT * FROM tasks WHERE company_id=? ORDER BY id', companyA.id);
   assert.equal(tasks.length, 2);
-  assert.equal(tasks[1].billable, true, 'leer = abrechenbar');
+  assert.equal(tasks[1].billable, true, 'empty = billable');
   assert.ok(tasks.every((t) => t.project_id));
 });
 
-test('Lieferanten und Zeiteinträge: Duplikate, Dauer-Formate, Stundensatz-Vorgabe, Mandantentrennung', opts, async () => {
+test('vendors and time entries: duplicates, formats of the duration, default hourly rate, tenant separation', opts, async () => {
   const ven = await imp(a, 'vendors', 'Name;E-Mail;IBAN\nBüro GmbH;rechnung@buero.de;de02 1203 0000 0000 2020 51\nbüro gmbh;;\n;x@y.de;');
   assert.equal(ven.data.data.created, 1);
-  assert.deepEqual(ven.data.data.warnings.map((w) => w.row), [2], 'gleicher Name = Duplikat');
-  assert.deepEqual(ven.data.data.errors.map((e) => e.row), [3], 'Name fehlt');
+  assert.deepEqual(ven.data.data.warnings.map((w) => w.row), [2], 'same name = duplicate');
+  assert.deepEqual(ven.data.data.errors.map((e) => e.row), [3], 'name is missing');
   const vendor = await db.get("SELECT * FROM vendors WHERE company_id=? AND name='Büro GmbH'", companyA.id);
   assert.equal(vendor.iban, 'DE02120300000000202051');
   assert.equal(vendor.email, 'rechnung@buero.de');
@@ -163,7 +163,7 @@ test('Lieferanten und Zeiteinträge: Duplikate, Dauer-Formate, Stundensatz-Vorga
   assert.deepEqual(time.data.data.errors.map((e) => e.row), [4, 5, 6, 7]);
   assert.match(time.data.data.errors[0].message, /Aufgabe „Gibt es nicht“ im Projekt nicht gefunden/);
   assert.match(time.data.data.errors[3].message, /über 24 Stunden/);
-  assert.deepEqual(time.data.data.warnings.map((w) => w.row), [8], 'gleicher Eintrag = Duplikat');
+  assert.deepEqual(time.data.data.warnings.map((w) => w.row), [8], 'same entry = duplicate');
 
   const userA = await db.get("SELECT id FROM users WHERE email='a@test.de'");
   const entries = await db.all(
@@ -174,7 +174,7 @@ test('Lieferanten und Zeiteinträge: Duplikate, Dauer-Formate, Stundensatz-Vorga
     ['2025-01-15', 90, 95, true],
     ['2025-01-16', 45, 95, false],
     ['2025-01-17', 120, 80, true],
-  ], 'Satz: Aufgabe (95), sonst Projekt (95), sonst angegeben');
+  ], 'rate: task (95), otherwise project (95), otherwise as given');
   assert.ok(entries.every((e) => e.user_id === userA.id));
   assert.ok(entries[0].task_id && entries[0].project_id);
   assert.equal(entries[2].project_id, null);
@@ -188,7 +188,7 @@ test('Lieferanten und Zeiteinträge: Duplikate, Dauer-Formate, Stundensatz-Vorga
   assert.equal((await imp(v, 'vendors', 'Name\nX')).status, 403);
 });
 
-test('Rechnungen: Entwurf mit neuer Nummer, Positionen, Notiz, Archiv + Audit-Kette', opts, async () => {
+test('invoices: draft with a new number, line items, note, archive + audit chain', opts, async () => {
   const csv = [
     'Rechnungsnummer;Kunde;Datum;Fällig;Beschreibung;Menge;Einzelpreis;Steuersatz;Rabatt;Notiz',
     'ALT-1001;Alpha GmbH;15.01.2025;29.01.2025;Webentwicklung;10;100;19;;Aus Altsystem',
@@ -201,7 +201,7 @@ test('Rechnungen: Entwurf mit neuer Nummer, Positionen, Notiz, Archiv + Audit-Ke
   const dry = await imp(a, 'invoices', csv, '?dry_run=1');
   assert.equal(dry.data.data.created, 2);
   assert.equal(dry.data.data.errors.length, 3);
-  assert.equal(await count('invoices'), 0, 'Trockenlauf legt nichts an');
+  assert.equal(await count('invoices'), 0, 'a dry run creates nothing');
 
   const auditBefore = (await a.get('/api/audit/stats')).data;
   const res = await imp(a, 'invoices', csv);
@@ -211,7 +211,7 @@ test('Rechnungen: Entwurf mit neuer Nummer, Positionen, Notiz, Archiv + Audit-Ke
   assert.deepEqual(d.errors.map((e) => e.row), [3, 4, 5]);
   assert.equal(d.documents.length, 2);
   assert.equal(d.documents[0].source, 'ALT-1001');
-  assert.notEqual(d.documents[0].number, 'ALT-1001', 'neue Nummer aus dem Nummernkreis');
+  assert.notEqual(d.documents[0].number, 'ALT-1001', 'new number from the number range');
 
   const inv = (await a.get(`/api/invoices/${d.documents[0].id}`)).data.data;
   assert.equal(inv.status, 'draft');
@@ -223,14 +223,14 @@ test('Rechnungen: Entwurf mit neuer Nummer, Positionen, Notiz, Archiv + Audit-Ke
   assert.equal(String(inv.invoice_date).slice(0, 10), '2025-01-15');
 
   const archived = await db.get("SELECT COUNT(*)::int AS n FROM archive_documents WHERE company_id=? AND entity='invoice' AND entity_id=?", companyA.id, inv.id);
-  assert.ok(archived.n >= 1, 'Beleg archiviert');
+  assert.ok(archived.n >= 1, 'document archived');
   const auditAfter = (await a.get('/api/audit/stats')).data;
-  assert.ok(JSON.stringify(auditAfter) !== JSON.stringify(auditBefore), 'Hash-Kette wurde fortgeschrieben');
+  assert.ok(JSON.stringify(auditAfter) !== JSON.stringify(auditBefore), 'the hash chain was continued');
   const verify = await a.get('/api/audit/verify?deep=1');
   assert.equal(verify.data.data.ok, true);
 });
 
-test('Angebote: mehrere Zeilen = ein Angebot, immer Entwurf mit neuer Nummer', opts, async () => {
+test('quotes: several rows = one quote, always a draft with a new number', opts, async () => {
   const csv = [
     'Angebotsnummer;Kunde;Datum;Gültig bis;Beschreibung;Menge;Einzelpreis;Steuersatz;Rabatt',
     'ANG-1;Alpha GmbH;2025-03-01;2025-03-31;Konzept;2;100;19;',
@@ -252,7 +252,7 @@ test('Angebote: mehrere Zeilen = ein Angebot, immer Entwurf mit neuer Nummer', o
   assert.equal((await a.get('/api/audit/verify?deep=1')).data.data.ok, true);
 });
 
-test('Zahlungen: buchen auf versendete Rechnungen, Saldo/Status, Fehlerzeilen', opts, async () => {
+test('payments: book to sent invoices, balance/status, error rows', opts, async () => {
   const invoices = (await a.get('/api/invoices')).data.data;
   const inv = invoices.find((i) => i.notes && i.notes.includes('ALT-1001'));
   const inv2 = invoices.find((i) => i.notes && i.notes.includes('ALT-1004'));
@@ -276,7 +276,7 @@ test('Zahlungen: buchen auf versendete Rechnungen, Saldo/Status, Fehlerzeilen', 
   assert.deepEqual(d.errors.map((e) => e.row), [2, 3, 4, 5, 6]);
   assert.match(d.errors[0].message, /nicht gefunden/);
   assert.match(d.errors[3].message, /Zahlungsart/);
-  assert.match(d.errors[4].message, /Entwurf/, 'Zahlung auf Entwurf wird abgelehnt');
+  assert.match(d.errors[4].message, /Entwurf/, 'a payment to a draft is rejected');
   let after = (await a.get(`/api/invoices/${inv.id}`)).data.data;
   assert.equal(after.amount_paid, 500);
   assert.equal(after.status, 'partial');
@@ -295,7 +295,7 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-test('Periodensperre: Zeilenfehler (423-Meldung) statt Abbruch', opts, async () => {
+test('period lock: row error (423 message) instead of an abort', opts, async () => {
   await db.run("UPDATE companies SET lock_date='2024-12-31' WHERE id=?", companyA.id);
   try {
     const before = await count('expenses');
@@ -315,7 +315,7 @@ test('Periodensperre: Zeilenfehler (423-Meldung) statt Abbruch', opts, async () 
   }
 });
 
-test('Mandantentrennung: Kunde, Rechnung und Projekt einer anderen Firma werden nicht aufgelöst', opts, async () => {
+test('tenant separation: client, invoice and project of another company are not resolved', opts, async () => {
   const invA = (await a.get('/api/invoices')).data.data[0];
   const beforeInv = await count('invoices', (await db.get("SELECT id FROM companies WHERE name='Firma B'")).id);
 
@@ -338,10 +338,10 @@ test('Mandantentrennung: Kunde, Rechnung und Projekt einer anderen Firma werden 
   assert.match(pay.data.data.errors[0].message, /nicht gefunden/);
 
   assert.equal(await count('invoices', (await db.get("SELECT id FROM companies WHERE name='Firma B'")).id), beforeInv);
-  assert.equal((await a.get(`/api/invoices/${invA.id}`)).data.data.amount_paid, invA.amount_paid, 'fremde Rechnung unverändert');
+  assert.equal((await a.get(`/api/invoices/${invA.id}`)).data.data.amount_paid, invA.amount_paid, 'the invoice of the other company is unchanged');
 });
 
-test('Berechtigung, Limit und Trockenlauf per Body', opts, async () => {
+test('permission, limit and dry run through the body', opts, async () => {
   const v = app.client();
   await v.login('viewer@test.de');
   assert.equal((await imp(v, 'clients', 'Name\nNein')).status, 403);

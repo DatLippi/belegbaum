@@ -36,7 +36,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('1.2: Security-Header auf App und API, kein X-Powered-By, CSP-Modus umschaltbar', opts, async () => {
+test('1.2: security headers on app and API, no X-Powered-By, CSP mode can be switched', opts, async () => {
   const { CSP } = require('../../src/securityHeaders');
   for (const url of ['/', '/api/health', '/docs']) {
     const res = await app.client().get(url);
@@ -45,9 +45,9 @@ test('1.2: Security-Header auf App und API, kein X-Powered-By, CSP-Modus umschal
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('referrer-policy'), 'same-origin');
     assert.equal(res.headers.get('x-powered-by'), null);
-    assert.equal(res.headers.get('strict-transport-security'), null, 'HSTS nur in Produktion über HTTPS');
+    assert.equal(res.headers.get('strict-transport-security'), null, 'HSTS only in production over HTTPS');
   }
-  assert.match(CSP, /script-src 'self'(;|$)/, 'keine Inline-Skripte');
+  assert.match(CSP, /script-src 'self'(;|$)/, 'no inline scripts');
   process.env.BELEGBAUM_CSP = 'report-only';
   try {
     const res = await app.client().get('/');
@@ -58,15 +58,15 @@ test('1.2: Security-Header auf App und API, kein X-Powered-By, CSP-Modus umschal
   }
 });
 
-test('1.3: CSRF – schreibende Cookie-Anfragen von fremden Websites werden abgelehnt', opts, async () => {
+test('1.3: CSRF – writing cookie requests from other websites are rejected', opts, async () => {
   const post = (headers) => owner.post('/api/clients', { name: 'CSRF-Test' }, { headers });
   assert.equal((await post({ 'Sec-Fetch-Site': 'cross-site' })).status, 403);
-  assert.equal((await post({ 'Sec-Fetch-Site': 'same-site' })).status, 403, 'Subdomain gilt als fremd');
+  assert.equal((await post({ 'Sec-Fetch-Site': 'same-site' })).status, 403, 'a subdomain counts as foreign');
   assert.equal((await owner.del(`/api/clients/${ownClient.id}`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
-  assert.equal((await post({ 'Sec-Fetch-Site': 'same-origin' })).status, 201, 'eigene Oberfläche');
-  assert.equal((await post({ 'Sec-Fetch-Site': 'none' })).status, 201, 'direkte Eingabe');
-  assert.equal((await post({})).status, 201, 'Clients ohne Fetch-Metadaten (curl, Integrationen)');
-  assert.equal((await owner.get('/api/clients', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200, 'Lesen bleibt erlaubt');
+  assert.equal((await post({ 'Sec-Fetch-Site': 'same-origin' })).status, 201, 'own interface');
+  assert.equal((await post({ 'Sec-Fetch-Site': 'none' })).status, 201, 'direct input');
+  assert.equal((await post({})).status, 201, 'clients without fetch metadata (curl, integrations)');
+  assert.equal((await owner.get('/api/clients', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200, 'reading stays allowed');
   // Login CSRF (the attacker signs the victim in with their own account)
   const login = await app.client().post('/api/auth/login', { email: 'layer@test.de', password: 'geheim123' }, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
   assert.equal(login.status, 403);
@@ -87,21 +87,21 @@ test('1.3: CSRF – schreibende Cookie-Anfragen von fremden Websites werden abge
   }
   process.env.BELEGBAUM_CSRF = 'off';
   try {
-    assert.equal((await post({ 'Sec-Fetch-Site': 'cross-site' })).status, 201, 'Notausgang');
+    assert.equal((await post({ 'Sec-Fetch-Site': 'cross-site' })).status, 201, 'emergency exit');
   } finally {
     delete process.env.BELEGBAUM_CSRF;
   }
 });
 
-test('2.3: API-Spezifikation lässt sich auf Angemeldete beschränken', opts, async () => {
-  assert.equal((await app.client().get('/api/openapi.json')).status, 200, 'außerhalb der Produktion öffentlich (Standard)');
+test('2.3: the API specification can be restricted to signed-in users', opts, async () => {
+  assert.equal((await app.client().get('/api/openapi.json')).status, 200, 'public outside production (default)');
   process.env.BELEGBAUM_PUBLIC_API_DOCS = '0';
   try {
     assert.equal((await app.client().get('/api/openapi.json')).status, 401);
     const spec = await owner.get('/api/openapi.json');
     assert.equal(spec.status, 200);
     assert.ok(spec.data.paths['/api/auth/logout-all']);
-    assert.equal((await app.client().get('/docs')).status, 200, 'der Viewer selbst bleibt erreichbar');
+    assert.equal((await app.client().get('/docs')).status, 200, 'the viewer itself stays reachable');
   } finally {
     delete process.env.BELEGBAUM_PUBLIC_API_DOCS;
   }
@@ -110,7 +110,7 @@ test('2.3: API-Spezifikation lässt sich auf Angemeldete beschränken', opts, as
   assert.equal(apiDocsPublic({ NODE_ENV: 'production', BELEGBAUM_PUBLIC_API_DOCS: '1' }), true);
 });
 
-test('2.2: Anhänge – aktive Inhalte nur als Binärdatei, Verknüpfung nur mit eigenen Datensätzen', opts, async () => {
+test('2.2: attachments – active content only as a binary file, link only to own records', opts, async () => {
   const upload = (name, type, content, entityId = ownClient.id) => {
     const form = new FormData();
     form.append('entity', 'client');
@@ -128,27 +128,27 @@ test('2.2: Anhänge – aktive Inhalte nur als Binärdatei, Verknüpfung nur mit
 
   const pdf = await upload('beleg.pdf', 'application/pdf', '%PDF-1.4');
   const dlPdf = await owner.request('GET', `/api/attachments/${pdf.data.data.id}/download`, { raw: true });
-  assert.equal(dlPdf.headers.get('content-type'), 'application/pdf', 'unbedenkliche Typen bleiben erhalten');
+  assert.equal(dlPdf.headers.get('content-type'), 'application/pdf', 'harmless types are kept');
 
   const { db } = require('../helpers/testDb');
   const before = (await db.get('SELECT COUNT(*) AS n FROM attachments')).n;
   const foreign = await upload('fremd.txt', 'text/plain', 'x', foreignClient.id);
-  assert.equal(foreign.status, 400, 'fremder Kunde als Verknüpfung');
-  assert.equal((await db.get('SELECT COUNT(*) AS n FROM attachments')).n, before, 'nichts gespeichert');
+  assert.equal(foreign.status, 400, 'client of another company as the link');
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM attachments')).n, before, 'nothing stored');
 });
 
-test('3.5: Schreibende API-Anfragen nur mit JSON oder Multipart, Zahlungs-Webhooks ausgenommen', opts, async () => {
+test('3.5: writing API requests only with JSON or multipart, payment webhooks excepted', opts, async () => {
   const cookie = [...owner.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   const send = (url, type, body) => fetch(app.base + url, { method: 'POST', headers: { 'Content-Type': type, Cookie: cookie }, body });
   assert.equal((await send('/api/clients', 'text/plain', '{"name":"Formular"}')).status, 415);
   assert.equal((await send('/api/clients', 'application/x-www-form-urlencoded', 'name=Formular')).status, 415);
   assert.equal((await send('/api/clients', 'application/json; charset=utf-8', '{"name":"JSON"}')).status, 201);
   const empty = await fetch(app.base + '/api/clients', { method: 'POST', headers: { Cookie: cookie } });
-  assert.equal(empty.status, 400, 'ohne Körper: normale Validierung statt 415');
-  assert.notEqual((await send('/api/pay/webhook/999/abc', 'text/plain', 'x')).status, 415, 'Anbieter bestimmen das Format');
+  assert.equal(empty.status, 400, 'without a body: normal validation instead of 415');
+  assert.notEqual((await send('/api/pay/webhook/999/abc', 'text/plain', 'x')).status, 415, 'providers determine the format');
 });
 
-test('3.14: Download-Dateiname mit Anführungszeichen/Umlauten bricht den Header nicht', opts, async () => {
+test('3.14: a download file name with quotation marks/umlauts does not break the header', opts, async () => {
   const form = new FormData();
   form.append('entity', 'client');
   form.append('entity_id', String(ownClient.id));
@@ -159,7 +159,7 @@ test('3.14: Download-Dateiname mit Anführungszeichen/Umlauten bricht den Header
   assert.equal(dl.headers.get('content-disposition'), `attachment; filename="_bersicht _Q1_.pdf"; filename*=UTF-8''%C3%9Cbersicht%20%22Q1%22.pdf`);
 });
 
-test('1.5: Öffentliche Links sind begrenzt, das Zähl-Pixel liefert trotzdem immer das GIF', opts, async () => {
+test('1.5: public links are limited, the tracking pixel still always returns the GIF', opts, async () => {
   const anon = app.client();
   for (let i = 0; i < PUBLIC_MAX; i += 1) {
     assert.equal((await anon.get('/api/public/invoice/unbekannt')).status, 404);

@@ -40,7 +40,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Rechnungsdetail: Zahlungen nur mit Leserecht auf Zahlungen', opts, async () => {
+test('invoice detail: payments only with the read right for payments', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items })).data.data;
   assert.equal((await owner.post('/api/payments', { client_id: clientId, invoice_id: inv.id, amount: 5 })).status, 201);
   assert.equal((await owner.get(`/api/invoices/${inv.id}`)).data.data.payments.length, 1);
@@ -50,16 +50,16 @@ test('Rechnungsdetail: Zahlungen nur mit Leserecht auf Zahlungen', opts, async (
   assert.equal(r.data.data.payments, undefined);
 });
 
-test('Feste Berichte brauchen das Leserecht der Quellmodule', opts, async () => {
-  const nurBerichte = await tokenClient({ reports: 'read' });
+test('fixed reports need the read right of their source modules', opts, async () => {
+  const onlyReports = await tokenClient({ reports: 'read' });
   for (const p of ['profit-loss', 'aged-receivables', 'tax-summary', 'sales-by-client', 'expenses-by-category']) {
-    assert.equal((await nurBerichte.get(`/api/reports/${p}`)).status, 403, p);
+    assert.equal((await onlyReports.get(`/api/reports/${p}`)).status, 403, p);
   }
-  const mitQuellen = await tokenClient({ reports: 'read', invoices: 'read', clients: 'read' });
-  assert.equal((await mitQuellen.get('/api/reports/aged-receivables')).status, 200);
+  const withSources = await tokenClient({ reports: 'read', invoices: 'read', clients: 'read' });
+  assert.equal((await withSources.get('/api/reports/aged-receivables')).status, 200);
 });
 
-test('Portalzugang (Einladung, neue Anmeldeadresse) nicht per API-Token', opts, async () => {
+test('portal access (invitation, new sign-in address) not by API token', opts, async () => {
   const c = (await owner.post('/api/clients', { name: 'Portal-Kunde', email: 'p@kunde.test' })).data.data;
   const t = await tokenClient({ clients: 'write', admin: 'write' });
   assert.equal((await t.post(`/api/clients/${c.id}/portal-invite`, {})).status, 403);
@@ -68,7 +68,7 @@ test('Portalzugang (Einladung, neue Anmeldeadresse) nicht per API-Token', opts, 
   assert.equal((await owner.get(`/api/clients/${c.id}`)).data.data.email, 'p@kunde.test');
 });
 
-test('Ausgestellte Rechnung: kein Rückweg auf Entwurf (einzeln und Sammelaktion)', opts, async () => {
+test('issued invoice: no way back to draft (single and bulk action)', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items })).data.data;
   assert.equal((await owner.post(`/api/invoices/${inv.id}/status`, { status: 'draft' })).status, 409);
   const bulk = await owner.post('/api/invoices/bulk', { action: 'status', status: 'draft', ids: [inv.id] });
@@ -79,7 +79,7 @@ test('Ausgestellte Rechnung: kein Rückweg auf Entwurf (einzeln und Sammelaktion
   assert.equal((await owner.post(`/api/invoices/${draft.id}/status`, { status: 'draft' })).status, 200);
 });
 
-test('Angenommenes Angebot bleibt angenommen (einzeln und Sammelaktion)', opts, async () => {
+test('an accepted quote stays accepted (single and bulk action)', opts, async () => {
   const q = (await owner.post('/api/quotes', { client_id: clientId, status: 'sent', items })).data.data;
   assert.equal((await owner.post(`/api/quotes/${q.id}/status`, { status: 'approved' })).status, 200);
   assert.equal((await owner.post(`/api/quotes/${q.id}/status`, { status: 'draft' })).status, 409);
@@ -88,7 +88,7 @@ test('Angenommenes Angebot bleibt angenommen (einzeln und Sammelaktion)', opts, 
   assert.equal((await owner.get(`/api/quotes/${q.id}`)).data.data.status, 'approved');
 });
 
-test('Kundenwechsel erneuert den öffentlichen Link von Rechnung und Angebot', opts, async () => {
+test('a change of client renews the public link of an invoice and a quote', opts, async () => {
   const other = (await owner.post('/api/clients', { name: 'Kunde B' })).data.data.id;
   for (const kind of ['invoices', 'quotes']) {
     const doc = (await owner.post(`/api/${kind}`, { client_id: clientId, status: 'sent', items })).data.data;
@@ -97,6 +97,6 @@ test('Kundenwechsel erneuert den öffentlichen Link von Rechnung und Angebot', o
     const after = (await owner.put(`/api/${kind}/${doc.id}`, { client_id: other, items })).data.data.public_token;
     assert.ok(after && after !== before, kind);
     const singular = kind === 'invoices' ? 'invoice' : 'quote';
-    assert.equal((await app.client().get(`/api/public/${singular}/${before}`)).status, 404, `${kind}: alter Link tot`);
+    assert.equal((await app.client().get(`/api/public/${singular}/${before}`)).status, 404, `${kind}: old link dead`);
   }
 });

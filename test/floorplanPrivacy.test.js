@@ -16,31 +16,31 @@ const LOCAL = /\/home\/|\/Users\/|[A-Z]:\\\\Users/;
 /** Reads the map embedded in index.html. */
 function embeddedGraph() {
   const line = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').split('\n').find((l) => l.startsWith('<script>window.FLOORPLAN = '));
-  assert.ok(line, 'Kartendaten in index.html nicht gefunden');
+  assert.ok(line, 'map data not found in index.html');
   return JSON.parse(line.replace(/^<script>window\.FLOORPLAN = /, '').replace(/;<\/script>$/, ''));
 }
 
 /** Checks a map (graph.json or embedded) for local details. */
 function assertClean(g, where) {
-  assert.equal(g.meta.root, '.', `${where}: meta.root ist ein lokaler Pfad`);
-  assert.equal(g.meta.agent, undefined, `${where}: meta.agent gesetzt`);
+  assert.equal(g.meta.root, '.', `${where}: meta.root is a local path`);
+  assert.equal(g.meta.agent, undefined, `${where}: meta.agent is set`);
   for (const r of g.meta.repos || []) {
-    assert.deepEqual(Object.keys(r).filter((k) => !['path', 'name', 'remote'].includes(k)), [], `${where}: Repo-Angaben (Branch/Commit) vorhanden`);
+    assert.deepEqual(Object.keys(r).filter((k) => !['path', 'name', 'remote'].includes(k)), [], `${where}: repo details (branch/commit) are present`);
   }
   const recent = Array.isArray(g.recent) ? g.recent : (g.recent && g.recent.tasks) || [];
-  assert.equal(recent.length, 0, `${where}: Notizen zur letzten Arbeit vorhanden`);
-  assert.doesNotMatch(JSON.stringify(g), LOCAL, `${where}: absoluter Pfad in der Karte`);
+  assert.equal(recent.length, 0, `${where}: notes on the latest work are present`);
+  assert.doesNotMatch(JSON.stringify(g), LOCAL, `${where}: absolute path in the map`);
 }
 
-test('floorplan/graph.json trägt keine Angaben des Rechners', () => {
+test('floorplan/graph.json carries no details of the computer', () => {
   assertClean(JSON.parse(fs.readFileSync(path.join(DIR, 'graph.json'), 'utf8')), 'graph.json');
 });
 
-test('die in floorplan/index.html eingebettete Karte trägt keine Angaben des Rechners', () => {
+test('the map embedded in floorplan/index.html carries no details of the computer', () => {
   assertClean(embeddedGraph(), 'index.html');
 });
 
-test('floorplan/recent-work.json ist leer', () => {
+test('floorplan/recent-work.json is empty', () => {
   const rw = JSON.parse(fs.readFileSync(path.join(DIR, 'recent-work.json'), 'utf8'));
   assert.deepEqual(rw.tasks || [], []);
 });

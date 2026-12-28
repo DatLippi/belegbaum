@@ -13,7 +13,7 @@ for (const [name, secret] of [
   ['Compose-Default', 'bitte-aendern'],
   ['zu kurz', '123456789'],
 ]) {
-  test(`Produktionsstart verweigert BELEGBAUM_SECRET: ${name}`, () => {
+  test(`the production start refuses BELEGBAUM_SECRET: ${name}`, () => {
     // No database access: the process must abort with status 1 before db.init().
     const result = spawnSync(process.execPath, [server], {
       env: { ...process.env, NODE_ENV: 'production', BELEGBAUM_SECRET: secret, PGHOST: '127.0.0.2' },

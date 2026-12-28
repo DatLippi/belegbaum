@@ -33,7 +33,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Anhang ohne Datei auf der Platte: 404, der Server läuft weiter', opts, async () => {
+test('attachment without a file on disk: 404, the server keeps running', opts, async () => {
   const clientId = (await owner.post('/api/clients', { name: 'Anhang-Kunde' })).data.data.id;
   const form = new FormData();
   form.append('file', new Blob(['%PDF-1.4 test']), 'beleg.pdf');
@@ -46,11 +46,11 @@ test('Anhang ohne Datei auf der Platte: 404, der Server läuft weiter', opts, as
 
   const dl = await owner.request('GET', `/api/attachments/${up.data.data.id}/download`, { raw: true });
   assert.equal(dl.status, 404);
-  assert.equal((await owner.get('/api/health')).status, 200, 'Prozess lebt');
-  assert.equal((await owner.del(`/api/attachments/${up.data.data.id}`)).status, 200, 'Löschen trotz fehlender Datei');
+  assert.equal((await owner.get('/api/health')).status, 200, 'the process is alive');
+  assert.equal((await owner.del(`/api/attachments/${up.data.data.id}`)).status, 200, 'deleting works despite the missing file');
 });
 
-test('Portal-Login: Firmenauswahl setzt die Fehlversuchs-Sperre nicht zurück', opts, async () => {
+test('portal sign-in: choosing a company does not reset the lock for failed attempts', opts, async () => {
   const other = app.client();
   await seedUser({ email: 'dos-other@test.de', companyName: 'Zweite GmbH' });
   await other.login('dos-other@test.de');
@@ -64,11 +64,11 @@ test('Portal-Login: Firmenauswahl setzt die Fehlversuchs-Sperre nicht zurück', 
   const choose = await login('Portal!2026x');
   assert.equal(choose.status, 200);
   assert.equal(choose.data.choose.length, 2);
-  assert.equal((await login('falsch')).status, 401, '5. Fehlversuch');
-  assert.equal((await login('Portal!2026x')).status, 429, 'gesperrt – die Auswahl hatte nicht zurückgesetzt');
+  assert.equal((await login('falsch')).status, 401, '5th failed attempt');
+  assert.equal((await login('Portal!2026x')).status, 429, 'locked – the choice had not reset it');
 });
 
-test('Archiv-Tiefenprüfung: ok ohne PDF-Bytes im Speicher', opts, async () => {
+test('deep check of the archive: ok without PDF bytes in memory', opts, async () => {
   const clientId = (await owner.post('/api/clients', { name: 'Archiv-Kunde' })).data.data.id;
   await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items: [{ description: 'X', quantity: 1, unit_price: 10, tax_rate: 0 }] });
   const res = await owner.get('/api/audit/verify?deep=1');

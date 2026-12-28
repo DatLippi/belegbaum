@@ -35,13 +35,13 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('API-Token nur mit Passwort-Bestätigung', opts, async () => {
+test('API token only with confirmation by password', opts, async () => {
   assert.equal((await owner.post('/api/api-tokens', { name: 'ohne' })).status, 400);
   assert.equal((await owner.post('/api/api-tokens', { name: 'falsch', password: 'falsch123' })).status, 400);
   assert.equal((await owner.post('/api/api-tokens', { name: 'ok', password: PASSWORD })).status, 201);
 });
 
-test('Rechnungsversand: ein Empfänger, fremde Adresse nur mit Verwaltungsrecht', opts, async () => {
+test('sending an invoice: one recipient, another address only with the administration right', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items })).data.data;
   await seedUser({ email: 'haert-member@test.de', companyId: company.id, role: 'member' });
   const m = app.client();
@@ -49,20 +49,20 @@ test('Rechnungsversand: ein Empfänger, fremde Adresse nur mit Verwaltungsrecht'
   assert.equal((await m.post(`/api/invoices/${inv.id}/email`, { to: 'fremd@example.org' })).status, 403);
   assert.equal((await m.post(`/api/invoices/${inv.id}/email`, { to: 'a@example.org,b@example.org' })).status, 400);
   assert.equal((await m.post(`/api/invoices/${inv.id}/email`, { subject: 'X\r\nBcc: a@b.de' })).status, 400);
-  assert.equal((await m.post(`/api/invoices/${inv.id}/email`, {})).status, 200, 'an die Kundenadresse');
+  assert.equal((await m.post(`/api/invoices/${inv.id}/email`, {})).status, 200, 'to the client\'s address');
   assert.equal((await owner.post(`/api/invoices/${inv.id}/email`, { to: 'steuerberater@example.org' })).status, 200);
 });
 
-test('Währung: nur ISO-Code, im XRechnung-XML nie ungefiltert', opts, async () => {
+test('currency: only an ISO code, never unfiltered in the XRechnung XML', opts, async () => {
   assert.equal((await owner.post('/api/invoices', { client_id: clientId, currency: 'EU"R', items })).status, 400);
   const inv = (await owner.post('/api/invoices', { client_id: clientId, due_date: '2026-12-31', items })).data.data;
   await db.run(`UPDATE invoices SET currency='EUR"><x' WHERE id=?`, inv.id);
   const xml = (await owner.request('GET', `/api/invoices/${inv.id}/xrechnung`, { raw: true })).data;
   const text = Buffer.isBuffer(xml) ? xml.toString('utf8') : String(xml);
-  assert.ok(!text.includes('"><x'), 'kein eingeschleustes Markup');
+  assert.ok(!text.includes('"><x'), 'no injected markup');
 });
 
-test('Anhänge an Belegen in gesperrter Periode weder anlegen noch löschen', opts, async () => {
+test('attachments of documents in a locked period can be neither created nor deleted', opts, async () => {
   const inv = (await owner.post('/api/invoices', { client_id: clientId, invoice_date: '2025-02-01', status: 'sent', items })).data.data;
   const upload = () => {
     const form = new FormData();
@@ -73,13 +73,13 @@ test('Anhänge an Belegen in gesperrter Periode weder anlegen noch löschen', op
   };
   const att = await upload();
   assert.equal(att.status, 201);
-  assert.ok(await db.get("SELECT 1 FROM activity_log WHERE action='attachment_added' AND entity_id=?", inv.id), 'protokolliert');
+  assert.ok(await db.get("SELECT 1 FROM activity_log WHERE action='attachment_added' AND entity_id=?", inv.id), 'logged');
   assert.equal((await owner.put('/api/settings/company', { lock_date: '2025-12-31' })).status, 200);
   assert.equal((await upload()).status, 423);
   assert.equal((await owner.del(`/api/attachments/${att.data.data.id}`)).status, 423);
 });
 
-test('Startwarnung: ohne BELEGBAUM_ADMIN_EMAILS ist der erste Benutzer Instanz-Admin', opts, async () => {
+test('start warning: without BELEGBAUM_ADMIN_EMAILS the first user is instance admin', opts, async () => {
   const { startupWarnings } = require('../../src/securityChecks');
   const saved = process.env.BELEGBAUM_ADMIN_EMAILS;
   delete process.env.BELEGBAUM_ADMIN_EMAILS;
@@ -90,7 +90,7 @@ test('Startwarnung: ohne BELEGBAUM_ADMIN_EMAILS ist der erste Benutzer Instanz-A
   }
 });
 
-test('Startwarnung: in Produktion ohne PGPASSWORD (Ersatzpasswort „belegbaum“)', opts, async () => {
+test('start warning: in production without PGPASSWORD (fallback password "belegbaum")', opts, async () => {
   const { startupWarnings } = require('../../src/securityChecks');
   const saved = { NODE_ENV: process.env.NODE_ENV, PGPASSWORD: process.env.PGPASSWORD };
   const has = async () => (await startupWarnings()).some((w) => w.startsWith('PGPASSWORD is not set'));

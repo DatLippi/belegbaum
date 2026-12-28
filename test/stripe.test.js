@@ -26,14 +26,14 @@ function signed(body, secret = CFG.webhook_secret, timestamp = Math.floor(Date.n
   return { rawBody, headers: { 'stripe-signature': `t=${timestamp},v1=${signature}` } };
 }
 
-test('isConfigured: nur mit Secret-Key', () => {
+test('isConfigured: only with a secret key', () => {
   assert.equal(stripe.isConfigured(CFG), true);
   assert.equal(stripe.isConfigured({}), false);
   assert.equal(stripe.isConfigured(null), false);
   assert.deepEqual(stripe.methods, ['credit_card', 'sepa']);
 });
 
-test('createCheckout: sendet korrekte Parameter und liefert Session', async () => {
+test('createCheckout: sends the correct parameters and returns the session', async () => {
   await withFetch(
     async (url, opts) => {
       assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions');
@@ -57,7 +57,7 @@ test('createCheckout: sendet korrekte Parameter und liefert Session', async () =
   );
 });
 
-test('createCheckout: SEPA nutzt sepa_debit und begrenzt den Betrag auf Cent', async () => {
+test('createCheckout: SEPA uses sepa_debit and limits the amount to cents', async () => {
   await withFetch(
     async (_url, opts) => {
       const body = new URLSearchParams(opts.body);
@@ -71,7 +71,7 @@ test('createCheckout: SEPA nutzt sepa_debit und begrenzt den Betrag auf Cent', a
   );
 });
 
-test('createCheckout: Fehlerantwort wird als 502 geworfen', async () => {
+test('createCheckout: an error response is thrown as 502', async () => {
   await withFetch(
     async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'Ungültiger Schlüssel' } }) }),
     async () => {
@@ -81,7 +81,7 @@ test('createCheckout: Fehlerantwort wird als 502 geworfen', async () => {
   );
 });
 
-test('confirmReturn: fragt Session serverseitig ab und ordnet Bezahlung zu', async () => {
+test('confirmReturn: queries the session on the server and assigns the payment', async () => {
   await withFetch(
     async (url, opts) => {
       assert.equal(url, 'https://api.stripe.com/v1/checkout/sessions/cs_1');
@@ -101,7 +101,7 @@ test('confirmReturn: fragt Session serverseitig ab und ordnet Bezahlung zu', asy
   );
 });
 
-test('parseWebhook: prüft HMAC über Originalkörper und ordnet SEPA-Status zu', async () => {
+test('parseWebhook: checks the HMAC over the original body and maps the SEPA status', async () => {
   const session = { object: 'checkout.session', id: 'cs_1', payment_status: 'unpaid', status: 'complete', amount_total: 11900, currency: 'eur' };
   const event = { type: 'checkout.session.completed', data: { object: session } };
   const { rawBody, headers } = signed(event);

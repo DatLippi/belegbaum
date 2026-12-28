@@ -29,7 +29,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Sperre übersteht einen Neustart und steht nur gehasht in der Datenbank', opts, async () => {
+test('the lock survives a restart and is only stored hashed in the database', opts, async () => {
   const c = app.client();
   for (let i = 0; i < 3; i++) assert.equal((await c.post('/api/auth/login', { email: 'sperre@test.de', password: 'falsch' })).status, 401);
   assert.equal((await c.post('/api/auth/login', { email: 'sperre@test.de', password: 'geheim123' })).status, 429);
@@ -38,7 +38,7 @@ test('Sperre übersteht einen Neustart und steht nur gehasht in der Datenbank', 
   const rows = await db.all('SELECT * FROM login_throttle');
   assert.ok(rows.length >= 1);
   const dump = JSON.stringify(rows);
-  assert.ok(!dump.includes('sperre@test.de') && !dump.includes('127.0.0.1'), 'nur Hashes');
+  assert.ok(!dump.includes('sperre@test.de') && !dump.includes('127.0.0.1'), 'only hashes');
 
   // "Restart": memory empty – the lock comes from the database (login check and restore())
   security.throttle.state.clear();
@@ -48,7 +48,7 @@ test('Sperre übersteht einen Neustart und steht nur gehasht in der Datenbank', 
   assert.equal((await c.post('/api/auth/login', { email: 'sperre@test.de', password: 'geheim123' })).status, 429);
 });
 
-test('Erfolgreiche Anmeldung löscht den Fehlzähler auch in der Datenbank', opts, async () => {
+test('a successful sign-in also deletes the failure counter in the database', opts, async () => {
   const c = app.client();
   assert.equal((await c.post('/api/auth/login', { email: 'frei@test.de', password: 'falsch' })).status, 401);
   await security.throttle.flush();
