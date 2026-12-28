@@ -279,8 +279,8 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     ├── THIRD_PARTY_NOTICES.md
     ├── deploy
     │   ├── belegbaum-host
-    │   ├── instanz.compose.yml
-    │   ├── instanz.mail.compose.yml
+    │   ├── instance.compose.yml
+    │   ├── instance.mail.compose.yml
     │   └── proxy.compose.yml
     ├── docker-compose.yml
     ├── docs
@@ -317,6 +317,8 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── js
     │   └── vendor
     ├── scripts
+    │   ├── clean-map.mjs
+    │   ├── create-account.js
     │   ├── db-app-role.sql
     │   ├── docker-db-init.sh
     │   ├── docker-start.sh
@@ -324,13 +326,16 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── i18n-check.mjs
     │   ├── karte-saeubern.mjs
     │   ├── konto-anlegen.js
+    │   ├── language-check
     │   ├── loadtest.mjs
+    │   ├── maintenance.js
     │   ├── perf-seed.js
     │   ├── readme-bereiche
     │   ├── readme_bereiche.py
     │   ├── readme_sprachen.py
     │   ├── reset-2fa.js
     │   ├── restart.sh
+    │   ├── security-review
     │   ├── smoke.sh
     │   ├── sql-profile.js
     │   ├── test-db.sh
@@ -346,11 +351,13 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── commonPasswords.js
     │   ├── concurrency.js
     │   ├── csv.js
+    │   ├── datev.js
     │   ├── db.js
     │   ├── documents.js
     │   ├── dunning.js
     │   ├── einvoiceImport.js
     │   ├── einvoiceInbox.js
+    │   ├── envAliases.js
     │   ├── errorHandler.js
     │   ├── errorMessages.js
     │   ├── expenseEinvoice.js
@@ -362,6 +369,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── i18n.js
     │   ├── importer.js
     │   ├── integrations
+    │   ├── locales
     │   ├── mailer.js
     │   ├── maintenance.js
     │   ├── migrations
@@ -396,16 +404,19 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── seed.js
     │   ├── sentry.js
     │   ├── server.js
+    │   ├── serviceDate.js
     │   ├── sessionCookies.js
     │   ├── sessions.js
     │   ├── signature.js
     │   ├── statements.js
     │   ├── sync.js
+    │   ├── taxMode.js
+    │   ├── taxReport.js
     │   ├── teamInvites.js
     │   ├── throttleStore.js
     │   ├── totp.js
+    │   ├── updateProcedure.js
     │   ├── utils.js
-    │   ├── wartung.js
     │   ├── webhooks.js
     │   ├── xml.js
     │   └── zugferd.js
@@ -416,6 +427,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── auth.test.js
     │   ├── backup.test.js
     │   ├── csv.test.js
+    │   ├── datev.test.js
     │   ├── dockerScripts.test.js
     │   ├── dunning.test.js
     │   ├── einvoiceImport.test.js
@@ -427,11 +439,13 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── fixtures
     │   ├── floorplanPrivacy.test.js
     │   ├── helpers
+    │   ├── hostScript.test.js
     │   ├── http.test.js
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
     │   ├── invoiceCheck.test.js
+    │   ├── languageCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -439,6 +453,7 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── monitoring.test.js
     │   ├── netGuard.test.js
     │   ├── offline.test.js
+    │   ├── oldNames.test.js
     │   ├── onboardTooltip.test.js
     │   ├── onlinePayments.test.js
     │   ├── openapi.test.js
@@ -449,24 +464,29 @@ Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los man
     │   ├── portalAuth.test.js
     │   ├── pricing.test.js
     │   ├── push.test.js
+    │   ├── rateLimitCoverage.test.js
     │   ├── recurring.test.js
     │   ├── recurringUi.test.js
     │   ├── reportBuilder.test.js
     │   ├── scheduler.test.js
+    │   ├── securityReview.test.js
     │   ├── seed.test.js
     │   ├── sentry.test.js
     │   ├── server-start.test.js
+    │   ├── serviceDate.test.js
     │   ├── sessionCookies.test.js
     │   ├── signature.test.js
     │   ├── statements.test.js
     │   ├── stripe.test.js
     │   ├── sync.test.js
     │   ├── systemMail.test.js
+    │   ├── taxMode.test.js
+    │   ├── taxReport.test.js
     │   ├── totp.test.js
     │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
+    │   ├── updateProcedure.test.js
     │   ├── utils.test.js
-    │   ├── wartung-bestand.test.js
     │   ├── xml.test.js
     │   └── zugferd.test.js
     ├── tsconfig.json
