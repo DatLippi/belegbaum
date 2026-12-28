@@ -328,7 +328,9 @@ refresh it. Plans, decisions and reports in `docs/` stay German.
 The sections between `<!-- readme-ai:badges:start/end -->` and `<!-- readme-ai:struktur:start/end -->` in the README are
 maintained by the workflow `.github/workflows/readme-bereiche.yml` (proposed as a pull request); change nothing there by
 hand. Locally: `scripts/readme-bereiche .`. GitHub holds back CI runs of pull requests opened by
-`github-actions[bot]`, so the workflow starts the CI for its branch itself (`gh workflow run ci.yml`).
+`github-actions[bot]` (`action_required`). Approve the held run, then merge once it is green:
+`gh api -X POST repos/<owner>/belegbaum/actions/runs/<id>/approve`. A run started with `gh workflow run` does not
+replace it: GitHub does not count it for the pull request.
 
 ## README translations
 
