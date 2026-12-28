@@ -153,6 +153,36 @@ const schemas = {
       client_count: { type: 'integer', readOnly: true },
     },
   },
+  TextSnippetInput: {
+    type: 'object',
+    required: ['name', 'body'],
+    properties: {
+      name: { type: 'string', maxLength: 100 },
+      body: { type: 'string', maxLength: 5000 },
+      field: { type: 'string', enum: ['', 'notes', 'terms', 'footer', 'mail'], description: 'Where the snippet is offered; empty = everywhere' },
+    },
+  },
+  TextSnippet: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer' },
+      company_id: { type: 'integer' },
+      name: { type: 'string' },
+      body: { type: 'string' },
+      field: { type: 'string' },
+      created_at: { type: 'string', format: 'date-time' },
+    },
+  },
+  EmailTemplateInput: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', example: 'invoice' },
+      name: { type: 'string' },
+      subject: { type: 'string' },
+      body: { type: 'string' },
+      is_default: { type: 'boolean', description: 'Used automatically for this kind. When creating without it: true if the kind has no default yet' },
+    },
+  },
   ClientGroupInput: {
     type: 'object',
     required: ['name'],
@@ -1359,11 +1389,27 @@ paths['/api/invoices/{id}/status'] = {
   },
 };
 paths['/api/invoices/{id}/email'] = {
+  get: {
+    tags: ['Invoices'],
+    summary: 'Preview the email with the placeholders filled in',
+    parameters: [p('id'), { name: 'template_id', in: 'query', schema: { type: 'string' }, description: 'ID of a template of the kind `invoice` or `builtin`; default: the company default' }],
+    'x-required-permission': { module: 'invoices', level: 'write' },
+    responses: { 200: out('Preview', one({
+      type: 'object',
+      properties: {
+        to: { type: 'string', description: 'Email address of the client' },
+        template_id: { oneOf: [{ type: 'integer' }, { type: 'string', enum: ['builtin'] }] },
+        subject: { type: 'string' },
+        body: { type: 'string' },
+        templates: { type: 'array', description: 'Templates of the company to choose from', items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } } },
+      },
+    })), 404: ERR('Invoice or template not found') },
+  },
   post: {
     tags: ['Invoices'],
     summary: 'Send by email (SMTP)',
     parameters: [p('id')],
-    requestBody: jsonBody({ type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, attach_pdf: { type: 'boolean' } } }),
+    requestBody: jsonBody({ type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, template_id: { type: 'string', description: 'Template for whatever `subject` and `body` leave out (ID or `builtin`)' }, attach_pdf: { type: 'boolean' } } }),
     responses: {
       200: out('Sending status', {
         type: 'object',
@@ -1375,6 +1421,7 @@ paths['/api/invoices/{id}/email'] = {
         },
       }),
       400: ERR('No email address'),
+      404: ERR('Invoice or template not found'),
     },
   },
 };
@@ -2534,6 +2581,9 @@ paths['/api/attachments/{id}'] = { delete: { tags: ['Attachments'], summary: 'De
 /* --- Custom fields --- */
 crud('/api/custom-fields', 'Custom fields', { input: 'CustomField', model: 'CustomField', getOne: false });
 
+/* --- Text snippets --- */
+crud('/api/text-snippets', 'Text snippets', { input: 'TextSnippetInput', model: 'TextSnippet', query: [], getOne: false });
+
 /* --- Email --- */
 paths['/api/email/settings'] = {
   get: { tags: ['E-Mail'], summary: 'Read the SMTP settings', responses: { 200: out('OK') } },
@@ -2541,11 +2591,11 @@ paths['/api/email/settings'] = {
 };
 paths['/api/email/templates'] = {
   get: { tags: ['E-Mail'], summary: 'Templates incl. the default', responses: { 200: out('OK') } },
-  post: { tags: ['E-Mail'], summary: 'Create a template', responses: { 201: out('Created') } },
+  post: { tags: ['E-Mail'], summary: 'Create a template', requestBody: jsonBody(ref('EmailTemplateInput')), responses: { 201: out('Created') } },
 };
 paths['/api/email/templates/{id}'] = {
-  put: { tags: ['E-Mail'], summary: 'Change a template', parameters: [p('id')], responses: { 200: out('OK') } },
-  delete: { tags: ['E-Mail'], summary: 'Delete a template', parameters: [p('id')], responses: { 200: out('OK') } },
+  put: { tags: ['E-Mail'], summary: 'Change a template', parameters: [p('id')], requestBody: jsonBody(ref('EmailTemplateInput')), responses: { 200: out('OK') } },
+  delete: { tags: ['E-Mail'], summary: 'Delete a template (without a default, the built-in text applies)', parameters: [p('id')], responses: { 200: out('OK') } },
 };
 paths['/api/email/log'] = {
   get: {
@@ -2802,10 +2852,10 @@ const MODULE_BY_PREFIX = [
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],
   ['/api/reports', 'reports'], ['/api/exports', 'exports'], ['/api/import', 'exports'], ['/api/audit', 'audit'],
   ['/api/gateways', 'admin'], ['/api/email', 'admin'], ['/api/api-tokens', 'admin'], ['/api/webhooks', 'admin'],
-  ['/api/einvoice-inbox', 'admin'], ['/api/custom-fields', 'admin'], ['/api/exchange-rates', 'invoices'],
+  ['/api/einvoice-inbox', 'admin'], ['/api/custom-fields', 'admin'], ['/api/text-snippets', 'admin'], ['/api/exchange-rates', 'invoices'],
 ];
 /** Here reading is free for everyone signed in; only writing requires the module right. */
-const READ_OPEN = ['/api/custom-fields', '/api/exchange-rates'];
+const READ_OPEN = ['/api/custom-fields', '/api/exchange-rates', '/api/text-snippets'];
 const OPEN_PREFIXES = ['/api/auth', '/api/public', '/api/portal', '/api/pay', '/api/health', '/api/ready', '/api/metrics', '/api/openapi'];
 for (const [path, ops] of Object.entries(paths)) {
   if (OPEN_PREFIXES.some((x) => path.startsWith(x))) continue;
@@ -2872,6 +2922,7 @@ const spec = {
     { name: 'Archive & GoBD' },
     { name: 'Attachments' },
     { name: 'Custom fields' },
+    { name: 'Text snippets' },
     { name: 'E-Mail' },
     { name: 'Security' },
     { name: 'Finance' },

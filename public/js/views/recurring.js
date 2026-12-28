@@ -4,6 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/recurring.js';
 import { isSmallBusiness } from '../invoiceCheck.js';
 import { categoryLabel } from './expenses.js';
+import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 
 const FREQ = {
   daily: 'recurring.freq.daily',
@@ -33,10 +34,11 @@ export function itemRows(items = []) {
 }
 
 /** kind: 'invoice' (invoices) or 'quote' (quotes, endpoint /recurring-quotes). */
-function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
+async function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
   const isEdit = !!rec;
   const isQuote = kind === 'quote';
   const base = isQuote ? '/recurring-quotes' : '/recurring';
+  const snippets = await loadSnippets();
   openModal({
     title: at(isEdit ? 'recurring.modal.title_edit' : isQuote ? 'recurring.modal.title_quote' : 'recurring.modal.title_invoice'),
     wide: true,
@@ -62,11 +64,12 @@ function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
         <div class="section-title mt-16"><h3 style="margin:0">${at('recurring.form.items')}</h3><button type="button" class="btn sm" id="rec-add-item">${icon('plus')} ${at('recurring.form.add_item')}</button></div>
         <div id="rec-items">${itemRows(rec?.items)}</div>
         ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
-        <div class="field mt-16"><label>${at('recurring.form.notes')}</label><textarea name="notes">${rec?.notes}</textarea></div>
+        <div class="field mt-16">${snippetLabel({ id: 'rec-notes', label: at('recurring.form.notes'), field: 'notes', snippets })}<textarea id="rec-notes" name="notes">${rec?.notes}</textarea></div>
       </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'recurring.form.create')}</button>`,
     onMount({ el, close, body }) {
       const itemsRoot = body.querySelector('#rec-items');
+      bindSnippets(body, snippets);
       const bind = (row) => {
         row.querySelector('[data-del-row]').onclick = () => {
           if (itemsRoot.querySelectorAll('.item-row').length > 1) row.remove();

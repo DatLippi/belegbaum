@@ -460,6 +460,11 @@ const MESSAGES = {
   'Task given but no project': 'Aufgabe angegeben, aber kein Projekt',
   'Task not found': 'Aufgabe nicht gefunden',
   'Tax rate {0} is outside 0–100': 'Steuersatz {0} liegt außerhalb von 0–100',
+  'Text snippet not found': 'Textbaustein nicht gefunden',
+  'Text is required': 'Text ist erforderlich',
+  'Name, text and place of use must be text.': 'Name, Text und Verwendung müssen Text sein.',
+  'The text is too long (max. 5000 characters).': 'Der Text ist zu lang (max. 5000 Zeichen).',
+  'Unknown place of use for the text snippet.': 'Unbekannte Verwendung für den Textbaustein.',
   'Template not found': 'Vorlage nicht gefunden',
   'text outside the root element': 'Text außerhalb des Wurzelelements',
   'The “Administration” module is tied to the owner/administrator role.':

@@ -142,7 +142,7 @@ SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0049_servic
 | Belege | `invoices`, `invoice_items`, `quotes`, `quote_items`, `recurring_invoices`, `recurring_invoice_items`, `recurring_quotes`, `recurring_quote_items`, `recurring_expenses`, `payments`, `expenses`, `purchase_orders`, `purchase_order_items`, `signatures` |
 | Zahlungen und Bank | `bank_transactions`, `exchange_rates`, `payment_attempts`, `company_gateways` |
 | Projekte und Zeit | `projects`, `tasks`, `time_entries`, `running_timers` |
-| Mahnwesen und Mail | `reminder_levels`, `invoice_reminders`, `email_templates`, `email_log` |
+| Mahnwesen und Mail | `reminder_levels`, `invoice_reminders`, `email_templates`, `email_log`, `text_snippets` |
 | Portal | `portal_login_tokens` |
 | E-Rechnung und Auswertungen | `einvoice_inboxes`, `saved_reports` |
 | Dateien, Felder, API | `attachments`, `custom_fields`, `api_tokens`, `webhooks`, `webhook_deliveries`, `activity_log` |

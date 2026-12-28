@@ -111,7 +111,7 @@ registerMessages('tutorial', {
     'step.invoice_send.title': 'Rechnung per E-Mail senden',
     'step.invoice_send.text': 'In der Rechnung sendet „E-Mail senden“ das PDF an den Kunden; der Text kommt aus deinen E-Mail-Vorlagen. Dafür muss der Mailversand eingerichtet sein (Kapitel 1); ohne ihn wird die Mail nur simuliert und der Schritt bleibt offen.',
     'step.invoice_send.show': 'Diese Rechnung ist ausgestellt. Klick sie an, dann zeige ich dir „E-Mail senden“.',
-    'step.invoice_send.then': 'Hier geht die Rechnung mit PDF an den Kunden. Vor dem Senden siehst du die Adresse und bestätigst; fehlt sie noch, öffnet sich der Kunde zum Ergänzen.',
+    'step.invoice_send.then': 'Hier geht die Rechnung mit PDF an den Kunden. Vor dem Senden siehst du Adresse und Text und kannst den Text ändern; fehlt die Adresse noch, öffnet sich der Kunde zum Ergänzen.',
     'step.invoice_send.missing': 'Noch ist keine Rechnung ausgestellt. Leg eine an und stell sie aus, dann kannst du sie senden.',
 
     'step.quote_create.title': 'Angebot schreiben',
@@ -325,7 +325,7 @@ registerMessages('tutorial', {
     'step.invoice_send.title': 'Send the invoice by email',
     'step.invoice_send.text': 'In the invoice, “Send email” sends the PDF to the client; the text comes from your email templates. This needs outgoing mail to be set up (chapter 1); without it the mail is only simulated and the step stays open.',
     'step.invoice_send.show': 'This invoice has been issued. Click it and I will show you “Send email”.',
-    'step.invoice_send.then': 'This sends the invoice with its PDF to the client. You see the address and confirm before it goes out; if it is missing, the client opens so you can add it.',
+    'step.invoice_send.then': 'This sends the invoice with its PDF to the client. You see the address and the text before it goes out and can change the text; if the address is missing, the client opens so you can add it.',
     'step.invoice_send.missing': 'No invoice has been issued yet. Create one and issue it, then you can send it.',
 
     'step.quote_create.title': 'Write a quote',

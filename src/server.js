@@ -184,6 +184,7 @@ api.use('/recurring', requireModule('invoices'), require('./routes/recurring'));
 api.use('/vendors', requireModule('expenses'), require('./routes/vendors'));
 api.use('/attachments', require('./routes/attachments')); // right according to the module of the linked entity
 api.use('/custom-fields', requireModuleWrite('admin'), require('./routes/customFields'));
+api.use('/text-snippets', requireModuleWrite('admin'), require('./routes/textSnippets'));
 api.use('/email', require('./routes/email')); // module "admin"; mail log of a document according to its module (see the router)
 api.use('/api-tokens', requireModule('admin'), require('./routes/apiTokens'));
 api.use('/webhooks', requireModule('admin'), require('./routes/webhooks'));

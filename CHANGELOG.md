@@ -6,6 +6,20 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- Text snippets (Settings → Text snippets): save texts you use often and insert them in the notes, payment terms and footer
+  of invoices and quotes, in recurring templates and in mails (`/api/text-snippets`).
+- Sending an invoice opens the mail first: choose a template, change subject and message, then send.
+  `GET /api/invoices/{id}/email` returns this preview, and `POST` takes `template_id`.
+
+### Fixed
+
+- With several mail templates of the same type, Belegbaum always used the oldest. One of them is now marked “Used
+  automatically”; for existing companies that is still the oldest until you pick another. After deleting it, the built-in
+  text applies.
+- Invoices could not be sent from the interface when the client had more than one email address.
+
 ### Changed
 
 - The German interface, its error messages and the mails to accounts and team members now say "du" throughout. Documents,
