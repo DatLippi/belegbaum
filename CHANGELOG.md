@@ -85,6 +85,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Fixed
 
+- Recurring invoices and quotes: on phones the line items wrap like in the document editor; quantity, unit price and
+  VAT are labelled, full-width and easy to tap instead of 27 to 52 px wide. The desktop layout is unchanged.
 - The hint for the bank import matches the menu entry it belongs to, and the empty task board no longer says the same
   thing twice.
 - Onboarding hints in the sidebar stayed open after the pointer left and piled up while moving over several entries.

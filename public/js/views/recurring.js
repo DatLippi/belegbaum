@@ -15,15 +15,16 @@ const FREQS = Object.keys(FREQ);
 /** Bezeichnung der Frequenz (unbekannte Werte bleiben unverändert). */
 const freqLabel = (f) => (FREQ[f] ? at(FREQ[f]) : f);
 
-function itemRows(items = []) {
+/** Positionszeilen wie im Beleg-Editor: am Handy umbrochen und beschriftet (app.css, .item-row-short). */
+export function itemRows(items = []) {
   return html`${(items.length ? items : [{ description: '', quantity: 1, unit_price: 0, tax_rate: 19 }]).map(
       (it) => html`
-    <div class="item-row" style="grid-template-columns:3fr .7fr 1fr .7fr 34px">
-      <input data-f="description" placeholder="${at('common.field.description')}" value="${it.description || ''}">
-      <input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}">
-      <input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}">
-      <input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}">
-      <button class="btn ghost sm" data-del-row title="${at('common.action.remove')}" aria-label="${at('common.action.remove')}">✕</button>
+    <div class="item-row item-row-short">
+      <input class="item-desc" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('common.field.description')}" value="${it.description || ''}">
+      <label class="item-f"><span>${at('common.field.quantity')}</span><input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}"></label>
+      <label class="item-f"><span>${at('recurring.form.col_unit_price')}</span><input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}"></label>
+      <label class="item-f"><span>${at('recurring.form.col_vat')}</span><input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}"></label>
+      <button type="button" class="btn ghost sm" data-del-row title="${at('common.action.remove')}" aria-label="${at('common.action.remove')}">✕</button>
     </div>`
   )}`;
 }
