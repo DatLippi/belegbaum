@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:6548c3a70d46 -->
+<!-- translated-from: README.md sha256:409d630b22e0 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -69,7 +69,7 @@ Para operar na internet com um endereço próprio e HTTPS, um único comando con
 (Caddy) e uma instância vazia. Depois você cria a primeira conta no navegador com o código de configuração exibido.
 
 ```bash
-deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Várias instâncias separadas em um servidor, backup, atualização e solução de problemas:
@@ -173,8 +173,8 @@ Mais em [`AGENTS.md`](AGENTS.md) e [`CONTRIBUTING.md`](CONTRIBUTING.md).
   comprova que todos os elos anteriores da cadeia permanecem inalterados e registra a atualização na cadeia. Ele mostra
   que usuários, empresas e documentos foram preservados («Bestand erhalten: 3 Benutzer, 1 Firma, …», saída própria do
   programa). Se a verificação prévia falhar, o banco de dados permanece inalterado.
-- **Manutenção**: `npm run db:pruefen` ou `deploy/belegbaum-host pruefen` verifica o banco de dados, a proteção contra
-  gravação e a cadeia de provas sem alterar nada; `siegel` registra o último hash da cadeia de cada empresa para
+- **Manutenção**: `npm run db:check` ou `deploy/belegbaum-host check` verifica o banco de dados, a proteção contra
+  gravação e a cadeia de provas sem alterar nada; `seal` registra o último hash da cadeia de cada empresa para
   armazenamento externo.
 
 Detalhes: [`docs/betrieb.md`](docs/betrieb.md).

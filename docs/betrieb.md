@@ -96,7 +96,7 @@ server {
   spielt per `pg_restore`/`psql` SQL ein; mit Superuser-Rechten hätte ein manipuliertes Backup Zugriff auf den ganzen
   Datenbankserver (etwa über `COPY … TO PROGRAM`). `scripts/db-app-role.sql` legt eine Rolle ohne Sonderrechte an und
   überträgt ihr Datenbank, Schema und alle Objekte. Migrationen, Seed-Reset, Backup und Restore laufen danach
-  unverändert. **`deploy/belegbaum-host` erledigt das selbst:** bei `neu`, vor jedem `update` (bestehende Instanzen
+  unverändert. **`deploy/belegbaum-host` erledigt das selbst:** bei `new`, vor jedem `update` (bestehende Instanzen
   werden dabei umgestellt) und nach `zurueck`. Rolle und Passwort stehen als `PGUSER_APP`/`PGPASSWORD_APP` in
   `instanz.env`; `PGPASSWORD` dort bleibt der Superuser für Sicherung und Rückweg und erreicht den App-Container nicht.
   **Docker Compose (`docker-compose.yml`)** legt die Rolle beim ersten Start auf leerem Volume an
@@ -249,7 +249,7 @@ Vorlage.
 | `BELEGBAUM_CSRF` | an | `off` schaltet den CSRF-Schutz ab (Notausgang) |
 | `BELEGBAUM_PUBLIC_API_DOCS` | außerhalb Produktion öffentlich | `1` erzwingt öffentlich, `0` nur angemeldet |
 | `BELEGBAUM_SANDBOX_ONLY` | `0`, Compose `1` | `1` sperrt Live-Schlüssel und Livemodus der Zahlungsanbieter |
-| `BELEGBAUM_GATEWAYS` | leer (alle) | angebotene Zahlungsanbieter, kommagetrennt (`stripe`, `paypal`, `bank_transfer`); nicht genannte fehlen in Einstellungen, Kundenportal und Webhooks. `belegbaum-host neu --beta` setzt `bank_transfer` |
+| `BELEGBAUM_GATEWAYS` | leer (alle) | angebotene Zahlungsanbieter, kommagetrennt (`stripe`, `paypal`, `bank_transfer`); nicht genannte fehlen in Einstellungen, Kundenportal und Webhooks. `belegbaum-host new --beta` setzt `bank_transfer` |
 | `BELEGBAUM_UPLOAD_DIR` | `data/uploads` | Ablage der Anhänge |
 | `BELEGBAUM_OUTBOUND_ALLOW` | leer | erlaubte interne Ziele für Webhooks, SMTP und IMAP: Hostnamen, IPs, IPv4-Netze, kommagetrennt |
 | `BELEGBAUM_OUTBOUND_ALLOW_PRIVATE` | `0` | `1` schaltet die SSRF-Prüfung ganz ab (nur für Instanzen mit einer einzigen Firma) |
@@ -259,7 +259,7 @@ Vorlage.
 | `BELEGBAUM_SETUP_CODE` | leer | Einrichtungscode für das erste Konto bei geschlossener Registrierung; gilt nur, solange es kein Konto gibt. `deploy/belegbaum-host` setzt ihn. |
 | `BELEGBAUM_FEEDBACK` | `internal` | Feedback-Knopf: `internal` (Tabelle `feedback`), eine https-Adresse (Knopf öffnet sie) oder `off`. |
 | `BELEGBAUM_FEEDBACK_MAIL` | – | bei `internal` zusätzlich eine Mail je Rückmeldung an diese Adressen (Komma-Liste), über `BELEGBAUM_SMTP_*`; scheitert sie, bleibt die Rückmeldung gespeichert |
-| `BELEGBAUM_MAILNETZ` | – | nur `deploy/belegbaum-host`: internes Docker-Netz zum Mailserver des Betreibers (`deploy/instanz.mail.compose.yml`) |
+| `BELEGBAUM_MAIL_NETWORK` | – | nur `deploy/belegbaum-host`: internes Docker-Netz zum Mailserver des Betreibers (`deploy/instance.mail.compose.yml`) |
 | `BELEGBAUM_FCM_CREDENTIALS` | leer = aus | Service-Account für Push-Nachrichten an die Begleit-App (JSON-Text oder Pfad zu einer JSON-Datei) |
 
 **Rate-Limits** (Fenster `BELEGBAUM_RATELIMIT_WINDOW_MS`, Standard `60000`)
@@ -387,7 +387,7 @@ Exit 2. Ein unerwarteter Absturz während `update` endet ebenfalls mit Exit 2.
      Bestand oder fehlt der Ausgangsstand im Protokoll (Datei verloren), wird nicht fortgesetzt; dann hilft nur der
      Rückweg. Danach wendet sie den Rest an, prüft nach und vermerkt
      „Fortsetzung“ samt **allen** Migrationen des Updates in der Kette.
-  2. *Zurück:* auf dem Server `deploy/belegbaum-host zurueck <name>` (vermerkt den Rückweg im Update-Protokoll der Instanz, damit ein späteres Update nicht gegen den Stand des abgebrochenen rechnet). Sonst, ohne Server und ohne Oberfläche:
+  2. *Zurück:* auf dem Server `deploy/belegbaum-host rollback <name>` (vermerkt den Rückweg im Update-Protokoll der Instanz, damit ein späteres Update nicht gegen den Stand des abgebrochenen rechnet). Sonst, ohne Server und ohne Oberfläche:
      Server anhalten und `node scripts/maintenance.js rollback <Sicherung> --yes` ausführen (Name der Sicherung in der
      Ausgabe und in `node scripts/maintenance.js log`; der Befehl nennt vorher, was er ersetzt, und sichert den
      jetzigen Stand als `pre-restore`). Er spielt die Sicherung ein, **ohne danach zu migrieren**, und prüft die Kette;
@@ -436,7 +436,7 @@ Exit 2. Ein unerwarteter Absturz während `update` endet ebenfalls mit Exit 2.
 
 | Früher | Heute |
 |---|---|
-| `npm run db:pruefen` | `npm run db:check` |
+| `npm run db:check` | `npm run db:check` |
 | `node scripts/wartung.js` | `node scripts/maintenance.js` |
 | `pruefen`, `zurueck`, `protokoll`, `siegel`, `rueckweg-vermerken`, `hilfe` | `check`, `rollback`, `log`, `seal`, `record-rollback`, `help` |
 | `--schnell`, `--immer-sichern`, `--trotz-verbindungen`, `--trotz-werkzeug` | `--fast`, `--always-backup`, `--ignore-connections`, `--ignore-tools` |
@@ -445,11 +445,16 @@ Exit 2. Ein unerwarteter Absturz während `update` endet ebenfalls mit Exit 2.
 | `BELEGBAUM_HINWEIS`, `BELEGBAUM_SPERRHINWEIS` | `BELEGBAUM_NOTICE`, `BELEGBAUM_BLOCKED_TEXT` |
 | `BELEGBAUM_MAHNLAUF_MAX`, `BELEGBAUM_MAHNLAUF_SEKUNDEN` | `BELEGBAUM_DUNNING_MAX`, `BELEGBAUM_DUNNING_SECONDS` |
 | `BELEGBAUM_UPDATE_BEIM_START` | `BELEGBAUM_UPDATE_ON_START` |
+| `belegbaum-host einrichten`, `bauen`, `neu`, `konto`, `einrichtungscode`, `liste`, `stopp` | `setup`, `build`, `new`, `account`, `setup-code`, `list`, `stop` |
+| `belegbaum-host sicherung`, `pruefen`, `update-protokoll`, `siegel`, `zurueck`, `loeschen`, `hilfe` | `backup`, `check`, `update-log`, `seal`, `rollback`, `delete`, `help` |
+| `belegbaum-host neu --hinweis`, `--sperrhinweis` | `new --notice`, `--blocked-text` |
+| `BELEGBAUM_HINWEIS_STANDARD`, `BELEGBAUM_IMAGE_VORHER`, `BELEGBAUM_MAILNETZ` | `BELEGBAUM_NOTICE_DEFAULT`, `BELEGBAUM_IMAGE_PREVIOUS`, `BELEGBAUM_MAIL_NETWORK` |
 | `BELEGBAUM_LOG_IP=gekuerzt`, `voll`, `aus` | `short`, `full`, `off` |
 | `BELEGBAUM_FEEDBACK=intern`, `aus` | `internal`, `off` |
 
 Ist beides gesetzt, gilt der neue Name. Die Feldnamen in `update-log.jsonl`, in Siegeln und in der Ausgabe mit `--json`
-bleiben deutsch: Ältere Programmstände und Überwachungen lesen sie.
+bleiben deutsch: Ältere Programmstände und Überwachungen lesen sie. Auch die Ordner und Dateien auf dem Server
+(`instanzen/`, `sicherungen/`, `instanz.env`, `UPDATE-ANGEHALTEN`) heißen weiter so.
 
 Es gibt keine Release-Linien; Korrekturen erscheinen auf `main` ([`SECURITY.md`](../SECURITY.md)).
 

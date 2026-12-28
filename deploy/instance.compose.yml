@@ -1,4 +1,4 @@
-# One Belegbaum instance: application and PostgreSQL, data in ${INSTANZ_DIR}. Created by `belegbaum-host neu`.
+# One Belegbaum instance: application and PostgreSQL, data in ${INSTANZ_DIR}. Created by `belegbaum-host new`.
 # Both networks are internal: the instance reaches its database and the proxy, but neither the internet nor other
 # instances (each has its own network to the proxy; belegbaum-host connects Caddy to it).
 # All settings are in ${INSTANZ_DIR}/instanz.env.

@@ -31,6 +31,11 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- `deploy/belegbaum-host` has English commands, options and output (`setup`, `new`, `backup`, `check`, `rollback` …; `help`
+  lists them). The former German names keep working, also in timers and in an existing `instanz.env`. Folders, files and
+  image tags on the server keep their names. The Compose files are now called `deploy/instance.compose.yml` and
+  `deploy/instance.mail.compose.yml`: if you edited one of them (for `--online`), `git pull` stops until you have saved
+  your change (`git stash`, `git pull`, `git stash pop`).
 - The maintenance commands are English: `npm run db:check`, `node scripts/maintenance.js check|update|rollback|log|seal`
   with English options and output, `scripts/create-account.js`, and the settings `BELEGBAUM_NOTICE`,
   `BELEGBAUM_BLOCKED_TEXT`, `BELEGBAUM_DUNNING_MAX`, `BELEGBAUM_DUNNING_SECONDS` and `BELEGBAUM_UPDATE_ON_START`. All
