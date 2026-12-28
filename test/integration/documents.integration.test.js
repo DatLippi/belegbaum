@@ -10,7 +10,7 @@ test.before(async () => {
   if (enabled) await init();
 });
 
-// Pool schließen, sonst wartet der Prozess 30 s auf den Leerlauf-Timeout der Verbindungen.
+// Close the pool, otherwise the process waits 30 s for the idle timeout of the connections.
 test.after(async () => {
   if (enabled) await db.pool.end();
 });

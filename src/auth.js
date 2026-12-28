@@ -223,7 +223,7 @@ async function authenticate(req) {
   const t = readToken(req);
   if (!t) return 'Nicht angemeldet';
   try {
-    // API-Token (blb_…)
+    // API token (blb_…)
     if (t.startsWith('blb_')) {
       const row = await db.get('SELECT * FROM api_tokens WHERE token_hash=?', sha256(t));
       if (!row) return 'Ungültiger API-Token';

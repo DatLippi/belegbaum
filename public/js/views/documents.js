@@ -1030,7 +1030,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   };
 }
 
-/* ============================ ZAHLUNGS-MODAL ============================ */
+/* ============================ PAYMENT DIALOG ============================ */
 
 export function openPaymentModal(ctx, preset = {}, onSaved) {
   const cur = preset.currency || ctx.company.currency;

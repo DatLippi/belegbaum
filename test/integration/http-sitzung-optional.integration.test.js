@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: `GET /api/auth/me?optional=1` – der Seitenstart fragt ohne 401-Fehler, ob jemand angemeldet ist.
- * Ohne `optional` bleibt es bei 401; ein ungültiger Cookie oder API-Token liefert mit `optional=1` keine Daten.
+ * E2E: `GET /api/auth/me?optional=1` – the page start asks without a 401 error whether someone is signed in.
+ * Without `optional` it stays 401; an invalid cookie or API token delivers no data with `optional=1`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

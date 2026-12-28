@@ -45,7 +45,7 @@ const client = {
   country: 'DE',
   vat_number: 'DE987654321',
 };
-// 2 × 2 Pixel, RGBA (halbtransparent)
+// 2 × 2 pixels, RGBA (semi-transparent)
 const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4nGNQTX79XzX5dQODavJrByCDAQBIPgeMQ3uH8AAAAABJRU5ErkJggg==';
 const base = { invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', tax_mode: 'standard' };
 const line = (description, quantity, unit_price, tax_rate, extra = {}) => ({
@@ -58,7 +58,7 @@ const cases = {
     invoice: { ...base, number: 'RE-1002', discount_total: 50 },
     items: [
       line('Montage', 1, 1000, 19),
-      // Positionsrabatt: 2 × 100 = 200, netto 180
+      // Item discount: 2 × 100 = 200, net 180
       { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
     ],
   },

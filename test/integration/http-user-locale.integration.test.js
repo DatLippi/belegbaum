@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Oberflächensprache je Benutzer (users.locale) – /auth/me und PUT /settings/profile.
+ * E2E: interface language per user (users.locale) – /auth/me and PUT /settings/profile.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,7 +48,7 @@ test('PUT /settings/profile speichert die Sprache; /me spiegelt sie', opts, asyn
   const me = (await owner.get('/api/auth/me')).data;
   assert.equal(me.locale, 'en');
   assert.equal(me.user.locale, 'en');
-  // Firmensprache (Belege/Portal/Mails) bleibt unberührt
+  // The company language (documents/portal/mails) stays untouched
   const comp = (await owner.get('/api/settings/company')).data.data;
   assert.equal(comp.locale, 'de');
 });
@@ -85,11 +85,11 @@ test('Fehlermeldungen: Sprache des Benutzers, Header der Oberfläche hat Vorrang
     assert.equal((await other.get('/api/invoices/999999')).data.error, 'Invoice not found');
     const imp = (await other.post('/api/import/clients', { csv: 'Name;E-Mail\n;x@y.de' })).data.data;
     assert.equal(imp.errors[0].message, 'Name missing', 'Zeilenfehler des Imports');
-    await viewer.put('/api/settings/profile', { locale: 'de' }); // ein früherer Test stellt den Viewer auf Englisch
+    await viewer.put('/api/settings/profile', { locale: 'de' }); // an earlier test sets the viewer to English
     const perm = await viewer.post('/api/clients', { name: 'X' });
     assert.equal(perm.status, 403);
     assert.match(perm.data.error, /^Keine Berechtigung/, 'viewer hat Deutsch');
-    // Header der angezeigten Oberfläche geht vor (z. B. Sprachwechsel vor dem Speichern)
+    // The header of the displayed interface takes precedence (e.g. language change before saving)
     const de = await other.request('GET', '/api/invoices/999999', { headers: { 'X-UI-Locale': 'de' } });
     assert.equal(de.data.error, 'Rechnung nicht gefunden');
   } finally {

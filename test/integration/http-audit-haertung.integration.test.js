@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * E2E: Härtung – API-Token nur mit Passwort, Rechnungsversand nur an die
- * Kundenadresse (sonst Verwaltung), Währungscode, Anhänge an Belegen in gesperrter Periode, Startwarnungen.
+ * E2E: hardening – API tokens only with the password, sending invoices only to the
+ * client address (otherwise administration), currency code, attachments on documents in a locked period, start
+ * warnings.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

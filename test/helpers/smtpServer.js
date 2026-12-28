@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Minimaler SMTP-Empfänger für Tests (ohne TLS und ohne Anmeldung): sammelt die Nachrichten mit Empfängern, Rohdaten
- * und dekodiertem Text. Beim Laden passiert nichts (`node --test` führt auch Dateien unter `test/helpers` aus).
+ * Minimal SMTP receiver for tests (without TLS and without sign-in): collects the messages with recipients, raw data
+ * and decoded text. Nothing happens on loading (`node --test` also runs files under `test/helpers`).
  */
 const net = require('net');
 
-/** Text einer einteiligen Mail aus den Rohdaten (quoted-printable oder base64, wie nodemailer kodiert). */
+/** Text of a single-part mail from the raw data (quoted-printable or base64, as nodemailer encodes it). */
 function decodeBody(raw) {
   const split = raw.indexOf('\r\n\r\n');
   const head = split >= 0 ? raw.slice(0, split) : '';
@@ -19,7 +19,7 @@ function decodeBody(raw) {
   return body;
 }
 
-/** Startet den Empfänger auf einem freien Port; `mails` füllt sich mit `{ to, data, text }`. */
+/** Starts the receiver on a free port; `mails` fills up with `{ to, data, text }`. */
 function smtpServer() {
   const mails = [];
   const server = net.createServer((sock) => {
@@ -61,7 +61,7 @@ function smtpServer() {
   );
 }
 
-/** Wartet, bis die Bedingung gilt (Mails laufen im Hintergrund). */
+/** Waits until the condition holds (mails run in the background). */
 async function warten(fn, ms = 5000) {
   const ende = Date.now() + ms;
   while (Date.now() < ende) {

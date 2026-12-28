@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * E2E: „Passwort vergessen“ und Einladungen über den Mailserver der Instanz (BELEGBAUM_SMTP_HOST). Ein kleiner
- * SMTP-Empfänger im Test nimmt die Systemmails an.
- * - Anfordern antwortet für bekannte und unbekannte Adressen gleich, Mail nur an bekannte, je Adresse begrenzt.
- * - Link falsch, abgelaufen, verbraucht oder durch einen neueren ersetzt → 400; Passwortregeln wie bei der Registrierung.
- * - Danach enden alle Sitzungen (Browser und App), das Konto bekommt einen Hinweis, 2FA bleibt bestehen.
- * - Offline-Betrieb (BELEGBAUM_OFFLINE=1) blockiert weder den Reset noch Einladungen per Systemmail.
- * - Ohne BELEGBAUM_SMTP_HOST ist die Funktion aus (404, `/api/instance` meldet `password_reset: false`).
+ * E2E: "forgot password" and invitations via the mail server of the instance (BELEGBAUM_SMTP_HOST). A small
+ * SMTP receiver in the test accepts the system mails.
+ * - A request answers the same for known and unknown addresses, mail only to known ones, limited per address.
+ * - Link wrong, expired, used up or replaced by a newer one → 400; password rules as at registration.
+ * - After that all sessions end (browser and app), the account gets a notice, 2FA stays in place.
+ * - Offline mode (BELEGBAUM_OFFLINE=1) blocks neither the reset nor invitations by system mail.
+ * - Without BELEGBAUM_SMTP_HOST the function is off (404, `/api/instance` reports `password_reset: false`).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ test.before(async () => {
     BELEGBAUM_SMTP_PORT: String(smtp.port),
     BELEGBAUM_SMTP_FROM: 'belegbaum@example.org',
     BELEGBAUM_PUBLIC_URL: 'https://beta.example.org',
-    // Fehlversuche (falsche Links) sollen die Tests nicht gegenseitig aussperren
+    // Failed attempts (wrong links) should not lock the tests out of each other
     BELEGBAUM_LOGIN_MAX_ATTEMPTS: '50',
   });
   await require('../helpers/testDb').reset();
@@ -50,7 +50,7 @@ test.after(async () => {
 const mailsAn = (addr) => smtp.mails.filter((m) => m.to.includes(addr));
 const tokenAus = (mail) => /#\/password-reset\/([\w-]+)/.exec(mail.text)[1];
 
-/** Link anfordern und auf die Mail warten; liefert den Token. */
+/** Request a link and wait for the mail; returns the token. */
 async function resetToken(addr) {
   const vorher = mailsAn(addr).length;
   const res = await app.client().post('/api/auth/password/forgot', { email: addr });
@@ -157,7 +157,7 @@ test('Offline-Betrieb: Reset und Einladungen gehen als Systemmail raus', opts, a
   await seedUser({ email: 'kollegin@test.de', companyName: 'Kollegin GmbH' });
   const owner = app.client();
   await owner.login('offline@test.de');
-  // Firmen-Mailversand eingerichtet, aber im Offline-Betrieb gesperrt
+  // The company's mail sending is set up, but blocked in offline mode
   await db.run("UPDATE companies SET smtp_host='smtp.example.org' WHERE id=?", company.id);
   process.env.BELEGBAUM_OFFLINE = '1';
   try {
@@ -166,12 +166,12 @@ test('Offline-Betrieb: Reset und Einladungen gehen als Systemmail raus', opts, a
     assert.equal((await app.client().post('/api/auth/password/reset', { token, password: NEU })).status, 200);
     await owner.login('offline@test.de', NEU);
 
-    // Bestehendes Konto: Einladung über die Systemmail, Link sieht der Einladende weiterhin
+    // Existing account: invitation by system mail, the inviting person still sees the link
     const bestehend = await owner.post('/api/companies/users', { email: 'kollegin@test.de', role: 'member' });
     assert.equal(bestehend.status, 202);
     assert.equal(bestehend.data.data.mailed, true);
     assert.ok(bestehend.data.data.link.includes('/#/invite/'));
-    // Neue Adresse: Einladung über die Systemmail, Link nur im Postfach (Mail-Bestätigung aktiv)
+    // New address: invitation by system mail, link only in the mailbox (mail confirmation active)
     const neu = await owner.post('/api/companies/users', { email: 'neuling@test.de', role: 'member' });
     assert.equal(neu.status, 202);
     assert.equal(neu.data.data.mailed, true);

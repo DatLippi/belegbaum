@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Schutz vor SSRF und Dateizugriff – Webhooks, SMTP-Test und Firmenlogo
- * erreichen keine internen Ziele; bewusst freigegebene Ziele (BELEGBAUM_OUTBOUND_ALLOW) funktionieren weiter.
- * Ein lokaler HTTP-Server spielt das „interne“ Ziel und zählt, was ankommt.
+ * E2E: protection against SSRF and file access – webhooks, SMTP test and company logo
+ * reach no internal targets; targets released on purpose (BELEGBAUM_OUTBOUND_ALLOW) still work.
+ * A local HTTP server plays the "internal" target and counts what arrives.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,7 +22,7 @@ let receiver;
 let port;
 const received = [];
 
-/** Freier, sicher geschlossener Port (Verbindungen darauf schlagen sofort fehl). */
+/** Free port that is certainly closed (connections to it fail at once). */
 async function closedPort() {
   const srv = net.createServer();
   await new Promise((resolve) => srv.listen(0, '127.0.0.1', () => resolve(undefined)));
@@ -140,7 +140,7 @@ test('1.7: Firmenlogo – nur Bild-Data-URLs; Alt-Werte blockieren weder Speiche
   assert.equal((await owner.put('/api/settings/company', { logo: png })).status, 200);
   assert.equal((await owner.put('/api/settings/company', { logo: '' })).status, 200, 'Logo entfernen');
 
-  // Altbestand: Pfad aus der Zeit vor dem Fix – Speichern anderer Felder klappt, das PDF ignoriert das Logo
+  // Older data: a path from the time before the fix – saving other fields works, the PDF ignores the logo
   await db.run("UPDATE companies SET logo='/dev/zero' WHERE id=?", company.id);
   const saved = await owner.put('/api/settings/company', { name: 'SSRF GmbH & Co. KG', logo: '/dev/zero' });
   assert.equal(saved.status, 200, 'unveränderter Alt-Wert blockiert das Formular nicht');

@@ -54,16 +54,16 @@ test('isHexColor: gültige und ungültige Werte', () => {
   assert.equal(isHexColor(null), false);
 });
 
-/* ---------------- PDF-Designs ---------------- */
+/* ---------------- PDF designs ---------------- */
 
-/** Extrahiert den Text aus einem unkomprimiert erzeugten PDF (`compress: false`). */
+/** Extracts the text from a PDF generated without compression (`compress: false`). */
 function pdfText(buf) {
   return [...buf.toString('latin1').matchAll(/\[([^\]]*)\] TJ/g)]
     .map((m) => [...m[1].matchAll(/<([0-9a-f]+)>/g)].map((h) => Buffer.from(h[1], 'hex').toString('latin1')).join(''))
     .join('\n');
 }
 const pageCount = (buf) => (buf.toString('latin1').match(/\/Type \/Page\n/g) || []).length;
-/** Entfernt Zeitstempel und zufällige Datei-ID, damit Erzeugnisse vergleichbar sind. */
+/** Removes time stamps and the random file ID, so that outputs can be compared. */
 const stable = (buf) => buf.toString('latin1').replace(/\(D:\d+Z\)/g, '').replace(/\/ID \[[^\]]*\]/, '');
 const raw = (doc, extra = {}) => buildPdfBuffer(doc, { ...opts, compress: false, ...extra });
 
@@ -129,7 +129,7 @@ test('Designs: Mehrseitigkeit und Fußzeile mit Seitenzahl in allen Designs', as
 test('Belegtitel: Gutschrift, Proforma, Angebot, Rechnung (DE + EN)', async () => {
   const titleOf = async (doc, locale = 'de') => {
     const text = pdfText(await raw(doc, { company: { ...opts.company, locale } }));
-    return text.split('\n')[1]; // 0 = Firmenname, 1 = Titel
+    return text.split('\n')[1]; // 0 = company name, 1 = title
   };
   assert.equal(await titleOf(sampleDoc()), 'Rechnung');
   assert.equal(await titleOf({ ...sampleDoc(), invoice_type: 'invoice' }), 'Rechnung');
@@ -144,7 +144,7 @@ test('Belegtitel: Anzahlungsrechnung (DE + EN), Steueraufschlüsselung nur bei m
   const titleOf = async (doc, locale = 'de') => pdfText(await raw(doc, { company: { ...opts.company, locale } })).split('\n')[1];
   assert.equal(await titleOf({ ...sampleDoc(), is_deposit: true }), 'Anzahlungsrechnung');
   assert.equal(await titleOf({ ...sampleDoc(), is_deposit: true }, 'en'), 'Deposit invoice');
-  // Gutschrift bleibt Gutschrift, auch wenn die Quelle eine Anzahlung war
+  // A credit note stays a credit note, even if the source was a deposit
   assert.equal(await titleOf({ ...sampleDoc(), is_deposit: true, invoice_type: 'credit' }), 'Gutschrift');
 
   const multi = {

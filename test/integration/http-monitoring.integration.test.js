@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Monitoring & Fehler-Tracking über die HTTP-API (Metriken, Fehlerliste,
- * Status, Wartungsmodus) gegen die Test-Datenbank.
+ * E2E: monitoring & error tracking via the HTTP API (metrics, error list,
+ * status, maintenance mode) against the test database.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +34,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Wartet, bis die (asynchrone) Fehlererfassung in der DB angekommen ist. */
+/** Waits until the (asynchronous) error capture has arrived in the database. */
 async function waitForErrors(client, predicate, timeoutMs = 2000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -48,10 +48,10 @@ test('Metriken: nur mit Token, Prometheus-Format mit Routenmustern', opts, async
   const anon = app.client();
   assert.equal((await anon.get('/api/metrics')).status, 401);
   assert.equal((await anon.get('/api/metrics', { headers: { Authorization: 'Bearer falsch' } })).status, 401);
-  // Ein Session-Cookie ersetzt das Metrik-Token nicht
+  // A session cookie does not replace the metrics token
   assert.equal((await admin.get('/api/metrics')).status, 401);
 
-  await admin.get('/api/clients/123456'); // 404 über ein Routenmuster
+  await admin.get('/api/clients/123456'); // 404 via a route pattern
   const res = await anon.get('/api/metrics', { headers: { Authorization: `Bearer ${METRICS_TOKEN}` } });
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /^text\/plain/);
@@ -62,7 +62,7 @@ test('Metriken: nur mit Token, Prometheus-Format mit Routenmustern', opts, async
 });
 
 test('Fehler-Tracking: echter 500 im Request wird mit Request-ID erfasst', opts, async () => {
-  // Mini-App mit denselben Bausteinen wie server.js (requestId + zentraler Fehlerhandler)
+  // Mini app with the same building blocks as server.js (requestId + central error handler)
   const express = require('express');
   const { requestId } = require('../../src/http');
   const { createErrorHandler } = require('../../src/errorHandler');
@@ -115,7 +115,7 @@ test('Fehler-Tracking: erledigen, erneutes Auftreten öffnet wieder, Aufräumen'
   assert.equal(reopened.resolved, false);
   assert.equal(reopened.count, 2);
 
-  // Dasselbe Fehlerobjekt wird nur einmal gezählt
+  // The same error object is counted only once
   const once = make(3);
   await monitoring.captureError(once, { source: 'scheduler:test' });
   assert.equal(await monitoring.captureError(once, { source: 'http' }), null);

@@ -13,7 +13,7 @@ test('monitoring: Meldungen werden für die Gruppierung normalisiert', () => {
 });
 
 test('monitoring: Fingerprint ist stabil und unterscheidet Ursachen', () => {
-  const make = (msg) => new Error(msg); // gleiche Stelle im Code
+  const make = (msg) => new Error(msg); // same place in the code
   const a = monitoring.fingerprint(make('Rechnung 1 fehlt'), 'http');
   const b = monitoring.fingerprint(make('Rechnung 2 fehlt'), 'http');
   assert.equal(a, b, 'nur IDs verschieden ⇒ gleicher Fingerprint');

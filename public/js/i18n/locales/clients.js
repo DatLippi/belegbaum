@@ -73,7 +73,7 @@ registerMessages('clients', {
     'detail.attachments': 'Anhänge',
     'detail.custom_fields': 'Zusatzfelder',
     'detail.no_custom_fields': 'Keine Zusatzfelder definiert.',
-    // Portalzugang
+    // Portal access
     'portal.intro': 'Ermöglicht dem Kunden die Anmeldung im Portal (Rechnungen, Angebote, Online-Zahlung).',
     'portal.enabled': 'Zugang aktiv',
     'portal.password': 'Neues Passwort',

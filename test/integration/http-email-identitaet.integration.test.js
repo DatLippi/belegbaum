@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * E2E: E-Mail-Adressen nur mit Nachweis binden (Security-Audit 2026-12-09, Befund 4).
- * - Team: neue Adressen werden eingeladen, die Person legt ihr Konto mit eigenem Passwort über den Link an.
- * - Mit Mail-Bestätigung sieht der Einladende den Link für neue Adressen nicht, er geht nur an die Adresse.
- * - Profil: Mit Mail-Bestätigung gilt eine neue Adresse erst nach dem Link an diese Adresse.
+ * E2E: bind email addresses only with proof (security audit 2026-12-09, finding 4).
+ * - Team: new addresses are invited, the person creates their account with their own password via the link.
+ * - With mail confirmation the inviting person does not see the link for new addresses, it goes only to the address.
+ * - Profile: with mail confirmation a new address applies only after the link to this address.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,7 +23,7 @@ async function loggedIn(email, password = PASSWORD) {
   return c;
 }
 
-/** Systemmails (ohne SMTP nur im Log) während `fn` mitschneiden; Mail-Bestätigung ist dabei an. */
+/** Record system mails (without SMTP only in the log) during `fn`; mail confirmation is on meanwhile. */
 async function withVerifyMails(fn) {
   process.env.BELEGBAUM_REGISTRATION_VERIFY = '1';
   const mails = [];
@@ -68,7 +68,7 @@ test('Neue Team-Adresse: nur Einladung, Konto legt die Person mit eigenem Passwo
   assert.equal(preview.data.data.email, 'neu@team.de');
   assert.equal(preview.data.data.account_exists, false);
   assert.equal((await app.client().post('/api/auth/invite/preview', { token: 'x'.repeat(40) })).status, 404);
-  // ?optional=1: ungültiger Link ohne Fehlerstatus, mit Meldung (Annahme-Seite ohne Konsolenfehler)
+  // ?optional=1: invalid link without an error status, with a message (acceptance page without console errors)
   const soft = await app.client().post('/api/auth/invite/preview?optional=1', { token: 'x'.repeat(40) });
   assert.equal(soft.status, 200);
   assert.equal(soft.data.data, null);
@@ -110,7 +110,7 @@ test('Mit Mail-Bestätigung: Link für neue Adressen nur an die Adresse, nicht a
     const joined = await app.client().post('/api/auth/invite/register', { token, password: 'Eigenes-Passwort-42' });
     assert.equal(joined.status, 201);
 
-    // Bestehende Konten: Der Link bleibt sichtbar (annehmen kann ohnehin nur das Konto selbst)
+    // Existing accounts: the link stays visible (only the account itself can accept anyway)
     await seedUser({ email: 'bekannt@team.de', companyName: 'Bekannt GmbH' });
     const known = await owner.post('/api/companies/users', { email: 'bekannt@team.de', role: 'member' });
     assert.equal(known.data.data.new_account, false);
@@ -149,7 +149,7 @@ test('Profiladresse mit Mail-Bestätigung: gilt erst nach dem Link, nur für das
     assert.equal((await user.post('/api/auth/email/confirm', { token })).status, 400, 'Link nur einmal');
     await loggedIn('neu-wechsel@test.de');
 
-    // Ein neuer Wechsel entwertet den vorigen Link; ist die Adresse inzwischen vergeben, gilt der Link nicht
+    // A new change invalidates the previous link; if the address has been taken in the meantime, the link is not valid
     mails.length = 0;
     await user.put('/api/settings/profile', { email: 'erst@test.de', current_password: PASSWORD });
     const erst = /#\/email-confirm\/([\w-]+)/.exec(mails.find((m) => m.to === 'erst@test.de').text)[1];

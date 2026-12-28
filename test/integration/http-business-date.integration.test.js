@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: „Heute“ ist das Datum in der Geschäftszeitzone (BELEGBAUM_TIMEZONE), nicht das UTC-Datum von Server bzw. DB.
- * Die Zeitzone Pacific/Kiritimati (UTC+14) liegt täglich zehn Stunden lang (ab 10:00 UTC) einen Tag vor UTC –
- * in diesem Fenster schlugen die alten Stellen (toISOString(), CURRENT_DATE) fehl; sonst sind beide Daten gleich.
+ * E2E: "today" is the date in the business time zone (BELEGBAUM_TIMEZONE), not the UTC date of server or database.
+ * The time zone Pacific/Kiritimati (UTC+14) is one day ahead of UTC for ten hours every day (from 10:00 UTC) –
+ * in this window the old places (toISOString(), CURRENT_DATE) failed; otherwise both dates are the same.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -87,7 +87,7 @@ test('Überfällig, Mahnlauf und Altersstruktur rechnen gegen das Geschäftsdatu
   assert.equal(row.bucket, 'd1_30');
   assert.equal(aged.rows.find((r) => r.id === dueToday.id).bucket, 'current');
 
-  // Mahnstufe 1 ab einem Tag Verzug, damit die Vorschau die Rechnung von gestern erfasst
+  // Dunning level 1 from one day overdue, so that the preview covers yesterday's invoice
   assert.equal((await a.put('/api/dunning/levels', { levels: [{ level: 1, days_after_due: 1, fee: 0 }] })).status, 200);
   const preview = (await a.get('/api/dunning/preview')).data.data;
   const hit = preview.find((p) => p.invoice.id === inv.id);

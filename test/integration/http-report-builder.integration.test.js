@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Report-Builder – Ergebnisse, Mandantentrennung, Injection-Abwehr, CSV, Rollen.
+ * E2E: report builder – results, tenant separation, defence against injection, CSV, roles.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,8 +46,8 @@ test.before(async () => {
   await mk(k1, '2026-01-15', 100); // 119
   await mk(k1, '2026-01-20', 200); // 238
   await mk(k2, '2026-02-10', 300); // 357
-  await mk(k2, '2026-02-11', 1000, { status: 'draft' }); // Entwurf: standardmäßig ausgeschlossen
-  await mk(k2, '2026-02-15', 50, { invoice_type: 'credit' }); // Gutschrift 59,50 → negativ
+  await mk(k2, '2026-02-11', 1000, { status: 'draft' }); // Draft: excluded by default
+  await mk(k2, '2026-02-15', 50, { invoice_type: 'credit' }); // Credit note 59.50 → negative
 
   await a.post('/api/expenses', { vendor: 'Büro GmbH', category: 'Büro', amount: 40, expense_date: '2026-01-05' });
   await a.post('/api/expenses', { vendor: 'Büro GmbH', category: 'Büro', amount: 60, expense_date: '2026-01-25' });
@@ -57,7 +57,7 @@ test.before(async () => {
   await a.post('/api/time', { project_id: proj.id, entry_date: '2026-01-10', minutes: 90, hourly_rate: 100, billable: true });
   await a.post('/api/time', { project_id: proj.id, entry_date: '2026-01-11', minutes: 30, hourly_rate: 100, billable: true });
 
-  // Firma B hat eigene Daten, die A nie sehen darf
+  // Company B has its own data, which A must never see
   const kb = (await b.post('/api/clients', { name: 'Kunde von B' })).data.data;
   const r = await b.post('/api/invoices', { client_id: kb.id, invoice_date: '2026-01-15', status: 'sent', items: line(9999) });
   assert.equal(r.status, 201);
@@ -176,7 +176,7 @@ test('gespeicherte Auswertungen: CRUD, Ausführen, fremde Firma → 404', opts, 
   const id = created.data.data.id;
   assert.equal(created.data.data.definition.entity, 'expenses');
   assert.equal((await a.post('/api/reports/saved', { name: 'Ausgaben je Kategorie', definition })).status, 409, 'Name je Firma eindeutig');
-  // gleicher Name in Firma B ist erlaubt
+  // the same name in company B is allowed
   assert.equal((await b.post('/api/reports/saved', { name: 'Ausgaben je Kategorie', definition })).status, 201);
 
   const list = await a.get('/api/reports/saved');
@@ -191,7 +191,7 @@ test('gespeicherte Auswertungen: CRUD, Ausführen, fremde Firma → 404', opts, 
   assert.equal(upd.status, 200);
   assert.equal((await a.post(`/api/reports/saved/${id}/run`)).data.totals.sum_amount, 25);
 
-  // Firma B: weder lesen/ausführen noch ändern/löschen
+  // Company B: neither read/run nor change/delete
   assert.equal((await b.post(`/api/reports/saved/${id}/run`)).status, 404);
   assert.equal((await b.put(`/api/reports/saved/${id}`, { name: 'Geklaut' })).status, 404);
   assert.equal((await b.del(`/api/reports/saved/${id}`)).status, 404);
@@ -221,13 +221,13 @@ test('Injection-Versuche → 400, ohne Wirkung', opts, async () => {
     assert.ok(res.data.error);
     assert.equal((await a.post('/api/reports/saved', { name: 'x', definition })).status, 400);
   }
-  // Werte mit SQL-Zeichen sind erlaubt, werden aber nur als Parameter gebunden → keine Treffer, keine Wirkung
+  // Values with SQL characters are allowed but only bound as parameters → no hits, no effect
   const safe = await a.post(RUN, { definition: { entity: 'invoices', filters: [{ field: 'number', op: 'eq', value: "x'; DROP TABLE invoices; --" }], metrics: [{ fn: 'count' }] } });
   assert.equal(safe.status, 200);
   assert.equal(safe.data.data[0].count, 0);
   const still = await a.post(RUN, { definition: { entity: 'invoices', metrics: [{ fn: 'count' }] } });
   assert.equal(still.data.data[0].count, 4, 'Tabelle unverändert (ohne Entwurf)');
-  // Limit-Grenzen
+  // Limits of the limit
   assert.equal((await a.post(RUN, { definition: { entity: 'invoices', limit: 5001 } })).status, 400);
   assert.equal((await a.post(RUN, { definition: { entity: 'invoices', group_by: ['status', 'currency', 'client_name', 'invoice_type'] } })).status, 400);
 });
@@ -257,7 +257,7 @@ test('CSV-Export', opts, async () => {
   const lines = res.data.replace(/^\ufeff/, '').trim().split('\r\n');
   assert.deepEqual(lines, ['Kategorie;Summe Betrag', 'Büro;100', 'Reise;25', 'Gesamt;125']);
 
-  // Formeln in Textfeldern werden entschärft
+  // Formulas in text fields are defused
   await a.post('/api/expenses', { vendor: '=HYPERLINK("http://x")', category: 'Test', amount: 1, expense_date: '2026-03-01' });
   const inj = await a.post(`${RUN}?format=csv`, { definition: { entity: 'expenses', columns: ['vendor'], filters: [{ field: 'category', op: 'eq', value: 'Test' }] } });
   assert.ok(inj.data.includes("'=HYPERLINK"));
@@ -279,7 +279,7 @@ test('Rollen: viewer/accountant führen aus, speichern nur mit Schreibrecht; rep
   assert.equal((await v.put(`/api/reports/saved/${saved.id}`, { name: 'Nein' })).status, 403);
   assert.equal((await v.del(`/api/reports/saved/${saved.id}`)).status, 403);
 
-  // Buchhaltung: Preset „reports: read“ → ausführen ja, speichern nein; mit Override „write“ auch speichern
+  // Accounting: preset "reports: read" → run yes, save no; with the override "write" also save
   const acc = app.client();
   await acc.login('acc@test.de');
   assert.equal((await acc.post(RUN, { definition })).status, 200);

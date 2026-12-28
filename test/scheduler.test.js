@@ -1,6 +1,6 @@
 'use strict';
 
-// Der Scheduler wird mit Attrappen geladen: keine Datenbank, keine Mails.
+// The scheduler is loaded with dummies: no database, no mails.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -24,7 +24,7 @@ stub('recurringExpenses', leer);
 stub('dunning', {
   run: async (company, budget) => {
     ran.push({ id: company.id, budget });
-    // Firma 1 hängt an einem langsamen Mailserver, bis der Test sie freigibt
+    // Company 1 hangs on a slow mail server until the test releases it
     if (company.id === 1) await new Promise((r) => (release = r));
     return { count: 0 };
   },
@@ -42,14 +42,14 @@ test('manueller Lauf einer Firma blockiert den Gesamtlauf der übrigen Firmen ni
   const manuell = scheduler.runAllJobs({ companyId: 1, logger: stillerLogger });
   await new Promise((r) => setImmediate(r));
   assert.equal(scheduler.isRunning(), true);
-  // Zweiter manueller Lauf derselben Firma wird abgewiesen
+  // A second manual run of the same company is rejected
   assert.equal((await scheduler.runAllJobs({ companyId: 1 })).skipped, true);
-  // Gesamtlauf läuft und überspringt nur die hängende Firma
+  // The complete run works and skips only the hanging company
   const gesamt = await scheduler.runAllJobs({ logger: stillerLogger });
   assert.equal(gesamt.skipped, undefined);
   assert.equal(gesamt.companies, 1);
   assert.deepEqual(ran.map((r) => r.id), [1, 2]);
-  // Der Mahnlauf bekommt ein Budget
+  // The dunning run gets a budget
   assert.ok(ran[1].budget.maxPerRun > 0 && Number.isFinite(ran[1].budget.deadlineMs));
   release();
   await manuell;

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Kundenportal – optionale Zwei-Faktor-Anmeldung (TOTP), Sitzungs-Widerruf über die
- * Token-Version (überall abmelden, Passwortwechsel, 2FA-Änderung, Admin-Reset), Secrets nie in
- * Antworten und Portal-Branding (nur öffentliche Firmenfelder).
+ * E2E: customer portal – optional two-factor sign-in (TOTP), session revocation via the
+ * token version (sign out everywhere, password change, 2FA change, admin reset), secrets never in
+ * responses and portal branding (only public company fields).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -49,7 +49,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Kunde mit Portalzugang und Passwort anlegen. */
+/** Create a client with portal access and a password. */
 async function portalClient(name, email) {
   const k = (await owner.post('/api/clients', { name, email })).data.data;
   assert.equal((await owner.post(`/api/clients/${k.id}/portal`, { enabled: true, password: PW })).status, 200);
@@ -63,12 +63,12 @@ async function session(email, extra = {}) {
 }
 
 /**
- * TOTP-Code eines Zeitschritts relativ zu jetzt (−1, 0, +1 liegen im Toleranzfenster). Jeder Code gilt nur
- * einmal (Replay-Schutz), daher verwenden aufeinanderfolgende Anmeldungen aufsteigende Zeitschritte.
+ * TOTP code of a time step relative to now (−1, 0, +1 lie within the tolerance window). Every code is valid only
+ * once (replay protection), so consecutive sign-ins use ascending time steps.
  */
 const codeAt = (secret, steps = 0) => totp.totp(secret, Date.now() + steps * 30000);
 
-/** 2FA für die Sitzung `p` einrichten und aktivieren (Code des Zeitschritts `steps`); liefert das Secret. */
+/** Set up and enable 2FA for the session `p` (code of the time step `steps`); returns the secret. */
 async function enable2fa(p, steps = 0) {
   const setup = await p.post('/api/portal/2fa/setup');
   assert.equal(setup.status, 200, JSON.stringify(setup.data));
@@ -104,25 +104,25 @@ test('2FA: Einrichtung, Aktivierung und zweistufiger Login', opts, async () => {
   assert.equal(me.client.totp_enabled, true, 'eigene Sitzung läuft mit neuem Cookie weiter');
   assert.equal((await other.get('/api/portal/me')).status, 401, 'andere Sitzung ist widerrufen');
 
-  // Stufe 1: richtiges Passwort → nur totp_required, kein Cookie
+  // Stage 1: correct password → only totp_required, no cookie
   const step1 = await session('zwei@kunde.de');
   assert.equal(step1.res.status, 200);
   assert.deepEqual(step1.res.data, { totp_required: true });
   assert.equal((await step1.p.get('/api/portal/me')).status, 401);
-  // falsches Passwort bleibt die einheitliche Meldung (kein Hinweis auf 2FA)
+  // a wrong password keeps the uniform message (no hint about 2FA)
   const wrongPw = await app.client().post('/api/portal/login', { email: 'zwei@kunde.de', password: 'falsch', code: totp.totp(secret) });
   assert.equal(wrongPw.status, 401);
   assert.equal(wrongPw.data.totp_required, undefined);
-  // falscher Code
+  // wrong code
   const wrong = await session('zwei@kunde.de', { code: '123456' });
   assert.equal(wrong.res.status, 401);
   assert.equal(wrong.res.data.totp_required, true);
   assert.equal((await wrong.p.get('/api/portal/me')).status, 401);
-  // bereits verwendeter Code (Aktivierung) wird abgelehnt
+  // a code already used (activation) is rejected
   const replay = await session('zwei@kunde.de', { code: enableCode });
   assert.equal(replay.res.status, 401);
   assert.equal((await replay.p.get('/api/portal/me')).status, 401);
-  // richtiger, noch nicht verwendeter Code
+  // correct code that has not been used yet
   const ok = await session('zwei@kunde.de', { code: codeAt(secret, 1) });
   assert.equal(ok.res.status, 200);
   assert.equal((await ok.p.get('/api/portal/me')).data.client.id, k.id);
@@ -157,14 +157,14 @@ test('2FA gilt auch für Anmeldelink und Einladung; Token wird erst mit gültige
 test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort durch Verwaltung', opts, async () => {
   const k = await portalClient('Kunde Widerruf', 'widerruf@kunde.de');
 
-  // überall abmelden
+  // sign out everywhere
   const a = (await session('widerruf@kunde.de')).p;
   const b = (await session('widerruf@kunde.de')).p;
   assert.equal((await a.post('/api/portal/logout-all')).status, 200);
   assert.equal((await a.get('/api/portal/me')).status, 401);
   assert.equal((await b.get('/api/portal/me')).status, 401);
 
-  // Passwort ändern: aktuelle Sitzung bleibt, andere enden
+  // change the password: the current session stays, others end
   const c = (await session('widerruf@kunde.de')).p;
   const d = (await session('widerruf@kunde.de')).p;
   assert.equal((await c.post('/api/portal/password', { current: 'falsch', new: 'ganz-neu-123' })).status, 400);
@@ -175,7 +175,7 @@ test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort du
   assert.equal((await app.client().post('/api/portal/login', { email: 'widerruf@kunde.de', password: 'ganz-neu-123' })).status, 200);
   assert.equal((await c.post('/api/portal/password', { current: 'ganz-neu-123', new: PW })).status, 200);
 
-  // 2FA ausschalten (mit Passwort) widerruft andere Sitzungen
+  // switching 2FA off (with the password) revokes other sessions
   const secret = await enable2fa(c);
   const e = (await session('widerruf@kunde.de', { code: codeAt(secret, 1) })).p;
   assert.equal((await c.post('/api/portal/2fa/disable', { code: '000000' })).status, 400);
@@ -184,11 +184,11 @@ test('Widerruf: überall abmelden, Passwortwechsel, 2FA ausschalten, Passwort du
   assert.equal((await e.get('/api/portal/me')).status, 401);
   assert.equal((await session('widerruf@kunde.de')).res.data.client.id, k.id, 'Login wieder ohne Code');
 
-  // Verwaltung setzt neues Passwort → Sitzungen enden
+  // the administration sets a new password → sessions end
   const f = (await session('widerruf@kunde.de')).p;
   assert.equal((await owner.post(`/api/clients/${k.id}/portal`, { enabled: true, password: 'vom-chef-123' })).status, 200);
   assert.equal((await f.get('/api/portal/me')).status, 401);
-  // Speichern ohne Passwortänderung lässt Sitzungen bestehen
+  // saving without a password change leaves sessions in place
   const g = app.client();
   assert.equal((await g.post('/api/portal/login', { email: 'widerruf@kunde.de', password: 'vom-chef-123' })).status, 200);
   assert.equal((await owner.post(`/api/clients/${k.id}/portal`, { enabled: true })).status, 200);
@@ -265,7 +265,7 @@ test('Branding: Logo, Markenfarbe und Begrüßung vor und nach der Anmeldung –
     assert.equal(json.includes(needle), false, `/me enthält ${needle}`);
   }
 
-  // vor der Anmeldung: Branding aus dem Einmal-Link
+  // before the sign-in: branding from the one-time link
   await owner.post(`/api/clients/${k.id}/portal-invite`);
   const info = (await app.client().post('/api/portal/link-info', { token: lastToken('marke@kunde.de', 'invite'), purpose: 'invite' })).data.data;
   assert.deepEqual(info.company, { name: 'Marken GmbH', locale: 'de', logo, brand_color: '#aa3366', portal_welcome: 'Willkommen bei Marken!' });

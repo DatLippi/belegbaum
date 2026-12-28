@@ -3,7 +3,7 @@ import { $, $$, toast, confirmDialog, date, number, html, icon } from './ui.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/widgets.js';
 
-/** Zusatzfeld-Definitionen laden. */
+/** Load the custom field definitions. */
 export async function loadCustomFields(entity) {
   const res = await api.get(`/custom-fields?entity=${entity}`);
   return res.data;

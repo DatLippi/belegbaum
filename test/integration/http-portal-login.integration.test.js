@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * E2E: Portal-Komfort – Einladung (Passwort festlegen), Anmeldelink per E-Mail, einheitliche
- * Fehlermeldungen (keine Konto-Enumeration), Einmal-Token nur als Hash, Rate-Limits,
- * Mehrfirmen-E-Mail, deaktivierter Zugang, Mandantentrennung und Rollen beim Einladen.
+ * E2E: portal convenience – invitation (set a password), sign-in link by email, uniform
+ * error messages (no account enumeration), one-time tokens only as a hash, rate limits,
+ * email at several companies, disabled access, tenant separation and roles when inviting.
  *
- * Die Token stehen nur in der E-Mail: Der Test beobachtet dafür `mailer.sendMail`.
+ * The tokens are only in the email: for this the test watches `mailer.sendMail`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -79,7 +79,7 @@ test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Ha
   assert.ok(mail.html.includes('<a href="https://portal.example.test/#/portal/invite/'), 'Link im HTML klickbar');
   const token = tokenFrom(mail, 'invite');
 
-  // In der DB steht nur der SHA-256-Hash, nirgends der Klartext
+  // The database contains only the SHA-256 hash, nowhere the plain text
   const rows = await db.all('SELECT * FROM portal_login_tokens WHERE client_id=?', k.id);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].token_hash, crypto.createHash('sha256').update(token).digest('hex'));
@@ -105,13 +105,13 @@ test('Einladung: Mail mit Link, Passwort festlegen, eingeloggt; Token nur als Ha
   assert.equal(ok.data.client.id, k.id);
   assert.equal((await p.get('/api/portal/me')).data.client.email, 'einladung@kunde.de');
 
-  // einmalig
+  // only once
   const again = await app.client().post('/api/portal/invite/accept', { token, password: 'anderes-passwort' });
   assert.equal(again.status, 400);
   assert.equal(again.data.error, LINK_INVALID);
-  // Passwort-Login funktioniert mit dem festgelegten Passwort
+  // The password login works with the password that was set
   assert.equal((await app.client().post('/api/portal/login', { email: 'einladung@kunde.de', password: 'neues-passwort' })).status, 200);
-  // Admin-Detail liefert keinen Hash
+  // The admin detail delivers no hash
   const detail = (await owner.get(`/api/clients/${k.id}`)).data.data;
   assert.equal(detail.portal_password_hash, undefined);
   assert.equal(detail.portal_password_set, true);
@@ -140,7 +140,7 @@ test('Einmal-Links: falsch, abgelaufen, verbraucht oder durch neuere Einladung e
     assert.equal(r.data.error, LINK_INVALID);
   }
 
-  // abgelaufen
+  // expired
   await db.run("UPDATE portal_login_tokens SET expires_at = now() - interval '1 minute' WHERE client_id=?", k.id);
   const expired = await app.client().post('/api/portal/invite/accept', { token: second, password: 'passwort123' });
   assert.equal(expired.status, 400);
@@ -167,7 +167,7 @@ test('Anmeldelink: gleiche Antwort für bekannte/unbekannte E-Mail, Einlösen nu
   assert.equal(stored.token_hash, portalLogin.hashToken(token));
   assert.notEqual(stored.token_hash, token);
 
-  // Link-Info verbraucht nichts
+  // Link info uses nothing up
   assert.equal((await app.client().post('/api/portal/link-info', { token })).status, 200);
   const p = app.client();
   const res = await p.post('/api/portal/magic-link/consume', { token });
@@ -177,7 +177,7 @@ test('Anmeldelink: gleiche Antwort für bekannte/unbekannte E-Mail, Einlösen nu
   assert.equal(again.status, 400);
   assert.equal(again.data.error, LINK_INVALID);
 
-  // höchstens ein Link je Kunde in 2 Minuten
+  // at most one link per client in 2 minutes
   const count = mails.length;
   assert.equal((await requestLink('link@kunde.de')).status, 200);
   assert.equal(mails.length, count, 'zweiter Link innerhalb der Sperrfrist wird nicht versendet');

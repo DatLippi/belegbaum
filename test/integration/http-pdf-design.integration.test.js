@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: PDF-Designs je Firma – Einstellung, Allow-List, Belegs-PDF, Vorschau, Rollen und GoBD-Archiv.
+ * E2E: PDF designs per company – setting, allow list, document PDF, preview, roles and GoBD archive.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +16,7 @@ let company;
 let invoice;
 let client;
 
-/** PDF-Antwort roh holen (Buffer). */
+/** Fetch the PDF response raw (buffer). */
 const getPdf = (c, url) => c.request('GET', url, { raw: true });
 
 test.before(async () => {
@@ -90,7 +90,7 @@ test('Vorschau: Design per Query, Standard = gespeichertes Design, ungültig = 4
   const bad = await owner.get('/api/settings/pdf-preview?design=neon');
   assert.equal(bad.status, 400);
   assert.equal((await owner.get('/api/settings/pdf-preview?design=a&design=b')).status, 400);
-  // Vorschau speichert nichts
+  // The preview stores nothing
   assert.equal((await owner.get('/api/settings/company')).data.data.pdf_design, 'compact');
   const anon = app.client();
   assert.equal((await anon.get('/api/settings/pdf-preview?design=modern')).status, 401);
@@ -109,7 +109,7 @@ test('Viewer darf das Design nicht setzen (403), aber die Vorschau ansehen', opt
 test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werden nicht neu erzeugt)', opts, async () => {
   const db = require('../../src/db');
   await owner.put('/api/settings/company', { pdf_design: 'classic' });
-  // Änderung am Beleg erzeugt eine archivierte Version mit PDF im aktuellen Design
+  // A change to the document creates an archived version with a PDF in the current design
   const upd = await owner.put(`/api/invoices/${invoice.id}`, {
     client_id: client.id,
     notes: 'Archivtest',
@@ -135,7 +135,7 @@ test('Archiv-Tiefenprüfung bleibt nach Designwechsel ok (archivierte PDFs werde
   }
   assert.deepEqual(await snapshot(), archivedBefore, 'bereits archivierte PDFs bleiben unverändert');
 
-  // Neue Version im neuen Design wird ebenfalls korrekt archiviert und geprüft
+  // A new version in the new design is archived and checked correctly too
   await owner.put(`/api/invoices/${invoice.id}`, {
     client_id: client.id,
     notes: 'Archivtest 2',

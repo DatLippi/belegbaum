@@ -5,7 +5,7 @@ import { registerMessages } from '../admin.js';
 
 registerMessages('settings', {
   de: {
-    // Gemeinsam
+    // Common
     'action.create': 'Anlegen',
     'field.type': 'Typ',
     'field.subject': 'Betreff',
@@ -141,7 +141,7 @@ registerMessages('settings', {
     'lock.toast.released': 'Sperre aufgehoben',
     'lock.toast.saved': 'Periodensperre gespeichert',
 
-    // Zahlungserinnerungen
+    // Payment reminders
     'reminder.title': 'Zahlungserinnerungen (vor Fälligkeit)',
     'reminder.intro': 'Sendet automatisch eine freundliche Erinnerung, bevor eine Rechnung fällig wird.',
     'reminder.enabled': 'Erinnerung aktiv',
@@ -170,7 +170,7 @@ registerMessages('settings', {
     'patterns.save': 'Vorlagen speichern',
     'patterns.toast.saved': 'Nummern-Vorlagen gespeichert',
 
-    // Wechselkurse
+    // Exchange rates
     'rates.title': 'Wechselkurse',
     'rates.intro': 'Kurse werden für die Umrechnung von Fremdwährungs-Belegen in die Firmenwährung genutzt (Faktor zur Firmenwährung).',
     'rates.th_rate': 'Kurs',
@@ -180,7 +180,7 @@ registerMessages('settings', {
     'rates.toast.required': 'Währung und Kurs angeben',
     'rates.toast.saved': 'Kurs gespeichert',
 
-    // E-Mail
+    // Email
     'email.smtp_title': 'SMTP-Versand',
     'email.from_email': 'Absender E-Mail',
     'email.from_name': 'Absender Name',

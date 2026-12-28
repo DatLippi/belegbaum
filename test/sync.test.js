@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * Unit-Tests für Delta-Sync und Konfliktprüfung (ADR-0011): Zeitpunkt-Parser, Stand aus Header/Körper, Konfliktfehler.
- * Das Zusammenspiel mit der Datenbank prüft `test/integration/http-sync.integration.test.js`.
+ * Unit tests for delta sync and conflict check (ADR-0011): point-in-time parser, state from header/body, conflict
+ * error.
+ * `test/integration/http-sync.integration.test.js` checks the interplay with the database.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,11 +11,11 @@ const { parseSince, serverTimeField } = require('../src/sync');
 const { expectedVersion, versionOf, versionClause, assertVersion, conflict, resolveStaleUpdate } = require('../src/concurrency');
 const { createErrorHandler } = require('../src/errorHandler');
 
-/** Prüft, dass ein Fehler den HTTP-Status [code] trägt. */
+/** Checks that an error carries the HTTP status [code]. */
 const withStatus = (/** @type {number} */ code) => (/** @type {any} */ e) => e.status === code;
 
 /**
- * Anfrage-Attrappe mit Header und Körper.
+ * Dummy request with header and body.
  * @param {{ header?: string, body?: any }} [opts]
  */
 const request = ({ header, body } = {}) => ({ get: (name) => (name.toLowerCase() === 'if-match' ? header : undefined), body });
@@ -24,7 +25,7 @@ test('parseSince: ISO-Zeitpunkte in den Formen von JavaScript und PostgreSQL', (
     '2026-10-07',
     '2026-10-07T09:00:00Z',
     '2026-10-07T09:00:00.123456Z',
-    '2026-10-07 09:00:00.123456+00', // so liefert PostgreSQL `timestamptz` aus
+    '2026-10-07 09:00:00.123456+00', // this is how PostgreSQL delivers `timestamptz`
     '2026-10-07 09:00:00+02',
     '2026-10-07T09:00+0200',
     '2026-10-07 09:00:00.5+05:30',
@@ -103,10 +104,10 @@ test('Fehlerhandler liefert bei 409 `code` und `current`, bei anderen Fehlern ni
   assert.equal(stale.code, 409);
   assert.deepEqual(stale.body, { error: 'Der Datensatz wurde inzwischen geändert.', code: 'conflict', current: { id: 3, name: 'Aktuell' } });
 
-  // `details` an einem anderen Status (z. B. 400) wird nicht ausgeliefert
+  // `details` on another status (e.g. 400) are not delivered
   const other = respond(Object.assign(new Error('Ungültig'), { status: 400, details: { code: 'conflict', current: { geheim: true } } }));
   assert.deepEqual(other.body, { error: 'Ungültig' });
-  // und bei 409 nur mit dem Code „conflict“
+  // and for 409 only with the code "conflict"
   const foreign = respond(Object.assign(new Error('Doppelt'), { status: 409, details: { code: 'anderes', current: { geheim: true } } }));
   assert.deepEqual(foreign.body, { error: 'Doppelt' });
 });

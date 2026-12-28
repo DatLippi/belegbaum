@@ -129,7 +129,7 @@ export async function showWelcomeScreen(onDone) {
     startBtn.onclick = async () => {
       startBtn.disabled = true;
       try {
-        // Server-Flag setzen
+        // Set the server flag
         await api.post('/onboard/welcome');
         // load demo data if wanted
         if (demoCheck?.checked) {
@@ -373,7 +373,7 @@ export async function spotlight({ route, target, field = false, title, text, bac
   const until = Date.now() + 4000;
   while (target && !el && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 80));
-    if (location.hash !== wanted) return false; // inzwischen woanders hingegangen
+    if (location.hash !== wanted) return false; // gone elsewhere in the meantime
     // Search only once the view of the route has been drawn completely (app.js then sets `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
     drawnAt = drawnAt || Date.now();

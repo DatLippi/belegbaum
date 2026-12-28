@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Helfer für HTTP-E2E-Tests: startet die echte Express-App auf einem freien Port
- * gegen die Test-Datenbank und bietet einen kleinen HTTP-Client mit Cookie-Jar.
+ * Helper for HTTP E2E tests: starts the real Express app on a free port
+ * against the test database and offers a small HTTP client with a cookie jar.
  *
- * Beim Laden passiert bewusst nichts (`node --test` führt auch Dateien unter
- * `test/helpers` aus). Env und Server werden erst in `startApp()` vorbereitet.
+ * Deliberately nothing happens on loading (`node --test` also runs files under
+ * `test/helpers`). Env and server are only prepared in `startApp()`.
  */
 
 const fs = require('fs');
@@ -16,7 +16,7 @@ const ADMIN_EMAIL = 'admin@test.de';
 const METRICS_TOKEN = 'test-metrics-token';
 const PASSWORD = 'geheim123';
 
-/** Einfacher HTTP-Client mit Cookie-Jar (Set-Cookie → Cookie-Header). */
+/** Simple HTTP client with a cookie jar (Set-Cookie → Cookie header). */
 class HttpClient {
   constructor(base) {
     this.base = base;
@@ -63,7 +63,7 @@ class HttpClient {
     return this.request('DELETE', url, opts);
   }
 
-  /** Meldet an; wirft bei Fehlschlag, damit Tests klar abbrechen. */
+  /** Signs in; throws on failure, so that tests abort clearly. */
   async login(email, password = PASSWORD, extra = {}) {
     const res = await this.post('/api/auth/login', { email, password, ...extra });
     if (res.status !== 200) throw new Error(`Login ${email} fehlgeschlagen: ${res.status} ${JSON.stringify(res.data)}`);
@@ -72,12 +72,12 @@ class HttpClient {
 }
 
 /**
- * Bereitet die Test-Umgebung vor und startet die App auf Port 0.
- * Muss vor jedem anderen `require` von `src/*` aufgerufen werden.
+ * Prepares the test environment and starts the app on port 0.
+ * Must be called before any other `require` of `src/*`.
  */
 async function startApp(env = {}) {
-  const testDb = require('./testDb'); // setzt PGDATABASE, bevor src/db.js geladen wird
-  // Punkt-Ordner mit Absicht: Dateiauslieferung muss auch unter ~/.local, ~/.belegbaum o. ä. funktionieren
+  const testDb = require('./testDb'); // sets PGDATABASE before src/db.js is loaded
+  // A dot folder on purpose: file delivery must also work under ~/.local, ~/.belegbaum and the like
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), '.belegbaum-e2e-'));
   Object.assign(process.env, {
     BELEGBAUM_SCHEDULER: '0',
@@ -111,8 +111,8 @@ async function startApp(env = {}) {
 }
 
 /**
- * Legt einen Benutzer an – mit eigener Firma (Owner) oder als Mitglied einer
- * bestehenden Firma (`companyId` + `role`).
+ * Creates a user – with their own company (owner) or as a member of an
+ * existing company (`companyId` + `role`).
  */
 async function seedUser({ email, password = PASSWORD, name = '', companyId = null, role = 'owner', companyName = 'Test GmbH' }) {
   const { db } = require('./testDb');
@@ -137,12 +137,13 @@ async function seedUser({ email, password = PASSWORD, name = '', companyId = nul
 }
 
 /**
- * Neues Team-Mitglied wie in der Anwendung: einladen (`POST /api/companies/users`), dann legt die eingeladene Person
- * ihr Konto über den Link selbst an (`POST /api/auth/invite/register`). Liefert die Antworten, die angemeldete
- * Sitzung des neuen Mitglieds und seine Benutzer-ID.
+ * New team member as in the application: invite (`POST /api/companies/users`), then the invited person creates their
+ * account themselves via the link (`POST /api/auth/invite/register`). Returns the responses, the signed-in
+ * session of the new member and their user ID.
  * @param {{ client: () => any }} app
- * @param {any} inviter angemeldeter Eigentümer/Admin
- * @param {{ email: string, role?: string, permissions?: Record<string, string>, password?: string, name?: string }} member
+ * @param {any} inviter signed-in owner/admin
+ * @param {{ email: string, role?: string, permissions?: Record<string, string>, password?: string, name?: string }}
+ *   member
  */
 async function inviteMember(app, inviter, { email, role = 'member', permissions, password = PASSWORD, name = '' }) {
   const invite = await inviter.post('/api/companies/users', { email, role, permissions });

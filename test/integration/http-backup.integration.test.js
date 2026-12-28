@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Datensicherung & Wiederherstellung über die HTTP-API
- * (echter pg_dump/pg_restore gegen die Test-Datenbank).
+ * E2E: backup & restore via the HTTP API
+ * (real pg_dump/pg_restore against the test database).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -34,7 +34,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Lädt ein Archiv über /restore-upload hoch. */
+/** Uploads an archive via /restore-upload. */
 function uploadRestore(client, buf, password = PASSWORD) {
   const form = new FormData();
   form.append('file', new Blob([buf]), 'backup.tar.gz');
@@ -42,7 +42,7 @@ function uploadRestore(client, buf, password = PASSWORD) {
   return client.request('POST', '/api/backups/restore-upload', { form });
 }
 
-/** Entpackt ein Backup, lässt `mutate(dir)` darauf los und packt es neu. */
+/** Unpacks a backup, lets `mutate(dir)` loose on it and packs it again. */
 function repack(archive, mutate, tarArgs = ['manifest.json', 'db.dump', 'uploads']) {
   const dir = fs.mkdtempSync(path.join(app.tmpDir, 'repack-'));
   execFileSync('tar', ['-xzf', archive, '-C', dir]);
@@ -78,7 +78,7 @@ test('Backup erstellen, auflisten und herunterladen', opts, async () => {
   assert.equal(list[0].name, info.name);
   assert.equal(list[0].deletable, true);
 
-  // Auswirkung eines Zurückspielens: nichts ist seitdem entstanden → keine Verluste; fremde Namen werden abgewiesen
+  // Effect of a restore: nothing has been created since → no losses; foreign names are rejected
   const impact = await admin.get(`/api/backups/${info.name}/impact`);
   assert.equal(impact.status, 200, JSON.stringify(impact.data));
   assert.deepEqual(impact.data.data.lost, { firmen: [], benutzer: [] });
@@ -115,18 +115,18 @@ test('Restore stellt den gesicherten Stand wieder her und protokolliert ihn', op
   assert.ok(data.verify.every((v) => v.ok), JSON.stringify(data.verify));
   assert.match(data.pre_restore_backup, /-pre-restore\.tar\.gz$/);
 
-  // Der nach dem Backup angelegte Kunde ist weg, die Sitzung bleibt gültig.
+  // The client created after the backup is gone, the session stays valid.
   const clients = (await admin.get('/api/clients')).data.data;
   assert.ok(!clients.some((c) => c.name === 'Nach dem Backup AG'));
 
-  // Restore steht in der GoBD-Kette, die Kette ist intakt.
+  // The restore is in the GoBD chain, the chain is intact.
   const { db } = require('../helpers/testDb');
   const logged = await db.all("SELECT company_id FROM activity_log WHERE action='backup_restored' ORDER BY company_id");
   assert.equal(logged.length, 2);
   const verify = await admin.get('/api/audit/verify?deep=1');
   assert.equal(verify.data.data.ok, true);
 
-  // Sicherheits-Backup ist gelistet und nicht löschbar; Verlauf enthält den Restore.
+  // The safety backup is listed and cannot be deleted; the history contains the restore.
   const list = (await admin.get('/api/backups')).data.data;
   const pre = list.find((b) => b.name === data.pre_restore_backup);
   assert.ok(pre, 'Pre-Restore-Backup fehlt in der Liste');
@@ -151,7 +151,7 @@ test('Restore-Upload: manipulierte oder fremde Archive werden abgewiesen', opts,
   const [{ name }] = (await admin.get('/api/backups')).data.data.filter((b) => b.kind === 'manual');
   const archive = path.join(process.env.BELEGBAUM_BACKUP_DIR, name);
 
-  // Kein tar.gz
+  // not a tar.gz
   const junk = await uploadRestore(admin, Buffer.from('kein archiv'));
   assert.equal(junk.status, 400);
 
@@ -161,17 +161,17 @@ test('Restore-Upload: manipulierte oder fremde Archive werden abgewiesen', opts,
   assert.equal(link.status, 400);
   assert.match(link.data.error, /Unzulässig/);
 
-  // Pfad-Traversal (../) – mit -P bleibt der Pfad im Archiv erhalten
+  // Path traversal (../) – with -P the path is kept in the archive
   const traversal = repack(archive, () => fs.writeFileSync(path.join(app.tmpDir, 'x.txt'), 'x'), ['manifest.json', 'db.dump', '../x.txt']);
   assert.equal((await uploadRestore(admin, traversal)).status, 400);
 
-  // Veränderter Dump ⇒ Prüfsumme stimmt nicht
+  // Changed dump ⇒ the checksum does not match
   const tampered = repack(archive, (dir) => fs.appendFileSync(path.join(dir, 'db.dump'), 'X'));
   const sum = await uploadRestore(admin, tampered);
   assert.equal(sum.status, 400);
   assert.match(sum.data.error, /Prüfsumme/);
 
-  // Backup aus einer neueren Version ⇒ 409
+  // Backup from a newer version ⇒ 409
   const newer = repack(archive, (dir) => {
     const file = path.join(dir, 'manifest.json');
     const m = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -182,7 +182,7 @@ test('Restore-Upload: manipulierte oder fremde Archive werden abgewiesen', opts,
   assert.equal(future.status, 409);
   assert.match(future.data.error, /9999_zukunft/);
 
-  // Nichts davon hat den Wartungsmodus hängen lassen
+  // None of this left maintenance mode hanging
   assert.equal((await admin.get('/api/clients')).status, 200);
 });
 

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Preise sperren (companies.lock_prices) – Produktpositionen nur zum Preis für den Kunden, ohne Positionsrabatt;
- * Eigentümer/Administratoren dürfen abweichen; gilt für Rechnungen, Angebote und Vorlagen.
+ * E2E: lock prices (companies.lock_prices) – product items only at the price for the client, without an item discount;
+ * owners/administrators may deviate; applies to invoices, quotes and templates.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,7 +64,7 @@ test('Mit Sperre: Mitglied nur zum Preis für den Kunden, ohne Positionsrabatt; 
   const free = await member.post('/api/invoices', { client_id: clientId, items: [{ description: 'Sonderleistung', quantity: 1, unit_price: 1234, tax_rate: 19 }] });
   assert.equal(free.status, 201, 'freie Position ohne Produkt');
 
-  // Ändern ohne client_id im Body: Kunde des bestehenden Belegs
+  // Change without client_id in the body: client of the existing document
   assert.equal((await member.put(`/api/invoices/${ok.data.data.id}`, { items: [line({ unit_price: 10 })] })).status, 400);
 });
 
@@ -79,7 +79,7 @@ test('Mit Sperre: gilt auch für Angebote und Vorlagen; Eigentümer darf abweich
 });
 
 test('Mit Sperre: Kundenwechsel ohne Positionen prüft die gespeicherten Preise für den neuen Kunden', opts, async () => {
-  // Vorlage zum Gruppenpreis (90) des Stammkunden; der neue Kunde zahlt den Listenpreis (100)
+  // Template at the group price (90) of the regular client; the new client pays the list price (100)
   const rec = await member.post('/api/recurring', { client_id: clientId, items: [line({ unit_price: 90 })] });
   assert.equal(rec.status, 201);
   const plain = (await owner.post('/api/clients', { name: 'Listenpreis-Kunde' })).data.data.id;

@@ -1,20 +1,21 @@
 'use strict';
 
 /**
- * E2E: E-Rechnungs-Postfach – Konfiguration (Validierung, Rechte, Passwort bleibt bei leerem Feld unverändert),
- * SSRF-Schutz wie beim SMTP-Versand (interne Ziele gesperrt), manueller Abruf (`POST /run`) mit einer gestubbten
- * IMAP-Verbindung (`imapflow`): Anhang wird erkannt, als Ausgabe erfasst, ein zweiter Lauf erkennt die Dublette.
- * Die Verbindung selbst (TCP/TLS/IMAP-Protokoll) ist Sache der Bibliothek – hier wird nur die eigene Logik geprüft
- * (Anhang-Erkennung, Erfassen, Cursor, Fehlerprotokoll), ebenso wie bei anderen Anbietern mit Fake-Treiber
- * (`test/integration/http-pay.integration.test.js`). Der Stub hält eine Regel der echten Bibliothek nach: Während
- * `fetch()` läuft, scheitert jeder weitere Befehl (siehe `docs/berichte/2026-12-09-imap-live-probe.md`).
+ * E2E: e-invoice mailbox – configuration (validation, rights, the password stays unchanged with an empty field),
+ * SSRF protection as with sending by SMTP (internal targets blocked), manual fetching (`POST /run`) with a stubbed
+ * IMAP connection (`imapflow`): the attachment is recognised, recorded as an expense, a second run recognises the
+ * duplicate. The connection itself (TCP/TLS/IMAP protocol) is the library's business – only our own logic is checked
+ * here
+ * (recognising attachments, recording, cursor, error log), as with other providers with a fake driver
+ * (`test/integration/http-pay.integration.test.js`). The stub reproduces one rule of the real library: while
+ * `fetch()` is running, every further command fails (see `docs/berichte/2026-12-09-imap-live-probe.md`).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('stream');
 const { startApp, seedUser } = require('../helpers/httpApp');
-// `src/exports.js` zieht `src/db.js` nach; erst nach `startApp()` laden (die setzt PGDATABASE vorher über
-// `test/helpers/testDb.js`), sonst bindet sich der Pool an die Haupt-Test-DB statt an die eigene Kopie.
+// `src/exports.js` pulls in `src/db.js`; load it only after `startApp()` (which sets PGDATABASE beforehand via
+// `test/helpers/testDb.js`), otherwise the pool binds to the main test database instead of its own copy.
 let xrechnung;
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
@@ -33,7 +34,7 @@ const seller = {
 const buyer = { name: 'Postfach GmbH', email: 'buchhaltung@postfach.example', address1: 'Firmenweg 2', city: 'Berlin', postal_code: '10115', country: 'DE', vat_number: 'DE666666666' };
 const items = [{ description: 'Druckerpapier', quantity: 5, unit_price: 4, tax_rate: 19, line_total: 20 }];
 
-/** Mail mit genau einem Anhang (XML oder PDF) am Part „2“ (Part „1“ wäre der Text-Körper). */
+/** Mail with exactly one attachment (XML or PDF) at part "2" (part "1" would be the text body). */
 function xmlAttachmentMessage(uid, xml, { subject = 'Ihre Rechnung', from = 'rechnung@buerobedarf.example' } = {}) {
   return {
     uid,
@@ -49,20 +50,20 @@ function xmlAttachmentMessage(uid, xml, { subject = 'Ihre Rechnung', from = 'rec
   };
 }
 
-/** Mail ohne tauglichen Anhang (z. B. normale Korrespondenz) – wird übersprungen, kein Fehler. */
+/** Mail without a suitable attachment (e.g. normal correspondence) – is skipped, not an error. */
 function plainMessage(uid) {
   return { uid, envelope: { subject: 'Hallo', from: [{ address: 'jemand@example.com' }], date: new Date() }, bodyStructure: { type: 'text/plain', part: '1' }, attachments: {} };
 }
 
 /**
- * `ImapFlow` für die Dauer eines Tests durch eine gestubbte Verbindung ersetzen: `connect()`/`logout()` sind No-ops,
- * `getMailboxLock()` setzt `mailbox` (uidValidity/exists), `fetch()` liefert die übergebenen Nachrichten, `download()`
- * deren Anhänge. Wie die echte Bibliothek verträgt die Verbindung keinen zweiten Befehl, solange `fetch()` noch
- * läuft: `download()` mitten in der Fetch-Schleife scheitert (am echten Postfach mit „Connection not available“).
- * Gibt eine Funktion zum Zurücksetzen zurück.
+ * Replace `ImapFlow` with a stubbed connection for the duration of a test: `connect()`/`logout()` are no-ops,
+ * `getMailboxLock()` sets `mailbox` (uidValidity/exists), `fetch()` returns the messages passed in, `download()`
+ * their attachments. Like the real library the connection cannot take a second command while `fetch()` is still
+ * running: `download()` in the middle of the fetch loop fails (on a real mailbox with "Connection not available").
+ * Returns a function for resetting.
  */
 function stubImap(messages, { uidValidity = 1 } = {}) {
-  // Nur für den Test: Methoden-Signaturen der Bibliothek lose nachbilden (`any`), eigene Logik prüfen, nicht deren Typen.
+  // For the test only: imitate the library's method signatures loosely (`any`), check our own logic, not its types.
   const proto = /** @type {any} */ (require('imapflow').ImapFlow.prototype);
   const originals = { connect: proto.connect, getMailboxLock: proto.getMailboxLock, fetch: proto.fetch, download: proto.download, logout: proto.logout, close: proto.close };
   proto.connect = async function () {};
@@ -186,8 +187,8 @@ test('POST /run: Anhang wird erkannt, als Ausgabe erfasst; Mail ohne Anhang wird
 
 test('POST /run: dieselbe Mail erneut (Postfach-Cursor + Dublettenschutz) bucht nicht doppelt', opts, async () => {
   const xml = xrechnung({ number: 'BB-2026-500', invoice_date: '2026-09-20', due_date: '2026-10-04', currency: 'EUR', tax_mode: 'standard' }, seller, buyer, items);
-  // Derselbe Cursor (last_uid) überspringt UID 1 serverseitig gar nicht erst – wie bei einem echten Postfach, das
-  // dieselbe Nachricht erneut anbietet, weil UIDVALIDITY sich geändert hat: Cursor wird zurückgesetzt.
+  // The same cursor (last_uid) does not even skip UID 1 on the server – as with a real mailbox that offers the
+  // same message again because UIDVALIDITY has changed: the cursor is reset.
   const restore = stubImap([xmlAttachmentMessage(1, xml)], { uidValidity: 2 });
   try {
     const res = await owner.post('/api/einvoice-inbox/run');

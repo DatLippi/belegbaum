@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Login-Sperren liegen zusätzlich in der Datenbank – nach einem Neustart (leerer Speicher) bleibt
- * eine Sperre bestehen, die Tabelle enthält keine Klartext-Adressen/IPs, erfolgreiche Anmeldung löscht den Zähler.
+ * E2E: login locks are additionally kept in the database – after a restart (empty memory) a lock
+ * persists, the table contains no plain-text addresses/IPs, a successful sign-in deletes the counter.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ test('Sperre übersteht einen Neustart und steht nur gehasht in der Datenbank', 
   const dump = JSON.stringify(rows);
   assert.ok(!dump.includes('sperre@test.de') && !dump.includes('127.0.0.1'), 'nur Hashes');
 
-  // „Neustart“: Speicher leer – die Sperre kommt aus der Datenbank (Login-Prüfung und restore())
+  // "Restart": memory empty – the lock comes from the database (login check and restore())
   security.throttle.state.clear();
   assert.equal((await c.post('/api/auth/login', { email: 'sperre@test.de', password: 'geheim123' })).status, 429);
   security.throttle.state.clear();

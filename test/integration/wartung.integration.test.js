@@ -1,16 +1,17 @@
 'use strict';
 
 /**
- * Update-Prozedur (src/wartung.js) gegen eine echte Test-Datenbank: jeder Fehlerweg mit gepflanztem Fehler und
- * die saubere Kontrolle. Geprüft wird, was die Prozedur verspricht: scheitert die Vorprüfung, entsteht weder
- * Migration noch Sicherung noch Kettenglied; nach Erfolg sind alle vorher vorhandenen Glieder unverändert.
+ * Update procedure (src/wartung.js) against a real test database: every error path with a planted error, and the clean
+ * control. It checks what the procedure promises: if the pre-check fails, there is neither a migration nor a backup nor
+ * a
+ * chain link; after success all links that existed before are unchanged.
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// Eigene Verbindungen kennzeichnen (wie scripts/wartung.js), Sicherungen in einen Wegwerf-Ordner
+// Mark our own connections (like scripts/wartung.js), backups into a throwaway folder
 process.env.PGAPPNAME = `belegbaum-test-wartung-${process.pid}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'belegbaum-wartung-'));
 process.env.BELEGBAUM_BACKUP_DIR = path.join(tmp, 'backups');
@@ -29,7 +30,7 @@ const maintenance = require('../../src/maintenance');
 const { loadMigrations } = require('../../src/migrations');
 
 const opts = { skip: !enabled };
-// Die letzte Migration ist idempotent (ADD COLUMN IF NOT EXISTS) und dient als „ausstehende“ Migration
+// The last migration is idempotent (ADD COLUMN IF NOT EXISTS) and serves as the "pending" migration
 const LETZTE = loadMigrations('').at(-1).id;
 
 test.before(async () => {
@@ -45,12 +46,12 @@ test.after(async () => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-/** Firma mit 3 Kettengliedern und 2 Archivversionen einer Rechnung. */
+/** Company with 3 chain links and 2 archive versions of an invoice. */
 async function firmaMitKette(name = 'Test GmbH') {
   await reset();
-  // Marke „Update unvollständig“ eines vorigen Tests entfernen (reset() leert schema_migrations nicht)
+  // Remove the "update incomplete" marker of a previous test (reset() does not empty schema_migrations)
   await db.run('DELETE FROM schema_migrations WHERE id=?', wartung.MARKE);
-  // Das Update-Protokoll gehört zum Zustand der Datenbank: mit ihr zurückgesetzt, beginnt jeder Test ohne offenen Lauf
+  // The update log belongs to the state of the database: reset along with it, every test begins without an open run
   fs.rmSync(wartung.protokollDatei(), { force: true });
   await db.migrate({ logger: { log: () => {} } });
   const { company, client } = await seedCompany();
@@ -83,7 +84,7 @@ async function belege(companyId) {
   return db.all('SELECT id, hash FROM archive_documents WHERE company_id=? ORDER BY id', companyId);
 }
 
-/** Pflanzt einen Fehler in die WORM-Tabelle (Trigger nur für diese Anweisung aus). */
+/** Plants an error in the WORM table (triggers off only for this statement). */
 async function manipuliere(sql) {
   await db.exec('ALTER TABLE audit_chain DISABLE TRIGGER belegbaum_worm_audit_chain;');
   try {
@@ -106,14 +107,14 @@ test('Update: saubere Datenbank mit ausstehender Migration – gesichert, migrie
   assert.equal(await angewendet(LETZTE), true);
   assert.match(r.sicherung, /^belegbaum-\d{8}-\d{6}-update\.tar\.gz$/);
   assert.ok(sicherungen().includes(r.sicherung), 'Sicherung liegt im Ordner');
-  // Alle vorher vorhandenen Glieder bitgleich, genau ein neues Glied system.update dahinter
+  // All links that existed before are bit-identical, exactly one new link system.update after them
   const ketteNachher = await kette(company.id);
   assert.deepEqual(ketteNachher.slice(0, ketteVorher.length), ketteVorher);
   assert.equal(ketteNachher.length, ketteVorher.length + 1);
   assert.equal(ketteNachher.at(-1).event_type, 'system.update');
   assert.deepEqual(await belege(company.id), belegeVorher);
   assert.equal((await archive.verify(company.id, { deep: true })).ok, true);
-  // Protokollzeile
+  // Log line
   const [letzter] = await wartung.leseProtokoll(1);
   assert.equal(letzter.ok, true);
   assert.deepEqual(letzter.migrationen, [LETZTE]);
@@ -138,7 +139,7 @@ test('Update: manipulierte Kette – Abbruch in der Vorprüfung, nichts migriert
   const company = await firmaMitKette();
   await manipuliere(`UPDATE audit_chain SET message='manipuliert' WHERE company_id=${company.id} AND seq=2`);
   const ketteVorher = await kette(company.id);
-  // Genau ein Befund (nichts steht aus) muss schon reichen, damit pruefen nicht „in Ordnung“ meldet
+  // Exactly one finding (nothing is pending) must be enough to keep pruefen from reporting "in order"
   const nurKette = await wartung.pruefen();
   assert.equal(nurKette.ok, false);
   assert.equal(nurKette.befunde.length, 1);
@@ -198,7 +199,7 @@ test('Prüfen/Update: abgeschalteter WORM-Trigger wird gemeldet, Update verweige
 test('Nachprüfung: neu geschriebene, in sich stimmige Kette fällt beim Vergleich auf', opts, async () => {
   const company = await firmaMitKette();
   const vorher = await wartung.firmenStand();
-  // Kette komplett ersetzen: gleiche Länge, gültige Hashes, anderer Inhalt – verify allein sieht das nicht
+  // Replace the chain completely: same length, valid hashes, different content – verify alone does not see that
   await manipuliere(`DELETE FROM audit_chain WHERE company_id=${company.id}`);
   await db.exec(`DELETE FROM activity_log WHERE company_id=${company.id}`);
   for (const i of [1, 2, 3]) await archive.appendAuditEntry(company.id, { entity: 'test', action: 'probe', message: `Anders ${i}`, payload: { i } });
@@ -206,7 +207,7 @@ test('Nachprüfung: neu geschriebene, in sich stimmige Kette fällt beim Verglei
   const abweichungen = await wartung.vergleiche(vorher);
   assert.equal(abweichungen.length, 1);
   assert.match(abweichungen[0].grund, /Kette bis Glied Nr\. 3/);
-  // Kontrolle: unverändert → keine Abweichung
+  // Control: unchanged → no deviation
   assert.deepEqual(await wartung.vergleiche(await wartung.firmenStand()), []);
 });
 
@@ -304,7 +305,7 @@ test('Serverstart: ausstehende Migration läuft über die Prozedur; bei kaputter
   assert.equal(await angewendet(LETZTE), true);
   assert.equal((await kette(company.id)).at(-1).event_type, 'system.update');
 
-  // Aktuell → nichts zu tun
+  // Up to date → nothing to do
   assert.deepEqual(await wartung.beimStart({ logger: still }), { uebersprungen: true });
 
   company = await firmaMitKette();
@@ -318,7 +319,7 @@ test('Serverstart in Neustart-Schleife: gescheiterter Lauf wird nicht wiederholt
   const still = { log: () => {} };
   await firmaMitKette();
   await ausstehendMachen();
-  fs.rmSync(wartung.protokollDatei(), { force: true }); // ohne Vorgeschichte aus den Tests davor
+  fs.rmSync(wartung.protokollDatei(), { force: true }); // without history from the tests before
   const echt = db.migrate;
   db.migrate = async () => {
     throw new Error('Probe: Migration bricht ab');
@@ -331,7 +332,7 @@ test('Serverstart in Neustart-Schleife: gescheiterter Lauf wird nicht wiederholt
   } finally {
     db.migrate = echt;
   }
-  // Ausdrücklicher Befehl versucht es erneut – und gelingt jetzt
+  // An explicit command tries again – and now succeeds
   const r = await wartung.update();
   assert.equal(r.ok, true, r.fehler);
   assert.deepEqual(await wartung.beimStart({ logger: still }), { uebersprungen: true });
@@ -383,7 +384,7 @@ test('Abbruch nach Änderung: Marke bleibt in der Datenbank, Start gesperrt, For
   assert.ok(p.schema.unvollstaendig, 'Marke steht');
   assert.deepEqual(p.schema.unbekannt, [], 'Marke zählt nicht als unbekannte Migration');
   await assert.rejects(() => wartung.beimStart({ logger: still }), /nicht abgeschlossen/);
-  // im Container nennt die Meldung die Compose-Befehle
+  // in the container the message names the Compose commands
   process.env.BELEGBAUM_CONTAINER = '1';
   try {
     await assert.rejects(() => wartung.beimStart({ logger: still }), /docker compose run --rm belegbaum npm run db:update/);
@@ -391,7 +392,7 @@ test('Abbruch nach Änderung: Marke bleibt in der Datenbank, Start gesperrt, For
     delete process.env.BELEGBAUM_CONTAINER;
   }
 
-  // Zweiter Lauf: nichts steht mehr aus, trotzdem kein „nichts zu tun“ und keine neue Sicherung
+  // Second run: nothing is pending any more, yet no "nothing to do" and no new backup
   const vorherSicherungen = sicherungen();
   const zweit = await wartung.update();
   assert.equal(zweit.ok, true, zweit.fehler);
@@ -444,7 +445,7 @@ test('Migration scheitert und der Stand ist nicht lesbar: gilt als verändert', 
   }
   assert.equal(r.ok, false);
   assert.equal(r.veraendert, true);
-  // aufräumen: Fortsetzung schließt ab
+  // clean up: the resumption completes
   assert.equal((await wartung.update()).ok, true);
 });
 
@@ -454,7 +455,7 @@ test('Tiefenprüfung: fehlendes archiviertes PDF wird gemeldet, mit Stelle; Kett
   await archive.archiveOriginal(company, 'invoice', { ...inv, notes: 'mit PDF' }, Buffer.from('%PDF-1.4 probe'), null, undefined);
   assert.equal((await archive.verifyArchive(company.id, { deep: true })).ok, true);
   assert.equal((await wartung.pruefen({ tief: true })).ok, true);
-  // PDF-Bytes verschwinden, der Hash bleibt stehen
+  // PDF bytes disappear, the hash stays
   await db.exec('ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;');
   try {
     await db.exec(`UPDATE archive_documents SET pdf=NULL WHERE company_id=${company.id} AND pdf IS NOT NULL`);
@@ -468,7 +469,7 @@ test('Tiefenprüfung: fehlendes archiviertes PDF wird gemeldet, mit Stelle; Kett
   const r = await wartung.pruefen({ tief: true });
   assert.equal(r.ok, false);
   assert.match(r.firmen[0].grund, /PDF fehlt \(invoice \d+, Version \d+\)/);
-  // Kette: Glied-Nummer im Befund
+  // Chain: link number in the finding
   await firmaMitKette();
   await manipuliere("UPDATE audit_chain SET message='anders' WHERE seq=3");
   const k = await wartung.pruefen({ tief: true });
@@ -507,11 +508,11 @@ test('Rückweg ohne Server: nach Exit 2 spielt `wartung.js zurueck` die Sicherun
   assert.ok((await wartung.schemaStand()).unvollstaendig, 'Marke steht');
 
   const cli = (...args) => spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'scripts', 'wartung.js'), ...args], { env: process.env, encoding: 'utf8' });
-  // ohne --ja: nur ankündigen, nichts ändern
+  // without --ja: only announce, change nothing
   const trocken = cli('zurueck', lauf.sicherung, '--trotz-verbindungen');
   assert.equal(trocken.status, 64, trocken.stderr);
   assert.ok((await wartung.schemaStand()).unvollstaendig, 'unverändert');
-  // mit --ja
+  // with --ja
   const r = cli('zurueck', lauf.sicherung, '--ja', '--trotz-verbindungen');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const danach = await wartung.schemaStand();
@@ -522,7 +523,7 @@ test('Rückweg ohne Server: nach Exit 2 spielt `wartung.js zurueck` die Sicherun
   assert.deepEqual(jetzt.slice(0, vorherKette.length), vorherKette, 'alle Glieder von vorher unverändert');
   assert.equal((await archive.verify(company.id, { deep: true })).ok, true);
   assert.match(r.stdout, /vorheriger Stand gesichert/);
-  // Der Server darf mit dem Stand wieder anlaufen (beim Start läuft dann die Prozedur wie gewohnt)
+  // The server may start again with this state (on start the procedure then runs as usual)
   const p = await wartung.pruefen();
   assert.equal(p.schema.unvollstaendig, null);
 });
@@ -536,7 +537,7 @@ test('Rückweg ohne Server: Tabelle mit Fremdschlüssel aus einer früheren Migr
   const echt = db.migrate;
   db.migrate = async (o) => {
     await echt(o);
-    // wie eine neue Migration, die auf users/companies verweist; der Dump der Sicherung kennt die Tabelle nicht
+    // like a new migration that refers to users/companies; the dump of the backup does not know the table
     await db.run('CREATE TABLE probe_fk (id SERIAL PRIMARY KEY, user_id INTEGER REFERENCES users(id), company_id INTEGER REFERENCES companies(id))');
     throw new Error('Probe: zweite Migration scheitert');
   };
@@ -583,13 +584,13 @@ test('Update verweigert sich, wenn pg_dump nicht zur Server-Hauptversion passt (
   }
 });
 
-/** Aufruf des CLI als eigener Prozess (Exit-Code und Ausgabe wie beim Betreiber). */
+/** Call of the CLI as a process of its own (exit code and output as for the operator). */
 function cli(...args) {
   const { spawnSync } = require('child_process');
   return spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'scripts', 'wartung.js'), ...args], { env: process.env, encoding: 'utf8' });
 }
 
-/** Skript, das statt eines pg-Werkzeugs läuft (Wegwerf-Ordner). */
+/** Script that runs instead of a pg tool (throwaway folder). */
 function werkzeugSkript(name, inhalt) {
   const datei = path.join(fs.mkdtempSync(path.join(tmp, 'werkzeug-')), name);
   fs.writeFileSync(datei, `#!/bin/sh\n${inhalt}\n`, { mode: 0o755 });
@@ -610,7 +611,7 @@ test('Bestand: ein Update, das einen Benutzer verliert, besteht die Nachprüfung
   const vorher = await db.get('SELECT COUNT(*) AS n FROM users');
   db.migrate = async (o) => {
     const r = await echt(o);
-    // eine fehlerhafte Migration, die einen Benutzer samt Mitgliedschaft wegräumt
+    // a faulty migration that clears away a user together with the membership
     await db.run('DELETE FROM company_users WHERE user_id=(SELECT MIN(id) FROM users)');
     await db.run('DELETE FROM users WHERE id=(SELECT MIN(id) FROM users)');
     return r;
@@ -645,7 +646,7 @@ test('Fortsetzung: das Siegel von vor dem abgebrochenen Update wird geprüft, da
     db.migrate = echt;
   }
   assert.equal(erst.veraendert, true);
-  // Der Ausgangsstand steht als Anker „begonnen“ im Protokoll, geschrieben VOR der Marke
+  // The initial state is in the log as the anchor "begonnen", written BEFORE the marker
   const anker = (await wartung.leseProtokoll(10)).find((e) => e.ereignis === 'begonnen');
   assert.ok(anker, 'Anker im Protokoll');
   assert.ok(Array.isArray(anker.siegel) && anker.siegel.length === 1, 'Siegel im Anker');
@@ -653,7 +654,7 @@ test('Fortsetzung: das Siegel von vor dem abgebrochenen Update wird geprüft, da
   assert.ok(anker.fingerabdruck && Object.keys(anker.fingerabdruck).length === 1, 'Fingerabdruck im Anker (auch bei intakter Kette)');
   assert.equal(anker.sicherung, erst.sicherung);
 
-  // Kette dazwischen neu geschrieben (gleiche Länge, gültige Hashes): die Fortsetzung verweigert sich
+  // Chain rewritten in between (same length, valid hashes): the resumption refuses
   await manipuliere(`DELETE FROM audit_chain WHERE company_id=${company.id}`);
   await db.exec(`DELETE FROM activity_log WHERE company_id=${company.id}`);
   for (const i of [1, 2, 3]) await archive.appendAuditEntry(company.id, { entity: 'test', action: 'probe', message: `Anders ${i}`, payload: { i } });
@@ -713,7 +714,7 @@ test('Protokoll: Programmstand je Lauf; ein Abbruch nennt den Stand des letzten 
     assert.equal(lauf.commit, 'bbb2222');
     assert.equal(lauf.vorherigerStand.commit, 'aaa1111');
     const out = cli('update', '--json', '--trotz-verbindungen');
-    // die Fortsetzung läuft hier ohne Fehler durch; entscheidend ist, dass die JSON-Ausgabe das Siegel nicht enthält
+    // the resumption runs through without an error here; what matters is that the JSON output does not contain the seal
     assert.ok(!/"siegel"/.test(out.stdout));
   } finally {
     if (vorherBuild === undefined) delete process.env.BELEGBAUM_BUILD;
@@ -726,14 +727,14 @@ test('Aufräumen: nur die jüngsten Update-Sicherungen bleiben, bei offenem Upda
   for (const n of fs.readdirSync(process.env.BELEGBAUM_BACKUP_DIR)) fs.rmSync(path.join(process.env.BELEGBAUM_BACKUP_DIR, n), { force: true });
   for (let i = 0; i < 7; i += 1) await backup.createBackup({ kind: 'update' });
   assert.equal(sicherungen().length, 7);
-  // offenes Update: nichts wird gelöscht
+  // open update: nothing is deleted
   await db.run('INSERT INTO schema_migrations (id) VALUES (?) ON CONFLICT (id) DO NOTHING', wartung.MARKE);
   assert.deepEqual(await backup.pruneUpdateBackups(5), []);
   await db.run('DELETE FROM schema_migrations WHERE id=?', wartung.MARKE);
   const weg = await backup.pruneUpdateBackups(5);
   assert.equal(weg.length, 2);
   assert.equal(sicherungen().length, 5);
-  // es sind die ältesten, die gehen
+  // it is the oldest ones that go
   assert.ok(weg.every((n) => sicherungen().every((b) => n < b)));
 });
 
@@ -754,13 +755,13 @@ test('Rückweg: nennt vorher, was nach der Sicherung entstanden ist, und verlang
   const mit = cli('zurueck', sicherung.name, '--ja', '--verluste-ok', '--trotz-verbindungen');
   assert.equal(mit.status, 0, mit.stdout + mit.stderr);
   assert.match(mit.stdout, /Bestand: 1 Benutzer, 1 Firma/);
-  // 3 Glieder von der Sicherung + das Glied „Datensicherung wiederhergestellt“; die zwei späteren sind weg
+  // 3 links from the backup + the link "Datensicherung wiederhergestellt"; the two later ones are gone
   const nachher = await kette(company.id);
   assert.equal(nachher.length, vorherKette - 2 + 1);
   const glied = await db.get('SELECT message FROM audit_chain WHERE company_id=? ORDER BY seq DESC LIMIT 1', company.id);
   assert.match(glied.message, /nicht in der Sicherung, nur in belegbaum-.*-pre-restore\.tar\.gz: Firma \d+ \(.*\): 2 Kettenglieder/);
 
-  // Kontrolle: ohne Verlust braucht es keine Bestätigung
+  // Control: without a loss no confirmation is needed
   const frisch = await backup.createBackup({ kind: 'update' });
   const klar = cli('zurueck', frisch.name, '--ja', '--trotz-verbindungen');
   assert.equal(klar.status, 0, klar.stdout + klar.stderr);
@@ -776,7 +777,7 @@ test('Wiederherstellen: bricht pg_restore mitten im Einspielen ab, bleibt die Da
   const dateienVorher = sicherungen();
 
   const vorher = process.env.BELEGBAUM_PG_RESTORE;
-  // gibt SQL aus, das die Benutzertabelle löschen würde, und bricht dann ab
+  // prints SQL that would delete the user table, and then aborts
   process.env.BELEGBAUM_PG_RESTORE = werkzeugSkript('pg_restore', "echo 'SELECT 1;'; sleep 1; echo 'fehler mitten im Einspielen' >&2; exit 1");
   try {
     await assert.rejects(
@@ -824,7 +825,7 @@ test('Bekannte Kettenstörung: Update nur mit Begründung, die Störung bleibt u
   const company = await firmaMitKette();
   await manipuliere(`UPDATE audit_chain SET message='manipuliert' WHERE company_id=${company.id} AND seq=2`);
   await ausstehendMachen();
-  // ohne Begründung und mit zu kurzer Begründung: Abbruch in der Vorprüfung
+  // without a reason and with a reason that is too short: abort in the pre-check
   const ohne = await wartung.update();
   assert.equal(ohne.ok, false);
   assert.equal(ohne.veraendert, false);
@@ -838,7 +839,7 @@ test('Bekannte Kettenstörung: Update nur mit Begründung, die Störung bleibt u
   assert.equal(kurz.schritt, 'vorpruefung');
   assert.match(kurz.fehler, /zu kurz/);
   assert.equal(await angewendet(LETZTE), false);
-  // genau drei Wörter reichen nicht, vier sind die Grenze
+  // exactly three words are not enough, four are the limit
   const drei = await wartung.update({ ketteBekannt: 'Glied zwei bekannt' });
   assert.match(drei.fehler, /zu kurz/);
   assert.equal(await angewendet(LETZTE), false);
@@ -851,7 +852,7 @@ test('Bekannte Kettenstörung: Update nur mit Begründung, die Störung bleibt u
   assert.equal(await angewendet(LETZTE), true);
   assert.ok(meldungen.some((t) => /als bekannt bestätigt/.test(t)));
   assert.ok(!meldungen.some((t) => /^Kette intakt:/.test(t)), 'bei bestätigter Störung wird keine intakte Kette behauptet');
-  // die Störung ist nicht repariert: Glied 2 bleibt, wie es war; genau ein Glied kam dazu
+  // the fault has not been repaired: link 2 stays as it was; exactly one link was added
   const ketteNachher = await kette(company.id);
   assert.deepEqual(ketteNachher.slice(0, ketteVorher.length), ketteVorher);
   assert.equal(ketteNachher.length, ketteVorher.length + 1);
@@ -859,7 +860,7 @@ test('Bekannte Kettenstörung: Update nur mit Begründung, die Störung bleibt u
   assert.match(glied.message, /trotz bekannter Kettenstörung \(Begründung: Glied 2 beim Restore-Test/);
   const [eintrag] = await wartung.leseProtokoll(1);
   assert.equal(eintrag.kette_bekannt, grund);
-  // die Prüfung bleibt ehrlich rot
+  // the check stays honestly red
   assert.equal((await wartung.pruefen()).ok, false);
 });
 
@@ -870,13 +871,13 @@ test('Bekannte Kettenstörung: eine andere oder neue Störung während des Updat
   const echt = db.migrate;
   db.migrate = async (o) => {
     const res = await echt(o);
-    // die „Migration“ verändert zusätzlich ein anderes Glied: das ist nicht das, was bestätigt wurde
+    // the "migration" additionally changes another link: that is not what was confirmed
     await manipuliere(`UPDATE audit_chain SET message='noch eins' WHERE company_id=${company.id} AND seq=1`);
     return res;
   };
   let r;
   try {
-    r = await wartung.update({ ketteBekannt: 'Glied zwei ist bekannt' }); // genau vier Wörter: die Grenze gilt
+    r = await wartung.update({ ketteBekannt: 'Glied zwei ist bekannt' }); // exactly four words: the limit applies
   } finally {
     db.migrate = echt;
   }
@@ -900,32 +901,34 @@ test('Verluste beim Zurückspielen: unbekannt ohne Kettenstand, Archivversionen,
   const letzteKette = await db.get('SELECT hash FROM audit_chain WHERE company_id=? ORDER BY seq DESC LIMIT 1', company.id);
   const letztesArchiv = await db.get('SELECT hash FROM archive_documents WHERE company_id=? ORDER BY id DESC LIMIT 1', company.id);
   const benutzer = (await db.all('SELECT id FROM users ORDER BY id')).map((u) => u.id);
-  // ältere Sicherungen tragen keinen Kettenstand: unbekannt, nicht „nichts geht verloren“
+  // older backups carry no chain state: unknown, not "nothing is lost"
   assert.equal(await backup.verlusteGegen(null), null);
   assert.equal(await backup.verlusteGegen({}), null);
   assert.equal(await backup.verlusteGegen({ chain: 'kaputt' }), null);
-  // Stand wie jetzt (mit Hashes): nichts geht verloren
+  // state as now (with hashes): nothing is lost
   const gleich = { chain: [{ company_id: company.id, chain_links: Number(jetzt.n), chain_last_hash: letzteKette.hash, archive_versions: Number(versionen.n), archive_last_hash: letztesArchiv.hash }], user_ids: benutzer };
   const nichts = await backup.verlusteGegen(gleich);
   assert.deepEqual(nichts, { firmen: [], benutzer: [] });
   assert.equal(backup.verlusteLeer(nichts), true);
   assert.equal(backup.verlusteLeer(null), false);
-  // nur Archivversionen sind jünger (ohne Hash der Sicherung: Differenz): eine Version geht verloren, kein Kettenglied
+  // only archive versions are more recent (without a hash of the backup: difference): one version is lost, no chain
+  // link
   const nurBelege = await backup.verlusteGegen({ chain: [{ company_id: company.id, chain_links: Number(jetzt.n), archive_versions: Number(versionen.n) - 1 }] });
   assert.deepEqual(nurBelege.firmen.map((f) => [f.chain_links, f.archive_versions, f.abweichend]), [[0, 1, false]]);
   assert.deepEqual(backup.verlusteText(nurBelege), [`Firma ${company.id} (Test GmbH): 1 Archivversion`]);
-  // eine Firma, die in der Sicherung noch nicht stand, geht samt Kette verloren
+  // a company that was not in the backup yet is lost together with its chain
   const neu = await backup.verlusteGegen({ chain: [{ company_id: company.id + 1000, chain_links: 5, archive_versions: 5 }] });
   assert.deepEqual(neu.firmen.map((f) => [f.chain_links, f.archive_versions]), [[Number(jetzt.n), Number(versionen.n)]]);
-  // abweichende Kette: gleiche Länge, anderer letzter Hash (z. B. nach einem früheren Rückweg) → Obergrenze statt „nichts“
+  // different chain: same length, different last hash (e.g. after an earlier way back) → upper limit instead of
+  // "nothing"
   const abw = await backup.verlusteGegen({ chain: [{ company_id: company.id, chain_links: Number(jetzt.n), chain_last_hash: 'anderer-hash', archive_versions: Number(versionen.n), archive_last_hash: letztesArchiv.hash }], user_ids: benutzer });
   assert.deepEqual(abw.firmen.map((f) => [f.chain_links, f.archive_versions, f.abweichend]), [[Number(jetzt.n), 0, true]]);
   assert.match(backup.verlusteText(abw)[0], /Obergrenze/);
-  // Benutzer, die erst nach der Sicherung angelegt wurden, werden genannt
+  // users created only after the backup are named
   const mitBenutzer = await backup.verlusteGegen({ ...gleich, user_ids: [] });
   assert.equal(mitBenutzer.benutzer.length, benutzer.length);
   assert.match(backup.verlusteText(mitBenutzer).at(-1), /^1 Benutzer, die nach der Sicherung angelegt wurden \(.+@.+\)$/);
-  // Mehrzahl
+  // Plural
   assert.match(backup.verlusteText({ firmen: [{ company_id: 1, name: 'X', chain_links: 3, archive_versions: 2, abweichend: false }], benutzer: [] })[0], /3 Kettenglieder und 2 Archivversionen/);
   assert.match(backup.verlusteText({ firmen: [{ company_id: 1, name: 'X', chain_links: 1, archive_versions: 0, abweichend: false }], benutzer: [] })[0], /1 Kettenglied$/);
 });
@@ -937,7 +940,7 @@ test('Bekannte Kettenstörung: ein zweiter Bruch oder ein verändertes Belegarch
   const echt = db.migrate;
   db.migrate = async (o) => {
     const res = await echt(o);
-    // zweiter Bruch HINTER dem bestätigten (den meldet verify nicht mehr, solange der erste besteht) und ein verändertes Archiv
+    // second break AFTER the confirmed one (verify no longer reports it while the first exists) and a changed archive
     await manipuliere(`UPDATE audit_chain SET message='zweiter Bruch' WHERE company_id=${company.id} AND seq=3`);
     await db.exec('ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;');
     try {
@@ -975,7 +978,7 @@ test('Fortsetzung nach einem Rückweg außerhalb von wartung.js: der jüngste La
       db.migrate = echt;
     }
   };
-  // Lauf A bricht ab; der Rückweg geschieht außerhalb (wie belegbaum-host zurueck): kein Protokolleintrag dazu
+  // Run A aborts; the way back happens outside (like belegbaum-host zurueck): no log entry about it
   await ausstehendMachen();
   const stand = await backup.createBackup({ kind: 'update' });
   const a = await abbrechen();
@@ -983,8 +986,8 @@ test('Fortsetzung nach einem Rückweg außerhalb von wartung.js: der jüngste La
   const zeilenVorRueckweg = fs.readFileSync(wartung.protokollDatei(), 'utf8');
   const r = cli('zurueck', stand.name, '--ja', '--verluste-ok', '--trotz-verbindungen');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  fs.writeFileSync(wartung.protokollDatei(), zeilenVorRueckweg); // der Rückweg-Eintrag fehlt, wie beim Host-Skript
-  // ein regulär gelöschter Entwurf zwischen den Läufen: der Bestand von Lauf A gilt nicht mehr
+  fs.writeFileSync(wartung.protokollDatei(), zeilenVorRueckweg); // the way-back entry is missing, as with the host script
+  // a draft deleted regularly between the runs: the data counts of run A no longer apply
   await db.run('DELETE FROM invoices WHERE id=(SELECT MAX(id) FROM invoices)');
   const b = await abbrechen();
   assert.equal(b.veraendert, true);
@@ -993,7 +996,7 @@ test('Fortsetzung nach einem Rückweg außerhalb von wartung.js: der jüngste La
   const fort = await wartung.update();
   assert.equal(fort.ok, true, fort.fehler + ' ' + (fort.details || []).join(' | '));
   assert.equal(fort.sicherung, b.sicherung);
-  // `rueckweg-vermerken` (vom Host-Skript gerufen) beendet einen offenen Lauf im Protokoll
+  // `rueckweg-vermerken` (called by the host script) ends an open run in the log
   const c = await abbrechen();
   assert.equal(c.veraendert, true);
   const v = cli('rueckweg-vermerken', 'belegbaum-x-update.tar.gz');
@@ -1009,7 +1012,7 @@ test('Vorheriger Programmstand: ein Rückweg-Eintrag zählt nicht als erfolgreic
     await ausstehendMachen();
     assert.equal((await wartung.update()).ok, true);
     process.env.BELEGBAUM_BUILD = 'bbbb-Y';
-    await wartung.protokolliereRueckweg({ sicherung: 'belegbaum-x-update.tar.gz' }); // Rückweg mit dem Programm Y
+    await wartung.protokolliereRueckweg({ sicherung: 'belegbaum-x-update.tar.gz' }); // way back with program Y
     process.env.BELEGBAUM_BUILD = 'cccc-Z';
     await ausstehendMachen();
     const echt = db.migrate;
@@ -1036,7 +1039,7 @@ test('Wiederherstellen: Wartungsmodus gilt schon vor der Sicherung des jetzigen 
   const echtesDump = process.env.BELEGBAUM_PG_DUMP;
   const echtesRestore = process.env.BELEGBAUM_PG_RESTORE;
   const marke = path.join(tmp, 'pre-dump-lief');
-  // verlangsamt pg_dump, damit der Test mitten in der Sicherung nachsehen kann; meldet, dass sie lief
+  // slows pg_dump down, so that the test can look in the middle of the backup; reports that it ran
   process.env.BELEGBAUM_PG_DUMP = werkzeugSkript('pg_dump', `touch "${marke}"; sleep 2; exec "${echtesDump || 'pg_dump'}" "$@"`);
   try {
     const lauf = backup.restoreBackup({ archivePath: backup.backupPath(sicherung.name), label: sicherung.name, migrate: false });
@@ -1054,7 +1057,7 @@ test('Wiederherstellen: Wartungsmodus gilt schon vor der Sicherung des jetzigen 
   assert.equal(maintenance.status().active, false, 'danach wieder frei');
 });
 
-/** Fremde Datenbankverbindung (wie ein laufender Server), bis `ende()` aufgerufen wird. */
+/** Foreign database connection (like a running server) until `ende()` is called. */
 async function fremdeVerbindung() {
   const { Client } = require('pg');
   const c = new Client({
@@ -1084,7 +1087,7 @@ test('Fortsetzung: ein früher Fehlversuch (offene Verbindung) dazwischen verdec
   assert.equal(erst.art, 'bestand');
   assert.equal(erst.veraendert, true);
 
-  // zweiter Versuch scheitert früh an einer offenen Verbindung: die Datenbank gilt trotzdem als verändert
+  // the second attempt fails early on an open connection: the database counts as changed all the same
   const fremd = await fremdeVerbindung();
   let frueh;
   try {
@@ -1097,7 +1100,7 @@ test('Fortsetzung: ein früher Fehlversuch (offene Verbindung) dazwischen verdec
   assert.equal(frueh.veraendert, true, 'die Marke steht: nicht „nichts verändert“');
   assert.equal((await wartung.leseProtokoll(1))[0].fortsetzung, true);
 
-  // dritter Versuch: der Bestandsverlust wird weiter erkannt (Vorprüfung), der Rückweg ist genannt
+  // third attempt: the loss of data is still recognised (pre-check), the way back is named
   const dritt = await wartung.update();
   assert.equal(dritt.ok, false);
   assert.equal(dritt.art, 'bestand');
@@ -1112,11 +1115,11 @@ test('offenerLauf: der jüngste Anker „begonnen“ zählt; Läufe dazwischen v
   const zeile = (e) => JSON.stringify({ at: new Date().toISOString(), quelle: 'befehl', version: '0.9.0', migrationen: [], ausstehend: [], firmen: 1, ...e }) + '\n';
   const anker = (name) => zeile({ ereignis: 'begonnen', sicherung: name, siegel: [], bestand: { zahlen: {}, benutzer: [], firmen: [] }, fingerabdruck: {}, ausstehend: ['0042_x'] });
   fs.writeFileSync(wartung.protokollDatei(), [
-    anker('belegbaum-alt-update.tar.gz'), // früherer Update, außerhalb zurückgenommen (kein Eintrag dazu)
+    anker('belegbaum-alt-update.tar.gz'), // earlier update, taken back outside (no entry about it)
     zeile({ ok: false, veraendert: true, sicherung: 'belegbaum-alt-update.tar.gz', schritt: 'migration' }),
     anker('belegbaum-neu-update.tar.gz'),
     zeile({ ok: false, veraendert: false, unerreichbar: true, schritt: 'vorpruefung' }),
-    zeile({ ok: false, veraendert: false, schritt: 'vorpruefung', fehler: 'SSL' }), // jeder Fehlversuch dazwischen
+    zeile({ ok: false, veraendert: false, schritt: 'vorpruefung', fehler: 'SSL' }), // every failed attempt in between
     zeile({ ok: false, veraendert: true, fortsetzung: true, schritt: 'nachpruefung' }),
   ].join(''));
   const offen = await wartung.offenerLauf();
@@ -1124,12 +1127,12 @@ test('offenerLauf: der jüngste Anker „begonnen“ zählt; Läufe dazwischen v
   assert.equal(offen.eintraege.length, 4, 'Anker und die drei Läufe danach');
   assert.deepEqual(offen.migrationen, ['0042_x'], 'die Migrationen des Updates stehen im Anker');
 
-  // ein abgeschlossener Lauf oder Rückweg beendet den offenen Update: kein Anker mehr
+  // a completed run or way back ends the open update: no anchor any more
   fs.appendFileSync(wartung.protokollDatei(), zeile({ ok: true, schritt: 'zurueck', veraendert: true }));
   const danach = await wartung.offenerLauf();
   assert.equal(danach.erster, null);
   assert.equal(danach.eintraege.length, 0);
-  // ohne jeden Anker (Protokoll verloren, Läufe ohne Marke): kein erster
+  // without any anchor (log lost, runs without a marker): no first one
   fs.writeFileSync(wartung.protokollDatei(), zeile({ ok: false, veraendert: true, sicherung: 'belegbaum-x-update.tar.gz', schritt: 'migration' }));
   assert.equal((await wartung.offenerLauf()).erster, null, 'ein Lauf ohne Anker beginnt nichts');
 });
@@ -1139,7 +1142,8 @@ test('Programmstand: ohne BELEGBAUM_BUILD der Git-Commit des Programmordners (12
   delete process.env.BELEGBAUM_BUILD;
   try {
     const stand = wartung.programmStand();
-    // im Arbeitsverzeichnis mit Git: Commit; ohne (Image ohne .git): null – beides ist ehrlich, nie ein Platzhalter
+    // in the working directory with Git: commit; without (image without .git): null – both are honest, never a
+    // placeholder
     if (fs.existsSync(path.join(__dirname, '..', '..', '.git'))) assert.match(stand, /^[0-9a-f]{12}$/);
     else assert.equal(stand, null);
     process.env.BELEGBAUM_BUILD = 'x'.repeat(60);
@@ -1168,7 +1172,7 @@ test('Bekannte Kettenstörung: der Fingerabdruck des ersten Laufs gilt auch für
   }
   assert.equal(erst.ok, false);
   assert.equal(erst.art, 'fingerabdruck', 'nur der Rückweg hilft');
-  // Die Ursache ist weg, die Änderung an Glied 3 aber nicht: ein zweiter Versuch darf sie nicht „unverändert“ nennen
+  // The cause is gone, but the change to link 3 is not: a second attempt must not call it "unchanged"
   const zweit = await wartung.update({ ketteBekannt: 'Glied zwei ist bekannt' });
   assert.equal(zweit.ok, false, 'der zweite Versuch meldet nicht „unverändert“');
   assert.equal(zweit.art, 'fingerabdruck');
@@ -1197,7 +1201,7 @@ test('Fortsetzung ohne Ausgangsstand im Protokoll: keine grüne Zeile, nur der R
   } finally {
     db.migrate = echt;
   }
-  fs.rmSync(wartung.protokollDatei(), { force: true }); // Datei verloren
+  fs.rmSync(wartung.protokollDatei(), { force: true }); // file lost
   const r = await wartung.update();
   assert.equal(r.ok, false);
   assert.equal(r.art, 'anker');
@@ -1226,7 +1230,7 @@ test('Abbruch des Prozesses mitten in der Migration (SIGKILL): der Ausgangsstand
     env: { ...process.env, NODE_OPTIONS: `--require=${patch}` }, stdio: 'ignore',
   });
   const ende = new Promise((r) => kind.on('exit', r));
-  // warten, bis die Benutzer weg sind (die Migration hat gelaufen und die Marke steht), dann hart beenden
+  // wait until the users are gone (the migration has run and the marker is there), then kill hard
   const frist = Date.now() + 30000;
   for (;;) {
     const n = await db.get('SELECT COUNT(*) AS n FROM users');
@@ -1278,7 +1282,7 @@ test('Update beginnt nicht, wenn der Ausgangsstand nicht ins Protokoll geschrieb
   await firmaMitKette();
   await ausstehendMachen();
   fs.rmSync(wartung.protokollDatei(), { force: true });
-  fs.mkdirSync(wartung.protokollDatei()); // das Protokoll ist ein Ordner: Schreiben scheitert
+  fs.mkdirSync(wartung.protokollDatei()); // the log is a folder: writing fails
   const echtFehler = console.error;
   console.error = () => {};
   let r;
@@ -1434,7 +1438,7 @@ test('Fortsetzung ohne --schnell nach einem ersten Lauf mit --schnell: ein fehle
   const company = await firmaMitKette();
   const inv = await db.get('SELECT * FROM invoices WHERE company_id=? LIMIT 1', company.id);
   await archive.archiveOriginal(company, 'invoice', inv, Buffer.from('%PDF-1.4 Probe'), null, undefined);
-  // Archiv-PDF fehlt schon vorher (nur die Tiefenprüfung sieht das)
+  // The archived PDF was already missing before (only the deep check sees that)
   await db.exec('ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;');
   try {
     await db.exec(`UPDATE archive_documents SET pdf=NULL WHERE company_id=${company.id} AND pdf_hash <> ''`);

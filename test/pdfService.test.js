@@ -38,10 +38,10 @@ test('toDocShape: Angebot hat kein Fälligkeits-/Restbetrags-Feld', () => {
   assert.equal(d.balance, 50);
 });
 
-// Echtes 1×1-PNG (Abmessungen werden geprüft)
+// Real 1×1 PNG (dimensions are checked)
 const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-/** PNG-Kopf (Signatur + IHDR) mit beliebigen Abmessungen – ohne Bilddaten, reicht für die Größenprüfung. */
+/** PNG header (signature + IHDR) with arbitrary dimensions – without image data, enough for the size check. */
 function pngHeader(w, h, interlace = 0) {
   const ihdr = Buffer.alloc(25);
   ihdr.writeUInt32BE(13, 0);
@@ -132,16 +132,16 @@ test('createPdfCache: gleicher Schlüssel innerhalb der TTL nur einmal erzeugt, 
   let builds = 0;
   const cached = createPdfCache({ ttlMs: 100, max: 10, now: () => clock });
   const build = async () => Buffer.from(`pdf-${++builds}`);
-  // Gleichzeitige Anfragen teilen sich eine Erzeugung
+  // Simultaneous requests share one generation
   const [a, b] = await Promise.all([cached('k', build), cached('k', build)]);
   assert.equal(builds, 1);
   assert.equal(a.toString(), 'pdf-1');
   assert.equal(b, a);
   clock += 99;
   assert.equal((await cached('k', build)).toString(), 'pdf-1');
-  // Anderer Schlüssel (z. B. geänderter Beleg) wird sofort neu erzeugt
+  // A different key (e.g. changed document) is generated again at once
   assert.equal((await cached('k2', build)).toString(), 'pdf-2');
-  clock += 1; // TTL abgelaufen
+  clock += 1; // TTL expired
   assert.equal((await cached('k', build)).toString(), 'pdf-3');
   assert.equal(builds, 3);
 });
@@ -153,7 +153,7 @@ test('createPdfCache: Fehler werden nicht zwischengespeichert, höchstens max Ei
   await new Promise((r) => setImmediate(r));
   assert.equal((await cached('x', async () => { builds++; return Buffer.from('ok'); })).toString(), 'ok');
   assert.equal(builds, 2);
-  // Der älteste Eintrag fällt heraus, sobald mehr als max Schlüssel im Cache liegen
+  // The oldest entry drops out as soon as more than max keys are in the cache
   const build = (tag) => async () => { builds++; return Buffer.from(tag); };
   await cached('y', build('y'));
   await cached('z', build('z'));

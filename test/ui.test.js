@@ -1,6 +1,6 @@
 'use strict';
 
-/** Frontend-Helfer ohne DOM (ES-Modul aus public/js, per dynamischem Import). */
+/** Frontend helpers without a DOM (ES module from public/js, by dynamic import). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');

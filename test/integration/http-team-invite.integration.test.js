@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Team-Einladungen – bestehende Konten werden nicht mehr ohne Zustimmung eingetragen,
- * sondern eingeladen; annehmen nur mit Link-Token und mit genau diesem Konto, einmalig, befristet, widerrufbar.
+ * E2E: team invitations – existing accounts are no longer added without their consent
+ * but invited; accepting only with the link token and with exactly this account, once, limited in time, revocable.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -81,7 +81,7 @@ test('Annehmen nur mit Token und passendem Konto, genau einmal', opts, async () 
   assert.equal(row.role, 'member');
   assert.equal((await ziel.post('/api/auth/invite/accept', { token })).status, 404, 'nur einmal');
   assert.equal((await owner.get('/api/companies/invites')).data.data.some((i) => i.email === 'inv-ziel@test.de'), false);
-  // Annehmen schaltet die aktive Firma nicht um
+  // Accepting does not switch the active company
   assert.notEqual((await ziel.get('/api/auth/me')).data.company.id, company.id);
 });
 

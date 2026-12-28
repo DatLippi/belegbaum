@@ -5,10 +5,10 @@
 /** Translations per language (exported for the DE/EN completeness test). */
 export const DICT = {
   de: {
-    // Belegarten
+    // Document types
     invoice: 'Rechnung',
     quote: 'Angebot',
-    // Metadaten
+    // Metadata
     date: 'Datum',
     invoice_date: 'Rechnungsdatum',
     due_date: 'Fällig',
@@ -21,7 +21,7 @@ export const DICT = {
     price: 'Preis',
     vat: 'MwSt.',
     amount: 'Betrag',
-    // Summen
+    // Totals
     subtotal: 'Zwischensumme',
     discount: 'Rabatt',
     tax: 'MwSt.',
@@ -32,7 +32,7 @@ export const DICT = {
     notes: 'Hinweise',
     terms: 'Zahlungsbedingungen',
     bank_details: 'Bankverbindung',
-    // Aktionen
+    // Actions
     download_pdf: 'PDF herunterladen',
     accept_quote: 'Angebot annehmen',
     accepted_thanks: 'Vielen Dank! Das Angebot wurde angenommen.',
@@ -114,7 +114,7 @@ export const DICT = {
     country: 'Land',
     save: 'Speichern',
     data_saved: 'Daten gespeichert',
-    // Zahlungsmodal
+    // Payment dialog
     transfer_title: 'Zahlung per Überweisung',
     transfer_text: 'Bitte überweisen Sie den Betrag auf das unten angegebene Konto:',
     reference: 'Verwendungszweck',

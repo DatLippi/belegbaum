@@ -44,7 +44,7 @@ test('sentry: Envelope mit Auth-Header und datensparsamem Event', async () => {
     method: 'GET',
     path: '/api/clients?q=Max%20Mustermann',
     fingerprint: 'fp1',
-    // Felder, die nie übertragen werden dürfen:
+    // Fields that must never be transferred:
     email: 'max@example.com',
     cookie: 'belegbaum_token=geheim',
     body: { password: 'geheim' },

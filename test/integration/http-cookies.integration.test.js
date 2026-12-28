@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E (Produktionsmodus): Sitzungs-Cookies mit `__Host-`-Präfix – Secure, Path=/, ohne Domain;
- * Sitzungen mit dem bisherigen Cookie-Namen bleiben übergangsweise gültig, Abmelden löscht beide Namen.
+ * E2E (production mode): session cookies with the `__Host-` prefix – Secure, Path=/, without Domain;
+ * sessions with the previous cookie name stay valid for a transition period, signing out deletes both names.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

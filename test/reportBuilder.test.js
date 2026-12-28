@@ -98,7 +98,7 @@ test('erzwingt company_id in jeder Datenquelle, auch in den Summen', () => {
     assert.match(q.totalsSql, /company_id = \?/, entity);
     assert.equal(q.params[0], 42);
     assert.equal(q.totalsParams[0], 42);
-    // Joins auf Kunden/Projekte/Rechnungen sind auf dieselbe Firma eingeschränkt
+    // Joins on clients/projects/invoices are restricted to the same company
     for (const j of q.sql.match(/LEFT JOIN \w+ \w+ ON [^L]*/g) || []) assert.match(j, /company_id/, `${entity}: ${j}`);
   }
 });
@@ -109,7 +109,7 @@ test('Zeitraum-Gruppierung: Jahr, Quartal, Monat', () => {
   assert.match(sqlFor('quarter').sql, /to_char\(i\.invoice_date, 'YYYY-"Q"Q'\)/);
   assert.match(sqlFor('month').sql, /to_char\(i\.invoice_date, 'YYYY-MM'\) AS "invoice_date_month"/);
   assert.match(sqlFor('month').sql, /GROUP BY to_char\(/);
-  // Kurzschreibweise "feld:periode"
+  // Short notation "field:period"
   const d = rb.normalizeDefinition({ entity: 'invoices', group_by: ['invoice_date:quarter'] });
   assert.deepEqual(d.group_by, [{ field: 'invoice_date', period: 'quarter' }]);
 });

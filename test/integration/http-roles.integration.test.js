@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Rollen (viewer/member/admin) und Mandantentrennung über die HTTP-API.
+ * E2E: roles (viewer/member/admin) and tenant separation via the HTTP API.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,8 +11,8 @@ const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 
 let app;
-let a; // Owner Firma A
-let b; // Owner Firma B
+let a; // owner of company A
+let b; // owner of company B
 let companyA;
 let companyB;
 let invoiceA;
@@ -70,7 +70,7 @@ test('member: arbeitet mit Belegen, verwaltet aber kein Team', opts, async () =>
   assert.equal(added.joined.status, 201);
   const users = (await a.get('/api/companies/users')).data.data;
   assert.ok(users.some((u) => u.email === 'neu@test.de' && u.role === 'member'));
-  // Der Eigentümer ist geschützt
+  // The owner is protected
   const owner = users.find((u) => u.role === 'owner');
   assert.equal((await admin.del(`/api/companies/users/${owner.id}`)).status, 400);
 });
@@ -89,13 +89,13 @@ test('Mandantentrennung: Firma B sieht und ändert nichts von Firma A', opts, as
   const search = (await b.get('/api/search?q=Kunde')).data;
   assert.ok(!JSON.stringify(search).includes('Kunde von A'), 'Suche liefert keine fremden Treffer');
 
-  // Fremde Firma per Header oder Wechsel erzwingen – ohne Mitgliedschaft wirkungslos
+  // Forcing a foreign company by header or switch – without effect if there is no membership
   const forced = await b.get(`/api/invoices/${invoiceA.id}`, { headers: { 'X-Company-Id': String(companyA.id) } });
   assert.equal(forced.status, 404);
   assert.equal((await b.get('/api/auth/me', { headers: { 'X-Company-Id': String(companyA.id) } })).data.company.id, companyB.id);
   assert.equal((await b.post(`/api/companies/${companyA.id}/switch`)).status, 403);
 
-  // Firma A ist unverändert
+  // Company A is unchanged
   const inv = (await a.get(`/api/invoices/${invoiceA.id}`)).data.data;
   assert.equal(inv.amount_paid, 0);
   assert.equal((await a.get(`/api/clients/${clientA.id}`)).data.data.name, 'Kunde von A');
@@ -111,23 +111,23 @@ test('Mandantentrennung: Verweise auf fremde Datensätze werden abgewiesen', opt
   const item = { description: 'x', quantity: 1, unit_price: 10, tax_rate: 19 };
 
   const attempts = [
-    // fremder Kunde in eigenen Belegen (würde sonst Kundendaten von A offenlegen)
+    // a foreign client in one's own documents (would otherwise reveal client data of A)
     ['POST', '/api/invoices', { client_id: clientA.id, items: [item] }],
     ['PUT', `/api/invoices/${invoiceB.id}`, { client_id: clientA.id, items: [item] }],
     ['POST', '/api/quotes', { client_id: clientA.id, items: [item] }],
     ['POST', '/api/recurring', { client_id: clientA.id, items: [item] }],
     ['POST', '/api/expenses', { amount: 10, client_id: clientA.id }],
     ['POST', '/api/projects', { name: 'x', client_id: clientA.id }],
-    // fremdes Produkt (würde den Lagerbestand von A verändern)
+    // a foreign product (would change A's stock)
     ['POST', '/api/invoices', { client_id: clientB.id, items: [{ ...item, product_id: productA.id }] }],
     ['POST', `/api/clients/${clientB.id}/prices`, { product_id: productA.id, price: 1 }],
-    // fremde Rechnung / Projekt / Lieferant
+    // foreign invoice / project / vendor
     ['POST', '/api/payments', { client_id: clientB.id, invoice_id: invoiceA.id, amount: 5 }],
     ['PUT', `/api/payments/${paymentB.payment_id}`, { invoice_id: invoiceA.id }],
     ['POST', '/api/tasks', { project_id: projectA.id, description: 'x' }],
     ['POST', '/api/time', { project_id: projectA.id, minutes: 30 }],
     ['POST', '/api/vendors/purchase-orders', { vendor_id: vendorA.id, items: [item] }],
-    // ungültige IDs
+    // invalid IDs
     ['POST', '/api/invoices', { client_id: 'abc', items: [item] }],
   ];
   for (const [method, url, body] of attempts) {
@@ -136,16 +136,16 @@ test('Mandantentrennung: Verweise auf fremde Datensätze werden abgewiesen', opt
     assert.match(res.data.error, /nicht gefunden/);
   }
 
-  // A ist unverändert: keine Zahlung, kein Bestandsabgang
+  // A is unchanged: no payment, no stock removal
   assert.equal((await a.get(`/api/invoices/${invoiceA.id}`)).data.data.amount_paid, 0);
   assert.equal((await a.get(`/api/invoices/${invoiceA.id}`)).data.data.payments.length, 0);
-  // Eigene Verweise funktionieren weiterhin
+  // Own references still work
   assert.equal((await b.post('/api/invoices', { client_id: clientB.id, items: [item] })).status, 201);
   assert.equal((await a.post('/api/time', { project_id: projectA.id, minutes: 30 })).status, 201);
 });
 
 test('Mandantentrennung: Altdaten mit fremden Verweisen legen nichts offen', opts, async () => {
-  // Simuliert einen vor dem Fix angelegten Beleg von B, der auf den Kunden von A zeigt
+  // Simulates a document of B created before the fix that points to A's client
   const { db } = require('../helpers/testDb');
   const clientB = (await b.post('/api/clients', { name: 'Zweiter Kunde von B' })).data.data;
   const invB = (await b.post('/api/invoices', { client_id: clientB.id, items: [{ description: 'x', quantity: 1, unit_price: 20, tax_rate: 0 }] })).data.data;
@@ -162,7 +162,7 @@ test('Mandantentrennung: Altdaten mit fremden Verweisen legen nichts offen', opt
 
   const leaked = (await b.get(`/api/invoices/${invB.id}`)).data.data;
   assert.equal(leaked.client, null, 'Kundendaten von A werden nicht ausgeliefert');
-  // Eine Neuberechnung ignoriert die fremde Zahlung
+  // A recalculation ignores the foreign payment
   const paid = await a.post('/api/payments', { client_id: clientA.id, invoice_id: invoiceA.id, amount: 1 });
   assert.equal(paid.status, 201);
   const detail = (await a.get(`/api/invoices/${invoiceA.id}`)).data.data;

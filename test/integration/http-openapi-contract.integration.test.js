@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Vertragstest für die Mobile App: Die echten Antworten der API müssen zur OpenAPI-Spec passen, aus der der
- * App-Client generiert wird (Hülle `{ data }`, Seitenfelder, Dashboard, Timer, Firmenliste, Sammelaktionen …).
+ * Contract test for the mobile app: the real responses of the API must match the OpenAPI spec from which the
+ * app client is generated (envelope `{ data }`, paging fields, dashboard, timer, company list, bulk actions …).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +16,7 @@ let app;
 let c;
 const ids = {};
 
-/** Antwort gegen die Spec prüfen; `strict` lässt `null` nur dort zu, wo die Spec es erlaubt. */
+/** Check a response against the spec; `strict` allows `null` only where the spec allows it. */
 function conforms(res, specPath, method, { status = res.status, strict = false } = {}) {
   const errors = checkResponse(specPath, method, status, res.data, { nullTolerant: !strict });
   assert.deepEqual(errors, [], `${method.toUpperCase()} ${specPath} (${status}) weicht von der Spec ab:\n${errors.join('\n')}`);
@@ -44,7 +44,7 @@ test.after(async () => {
 });
 
 test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
-  // [Pfad, ID, hat Einzel-GET]: Ausgaben und Aufgaben haben nur die Liste
+  // [path, ID, has a single GET]: expenses and tasks have only the list
   const cases = [
     ['/api/clients', ids.client, true],
     ['/api/invoices', ids.invoice, true],
@@ -63,7 +63,8 @@ test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
     assert.equal(one.status, 200, `${base}/${id}`);
     conforms(one, `${base}/{id}`, 'get');
   }
-  // Kunden: Salden und Belege stehen mit Leserecht auf Rechnungen in Liste bzw. Einzelabruf (Felder der Spec)
+  // Clients: with a read right for invoices, balances and documents are in the list or single retrieval (fields of the
+  // spec)
   const listed = (await c.get('/api/clients')).data.data.find((x) => x.id === ids.client);
   assert.equal(typeof listed.open_balance, 'number');
   assert.equal(listed.invoice_count, 1);
@@ -72,10 +73,10 @@ test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
   assert.equal(detail.invoices.length, 1);
   assert.equal(detail.invoices[0].id, ids.invoice);
   assert.ok(Array.isArray(detail.quotes) && Array.isArray(detail.payments));
-  // Seitenfelder: mit limit gesetzt, ohne limit ist limit null
+  // Paging fields: set with limit, without limit the limit is null
   assert.equal((await c.get('/api/clients?limit=1')).data.limit, 1);
   assert.equal((await c.get('/api/clients')).data.limit, null);
-  // Ausgaben: total ist die Summe, count die Anzahl
+  // Expenses: total is the sum, count the number
   const exp = (await c.get('/api/expenses')).data;
   assert.equal(exp.total, 12.5);
   assert.equal(exp.count, 1);

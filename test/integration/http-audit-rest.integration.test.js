@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Härtung – Nummern ausgestellter Belege,
- * angenommene Angebote, öffentliche Links zu Entwürfen, Suche mit LIKE-Zeichen, gebuchte Bankumsätze,
- * Sammelaktions-Grenze, Aktivitätsprotokoll nur mit Archivrecht, Belegnummern bei parallelem Anlegen, Header.
+ * E2E: hardening – numbers of issued documents,
+ * accepted quotes, public links to drafts, search with LIKE characters, booked bank transactions,
+ * limit on bulk actions, activity log only with the archive right, document numbers with parallel creation, headers.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

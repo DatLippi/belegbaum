@@ -1,9 +1,11 @@
 'use strict';
 
 /**
- * E2E: Rechte- und Statusbefunde aus dem Security-Audit 2026-12-09 – Zahlungen im Rechnungsdetail nur mit Zahlungsrecht,
- * feste Berichte nur mit dem Leserecht ihrer Quellmodule, Portalzugang nicht per API-Token, kein Rückweg ausgestellter
- * Rechnungen und angenommener Angebote auf Entwurf, neuer öffentlicher Link beim Kundenwechsel.
+ * E2E: findings on rights and statuses from the security audit 2026-12-09 – payments in the invoice detail only with
+ * the
+ * payment right, fixed reports only with the read right of their source modules, portal access not via API token, no
+ * way
+ * back to draft for issued invoices and accepted quotes, new public link on a change of client.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,7 +74,7 @@ test('Ausgestellte Rechnung: kein Rückweg auf Entwurf (einzeln und Sammelaktion
   const bulk = await owner.post('/api/invoices/bulk', { action: 'status', status: 'draft', ids: [inv.id] });
   assert.equal(bulk.data.data ? bulk.data.data.failed : bulk.data.failed, 1);
   assert.equal((await owner.del(`/api/invoices/${inv.id}`)).status, 409);
-  // Entwurf → Entwurf bleibt erlaubt
+  // draft → draft stays allowed
   const draft = (await owner.post('/api/invoices', { client_id: clientId, items })).data.data;
   assert.equal((await owner.post(`/api/invoices/${draft.id}/status`, { status: 'draft' })).status, 200);
 });

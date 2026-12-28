@@ -220,7 +220,7 @@ app.use('/api', api);
 // --- Static frontend ---
 app.use(express.static(PUBLIC_DIR));
 
-// SPA-Fallback
+// SPA fallback
 app.get(/^(?!\/api\/).*/, (req, res) => {
   res.sendFile('index.html', { root: PUBLIC_DIR });
 });

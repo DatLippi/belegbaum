@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Rollen-Presets, Modulrechte (Overrides), gefilterte Suche/Dashboard, Anhänge nach
- * Entitäts-Modul, Grenzen der Rollenvergabe, API-Token = admin und Mandantentrennung.
+ * E2E: role presets, module rights (overrides), filtered search/dashboard, attachments by
+ * entity module, limits on granting roles, API token = admin and tenant separation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -111,7 +111,7 @@ test('Matrix: member arbeitet in Fachmodulen, aber ohne Verwaltung', opts, async
     ['GET', '/api/audit/stats', undefined, 200],
     ['GET', '/api/exports/clients.csv', undefined, 200],
     ['GET', '/api/custom-fields', undefined, 200],
-    // Verwaltung (Verhaltensänderung: früher erlaubt)
+    // Administration (change in behaviour: allowed before)
     ['GET', '/api/api-tokens', undefined, 403],
     ['POST', '/api/api-tokens', { name: 'x' }, 403],
     ['POST', '/api/webhooks', { url: 'https://example.test/h', event: '*' }, 403],
@@ -121,7 +121,7 @@ test('Matrix: member arbeitet in Fachmodulen, aber ohne Verwaltung', opts, async
     ['PUT', '/api/settings/company', { name: 'Übernommen' }, 403],
     ['POST', '/api/settings/run-jobs', {}, 403],
     ['POST', '/api/companies/users', { email: 'neu-m@test.de', password: 'geheim123' }, 403],
-    // Eigenes Konto bleibt änderbar; Firmendaten lesbar
+    // The own account can still be changed; company data can be read
     ['PUT', '/api/settings/profile', { name: 'Mitglied' }, 200],
     ['GET', '/api/settings/company', undefined, 200],
   ]);
@@ -145,7 +145,7 @@ test('Matrix: accountant – Belege/Ausgaben schreiben, Stammdaten und Projekte 
     ['GET', '/api/api-tokens', undefined, 403],
     ['PUT', '/api/settings/company', { name: 'Nein' }, 403],
   ]);
-  // Import: Zielmodul muss schreibbar sein
+  // Import: the target module must be writable
   assert.equal((await accountant.post('/api/import/clients?dry_run=1', { csv: 'Name\nX' })).status, 403);
   assert.equal((await accountant.post('/api/import/expenses?dry_run=1', { csv: 'Betrag\n10' })).status, 200);
 });
@@ -179,11 +179,11 @@ test('Overrides: none/read/write wirken und lassen sich zurücksetzen', opts, as
   assert.equal((await member.get('/api/exports/clients.csv')).status, 403, 'Export braucht Leserecht auf die Quelle');
   assert.equal((await member.get('/api/auth/me')).data.permissions.clients, 'none');
 
-  // write per Override (accountant darf sonst keine Projekte anlegen)
+  // write via override (an accountant may not create projects otherwise)
   assert.equal((await set(users.accountant.id, { permissions: { projects: 'write' } })).status, 200);
   assert.equal((await accountant.post('/api/projects', { name: 'Jetzt erlaubt' })).status, 201);
 
-  // viewer bleibt Nur-Lesen, auch mit write-Override
+  // viewer stays read-only, even with a write override
   assert.equal((await set(users.viewer.id, { permissions: { invoices: 'write' } })).status, 200);
   assert.equal((await viewer.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 403);
 
@@ -194,7 +194,7 @@ test('Overrides: none/read/write wirken und lassen sich zurücksetzen', opts, as
   assert.ok(list.modules.some((x) => x.id === 'admin'));
   assert.ok(list.roles.some((r) => r.id === 'accountant' && r.preset.clients === 'read'));
 
-  // Zurück auf Preset
+  // Back to the preset
   assert.equal((await set(users.member.id, { permissions: null })).status, 200);
   assert.equal((await member.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 201);
   await set(users.accountant.id, { permissions: null });
@@ -238,10 +238,10 @@ test('Anhänge folgen dem Modul ihrer Entität', opts, async () => {
   assert.equal((await member.get(`/api/attachments/${attClient.id}/download`)).status, 200);
   await owner.put(`/api/companies/users/${users.member.id}`, { permissions: null });
 
-  // accountant: Kunden nur lesen → kein Upload am Kunden, aber an Rechnungen
+  // accountant: read clients only → no upload at the client, but at invoices
   assert.equal((await upload(accountant, 'client', clientA.id)).status, 403);
   assert.equal((await upload(accountant, 'invoice', invoiceA.id)).status, 201);
-  // viewer: lesen ja, hochladen/löschen nein; allgemeine Anhänge = Verwaltung
+  // viewer: read yes, upload/delete no; general attachments = administration
   assert.equal((await viewer.get(`/api/attachments/${attClient.id}/download`)).status, 200);
   assert.equal((await upload(viewer, 'client', clientA.id)).status, 403);
   assert.equal((await viewer.del(`/api/attachments/${attClient.id}`)).status, 403);
@@ -250,27 +250,27 @@ test('Anhänge folgen dem Modul ihrer Entität', opts, async () => {
 });
 
 test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, async () => {
-  // Whitelist und Validierung
+  // Whitelist and validation
   assert.equal((await owner.post('/api/companies/users', { email: 'x1@test.de', password: 'geheim123', role: 'superuser' })).status, 400);
   assert.equal((await owner.put(`/api/companies/users/${users.member.id}`, { role: 'chef' })).status, 400);
   assert.equal((await owner.put(`/api/companies/users/${users.member.id}`, { permissions: { foo: 'read' } })).status, 400);
   assert.equal((await owner.put(`/api/companies/users/${users.member.id}`, { permissions: { invoices: 'alles' } })).status, 400);
   assert.equal((await owner.put(`/api/companies/users/${users.member.id}`, { permissions: { admin: 'write' } })).status, 400);
 
-  // Admin darf keinen Owner vergeben und Owner weder ändern noch entfernen
+  // An admin may not grant owner, nor change or remove an owner
   const ownerId = (await owner.get('/api/auth/me')).data.user.id;
   assert.equal((await admin.post('/api/companies/users', { email: 'x2@test.de', password: 'geheim123', role: 'owner' })).status, 403);
   assert.equal((await admin.put(`/api/companies/users/${users.member.id}`, { role: 'owner' })).status, 403);
   assert.equal((await admin.put(`/api/companies/users/${ownerId}`, { role: 'member' })).status, 400);
   assert.equal((await admin.del(`/api/companies/users/${ownerId}`)).status, 400);
-  // Member verwaltet kein Team
+  // A member manages no team
   assert.equal((await member.put(`/api/companies/users/${users.viewer.id}`, { role: 'member' })).status, 403);
 
-  // Letzter Owner: nicht herabstufbar, nicht entfernbar
+  // Last owner: cannot be downgraded, cannot be removed
   assert.equal((await owner.put(`/api/companies/users/${ownerId}`, { role: 'admin' })).status, 400);
   assert.equal((await owner.del(`/api/companies/users/${ownerId}`)).status, 400);
 
-  // Admin ändert Rollen unterhalb von Owner
+  // An admin changes roles below owner
   const added = await inviteMember(app, admin, { email: 'perm-neu@test.de', password: 'geheim123', role: 'accountant', permissions: { projects: 'none' } });
   assert.equal(added.invite.status, 202, JSON.stringify(added.invite.data));
   assert.equal(added.joined.status, 201, JSON.stringify(added.joined.data));
@@ -279,13 +279,13 @@ test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, a
   assert.equal(joinedRow.effective_permissions.projects, 'none', 'Rechte aus der Einladung');
   assert.equal((await admin.put(`/api/companies/users/${newId}`, { role: 'viewer' })).status, 200);
 
-  // Owner kann einen zweiten Owner ernennen; dann ist Herabstufen des ersten möglich
+  // An owner can appoint a second owner; then the first can be downgraded
   assert.equal((await owner.put(`/api/companies/users/${newId}`, { role: 'owner' })).status, 200);
   const promoted = (await owner.get('/api/companies/users')).data.data.find((u) => u.id === newId);
   assert.equal(promoted.permissions, null, 'Owner hat keine Overrides');
   assert.equal((await owner.del(`/api/companies/users/${newId}`)).status, 200);
   assert.equal((await admin.del(`/api/companies/users/${users.viewer.id}`)).status, 200);
-  // Bestehendes Konto erneut aufnehmen: nur per Einladung, die der Kontoinhaber selbst annimmt
+  // Add an existing account again: only by invitation, which the account holder accepts themselves
   const invite = await owner.post('/api/companies/users', { email: 'perm-viewer@test.de', role: 'viewer' });
   assert.equal(invite.status, 202);
   const viewerSession = app.client();
@@ -298,14 +298,14 @@ test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, a
   for (const a of ['user_added', 'user_updated', 'user_removed']) assert.ok(actions.includes(a), `Protokoll ${a}`);
 });
 
-/** Bearer-Client für einen Token. */
+/** Bearer client for a token. */
 function tokenClient(token) {
   const c = app.client();
   c.headers.Authorization = `Bearer ${token}`;
   return c;
 }
 
-/** Legt einen Token direkt an (wie von diesem Benutzer früher erzeugt, z. B. vor einer Herabstufung). */
+/** Creates a token directly (as created earlier by this user, e.g. before a downgrade). */
 async function insertToken(userId, companyId, name) {
   const crypto = require('crypto');
   const { db } = require('../helpers/testDb');
@@ -368,14 +368,14 @@ test('API-Token nach Herabstufung bzw. Entfernung des Erstellers', opts, async (
   const api = tokenClient(token);
   assert.equal((await api.get('/api/api-tokens')).status, 200, 'als Admin erzeugt');
 
-  // Herabstufung wirkt sofort
+  // A downgrade takes effect at once
   assert.equal((await owner.put(`/api/companies/users/${seeded.user.id}`, { role: 'member', permissions: { invoices: 'read' } })).status, 200);
   assert.equal((await api.get('/api/auth/me')).data.role, 'member');
   assert.equal((await api.get('/api/api-tokens')).status, 403);
   assert.equal((await api.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 403, 'Override gilt auch für Tokens');
   assert.equal((await api.get('/api/invoices')).status, 200);
 
-  // Entfernen macht den Token unwirksam
+  // Removal makes the token ineffective
   assert.equal((await owner.del(`/api/companies/users/${seeded.user.id}`)).status, 200);
   assert.equal((await api.get('/api/invoices')).status, 401);
   assert.equal((await api.get('/api/auth/me')).status, 401);
@@ -397,7 +397,7 @@ test('Mandantentrennung: Rechte gelten nur in der eigenen Firma', opts, async ()
   const listB = (await ownerB.get('/api/companies/users')).data.data;
   assert.ok(!listB.some((u) => u.email.startsWith('perm-member')), 'keine fremden Mitglieder');
   assert.equal((await ownerB.get(`/api/attachments/${attClient.id}/download`)).status, 404);
-  // Header auf fremde Firma ändert nichts an Rolle/Firma
+  // A header for a foreign company changes nothing about role/company
   const forced = (await member.get('/api/auth/me', { headers: { 'X-Company-Id': String(companyB.id) } })).data;
   assert.equal(forced.company.id, companyA.id);
   assert.equal(forced.role, 'member');

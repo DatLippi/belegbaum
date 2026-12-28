@@ -1,4 +1,4 @@
-// Pflichtangaben vor dem Ausstellen und vorbelegte Fälligkeit (public/js/invoiceCheck.js)
+// Mandatory details before issuing and pre-filled due date (public/js/invoiceCheck.js)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -20,7 +20,7 @@ test('Jede leere Angabe wird genannt, einzeln und in Belegreihenfolge', async ()
       assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, [f]: empty }), ['company.address'], `Firma ohne ${f}`);
       assert.deepEqual(missingInvoiceDetails({ ...INVOICE, client: { ...INVOICE.client, [f]: empty } }, COMPANY), ['client.address'], `Kunde ohne ${f}`);
     }
-    // USt-IdNr. oder Steuernummer genügt
+    // VAT ID or tax number is enough
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, vat_number: empty }), []);
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, tax_number: empty }), []);
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, vat_number: empty, tax_number: empty }), ['company.tax']);

@@ -46,15 +46,15 @@ test('daysUntil: Tage bis Fälligkeit', () => {
 });
 
 test('businessToday: Kalenderdatum in Europe/Berlin, nicht UTC', () => {
-  // 00:30 Sommerzeit (MESZ) = 22:30 UTC am Vortag
+  // 00:30 summer time (CEST) = 22:30 UTC on the day before
   assert.equal(businessToday(new Date('2026-07-14T22:30:00Z')), '2026-07-15');
-  // 00:30 Winterzeit (MEZ) = 23:30 UTC am Vortag
+  // 00:30 winter time (CET) = 23:30 UTC on the day before
   assert.equal(businessToday(new Date('2026-01-14T23:30:00Z')), '2026-01-15');
   assert.equal(businessToday(new Date('2026-07-15T12:00:00Z')), '2026-07-15');
 });
 
 test('daysUntil/daysOverdue: kein Tag zu viel zwischen 00:00 und 02:00 (MESZ)', () => {
-  const now = new Date('2026-07-14T22:30:00Z'); // in Berlin bereits der 15.07.
+  const now = new Date('2026-07-14T22:30:00Z'); // already 15 July in Berlin
   assert.equal(daysUntil('2026-07-18', now), 3);
   assert.equal(daysUntil('2026-07-15', now), 0);
   assert.equal(daysOverdue({ due_date: '2026-07-10' }, now), 5);
@@ -71,14 +71,14 @@ test('sendBudgeted: hält Höchstzahl, Frist und Abbruch nach Fehlern in Folge e
   const ok = async () => ({ status: 'sent' });
   assert.equal((await sendBudgeted(liste, { maxPerRun: 4 }, ok)).length, 4);
   assert.equal((await sendBudgeted(liste, {}, ok)).length, 10);
-  // Mailserver gestört: nach MAX_FAILED_IN_ROW Fehlschlägen in Folge ist Schluss
+  // Mail server out of order: it ends after MAX_FAILED_IN_ROW failures in a row
   const kaputt = async () => ({ status: 'failed' });
   assert.equal((await sendBudgeted(liste, {}, kaputt)).length, MAX_FAILED_IN_ROW);
-  // Ein Erfolg setzt die Zählung zurück
+  // A success resets the count
   let n = 0;
   const wechselnd = async () => ({ status: n++ % 2 ? 'sent' : 'failed' });
   assert.equal((await sendBudgeted(liste, {}, wechselnd)).length, 10);
-  // Frist: langsamer Versand endet nach Ablauf, der Rest wartet
+  // Deadline: slow sending ends when it has passed, the rest waits
   const langsam = () => new Promise((r) => setTimeout(() => r({ status: 'sent' }), 30));
   const r = await sendBudgeted(liste, { deadlineMs: 50 }, langsam);
   assert.ok(r.length >= 1 && r.length < 10, `gesendet: ${r.length}`);

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: CSV-Import weiterer Entitäten (Kunden, Produkte, Ausgaben, Zahlungen, Projekte,
- * Aufgaben, Lieferanten, Zeiteinträge, Angebote, Rechnungen) inkl. Trockenlauf, Zeilenfehlern, Mandantentrennung,
- * Periodensperre und GoBD-Archiv.
+ * E2E: CSV import of further entities (clients, products, expenses, payments, projects,
+ * tasks, vendors, time entries, quotes, invoices) including dry run, row errors, tenant separation,
+ * period lock and GoBD archive.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,8 +14,8 @@ const opts = { skip: !enabled };
 
 let app;
 let db;
-let a; // Owner Firma A
-let b; // Owner Firma B
+let a; // owner of company A
+let b; // owner of company B
 let companyA;
 
 const imp = (client, kind, csv, query = '') => client.post(`/api/import/${kind}${query}`, { csv });
@@ -41,13 +41,13 @@ test.after(async () => {
 
 test('Vorlagen: alle Arten, BOM + Kopfzeile, unbekannte Art = 404', opts, async () => {
   for (const kind of ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices']) {
-    const res = await a.get(`/api/import/templates/${kind}`, { raw: true }); // fetch().text() würde das BOM entfernen
+    const res = await a.get(`/api/import/templates/${kind}`, { raw: true }); // fetch().text() would remove the BOM
     assert.equal(res.status, 200, kind);
     assert.match(res.headers.get('content-type'), /text\/csv/);
     assert.deepEqual([...res.data.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${kind}: BOM`);
     assert.ok(res.data.toString('utf8').trim().split('\n').length >= 2, `${kind}: Kopf- und Beispielzeile`);
     if (kind === 'clients' || kind === 'products' || kind === 'vendors') {
-      // Die Vorlage selbst muss importierbar sein (Kopfzeilen passen zu den Aliasen)
+      // The template itself must be importable (header rows match the aliases)
       const dry = await imp(a, kind, res.data.toString('utf8'), '?dry_run=1');
       assert.equal(dry.data.data.created, 1, `${kind}: ${JSON.stringify(dry.data.data)}`);
       assert.equal(dry.data.data.errors.length, 0);
@@ -86,7 +86,7 @@ test('Kunden: abwärtskompatibel, Duplikate, Zeilenfehler, Escapes und mehrzeili
   assert.equal(beta.city, 'Ham-\nburg');
   assert.equal((await db.get("SELECT vat_number FROM clients WHERE company_id=? AND name='Alpha GmbH'", companyA.id)).vat_number, 'DE123', 'Header „USt-IdNr.“ wird erkannt');
 
-  // Erneuter Import: alles Duplikate bzw. Fehler
+  // Import again: all duplicates or errors
   const again = (await imp(a, 'clients', csv)).data.data;
   assert.equal(again.created, 0);
   assert.equal(await count('clients'), 3);
@@ -179,7 +179,7 @@ test('Lieferanten und Zeiteinträge: Duplikate, Dauer-Formate, Stundensatz-Vorga
   assert.ok(entries[0].task_id && entries[0].project_id);
   assert.equal(entries[2].project_id, null);
 
-  // Firma B sieht Projekte von A nicht; Viewer darf nicht importieren
+  // Company B does not see A's projects; a viewer may not import
   const foreign = await imp(b, 'time_entries', 'Datum;Projekt;Dauer\n2025-01-15;Relaunch;1');
   assert.match(foreign.data.data.errors[0].message, /Projekt „Relaunch“ nicht gefunden/);
   const v = app.client();
@@ -282,7 +282,7 @@ test('Zahlungen: buchen auf versendete Rechnungen, Saldo/Status, Fehlerzeilen', 
   assert.equal(after.status, 'partial');
   assert.equal(after.balance, round2(after.total - 500));
 
-  // Restzahlung -> bezahlt
+  // Remaining payment -> paid
   const rest = round2(after.total - 500);
   const res2 = await imp(a, 'payments', `Rechnungsnummer;Betrag;Datum\n${inv.number};${String(rest).replace('.', ',')};2025-02-10`);
   assert.equal(res2.data.data.created, 1, JSON.stringify(res2.data.data));
@@ -360,6 +360,6 @@ test('Berechtigung, Limit und Trockenlauf per Body', opts, async () => {
   assert.equal(dry.data.data.created, 1);
   assert.equal(await count('clients'), before);
 
-  // Leere Eingabe ist kein Fehler
+  // empty input is not an error
   assert.equal((await imp(a, 'clients', '')).data.data.created, 0);
 });

@@ -28,7 +28,7 @@ module.exports = [
   { ignores: ['node_modules/**', 'data/**', 'work/**', 'public/js/package.json', 'floorplan/**', 'public/vendor/**', '.100x/**'] },
   js.configs.recommended,
   {
-    // Backend, Tests, CLI-Skripte: CommonJS, Node-Globals
+    // Backend, tests, CLI scripts: CommonJS, Node globals
     files: ['src/**/*.js', 'test/**/*.js', 'scripts/**/*.js', 'eslint.config.js'],
     languageOptions: {
       ecmaVersion: 2022,
@@ -38,7 +38,7 @@ module.exports = [
     rules: baseRules,
   },
   {
-    // Frontend: ES-Module, Browser-Globals
+    // Frontend: ES modules, browser globals
     files: ['public/js/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
@@ -48,7 +48,7 @@ module.exports = [
     rules: baseRules,
   },
   {
-    // ESM-Skripte (ui-smoke, jsdom-basiert)
+    // ESM scripts (ui-smoke, based on jsdom)
     files: ['scripts/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,

@@ -99,7 +99,7 @@ test('parseCsv: Obergrenzen für Spalten, Zeilen und Zellen (400)', () => {
   assert.throws(() => parseCsv(zuLang), (/** @type {any} */ e) => e.status === 400 && /Zeilen/.test(e.message));
   const grosseZelle = 'name\n"' + 'a'.repeat(MAX_CELL + 1) + '"';
   assert.throws(() => parseCsv(grosseZelle), (/** @type {any} */ e) => e.status === 400 && /Zelle/.test(e.message));
-  // Leere Zeilen zählen nicht gegen die Grenze, genau MAX_RECORDS-1 Datenzeilen gehen durch
+  // Empty rows do not count towards the limit, exactly MAX_RECORDS-1 data rows get through
   const passt = 'name\n' + 'x\n\n'.repeat(MAX_RECORDS - 1);
   assert.equal(parseCsv(passt).length, MAX_RECORDS - 1);
 });

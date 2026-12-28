@@ -12,7 +12,7 @@ test.before(async () => {
   if (enabled) await init();
 });
 
-// Pool schließen, sonst wartet der Prozess 30 s auf den Leerlauf-Timeout der Verbindungen.
+// Close the pool, otherwise the process waits 30 s for the idle timeout of the connections.
 test.after(async () => {
   if (enabled) await db.pool.end();
 });
@@ -67,7 +67,7 @@ test('runAllJobs: überfällige Rechnung erzeugt Mahnung', { skip: !enabled }, a
      VALUES (?,?,?,?,?,?,?,?,?)`,
     company.id, client.id, 'RE-OLD', '2000-01-01', '2000-01-15', 'sent', 119, 119, 'tok-old'
   );
-  // Opt-in: ohne Einschalten mahnt der Scheduler nicht
+  // Opt-in: the scheduler does not dun unless it is switched on
   assert.equal((await scheduler.runAllJobs({ logger: quiet })).reminders, 0);
   await db.run('UPDATE companies SET dunning_enabled=true WHERE id=?', company.id);
   const summary = await scheduler.runAllJobs({ logger: quiet });

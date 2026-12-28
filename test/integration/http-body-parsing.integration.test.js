@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Anfragekörper werden erst nach Rate-Limit und Anmeldung geparst (Befund aus dem Security-Audit 2026-12-09:
- * ein anonymer 2-MB-Körper blockierte vorher die Ereignisschleife, bevor die 401 kam).
+ * E2E: request bodies are only parsed after the rate limit and sign-in (finding from the security audit 2026-12-09:
+ * an anonymous 2 MB body used to block the event loop before the 401 came).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ const post = (path, body, headers = {}) =>
   fetch(app.base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
 
 test('anonyme Anfrage an die geschützte API: 401 ohne den Körper zu lesen', opts, async () => {
-  // Kaputtes JSON: würde es geparst, käme 400 statt 401
+  // Broken JSON: if it were parsed, the answer would be 400 instead of 401
   const r = await post('/api/clients', '{"name": ' + 'x'.repeat(1024 * 1024));
   assert.equal(r.status, 401);
 });

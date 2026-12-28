@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Geschäftsregeln – Preissperre (Belegrabatt, Fremdwährung),
- * Wertebereiche, Statuswechsel nur über die Statusaktion, Gutschriften, Angebote mit Anzahlungen, Mahnungen
- * idempotent, Bankabgleich, abgerechnete Zeiten, Portal (Storno/Proforma), Stornos bleiben storniert.
+ * E2E: business rules – price lock (document discount, foreign currency),
+ * value ranges, status change only via the status action, credit notes, quotes with deposits, idempotent dunning
+ * letters, bank matching, billed times, portal (cancellation/pro forma), cancellations stay cancelled.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

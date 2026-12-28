@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * E2E: Online-Zahlungen über die Zahlungsanbieter-Registry.
+ * E2E: online payments via the payment provider registry.
  *
- * Ein Fake-Anbieter wird als Plugin registriert (gleicher Vertrag wie Stripe/PayPal) und
- * deckt den kompletten Ablauf ab: Konfiguration über /api/gateways (Secrets werden nie
- * zurückgegeben), Checkout aus dem Kundenportal, Rückkehr mit Statusabfrage beim Anbieter,
- * signaturgeprüfte Webhooks inkl. idempotenter Doppelzustellung sowie Abbruch.
+ * A fake provider is registered as a plugin (same contract as Stripe/PayPal) and
+ * covers the complete flow: configuration via /api/gateways (secrets are never
+ * returned), checkout from the customer portal, return with a status query at the provider,
+ * webhooks with checked signatures including idempotent double delivery, and cancellation.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// Fake-Anbieter registrieren, BEVOR die Express-App geladen wird (Registry ist Plugin-basiert).
+// Register the fake provider BEFORE the Express app is loaded (the registry is plugin-based).
 const gateways = require('../../src/integrations');
 gateways.register({
   id: 'fakegw',
@@ -61,7 +61,7 @@ test.before(async () => {
   await owner.login('chef@pay.test');
   viewer = app.client();
   await viewer.login('leser@pay.test');
-  // Kunde mit Portalzugang anlegen und im Portal anmelden
+  // Create a client with portal access and sign in to the portal
   client = (await owner.post('/api/clients', { name: 'Zahlungskunde', email: 'kunde@pay.test' })).data.data;
   assert.equal((await owner.post(`/api/clients/${client.id}/portal`, { enabled: true, password: 'portal-pw' })).status, 200);
   portal = app.client();
@@ -97,7 +97,7 @@ test('Gateways: nur angemeldet, Secrets werden nie zurückgegeben', opts, async 
   assert.ok(fake.webhook_url && fake.webhook_url.includes('/api/pay/webhook/'), 'Webhook-URL fehlt');
   assert.ok(!JSON.stringify(list).includes('fake-key-123'), 'API-Key in der Liste sichtbar');
 
-  // Zahlungsanbieter gehören zum Modul „Verwaltung“: viewer sieht die Liste gar nicht mehr
+  // Payment providers belong to the module "Verwaltung": a viewer does not even see the list any more
   assert.equal((await viewer.get('/api/gateways')).status, 403, 'Viewer darf Anbieter-Konfiguration nicht lesen');
   assert.equal((await viewer.put('/api/gateways/fakegw', { enabled: false })).status, 403);
   const token = (await owner.post('/api/api-tokens', { password: 'geheim123',  name: 'Gateway-Test' })).data.data.token;
@@ -113,21 +113,21 @@ test('Gateways: nur angemeldet, Secrets werden nie zurückgegeben', opts, async 
 test('Online-Zahlung per Webhook: gebucht, idempotent, Signatur geprüft', opts, async () => {
   invoices[0] = await createSentInvoice();
 
-  // Checkout starten → Weiterleitung zum (Fake-)Anbieter
+  // Start the checkout → redirect to the (fake) provider
   const pay = await portal.post(`/api/portal/invoices/${invoices[0].id}/pay`, { method: 'fake' });
   assert.equal(pay.status, 200);
   assert.match(pay.data.data.redirect_url, /^https:\/\/fake\.example\/checkout\//);
   const token = pay.data.data.attempt;
 
-  // Webhook-URL aus der Gateway-Konfiguration ableiten (Pfad hinter der Basis-URL)
+  // Derive the webhook URL from the gateway configuration (path after the base URL)
   const fake = (await owner.get('/api/gateways')).data.data.find((g) => g.gateway === 'fakegw');
   const webhookPath = fake.webhook_url.slice(app.base.length);
 
-  // Ungültige Signatur → 400, nichts gebucht
+  // Invalid signature → 400, nothing booked
   assert.equal((await app.client().post(webhookPath, { attemptToken: token, status: 'succeeded' })).status, 400);
   assert.equal((await owner.get(`/api/invoices/${invoices[0].id}`)).data.data.status, 'sent');
 
-  // Erst „in Bearbeitung“, dann „erfolgreich“ – wie bei SEPA-Lastschriften
+  // First "in progress", then "successful" – as with SEPA direct debits
   const pending = await app.client().post(webhookPath, { attemptToken: token, status: 'pending' }, { headers: { 'x-fake-signature': 'sig-ok' } });
   assert.equal(pending.status, 200);
   assert.equal(pending.data.handled, 1);
@@ -137,7 +137,7 @@ test('Online-Zahlung per Webhook: gebucht, idempotent, Signatur geprüft', opts,
   assert.equal(ok.status, 200);
   assert.equal(ok.data.handled, 1);
 
-  // Doppelte Zustellung: idempotent, keine zweite Zahlung
+  // Double delivery: idempotent, no second payment
   const dup = await app.client().post(webhookPath, { attemptToken: token, status: 'succeeded', amount: 100, reference: 'ref-1' }, { headers: { 'x-fake-signature': 'sig-ok' } });
   assert.equal(dup.status, 200);
   assert.equal(dup.data.handled, 0);
@@ -155,7 +155,7 @@ test('Rückkehr vom Anbieter: Status wird beim Anbieter abgefragt und übernomme
   assert.equal(pay.status, 200);
   const token = pay.data.data.attempt;
 
-  // fetch folgt Redirects nicht (redirect: 'manual')
+  // fetch does not follow redirects (redirect: 'manual')
   const ret = await portal.get(`/api/pay/return/${token}`);
   assert.equal(ret.status, 303);
   const location = ret.headers.get('location') || '';
@@ -179,7 +179,7 @@ test('Abbruch beim Anbieter: Vorgang wird beendet, Rechnung bleibt offen', opts,
   assert.equal(inv.status, 'sent');
   assert.equal(inv.amount_paid, 0);
 
-  // Kein Vorgang mehr „in Bearbeitung“ – neue Zahlung möglich
+  // No attempt "in progress" any more – a new payment is possible
   const again = await portal.post(`/api/portal/invoices/${invoices[2].id}/pay`, { method: 'fake' });
   assert.equal(again.status, 200);
 });
@@ -243,7 +243,7 @@ test('Gateway-Test und Fehlerfälle', opts, async () => {
 test('BELEGBAUM_GATEWAYS: nicht angebotene Anbieter fehlen in Einstellungen, Portal und Webhook', opts, async (t) => {
   const vorher = process.env.BELEGBAUM_GATEWAYS;
   t.after(() => { if (vorher === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = vorher; });
-  // fakegw ist aus dem ersten Test eingerichtet und aktiv
+  // fakegw is set up and active from the first test
   const fake = (await owner.get('/api/gateways')).data.data.find((g) => g.gateway === 'fakegw');
   const webhookPath = fake.webhook_url.slice(app.base.length);
   const inv = await createSentInvoice();

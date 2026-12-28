@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Live-Zeit-Timer (Start/Stop/Verwerfen, Mandantentrennung, Rollen).
+ * E2E: live time tracker (start/stop/discard, tenant separation, roles).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: HTTP-Sicherheitsschicht – Security-Header/CSP,
- * CSRF-Schutz über Sec-Fetch-Site/Origin, Rate-Limit für öffentliche Links (Zähl-Pixel ausgenommen),
- * sichere Anhang-Downloads und API-Spezifikation nur für Angemeldete (wenn konfiguriert).
+ * E2E: HTTP security layer – security headers/CSP,
+ * CSRF protection via Sec-Fetch-Site/Origin, rate limit for public links (tracking pixel exempt),
+ * safe attachment downloads and API specification only for signed-in users (if configured).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,17 +67,17 @@ test('1.3: CSRF – schreibende Cookie-Anfragen von fremden Websites werden abge
   assert.equal((await post({ 'Sec-Fetch-Site': 'none' })).status, 201, 'direkte Eingabe');
   assert.equal((await post({})).status, 201, 'Clients ohne Fetch-Metadaten (curl, Integrationen)');
   assert.equal((await owner.get('/api/clients', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200, 'Lesen bleibt erlaubt');
-  // Login-CSRF (Angreifer meldet das Opfer mit eigenem Konto an)
+  // Login CSRF (the attacker signs the victim in with their own account)
   const login = await app.client().post('/api/auth/login', { email: 'layer@test.de', password: 'geheim123' }, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
   assert.equal(login.status, 403);
 
-  // API-Tokens schickt kein Browser von selbst – nicht betroffen
+  // No browser sends API tokens by itself – not affected
   const token = (await owner.post('/api/api-tokens', { password: 'geheim123',  name: 'Integration' })).data.data.token;
   const api = app.client();
   api.headers.Authorization = `Bearer ${token}`;
   assert.equal((await api.post('/api/clients', { name: 'Per Token' }, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 201);
 
-  // Ältere Browser ohne Sec-Fetch-Site: Origin gegen BELEGBAUM_PUBLIC_URL
+  // Older browsers without Sec-Fetch-Site: Origin against BELEGBAUM_PUBLIC_URL
   process.env.BELEGBAUM_PUBLIC_URL = 'https://belegbaum.example';
   try {
     assert.equal((await post({ Origin: 'https://angreifer.example' })).status, 403);

@@ -597,7 +597,7 @@ document.addEventListener('bb-tutorial-progress', () => {
 document.addEventListener('bb-tutorial-sidebar', () => {
   const link = /** @type {HTMLElement | null} */ (document.querySelector('.nav a[href="#/tutorial"]'));
   if (link) link.hidden = sidebarHidden();
-  updateTutorialBadge(true); // wieder eingeblendet: Zahl nachladen
+  updateTutorialBadge(true); // visible again: load the number later
 });
 // Clickable table rows (`data-href`) without inline handlers – a prerequisite for the Content-Security-Policy.
 // Elements with `data-stop` (e.g. checkboxes, action buttons) do not trigger navigation.

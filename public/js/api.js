@@ -28,7 +28,7 @@ async function request(method, url, body, opts = {}) {
     const msg = (data && data.error) || at('common.error.http', { status: res.status });
     const err = /** @type {any} */ (new Error(msg));
     err.status = res.status;
-    err.data = data; // z. B. `totp_required` beim Login
+    err.data = data; // e.g. `totp_required` at login
     // Blocked function (offline/beta mode): pop-up instead of an error message; the empty message suppresses the toast
     if (data && data.offline) {
       window.dispatchEvent(new CustomEvent('belegbaum:blocked', { detail: data.error || '' }));

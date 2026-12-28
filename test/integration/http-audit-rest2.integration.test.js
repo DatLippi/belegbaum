@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * E2E: Härtung – 2FA nur mit Passwort, Webhook-Secret verschlüsselt und
- * nur einmal sichtbar, Mahnstufen nur mit Verwaltungsrecht und begrenzt, Einstellungen validiert, Steuerauswertung ohne
- * Entwürfe, Timer-Aufgabe passt zum Projekt.
+ * E2E: hardening – 2FA only with the password, webhook secret encrypted and
+ * visible only once, dunning levels only with the administration right and limited, settings validated, tax report
+ * without
+ * drafts, timer task matches the project.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

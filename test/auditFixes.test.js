@@ -1,6 +1,6 @@
 'use strict';
 
-// Regressionstests zu kleineren Befunden aus dem Security-Audit 2026-12-09 (ohne Datenbank).
+// Regression tests for smaller findings from the security audit 2026-12-09 (without a database).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');

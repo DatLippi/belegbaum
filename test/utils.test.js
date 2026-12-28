@@ -50,17 +50,17 @@ test('calculateTotals: Belegrabatt wirkt nicht auf Anzahlungs-Abzugszeilen', () 
     { quantity: 1, unit_price: 1000, tax_rate: 19 },
     { quantity: -1, unit_price: 450, tax_rate: 19, deposit_invoice_id: 7 },
   ];
-  // Prozent: 10 % nur auf 1000 → 100; netto 1000 − 100 − 450 = 450
+  // Percentage: 10 % only on 1000 → 100; net 1000 − 100 − 450 = 450
   const pct = utils.calculateTotals(items, 10, false);
   assert.equal(pct.subtotal, 550);
   assert.equal(pct.discount_total, 100);
   assert.equal(pct.tax_total, 85.5);
   assert.equal(pct.total, 535.5);
-  // Betrag: 100 bleibt 100 (Basis 1000, nicht 550)
+  // Amount: 100 stays 100 (base 1000, not 550)
   const abs = utils.calculateTotals(items, 100, true);
   assert.equal(abs.discount_total, 100);
   assert.equal(abs.total, 535.5);
-  // Ohne Kennzeichnung (normale negative Zeile) gilt weiterhin die bisherige Rabattbasis = Zwischensumme
+  // Without the marker (a normal negative line) the previous discount base = subtotal still applies
   const plain = utils.calculateTotals(items.map(({ deposit_invoice_id, ...it }) => it), 10, false);
   assert.equal(plain.discount_total, 55);
   assert.equal(plain.total, round2((550 - 55) * 1.19));
@@ -186,21 +186,21 @@ test('planLockChange: Periodensperre nur vorwärts, Korrektur nur Eigentümer bi
     }
   };
   const owner = { isOwner: true, now };
-  // erstmals setzen und vorwärts: immer erlaubt, alte endgültige Sperre wird gemerkt
+  // set for the first time and forwards: always allowed, the old final lock is remembered
   assert.deepEqual(utils.planLockChange({ lock_date: null }, '2025-12-31', { now }), {
     changed: true, correction: false, lock_date: '2025-12-31', lock_date_set_at: now, lock_date_prev: null,
   });
-  // Sperre in der Zukunft: für niemanden (auch nicht den Eigentümer); bis heute ist erlaubt
+  // Lock in the future: for nobody (not even the owner); up to today is allowed
   assert.equal(status(() => utils.planLockChange({ lock_date: null }, '2026-09-30', owner)), 400);
   assert.equal(status(() => utils.planLockChange({ lock_date: null }, '9999-12-31', { now })), 400);
   assert.equal(utils.planLockChange({ lock_date: null }, '2026-09-29', { now }).changed, true);
   const final = { lock_date: '2024-12-31', lock_date_set_at: hoursAgo(100), lock_date_prev: null };
   assert.equal(utils.planLockChange(final, '2025-12-31', { now }).lock_date_prev, '2024-12-31');
   assert.equal(utils.planLockChange(final, '2024-12-31', { now }).changed, false, 'unverändert');
-  // Altbestand ohne Zeitpunkt und abgelaufenes Fenster: endgültig
+  // Older data without a point in time and an expired window: final
   assert.equal(status(() => utils.planLockChange({ lock_date: '2024-12-31' }, '', { ...owner, reason: 'x' })), 423);
   assert.equal(status(() => utils.planLockChange(final, '2024-06-30', { ...owner, reason: 'x' })), 423);
-  // binnen 24 h: nur Eigentümer, nicht per API-Token, nur mit Grund
+  // within 24 h: only the owner, not via an API token, only with a reason
   const fresh = { lock_date: '2025-12-31', lock_date_set_at: hoursAgo(2), lock_date_prev: null };
   assert.equal(status(() => utils.planLockChange(fresh, '', { now, reason: 'x' })), 403, 'Administrator');
   assert.equal(status(() => utils.planLockChange(fresh, '', { ...owner, viaApiToken: true, reason: 'x' })), 403);
@@ -208,14 +208,14 @@ test('planLockChange: Periodensperre nur vorwärts, Korrektur nur Eigentümer bi
   const undo = utils.planLockChange(fresh, '', { ...owner, reason: 'Tippfehler' });
   assert.deepEqual([undo.correction, undo.lock_date, undo.lock_date_prev], [true, null, null]);
   assert.equal(status(() => utils.planLockChange({ ...fresh, lock_date_set_at: hoursAgo(25) }, '', { ...owner, reason: 'x' })), 423);
-  // nie hinter die davor endgültige Sperre zurück – auch nicht durch erneutes Vorwärtssetzen im Fenster
+  // never back beyond the lock that was final before – not even by setting it forwards again within the window
   const moved = { lock_date: '2025-12-31', lock_date_set_at: hoursAgo(1), lock_date_prev: '2024-12-31' };
   assert.equal(utils.planLockChange(moved, '2025-06-30', { ...owner, reason: 'x' }).lock_date, '2025-06-30');
   assert.equal(utils.planLockChange(moved, '2024-12-31', { ...owner, reason: 'x' }).lock_date, '2024-12-31');
   assert.equal(status(() => utils.planLockChange(moved, '2024-06-30', { ...owner, reason: 'x' })), 423);
   assert.equal(status(() => utils.planLockChange(moved, '', { ...owner, reason: 'x' })), 423);
   assert.equal(utils.planLockChange(moved, '2026-03-31', { now }).lock_date_prev, '2024-12-31', 'Fenster offen: alte Grenze bleibt');
-  // ungültige Daten
+  // invalid data
   assert.equal(status(() => utils.planLockChange(final, 'abc', { now })), 400);
   assert.equal(status(() => utils.planLockChange(final, '2026-02-31', { now })), 400);
 });

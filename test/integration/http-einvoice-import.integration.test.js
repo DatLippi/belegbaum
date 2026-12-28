@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Empfangene E-Rechnungen als Ausgabe erfassen – Vorschau ohne Speichern, Erfassen mit neuem Lieferanten,
- * Dublette, Zuordnung per USt-IdNr., Original im GoBD-Archiv (bitgleich), Gutschrift, Periodensperre, Rechte und
- * Mandantentrennung, Löschen.
+ * E2E: record received e-invoices as expenses – preview without saving, recording with a new vendor,
+ * duplicate, assignment by VAT ID, original in the GoBD archive (bit-identical), credit note, period lock, rights and
+ * tenant separation, deleting.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,7 +54,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   const { buildInvoicePdf } = require('../../src/pdfService');
   const xml = Buffer.from(xrechnung(base, seller, buyer, items));
 
-  // Vorschau speichert nichts
+  // The preview stores nothing
   const dry = await upload(owner, '/api/expenses/einvoice?dry_run=1', xml, 'wn-5001.xml');
   assert.equal(dry.status, 200);
   assert.equal(dry.data.data.invoice.number, 'WN-5001');
@@ -65,7 +65,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM expenses WHERE company_id=?', company.id)).n, 0);
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM vendors WHERE company_id=?', company.id)).n, 0);
 
-  // Erfassen: Lieferant wird angelegt, Ausgabe gebucht, Original archiviert
+  // Record: the vendor is created, the expense booked, the original archived
   const res = await upload(owner, '/api/expenses/einvoice', xml, 'wn-5001.xml', { category: 'Material' });
   assert.equal(res.status, 201, JSON.stringify(res.data));
   const e = res.data.data.expense;
@@ -84,7 +84,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.equal(vendor.iban, 'DE89370400440532013000');
   assert.equal(vendor.city, 'Hamburg');
 
-  // Original unverändert aus dem Archiv
+  // Original unchanged from the archive
   const original = await owner.get(`/api/expenses/${e.id}/einvoice`, { raw: true });
   assert.equal(original.status, 200);
   assert.match(original.headers.get('content-type'), /application\/xml/);
@@ -96,7 +96,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.match(archived.headers.get('content-type'), /application\/xml/);
   assert.ok(archived.data.equals(xml));
 
-  // Dublette – auch als ZUGFeRD-PDF (andere Syntax, gleiche Rechnung)
+  // Duplicate – also as a ZUGFeRD PDF (different syntax, same invoice)
   const again = await upload(owner, '/api/expenses/einvoice', xml, 'wn-5001.xml');
   assert.equal(again.status, 409);
   const pdf = (await buildInvoicePdf({ ...base, client: buyer, items }, { ...seller, zugferd: true })).buffer;
@@ -104,7 +104,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.equal(dupPdf.data.data.duplicate.id, e.id);
   assert.deepEqual(dupPdf.data.data.vendor, { id: e.vendor_id, name: 'Werkzeug Nord GmbH', match: 'vat_number' });
 
-  // Nächste Rechnung desselben Lieferanten als ZUGFeRD-PDF: Lieferant wird wiederverwendet
+  // Next invoice of the same vendor as a ZUGFeRD PDF: the vendor is reused
   const pdf2 = (await buildInvoicePdf({ ...base, number: 'WN-5002', client: buyer, items }, { ...seller, name: 'Werkzeug Nord GmbH & Co', zugferd: true })).buffer;
   const second = await upload(owner, '/api/expenses/einvoice', pdf2, 'wn-5002.pdf');
   assert.equal(second.status, 201);
@@ -129,7 +129,7 @@ test('E-Rechnung importieren: Gutschrift negativ, fremder Erzeuger, Fehler, Peri
   assert.equal(res.data.data.expense.tax_amount, -34.16);
   assert.match(res.data.data.expense.notes, /^Gutschrift WN-G1/);
 
-  // PDFBox-ZUGFeRD eines anderen Erzeugers
+  // PDFBox ZUGFeRD of another producer
   const fixture = await upload(owner, '/api/expenses/einvoice?dry_run=1', fs.readFileSync(path.join(FIXTURES, 'zugferd-pdfbox.pdf')), 'fremd.pdf');
   assert.equal(fixture.status, 200);
   assert.equal(fixture.data.data.invoice.number, 'RE-1001');
@@ -142,7 +142,7 @@ test('E-Rechnung importieren: Gutschrift negativ, fremder Erzeuger, Fehler, Peri
   assert.equal(xxe.status, 400);
   assert.match(xxe.data.error, /DOCTYPE/);
 
-  // Periodensperre gilt für das Rechnungsdatum
+  // The period lock applies to the invoice date
   assert.equal((await owner.put('/api/settings/company', { lock_date: '2026-09-30' })).status, 200);
   const locked = Buffer.from(facturxXml({ ...base, number: 'WN-5003' }, seller, buyer, items));
   assert.equal((await upload(owner, '/api/expenses/einvoice', locked, 'l.xml')).status, 423);
@@ -167,7 +167,7 @@ test('E-Rechnung importieren: Rechte, Mandantentrennung, Löschen archiviert (Or
   await other.login('fremd-import@test.de');
   assert.equal((await other.get(`/api/expenses/${created.id}/einvoice`)).status, 404);
   assert.equal((await other.get(`/api/audit/archive/expense/${created.id}`)).status, 404);
-  // Der Lieferant der fremden Firma wird nicht zugeordnet
+  // The vendor of the foreign company is not assigned
   const foreign = await upload(other, '/api/expenses/einvoice?dry_run=1', xml, 'f.xml');
   assert.equal(foreign.data.data.vendor.id, null);
   assert.equal(foreign.data.data.duplicate, null);

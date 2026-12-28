@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Anzahlungs-/Abschlagsrechnungen – Anlegen per Prozent/Betrag, Grenzen, mehrere Steuersätze,
- * Anrechnung in der Schlussrechnung (Umwandlung + nachträglich), Schutz angerechneter Anzahlungen,
- * Periodensperre, Mandantentrennung, Rollen, PDF-Titel, XRechnung und GoBD-Prüfung.
+ * E2E: deposit/progress invoices – create by percentage/amount, limits, several tax rates,
+ * application in the final invoice (conversion + afterwards), protection of applied deposits,
+ * period lock, tenant separation, roles, PDF title, XRechnung and GoBD check.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +19,7 @@ let company;
 let client;
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.011, `${msg || ''} erwartet ${b}, erhalten ${a}`);
 
-/** Text aus einem (komprimierten) pdfkit-PDF lesen: Streams entpacken, TJ-Hex-Strings dekodieren. */
+/** Read text from a (compressed) pdfkit PDF: unpack streams, decode TJ hex strings. */
 function pdfText(buf) {
   const raw = buf.toString('latin1');
   const parts = [];
@@ -32,7 +32,7 @@ function pdfText(buf) {
     try {
       parts.push(zlib.inflateSync(buf.subarray(start, end)).toString('latin1'));
     } catch (_) {
-      /* kein Flate-Stream (z. B. Bild) */
+      /* not a Flate stream (e.g. an image) */
     }
     re.lastIndex = end;
   }
@@ -76,7 +76,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal(quote.subtotal, 1200);
   assert.equal(quote.total, 1404);
 
-  // 30 % → 360 netto, anteilig 300 (19 %) + 60 (7 %)
+  // 30 % → 360 net, proportionally 300 (19 %) + 60 (7 %)
   const r1 = await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 30 });
   assert.equal(r1.status, 201, JSON.stringify(r1.data));
   const dep1 = r1.data.data;
@@ -95,13 +95,13 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal(dep1.tax_total, 61.2);
   assert.equal(dep1.total, 421.2);
 
-  // Betrag 600 netto → 500 + 100
+  // amount 600 net → 500 + 100
   const dep2 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 600 })).data.data;
   assert.equal(dep2.subtotal, 600);
   assert.equal(dep2.total, 702);
   assert.match(dep2.items[0].description, /Anzahlung 50 %/);
 
-  // Grenzen: > 100 %, über den Rest (240), 0, beides/keins
+  // Limits: > 100 %, more than the rest (240), 0, both/none
   assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 150 })).status, 400);
   const over = await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 });
   assert.equal(over.status, 400);
@@ -110,10 +110,10 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 10, amount: 10 })).status, 400);
   assert.equal((await c.post(`/api/quotes/${quote.id}/deposit`, {})).status, 400);
 
-  // Dritte Anzahlung bleibt Entwurf → wird bei der Umwandlung nicht angerechnet
+  // The third deposit stays a draft → is not applied on conversion
   const dep3 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 120 })).data.data;
 
-  // Angebot bleibt unverändert, Detail listet Anzahlungen
+  // The quote stays unchanged, the detail lists deposits
   const q = (await c.get(`/api/quotes/${quote.id}`)).data.data;
   assert.notEqual(q.status, 'converted');
   assert.equal(q.total, 1404);
@@ -122,7 +122,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
 
   await send(dep1.id);
   await send(dep2.id);
-  // Bezahlte Anzahlung bleibt anrechenbar
+  // A paid deposit can still be applied
   assert.equal((await c.post('/api/payments', { client_id: client.id, invoice_id: dep1.id, amount: 421.2 })).status, 201);
 
   const conv = await c.post(`/api/quotes/${quote.id}/convert`);
@@ -149,7 +149,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   assert.equal(d1.deposit_applied_to_number, fin.number);
   assert.equal((await c.get(`/api/quotes/${quote.id}`)).data.data.status, 'converted');
 
-  // Entwurfs-Anzahlung ist anrechenbar erst nach Versand
+  // A draft deposit can only be applied after it has been sent
   let avail = (await c.get(`/api/invoices/${fin.id}`)).data.data.available_deposits;
   assert.equal(avail.length, 0);
   const draftApply = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep3.id] });
@@ -164,14 +164,14 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   near(applied.data.data.total, fin.total - dep3.total);
   assert.equal(applied.data.data.applied_deposits.length, 3);
 
-  // Doppelanrechnung unmöglich
+  // Applying twice is impossible
   const twice = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep1.id] });
   assert.equal(twice.status, 400);
   assert.match(twice.data.error, /bereits angerechnet/);
   assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [] })).status, 400);
   assert.equal((await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [fin.id] })).status, 400, 'keine Anzahlungsrechnung');
 
-  // Bearbeiten der Schlussrechnung: Abzüge bleiben erhalten, auch bei Round-Trip mit Abzugszeilen im Body
+  // Editing the final invoice: deductions are kept, also in a round trip with deduction lines in the body
   const before = (await c.get(`/api/invoices/${fin.id}`)).data.data;
   const regular = before.items.filter((it) => !it.deposit_invoice_id);
   let put = await c.put(`/api/invoices/${fin.id}`, { ...before, items: regular });
@@ -184,7 +184,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   const otherClient = (await c.post('/api/clients', { name: 'Anderer Kunde' })).data.data;
   assert.equal((await c.put(`/api/invoices/${fin.id}`, { ...before, client_id: otherClient.id, items: regular })).status, 400);
 
-  // Schutz angerechneter Anzahlungen
+  // Protection of applied deposits
   const put409 = await c.put(`/api/invoices/${dep1.id}`, { client_id: client.id, items: [{ description: 'x', quantity: 1, unit_price: 1, tax_rate: 19 }] });
   assert.equal(put409.status, 409);
   assert.match(put409.data.error, new RegExp(fin.number));
@@ -194,10 +194,10 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   const bulk = await c.post('/api/invoices/bulk', { action: 'delete', ids: [dep2.id] });
   assert.equal(bulk.data.data.failed, 1);
   assert.equal((await c.get(`/api/invoices/${dep2.id}`)).status, 200);
-  // Statuswechsel ohne Storno bleibt möglich (z. B. „angesehen“)
+  // A status change without cancellation stays possible (e.g. "viewed")
   assert.equal((await c.post(`/api/invoices/${dep2.id}/status`, { status: 'viewed' })).status, 200);
 
-  // XRechnung: Schlussrechnung mit Abzügen und Verweisen, Anzahlung mit Typ 386
+  // XRechnung: final invoice with deductions and references, deposit with type 386
   const xml = (await c.get(`/api/invoices/${fin.id}/xrechnung`)).data;
   assert.match(xml, /<cbc:InvoiceTypeCode>380<\/cbc:InvoiceTypeCode>/);
   assert.doesNotMatch(xml, /<cbc:PriceAmount[^>]*>-/);
@@ -208,7 +208,7 @@ test('Anzahlung per Prozent und Betrag, mehrere Steuersätze, Grenzen, Umwandlun
   const depXml = (await c.get(`/api/invoices/${dep1.id}/xrechnung`)).data;
   assert.match(depXml, /<cbc:InvoiceTypeCode>386<\/cbc:InvoiceTypeCode>/);
 
-  // PDF-Titel und Abzugszeilen
+  // PDF title and deduction lines
   const depPdf = await c.get(`/api/invoices/${dep1.id}/pdf`, { raw: true });
   assert.equal(depPdf.status, 200);
   const depText = pdfText(depPdf.data);
@@ -250,17 +250,17 @@ test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperr
   const back = await c.post(`/api/invoices/${fin.id}/status`, { status: 'sent' });
   assert.equal(back.status, 409);
 
-  // Freigegebene Anzahlung kann in einer neuen Schlussrechnung angerechnet werden
+  // A released deposit can be applied in a new final invoice
   const fresh = (await c.post('/api/invoices', { client_id: client.id, items: [{ description: 'Leistung', quantity: 1, unit_price: 500, tax_rate: 19 }] })).data.data;
   const res = await c.post(`/api/invoices/${fresh.id}/apply-deposits`, { deposit_ids: [dep.id] });
   assert.equal(res.status, 200);
   assert.equal(res.data.data.total, 476);
-  // Nicht-Entwurf kann nicht mehr ergänzt werden
+  // Something that is not a draft can no longer be added to
   await send(fresh.id);
   const dep2 = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 50 }));
   assert.equal(dep2.status, 400, 'Angebot ist bereits umgewandelt');
 
-  // Ausgestellte Schlussrechnung ist nicht löschbar (GoBD) – Storno gibt die Anzahlung frei
+  // An issued final invoice cannot be deleted (GoBD) – cancelling it releases the deposit
   assert.equal((await c.del(`/api/invoices/${fresh.id}`)).status, 409);
   assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, fresh.id);
   assert.equal((await c.post(`/api/invoices/${fresh.id}/status`, { status: 'cancelled' })).status, 200);
@@ -269,7 +269,7 @@ test('Storno der Schlussrechnung gibt Anzahlungen frei; Reaktivieren ist gesperr
 
 test('Periodensperre ⇒ 423, fremdes Angebot ⇒ 404, Viewer ⇒ 403', opts, async () => {
   const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }]);
-  // Sperre bis heute im Sinne des Servers (Geschäftsdatum), erst nach startApp() laden
+  // Lock until today as the server sees it (business date), load only after startApp()
   const today = require('../../src/utils').businessToday();
 
   assert.equal((await c.put('/api/settings/company', { lock_date: today })).status, 200);
