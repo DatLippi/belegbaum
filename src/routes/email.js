@@ -64,17 +64,30 @@ router.get('/templates', async (req, res) => {
   res.json({ data: rows, defaults: builtin });
 });
 
+/**
+ * Decides within the transaction whether a template is the default of its kind, and takes the mark from the previous one.
+ * Without a statement in the request, a template becomes the default when its kind has none yet.
+ */
+async function claimDefault(t, companyId, kind, wanted, ownId = 0) {
+  await t.query('SELECT id FROM companies WHERE id=? FOR UPDATE', [companyId]); // one change at a time
+  const { rows } = await t.query('SELECT id FROM email_templates WHERE company_id=? AND kind=? AND is_default AND id<>?', [companyId, kind, ownId]);
+  const isDefault = wanted === undefined ? !rows.length : isTrue(wanted);
+  if (isDefault && rows.length) await t.query('UPDATE email_templates SET is_default=false WHERE id=? AND company_id=?', [rows[0].id, companyId]);
+  return isDefault;
+}
+
 router.post('/templates', async (req, res) => {
   const b = req.body || {};
-  const info = await db.run(
-    `INSERT INTO email_templates (company_id, kind, name, subject, body) VALUES (?,?,?,?,?)`,
-    req.company.id,
-    b.kind || 'invoice',
-    b.name || '',
-    b.subject || '',
-    b.body || ''
-  );
-  res.status(201).json({ data: await db.get('SELECT * FROM email_templates WHERE id=?', info.lastInsertRowid) });
+  const kind = b.kind || 'invoice';
+  const row = await db.tx(async (t) => {
+    const isDefault = await claimDefault(t, req.company.id, kind, b.is_default);
+    const { rows } = await t.query(
+      `INSERT INTO email_templates (company_id, kind, name, subject, body, is_default) VALUES (?,?,?,?,?,?) RETURNING *`,
+      [req.company.id, kind, b.name || '', b.subject || '', b.body || '', isDefault]
+    );
+    return rows[0];
+  });
+  res.status(201).json({ data: row });
 });
 
 router.put('/templates/:id', async (req, res) => {
@@ -82,8 +95,22 @@ router.put('/templates/:id', async (req, res) => {
   if (!t) return res.status(404).json({ error: 'Template not found' });
   const b = req.body || {};
   const cols = ['kind', 'name', 'subject', 'body'].filter((k) => b[k] !== undefined);
-  if (cols.length) await db.run(`UPDATE email_templates SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => b[c]), t.id);
-  res.json({ data: await db.get('SELECT * FROM email_templates WHERE id=?', t.id) });
+  const row = await db.tx(async (q) => {
+    await q.query('SELECT id FROM companies WHERE id=? FOR UPDATE', [req.company.id]);
+    // Read again under the lock: the mark may have moved, or the template may be gone
+    const now = (await q.query('SELECT kind, is_default FROM email_templates WHERE id=? AND company_id=?', [t.id, req.company.id])).rows[0];
+    if (!now) throw Object.assign(new Error('Template not found'), { status: 404 });
+    const kind = b.kind === undefined ? now.kind : b.kind;
+    // Moved to another kind, the mark counts anew; otherwise it stays unless the request says something
+    const wanted = b.is_default === undefined && kind === now.kind ? now.is_default : b.is_default;
+    const isDefault = await claimDefault(q, req.company.id, kind, wanted, t.id);
+    const { rows } = await q.query(
+      `UPDATE email_templates SET ${[...cols, 'is_default'].map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=? RETURNING *`,
+      [...cols.map((c) => b[c]), isDefault, t.id, req.company.id]
+    );
+    return rows[0];
+  });
+  res.json({ data: row });
 });
 
 router.delete('/templates/:id', async (req, res) => {

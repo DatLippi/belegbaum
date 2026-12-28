@@ -113,6 +113,8 @@ try {
   if (!imported.data) throw new Error(`XSS probe: e-invoice → ${JSON.stringify(imported)}`);
   probe.einvoice = imported.data.expense;
   // Report builder: name and filter value of a saved report end up in <option> or value attributes
+  probe.snippet = await api('POST', '/text-snippets', { name: XSS, body: XSS });
+  probe.template = await api('POST', '/email/templates', { kind: 'invoice', name: XSS, subject: XSS, body: XSS, is_default: false });
   probe.report = await api('POST', '/reports/saved', {
     name: 'XSS-Auswertung ' + XSS,
     definition: { entity: 'expenses', filters: [{ field: 'category', op: 'eq', value: XSS }], group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] },
@@ -127,7 +129,7 @@ try {
     '/products', '/payments', '/banks', '/expenses', '/reports', '/archive', '/search', '/settings',
     '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
     // Settings tabs that load data of their own (instance admin: demo user = first user)
-    '/settings?tab=payments', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
+    '/settings?tab=payments', '/settings?tab=snippets', '/settings?tab=email', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
     // Detail pages of the XSS probe
     `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`,
     `/quotes/${probe.quote.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
@@ -139,6 +141,8 @@ try {
   // Mandatory texts: prove that the tab content (not just the tab bar) was loaded
   const EXPECT = {
     '/settings?tab=payments': 'Zahlungsanbieter',
+    '/settings?tab=snippets': 'Neuer Textbaustein',
+    '/settings?tab=email': 'Automatisch verwendet',
     '/settings?tab=inbox': 'E-Rechnungs-Postfach',
     '/settings?tab=account': 'Zwei-Faktor-Authentifizierung',
     '/settings?tab=team': 'Benutzer',
@@ -229,7 +233,7 @@ try {
     ['/projects', probe.project.id], ['/expenses', probe.expense.id], ['/vendors', probe.vendor.id],
     ['/expenses', probe.einvoice.id], ['/vendors', probe.einvoice.vendor_id],
     ['/products', probe.product.id], ['/clients', probe.client.id],
-    ['/reports/saved', probe.report.id],
+    ['/reports/saved', probe.report.id], ['/text-snippets', probe.snippet.id], ['/email/templates', probe.template.id],
   ]) {
     await fetch(`/api${url}/${id}`, { method: 'DELETE' }).catch(() => {});
   }

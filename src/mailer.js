@@ -150,16 +150,27 @@ function render(template, ctx) {
   });
 }
 
+/** Choice of the built-in text instead of a template of the company. */
+const BUILTIN = 'builtin';
+
 /**
- * Template of the company or default template. `locale` selects – without the company's own template – the
- * English default version (company language English, like the PDF).
+ * Template for a mail: without `choice` the company's default for this kind, otherwise the chosen one (ID or `builtin`).
+ * Where the company has none, the built-in text applies; `locale` selects its English version (company language English,
+ * like the PDF).
+ * @param {number} companyId
+ * @param {string} kind
+ * @param {string} [locale]
+ * @param {string|number|null} [choice]
  */
-async function getTemplate(companyId, kind, locale = 'de') {
-  const row = await db.get(
-    'SELECT * FROM email_templates WHERE company_id=? AND kind=? ORDER BY id LIMIT 1',
-    companyId,
-    kind
-  );
+async function getTemplate(companyId, kind, locale = 'de', choice = null) {
+  const chosen = choice !== null && choice !== '' && choice !== BUILTIN;
+  if (chosen) {
+    const row = /^[1-9]\d{0,8}$/.test(String(choice))
+      && (await db.get('SELECT * FROM email_templates WHERE company_id=? AND kind=? AND id=?', companyId, kind, Number(choice)));
+    if (!row) throw Object.assign(new Error('Template not found'), { status: 404 });
+    return row;
+  }
+  const row = choice === BUILTIN ? null : await db.get('SELECT * FROM email_templates WHERE company_id=? AND kind=? AND is_default', companyId, kind);
   if (row) return row;
   const en = String(locale || '').slice(0, 2) === 'en' ? DEFAULT_TEMPLATES_EN[kind] : null;
   return { ...(en || DEFAULT_TEMPLATES[kind] || DEFAULT_TEMPLATES.invoice), kind };
@@ -307,4 +318,4 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
   return { status, error, id: info.lastInsertRowid };
 }
 
-module.exports = { render, getTemplate, buildContext, sendMail, escapeHtml, buildHtml, trackingBaseUrl, newTrackingToken, trackingTokenFor, DEFAULT_TEMPLATES, DEFAULT_TEMPLATES_EN, fmtMoney, fmtDate, mailLocale };
+module.exports = { BUILTIN, render, getTemplate, buildContext, sendMail, escapeHtml, buildHtml, trackingBaseUrl, newTrackingToken, trackingTokenFor, DEFAULT_TEMPLATES, DEFAULT_TEMPLATES_EN, fmtMoney, fmtDate, mailLocale };

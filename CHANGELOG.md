@@ -8,6 +8,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Text snippets (Settings → Text snippets): save texts you use often and insert them in the notes, payment terms and footer
+  of invoices and quotes, in recurring templates and in mails (`/api/text-snippets`).
+- Sending an invoice opens the mail first: choose a template, change subject and message, then send.
+  `GET /api/invoices/{id}/email` returns this preview, and `POST` takes `template_id`.
 - Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
   opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.
 - Draft of a project page in German and English (`website/`, `npm run site:build`) with pictures, installation, the guides and
@@ -15,6 +19,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 - Belegbaum has its own logo, a document standing like a tree on its own ground, and a slogan: "All your paperwork on one
   tree." It appears in the app (both looks), in the browser tab, in the README with its film and pictures, and in the
   preview image. The rules are in `docs/marke.md`. Your company logo on documents and in the customer portal is unchanged.
+
+### Fixed
+
+- With several mail templates of the same type, Belegbaum always used the oldest. One of them is now marked “Used
+  automatically”; for existing companies that is still the oldest until you pick another. After deleting it, the built-in
+  text applies.
+- An invoice mail no longer goes out without its PDF when the PDF cannot be created. The draft then stays a draft.
+- Invoices could not be sent from the interface when the client had more than one email address.
 
 ### Changed
 

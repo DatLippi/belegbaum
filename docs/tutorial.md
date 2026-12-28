@@ -130,10 +130,18 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    du sie mit einer Gutschrift. Technisch lässt sie sich noch bearbeiten; jede Änderung bleibt als neue Version im Archiv.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
-4. **Rechnung per E-Mail senden.** „E-Mail senden“ nennt dir die Adresse des Kunden und schickt das PDF nach deinem Ja; fehlt die
-   Adresse, öffnet sich der Kunde zum Ergänzen. Den Text legst du in den
-   E-Mail-Vorlagen fest. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
+4. **Rechnung per E-Mail senden.** „E-Mail senden“ öffnet die Mail an den Kunden mit dem PDF im Anhang; fehlt die
+   Adresse, öffnet sich der Kunde zum Ergänzen. Vor dem Senden siehst du Betreff und Nachricht, kannst beides ändern und
+   eine andere Vorlage wählen. Vorlagen legst du unter Einstellungen → E-Mail / SMTP an; je Art wird eine davon automatisch
+   verwendet, zum Beispiel beim Mahnlauf. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
    mit einem echten Versand.
+
+**Textbausteine.** Texte, die du immer wieder brauchst, legst du unter Einstellungen → Textbausteine an, zum Beispiel
+Zahlungsbedingungen für Neukunden. Danach steht in Rechnungen, Angeboten, wiederkehrenden Vorlagen und im Mailfenster neben dem
+Textfeld die Liste „Textbaustein einfügen“. Der Text landet dort, wo der Cursor steht, und du kannst ihn weiter ändern.
+Belege, in denen ein Baustein schon steht, bleiben unverändert, wenn du ihn später änderst oder löschst. Platzhalter wie
+`{{client.name}}` wirken nur in Mailvorlagen. Anlegen kann sie, wer die Verwaltung darf; einfügen kann sie jeder, der Belege
+schreibt.
 
 ![Rechnungsansicht: Hauptaktionen sichtbar, Seltenes unter „Weitere“](media/tutorial/07-rechnung-weitere.png)
 

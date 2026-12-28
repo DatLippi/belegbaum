@@ -7,7 +7,7 @@ const docs = require('../documents');
 const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, round, businessToday, isIsoDate } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
-const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
+const { BUILTIN, getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
 const { xrechnung, xrechnungIssues } = require('../exports');
 const { serviceDates } = require('../serviceDate');
 const { schemeConflict } = require('../taxMode');
@@ -70,6 +70,18 @@ async function releaseDepositsFor(company, inv, opts = {}) {
 
 const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number} aufgehoben (Schlussrechnung ${inv.number} storniert/gelöscht)`;
 
+/** Subject and message of an invoice mail from a template (default: the company's), with the placeholders filled in. */
+async function invoiceMail(company, inv, templateId = null) {
+  const tpl = await getTemplate(company.id, 'invoice', company.locale, templateId);
+  const ctx = buildContext(company, inv.client || {}, {
+    ...inv,
+    total: fmtMoney(inv.total, inv.currency || company.currency, company.locale),
+    balance: fmtMoney(inv.balance, inv.currency || company.currency, company.locale),
+    due_date: fmtDate(inv.due_date, company.locale),
+  });
+  return { template_id: tpl.id || BUILTIN, subject: render(tpl.subject, ctx), body: render(tpl.body, ctx) };
+}
+
 /** Sends an invoice and marks drafts as sent. Reusable for sending single and multiple invoices. */
 async function emailInvoice(company, inv, user, opts = {}) {
   const client = inv.client || {};
@@ -77,23 +89,14 @@ async function emailInvoice(company, inv, user, opts = {}) {
   if (!to) return { ok: false, status: 400, error: 'No email address is stored for this client.' };
   // Sending issues a draft → like every change only in an open period (GoBD)
   if (inv.status === 'draft') assertPeriodOpen(company, inv.invoice_date);
-  const tpl = await getTemplate(company.id, 'invoice', company.locale);
-  const ctx = buildContext(company, client, {
-    ...inv,
-    total: fmtMoney(inv.total, inv.currency || company.currency, company.locale),
-    balance: fmtMoney(inv.balance, inv.currency || company.currency, company.locale),
-    due_date: fmtDate(inv.due_date, company.locale),
-  });
-  const subject = opts.subject || render(tpl.subject, ctx);
-  const body = opts.body || render(tpl.body, ctx);
+  const mailText = await invoiceMail(company, inv, opts.template_id);
+  const subject = opts.subject || mailText.subject;
+  const body = opts.body || mailText.body;
   let attachments = [];
   if (opts.attach_pdf !== false) {
-    try {
-      await docs.attachCreditFor(company.id, inv);
-      attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
-    } catch (_) {
-      /* the PDF is optional */
-    }
+    // Without its PDF the mail must not go out: an error here ends the sending, and a draft stays a draft
+    await docs.attachCreditFor(company.id, inv);
+    attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
   }
   const mail = await sendMail(company, { to, subject, text: body, attachments, entity: 'invoice', entityId: inv.id });
   // Only a delivered sending (or a simulated one without SMTP) issues the draft – conditionally, so that parallel
@@ -349,6 +352,16 @@ router.post('/:id/status', async (req, res) => {
   const updated = await docs.getInvoice(req.company.id, inv.id);
   await archive.archiveDocument(req.company, 'invoice', updated, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: updated });
+});
+
+/** The mail as it would be sent, for checking and editing first; `template_id` picks another template. */
+router.get('/:id/email', async (req, res) => {
+  assertCan(req, 'invoices', 'write');
+  const inv = await docs.getInvoice(req.company.id, req.params.id);
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  const mail = await invoiceMail(req.company, inv, req.query.template_id ? String(req.query.template_id) : null);
+  const own = await db.all(`SELECT id, name, subject FROM email_templates WHERE company_id=? AND kind='invoice' ORDER BY is_default DESC, id`, req.company.id);
+  res.json({ data: { to: (inv.client && inv.client.email) || '', ...mail, templates: own.map((t) => ({ id: t.id, name: t.name || t.subject })) } });
 });
 
 /** Send an invoice/credit note/pro forma by email (real SMTP sending if configured). */

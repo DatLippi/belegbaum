@@ -63,7 +63,7 @@ const ALL_TABLES = [
   'reminder_levels', 'invoice_reminders', 'recurring_invoices', 'recurring_invoice_items',
   'projects', 'tasks', 'time_entries', 'vendors', 'purchase_orders', 'purchase_order_items',
   'attachments', 'custom_fields', 'api_tokens', 'webhooks', 'webhook_deliveries',
-  'bank_transactions', 'signatures', 'exchange_rates', 'recurring_expenses', 'client_product_prices',
+  'bank_transactions', 'signatures', 'exchange_rates', 'text_snippets', 'recurring_expenses', 'client_product_prices',
   'audit_chain', 'archive_documents', 'error_events', 'saved_reports',
 ].join(', ');
 

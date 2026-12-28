@@ -6,6 +6,7 @@ import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
 import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
+import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 import '../i18n/locales/documents.js';
 
 const KIND = {
@@ -419,15 +420,14 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         await editClient('email'); // first the dialog: it clears existing notes away
         return toast(at('documents.detail.send_needs_email'), 'info');
       }
-      const question = at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to });
-      if (to && !(await (missing.length ? askIncomplete(question, at('documents.incomplete.send_anyway')) : confirmDialog(question, { danger: false, okLabel: at('documents.detail.send_email') })))) return;
+      if (!to) return toast(at('documents.mail.no_address'), 'error');
+      if (missing.length && !(await askIncomplete(at('documents.mail.issues_draft'), at('documents.incomplete.write_anyway')))) return;
       sendBtn.disabled = true;
       try {
-        const res = await api.post(`/invoices/${d.id}/email`, { to: d.client ? d.client.email : undefined });
-        toast(res.message || at('documents.toast.email_processed'), res.status === 'failed' ? 'error' : 'success');
-        renderDocumentDetail(container, ctx, kind, id);
+        await openMailDialog(d, { issues: canIssue, busy: (on) => { sendBtn.disabled = on; }, onSent: () => { if (sendBtn.isConnected) renderDocumentDetail(container, ctx, kind, id); } });
       } catch (e) {
         toast(e.message, 'error');
+      } finally {
         sendBtn.disabled = false;
       }
     };
@@ -691,6 +691,84 @@ function openApplyDepositsModal(inv, cur, onDone) {
   });
 }
 
+/**
+ * Mail with an invoice: choose a template, adjust subject and message, send. The recipient is the client's address.
+ * @param {any} d invoice
+ * @param {{ issues: boolean, busy: (on: boolean) => void, onSent: () => void }} o `issues`: sending issues the draft;
+ *   `busy`: a mail is on its way, even if the dialog has been closed meanwhile
+ */
+async function openMailDialog(d, { issues, busy, onSent }) {
+  const load = async (/** @type {string} */ template) => (await api.get(`/invoices/${d.id}/email${qs({ template_id: template })}`)).data;
+  const [mail, snippets] = await Promise.all([load(''), loadSnippets()]);
+  openModal({
+    title: at('documents.mail.title', { number: d.number }),
+    wide: true,
+    bodyHtml: html`<form id="mail-form">
+      <p class="mt-0">${at('documents.mail.to')} <strong>${mail.to}</strong><br><span class="muted">${at('documents.mail.attachment', { file: `${d.number}.pdf` })}</span></p>
+      ${mail.templates.length ? html`<div class="field"><label for="mail-template">${at('documents.mail.template')}</label><select id="mail-template">
+        ${mail.templates.map((/** @type {any} */ t) => html`<option value="${t.id}" ${t.id === mail.template_id ? 'selected' : ''}>${t.name || at('documents.mail.unnamed')}</option>`)}
+        <option value="builtin" ${mail.template_id === 'builtin' ? 'selected' : ''}>${at('documents.mail.builtin')}</option>
+      </select></div>` : ''}
+      <div class="field"><label for="mail-subject">${at('documents.mail.subject')}</label><input id="mail-subject" maxlength="500" value="${mail.subject}"></div>
+      <div class="field">${snippetLabel({ id: 'mail-body', label: at('documents.mail.body'), field: 'mail', snippets })}<textarea id="mail-body" rows="11">${mail.body}</textarea></div>
+      ${issues ? html`<p class="muted mb-0">${at('documents.mail.issues_draft')}</p>` : ''}
+    </form>`,
+    footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" type="submit" form="mail-form" data-send>${icon('mail')} ${at('documents.detail.send_email')}</button>`,
+    onMount({ el, body, close }) {
+      const form = /** @type {HTMLFormElement} */ (body.querySelector('#mail-form'));
+      const subject = /** @type {HTMLInputElement} */ (body.querySelector('#mail-subject'));
+      const text = /** @type {HTMLTextAreaElement} */ (body.querySelector('#mail-body'));
+      const select = /** @type {HTMLSelectElement | null} */ (body.querySelector('#mail-template'));
+      const send = /** @type {HTMLButtonElement} */ (el.querySelector('[data-send]'));
+      let shown = mail;
+      bindSnippets(body, snippets);
+      el.querySelector('[data-cancel]').onclick = close;
+      if (select) select.onchange = async () => {
+        const wanted = select.value;
+        const edited = subject.value !== shown.subject || text.value !== shown.body;
+        select.value = String(shown.template_id);
+        if (edited && !(await confirmDialog(at('documents.mail.confirm_template'), { danger: false, okLabel: at('documents.mail.template_apply') }))) return;
+        send.disabled = select.disabled = true;
+        try {
+          shown = await load(wanted);
+          select.value = wanted;
+          subject.value = shown.subject;
+          text.value = shown.body;
+        } catch (e) {
+          toast(e.message, 'error');
+        } finally {
+          send.disabled = select.disabled = false;
+        }
+      };
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        if (send.disabled) return;
+        if (!subject.value.trim() || !text.value.trim()) {
+          (subject.value.trim() ? text : subject).focus();
+          return toast(at('documents.mail.empty'), 'error');
+        }
+        // Nothing may start a second mail while this one is on its way
+        const lock = (/** @type {boolean} */ on) => { busy(on); send.disabled = on; if (select) select.disabled = on; };
+        lock(true);
+        try {
+          const res = await api.post(`/invoices/${d.id}/email`, { subject: subject.value, body: text.value });
+          // Not delivered: the dialog stays open, so that the text is not lost
+          if (res.status === 'failed') {
+            lock(false);
+            return toast(res.error ? at('documents.mail.failed', { error: res.error }) : res.message, 'error');
+          }
+          toast(res.message || at('documents.toast.email_processed'), 'success');
+          close();
+          onSent();
+        } catch (err) {
+          toast(err.message, 'error');
+          lock(false);
+        }
+      };
+    },
+  });
+}
+
 /** Shows the opening status of the invoice mail sent (only if tracking was active when it was sent). */
 async function loadMailStatus(el, invoiceId) {
   if (!el) return;
@@ -719,10 +797,11 @@ const TAX_MODES = ['standard', 'small_business', 'reverse_charge', 'intra_eu', '
 
 export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const meta = KIND[kind];
-  const [clients, products, existing] = await Promise.all([
+  const [clients, products, existing, snippets] = await Promise.all([
     api.get('/clients').then((r) => r.data),
     api.get('/products').then((r) => r.data),
     id ? api.get(`${meta.base}/${id}`).then((r) => r.data) : Promise.resolve(null),
+    loadSnippets(),
   ]);
 
   if (!existing && !id) {
@@ -830,9 +909,10 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
 
       <div class="grid cols-2 mt-16">
         <div>
-          <div class="field"><label>${at('documents.editor.notes')}</label><textarea id="f-notes" ${kind === 'invoice' ? html`placeholder="${at('documents.editor.notes_ph')}"` : ''}>${draft.notes}</textarea></div>
-          <div class="field"><label>${at('documents.field.terms')}</label><textarea id="f-terms">${draft.terms}</textarea></div>
-          <div class="field"><label>${at('documents.editor.footer')}</label><textarea id="f-footer">${draft.footer}</textarea></div>
+          <div class="field">${snippetLabel({ id: 'f-notes', label: at('documents.editor.notes'), field: 'notes', snippets })}<textarea id="f-notes" ${kind === 'invoice' ? html`placeholder="${at('documents.editor.notes_ph')}"` : ''}>${draft.notes}</textarea></div>
+          <div class="field">${snippetLabel({ id: 'f-terms', label: at('documents.field.terms'), field: 'terms', snippets })}<textarea id="f-terms">${draft.terms}</textarea></div>
+          <div class="field">${snippetLabel({ id: 'f-footer', label: at('documents.editor.footer'), field: 'footer', snippets })}<textarea id="f-footer">${draft.footer}</textarea></div>
+          ${!snippets.length && ctx.can('admin', 'write') ? html`<p class="muted mb-0">${at('documents.editor.snippets_hint')}</p>` : ''}
         </div>
         <div>
           <div class="totals-box">
@@ -853,6 +933,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       </div>
     </div>`;
 
+  bindSnippets(container, snippets);
   const itemsRoot = $('#items', container);
 
   function renderDatalist() {

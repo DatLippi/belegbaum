@@ -83,7 +83,8 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved` |
 | `/api/settings` | `company`, `pdf-designs`, `pdf-preview`, `profile`, `password` |
 | `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
-| `/api/email` | Versandeinstellungen, Vorlagen, Protokoll `log`, `test` |
+| `/api/email` | Versandeinstellungen, Vorlagen (`is_default`: wird für diese Art automatisch verwendet), Protokoll `log`, `test` |
+| `/api/text-snippets` | Textbausteine; Lesen mit Leserecht für Rechnungen oder Angebote, Ändern nur mit dem Modul `admin` |
 | `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv`, `datev/check` |
 | `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen; Vorlagen `templates/:kind` |
 | `/api/attachments` | Hochladen, Liste, `/:id/download`, Löschen |

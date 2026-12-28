@@ -1,9 +1,10 @@
 import { api, downloadPdf, downloadFile } from '../api.js';
-import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, todayIso, icon } from '../ui.js';
+import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, todayIso, icon, labelStackTables } from '../ui.js';
 import { at, getAdminLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n/admin.js';
 import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
 import { DATEV_ACCOUNTS } from '../datevAccounts.js';
+import { SNIPPET_FIELDS } from '../snippets.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
 /** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
@@ -19,7 +20,7 @@ export async function renderSettings(container, ctx) {
   // Tabs in groups; groups without a visible tab are dropped
   /** @type {Array<[string, string[][]]>} */
   const allGroups = [
-    ['settings.group.company', [['company', 'settings.tab.company'], ...(isAdmin ? [['custom', 'settings.tab.custom']] : [])]],
+    ['settings.group.company', [['company', 'settings.tab.company'], ...(isAdmin ? [['snippets', 'snippets.title'], ['custom', 'settings.tab.custom']] : [])]],
     ['settings.group.money', isAdmin ? [['payments', 'settings.tab.payments']] : []],
     ['settings.group.mail', isAdmin ? [['email', 'settings.tab.email'], ['inbox', 'settings.tab.inbox']] : []],
     ['settings.group.access', [['account', 'settings.tab.account'], ['team', 'settings.tab.team'], ...(isAdmin ? [['api', 'settings.tab.api']] : [])]],
@@ -63,6 +64,7 @@ export async function renderSettings(container, ctx) {
     else if (tab === 'account') await renderAccount(body, ctx);
     else if (tab === 'team') await renderTeam(body, ctx, container);
     else if (tab === 'api') await renderApi(body, ctx, container);
+    else if (tab === 'snippets') await renderSnippets(body);
     else if (tab === 'custom') await renderCustom(body, ctx, container);
     else if (tab === 'import') await renderImport(body, container);
     else if (tab === 'export') await renderExport(body, ctx);
@@ -481,13 +483,16 @@ async function renderEmail(body, ctx) {
     </div>
     <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.email.templates_title')}</h2></div>
-      <div class="table-wrap"><table><thead><tr><th>${at('settings.field.type')}</th><th>${at('settings.field.subject')}</th><th></th></tr></thead>
+      <p class="muted mt-0" style="max-width:70ch">${at('settings.email.templates_intro')}</p>
+      <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.field.type')}</th><th>${at('common.field.name')}</th><th>${at('settings.field.subject')}</th><th></th></tr></thead>
       <tbody>
-        ${tpl.data.map((t) => html`<tr><td>${t.kind}</td><td>${t.subject}</td><td class="right"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
-        ${tpl.defaults.map((t) => html`<tr><td>${t.kind} <span class="badge neutral">${at('settings.email.default_badge')}</span></td><td class="muted">${t.subject}</td><td></td></tr>`)}
+        ${tpl.data.map((t) => html`<tr><td><strong>${templateKind(t.kind)}</strong></td><td>${t.name || '–'}${t.is_default ? html` <span class="badge paid">${at('settings.email.in_use')}</span>` : ''}</td><td>${t.subject}</td><td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
+        ${tpl.defaults.filter((t) => TEMPLATE_KINDS.includes(t.kind)).map((t) => html`<tr><td><strong>${templateKind(t.kind)}</strong></td><td class="muted">${at('settings.email.builtin')}${tpl.data.some((own) => own.kind === t.kind && own.is_default) ? '' : html` <span class="badge paid">${at('settings.email.in_use')}</span>`}</td><td class="muted">${t.subject}</td><td></td></tr>`)}
       </tbody></table></div>
       <button class="btn mt-16" id="new-tpl">${icon('plus')} ${at('settings.email.new_template')}</button>
     </div>`;
+
+  labelStackTables(body);
 
   const loadLog = async () => {
     const log = (await api.get('/email/log')).data;
@@ -510,20 +515,81 @@ async function renderEmail(body, ctx) {
     toast(res.data.status === 'sent' ? at('settings.email.toast.test_sent') : at('settings.email.toast.test_result', { status: res.data.status, detail: res.data.error || at('settings.email.no_smtp') }), res.data.status === 'failed' ? 'error' : 'success');
     loadLog();
   };
-  $('#new-tpl', body).onclick = () => tplModal(null, loadTplReload);
+  $('#new-tpl', body).onclick = () => tplModal(null, tpl.data, loadTplReload);
   function loadTplReload() {
     renderEmail(body, ctx);
   }
   $$('[data-edittpl]', body).forEach((b) => {
-    b.onclick = () => tplModal(tpl.data.find((t) => t.id === Number(b.dataset.edittpl)), loadTplReload);
+    b.onclick = () => tplModal(tpl.data.find((t) => t.id === Number(b.dataset.edittpl)), tpl.data, loadTplReload);
   });
   $$('[data-deltpl]', body).forEach((b) => {
     b.onclick = async () => {
-      if (await confirmDialog(at('settings.email.confirm_delete_template'))) {
+      const own = tpl.data.find((t) => t.id === Number(b.dataset.deltpl));
+      if (await confirmDialog(at(own?.is_default ? 'settings.email.confirm_delete_default' : 'settings.email.confirm_delete_template'))) {
         await api.del(`/email/templates/${b.dataset.deltpl}`);
         loadTplReload();
       }
     };
+  });
+}
+
+const placeLabel = (/** @type {string} */ field) => at(`snippets.place.${field || 'any'}`);
+
+async function renderSnippets(body) {
+  const list = (await api.get('/text-snippets')).data;
+  body.innerHTML = html`
+    <div class="card card-pad">
+      <div class="section-title"><h2>${at('snippets.title')}</h2><button class="btn sm" id="new-snippet">${icon('plus')} ${at('snippets.new')}</button></div>
+      <p class="muted mt-0" style="max-width:70ch">${at('snippets.intro')}</p>
+      ${list.length ? html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('snippets.field.name')}</th><th>${at('snippets.field.place')}</th><th>${at('snippets.field.body')}</th><th></th></tr></thead>
+      <tbody>${list.map((s) => html`<tr><td><strong>${s.name}</strong></td><td>${placeLabel(s.field)}</td><td class="muted">${s.body.length > 90 ? `${s.body.slice(0, 90)}…` : s.body}</td>
+        <td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-edit="${s.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-del="${s.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
+        : html`<p class="mb-0">${at('snippets.empty')}</p>`}
+    </div>`;
+  labelStackTables(body);
+  const find = (id) => list.find((s) => String(s.id) === id);
+  const reload = () => renderSnippets(body);
+  $('#new-snippet', body).onclick = () => snippetModal(null, reload);
+  $$('[data-edit]', body).forEach((b) => { b.onclick = () => snippetModal(find(b.dataset.edit), reload); });
+  $$('[data-del]', body).forEach((b) => {
+    b.onclick = async () => {
+      if (!(await confirmDialog(at('snippets.confirm_delete', { name: find(b.dataset.del).name })))) return;
+      try {
+        await api.del(`/text-snippets/${b.dataset.del}`);
+        toast(at('snippets.toast.deleted'), 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      await reload();
+    };
+  });
+}
+
+function snippetModal(s, onSaved) {
+  openModal({
+    title: at(s ? 'snippets.edit' : 'snippets.new'),
+    bodyHtml: html`<form id="snippet-form">
+      <div class="form-row"><div class="field"><label for="snippet-name">${at('snippets.field.name')}</label><input id="snippet-name" name="name" maxlength="100" required value="${s?.name}" placeholder="${at('snippets.field.name_ph')}"></div>
+      <div class="field"><label for="snippet-field">${at('snippets.field.place')}</label><select id="snippet-field" name="field">${SNIPPET_FIELDS
+        .map((f) => html`<option value="${f}" ${(s?.field || '') === f ? 'selected' : ''}>${placeLabel(f)}</option>`)}</select></div></div>
+      <div class="field"><label for="snippet-body">${at('snippets.field.body')}</label><textarea id="snippet-body" name="body" rows="7" maxlength="5000" required>${s?.body}</textarea></div>
+    </form>`,
+    footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" type="submit" form="snippet-form">${at('common.action.save')}</button>`,
+    onMount({ el, body, close }) {
+      el.querySelector('[data-cancel]').onclick = close;
+      /** @type {HTMLFormElement} */ (body.querySelector('form')).onsubmit = async (e) => {
+        e.preventDefault();
+        const data = formToObject(e.target);
+        try {
+          await (s ? api.put(`/text-snippets/${s.id}`, data) : api.post('/text-snippets', data));
+          toast(at('snippets.toast.saved'), 'success');
+          close();
+          onSaved();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+    },
   });
 }
 
@@ -603,23 +669,40 @@ async function renderEinvoiceInbox(body) {
   };
 }
 
-function tplModal(t, onSaved) {
+/** Mails that Belegbaum sends with a template (a stored template of another kind is still listed). */
+const TEMPLATE_KINDS = ['invoice', 'reminder_before', 'reminder1', 'reminder2', 'reminder3', 'portal_invite', 'portal_magic_link'];
+const templateKind = (/** @type {string} */ kind) => ([...TEMPLATE_KINDS, 'quote'].includes(kind) ? at(`settings.email.kind.${kind}`) : kind);
+
+function tplModal(t, all, onSaved) {
   const isEdit = !!t;
   openModal({
     title: isEdit ? at('settings.email.tpl.edit') : at('settings.email.tpl.new'),
     wide: true,
     bodyHtml: html`<form>
-      <div class="form-row"><div class="field"><label>${at('settings.field.type')}</label><select name="kind">${['invoice', 'quote', 'reminder1', 'reminder2', 'reminder3', 'reminder_before', 'portal_invite', 'portal_magic_link']
-        .map((k) => html`<option ${t?.kind === k ? 'selected' : ''}>${k}</option>`)}</select></div>
+      <div class="form-row"><div class="field"><label>${at('settings.field.type')}</label><select name="kind">${[...TEMPLATE_KINDS, ...(t && !TEMPLATE_KINDS.includes(t.kind) ? [t.kind] : [])]
+        .map((k) => html`<option value="${k}" ${t?.kind === k ? 'selected' : ''}>${templateKind(k)}</option>`)}</select></div>
       <div class="field"><label>${at('common.field.name')}</label><input name="name" value="${t?.name}"></div></div>
       <div class="field"><label>${at('settings.field.subject')}</label><input name="subject" value="${t?.subject}"></div>
       <div class="field"><label>${at('settings.email.tpl.body')}</label><textarea name="body" rows="8">${t?.body}</textarea></div>
+      <div class="field mb-0"><label class="inline"><input type="checkbox" name="is_default" ${t?.is_default ? 'checked' : ''}> ${at('settings.email.tpl.is_default')}</label>
+      <p class="muted mb-0">${at('settings.email.tpl.is_default_hint')}</p></div>
     </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('common.action.save')}</button>`,
     onMount({ el, body, close }) {
+      const kind = /** @type {HTMLSelectElement} */ (body.querySelector('[name=kind]'));
+      const isDefault = /** @type {HTMLInputElement} */ (body.querySelector('[name=is_default]'));
+      // The first template of a kind is meant to be used; a further one only if the user says so
+      let decided = isEdit;
+      const suggest = () => { if (!decided) isDefault.checked = !all.some((o) => o.kind === kind.value && o.is_default); };
+      isDefault.onchange = () => { decided = true; };
+      kind.onchange = suggest;
+      suggest();
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const data = formToObject(body.querySelector('form'));
+        delete data.is_default;
+        // Only a changed tick counts, so that an old view does not take the mark back from another template
+        if (!isEdit || isDefault.checked !== t.is_default) data.is_default = isDefault.checked;
         isEdit ? await api.put(`/email/templates/${t.id}`, data) : await api.post('/email/templates', data);
         toast(at('settings.email.tpl.toast.saved'), 'success');
         close();
