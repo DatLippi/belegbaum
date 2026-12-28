@@ -124,8 +124,9 @@ Das Aussehen steht in `public/css/app.css`, gesteuert über Variablen am Dateian
 (`:root[data-look="klassisch"]`). `public/js/look.js` setzt `data-look` und merkt sich die Wahl im Browser.
 `app.js` ordnet jede Route über die Gruppen von `NAV` einem Bereich zu (`.layout[data-area]`: overview, sales,
 finance, work, system); daraus folgen Kopfband- und Markenfarbe. Symbole kommen aus `icon()` in `ui.js`
-(SVG als CSS-Maske), die Schrift Archivo liegt in `public/fonts/`, das Zeichen in `public/img/belegbaum-mark.svg`.
-Gestaltungsregeln: `DESIGN.md`.
+(SVG als CSS-Maske), die Schrift Archivo liegt in `public/fonts/`, das Zeichen in
+`public/img/belegbaum-mark.svg` (Maske, Farbe `--logo`) und als Kachel für den Browser-Tab in `belegbaum-icon.svg`.
+Gestaltungsregeln: `DESIGN.md`, Logo und Tonfall: `docs/marke.md`.
 
 ## Datenbank
 

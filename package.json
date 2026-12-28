@@ -35,7 +35,8 @@
     "test:ui": "node scripts/ui-smoke.mjs",
     "perf:seed": "node scripts/perf-seed.js",
     "loadtest": "node scripts/loadtest.mjs",
-    "validate:einvoice": "bash scripts/validate-einvoice.sh"
+    "validate:einvoice": "bash scripts/validate-einvoice.sh",
+    "site:build": "node website/build.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -60,6 +61,7 @@
     "espree": "^11.2.0",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",
+    "marked": "^18.4.4",
     "typescript": "^7.1.2"
   }
 }

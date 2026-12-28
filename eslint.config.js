@@ -25,7 +25,7 @@ const baseRules = {
 
 module.exports = [
   // floorplan/: generated project map (its own script format, not application code)
-  { ignores: ['node_modules/**', 'data/**', 'work/**', 'public/js/package.json', 'floorplan/**', 'public/vendor/**', '.100x/**'] },
+  { ignores: ['node_modules/**', 'data/**', 'work/**', 'public/js/package.json', 'floorplan/**', 'public/vendor/**', 'website/dist/**', '.100x/**'] },
   js.configs.recommended,
   {
     // Backend, tests, CLI scripts: CommonJS, Node globals
@@ -48,8 +48,8 @@ module.exports = [
     rules: baseRules,
   },
   {
-    // ESM scripts (ui-smoke, based on jsdom)
-    files: ['scripts/**/*.mjs'],
+    // ESM scripts (ui-smoke, based on jsdom) and the project page
+    files: ['scripts/**/*.mjs', 'website/**/*.mjs', 'website/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

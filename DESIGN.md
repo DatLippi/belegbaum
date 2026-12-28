@@ -195,7 +195,7 @@ Ein ruhiges Waldgrün als Rahmen, ein warmer Steingrund und fünf helle, heitere
 - **Arbeitsgelb** (`area-work`): Projekte, Aufgaben, Zeiterfassung, Lieferanten.
 - **Silbergrau** (`area-system`): Einstellungen, Archiv, Berichte und übrige Systemseiten.
 
-Die Zuordnung ergibt sich aus der Gruppe in der Navigation (`GROUP_AREA` in `public/js/app.js`); `.layout[data-area]` setzt `--band` und `--band-ink`. Das Zeichen `public/img/belegbaum-mark.svg` trägt dieselben Farben auf Waldgrün.
+Die Zuordnung ergibt sich aus der Gruppe in der Navigation (`GROUP_AREA` in `public/js/app.js`); `.layout[data-area]` setzt `--band` und `--band-ink`. Das Zeichen `public/img/belegbaum-mark.svg` trägt keine Bereichsfarben: Es ist einfarbig, in der Seitenleiste weiß, sonst Waldgrün (`--logo`), in beiden Optiken gleich. Regeln zum Logo: `docs/marke.md`.
 
 ### Tertiary: Zustandsfarben
 - **Erledigt-Grün** (`success`, Füllung `success-fill`, Fläche `success-soft`): bezahlt, angenommen, Integritätsprüfung bestanden.
@@ -318,7 +318,7 @@ Label (Versal, `muted`) über Wert (26 px/700) über Nebenzeile (12 px, `muted`)
 Tabellenkopf in Label-Schrift auf Weiß, abgeschlossen mit 1-px-Linie in Tinte; Zeilen 11 × 14 px, getrennt durch `line`, Hover `panel-soft`. Summenzeile fett auf `panel-soft` mit Tintenlinie oben. Klickbare Zeilen über `data-href`.
 
 ### Navigation
-- **Seitenleiste:** Waldgrün, Wortmarke 18 px/800 mit Zeichen (32 px, 1-px-Ring in `sidebar-line`). Gruppenköpfe 11 px/700 Versal +0.12em in `sidebar-muted`. Einträge 8 × 20 px, 500, mit 10-px-Quadrat in der Bereichsfarbe. Hover `sidebar-hover` und Weiß; aktiv `sidebar-active`, 700, Weiß, Quadrat auf 14 px vergrößert, oben und unten eine 1-px-Linie in `sidebar-line`.
+- **Seitenleiste:** Waldgrün, Wortmarke 18 px/800 mit Zeichen (28 px, weiß, ohne Kachel und Ring). Gruppenköpfe 11 px/700 Versal +0.12em in `sidebar-muted`. Einträge 8 × 20 px, 500, mit 10-px-Quadrat in der Bereichsfarbe. Hover `sidebar-hover` und Weiß; aktiv `sidebar-active`, 700, Weiß, Quadrat auf 14 px vergrößert, oben und unten eine 1-px-Linie in `sidebar-line`.
 - **Fußzeile:** Firma und Konto, Nebenlinks 11 px, 1-px-Trennlinie.
 - **Mobil:** Schublade unter 900 px, Menüknopf mit gezeichnetem Symbol.
 

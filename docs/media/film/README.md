@@ -7,7 +7,7 @@ Erstellt mit cinetic-studio (https://github.com/Leonxlnx/cinetic, MIT). 20 s, 19
 - `film.py`: Bild (Skia). Eine Rechnung wandert durch die Bereiche der App; das Kopfband nimmt jeweils die
   Bereichsfarbe an (Verkauf grün, Finanzen blau, System grau): Rechnung schreiben → als E-Rechnung senden
   (ZUGFeRD-PDF und XRechnung-XML, vom Kunden angesehen) → Bankumsatz zuordnen, offene Summe sinkt → neues Glied der
-  Hash-Kette, Kette prüfen → die App wird zum Belegbaum-Zeichen.
+  Hash-Kette, Kette prüfen → die App wird zum Belegbaum-Zeichen, darunter der Slogan.
 - `audio.py`: Musik und Geräusche, komplett synthetisch erzeugt (keine fremden Aufnahmen, keine Lizenzpflichten).
 - `fonts/`: statische Schnitte (400/600/700/800) von `public/fonts/archivo-latin.woff2` (Archivo, SIL OFL 1.1).
 - Die Oberfläche ist nachgestellt nach `DESIGN.md` (Farben, Schrift, Bereichsfarben) und den englischen
