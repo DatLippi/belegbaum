@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Oberflächensprache je Benutzer (Admin-Übersetzung, P3 D1).
- * `companies.locale` bleibt unverändert und steuert nur Belege, Portal und Mails.
+ * Interface language per user (admin translation, P3 D1).
+ * `companies.locale` stays unchanged and controls only documents, portal and mails.
  */
 module.exports = {
   id: '0023_user_locale',

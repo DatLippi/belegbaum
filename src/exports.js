@@ -4,10 +4,10 @@ const db = require('./db');
 const { businessClock } = require('./utils');
 
 /*
- * Formel-Injection: Excel/LibreOffice werten Zellen, die mit = + - @ Tab oder CR beginnen,
- * als Formel aus (=HYPERLINK(…), DDE). Solche Texte bekommen ein führendes ' (OWASP). Ausgenommen sind Werte nur aus
- * Ziffern, Leer- und Rechenzeichen – negative Beträge (-12.50), Telefonnummern (+49 30 1234-5) –, denn ohne
- * Buchstaben und Sonderzeichen wie | ! gibt es weder Funktionsaufruf noch Zellbezug.
+ * Formula injection: Excel/LibreOffice evaluate cells that start with = + - @ tab or CR as a formula (=HYPERLINK(…),
+ * DDE). Such texts get a leading ' (OWASP). Values consisting only of digits, spaces and arithmetic signs are exempt –
+ * negative amounts (-12.50), phone numbers (+49 30 1234-5) –, because without letters and special characters such as
+ * | ! there is neither a function call nor a cell reference.
  */
 const FORMULA_START = /^[=+\-@\t\r]/;
 const HARMLESS = /^[\d\s+\-().,/]*$/;
@@ -23,14 +23,14 @@ function csvEscape(v) {
 }
 
 /**
- * Textfeld im DATEV-Buchungsstapel: Die Zeilen werden ohne Anführungszeichen geschrieben, daher würden `;`, `"` und
- * Zeilenumbrüche das Format zerlegen – sie werden durch Leerzeichen ersetzt; Formeln wie in `csvEscape()` entschärft.
+ * Text field in the DATEV booking batch: the lines are written without quotation marks, so `;`, `"` and line breaks
+ * would break the format – they are replaced by spaces; formulas are defused as in `csvEscape()`.
  */
 function datevText(v) {
   return neutralizeFormula(String(v == null ? '' : v).replace(/[;"\r\n]+/g, ' '));
 }
 
-/** CSV mit Semikolon (deutsches Excel-Format) und BOM für Umlaute. */
+/** CSV with semicolons (German Excel format) and a BOM for umlauts. */
 function toCsv(columns, rows) {
   const head = columns.map((c) => csvEscape(c.label)).join(';');
   const body = rows
@@ -152,7 +152,7 @@ async function productList(company) {
   );
 }
 
-/** Vereinfachter DATEV-Buchungsstapel (EXTF, Kategorie 21). */
+/** Simplified DATEV booking batch (EXTF, category 21). */
 async function datevExtf(company, { from = "", to = "" }) {
   const invoices = await db.all(
     `SELECT i.*, c.name AS client_name FROM invoices i JOIN clients c ON c.id=i.client_id
@@ -166,7 +166,7 @@ async function datevExtf(company, { from = "", to = "" }) {
     ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
   );
 
-  // „Erzeugt am“ im Kopf des Buchungsstapels: Ortszeit der Firma, nicht die (meist UTC-)Zeit des Servers
+  // "Created at" in the header of the booking batch: local time of the company, not the (mostly UTC) time of the server
   const c = businessClock();
   const stamp = `${c.year}${c.month}${c.day}${c.hour}${c.minute}${c.second}`;
   const revenueAccount = company.datev_account_revenue || '8400';
@@ -220,17 +220,16 @@ const amt = (n) => (Number(n) || 0).toFixed(2);
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /**
- * Summen für die XRechnung je Steuersatz so aufbereiten, dass die EN16931-Rechenregeln
- * aufgehen: BT-106 (Σ Positionsnetto) − BT-107 (Belegrabatt, je Steuersatz als
- * Nachlass ausgewiesen) = BT-109; BT-109 + BT-110 (Σ Steuer je Satz) = BT-112 = BT-115.
+ * Prepare the totals for the XRechnung per tax rate so that the EN16931 calculation rules
+ * work out: BT-106 (Σ item net amounts) − BT-107 (document discount, shown as an allowance
+ * per tax rate) = BT-109; BT-109 + BT-110 (Σ tax per rate) = BT-112 = BT-115.
  *
- * Anzahlungs-Abzugszeilen (Menge −1, positiver Preis) einer Schlussrechnung sind normale
- * Positionen mit negativem Positionsnetto; so werden Netto und Steuer der Anzahlung je
- * Steuersatz korrigiert (§ 14 Abs. 5 UStG). BT-113 (PrepaidAmount) wird bewusst NICHT
- * verwendet – er mindert nur den Zahlbetrag, nicht die Steuer, und würde die bereits
- * abgezogene Anzahlung doppelt berücksichtigen. Einschränkung: Die Steuer wird je Satz
- * gerundet; bei Belegrabatt und krummen Beträgen kann BT-112 um einen Cent von der
- * gespeicherten Rechnungssumme abweichen.
+ * Deposit deduction lines (quantity −1, positive price) of a final invoice are normal items
+ * with a negative net amount; this corrects net and tax of the deposit per tax rate
+ * (§ 14 Abs. 5 UStG). BT-113 (PrepaidAmount) is deliberately NOT used – it only reduces the
+ * amount payable, not the tax, and would count the deposit already deducted twice.
+ * Limitation: tax is rounded per rate; with a document discount and odd amounts, BT-112
+ * may differ from the stored invoice total by one cent.
  */
 function xrechnungTotals(invoice, items) {
   const groups = new Map();
@@ -266,10 +265,10 @@ function xrechnungTotals(invoice, items) {
   return { groups: list, lineSum, allowanceSum, taxExclusive, taxTotal, taxInclusive, payable: taxInclusive };
 }
 
-/** Kennung der XRechnung 3.0 (BT-24), so wie sie der KoSIT-Prüfkatalog erwartet (BR-DE-21). */
+/** Identifier of XRechnung 3.0 (BT-24) as the KoSIT test catalogue expects it (BR-DE-21). */
 const XRECHNUNG_ID = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
 
-// Ländernamen aus dem Freitextfeld „Land“ → ISO 3166-1 alpha-2 (zweistellige Codes werden direkt übernommen)
+// Country names from the free-text field "Land" → ISO 3166-1 alpha-2 (two-letter codes are taken over directly)
 const COUNTRY_CODES = {
   deutschland: 'DE', germany: 'DE', 'bundesrepublik deutschland': 'DE', österreich: 'AT', oesterreich: 'AT', austria: 'AT',
   schweiz: 'CH', switzerland: 'CH', liechtenstein: 'LI', frankreich: 'FR', france: 'FR', italien: 'IT', italy: 'IT',
@@ -284,7 +283,7 @@ const COUNTRY_CODES = {
   'vereinigte staaten': 'US', 'united states': 'US', türkei: 'TR', turkey: 'TR',
 };
 
-/** ISO-Ländercode zu einem Ländernamen; leer → `fallback` (Deutschland), unbekannt → null. */
+/** ISO country code for a country name; empty → `fallback` (Germany), unknown → null. */
 function countryCode(country, fallback = 'DE') {
   const v = String(country || '').trim();
   if (!v) return fallback;
@@ -292,7 +291,7 @@ function countryCode(country, fallback = 'DE') {
   return COUNTRY_CODES[v.toLowerCase()] || null;
 }
 
-/** IBAN-Prüfziffer nach ISO 13616 (mod 97). */
+/** IBAN check digits according to ISO 13616 (mod 97). */
 function validIban(iban) {
   const s = String(iban || '').replace(/\s+/g, '').toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
@@ -302,7 +301,7 @@ function validIban(iban) {
   return rest === 1;
 }
 
-/** IBAN und BIC aus der Freitext-Bankverbindung der Firma lesen; nur eine prüfziffern-gültige IBAN zählt. */
+/** Read IBAN and BIC from the company's free-text bank details; only an IBAN with valid check digits counts. */
 function bankAccount(text) {
   const src = String(text || '').toUpperCase();
   let iban = null;
@@ -317,13 +316,13 @@ function bankAccount(text) {
   return { iban, bic: bic ? bic[1] : null };
 }
 
-// Steuerbefreiungen je Steuermodus (UNTDID 5305 + VATEX-Code, Begründung BT-120/BT-121)
+// Tax exemptions per tax mode (UNTDID 5305 + VATEX code, reason BT-120/BT-121)
 const TAX_EXEMPTION = {
   reverse_charge: { id: 'AE', code: 'VATEX-EU-AE', reason: 'Steuerschuldnerschaft des Leistungsempfängers (Reverse-Charge-Verfahren)' },
   intra_eu: { id: 'K', code: 'VATEX-EU-IC', reason: 'Steuerfreie innergemeinschaftliche Lieferung' },
   export: { id: 'G', code: 'VATEX-EU-G', reason: 'Steuerfreie Ausfuhrlieferung' },
 };
-/** Umsatzsteuer-Kategorie (BT-151/BT-118) aus Steuermodus des Belegs und Steuersatz. */
+/** VAT category (BT-151/BT-118) from the tax mode of the document and the tax rate. */
 function taxCategory(mode, rate) {
   const ex = TAX_EXEMPTION[mode];
   if (ex) return { ...ex, rate: 0 };
@@ -331,10 +330,10 @@ function taxCategory(mode, rate) {
 }
 
 /**
- * Pflichtangaben für eine gültige XRechnung prüfen, bevor exportiert wird. Liefert eine Liste
- * `{ level: 'error'|'warning', field, message }`; Fehler machen die XRechnung ungültig.
- * Mit `profile: 'en16931'` (ZUGFeRD/Factur-X) entfallen die nur in der XRechnung geforderten Angaben:
- * Kontakt des Verkäufers, elektronische Adressen und Leitweg-ID.
+ * Check the mandatory details for a valid XRechnung before exporting. Returns a list of
+ * `{ level: 'error'|'warning', field, message }`; errors make the XRechnung invalid.
+ * With `profile: 'en16931'` (ZUGFeRD/Factur-X) the details required only in the XRechnung are dropped:
+ * contact of the seller, electronic addresses and Leitweg-ID.
  * @param {{ profile?: 'xrechnung'|'en16931' }} [opts]
  */
 function xrechnungIssues(invoice, company, client, items = [], opts = {}) {
@@ -364,22 +363,24 @@ function xrechnungIssues(invoice, company, client, items = [], opts = {}) {
 
   const payable = xrechnungTotals(invoice, items).payable;
   if (!isCredit && payable > 0) {
-    // Formal gültig auch ohne Bankverbindung (Zahlungsart „nicht angegeben“), aber der Empfänger kann nicht automatisch überweisen
+    // Formally valid even without bank details (payment means "not specified"), but the recipient cannot transfer
+    // automatically
     if (!bankAccount(company.bank_details).iban) warn('company.bank_details', 'Keine gültige IBAN in der Bankverbindung der Firma (Einstellungen → Zahlungen & Bank) – die E-Rechnung enthält dann keine Überweisungsdaten.');
     if (!invoice.due_date && !has(invoice.terms)) err('invoice.due_date', 'Fälligkeitsdatum oder Zahlungsbedingungen der Rechnung fehlen.');
   } else if (isCredit && !xr && payable > 0 && !invoice.due_date && !has(invoice.terms)) {
-    // BR-CO-25 gilt im CII (ZUGFeRD) auch für Gutschriften; die UBL-CreditNote der XRechnung prüft es nicht
+    // In CII (ZUGFeRD) BR-CO-25 also applies to credit notes; the UBL CreditNote of the XRechnung does not check it
     err('invoice.terms', 'Zahlungsbedingungen der Gutschrift fehlen (z. B. „Der Betrag wird Ihnen überwiesen.“).');
   }
   return issues;
 }
 
 /**
- * XRechnung 3.0 in UBL 2.1 (EN16931). Rechnungen als `Invoice` (380, Anzahlung 386), Gutschriften als `CreditNote`
- * (381, mit Verweis auf die Ursprungsrechnung in `invoice.credit_for`). Pflichtangaben prüft `xrechnungIssues()`.
+ * XRechnung 3.0 in UBL 2.1 (EN16931). Invoices as `Invoice` (380, deposit 386), credit notes as `CreditNote`
+ * (381, with a reference to the original invoice in `invoice.credit_for`). `xrechnungIssues()` checks mandatory
+ * details.
  */
 function xrechnung(invoice, company, client, items) {
-  // Nur ISO-Buchstaben: der Code steht unmaskiert in Attributen/Elementen der XML (keine XML-Injection)
+  // ISO letters only: the code stands unescaped in attributes/elements of the XML (no XML injection)
   const currency = String(invoice.currency || company.currency || 'EUR').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3) || 'EUR';
   const totals = xrechnungTotals(invoice, items);
   const isCredit = invoice.invoice_type === 'credit';
@@ -393,7 +394,7 @@ function xrechnung(invoice, company, client, items) {
     const reason = withReason && c.code ? `<cbc:TaxExemptionReasonCode>${c.code}</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>${xmlEscape(c.reason)}</cbc:TaxExemptionReason>` : '';
     return `<cac:TaxCategory><cbc:ID>${c.id}</cbc:ID><cbc:Percent>${amt(c.rate)}</cbc:Percent>${reason}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>`;
   };
-  // 386 = Vorauszahlungs-/Anzahlungsrechnung, 380 = Handelsrechnung, 381 = Gutschrift (UNTDID 1001)
+  // 386 = prepayment/deposit invoice, 380 = commercial invoice, 381 = credit note (UNTDID 1001)
   const typeCode = isCredit ? '381' : invoice.is_deposit ? '386' : '380';
 
   const address = (p) => `
@@ -406,7 +407,7 @@ function xrechnung(invoice, company, client, items) {
       </cac:PostalAddress>`;
   const taxSchemes = (p, withTaxNumber) =>
     (has(p.vat_number) ? `<cac:PartyTaxScheme><cbc:CompanyID>${xmlEscape(p.vat_number)}</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>` : '') +
-    // Steuernummer als Steuerregistrierung des Verkäufers (BT-32)
+    // Tax number as the tax registration of the seller (BT-32)
     (withTaxNumber && has(p.tax_number) ? `<cac:PartyTaxScheme><cbc:CompanyID>${xmlEscape(p.tax_number)}</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>` : '');
   const contact = (name, phone, email) =>
     has(name) || has(phone) || has(email)
@@ -419,7 +420,7 @@ function xrechnung(invoice, company, client, items) {
     <cac:Party>
       <cbc:EndpointID schemeID="EM">${xmlEscape(company.email)}</cbc:EndpointID>
       ${
-        // Ohne USt-IdNr. verlangt BR-CO-26 eine Verkäuferkennung (BT-29): die Steuernummer
+        // Without a VAT ID, BR-CO-26 requires a seller identifier (BT-29): the tax number
         !has(company.vat_number) && has(company.tax_number) ? `<cac:PartyIdentification><cbc:ID>${xmlEscape(company.tax_number)}</cbc:ID></cac:PartyIdentification>` : ''
       }
       <cac:PartyName><cbc:Name>${xmlEscape(company.name)}</cbc:Name></cac:PartyName>${address(company)}
@@ -438,9 +439,9 @@ function xrechnung(invoice, company, client, items) {
 
   const lines = items
     .map((it, idx) => {
-      // Positionsrabatt als Nachlass ausweisen, damit Menge × Preis − Nachlass = Positionsnetto (BR-LIN)
+      // Show the item discount as an allowance, so that quantity × price − allowance = item net amount (BR-LIN)
       const gross = r2((Number(it.quantity) || 0) * (Number(it.unit_price) || 0));
-      // BR-27: kein negativer Preis – Vorzeichen in die Menge verlagern (Menge × Preis bleibt gleich)
+      // BR-27: no negative price – move the sign into the quantity (quantity × price stays the same)
       const negPrice = (Number(it.unit_price) || 0) < 0;
       const qty = negPrice ? -(Number(it.quantity) || 0) : Number(it.quantity) || 0;
       const lineAllowance = r2(gross - (Number(it.line_total) || 0));
@@ -468,7 +469,7 @@ function xrechnung(invoice, company, client, items) {
     })
     .join('');
 
-  // Belegrabatt je Steuersatz als Nachlass auf Belegebene (BG-20)
+  // Document discount per tax rate as an allowance at document level (BG-20)
   const allowances = totals.groups
     .filter((g) => g.allowance > 0)
     .map(
@@ -493,7 +494,7 @@ function xrechnung(invoice, company, client, items) {
     )
     .join('');
 
-  // Vorausgegangene Rechnungen (BG-3): angerechnete Anzahlungen bzw. die gutgeschriebene Rechnung
+  // Preceding invoices (BG-3): applied deposits or the credited invoice
   const refs = [...(invoice.applied_deposits || [])];
   if (isCredit && (invoice.credit_for || invoice.po_number)) refs.push(invoice.credit_for || { number: invoice.po_number });
   const billingRefs = refs
@@ -505,11 +506,11 @@ function xrechnung(invoice, company, client, items) {
     )
     .join('\n  ');
 
-  // Leitweg-ID/Käuferreferenz (BT-10, Pflicht in XRechnung); Bestellnummer als Ersatz, sonst „n/a“
+  // Leitweg-ID/buyer reference (BT-10, mandatory in XRechnung); order number as a substitute, otherwise "n/a"
   const buyerReference = has(client.buyer_reference) ? client.buyer_reference : !isCredit && has(invoice.po_number) ? invoice.po_number : 'n/a';
   const orderRef = !isCredit && has(invoice.po_number) ? `<cac:OrderReference><cbc:ID>${xmlEscape(invoice.po_number)}</cbc:ID></cac:OrderReference>` : '';
 
-  // Zahlungsanweisungen (BG-16): Überweisung auf die IBAN der Firma; Gutschriften ohne Zahlungsweg des Kunden
+  // Payment instructions (BG-16): transfer to the company's IBAN; credit notes without a payment route of the client
   const bank = bankAccount(company.bank_details);
   const paymentMeans =
     !isCredit && bank.iban
@@ -523,7 +524,7 @@ function xrechnung(invoice, company, client, items) {
       : `<cac:PaymentMeans><cbc:PaymentMeansCode>1</cbc:PaymentMeansCode></cac:PaymentMeans>`;
   const paymentTerms = has(invoice.terms) ? `<cac:PaymentTerms><cbc:Note>${xmlEscape(invoice.terms)}</cbc:Note></cac:PaymentTerms>` : '';
 
-  // Innergemeinschaftliche Lieferung: Lieferdatum und Bestimmungsland sind Pflicht (BR-IC-11/12)
+  // Intra-community supply: delivery date and destination country are mandatory (BR-IC-11/12)
   const delivery =
     mode === 'intra_eu'
       ? `<cac:Delivery><cbc:ActualDeliveryDate>${dateStr(invoice.invoice_date)}</cbc:ActualDeliveryDate><cac:DeliveryLocation>${address(client)
@@ -532,7 +533,7 @@ function xrechnung(invoice, company, client, items) {
       : '';
 
   const ns = isCredit ? 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2' : 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
-  // Kopf: bei Rechnungen Fälligkeit (BT-9) vor dem Typcode; UBL-CreditNote kennt kein DueDate auf Belegebene
+  // Header: for invoices the due date (BT-9) before the type code; the UBL CreditNote has no DueDate at document level
   const head = isCredit
     ? `<cbc:CreditNoteTypeCode>${typeCode}</cbc:CreditNoteTypeCode>`
     : `${invoice.due_date ? `<cbc:DueDate>${dateStr(invoice.due_date)}</cbc:DueDate>\n  ` : ''}<cbc:InvoiceTypeCode>${typeCode}</cbc:InvoiceTypeCode>`;

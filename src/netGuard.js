@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * Schutz vor SSRF bei ausgehenden Verbindungen zu Zielen, die Benutzer konfigurieren (Webhooks, SMTP).
- * Abgelehnt werden Loopback-, private, Link-Local- und sonstige nicht öffentliche
- * Adressen. Geprüft wird die tatsächlich aufgelöste IP – die Verbindung geht anschließend genau an diese
- * geprüfte Adresse (kein zweiter DNS-Lookup, damit auch kein DNS-Rebinding).
+ * Protection against SSRF for outgoing connections to targets that users configure (webhooks, SMTP).
+ * Loopback, private, link-local and other non-public addresses are rejected. The check covers the IP actually
+ * resolved – the connection then goes to exactly this checked address (no second DNS lookup, hence no DNS
+ * rebinding either).
  *
- * Im Offline-Betrieb (`BELEGBAUM_OFFLINE=1`, siehe offline.js) lehnen `resolvePublic` und `lookup` jedes Ziel ab.
+ * In offline mode (`BELEGBAUM_OFFLINE=1`, see offline.js) `resolvePublic` and `lookup` reject every target.
  *
- * Ausnahmen für selbstgehostete Installationen mit bewusst internen Zielen:
- *  - `BELEGBAUM_OUTBOUND_ALLOW=mail.intern,10.0.0.5,192.168.10.0/24` – Hostnamen (exakt, ohne Port),
- *    IP-Adressen oder IPv4-Netze, kommagetrennt.
- *  - `BELEGBAUM_OUTBOUND_ALLOW_PRIVATE=1` – Prüfung ganz abschalten (nur für Einzelmandanten-Installationen).
+ * Exceptions for self-hosted installations with targets that are internal on purpose:
+ *  - `BELEGBAUM_OUTBOUND_ALLOW=mail.intern,10.0.0.5,192.168.10.0/24` – host names (exact, without a port),
+ *    IP addresses or IPv4 networks, comma-separated.
+ *  - `BELEGBAUM_OUTBOUND_ALLOW_PRIVATE=1` – switch the check off completely (only for single-tenant installations).
  */
 
 const dns = require('dns');
@@ -20,38 +20,38 @@ const net = require('net');
 const { httpError } = require('./errorHandler');
 const offline = require('./offline');
 
-/** Nicht öffentliche Netze (IPv4-mapped IPv6 prüft `net.BlockList` automatisch gegen die IPv4-Regeln). */
+/** Non-public networks (`net.BlockList` automatically checks IPv4-mapped IPv6 against the IPv4 rules). */
 const BLOCKED = new net.BlockList();
 /** @type {Array<[string, number]>} */
 const BLOCKED_V4 = [
-  ['0.0.0.0', 8], // „dieses Netz“
-  ['10.0.0.0', 8], // privat (RFC 1918)
-  ['100.64.0.0', 10], // Carrier-Grade-NAT
+  ['0.0.0.0', 8], // "this network"
+  ['10.0.0.0', 8], // private (RFC 1918)
+  ['100.64.0.0', 10], // carrier-grade NAT
   ['127.0.0.0', 8], // Loopback
-  ['169.254.0.0', 16], // Link-Local (u. a. Cloud-Metadaten 169.254.169.254)
-  ['172.16.0.0', 12], // privat (RFC 1918)
-  ['192.0.0.0', 24], // IETF-Protokollzuweisungen
-  ['192.0.2.0', 24], // Dokumentation
-  ['192.168.0.0', 16], // privat (RFC 1918)
-  ['198.18.0.0', 15], // Benchmark-Netze
-  ['198.51.100.0', 24], // Dokumentation
-  ['203.0.113.0', 24], // Dokumentation
+  ['169.254.0.0', 16], // link-local (including cloud metadata 169.254.169.254)
+  ['172.16.0.0', 12], // private (RFC 1918)
+  ['192.0.0.0', 24], // IETF protocol assignments
+  ['192.0.2.0', 24], // documentation
+  ['192.168.0.0', 16], // private (RFC 1918)
+  ['198.18.0.0', 15], // benchmark networks
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
   ['224.0.0.0', 4], // Multicast
-  ['240.0.0.0', 4], // reserviert inkl. Broadcast
+  ['240.0.0.0', 4], // reserved including broadcast
 ];
 /** @type {Array<[string, number]>} */
 const BLOCKED_V6 = [
-  ['::', 128], // unspezifiziert
+  ['::', 128], // unspecified
   ['::1', 128], // Loopback
-  ['64:ff9b::', 96], // NAT64 (kann interne IPv4-Ziele erreichen)
+  ['64:ff9b::', 96], // NAT64 (can reach internal IPv4 targets)
   ['100::', 64], // Discard
-  ['2001:db8::', 32], // Dokumentation
+  ['2001:db8::', 32], // documentation
   ['fc00::', 7], // Unique Local
   ['fe80::', 10], // Link-Local
-  ['fec0::', 10], // Site-Local (veraltet)
+  ['fec0::', 10], // site-local (deprecated)
   ['ff00::', 8], // Multicast
-  // Adressen, die eine IPv4-Adresse einbetten bzw. darüber umgeleitet werden (sonst Umweg zu internen IPv4-Zielen)
-  ['64:ff9b:1::', 48], // lokales NAT64
+  // Addresses that embed an IPv4 address or are redirected through one (otherwise a detour to internal IPv4 targets)
+  ['64:ff9b:1::', 48], // local NAT64
   ['2002::', 16], // 6to4
   ['2001::', 32], // Teredo
 ];
@@ -60,17 +60,17 @@ for (const [prefix, bits] of BLOCKED_V6) BLOCKED.addSubnet(prefix, bits, 'ipv6')
 
 const familyOf = (ip) => (net.isIPv6(ip) ? 'ipv6' : 'ipv4');
 
-/** true, wenn die IP nicht öffentlich ist (oder gar keine gültige IP). */
+/** true if the IP is not public (or not a valid IP at all). */
 function isPrivateAddress(ip) {
   const addr = String(ip || '').replace(/^\[|\]$/g, '');
   if (!net.isIP(addr)) return true;
   if (BLOCKED.check(addr, familyOf(addr))) return true;
-  // IPv4-kompatible IPv6-Adressen (::a.b.c.d bzw. ::7f00:1) wie die eingebettete IPv4-Adresse behandeln
+  // Treat IPv4-compatible IPv6 addresses (::a.b.c.d or ::7f00:1) like the embedded IPv4 address
   const v4 = embeddedV4(addr);
   return !!v4 && BLOCKED.check(v4, 'ipv4');
 }
 
-/** Eingebettete IPv4 aus einer IPv4-kompatiblen IPv6-Adresse (erste 96 Bit null) oder null. */
+/** Embedded IPv4 from an IPv4-compatible IPv6 address (first 96 bits zero) or null. */
 function embeddedV4(addr) {
   if (!net.isIPv6(addr)) return null;
   let text = addr.toLowerCase();
@@ -87,10 +87,10 @@ function embeddedV4(addr) {
   return `${groups[6] >> 8}.${groups[6] & 255}.${groups[7] >> 8}.${groups[7] & 255}`;
 }
 
-/** Hostnamen ohne abschließenden Punkt und in Kleinbuchstaben (für den Abgleich mit der Allowlist). */
+/** Host names without the trailing dot and in lower case (for matching against the allowlist). */
 const normHost = (host) => String(host || '').trim().replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
 
-/** Allowlist aus BELEGBAUM_OUTBOUND_ALLOW: Hostnamen sowie IP-Adressen/Netze. */
+/** Allowlist from BELEGBAUM_OUTBOUND_ALLOW: host names and IP addresses/networks. */
 function allowList(env = process.env) {
   const hosts = new Set();
   const ips = new net.BlockList();
@@ -108,7 +108,7 @@ function allowList(env = process.env) {
 
 const guardDisabled = (env = process.env) => env.BELEGBAUM_OUTBOUND_ALLOW_PRIVATE === '1';
 
-/** Darf zu `address` (aufgelöste IP) für den konfigurierten Host `host` verbunden werden? */
+/** May a connection be made to `address` (resolved IP) for the configured host `host`? */
 function isAllowed(host, address, env = process.env) {
   if (guardDisabled(env) || !isPrivateAddress(address)) return true;
   const allow = allowList(env);
@@ -125,8 +125,8 @@ const blockedError = (host) =>
   );
 
 /**
- * Hostnamen auflösen und nur öffentliche (bzw. freigegebene) Adressen zulassen.
- * @returns {Promise<{ address: string, family: number }>} die erste geprüfte Adresse
+ * Resolve host names and allow only public (or released) addresses.
+ * @returns {Promise<{ address: string, family: number }>} the first checked address
  */
 async function resolvePublic(host) {
   offline.assertOnline();
@@ -138,8 +138,8 @@ async function resolvePublic(host) {
 }
 
 /**
- * `lookup`-Funktion für `http(s).request`: löst auf, lehnt interne Ziele ab und liefert nur geprüfte
- * Adressen an die Verbindung (unterstützt `all: true`, wie es Node für „Happy Eyeballs“ nutzt).
+ * `lookup` function for `http(s).request`: resolves, rejects internal targets and passes only checked
+ * addresses to the connection (supports `all: true`, as Node uses it for "Happy Eyeballs").
  */
 function lookup(hostname, options, callback) {
   try {
@@ -158,10 +158,10 @@ function lookup(hostname, options, callback) {
 }
 
 /**
- * Prüft eine vom Benutzer eingegebene URL beim Speichern (ohne DNS-Abfrage): nur http(s), keine
- * Zugangsdaten in der URL, kein `localhost` und keine interne IP als Literal. Die aufgelöste Adresse
- * prüft `lookup` bei jeder Zustellung erneut.
- * @returns {string|null} Fehlermeldung oder null
+ * Checks a URL entered by the user when saving (without a DNS query): only http(s), no credentials in the
+ * URL, no `localhost` and no internal IP as a literal. `lookup` checks the resolved address again on
+ * every delivery.
+ * @returns {string|null} error message or null
  */
 function checkUrl(value, env = process.env) {
   let url;

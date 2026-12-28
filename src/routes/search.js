@@ -5,16 +5,16 @@ const db = require('../db');
 const { deriveInvoiceStatus } = require('../utils');
 const router = express.Router();
 
-/** Globale Suche über die wichtigsten Entitäten (gruppiertes Ergebnis). */
+/** Global search across the most important entities (grouped result). */
 router.get('/', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
   const per = Math.min(Math.max(Number(req.query.limit) || 5, 1), 20);
   if (q.length < 2) return res.json({ data: { q, results: {} } });
-  // %, _ und \ wörtlich suchen (Standard-Escape-Zeichen von LIKE ist der Backslash)
+  // Search %, _ and \ literally (the default escape character of LIKE is the backslash)
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const cid = req.company.id;
 
-  // Nur Gruppen durchsuchen, für die Leserecht besteht (Gruppenname = Modulname).
+  // Search only groups for which there is a read right (group name = module name).
   const queries = {
     clients: () =>
       db.all(

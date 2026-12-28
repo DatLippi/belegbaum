@@ -99,12 +99,12 @@ async function updateRecurringQuote(company, id, data) {
 }
 
 /**
- * Erzeugt für alle fälligen Vorlagen Angebote.
+ * Creates quotes for all due templates.
  *
- * - Die Vorlage wird zuerst per Compare-and-Set fortgeschrieben (`next_run_date` unverändert),
- *   damit ein gleichzeitiger Scheduler-/Handlauf kein Angebot doppelt erzeugt.
- * - Scheitert eine Vorlage (z. B. Periodensperre, HTTP 423), wird sie zurückgesetzt, der Fehler
- *   in `last_error` vermerkt und mit der nächsten Vorlage weitergemacht.
+ * - The template is first moved on by compare-and-set (`next_run_date` unchanged),
+ *   so that a simultaneous scheduler/manual run does not create a quote twice.
+ * - If a template fails (e.g. period lock, HTTP 423), it is reset, the error is
+ *   noted in `last_error` and the next template follows.
  */
 async function runDue(company) {
   const today = businessToday();
@@ -129,7 +129,7 @@ async function runDue(company) {
       company.id,
       rec.next_run_date
     );
-    if (!claim.changes) continue; // ein anderer Lauf war schneller
+    if (!claim.changes) continue; // another run was faster
 
     try {
       const items = await db.all('SELECT * FROM recurring_quote_items WHERE recurring_quote_id=? ORDER BY sort_order', rec.id);

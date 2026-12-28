@@ -4,9 +4,9 @@ const db = require('./db');
 const { log, businessToday, assertPeriodOpen } = require('./utils');
 
 function computeNextRun(dateStr, frequency, rawCount = 1) {
-  // Intervall 1–120: 0/negative Werte schöben den Termin nicht vor (bei jedem Lauf ein neuer Beleg)
+  // Interval 1–120: 0/negative values would not move the date forward (a new document on every run)
   const count = Math.min(Math.max(Math.trunc(Number(rawCount)) || 1, 1), 120);
-  // In UTC rechnen, damit Sommerzeitwechsel das Datum nicht um einen Tag verschieben.
+  // Calculate in UTC so that daylight saving changes do not shift the date by a day.
   const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`);
   switch (frequency) {
     case 'daily':
@@ -31,9 +31,9 @@ function computeNextRun(dateStr, frequency, rawCount = 1) {
 }
 
 /**
- * Erzeugt fällige wiederkehrende Ausgaben einer Firma. Je Vorlage atomar (Termin nur weiterschalten, wenn er noch
- * derselbe ist – keine Doppelbuchung bei parallelen Läufen), mit Periodensperre (GoBD) und Protokoll in derselben
- * Transaktion; fehlerhafte Vorlagen landen in `errors`, die übrigen laufen weiter.
+ * Creates due recurring expenses of a company. Atomic per template (move the date on only if it is still the same –
+ * no double booking with parallel runs), with period lock (GoBD) and log entry in the same
+ * transaction; faulty templates end up in `errors`, the others carry on.
  */
 async function runDue(company) {
   const today = businessToday();

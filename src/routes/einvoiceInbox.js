@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * E-Rechnungs-Postfach (geschützt, Modul „admin“ – enthält Zugangsdaten wie SMTP/Zahlungsanbieter):
+ * E-invoice mailbox (protected, module "admin" – contains credentials, like SMTP/payment providers):
  *
- * - `GET /api/einvoice-inbox` – Konfiguration ohne Passwort, Status, letzte Fehlschläge.
- * - `PUT /api/einvoice-inbox` – Konfiguration speichern. Leeres Passwort lässt das gespeicherte unverändert.
- * - `POST /api/einvoice-inbox/test` – Verbindung + Postfach prüfen, ohne Mails abzurufen.
- * - `POST /api/einvoice-inbox/run` – jetzt abrufen (sonst nur über den Scheduler, `src/scheduler.js`).
+ * - `GET /api/einvoice-inbox` – configuration without the password, status, latest failures.
+ * - `PUT /api/einvoice-inbox` – save the configuration. An empty password leaves the stored one unchanged.
+ * - `POST /api/einvoice-inbox/test` – check connection + mailbox without fetching mails.
+ * - `POST /api/einvoice-inbox/run` – fetch now (otherwise only via the scheduler, `src/scheduler.js`).
  */
 const express = require('express');
 const db = require('../db');
@@ -26,7 +26,7 @@ async function loadOrDefault(companyId) {
   return row || { company_id: companyId, ...DEFAULTS, password: '', last_checked_at: null, last_error: '', last_error_at: null, recent_failures: [], imported_count: 0 };
 }
 
-/** Ausgabe ohne Passwort, nur ob eines gesetzt ist. */
+/** Output without the password, only whether one is set. */
 function view(row) {
   return {
     enabled: row.enabled,
@@ -86,7 +86,7 @@ router.post('/test', async (req, res) => {
 });
 
 router.post('/run', async (req, res) => {
-  // Legt Ausgaben an: über das eigene Modul „admin“ hinaus ist Schreibrecht auf „expenses“ nötig
+  // Creates expenses: beyond its own module "admin" it needs the write right for "expenses"
   assertCan(req, 'expenses', 'write');
   const row = await einvoiceInbox.loadConfig(req.company.id);
   if (!row || !row.enabled) throw httpError(400, 'Postfach ist nicht aktiviert.');

@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * Kunden-Stammdaten: Kundennummer, Kurzname, Art, Pflegestatus, Herkunft und Testkunden-Kennzeichen auf `clients`.
+ * Client master data: client number, short name, type, maintenance status, origin and test client marker on `clients`.
  *
- * - Die Kundennummer kommt aus EINER Sequenz (`kundennummer_seq` in diesem Schema, Start 1000). Auch per API
- *   oder CSV angelegte Kunden bekommen sie dadurch automatisch. Testkunden tragen `ist_simulation` und eine
- *   S-Nummer; ihre Nummer vergibt die aufrufende Stelle selbst.
- * - `slug` (Kurzname für Verweise/URLs) ist bewusst nullable und optional.
- * - `typ`, `status` und `ist_simulation` sind Text/Boolean mit Prüfregel statt PG-Enum, damit sich die Werte
- *   ohne Typänderung erweitern lassen.
- * - `created_at`/`updated_at` sind bewusst `timestamptz` (nicht wie sonst in Belegbaum `timestamp`): Die Tabelle
- *   kann auch von Importen oder Werkzeugen außerhalb der Anwendung beschrieben werden und soll absolute
- *   Zeitpunkte führen, nicht Wanduhrzeit in der Zeitzone der Sitzung.
+ * - The client number comes from ONE sequence (`kundennummer_seq` in this schema, start 1000). Clients created via the
+ *   API or CSV therefore get one automatically too. Test clients carry `ist_simulation` and an S number; the
+ *   calling side assigns their number itself.
+ * - `slug` (short name for references/URLs) is deliberately nullable and optional.
+ * - `typ`, `status` and `ist_simulation` are text/boolean with a check constraint instead of a PG enum, so that the
+ *   values can be extended without changing the type.
+ * - `created_at`/`updated_at` are deliberately `timestamptz` (not `timestamp` as elsewhere in Belegbaum): the table
+ *   may also be written by imports or tools outside the application and should hold absolute points in time,
+ *   not wall-clock time in the time zone of the session.
  */
 module.exports = {
   id: '0036_clients_stammdaten',
@@ -58,7 +58,8 @@ module.exports = {
         FOR EACH ROW EXECUTE FUNCTION belegbaum_clients_touch();
     `);
 
-    // Formatregeln für Kundennummer, Kurzname, Art und Status. ADD CONSTRAINT kennt kein IF NOT EXISTS -> über den Katalog absichern.
+    // Format rules for client number, short name, type and status. ADD CONSTRAINT knows no IF NOT EXISTS -> guard it
+    // via the catalogue.
     await exec(`
       DO $$
       BEGIN

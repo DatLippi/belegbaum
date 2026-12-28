@@ -4,10 +4,10 @@ const crypto = require('crypto');
 const db = require('./db');
 
 /* ------------------------------------------------------------------ *
- * Kanonisierung & Hashing
+ * Canonicalisation & hashing
  * ------------------------------------------------------------------ */
 
-/** Deterministic JSON: Objektschlüssel rekursiv sortiert. */
+/** Deterministic JSON: object keys sorted recursively. */
 function canonical(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value === undefined ? null : value);
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
@@ -21,7 +21,7 @@ function sha256(input) {
 
 const hashPayload = (payload) => sha256(canonical(payload || {}));
 
-/** Hash eines Kettenglieds – bindet Vorgänger-Hash und alle Felder ein. */
+/** Hash of a chain link – binds the previous hash and all fields. */
 function chainHash(e) {
   return sha256(
     [
@@ -56,13 +56,13 @@ function archiveHash(e) {
 }
 
 /* ------------------------------------------------------------------ *
- * Hash-Kette (append-only)
+ * Appending to the hash chain
  * ------------------------------------------------------------------ */
 
 /**
- * Hängt ein Glied an die unternehmensweite Hash-Kette an.
- * Serialisiert konkurrierende Schreiber über einen Advisory-Lock.
- * Optional kann ein vorhandener Transaktions-Executor übergeben werden.
+ * Appends a link to the company-wide hash chain.
+ * Serialises competing writers through an advisory lock.
+ * Optionally an existing transaction executor can be passed in.
  */
 async function appendAuditEntry(companyId, entry, executor) {
   const event_type = entry.event_type || `${entry.entity || 'event'}.${entry.action || 'change'}`;
@@ -107,27 +107,27 @@ async function appendAuditEntry(companyId, entry, executor) {
 }
 
 /* ------------------------------------------------------------------ *
- * WORM-Belegarchiv (versionierte Snapshots inkl. PDF)
+ * WORM document archive (versioned snapshots including PDF)
  * ------------------------------------------------------------------ */
 
 async function loadPdf(company, entity, record) {
-  // Lazy require, um Zyklen zu vermeiden.
+  // Lazy require, to avoid cycles.
   const { generateInvoicePdf, generateQuotePdf } = require('./pdfService');
   if (entity === 'quote') return generateQuotePdf(record, company);
-  if (entity !== 'invoice') return null; // andere Belegarten (z. B. Eingangsrechnungen) haben kein erzeugtes PDF
-  // Archiviert wird das PDF so, wie es an Kunden geht: bei eingeschaltetem ZUGFeRD mit eingebetteter E-Rechnung,
-  // deren XML-Teil maßgeblich ist. Kopie, damit der Verweis auf die Ursprungsrechnung nicht im Datensatz landet.
+  if (entity !== 'invoice') return null; // other document types (e.g. incoming invoices) have no generated PDF
+  // The PDF is archived as it goes to customers: with ZUGFeRD switched on it has the e-invoice embedded, whose XML part
+  // is authoritative. A copy, so that the reference to the original invoice does not end up in the record.
   const { attachCreditFor } = require('./documents');
   return generateInvoicePdf(await attachCreditFor(company.id, { ...record }), company, { einvoice: true });
 }
 
-// Zugangsdaten gehören nicht ins unlöschbare Archiv: öffentliche Beleg-Links (wer sie kennt, sieht/bezahlt den Beleg)
-// und Portal-Secrets eines mitgeladenen Kunden. Für den Beleginhalt sind sie ohne Bedeutung.
+// Credentials do not belong in the undeletable archive: public document links (whoever knows them sees/pays the
+// document) and portal secrets of a client loaded along with it. They mean nothing for the content of the document.
 const SNAPSHOT_SECRETS = ['public_token', 'portal_password_hash', 'portal_totp_secret', 'tracking_token'];
 
 function snapshot(record) {
   const clone = { ...record };
-  delete clone.balance_after; // nicht persistente Hilfsfelder
+  delete clone.balance_after; // helper fields that are not persistent
   for (const f of SNAPSHOT_SECRETS) delete clone[f];
   if (clone.client && typeof clone.client === 'object') {
     clone.client = { ...clone.client };
@@ -139,8 +139,8 @@ function snapshot(record) {
 const DOCUMENT_DATE = { quote: 'quote_date', expense: 'expense_date' };
 
 /**
- * Legt eine unveränderliche Version eines Belegs ab und verlinkt sie mit der
- * vorherigen Version. Das PDF wird – falls erzeugbar – mit archiviert.
+ * Stores an immutable version of a document and links it to the previous version.
+ * The PDF is archived along with it if it can be generated.
  */
 async function archiveDocument(company, entity, record, userId) {
   let pdf;
@@ -153,9 +153,9 @@ async function archiveDocument(company, entity, record, userId) {
 }
 
 /**
- * Eingangsbeleg im Original ablegen – z. B. eine empfangene E-Rechnung (XML oder ZUGFeRD-PDF) unverändert, wie sie
- * eingegangen ist. Die Datei steht in der Spalte `pdf` (Binärdaten), ihr Hash in `pdf_hash` (Tiefenprüfung).
- * Mit `executor` läuft die Ablage in einer bestehenden Transaktion.
+ * Store an incoming document in the original – e.g. a received e-invoice (XML or ZUGFeRD PDF) unchanged, just as it
+ * arrived. The file is in the column `pdf` (binary data), its hash in `pdf_hash` (deep check).
+ * With `executor` the storing runs in an existing transaction.
  * @param {Buffer} original
  */
 function archiveOriginal(company, entity, record, original, userId, executor) {
@@ -217,7 +217,7 @@ function storeVersion(company, entity, record, pdf, userId, executor) {
   return executor ? work(executor) : db.tx(work);
 }
 
-/** Vermerkt die Löschung als eigene, unveränderliche Archivversion. */
+/** Records the deletion as an immutable archive version of its own. */
 async function archiveDeletion(company, entity, record, userId) {
   return archiveDocument(
     company,
@@ -233,7 +233,7 @@ async function archiveDeletion(company, entity, record, userId) {
 }
 
 /* ------------------------------------------------------------------ *
- * Verifikation
+ * Verification
  * ------------------------------------------------------------------ */
 
 async function verifyChain(companyId) {
@@ -284,7 +284,7 @@ async function verifyChain(companyId) {
 }
 
 async function verifyArchive(companyId, { deep = false } = {}) {
-  // PDF-Bytes nie in den Speicher laden: bei der Tiefenprüfung rechnet PostgreSQL den Hash (sha256 ab PG 11)
+  // Never load PDF bytes into memory: in the deep check PostgreSQL computes the hash (sha256 from PG 11)
   const rows = await db.all(
     `SELECT entity, entity_id, version, number, document_date, status, content, content_hash,
             ${deep ? "CASE WHEN pdf IS NULL THEN NULL ELSE encode(sha256(pdf), 'hex') END" : 'NULL'} AS pdf_actual_hash,

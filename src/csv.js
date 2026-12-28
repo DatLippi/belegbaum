@@ -1,8 +1,8 @@
 'use strict';
 
-/** Obergrenzen, damit eine große oder bösartige Datei nicht Speicher und CPU des Servers bindet. */
+/** Upper limits so that a large or malicious file does not tie up the server's memory and CPU. */
 const MAX_COLUMNS = 200;
-const MAX_RECORDS = 5001; // Kopfzeile + 5000 Datenzeilen (MAX_ROWS im Importer)
+const MAX_RECORDS = 5001; // header row + 5000 data rows (MAX_ROWS in the importer)
 const MAX_CELL = 10000;
 
 const tooLarge = (msg) => Object.assign(new Error(msg), { status: 400 });
@@ -12,9 +12,9 @@ function detectDelimiter(headerLine) {
 }
 
 /**
- * Zerlegt den gesamten Text in Datensätze (Zellen-Arrays).
- * Unterstützt Zellen in Anführungszeichen mit `""` als Escape für ein Anführungszeichen,
- * Trennzeichen und Zeilenumbrüche innerhalb der Anführungszeichen sowie LF/CRLF/CR.
+ * Splits the entire text into records (arrays of cells).
+ * Supports cells in quotation marks with `""` as the escape for a quotation mark, separators and line breaks inside the
+ * quotation marks, and LF/CRLF/CR.
  */
 function splitRecords(text, delim) {
   const records = [];
@@ -56,11 +56,11 @@ function splitRecords(text, delim) {
     }
   }
   if (cur !== '' || cells.length) endRecord();
-  // Komplett leere Zeilen wurden schon in endRecord übersprungen
+  // Completely empty rows were already skipped in endRecord
   return records;
 }
 
-/** CSV zu Objekt-Array (Header = Schlüssel, kleingeschrieben). */
+/** CSV to an array of objects (header = keys, in lower case). */
 function parseCsv(text) {
   const src = String(text || '');
   const firstLine = src.replace(/^\ufeff/, '').split(/\r?\n/).find((l) => l.trim());
@@ -75,7 +75,7 @@ function parseCsv(text) {
   });
 }
 
-/** Zahl aus deutschem/englischem Format; nicht lesbar → 0. */
+/** Number from the German/English format; not readable → 0. */
 const num = (v) => {
   if (v === undefined || v === null || v === '') return 0;
   let s = String(v).replace(/\s/g, '').replace(/€/g, '');
@@ -84,7 +84,7 @@ const num = (v) => {
   return parseFloat(s) || 0;
 };
 
-/** Wie `num`, aber streng: leer → null, nicht lesbar → NaN (für Validierung beim Import). */
+/** Like `num`, but strict: empty → null, not readable → NaN (for validation on import). */
 const numStrict = (v) => {
   if (v === undefined || v === null || String(v).trim() === '') return null;
   let s = String(v).replace(/\s/g, '').replace(/€/g, '');
@@ -94,8 +94,8 @@ const numStrict = (v) => {
 };
 
 /**
- * Datum aus `YYYY-MM-DD` oder `TT.MM.JJJJ` (auch `T.M.JJ`) → ISO-String.
- * Leer → '' ; ungültig (auch 31.02.) → null.
+ * Date from `YYYY-MM-DD` or `DD.MM.YYYY` (also `D.M.YY`) → ISO string.
+ * Empty → '' ; invalid (also 31.02.) → null.
  */
 function parseDate(v) {
   const s = String(v === undefined || v === null ? '' : v).trim();
@@ -114,7 +114,7 @@ function parseDate(v) {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Wahrheitswert aus ja/nein, true/false, 1/0, x. Leer → null, unklar → undefined. */
+/** Boolean from ja/nein, true/false, 1/0, x. Empty → null, unclear → undefined. */
 function parseBool(v) {
   const s = String(v === undefined || v === null ? '' : v).trim().toLowerCase();
   if (!s) return null;

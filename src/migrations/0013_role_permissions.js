@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Feinere Rechte pro Modul: Einzel-Overrides je Mitgliedschaft
- * (JSONB Modul → 'none'|'read'|'write'; NULL = Rollen-Preset, siehe `src/permissions.js`).
+ * Finer rights per module: individual overrides per membership
+ * (JSONB module → 'none'|'read'|'write'; NULL = role preset, see `src/permissions.js`).
  */
 module.exports = {
   id: '0013_role_permissions',

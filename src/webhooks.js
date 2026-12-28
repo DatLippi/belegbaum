@@ -11,13 +11,13 @@ const netGuard = require('./netGuard');
 const TIMEOUT_MS = 8000;
 
 /**
- * POST an eine Webhook-URL – nur an öffentliche (bzw. per Env freigegebene) Adressen, ohne Weiterleitungen
- * zu folgen. Die Verbindung geht an die von `netGuard.lookup` geprüfte IP.
- * @returns {Promise<number>} HTTP-Status der Antwort
+ * POST to a webhook URL – only to public addresses (or those released by env), without following
+ * redirects. The connection goes to the IP checked by `netGuard.lookup`.
+ * @returns {Promise<number>} HTTP status of the response
  */
 function postJson(target, body, headers) {
   return new Promise((resolve, reject) => {
-    // Offline-Sperre vor jedem Versand: IP-Literale laufen nicht über `netGuard.lookup`, das sonst sperrt
+    // Offline block before every delivery: IP literals do not go through `netGuard.lookup`, which otherwise blocks
     try {
       require('./offline').assertOnline();
     } catch (e) {
@@ -25,7 +25,7 @@ function postJson(target, body, headers) {
     }
     const url = new URL(target);
     const host = url.hostname.replace(/^\[|\]$/g, '');
-    // IP-Literale löst Node nicht über `lookup` auf – deshalb hier direkt prüfen
+    // Node does not resolve IP literals through `lookup` – so check them directly here
     if (net.isIP(host) && !netGuard.isAllowed(host, host)) {
       return reject(new Error(`Ziel ${host} verweist auf eine interne Adresse und ist gesperrt.`));
     }
@@ -40,7 +40,7 @@ function postJson(target, body, headers) {
         timeout: TIMEOUT_MS,
       },
       (res) => {
-        res.resume(); // Antwort verwerfen, nur der Status zählt
+        res.resume(); // discard the response, only the status counts
         resolve(res.statusCode);
       }
     );
@@ -50,7 +50,7 @@ function postJson(target, body, headers) {
   });
 }
 
-/** Sendet ein Event an alle aktiven Webhooks der Firma (fire-and-forget). */
+/** Sends an event to all active webhooks of the company (fire-and-forget). */
 async function dispatch(companyId, event, payload) {
   let hooks;
   try {
@@ -62,9 +62,9 @@ async function dispatch(companyId, event, payload) {
   } catch (_) {
     return;
   }
-  // Zugangs-Token öffentlicher Beleglinks nicht an Dritte geben (wer sie kennt, sieht/bezahlt den Beleg)
+  // Do not give access tokens of public document links to third parties (whoever knows them sees/pays the document)
   const data = payload && typeof payload === 'object' ? { ...payload, public_token: undefined } : payload;
-  // Höchstens 20 Webhooks je Ereignis und parallel zugestellt (ein langsames Ziel hält die anderen nicht auf)
+  // At most 20 webhooks per event, delivered in parallel (a slow target does not hold up the others)
   await Promise.all(hooks.slice(0, 20).map((hook) => deliver(hook, event, data)));
 }
 
@@ -92,7 +92,7 @@ async function deliver(hook, event, data) {
       error
     );
   } catch (_) {
-    /* Protokollierung darf den Ablauf nicht stören */
+    /* logging must not disturb the flow */
   }
 }
 

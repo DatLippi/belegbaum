@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * App-Sitzungen für die Mobile App (ADR-0010): kurzlebiges Zugriffs-JWT (15 min, mit `sid`) plus rotierendes
- * Refresh-Token je Gerät. Gespeichert wird nur der SHA-256 des Refresh-Tokens. Jede Erneuerung ersetzt das Token;
- * wird ein bereits ersetztes Token erneut vorgelegt, gilt es als abgegriffen und die ganze Sitzung wird gesperrt.
- * Widerruf wie beim Login-JWT über `users.token_version` (Passwort-/E-Mail-Wechsel, 2FA, „überall abmelden“).
+ * App sessions for the mobile app (ADR-0010): short-lived access JWT (15 min, with `sid`) plus a rotating refresh
+ * token per device. Only the SHA-256 of the refresh token is stored. Every renewal replaces the token; if an already
+ * replaced token is presented again, it counts as stolen and the whole session is blocked.
+ * Revocation as with the login JWT via `users.token_version` (password/email change, 2FA, "sign out everywhere").
  */
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 
 const ACCESS_TTL_SECONDS = 15 * 60;
-/** Ohne Nutzung läuft die Sitzung nach 30 Tagen ab, spätestens 180 Tage nach der Anmeldung. */
+/** Without use the session expires after 30 days, at the latest 180 days after sign-in. */
 const IDLE_DAYS = 30;
 const MAX_AGE_DAYS = 180;
 const DEVICE_NAME_MAX = 100;
@@ -33,13 +33,13 @@ function signAccessToken(user, sessionId) {
   });
 }
 
-/** Antwort für Login und Erneuerung (ohne Benutzerdaten). */
+/** Response for login and renewal (without user data). */
 function tokenPair(user, sessionId, refreshToken) {
   return { access_token: signAccessToken(user, sessionId), refresh_token: refreshToken, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS };
 }
 
 /**
- * Neue Sitzung nach erfolgreicher Anmeldung (Passwort und ggf. 2FA sind geprüft).
+ * New session after a successful sign-in (password and, if used, 2FA have been checked).
  * @param {{ id: number, email: string, token_version?: number }} user
  * @param {unknown} deviceName
  */
@@ -59,8 +59,8 @@ async function createSession(user, deviceName) {
 }
 
 /**
- * Refresh-Token einlösen: liefert ein neues Paar oder wirft 401. Die Rotation ist ein einziges UPDATE – bei
- * gleichzeitigen Anfragen mit demselben Token gewinnt genau eine, die andere gilt als Wiederverwendung.
+ * Redeem a refresh token: returns a new pair or throws 401. The rotation is a single UPDATE – of simultaneous
+ * requests with the same token exactly one wins, the other counts as reuse.
  * @param {unknown} token
  */
 async function refreshSession(token) {
@@ -76,7 +76,7 @@ async function refreshSession(token) {
     hash
   );
   if (!row) {
-    // Bereits ersetztes Token (auch aus älteren Rotationen): abgegriffen oder doppelt eingelöst → Sitzung sperren
+    // Token already replaced (also from older rotations): stolen or redeemed twice → block the session
     await db.run(
       `UPDATE app_sessions SET revoked_at=now()
        WHERE revoked_at IS NULL AND (prev_hash=? OR id IN (SELECT session_id FROM app_session_used_hashes WHERE hash=?))`,
@@ -94,26 +94,26 @@ async function refreshSession(token) {
   return tokenPair(user, row.id, next);
 }
 
-/** Abmelden mit dem Refresh-Token (funktioniert auch, wenn das Zugriffs-Token schon abgelaufen ist). */
+/** Sign out with the refresh token (also works when the access token has already expired). */
 async function revokeByRefresh(token) {
   const hash = sha256(String(token || ''));
   await db.run('UPDATE app_sessions SET revoked_at=now() WHERE (refresh_hash=? OR prev_hash=?) AND revoked_at IS NULL', hash, hash);
 }
 
-/** Eine eigene Sitzung beenden; liefert false, wenn sie nicht (mehr) zum Benutzer gehört. */
+/** End one of the user's own sessions; returns false if it does not belong to the user (any more). */
 async function revokeById(userId, id) {
   const row = await db.get('UPDATE app_sessions SET revoked_at=now() WHERE id=? AND user_id=? AND revoked_at IS NULL RETURNING id', id, userId);
   return !!row;
 }
 
-/** Alle App-Sitzungen beenden (Teil von `bumpTokenVersion`, gleiche Transaktion). */
+/** End all app sessions (part of `bumpTokenVersion`, same transaction). */
 function revokeAllForUser(userId, q = db) {
   return q.run('UPDATE app_sessions SET revoked_at=now() WHERE user_id=? AND revoked_at IS NULL', userId);
 }
 
 /**
- * Aktive Sitzungen des Benutzers (Geräteliste), ohne Token-Hashes. Sitzungen mit veralteter Token-Version (z. B. nach
- * einer Wiederherstellung, die `token_version` instanzweit erhöht) sind tot und erscheinen nicht.
+ * Active sessions of the user (device list), without token hashes. Sessions with an outdated token version (e.g. after
+ * a restore, which raises `token_version` across the instance) are dead and do not appear.
  */
 function listForUser(userId) {
   return db.all(
@@ -125,7 +125,7 @@ function listForUser(userId) {
   );
 }
 
-/** Für `sessionUser`: Ist die Sitzung hinter einem Zugriffs-JWT noch aktiv? */
+/** For `sessionUser`: is the session behind an access JWT still active? */
 async function isActive(sessionId, userId) {
   const row = await db.get('SELECT 1 AS x FROM app_sessions WHERE id=? AND user_id=? AND revoked_at IS NULL', sessionId, userId);
   return !!row;

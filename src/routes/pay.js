@@ -1,24 +1,24 @@
 'use strict';
 
 /**
- * Öffentliche Zahlungsabläufe (Rückkehr vom Anbieter, Abbruch, Webhooks).
+ * Public payment flows (return from the provider, cancellation, webhooks).
  *
- * - `GET /api/pay/return/:token` – Rückkehr des Kunden nach der Zahlung. Der Status wird
- *   beim Anbieter abgefragt (nie der URL vertrauen) und übernommen; danach Weiterleitung
- *   ins Kundenportal (`#/portal?pay=<status>`).
- * - `GET /api/pay/cancel/:token` – Abbruch beim Anbieter, offener Vorgang wird beendet.
- * - `POST /api/pay/webhook/:id/:key` – Webhook des Zahlungsanbieters. Der Rohkörper wird
- *   für die Signaturprüfung benötigt: `express.json` in `server.js` legt ihn in `req.rawBody`
- *   ab; für Nicht-JSON-Kodierungen fängt `express.raw` hier den Körper ein.
+ * - `GET /api/pay/return/:token` – the client returns after the payment. The status is queried
+ *   at the provider (never trust the URL) and taken over; then a redirect to the customer
+ *   portal (`#/portal?pay=<status>`).
+ * - `GET /api/pay/cancel/:token` – cancellation at the provider, the open attempt is ended.
+ * - `POST /api/pay/webhook/:id/:key` – webhook of the payment provider. The raw body is needed
+ *   for checking the signature: `express.json` in `server.js` stores it in `req.rawBody`;
+ *   for non-JSON encodings `express.raw` captures the body here.
  *
- * Token bzw. Webhook-Schlüssel sind zufällig und lang (`payment_attempts.token`,
- * `company_gateways.webhook_key`) – nicht erratbar.
+ * Token and webhook key are random and long (`payment_attempts.token`,
+ * `company_gateways.webhook_key`) – not guessable.
  */
 const express = require('express');
 const onlinePayments = require('../onlinePayments');
 const router = express.Router();
 
-/** Portal-Ziel je Vorgangsstatus (Query-Parameter `pay` für das Portal-Frontend). */
+/** Portal target per attempt status (query parameter `pay` for the portal frontend). */
 const PORTAL_PAY = {
   succeeded: 'success',
   pending: 'pending',
@@ -43,8 +43,8 @@ router.get('/cancel/:token', async (req, res) => {
 });
 
 router.post('/webhook/:id/:key', express.raw({ type: () => true, limit: '1mb' }), async (req, res) => {
-  // JSON-Körper hat express.json bereits konsumiert (Rohdaten in req.rawBody);
-  // andernfalls hat express.raw hier einen Buffer gelegt.
+  // express.json has already consumed a JSON body (raw data in req.rawBody);
+  // otherwise express.raw has placed a buffer here.
   const rawBody = req.rawBody && req.rawBody.length ? req.rawBody : req.body;
   const r = await onlinePayments.handleWebhook(req.params.id, req.params.key, { headers: req.headers, rawBody });
   res.json({ received: r.received, handled: r.handled });

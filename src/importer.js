@@ -1,23 +1,23 @@
 'use strict';
 
 /**
- * CSV-Import: konfigurationsgetrieben.
+ * CSV import: driven by configuration.
  *
- * Pro Art (`KINDS`) gibt es eine Definition mit Vorlage (Kopfzeile + Beispiel) und einer
- * Ausführung. Zwei Ausführungsarten:
+ * For each kind (`KINDS`) there is a definition with a template (header row + example) and an
+ * execution. Two types of execution:
  *
- *  - Einfache Arten (Kunden, Produkte, Ausgaben, Projekte, Aufgaben, Lieferanten, Zeiteinträge): alle Zeilen laufen in
- *    EINER Transaktion; jede Zeile hat einen SAVEPOINT, damit ein fehlerhafter Datensatz
- *    (Validierung oder Datenbankfehler) nur diese Zeile verwirft. Beim Trockenlauf wird die
- *    Transaktion am Ende zurückgerollt – so meldet er auch Datenbankfehler zuverlässig.
- *  - Belegarten (Rechnungen, Angebote) und Zahlungen nutzen `documents.createInvoice/-Quote`
- *    bzw. `insertPayment`, die intern eigene Transaktionen (Nummernkreis, Positionen, Bestand)
- *    öffnen und nicht verschachtelbar sind. Deshalb wird dort beleg- bzw. zeilenweise
- *    gebucht und jeder Fehler einzeln berichtet; bereits gebuchte Belege bleiben bestehen.
- *    Der Trockenlauf validiert nur (ohne zu schreiben, Nummernkreis bleibt unberührt).
+ *  - Simple kinds (clients, products, expenses, projects, tasks, vendors, time entries): all rows run in
+ *    ONE transaction; every row has a SAVEPOINT, so that a faulty record
+ *    (validation or database error) discards only this row. In a dry run the
+ *    transaction is rolled back at the end – so it reliably reports database errors too.
+ *  - Document kinds (invoices, quotes) and payments use `documents.createInvoice/-Quote`
+ *    or `insertPayment`, which open transactions of their own internally (number range, items, stock)
+ *    and cannot be nested. That is why booking there is per document or row
+ *    and every error is reported individually; documents already booked remain.
+ *    The dry run only validates (without writing, the number range stays untouched).
  *
- * Zeilenzählung in Fehlermeldungen: 1-basiert über die Datenzeilen, die Kopfzeile zählt nicht
- * (Zeile 1 = erste Zeile unter der Kopfzeile; leere Zeilen werden nicht mitgezählt).
+ * Row count in error messages: 1-based over the data rows, the header row does not count
+ * (row 1 = first row below the header row; empty rows are not counted).
  */
 
 const db = require('./db');
@@ -35,10 +35,10 @@ class DryRun extends Error {}
 const today = () => businessToday();
 
 /* ------------------------------------------------------------------ *
- * Feld-Helfer (werfen Fehler mit deutscher Meldung → Zeilenfehler)
+ * Field helpers (throw errors with a German message → row errors)
  * ------------------------------------------------------------------ */
 
-/** Zahl lesen: leer → `fallback`, ungültig → Fehler. */
+/** Read a number: empty → `fallback`, invalid → error. */
 function readNumber(value, label, fallback = 0) {
   const n = numStrict(value);
   if (n === null) return fallback;
@@ -46,21 +46,21 @@ function readNumber(value, label, fallback = 0) {
   return n;
 }
 
-/** Datum lesen: leer → `fallback`, ungültig → Fehler. */
+/** Read a date: empty → `fallback`, invalid → error. */
 function readDate(value, label, fallback = null) {
   const d = parseDate(value);
   if (d === null) throw new Error(`${label} „${value}“ ist kein gültiges Datum (erlaubt: JJJJ-MM-TT oder TT.MM.JJJJ)`);
   return d || fallback;
 }
 
-/** Steuersatz: leer → 19 %, sonst 0–100 (0 ist erlaubt). */
+/** Tax rate: empty → 19 %, otherwise 0–100 (0 is allowed). */
 function readTaxRate(value) {
   const n = readNumber(value, 'Steuersatz', DEFAULT_TAX);
   if (n < 0 || n > 100) throw new Error(`Steuersatz ${n} liegt außerhalb von 0–100`);
   return n;
 }
 
-/** Kunde per Name (optional E-Mail zur Unterscheidung) – ausschließlich innerhalb der Firma. */
+/** Client by name (optionally email to tell them apart) – only within the company. */
 async function findClient(ctx, name, email = '') {
   const key = `client|${name.toLowerCase()}|${email.toLowerCase()}`;
   if (ctx.cache.has(key)) return ctx.cache.get(key);
@@ -82,7 +82,7 @@ async function findProject(ctx, name) {
   return rows[0].id;
 }
 
-/** Aufgabe per Beschreibung innerhalb eines Projekts. */
+/** Task by description within a project. */
 async function findTask(ctx, projectId, description) {
   const key = `task|${projectId}|${description.toLowerCase()}`;
   if (ctx.cache.has(key)) return ctx.cache.get(key);
@@ -98,7 +98,7 @@ async function findTask(ctx, projectId, description) {
   return rows[0].id;
 }
 
-/** Dauer in Minuten: Spalte „Minuten“ oder „Dauer“/„Stunden“ als Dezimalstunden (1,5) bzw. H:MM (1:30). */
+/** Duration in minutes: column "Minuten", or "Dauer"/"Stunden" as decimal hours (1,5) or H:MM (1:30). */
 function readDuration(r) {
   const minutes = pick(r, 'minuten', 'minutes');
   let m;
@@ -121,7 +121,7 @@ const clientRef = (r) => ({
   email: pick(r, 'kunden-email', 'kunden_email', 'kunde_email', 'client_email'),
 });
 
-/** Zahlungsart aus technischem Wert oder deutscher Bezeichnung; leer → Überweisung. */
+/** Payment method from the technical value or the German label; empty → bank transfer. */
 function readMethod(value) {
   const v = String(value || '').trim().toLowerCase();
   if (!v) return 'bank_transfer';
@@ -134,8 +134,8 @@ function readMethod(value) {
 }
 
 /* ------------------------------------------------------------------ *
- * Einfache Arten: prepare() validiert/löst Verweise auf, insert() schreibt.
- * prepare() darf `{ duplicate: 'Hinweis' }` liefern → Zeile wird übersprungen.
+ * Simple kinds: prepare() validates/resolves references, insert() writes.
+ * prepare() may return `{ duplicate: 'note' }` → the row is skipped.
  * ------------------------------------------------------------------ */
 
 const simple = {
@@ -360,7 +360,7 @@ const simple = {
       if (rateRaw !== '') {
         hourly_rate = round(readNumber(rateRaw, 'Stundensatz'));
       } else {
-        // wie beim Live-Timer: Satz der Aufgabe, sonst des Projekts
+        // as with the live timer: rate of the task, otherwise of the project
         const t = task_id ? await ctx.q.get('SELECT hourly_rate FROM tasks WHERE id=?', task_id) : null;
         const p = project_id ? await ctx.q.get('SELECT hourly_rate FROM projects WHERE id=?', project_id) : null;
         hourly_rate = round(Number(t && t.hourly_rate) || Number(p && p.hourly_rate) || 0);
@@ -390,7 +390,7 @@ const simple = {
 
 const newResult = (dryRun) => ({ created: 0, skipped: 0, errors: [], warnings: [], dry_run: dryRun });
 
-/** Alle Zeilen in einer Transaktion, je Zeile ein SAVEPOINT; Trockenlauf rollt am Ende zurück. */
+/** All rows in one transaction, one SAVEPOINT per row; a dry run rolls back at the end. */
 async function runSimple(def, rows, ctx) {
   const res = newResult(ctx.dryRun);
   try {
@@ -412,7 +412,7 @@ async function runSimple(def, rows, ctx) {
         } catch (e) {
           await t.exec('ROLLBACK TO SAVEPOINT import_row');
           res.skipped++;
-          // Datenbankfehler (SQLSTATE in e.code) nicht roh ausliefern – Tabellen-/Spaltennamen, Werte
+          // Do not deliver database errors (SQLSTATE in e.code) raw – table/column names, values
           res.errors.push({ row: n, message: e.code && !e.status ? 'Zeile konnte nicht gespeichert werden (ungültige Werte).' : e.message });
         }
       }
@@ -428,12 +428,12 @@ async function runSimple(def, rows, ctx) {
 }
 
 /* ------------------------------------------------------------------ *
- * Zahlungen: eine Buchung pro Zeile (eigene Transaktion je Zeile)
+ * Payments: one booking per row (a transaction of its own per row)
  * ------------------------------------------------------------------ */
 
 async function runPayments(rows, ctx) {
   const res = newResult(ctx.dryRun);
-  const pending = new Map(); // Trockenlauf: bereits "gebuchte" Beträge je Rechnung
+  const pending = new Map(); // dry run: amounts already "booked" per invoice
   for (let i = 0; i < rows.length; i++) {
     const n = i + 1;
     const r = rows[i];
@@ -481,7 +481,7 @@ async function runPayments(rows, ctx) {
 }
 
 /* ------------------------------------------------------------------ *
- * Belege (Rechnungen/Angebote): mehrere Zeilen mit gleicher Nummer = ein Beleg
+ * Documents (invoices/quotes): several rows with the same number = one document
  * ------------------------------------------------------------------ */
 
 const DOC_NUMBER_KEYS = ['belegnummer', 'nummer', 'number', 'referenz', 'reference'];
@@ -519,7 +519,7 @@ const DOC_KINDS = {
   },
 };
 
-/** Positionszeile prüfen → Position für calculateTotals. */
+/** Check an item row → item for calculateTotals. */
 function readLine(r) {
   const description = pick(r, 'beschreibung', 'position', 'bezeichnung', 'description');
   if (!description) throw new Error('Positionsbeschreibung fehlt');
@@ -537,8 +537,8 @@ function readLine(r) {
 }
 
 /**
- * Belege immer als ENTWURF mit NEUER Nummer aus dem Nummernkreis anlegen. Die Ursprungsnummer
- * steht als „Import: <Nummer>“ in den Notizen. Kopfdaten stammen aus der ersten Zeile eines Belegs.
+ * Always create documents as a DRAFT with a NEW number from the number range. The original number is in the
+ * notes as "Import: <number>". Header data comes from the first row of a document.
  */
 async function runDocuments(def, rows, ctx) {
   const res = newResult(ctx.dryRun);
@@ -620,7 +620,7 @@ async function runDocuments(def, rows, ctx) {
 }
 
 /* ------------------------------------------------------------------ *
- * Öffentliche API
+ * Public API
  * ------------------------------------------------------------------ */
 
 const KIND_NAMES = ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices'];
@@ -632,10 +632,10 @@ const paymentTemplate = {
 
 const isKind = (kind) => KIND_NAMES.includes(kind);
 
-/** Zelle für die Vorlage (bei Bedarf in Anführungszeichen). */
+/** Cell for the template (in quotation marks if needed). */
 const cell = (v) => (/[;"\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
 
-/** Vorlagen-CSV (BOM + Kopfzeile + Beispielzeile[n]) oder null bei unbekannter Art. */
+/** Template CSV (BOM + header row + example row[s]) or null for an unknown kind. */
 function templateCsv(kind) {
   if (!isKind(kind)) return null;
   const t = kind === 'payments' ? paymentTemplate : (simple[kind] || DOC_KINDS[kind]).template;
@@ -644,10 +644,11 @@ function templateCsv(kind) {
 }
 
 /**
- * Führt einen Import aus.
- * @param {string} kind eine von `KIND_NAMES`
+ * Runs an import.
+ * @param {string} kind one of `KIND_NAMES`
  * @param {{ csv: string, dryRun: boolean, company: any, user: any }} opts
- * @returns {Promise<{created:number, skipped:number, errors:{row:number,message:string}[], warnings:{row:number,message:string}[], dry_run:boolean, documents?:any[]}>}
+ * @returns {Promise<{created:number, skipped:number, errors:{row:number,message:string}[],
+ *   warnings:{row:number,message:string}[], dry_run:boolean, documents?:any[]}>}
  */
 async function runImport(kind, { csv, dryRun, company, user }) {
   const rows = parseCsv(csv);

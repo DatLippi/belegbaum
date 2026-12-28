@@ -1,11 +1,11 @@
 'use strict';
 
 const path = require('path');
-// Verbindungen des Servers tragen einen Namen: die Update-Prozedur erkennt daran, dass er noch läuft (src/wartung.js)
+// The server's connections carry a name: the update procedure uses it to see that it is still running (src/wartung.js)
 if (!process.env.PGAPPNAME) process.env.PGAPPNAME = 'belegbaum-server';
-// Offline-Betrieb (BELEGBAUM_OFFLINE): ausgehende Aufrufe sperren, bevor ein Modul sie nutzen kann
+// Offline mode (BELEGBAUM_OFFLINE): block outgoing calls before a module can use them
 require('./offline').install();
-const express = require('express'); // Express 5: abgelehnte Promises aus Handlern gehen direkt an den Fehlerhandler
+const express = require('express'); // Express 5: rejected promises from handlers go directly to the error handler
 const cookieParser = require('cookie-parser');
 const { requireAuth, attachRole } = require('./auth');
 const { requireModule, requireModuleWrite } = require('./permissions');
@@ -18,32 +18,32 @@ const monitoring = require('./monitoring');
 const db = require('./db');
 
 const app = express();
-// Reverse-Proxy: 1 = genau ein Proxy davor (nginx/Caddy), der X-Forwarded-For korrekt setzt.
-// Ohne Konfiguration wird X-Forwarded-For ignoriert – keine Umgehung von Rate-Limit/Throttle.
+// Reverse proxy: 1 = exactly one proxy in front (nginx/Caddy) that sets X-Forwarded-For correctly.
+// Without configuration X-Forwarded-For is ignored – no way around the rate limit/throttle.
 const trustProxy = process.env.BELEGBAUM_TRUST_PROXY;
 app.set('trust proxy', !trustProxy || trustProxy === 'false' ? false : trustProxy === '1' || trustProxy === 'true' ? 1 : trustProxy);
 const PORT = process.env.PORT || 3000;
 let server = null;
 
-// Sicherheits-Header (CSP, Clickjacking, nosniff, HSTS in Produktion) für alle Antworten
+// Security headers (CSP, clickjacking, nosniff, HSTS in production) for all responses
 app.disable('x-powered-by');
 app.use(securityHeaders());
 
-// Rohkörper für Webhook-Signaturprüfungen (Stripe/PayPal) aufbewahren
+// Keep the raw body for checking webhook signatures (Stripe/PayPal)
 const keepRaw = (req, _res, buf) => {
   req.rawBody = buf;
 };
-// Körper werden erst gelesen, wenn feststeht, wer fragt:
-// - Anonym erreichbare Bereiche (Anmeldung, Portal, öffentliche Links): nur kleine, unkomprimierte Körper (64 KB);
-//   sie werden vor Rate-Limit und Anmeldung geparst.
-// - Angemeldete API (Logos, Importe als JSON) und Zahlungs-Webhooks (große Anbieter-Ereignisse): 2 MB, aber erst nach
-//   Rate-Limit bzw. Anmeldung (siehe `/api/pay` und den Router `api`). So kostet ein anonymer 2-MB-Körper keine
-//   Rechenzeit mehr vor der 401.
-// Einzelne Surrogate/NUL entfernt `sanitize` direkt nach dem Parsen (PostgreSQL lehnt sie ab; Protokoll/Archiv würden scheitern).
+// Bodies are only read once it is clear who is asking:
+// - Areas reachable anonymously (sign-in, portal, public links): only small, uncompressed bodies (64 KB);
+//   they are parsed before rate limit and sign-in.
+// - Signed-in API (logos, imports as JSON) and payment webhooks (large provider events): 2 MB, but only after the
+//   rate limit or sign-in (see `/api/pay` and the router `api`). This way an anonymous 2 MB body no longer costs
+//   computing time before the 401.
+// `sanitize` removes single surrogates/NUL right after parsing (PostgreSQL rejects them; log/archive would fail).
 const sanitize = require('./http').sanitizeBody();
 const jsonSmall = express.json({ limit: '64kb', inflate: false, verify: keepRaw });
 const jsonLarge = express.json({ limit: '2mb', verify: keepRaw });
-/** Parser und Bereinigung als eine Middleware. */
+/** Parser and clean-up as one middleware. */
 const withBody = (parser) => (req, res, next) => parser(req, res, (err) => (err ? next(err) : sanitize(req, res, next)));
 const parseSmall = withBody(jsonSmall);
 const parseLarge = withBody(jsonLarge);
@@ -53,7 +53,7 @@ app.use((req, res, next) => {
   return ANON_PREFIXES.some((x) => p === x || p.startsWith(`${x}/`)) ? parseSmall(req, res, next) : next();
 });
 app.use(cookieParser());
-// API-Antworten (Belege, PDFs, Exporte) nie in Browser- oder Proxy-Caches ablegen
+// Never store API responses (documents, PDFs, exports) in browser or proxy caches
 app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   next();
@@ -61,22 +61,24 @@ app.use('/api', (req, res, next) => {
 app.use(requestId());
 app.use(requestLogger());
 app.use(monitoring.metricsMiddleware());
-// Wartungsmodus (Restore): 503 für die API, nur /api/health bleibt erreichbar
-// Fehlermeldungen in der Sprache der Oberfläche (vor allen Routen und Guards, damit jede JSON-Antwort erfasst wird)
+// Maintenance mode (restore): 503 for the API, only /api/health stays reachable
+// Error messages in the language of the interface (before all routes and guards, so that every JSON response is
+// covered)
 app.use('/api', require('./errorMessages').localizeErrors);
 app.use('/api', maintenance.middleware());
-// CSRF-Schutz: schreibende Cookie-Anfragen von fremden Websites ablehnen
+// CSRF protection: reject writing cookie requests from foreign websites
 app.use('/api', sameOriginGuard());
-// Schreibende API-Anfragen nur mit JSON-/Multipart-Körper (415 für Formular-Kodierungen)
+// Writing API requests only with a JSON/multipart body (415 for form encodings)
 app.use('/api', contentTypeGuard());
 
-// --- Betriebs-Endpunkte (öffentlich, nicht limitiert) ---
+// --- Operating endpoints (public, not limited) ---
 app.get('/api/health', (req, res) =>
-  // Öffentlich: keine Version/Laufzeit (erleichtert gezielte Angriffe); Details unter /api/metrics
+  // Public: no version/uptime (would make targeted attacks easier); details under /api/metrics
   res.json({ status: 'ok', now: new Date().toISOString() })
 );
-// Öffentlich: Hinweiszeile, Offline-Betrieb und offene Registrierung für die Oberfläche
-// (BELEGBAUM_HINWEIS, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: Demo-Konto aus `npm run seed` vorhanden
+// Public: notice line, offline mode and open registration for the interface
+// (BELEGBAUM_HINWEIS, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: demo account from `npm
+// run seed` exists
 app.get('/api/instance', async (req, res, next) => {
   try {
     const offline = require('./offline');
@@ -89,7 +91,8 @@ app.get('/api/instance', async (req, res, next) => {
       setup: await auth.setupPending(),
       demo: await auth.demoAccountExists(),
       feedback: require('./feedback').target(),
-      // „Passwort vergessen“ nur mit Mailserver der Instanz (BELEGBAUM_SMTP_HOST); sonst blendet die Anmeldung den Link aus
+      // "Forgot password" only with a mail server of the instance (BELEGBAUM_SMTP_HOST); otherwise the sign-in hides
+      // the link
       password_reset: require('./passwordReset').enabled(),
     });
   } catch (e) {
@@ -104,7 +107,7 @@ app.get('/api/ready', rateLimit({ windowMs: 60000, max: 120, prefix: 'ready' }),
     res.status(503).json({ status: 'unavailable', db: 'down' });
   }
 });
-// Prometheus-Metriken: nur mit Bearer BELEGBAUM_METRICS_TOKEN; ohne Token deaktiviert (404)
+// Prometheus metrics: only with bearer BELEGBAUM_METRICS_TOKEN; disabled without a token (404)
 app.get('/api/metrics', (req, res) => {
   if (!process.env.BELEGBAUM_METRICS_TOKEN) {
     return res.status(404).json({ error: 'Metriken sind deaktiviert (BELEGBAUM_METRICS_TOKEN nicht gesetzt).' });
@@ -115,45 +118,47 @@ app.get('/api/metrics', (req, res) => {
   res.type('text/plain; version=0.0.4; charset=utf-8').send(monitoring.renderPrometheus());
 });
 
-// --- Öffentliche API (mit strengerem Rate-Limit) ---
+// --- Public API (with a stricter rate limit) ---
 const RL_WINDOW = Number(process.env.BELEGBAUM_RATELIMIT_WINDOW_MS || 60000);
 const RL_MAX = Number(process.env.BELEGBAUM_RATELIMIT_MAX || 600);
 const AUTH_MAX = Number(process.env.BELEGBAUM_RATELIMIT_AUTH_MAX || 30);
 const PUBLIC_MAX = Number(process.env.BELEGBAUM_RATELIMIT_PUBLIC_MAX || 120);
 
-// Öffentliche Beleglinks erzeugen PDFs – eigenes Limit. Das Zähl-Pixel ist ausgenommen: Es hat ein eigenes Limit
-// und muss immer das GIF liefern.
+// Public document links generate PDFs – a limit of their own. The tracking pixel is exempt: it has its own limit
+// and must always return the GIF.
 const publicLimit = rateLimit({ windowMs: RL_WINDOW, max: PUBLIC_MAX, prefix: 'public' });
 app.use('/api/public', (req, res, next) => (req.path.startsWith('/track/') ? next() : publicLimit(req, res, next)));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/portal', rateLimit({ windowMs: RL_WINDOW, max: AUTH_MAX, prefix: 'portal' }));
 app.use('/api/portal', require('./routes/portal'));
-// Die enge Bremse gilt für Anmelde- und Kontovorgänge (POST); Lesezugriffe wie /me bei jedem Seitenaufruf zählen wie
-// die übrige API – sonst landen Nutzer hinter einer gemeinsamen IP (Büro, NAT) nach wenigen Aufrufen auf der Anmeldung
+// The tight brake applies to sign-in and account operations (POST); reads such as /me on every page view count like the
+// rest of the API – otherwise users behind a shared IP (office, NAT) end up at the sign-in after a few calls
 const authLimit = rateLimit({ windowMs: RL_WINDOW, max: AUTH_MAX, prefix: 'auth' });
 const authReadLimit = rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'auth-read' });
 app.use('/api/auth', (req, res, next) => (req.method === 'GET' ? authReadLimit : authLimit)(req, res, next));
 app.use('/api/auth', require('./routes/auth'));
-// Zahlungsabläufe (Rückkehr/Abbruch vom Anbieter, Webhooks) – öffentlich, Token im Pfad
+// Payment flows (return/cancellation from the provider, webhooks) – public, token in the path
 app.use('/api/pay', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'pay' }));
 app.use('/api/pay', parseLarge, require('./routes/pay'));
 
-// --- API-Dokumentation (öffentlich) ---
-// Spezifikation in Produktion nur für Angemeldete (BELEGBAUM_PUBLIC_API_DOCS); der Viewer /docs bleibt erreichbar
+// --- API documentation (public) ---
+// In production the specification is only for signed-in users (BELEGBAUM_PUBLIC_API_DOCS); the viewer /docs stays
+// reachable
 app.get('/api/openapi.json', (req, res, next) => (apiDocsPublic() ? next() : requireAuth(req, res, next)), (req, res) =>
   res.json(require('./openapi'))
 );
-// `root` getrennt übergeben: sonst liefert Express 5 404, sobald der Installationspfad einen Punkt-Ordner enthält (~/.local …)
+// pass `root` separately: otherwise Express 5 returns 404 as soon as the installation path contains a dot folder
+// (~/.local …)
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 app.get('/docs', (req, res) => res.sendFile('docs.html', { root: PUBLIC_DIR }));
 
-// --- Geschützte API ---
+// --- Protected API ---
 const api = express.Router();
 api.use(rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'api' }));
 api.use(requireAuth);
-api.use(parseLarge); // große Körper erst nach Rate-Limit und Anmeldung
+api.use(parseLarge); // large bodies only after rate limit and sign-in
 api.use(attachRole);
-api.use('/dashboard', require('./routes/dashboard')); // ohne Sperre: Kennzahlen je Leserecht gefiltert
+api.use('/dashboard', require('./routes/dashboard')); // without a lock: key figures filtered by read right
 api.use('/clients', requireModule('clients'), require('./routes/clients'));
 api.use('/client-groups', requireModule('clients'), require('./routes/clientGroups'));
 api.use('/products', requireModule('products'), require('./routes/products'));
@@ -163,19 +168,19 @@ api.use('/payments', requireModule('payments'), require('./routes/payments'));
 api.use('/gateways', requireModule('admin'), require('./routes/gateways'));
 api.use('/einvoice-inbox', requireModule('admin'), require('./routes/einvoiceInbox'));
 api.use('/expenses', requireModule('expenses'), require('./routes/expenses'));
-// Report-Builder: „Ausführen“ ist per POST erreichbar, aber eine reine Lesefunktion → nur Leserecht
+// Report builder: "run" is reached by POST but is a purely reading function → read right only
 const reportsRead = requireModule('reports', 'read');
 const reportsAccess = requireModule('reports');
 api.use('/reports', (req, res, next) => (req.method === 'POST' && /^\/(builder\/run|saved\/\d+\/run)\/?$/.test(req.path) ? reportsRead : reportsAccess)(req, res, next), require('./routes/reports'));
-api.use('/settings', require('./routes/settings')); // PUT /company + run-jobs: Modul „admin“; Profil/Passwort: jeder
-api.use('/onboard', require('./routes/onboard')); // Onboarding: Status jeder Angemeldete, Beispieldaten nur Eigentümer/Admin (im Router)
+api.use('/settings', require('./routes/settings')); // PUT /company + run-jobs: module "admin"; profile/password: everyone
+api.use('/onboard', require('./routes/onboard')); // Onboarding: state for everyone signed in, sample data only for owner/admin (in the router)
 api.use('/companies', require('./routes/companies'));
 api.use('/dunning', requireModule('invoices'), require('./routes/dunning'));
 api.use('/recurring', requireModule('invoices'), require('./routes/recurring'));
 api.use('/vendors', requireModule('expenses'), require('./routes/vendors'));
-api.use('/attachments', require('./routes/attachments')); // Recht nach Modul der verknüpften Entität
+api.use('/attachments', require('./routes/attachments')); // right according to the module of the linked entity
 api.use('/custom-fields', requireModuleWrite('admin'), require('./routes/customFields'));
-api.use('/email', require('./routes/email')); // Modul „admin“; Mail-Protokoll eines Belegs nach dessen Modul (siehe Router)
+api.use('/email', require('./routes/email')); // module "admin"; mail log of a document according to its module (see the router)
 api.use('/api-tokens', requireModule('admin'), require('./routes/apiTokens'));
 api.use('/webhooks', requireModule('admin'), require('./routes/webhooks'));
 api.use('/exports', requireModule('exports'), require('./routes/exports'));
@@ -186,12 +191,12 @@ api.use('/recurring-expenses', requireModule('expenses'), require('./routes/recu
 api.use('/recurring-quotes', requireModule('quotes'), require('./routes/recurringQuotes'));
 api.use('/exchange-rates', requireModuleWrite('invoices'), require('./routes/exchangeRates'));
 api.use('/audit', requireModule('audit'), require('./routes/audit'));
-api.use('/search', require('./routes/search')); // nur Gruppen mit Leserecht
-api.use('/sync', require('./routes/sync')); // Löschvermerke für die App, je Art nach Leserecht des Moduls
-api.use('/devices', require('./routes/devices')); // Push-Geräte der App (nur App-Sitzung, nie API-Token)
+api.use('/search', require('./routes/search')); // only groups with a read right
+api.use('/sync', require('./routes/sync')); // Deletion notes for the app, each kind according to the read right of its module
+api.use('/devices', require('./routes/devices')); // Push devices of the app (app session only, never an API token)
 api.use('/backups', require('./routes/backups'));
 api.use('/monitoring', require('./routes/monitoring'));
-// Feedback-Knopf: jeder Angemeldete, höchstens 20 je Benutzer und Stunde (siehe src/feedback.js)
+// Feedback button: everyone signed in, at most 20 per user and hour (see src/feedback.js)
 const feedbackLimiter = new (require('./http').RateLimiter)({ windowMs: 60 * 60 * 1000, max: 20 });
 api.post('/feedback', async (req, res) => {
   const fb = require('./feedback');
@@ -209,10 +214,10 @@ api.post('/feedback', async (req, res) => {
   });
   res.status(201).json({ data: row });
 });
-api.use('/', require('./routes/projects')); // /projects, /tasks, /time – Modul „projects“ im Router
+api.use('/', require('./routes/projects')); // /projects, /tasks, /time – module "projects" in the router
 app.use('/api', api);
 
-// --- Statisches Frontend ---
+// --- Static frontend ---
 app.use(express.static(PUBLIC_DIR));
 
 // SPA-Fallback
@@ -220,21 +225,21 @@ app.get(/^(?!\/api\/).*/, (req, res) => {
   res.sendFile('index.html', { root: PUBLIC_DIR });
 });
 
-// Fehlerhandler
+// error handler
 app.use(createErrorHandler({ capture: monitoring.captureError }));
 
 async function start() {
   assertProductionSecret();
-  // Ausstehende Migrationen nur über die geprüfte Update-Prozedur (Vorprüfung, Sicherung, Nachweis), sonst kein Start
+  // Pending migrations only via the checked update procedure (pre-check, backup, proof), otherwise no start
   await require('./wartung').beimStart();
   await db.init();
-  // Login-Sperren aus der Datenbank laden (überstehen Neustarts und Absturzschleifen)
+  // Load login locks from the database (they survive restarts and crash loops)
   await require('./security').throttle.restore();
   await require('./securityChecks').logStartupWarnings();
   server = app.listen(PORT, () => {
     const host = process.env.PGHOST || '127.0.0.1';
     const name = process.env.PGDATABASE || 'belegbaum';
-    // Im Container ist PORT der innere Port; von außen gilt das Port-Mapping (BELEGBAUM_HOST_PORT)
+    // In the container PORT is the inner port; from outside the port mapping applies (BELEGBAUM_HOST_PORT)
     console.log(`\n  Belegbaum läuft auf Port ${PORT}\n`);
     console.log(`  Datenbank: PostgreSQL (${name} @ ${host})\n`);
     require('./scheduler').start();
@@ -242,20 +247,20 @@ async function start() {
   return server;
 }
 
-/** Fährt Scheduler, HTTP-Server und DB-Pool geordnet herunter. */
+/** Shuts down scheduler, HTTP server and database pool in an orderly way. */
 async function shutdown(signal, exitCode = 0) {
   console.log(`\n  ${signal} empfangen – fahre herunter …`);
   try {
     require('./scheduler').stop();
   } catch (_) {
-    /* Scheduler optional */
+    /* the scheduler is optional */
   }
   if (server) await new Promise((resolve) => server.close(resolve));
   try {
     await require('./security').throttle.flush();
     await db.pool.end();
   } catch (_) {
-    /* Pool ggf. bereits geschlossen */
+    /* the pool may already be closed */
   }
   process.exit(exitCode);
 }
@@ -266,8 +271,8 @@ if (require.main === module) {
     monitoring.captureError(reason, { source: 'unhandledRejection' });
   });
   process.on('uncaughtException', (err) => {
-    // Zustand ist danach undefiniert: erfassen und geordnet beenden (Supervisor startet neu)
-    // Spätestens nach 10 s hart beenden, damit der Supervisor neu startet (hängendes Herunterfahren)
+    // The state is undefined after this: capture and exit in an orderly way (the supervisor restarts)
+    // Exit hard after 10 s at the latest, so that the supervisor restarts (hanging shutdown)
     setTimeout(() => process.exit(1), 10000).unref();
     monitoring.captureError(err, { source: 'uncaughtException' }).finally(() => shutdown('uncaughtException', 1));
   });

@@ -21,7 +21,7 @@ function dayDiff(fromIso, toIso) {
   return Math.round((Date.parse(String(toIso).slice(0, 10)) - Date.parse(String(fromIso).slice(0, 10))) / 86400000);
 }
 
-// Bevorzugt die per SQL berechneten Tage (gegen dasselbe Geschäftsdatum), damit Filter und Anzeige übereinstimmen.
+// Prefers the days calculated in SQL (against the same business date), so that filter and display agree.
 function daysOverdue(invoice, now = new Date()) {
   if (invoice.days_overdue != null) return Number(invoice.days_overdue);
   if (!invoice.due_date) return 0;
@@ -29,8 +29,8 @@ function daysOverdue(invoice, now = new Date()) {
 }
 
 /**
- * Verzugszinsen auf die offene Hauptforderung: Saldo × Satz (% p. a.) × Tage / 365.
- * Mahngebühren sind nicht Teil der Zinsbasis.
+ * Default interest on the open principal: balance × rate (% p.a.) × days / 365.
+ * Dunning fees are not part of the interest base.
  */
 function computeInterest(balance, ratePercent, days) {
   const rate = Number(ratePercent) || 0;
@@ -39,17 +39,17 @@ function computeInterest(balance, ratePercent, days) {
   return round((Number(balance) * rate * d) / 100 / 365);
 }
 
-/** Tage bis zur Fälligkeit (positiv = in der Zukunft). */
+/** Days until the due date (positive = in the future). */
 function daysUntil(dateStr, now = new Date()) {
   if (!dateStr) return 0;
   return dayDiff(businessToday(now), dateStr);
 }
 
-/** Ermittelt für eine Rechnung die nächste fällige Mahnstufe (oder null). */
+/** Determines the next dunning level due for an invoice (or null). */
 async function nextLevelFor(invoice, levels) {
   const overdue = daysOverdue(invoice);
   if (overdue <= 0) return null;
-  // Nicht zugestellte Mahnungen zählen nicht – die Stufe wird beim nächsten Lauf erneut versucht
+  // Reminders that were not delivered do not count – the level is tried again in the next run
   const sent = await db.all("SELECT level FROM invoice_reminders WHERE invoice_id=? AND status<>'failed'", invoice.id);
   const sentLevels = new Set(sent.map((s) => s.level));
   let candidate = null;
@@ -59,7 +59,7 @@ async function nextLevelFor(invoice, levels) {
   return candidate;
 }
 
-/** Ermittelt alle mahnfähigen Rechnungen (ohne zu versenden). */
+/** Determines all invoices that can be dunned (without sending). */
 async function preview(company) {
   const levels = await getLevels(company.id);
   const invoices = await db.all(
@@ -82,7 +82,7 @@ async function preview(company) {
   return result;
 }
 
-/** Ermittelt Rechnungen, die in den nächsten Tagen fällig werden (Erinnerung vor Fälligkeit). */
+/** Determines invoices that fall due in the next days (reminder before the due date). */
 async function previewBeforeDue(company) {
   if (!company || !company.reminder_before_enabled) return [];
   const days = Number(company.reminder_before_days) || 3;
@@ -104,7 +104,7 @@ async function previewBeforeDue(company) {
   return result;
 }
 
-/** Versendet eine Zahlungserinnerung vor Fälligkeit (level 0). */
+/** Sends a payment reminder before the due date (level 0). */
 async function sendPreDueReminder(company, invoice) {
   const client = await db.get('SELECT * FROM clients WHERE id=?', invoice.client_id);
   const tpl = await getTemplate(company.id, 'reminder_before', company.locale);
@@ -136,20 +136,20 @@ async function sendPreDueReminder(company, invoice) {
   return { invoice_id: invoice.id, status: mail.status };
 }
 
-/** Führt die Erinnerungen vor Fälligkeit aus. */
+/** Runs the reminders before the due date. */
 async function runBeforeDue(company, budget = {}) {
   const list = await previewBeforeDue(company);
   const results = await sendBudgeted(list, budget, (x) => sendPreDueReminder(company, x.invoice));
   return { count: results.length, items: results, remaining: list.length - results.length };
 }
 
-/** Nach so vielen fehlgeschlagenen Mails in Folge bricht ein Lauf ab (Mailserver offenbar gestört). */
+/** After this many failed mails in a row a run aborts (mail server apparently out of order). */
 const MAX_FAILED_IN_ROW = 3;
 
 /**
- * Versendet die Liste der Reihe nach innerhalb eines Budgets: höchstens `maxPerRun` Mails, bis `deadlineMs` vergangen
- * ist, und nur bis `MAX_FAILED_IN_ROW` Mails in Folge scheitern. Der Rest bleibt fällig und kommt im nächsten Lauf.
- * So hält ein langsamer oder böswilliger Mailserver einer Firma den Scheduler der übrigen Firmen nicht auf.
+ * Sends the list in order within a budget: at most `maxPerRun` mails, until `deadlineMs` has passed, and only until
+ * `MAX_FAILED_IN_ROW` mails in a row fail. The rest stays due and comes in the next run.
+ * This way a slow or malicious mail server of one company does not hold up the scheduler for the other companies.
  * @template T
  * @param {T[]} list
  * @param {{ maxPerRun?: number, deadlineMs?: number }} budget
@@ -168,7 +168,7 @@ async function sendBudgeted(list, { maxPerRun = Infinity, deadlineMs = Infinity 
   return results;
 }
 
-/** Fügt eine Mahngebühr als Position (in der Firmensprache, wie das PDF) hinzu und berechnet die Summen neu. */
+/** Adds a dunning fee as an item (in the company language, like the PDF) and recalculates the totals. */
 async function addFee(invoiceId, fee, locale = 'de') {
   if (!fee || fee <= 0) return;
   const inv = await db.get('SELECT * FROM invoices WHERE id=?', invoiceId);
@@ -214,7 +214,7 @@ async function addFee(invoiceId, fee, locale = 'de') {
   await recalcInvoicePayment(invoiceId);
 }
 
-/** Versendet eine Mahnung für eine Rechnung. */
+/** Sends a dunning letter for an invoice. */
 async function sendReminder(company, invoice, level) {
   const client = await db.get('SELECT * FROM clients WHERE id=?', invoice.client_id);
   const kind = `reminder${Math.min(level.level, 3)}`;
@@ -225,7 +225,7 @@ async function sendReminder(company, invoice, level) {
   const interest = computeInterest(invoice.balance, company.dunning_interest_rate, daysOverdue(invoice));
   const rateText = (Number(company.dunning_interest_rate) || 0).toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 });
   const interestMoney = fmtMoney(interest, cur, loc);
-  // Satz für die Standardvorlagen: leer, solange keine Verzugszinsen anfallen
+  // Sentence for the default templates: empty as long as there is no default interest
   const interestText = en
     ? ` In addition, we charge default interest of ${interestMoney} (${rateText} % p.a. to date).`
     : ` Zusätzlich berechnen wir Verzugszinsen von ${interestMoney} (${rateText} % p. a. bis heute).`;
@@ -242,7 +242,7 @@ async function sendReminder(company, invoice, level) {
   const subject = render(tpl.subject, ctx);
   const body = render(tpl.body, ctx);
   const to = String(client?.email || '').trim();
-  // Stufe vor dem Versand beanspruchen (eindeutiger Index je Rechnung+Stufe): parallele Läufe senden nicht doppelt
+  // Claim the level before sending (unique index per invoice+level): parallel runs do not send twice
   const claim = await db.get(
     `INSERT INTO invoice_reminders (company_id, invoice_id, level, fee, interest, to_email, status) VALUES (?,?,?,0,?,?,'sending')
      ON CONFLICT (invoice_id, level) WHERE status NOT IN ('failed','duplicate') DO NOTHING RETURNING id`,
@@ -256,7 +256,7 @@ async function sendReminder(company, invoice, level) {
   const mail = to
     ? await sendMail(company, { to, subject, text: body, entity: 'invoice', entityId: invoice.id })
     : { status: 'failed', error: 'Keine E-Mail-Adresse' };
-  // Gebühr nur für eine zugestellte Mahnung und nur in offener Periode (sie ändert den Rechnungsbetrag, GoBD)
+  // Fee only for a delivered reminder and only in an open period (it changes the invoice amount, GoBD)
   const delivered = mail.status !== 'failed';
   const fee = delivered && Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0;
   if (fee > 0) await addFee(invoice.id, fee, company.locale);
@@ -270,8 +270,8 @@ async function sendReminder(company, invoice, level) {
 }
 
 /**
- * Führt den Mahnlauf aus (oder simuliert ihn). `maxPerRun`/`deadlineMs` begrenzen den Lauf (siehe `sendBudgeted`);
- * `remaining` nennt die Mahnungen, die auf den nächsten Lauf warten.
+ * Executes the dunning run (or simulates it). `maxPerRun`/`deadlineMs` limit the run (see `sendBudgeted`);
+ * `remaining` names the reminders that wait for the next run.
  * @param {any} company
  * @param {{ dryRun?: boolean, maxPerRun?: number, deadlineMs?: number }} [opts]
  */

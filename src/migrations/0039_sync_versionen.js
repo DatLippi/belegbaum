@@ -1,24 +1,25 @@
 'use strict';
 
 /**
- * Grundlage für Konfliktprüfung und Delta-Sync der Mobile App (ADR-0011).
+ * Basis for the conflict check and delta sync of the mobile app (ADR-0011).
  *
- * 1. `updated_at` an allen synchronisierten Tabellen (`timestamptz`; bei den fünf, die sie noch nicht hatten, neu) und ein
- *    Trigger, der sie bei JEDEM Update auf `now()` setzt. Viele Stellen (Zahlungen, Statuswechsel, Archivierung) setzten sie
- *    bisher nicht von Hand; ohne den Trigger würde ein Delta-Sync solche Änderungen verpassen und die Konfliktprüfung
- *    (`If-Match`) sie nicht bemerken.
- * 2. `sync_tombstones`: Löschvermerke (Firma, Art, ID, Zeitpunkt), geschrieben von einem Trigger nach jedem DELETE. Die App
- *    erfährt darüber, welche Einträge verschwunden sind. Bewusst ohne Fremdschlüssel auf `companies`: Beim Löschen einer
- *    Firma feuern die Trigger der kaskadierend gelöschten Zeilen, der Verweis wäre dann ungültig. Aufbewahrung 90 Tage
- *    (`src/sync.js`), danach bereinigt der Scheduler.
+ * 1. `updated_at` on all synchronised tables (`timestamptz`; new on the five that did not have it yet) and a
+ *    trigger that sets it to `now()` on EVERY update. Many places (payments, status changes, archiving) did not set it
+ *    by hand until now; without the trigger a delta sync would miss such changes and the conflict check
+ *    (`If-Match`) would not notice them.
+ * 2. `sync_tombstones`: deletion notes (company, kind, ID, time), written by a trigger after every DELETE. They tell
+ *    the
+ *    app which entries have disappeared. Deliberately without a foreign key to `companies`: when a company is deleted,
+ *    the triggers of the rows deleted by cascade fire, and the reference would then be invalid. Kept for 90 days
+ *    (`src/sync.js`), after that the scheduler cleans up.
  *
- * 3. `sync_resets`: Zeitpunkte, an denen der Datenbestand ohne Löschvermerke zurückgesetzt wurde (Backup-Restore, Seed-Reset).
- *    Liegt der Abgleichstand der App davor, muss sie alles neu laden (`full_resync_required`).
+ * 3. `sync_resets`: points in time at which the data was reset without deletion notes (backup restore, seed reset).
+ *    If the app's sync state is older, it must load everything again (`full_resync_required`).
  *
- * Die WORM-Tabellen (`audit_chain`, `archive_documents`) bleiben unberührt.
+ * The WORM tables (`audit_chain`, `archive_documents`) stay untouched.
  */
 const TABLES = [
-  // [Tabelle, Name der Art in der API]
+  // [table, name of the kind in the API]
   ['clients', 'clients'],
   ['invoices', 'invoices'],
   ['quotes', 'quotes'],
@@ -28,14 +29,15 @@ const TABLES = [
   ['projects', 'projects'],
   ['products', 'products'],
 ];
-/** Tabellen, denen `updated_at` fehlt. */
+/** Tables that lack `updated_at`. */
 const NEW_COLUMN = ['expenses', 'time_entries', 'tasks', 'projects', 'products'];
 
 module.exports = {
   id: '0039_sync_versionen',
   async up(exec) {
     const columns = NEW_COLUMN.map((t) => `ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();`).join('\n');
-    // `clients` hat seit 0036 einen eigenen Trigger (`belegbaum_clients_touch`) mit derselben Regel: zwei Trigger wären doppelt.
+    // Since 0036 `clients` has its own trigger (`belegbaum_clients_touch`) with the same rule: two triggers would be
+    // redundant.
     const triggers = TABLES.map(
       ([table, entity]) => `
       ${

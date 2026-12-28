@@ -1,18 +1,19 @@
 'use strict';
 
 /**
- * Kleiner, abhängigkeitsfreier XML-Parser für eingehende E-Rechnungen (UBL, CII).
+ * Small XML parser without dependencies for incoming e-invoices (UBL, CII).
  *
- * Bewusst eingeschränkt: DOCTYPE- und ENTITY-Deklarationen werden abgelehnt (keine externen Entitäten, kein
- * „Billion Laughs“), nur die fünf vordefinierten und numerische Zeichenreferenzen werden aufgelöst. Kommentare und
- * Verarbeitungsanweisungen werden übersprungen, CDATA als Text übernommen. Der Parser arbeitet ohne Rekursion
- * (Stapel), die Verschachtelungstiefe ist begrenzt. Elemente behalten Präfix, lokalen Namen und Namensraum-URI.
+ * Limited on purpose: DOCTYPE and ENTITY declarations are rejected (no external entities, no
+ * "billion laughs"), only the five predefined and numeric character references are resolved. Comments and
+ * processing instructions are skipped, CDATA is taken over as text. The parser works without recursion
+ * (stack), the nesting depth is limited. Elements keep prefix, local name and namespace URI.
  *
- * @typedef {{ name: string, local: string, ns: string, attrs: Record<string, string>, children: XmlElement[], text: string }} XmlElement
+ * @typedef {{ name: string, local: string, ns: string, attrs: Record<string, string>, children: XmlElement[], text:
+ *   string }} XmlElement
  */
 
 const MAX_DEPTH = 256;
-// Obergrenzen gegen Speicher-/CPU-Erschöpfung (eine E-Rechnung hat einige hundert bis wenige tausend Elemente)
+// Upper limits against memory/CPU exhaustion (an e-invoice has a few hundred to a few thousand elements)
 const MAX_ELEMENTS = 100000;
 const MAX_ATTRIBUTES = 100;
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -29,7 +30,7 @@ function decodeEntities(s) {
     if (!ref) throw xmlError('„&“ ohne Zeichenreferenz');
     if (ref[0] === '#') {
       const cp = ref[1] === 'x' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
-      // Nur in XML erlaubte Zeichen (kein NUL/Steuerzeichen, keine einzelnen Surrogate) – sonst scheitern spätere Schritte
+      // Only characters allowed in XML (no NUL/control characters, no single surrogates) – otherwise later steps fail
       const allowed = cp === 0x9 || cp === 0xa || cp === 0xd || (cp >= 0x20 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff);
       if (!Number.isFinite(cp) || !allowed) throw xmlError(`ungültige Zeichenreferenz ${m}`);
       return String.fromCodePoint(cp);
@@ -42,7 +43,7 @@ function decodeEntities(s) {
 const NAME_END = /[\s/>]/;
 
 /**
- * XML-Text in einen Elementbaum umwandeln. Liefert das Wurzelelement.
+ * Turn XML text into a tree of elements. Returns the root element.
  * @param {string} input
  * @returns {XmlElement}
  */
@@ -94,7 +95,7 @@ function parseXml(input) {
     } else if (s[lt + 1] === '!') {
       throw xmlError('nicht unterstützte Deklaration');
     } else {
-      // Start-Tag: Name, Attribute (Werte dürfen „>“ enthalten), optional selbstschließend
+      // Start tag: name, attributes (values may contain ">"), optionally self-closing
       let j = lt + 1;
       while (j < s.length && !NAME_END.test(s[j])) j++;
       const name = s.slice(lt + 1, j);
@@ -131,7 +132,7 @@ function parseXml(input) {
       if (parent.el === doc && doc.children.length) throw xmlError('mehr als ein Wurzelelement');
       if (++elementCount > MAX_ELEMENTS) throw xmlError('zu viele Elemente');
       if (Object.keys(attrs).length > MAX_ATTRIBUTES) throw xmlError(`zu viele Attribute in <${name}>`);
-      // Namensräume: xmlns / xmlns:präfix gelten für das Element und seine Kinder
+      // Namespaces: xmlns / xmlns:prefix apply to the element and its children
       let nsMap = parent.nsMap;
       for (const [k, v] of Object.entries(attrs)) {
         if (k === 'xmlns' || k.startsWith('xmlns:')) {
@@ -156,13 +157,13 @@ function parseXml(input) {
   return doc.children[0];
 }
 
-/** Erstes Kindelement mit diesem lokalen Namen. */
+/** First child element with this local name. */
 const child = (el, local) => (el ? el.children.find((c) => c.local === local) || null : null);
-/** Alle Kindelemente mit diesem lokalen Namen. */
+/** All child elements with this local name. */
 const children = (el, local) => (el ? el.children.filter((c) => c.local === local) : []);
 
 /**
- * Elemente entlang eines Pfads lokaler Namen („A/B/C“, Präfixe egal). Liefert alle Treffer der letzten Stufe.
+ * Elements along a path of local names ("A/B/C", prefixes do not matter). Returns all matches of the last level.
  * @param {XmlElement | null} el
  * @param {string} path
  */
@@ -171,9 +172,9 @@ function all(el, path) {
   for (const part of path.split('/')) level = level.flatMap((e) => children(e, part));
   return level;
 }
-/** Erster Treffer eines Pfads oder null. */
+/** First match of a path or null. */
 const first = (el, path) => all(el, path)[0] || null;
-/** Getrimmter Text des ersten Treffers ('' wenn nicht vorhanden). */
+/** Trimmed text of the first match ('' if there is none). */
 const text = (el, path) => {
   const e = path ? first(el, path) : el;
   return e ? e.text.trim() : '';

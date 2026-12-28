@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Wiederkehrende Angebote (Spiegel von `recurring_invoices`): Gültigkeit in Tagen statt Zahlungsziel,
- * kein Auto-Versand – erzeugt wird ein Entwurf oder ein als „versendet“ markiertes Angebot.
+ * Recurring quotes (mirror of `recurring_invoices`): validity in days instead of a payment term,
+ * no automatic sending – the result is a draft or a quote marked as "sent".
  */
 module.exports = {
   id: '0009_recurring_quotes',

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Onboarding: Spalte für Welcome-Screen-Status.
- * users.onboarding_seen_at TIMESTAMP NULL – wird gesetzt, wenn der Benutzer den Welcome-Screen gesehen hat.
+ * Onboarding: column for the state of the welcome screen.
+ * users.onboarding_seen_at TIMESTAMP NULL – set once the user has seen the welcome screen.
  */
 
 module.exports = {

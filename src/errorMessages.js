@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Fehlermeldungen des Servers in der Sprache der Oberfläche (ADR-0008). Der Code wirft weiterhin deutsche Meldungen;
- * `localizeErrors` übersetzt sie beim Antworten anhand dieses Katalogs (Deutsch → Englisch). `{0}`, `{1}` … stehen für
- * eingesetzte Werte; die werden selbst über TERMS übersetzt, wenn sie deutsche Begriffe sind (Modul, Feld, „Schreibrecht“).
- * Ein Schlüssel mit Leerzeichen am Ende ist ein Präfix (Rest bleibt, z. B. Meldungen externer Anbieter).
- * Vollständigkeit prüft test/errorMessages.test.js gegen alle Meldungen im Quellcode.
+ * Server error messages in the language of the interface (ADR-0008). The code still throws German messages;
+ * `localizeErrors` translates them in the response using this catalogue (German → English). `{0}`, `{1}` … stand for
+ * inserted values; these are themselves translated via TERMS if they are German terms (module, field, "Schreibrecht").
+ * A key with a space at the end is a prefix (the rest stays, e.g. messages of external providers).
+ * test/errorMessages.test.js checks completeness against all messages in the source code.
  */
 
 const EN = {
@@ -436,13 +436,13 @@ const EN = {
   '„{0}“: höchstens {1} Einträge erlaubt.': '“{0}”: at most {1} entries allowed.',
 };
 
-/** Deutsche Begriffe, die als Wert in Meldungen eingesetzt werden (Module, Verweisarten, Importfelder …). */
+/** German terms that are inserted into messages as a value (modules, reference types, import fields …). */
 const TERMS = {
   Schreibrecht: 'write access',
   Leserecht: 'read access',
   'ein Entwurf': 'a draft',
   storniert: 'cancelled',
-  // Module (src/permissions.js)
+  // modules (src/permissions.js)
   Rechnungen: 'Invoices',
   Angebote: 'Quotes',
   Kunden: 'Clients',
@@ -454,7 +454,7 @@ const TERMS = {
   'Export & Import': 'Export & import',
   'Archiv & GoBD': 'Archive & GoBD',
   Verwaltung: 'Administration',
-  // Verweisarten (src/ownership.js)
+  // reference types (src/ownership.js)
   Kunde: 'Client',
   Kundengruppe: 'Client group',
   Rechnung: 'Invoice',
@@ -468,7 +468,7 @@ const TERMS = {
   Bestellung: 'Purchase order',
   Zeiteintrag: 'Time entry',
   Teammitglied: 'Team member',
-  // Importfelder (src/importer.js)
+  // import fields (src/importer.js)
   Betrag: 'Amount',
   Budget: 'Budget',
   Datum: 'Date',
@@ -485,7 +485,7 @@ const TERMS = {
   Stundensatz: 'Hourly rate',
   Zahlungsdatum: 'Payment date',
 };
-/** Eingesetzte Werte mit Muster (Report-Builder: „Filter 2“ …). @type {Array<[RegExp, string]>} */
+/** Inserted values with a pattern (report builder: "Filter 2" …). @type {Array<[RegExp, string]>} */
 const TERM_PATTERNS = [
   [/^Filter (\d+)$/, 'Filter $1'],
   [/^Gruppierung (\d+)$/, 'Grouping $1'],
@@ -493,9 +493,9 @@ const TERM_PATTERNS = [
 ];
 
 /**
- * Muster (mit Platzhaltern oder Präfix) → feste Textteile; spezifischere (längerer fester Text) zuerst. Gematcht wird
- * ohne reguläre Ausdrücke (indexOf, linear): Regex mit mehreren `(.+?)` liefen bei langen Werten aus Anfragen in
- * kubisches Backtracking und blockierten die ganze Instanz (ReDoS).
+ * Patterns (with placeholders or prefix) → fixed text parts; more specific ones (longer fixed text) first. Matching
+ * works without regular expressions (indexOf, linear): regexes with several `(.+?)` ran into cubic backtracking on long
+ * values from requests and blocked the whole instance (ReDoS).
  */
 const PATTERNS = Object.entries(EN)
   .filter(([de]) => /\{\d+\}/.test(de) || de.endsWith(' '))
@@ -506,7 +506,7 @@ const PATTERNS = Object.entries(EN)
   .sort((a, b) => b.weight - a.weight);
 
 /**
- * Meldung gegen ein Muster prüfen: feste Teile der Reihe nach (Platzhalter nie leer, kürzester Treffer wie `(.+?)`).
+ * Check a message against a pattern: fixed parts in order (placeholders never empty, shortest match like `(.+?)`).
  * @returns {{ values: string[], rest: string } | null}
  */
 function matchPattern(p, message) {
@@ -521,7 +521,7 @@ function matchPattern(p, message) {
       if (!message.endsWith(lit)) return null;
       idx = message.length - lit.length;
     } else {
-      if (!lit) return null; // zwei Platzhalter ohne Text dazwischen: nicht eindeutig
+      if (!lit) return null; // two placeholders without text in between: ambiguous
       idx = message.indexOf(lit, pos + 1);
     }
     if (idx < pos + 1) return null;
@@ -534,13 +534,13 @@ function matchPattern(p, message) {
 
 /** @type {Map<string, string> | null} */
 let reportTerms = null;
-/** Deutsche Report-Builder-Begriffe (Feld, Operator …) → englische; erst bei Bedarf geladen. */
+/** German report builder terms (field, operator …) → English ones; loaded only when needed. */
 function reportTerm(v) {
   if (!reportTerms) reportTerms = require('./reportBuilder').labelTermsEn();
   return reportTerms.get(v);
 }
 
-/** Eingesetzten Wert übersetzen, falls er ein bekannter deutscher Begriff ist; sonst unverändert. */
+/** Translate an inserted value if it is a known German term; otherwise unchanged. */
 function term(v) {
   if (Object.prototype.hasOwnProperty.call(TERMS, v)) return TERMS[v];
   for (const [re, out] of TERM_PATTERNS) if (re.test(v)) return v.replace(re, out);
@@ -549,7 +549,7 @@ function term(v) {
 }
 
 /**
- * Meldung in die Sprache `locale` übersetzen (derzeit `en`; sonst unverändert). Unbekannte Meldungen bleiben Deutsch.
+ * Translate a message into the language `locale` (currently `en`; otherwise unchanged). Unknown messages stay German.
  * @param {unknown} message
  * @param {string} [locale]
  */
@@ -570,7 +570,7 @@ function translateError(message, locale) {
 
 const LOCALES = ['de', 'en'];
 
-/** Sprache für Fehlermeldungen: angezeigte Oberfläche (Header) → Portal-Firma → Benutzer → Deutsch. */
+/** Language for error messages: displayed interface (header) → portal company → user → German. */
 function errorLocale(req) {
   const header = String(req.headers['x-ui-locale'] || '').slice(0, 2).toLowerCase();
   if (LOCALES.includes(header)) return header;
@@ -580,8 +580,8 @@ function errorLocale(req) {
 }
 
 /**
- * Express-Middleware: übersetzt `error` sowie Meldungen je Zeile/Beleg (`data.errors[].message`,
- * `data.warnings[].message`, `data.items[].error`) in JSON-Antworten.
+ * Express middleware: translates `error` and messages per row/document (`data.errors[].message`,
+ * `data.warnings[].message`, `data.items[].error`) in JSON responses.
  */
 function localizeErrors(req, res, next) {
   const json = res.json.bind(res);

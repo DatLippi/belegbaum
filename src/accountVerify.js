@@ -1,15 +1,15 @@
 'use strict';
 
 /**
- * Bestätigung der E-Mail-Adresse bei der Selbstregistrierung. Aktiv, sobald die Instanz einen eigenen Mailserver hat
- * (BELEGBAUM_SMTP_HOST) oder BELEGBAUM_REGISTRATION_VERIFY=1 gesetzt ist. Dann:
- * - neue Konten können sich erst nach Klick auf den Link anmelden,
- * - die Registrierung antwortet für neue und bekannte Adressen gleich (keine Konto-Enumeration); bekannte Adressen
- *   bekommen stattdessen einen Hinweis per Mail,
- * - eine neue Profiladresse gilt erst, wenn der Link an diese Adresse eingelöst ist (`sendEmailChange`,
- *   `consumeEmailChange`); die bisherige Adresse erfährt davon.
- * Hier liegt auch der Versand der Systemmails (`sendSystemMail`), den Einladungen und „Passwort vergessen“
- * (`src/passwordReset.js`) mitbenutzen.
+ * Confirmation of the email address on self-registration. Active as soon as the instance has its own mail server
+ * (BELEGBAUM_SMTP_HOST) or BELEGBAUM_REGISTRATION_VERIFY=1 is set. Then:
+ * - new accounts can only sign in after clicking the link,
+ * - registration answers the same for new and known addresses (no account enumeration); known addresses get a notice
+ *   by mail instead,
+ * - a new profile address only applies once the link sent to that address has been redeemed (`sendEmailChange`,
+ *   `consumeEmailChange`); the previous address is told about it.
+ * Sending of system mails (`sendSystemMail`) lives here too; invitations and "forgot password"
+ * (`src/passwordReset.js`) use it as well.
  */
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
@@ -18,10 +18,10 @@ const db = require('./db');
 const VERIFY_HOURS = 24;
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
-/** Sprache einer Konto-Mail: Englisch nur, wenn die Oberfläche bzw. das Konto Englisch ist. */
+/** Language of an account mail: English only if the interface or the account is English. */
 const accountLocale = (locale) => (String(locale || '').slice(0, 2) === 'en' ? 'en' : 'de');
 
-/** Texte der Konto-Mails (Deutsch und Englisch). */
+/** Texts of the account mails (German and English). */
 const TEXTS = {
   de: {
     verify_subject: 'Belegbaum: E-Mail-Adresse bestätigen',
@@ -62,15 +62,15 @@ function verificationRequired(env = process.env) {
   return !!env.BELEGBAUM_SMTP_HOST || String(env.BELEGBAUM_REGISTRATION_VERIFY || '').trim() === '1';
 }
 
-/** Hat die Instanz einen eigenen Mailserver für Systemmails (`BELEGBAUM_SMTP_HOST`)? */
+/** Does the instance have its own mail server for system mails (`BELEGBAUM_SMTP_HOST`)? */
 function systemMailConfigured(env = process.env) {
   return !!String(env.BELEGBAUM_SMTP_HOST || '').trim();
 }
 
 /**
- * Systemmail über den Mailserver der Instanz (BELEGBAUM_SMTP_*); ohne Server nur ins Log (Entwicklung).
- * Geht bewusst nicht über `netGuard`: Der Server ist vom Betreiber gesetzt, nicht von einer Firma, und Systemmails
- * (Bestätigung, Einladung, Passwort vergessen, Feedback) laufen deshalb auch im Offline-Betrieb (`BELEGBAUM_OFFLINE=1`).
+ * System mail via the mail server of the instance (BELEGBAUM_SMTP_*); without a server only to the log (development).
+ * Deliberately does not go through `netGuard`: the server is set by the operator, not by a company, and system mails
+ * (confirmation, invitation, forgot password, feedback) therefore also work in offline mode (`BELEGBAUM_OFFLINE=1`).
  */
 async function sendSystemMail({ to, subject, text }) {
   const host = process.env.BELEGBAUM_SMTP_HOST;
@@ -95,7 +95,7 @@ async function sendSystemMail({ to, subject, text }) {
   }
 }
 
-/** Bestätigungslink ausstellen und senden; `locale` ist die Sprache der Oberfläche bei der Registrierung. */
+/** Issue and send a confirmation link; `locale` is the interface language at registration. */
 async function sendVerification(user, baseUrl, locale = 'de') {
   const token = crypto.randomBytes(32).toString('base64url');
   await db.run(
@@ -110,21 +110,21 @@ async function sendVerification(user, baseUrl, locale = 'de') {
   return token;
 }
 
-/** Hinweis an eine bereits registrierte Adresse (statt verräterischer Fehlermeldung bei der Registrierung). */
+/** Notice to an address that is already registered (instead of a revealing error message at registration). */
 async function sendAlreadyRegistered(email, baseUrl, locale = 'de') {
   const tx = TEXTS[accountLocale(locale)];
   await sendSystemMail({ to: email, subject: tx.known_subject, text: tx.known_text(baseUrl) });
 }
 
-/** Alle offenen Bestätigungslinks eines Kontos entwerten (neue Registrierung für dieselbe Adresse). */
+/** Invalidate all open confirmation links of an account (new registration for the same address). */
 async function revokeVerifications(userId) {
   await db.run("UPDATE user_tokens SET used_at=now() WHERE user_id=? AND purpose='verify' AND used_at IS NULL", userId);
 }
 
 /**
- * Link einlösen → Benutzer (bestätigt), `'password'` (Passwort passt nicht, Link bleibt gültig) oder null.
- * Das Passwort bindet die Bestätigung an die Person, die sich registriert hat: Wer nur das Postfach hat, aktiviert
- * keine fremden Zugangsdaten. Nach der Bestätigung steigt `token_version`, ältere Sitzungen enden.
+ * Redeem a link → user (confirmed), `'password'` (password does not match, link stays valid) or null.
+ * The password ties the confirmation to the person who registered: whoever only has the mailbox does not activate
+ * someone else's credentials. After the confirmation `token_version` goes up and older sessions end.
  * @param {unknown} token
  * @param {string} password
  */
@@ -149,16 +149,16 @@ async function consumeVerification(token, password) {
   );
 }
 
-/** Gültigkeit des Links für eine neue Profiladresse in Stunden. */
+/** Validity of the link for a new profile address, in hours. */
 const EMAIL_CHANGE_HOURS = 24;
 
 /**
- * Neue Profiladresse vormerken und den Bestätigungslink an genau diese Adresse senden; ältere offene Wechsel des
- * Kontos verfallen. Die bisherige Adresse bekommt einen Hinweis. `users.email` bleibt bis zur Einlösung unverändert.
+ * Note a new profile address and send the confirmation link to exactly this address; older open changes of the
+ * account expire. The previous address gets a notice. `users.email` stays unchanged until the link is redeemed.
  * @param {{ id: number, email: string }} user
- * @param {string} newEmail normalisierte neue Adresse
- * @param {string} baseUrl öffentliche Adresse der Instanz
- * @param {string} [locale] Sprache der Oberfläche (de/en)
+ * @param {string} newEmail normalised new address
+ * @param {string} baseUrl public address of the instance
+ * @param {string} [locale] interface language (de/en)
  */
 async function sendEmailChange(user, newEmail, baseUrl, locale = 'de') {
   const token = crypto.randomBytes(32).toString('base64url');
@@ -177,10 +177,10 @@ async function sendEmailChange(user, newEmail, baseUrl, locale = 'de') {
 }
 
 /**
- * Link für eine neue Profiladresse einlösen. Nur das Konto, das den Wechsel angefordert hat, kann ihn bestätigen.
- * Ergebnis: der aktualisierte Benutzer, `'taken'` (Adresse inzwischen vergeben) oder null (Link ungültig/abgelaufen).
- * Danach steigt `token_version`, andere Sitzungen enden.
- * @param {number} userId angemeldeter Benutzer
+ * Redeem the link for a new profile address. Only the account that requested the change can confirm it.
+ * Result: the updated user, `'taken'` (address assigned in the meantime) or null (link invalid/expired).
+ * After that `token_version` goes up and other sessions end.
+ * @param {number} userId signed-in user
  * @param {unknown} token
  */
 async function consumeEmailChange(userId, token) {

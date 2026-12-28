@@ -10,7 +10,7 @@ const { translator } = require('./i18n');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
-/** Marker für einen veralteten Stand (`expectedVersion`); die Route macht daraus 409 mit dem aktuellen Beleg. */
+/** Marker for an outdated state (`expectedVersion`); the route turns it into 409 with the current document. */
 const staleVersion = () => Object.assign(new Error('Der Datensatz wurde inzwischen geändert.'), { status: 409, stale: true });
 
 async function loadItems(q, table, fk, id) {
@@ -19,7 +19,7 @@ async function loadItems(q, table, fk, id) {
 
 async function saveItems(q, table, fk, docId, items) {
   await q.run(`DELETE FROM ${table} WHERE ${fk} = ?`, docId);
-  // Nur Rechnungspositionen kennen Anzahlungs-Abzugszeilen (`deposit_invoice_id`)
+  // Only invoice items know deposit deduction lines (`deposit_invoice_id`)
   const withDeposit = table === 'invoice_items';
   let order = 0;
   for (const it of items || []) {
@@ -44,12 +44,12 @@ async function saveItems(q, table, fk, docId, items) {
   }
 }
 
-/** Rechnung mit Positionen + Restbetrag laden. */
+/** Load an invoice with items + open balance. */
 async function getInvoice(companyId, id, q = db) {
   const inv = await q.get('SELECT * FROM invoices WHERE id = ? AND company_id = ?', id, companyId);
   if (!inv) return null;
   inv.items = await loadItems(q, 'invoice_items', 'invoice_id', id);
-  // Kunde nur aus derselben Firma laden (Mandantentrennung, auch bei Altdaten)
+  // Load the client only from the same company (tenant separation, also for old data)
   inv.client = clientWithoutSecrets(await q.get('SELECT * FROM clients WHERE id = ? AND company_id = ?', inv.client_id, companyId)) || null;
   inv.balance = round(inv.total - inv.amount_paid);
   await attachDepositInfo(companyId, inv, q);
@@ -57,8 +57,8 @@ async function getInvoice(companyId, id, q = db) {
 }
 
 /**
- * Anzahlungs-Verweise lesbar machen: Nummer der Schlussrechnung bzw. des Angebots einer
- * Anzahlungsrechnung und die in einer Schlussrechnung angerechneten Anzahlungen.
+ * Make deposit references readable: number of the final invoice or of the quote of a
+ * deposit invoice, and the deposits applied in a final invoice.
  */
 async function attachDepositInfo(companyId, inv, q = db) {
   if (inv.is_deposit) {
@@ -82,7 +82,7 @@ async function attachDepositInfo(companyId, inv, q = db) {
   return inv;
 }
 
-/** Gutschrift: Nummer und Datum der gutgeschriebenen Rechnung (`credit_for`, für den Verweis in der E-Rechnung). */
+/** Credit note: number and date of the credited invoice (`credit_for`, for the reference in the e-invoice). */
 async function attachCreditFor(companyId, inv, q = db) {
   if (inv && inv.invoice_type === 'credit' && inv.credit_for_invoice_id && !inv.credit_for) {
     inv.credit_for = (await q.get('SELECT number, invoice_date FROM invoices WHERE id=? AND company_id=?', inv.credit_for_invoice_id, companyId)) || null;
@@ -90,7 +90,7 @@ async function attachCreditFor(companyId, inv, q = db) {
   return inv;
 }
 
-/** Rechnung mit allem, was E-Rechnung und ZUGFeRD-PDF brauchen (Positionen, Kunde, Anzahlungen, Ursprungsrechnung). */
+/** Invoice with everything that the e-invoice and the ZUGFeRD PDF need (items, client, deposits, original invoice). */
 async function getInvoiceForEinvoice(companyId, id, q = db) {
   return attachCreditFor(companyId, await getInvoice(companyId, id, q), q);
 }
@@ -105,11 +105,11 @@ async function getQuote(companyId, id, q = db) {
 
 const ZERO_TAX_MODES = ['reverse_charge', 'intra_eu', 'export'];
 
-/** Bestandsänderung durch Belegpositionen (direction -1 = Verbrauch, +1 = Rückgabe). */
+/** Stock change caused by document items (direction -1 = consumption, +1 = return). */
 async function stockMove(q, items, direction, companyId) {
   for (const it of items || []) {
     if (!it.product_id) continue;
-    // Nur Produkte der eigenen Firma (Defense-in-Depth zusätzlich zu assertOwned in den Routen)
+    // Only products of the own company (defence in depth in addition to assertOwned in the routes)
     const p = await q.get('SELECT id, track_stock FROM products WHERE id = ? AND company_id = ?', it.product_id, companyId);
     if (!p || !p.track_stock) continue;
     await q.run(
@@ -132,24 +132,24 @@ function applyTaxMode(items, taxMode) {
 }
 
 /**
- * Positionen aus einer Anfrage übernehmen: Anzahlungs-Abzugszeilen (`deposit_invoice_id`)
- * dürfen nur serverseitig entstehen (Anrechnung), nie aus einem Request-Body.
+ * Take over items from a request: deposit deduction lines (`deposit_invoice_id`)
+ * may only be created on the server (application of a deposit), never from a request body.
  */
 const stripDepositLines = (items) =>
   (items || []).filter((it) => !isDepositDeduction(it)).map((it) => ({ ...it, deposit_invoice_id: null }));
 
 /**
- * Rechnung innerhalb einer Transaktion anlegen.
- * `opts.depositQuoteId` markiert sie als Anzahlungsrechnung zu diesem Angebot,
- * `opts.keepDepositLines` übernimmt Abzugszeilen (nur für serverseitig erzeugte Positionen).
+ * Create an invoice within a transaction.
+ * `opts.depositQuoteId` marks it as a deposit invoice for this quote,
+ * `opts.keepDepositLines` takes over deduction lines (only for items created on the server).
  */
 const badInput = (message) => Object.assign(new Error(message), { status: 400 });
 const finiteOrMissing = (v) => v === undefined || v === null || v === '' || Number.isFinite(Number(v));
 const inRange = (v, min, max) => v === undefined || v === null || v === '' || (Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max);
 
 /**
- * Wertebereiche eines Belegs (Rechnung/Angebot) vor dem Speichern: Zahlen endlich, Prozentsätze 0–100, Belegrabatt nicht
- * negativ, Wechselkurs > 0. Negative Mengen/Preise bleiben erlaubt (Korrekturzeilen).
+ * Value ranges of a document (invoice/quote) before saving: numbers finite, percentages 0–100, document discount not
+ * negative, exchange rate > 0. Negative quantities/prices stay allowed (correction lines).
  */
 function assertDocumentInput(data) {
   if (Array.isArray(data.items) && data.items.length > 1000) throw badInput('Höchstens 1000 Positionen je Beleg');
@@ -224,7 +224,7 @@ async function createInvoice(company, data, opts = {}) {
   return db.tx((t) => createInvoiceTx(t, company, data, opts));
 }
 
-/** Wirft 409, wenn die Rechnung eine bereits angerechnete Anzahlungsrechnung ist. */
+/** Throws 409 if the invoice is a deposit invoice that has already been applied. */
 async function assertDepositNotApplied(companyId, inv, q = db) {
   if (!inv || !inv.is_deposit || !inv.deposit_applied_to) return;
   const final = await q.get('SELECT number FROM invoices WHERE id=? AND company_id=?', inv.deposit_applied_to, companyId);
@@ -236,26 +236,28 @@ async function assertDepositNotApplied(companyId, inv, q = db) {
 }
 
 /**
- * Rechnung ändern. Mit `expectedVersion` (der `updated_at`-Stand, den der Aufrufer geändert hat) prüft die Änderung unter der
- * Zeilensperre, ob der Stand noch stimmt; sonst wirft sie einen Fehler mit `stale: true` (die Route macht daraus 409).
+ * Change an invoice. With `expectedVersion` (the `updated_at` state that the caller changed) the change checks under
+ * the
+ * row lock whether the state still matches; otherwise it throws an error with `stale: true` (the route turns it into
+ * 409).
  */
 async function updateInvoice(company, id, data, { expectedVersion = null } = {}) {
   assertDocumentInput(data);
   return db.tx(async (t) => {
-    // Zeile sperren: gleichzeitiges Anrechnen/Freigeben von Anzahlungen sieht sonst einen veralteten Stand
+    // Lock the row: otherwise simultaneous application/release of deposits sees an outdated state
     const existing = await t.get('SELECT * FROM invoices WHERE id = ? AND company_id = ? FOR UPDATE', id, company.id);
     if (!existing) return null;
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
     assertPeriodOpen(company, existing.invoice_date);
     assertPeriodOpen(company, data.invoice_date);
     await assertDepositNotApplied(company.id, existing, t);
-    // Die Nummer einer ausgestellten Rechnung ist festgeschrieben (GoBD: lückenlos, eindeutig)
+    // The number of an issued invoice is fixed (GoBD: without gaps, unique)
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
       throw badInput('Die Nummer einer ausgestellten Rechnung kann nicht geändert werden.');
     }
     const oldItems = await loadItems(t, 'invoice_items', 'invoice_id', id);
     const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, data));
-    // Anzahlungsabzüge bleiben erhalten und werden nur serverseitig geführt (nicht aus dem Body)
+    // Deposit deductions are kept and are maintained only on the server (not from the body)
     const deductions = oldItems.filter(isDepositDeduction);
     if (
       deductions.length &&
@@ -265,10 +267,10 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     }
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, stripDepositLines(data.items))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
-    // Bestand der alten Positionen zurückbuchen
+    // Book back the stock of the old items
     if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);
     else if (existing.invoice_type === 'credit') await stockMove(t, oldItems, -1, company.id);
-    // Neuer Empfänger → neuer öffentlicher Link: Wer den alten Link hat, sieht den Beleg des neuen Kunden nicht
+    // New recipient → new public link: whoever has the old link does not see the new client's document
     if (data.client_id && Number(data.client_id) !== Number(existing.client_id)) {
       await t.run('UPDATE invoices SET public_token=? WHERE id=? AND company_id=?', token(), existing.id, company.id);
     }
@@ -303,7 +305,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     await saveItems(t, 'invoice_items', 'invoice_id', id, calc.items);
     if (existing.invoice_type === 'invoice') await stockMove(t, calc.items, -1, company.id);
     else if (existing.invoice_type === 'credit') await stockMove(t, calc.items, 1, company.id);
-    // Status aus Zahlungen/Fälligkeit neu ableiten (z.B. paid/partial erhalten)
+    // Derive the status again from payments/due date (e.g. keep paid/partial)
     await recalcInvoicePayment(id, t);
     return getInvoice(company.id, id, t);
   });
@@ -312,11 +314,11 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
 async function recalcInvoicePayment(invoiceId, q = db) {
   const inv = await q.get('SELECT * FROM invoices WHERE id = ?', invoiceId);
   if (!inv) return;
-  // Nur Zahlungen derselben Firma zählen – fremde Buchungen dürfen den Stand nie verändern
+  // Count only payments of the same company – foreign bookings must never change the state
   const paid = (await q.get('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ? AND company_id = ?', invoiceId, inv.company_id)).s;
   const balance = round(inv.total - paid);
   let status = inv.status;
-  // Stornierte Rechnungen behalten ihren Status (eine spätere Zahlung „reaktiviert“ sie nicht)
+  // Cancelled invoices keep their status (a later payment does not "reactivate" them)
   if (status === 'cancelled') {
     await q.run(`UPDATE invoices SET amount_paid=?, balance=?, updated_at=now() WHERE id=?`, round(paid), balance, invoiceId);
     return;
@@ -333,9 +335,9 @@ async function recalcInvoicePayment(invoiceId, q = db) {
 }
 
 /**
- * Bucht eine Zahlung auf eine Rechnung (Nummer aus dem Nummernkreis, Zahlung anlegen,
- * Rechnungsstand neu berechnen). Muss in einer Transaktion `t` laufen; die Periodensperre
- * prüft der Aufrufer vorher. Gemeinsam genutzt von der Zahlungsroute und vom CSV-Import.
+ * Books a payment on an invoice (number from the number range, create the payment,
+ * recalculate the invoice state). Must run in a transaction `t`; the caller checks the
+ * period lock beforehand. Shared by the payment route and the CSV import.
  */
 async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes }) {
   const number = await nextNumber(company, 'payment', t);
@@ -393,7 +395,7 @@ async function createQuote(company, data) {
   });
 }
 
-/** Angebot ändern; `expectedVersion` wie bei [updateInvoice]. */
+/** Change a quote; `expectedVersion` as in [updateInvoice]. */
 async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
   assertDocumentInput(data);
   assertPeriodOpen(company, data.quote_date);
@@ -402,20 +404,20 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     if (!existing) return null;
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
     const clientId = data.client_id || existing.client_id;
-    // Altbestand ohne eigenen Steuermodus (NULL) bekommt beim Speichern den des Kunden
+    // Older data without its own tax mode (NULL) gets that of the client on saving
     const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, { ...data, client_id: clientId }));
     const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, data.items), taxMode);
     const calc = calculateTotals(items, data.discount, data.is_amount_discount);
     assertPeriodOpen(company, existing.quote_date);
-    // Angenommene bzw. umgewandelte Angebote sind Vertragsgrundlage → nicht mehr änderbar
+    // Accepted or converted quotes are the basis of a contract → can no longer be changed
     if (existing.status === 'approved' || existing.status === 'converted' || existing.converted_invoice_id) {
       throw badInput('Angenommene oder umgewandelte Angebote können nicht mehr geändert werden.');
     }
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
       throw badInput('Die Nummer eines versendeten Angebots kann nicht geändert werden.');
     }
-    // Mit Anzahlungsrechnungen: Kunde, Währung und Steuermodus bleiben, und die Angebotssumme (netto) darf nicht
-    // unter die schon abgerechneten Anzahlungen fallen (sonst negative Schlussrechnung)
+    // With deposit invoices: client, currency and tax mode stay, and the quote total (net) must not fall below
+    // the deposits already invoiced (otherwise a negative final invoice)
     const deposits = (await listQuoteDeposits(company.id, id, t)).filter((d) => d.status !== 'cancelled');
     if (deposits.length) {
       const changed = (a, b) => b !== undefined && b !== null && b !== '' && String(a) !== String(b);
@@ -427,7 +429,7 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
         throw badInput('Die Angebotssumme darf nicht unter die bereits abgerechneten Anzahlungen fallen.');
       }
     }
-    // Neuer Empfänger → neuer öffentlicher Link: Wer den alten Link hat, sieht den Beleg des neuen Kunden nicht
+    // New recipient → new public link: whoever has the old link does not see the new client's document
     if (data.client_id && Number(data.client_id) !== Number(existing.client_id)) {
       await t.run('UPDATE quotes SET public_token=? WHERE id=? AND company_id=?', token(), existing.id, company.id);
     }
@@ -461,13 +463,13 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
 }
 
 /* ------------------------------------------------------------------ *
- * Anzahlungs-/Abschlagsrechnungen
+ * Deposit/progress invoices
  * ------------------------------------------------------------------ */
 
-/** Nettobetrag eines Belegs nach Belegrabatt. */
+/** Net amount of a document after the document discount. */
 const netOf = (doc) => round((Number(doc.subtotal) || 0) - (Number(doc.discount_total) || 0));
 
-/** Zahl im Format der Firmensprache (für Positionstexte). */
+/** Number in the format of the company language (for item texts). */
 function fmtNum(company, n, digits = 2) {
   const locale = company && company.locale === 'en' ? 'en-US' : 'de-DE';
   return Number(n).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: digits });
@@ -478,7 +480,7 @@ function fmtDocDate(company, d) {
   return company && company.locale === 'en' ? `${m}/${day}/${y}` : `${day}.${m}.${y}`;
 }
 
-/** Nicht stornierte Anzahlungsrechnungen eines Angebots (inkl. Entwürfe). */
+/** Deposit invoices of a quote that are not cancelled (including drafts). */
 async function listQuoteDeposits(companyId, quoteId, q = db) {
   return q.all(
     `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total,
@@ -491,8 +493,8 @@ async function listQuoteDeposits(companyId, quoteId, q = db) {
 }
 
 /**
- * Legt eine Anzahlungsrechnung zu einem Angebot an: `{ percent }` oder `{ amount }` (netto).
- * Bei mehreren Steuersätzen entsteht je Satz eine anteilige Position. Das Angebot bleibt unverändert.
+ * Creates a deposit invoice for a quote: `{ percent }` or `{ amount }` (net).
+ * With several tax rates there is one proportional item per rate. The quote stays unchanged.
  */
 async function createDepositInvoice(company, quoteId, body = {}) {
   const hasPercent = body.percent !== undefined && body.percent !== null && body.percent !== '';
@@ -505,7 +507,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
   assertPeriodOpen(company, invoiceDate);
 
   return db.tx(async (t) => {
-    // Angebot sperren, damit parallele Anzahlungen die Obergrenze nicht gemeinsam überschreiten
+    // Lock the quote so that parallel deposits do not exceed the upper limit together
     const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=? FOR UPDATE', quoteId, company.id);
     if (!quote) throw httpError(404, 'Angebot nicht gefunden');
     if (quote.status === 'converted' || quote.converted_invoice_id) {
@@ -528,7 +530,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
       );
     }
 
-    // Anteile je Steuersatz; Rundungsrest auf den letzten Satz
+    // Shares per tax rate; the rounding remainder goes to the last rate
     const groups = calc.tax_breakdown.filter((g) => g.net !== 0);
     const tr = translator(company.locale);
     const percent = hasPercent ? value : round((net / quoteNet) * 10000) / 100;
@@ -554,7 +556,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
         po_number: quote.po_number,
         invoice_date: invoiceDate,
         status: 'draft',
-        // Währung/Steuermodus des Angebots; Altbestand ohne Modus (NULL) → Modus des Kunden
+        // Currency/tax mode of the quote; older data without a mode (NULL) → mode of the client
         currency: quote.currency || company.currency || 'EUR',
         tax_mode: quote.tax_mode || undefined,
         notes: body.notes || '',
@@ -567,7 +569,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
   });
 }
 
-/** Abzugszeilen (negative Menge, positiver Preis – EN16931 BR-27) für eine Anzahlungsrechnung. */
+/** Deduction lines (negative quantity, positive price – EN16931 BR-27) for a deposit invoice. */
 async function depositDeductionLines(t, company, deposit) {
   const items = await loadItems(t, 'invoice_items', 'invoice_id', deposit.id);
   const calc = calculateTotals(items, deposit.discount, deposit.is_amount_discount);
@@ -584,7 +586,7 @@ async function depositDeductionLines(t, company, deposit) {
   }));
 }
 
-/** Prüft, ob eine (gesperrte) Anzahlungsrechnung angerechnet werden darf; liefert die Fehlermeldung oder null. */
+/** Checks whether a (locked) deposit invoice may be applied; returns the error message or null. */
 function depositApplyError(deposit, final) {
   if (!deposit.is_deposit) return `${deposit.number} ist keine Anzahlungsrechnung.`;
   if (deposit.deposit_applied_to) return `Die Anzahlung ${deposit.number} wurde bereits angerechnet.`;
@@ -595,7 +597,7 @@ function depositApplyError(deposit, final) {
   return null;
 }
 
-/** Angebot in eine Rechnung umwandeln; offene, versendete Anzahlungen des Angebots werden angerechnet. */
+/** Convert a quote into an invoice; open, sent deposits of the quote are applied. */
 async function convertQuoteToInvoice(company, quoteId) {
   const invoiceDate = businessToday();
   assertPeriodOpen(company, invoiceDate);
@@ -653,8 +655,8 @@ async function convertQuoteToInvoice(company, quoteId) {
 }
 
 /**
- * Rechnet Anzahlungsrechnungen in einer bestehenden Entwurfs-Schlussrechnung an.
- * Liefert die aktualisierte Rechnung; Fehler (400/404/423) werden geworfen.
+ * Applies deposit invoices in an existing draft final invoice.
+ * Returns the updated invoice; errors (400/404/423) are thrown.
  */
 async function applyDeposits(company, invoiceId, depositIds) {
   const ids = Array.isArray(depositIds)
@@ -699,8 +701,8 @@ async function applyDeposits(company, invoiceId, depositIds) {
 }
 
 /**
- * Hebt die Anrechnung aller in einer Schlussrechnung angerechneten Anzahlungen auf
- * (z. B. beim Stornieren oder Löschen der Schlussrechnung). Liefert die IDs der Anzahlungen.
+ * Releases all deposits applied in a final invoice
+ * (e.g. when cancelling or deleting the final invoice). Returns the IDs of the deposits.
  */
 async function releaseDeposits(companyId, finalId, q = db) {
   const rows = await q.all('SELECT id FROM invoices WHERE deposit_applied_to=? AND company_id=?', finalId, companyId);
@@ -711,8 +713,8 @@ async function releaseDeposits(companyId, finalId, q = db) {
 }
 
 /**
- * Prüft einen Statuswechsel auf Anzahlungsregeln: Angerechnete Anzahlungen dürfen weder storniert
- * noch zurück in den Entwurf; eine stornierte Schlussrechnung mit Abzugszeilen bleibt storniert.
+ * Checks a status change against the deposit rules: applied deposits may neither be cancelled
+ * nor go back to draft; a cancelled final invoice with deduction lines stays cancelled.
  */
 async function assertDepositStatusChange(companyId, inv, status) {
   if (['cancelled', 'draft'].includes(status) && status !== inv.status) await assertDepositNotApplied(companyId, inv);
@@ -728,8 +730,8 @@ async function assertDepositStatusChange(companyId, inv, status) {
 }
 
 /**
- * GoBD: Anzahlungsrechnungen, deren Anrechnung sich geändert hat, protokollieren und als neue
- * Archivversion ablegen (der Verweis `deposit_applied_to` ist Teil des Belegs).
+ * GoBD: log deposit invoices whose application has changed and store them as a new
+ * archive version (the reference `deposit_applied_to` is part of the document).
  */
 async function recordDepositChange(company, userId, depositIds, message) {
   for (const id of depositIds || []) {
@@ -740,7 +742,7 @@ async function recordDepositChange(company, userId, depositIds, message) {
   }
 }
 
-/** Anrechenbare Anzahlungen für eine Entwurfs-Schlussrechnung (gleicher Kunde und Währung). */
+/** Deposits that can be applied to a draft final invoice (same client and currency). */
 async function availableDeposits(companyId, inv) {
   if (!inv || inv.invoice_type !== 'invoice' || inv.is_deposit || inv.status !== 'draft') return [];
   return db.all(
@@ -757,11 +759,11 @@ async function availableDeposits(companyId, inv) {
   );
 }
 
-/** Stati, aus denen der Kunde ein Angebot annehmen kann (Entwürfe: „Link kopieren“ funktioniert auch dort). */
+/** Statuses from which the client can accept a quote (drafts: "copy link" works there too). */
 const ACCEPTABLE_QUOTE_STATUS = ['draft', 'sent', 'viewed'];
 
 /**
- * Warum kann der Kunde das Angebot nicht (mehr) annehmen? Liefert die Meldung oder `null`.
+ * Why can the client not accept the quote (any more)? Returns the message or `null`.
  * @param {any} quote
  * @param {string} [today] YYYY-MM-DD
  */
@@ -775,13 +777,14 @@ function quoteAcceptanceError(quote, today = businessToday()) {
 }
 
 /**
- * Nimmt ein Angebot im Namen des Kunden an (öffentlicher Link, Kundenportal, Unterschrift vor Ort). Genau einmal: Das
- * bedingte UPDATE lässt auch gleichzeitige Aufrufe nur einmal durch, erst danach wird die Unterschrift gespeichert.
- * Periodensperre wie bei Statuswechseln, danach Protokoll und GoBD-Snapshot.
- * `source` = 'online' (Link/Portal, Standard) oder 'onsite' (vor Ort am Gerät eines Mitarbeiters); bei 'onsite' ist
- * `recordedByUserId` der Mitarbeiter, der die Unterschrift erfasst hat – er steht in der Unterschrift und im Protokoll.
- * @param {any} quote Angebotszeile
- * @param {{ signerName?: string, signerEmail?: string, signatureData?: string, ip?: string, action: string, message: string,
+ * Accepts a quote on behalf of the client (public link, customer portal, signature on site). Exactly once: the
+ * conditional UPDATE lets even simultaneous calls through only once, and only then is the signature stored.
+ * Period lock as with status changes, then log entry and GoBD snapshot.
+ * `source` = 'online' (link/portal, default) or 'onsite' (on site on an employee's device); for 'onsite',
+ * `recordedByUserId` is the employee who recorded the signature – named in the signature and in the log.
+ * @param {any} quote quote row
+ * @param {{ signerName?: string, signerEmail?: string, signatureData?: string, ip?: string, action: string, message:
+ *   string,
  *   source?: 'online'|'onsite', recordedByUserId?: number|null }} opts
  */
 async function acceptQuote(

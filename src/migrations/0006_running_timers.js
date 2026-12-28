@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Live-Zeit-Timer: je Benutzer und Firma höchstens ein laufender Timer.
- * Beim Stoppen entsteht ein normaler Eintrag in `time_entries`.
+ * Live time tracker: at most one running timer per user and company.
+ * Stopping it creates a normal entry in `time_entries`.
  */
 module.exports = {
   id: '0006_running_timers',

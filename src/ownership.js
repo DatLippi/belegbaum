@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Mandantenprüfung für referenzierte IDs aus dem Request (Kunde, Rechnung, Projekt …).
+ * Tenant check for IDs referenced in the request (client, invoice, project …).
  *
- * Routen dürfen IDs aus dem Body nur übernehmen, wenn der Datensatz zur aktuellen Firma
- * gehört – sonst könnten z. B. Zahlungen auf fremde Rechnungen gebucht oder fremde
- * Kundendaten über einen eigenen Beleg ausgelesen werden.
+ * Routes may take IDs from the body only if the record belongs to the current company – otherwise,
+ * for example, payments could be booked on foreign invoices or foreign client data could be read
+ * through one's own document.
  */
 
 const db = require('./db');
@@ -23,18 +23,18 @@ const KINDS = {
   expense: { table: 'expenses', label: 'Ausgabe' },
   purchase_order: { table: 'purchase_orders', label: 'Bestellung' },
   time: { table: 'time_entries', label: 'Zeiteintrag' },
-  // Benutzer-ID eines Mitglieds der Firma (z. B. zuständige Person einer Aufgabe)
+  // user ID of a member of the company (e.g. person responsible for a task)
   member: { table: 'company_users', label: 'Teammitglied', idCol: 'user_id' },
 };
 
 const isEmpty = (v) => v === undefined || v === null || v === '' || v === 0;
 
 /**
- * Wirft HTTP 400, wenn eine der angegebenen IDs nicht zur Firma gehört.
- * Leere Werte sind erlaubt (optionale Verweise); Arrays werden einzeln geprüft.
+ * Throws HTTP 400 if one of the given IDs does not belong to the company.
+ * Empty values are allowed (optional references); arrays are checked one by one.
  *
  * @param {number} companyId
- * @param {Partial<Record<keyof typeof KINDS, any>>} refs z. B. { client: b.client_id, product: [..] }
+ * @param {Partial<Record<keyof typeof KINDS, any>>} refs e.g. { client: b.client_id, product: [..] }
  */
 async function assertOwned(companyId, refs, q = db) {
   for (const [kind, value] of Object.entries(refs)) {
@@ -52,7 +52,7 @@ async function assertOwned(companyId, refs, q = db) {
   }
 }
 
-/** Produkt-IDs aus Belegpositionen. */
+/** Product IDs from document items. */
 const itemProducts = (items) => (Array.isArray(items) ? items.map((it) => it && it.product_id) : []);
 
 module.exports = { assertOwned, itemProducts };

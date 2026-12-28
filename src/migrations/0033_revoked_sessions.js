@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Serverseitiger Logout: abgemeldete Sitzungen (JWT-ID als SHA-256) bleiben bis zu ihrem Ablauf gesperrt. Gilt für die
- * Verwaltung und das Kundenportal. Dazu Benutzer-Bestätigung der E-Mail-Adresse bei der Registrierung.
+ * Server-side logout: signed-out sessions (JWT ID as SHA-256) stay blocked until they expire. Applies to the
+ * administration and the customer portal. Also: confirmation of the user's email address at registration.
  */
 module.exports = {
   id: '0033_revoked_sessions',

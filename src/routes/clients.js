@@ -24,8 +24,9 @@ const FIELDS = [
 const val = (f, b) => (f === 'custom' ? JSON.stringify(b[f] || {}) : f === 'group_id' ? b[f] || null : b[f]);
 
 /**
- * Portalzugang verwalten heißt, im Namen des Kunden handeln zu können (Belege sehen, Angebote annehmen):
- * nur mit Verwaltungsrecht oder Schreibrecht auf Rechnungen UND Angebote – das Kundenmodul allein reicht nicht.
+ * Managing portal access means being able to act on behalf of the client (see documents, accept quotes):
+ * only with the administration right or the write right for invoices AND quotes – the client module alone is not
+ * enough.
  */
 function assertPortalAdmin(req) {
   if (req.can('admin', 'write') || (req.can('invoices', 'write') && req.can('quotes', 'write'))) return;
@@ -57,7 +58,7 @@ router.get('/', async (req, res) => {
   const base = `SELECT * FROM clients WHERE ${where} ORDER BY ${s} ${d}`;
   const count = `SELECT COUNT(*) AS n FROM clients WHERE ${where}`;
   const { rows: clients, total, limit, offset } = await fetchPage(base, count, params, pagination);
-  // Offene Salden sind Rechnungsdaten → nur mit Leserecht auf Rechnungen
+  // Open balances are invoice data → only with a read right for invoices
   if (clients.length && req.can('invoices', 'read')) {
     const sums = await db.all(
       `SELECT client_id, COALESCE(SUM(balance),0) AS open, COUNT(*) AS cnt FROM invoices
@@ -78,7 +79,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   const client = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!client) return res.status(404).json({ error: 'Kunde nicht gefunden' });
-  // Belege und Summen nur je Leserecht des jeweiligen Moduls (das Kundenmodul allein zeigt keine Belege)
+  // Documents and totals only per read right of the respective module (the client module alone shows no documents)
   if (req.can('invoices', 'read')) {
     client.invoices = await db.all(
       `SELECT id, number, invoice_date, due_date, status, total, balance, currency FROM invoices
@@ -131,20 +132,20 @@ router.put('/:id', async (req, res) => {
   const b = req.body || {};
   await assertOwned(req.company.id, { group: b.group_id });
   const norm = (e) => String(e || '').trim().toLowerCase();
-  // Mit aktivem Portal ist die E-Mail die Anmeldeadresse (Anmeldelinks gehen dorthin) → Ändern nur mit
-  // Portal-Verwaltungsrecht; laufende Portal-Sitzungen und offene Links werden beendet.
+  // With an active portal the email is the sign-in address (sign-in links go there) → change it only with the
+  // portal administration right; running portal sessions and open links are ended.
   const emailChanged = b.email !== undefined && norm(b.email) !== norm(existing.email);
-  // Die Kundengruppe bestimmt Rabatt/Gruppenpreise → bei Preissperre nur durch die Verwaltung
+  // The client group determines discount/group prices → with a price lock only by the administration
   assertPriceChangeAllowed(req, b.group_id !== undefined && (Number(b.group_id) || null) !== (existing.group_id || null));
   if (emailChanged && existing.portal_enabled) {
     assertPortalAdmin(req);
-    // Neue Anmeldeadresse = neuer Portalzugang: wie beim Portal-Passwort nicht per API-Token
+    // New sign-in address = new portal access: as with the portal password, not via an API token
     if (req.viaApiToken) return denyApiToken(req, res, () => {});
   }
   const cols = FIELDS.filter((f) => b[f] !== undefined);
   if (b.archived !== undefined) cols.push('archived');
   const values = cols.map((f) => (f === 'archived' ? !!b[f] : val(f, b)));
-  // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+  // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
   const ver = versionClause(req);
   const currentClient = async () => clientWithoutSecrets(await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id));
   if (cols.length) {
@@ -170,7 +171,7 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!existing) return res.status(404).json({ error: 'Kunde nicht gefunden' });
-  // Belege (GoBD) nie über den Kunden mitlöschen – Kunden mit Belegen werden archiviert
+  // Never delete documents (GoBD) along with the client – clients with documents are archived
   const used = await db.get(
     `SELECT EXISTS (SELECT 1 FROM invoices WHERE client_id=? AND company_id=?)
          OR EXISTS (SELECT 1 FROM quotes WHERE client_id=? AND company_id=?)
@@ -185,11 +186,11 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Portalzugang aktivieren/deaktivieren + Passwort setzen. */
+/** Enable/disable portal access + set a password. */
 router.post('/:id/portal', async (req, res) => {
   const b = req.body || {};
-  // Abschalten darf jeder mit Kundenrecht; Einschalten bzw. ein Passwort setzen nur mit Portal-Verwaltungsrecht und
-  // nie per API-Token (Passwort des Kunden = Anmeldung in seinem Namen)
+  // Anyone with the client right may switch it off; switching it on or setting a password only with the portal
+  // administration right and never via an API token (the client's password = signing in on their behalf)
   if (b.enabled !== false) {
     assertPortalAdmin(req);
     if (b.password && req.viaApiToken) return denyApiToken(req, res, () => {});
@@ -203,9 +204,9 @@ router.post('/:id/portal', async (req, res) => {
   const weak = b.password ? weakPassword(b.password, { email: c.email }) : null;
   if (weak) return res.status(400).json({ error: weak });
   const hash = b.password ? await hashPassword(String(b.password)) : c.portal_password_hash;
-  // Ohne Passwort nur, wenn der Zugang schon (per Einladung) aktiv ist – Anmeldung dann per Einladung/Anmeldelink.
+  // Without a password only if access is already active (by invitation) – sign-in then by invitation/sign-in link.
   if (enabled && !hash && !c.portal_enabled) return res.status(400).json({ error: 'Für den Portalzugang ist ein Passwort nötig – oder senden Sie eine Einladung.' });
-  // Neues Passwort oder Deaktivierung beendet alle laufenden Portal-Sitzungen (Token-Version)
+  // A new password or disabling ends all running portal sessions (token version)
   const revoke = !enabled || !!b.password;
   await db.run(
     'UPDATE clients SET portal_enabled=?, portal_password_hash=?, portal_token_version=portal_token_version+? WHERE id=?',
@@ -220,8 +221,8 @@ router.post('/:id/portal', async (req, res) => {
 });
 
 /**
- * Einladung ins Kundenportal per E-Mail: aktiviert den Zugang bei Bedarf und sendet einen 7 Tage
- * gültigen Einmal-Link zum Festlegen des Passworts. `mail_status` = sent | simulated (kein SMTP) | failed.
+ * Invitation to the customer portal by email: enables access if needed and sends a one-time link valid for
+ * 7 days for setting the password. `mail_status` = sent | simulated (no SMTP) | failed.
  */
 router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
   assertPortalAdmin(req);
@@ -236,7 +237,7 @@ router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
   res.json({ ok: true, portal_enabled: true, mail_status: mail.status, mail_error: mail.error || undefined, expires_in_days: portalLogin.INVITE_DAYS });
 });
 
-/** Zwei-Faktor-Anmeldung eines Portal-Kunden zurücksetzen (z. B. Handy verloren); beendet seine Sitzungen. */
+/** Reset the two-factor sign-in of a portal client (e.g. phone lost); ends their sessions. */
 router.post('/:id/portal-2fa-reset', denyApiToken, async (req, res) => {
   assertPortalAdmin(req);
   const c = await db.get('SELECT id, name FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
@@ -250,9 +251,9 @@ router.post('/:id/portal-2fa-reset', denyApiToken, async (req, res) => {
   res.json({ ok: true, portal_totp_enabled: false });
 });
 
-/** Kontoauszug als PDF. */
+/** Account statement as a PDF. */
 router.get('/:id/statement.pdf', async (req, res) => {
-  // Kontoauszug = Rechnungen und Zahlungen des Kunden
+  // Account statement = invoices and payments of the client
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'payments', 'read');
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
@@ -275,7 +276,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
   res.send(buffer);
 });
 
-/** Kundenindividuelle Preise. */
+/** Prices for individual clients. */
 router.get('/:id/prices', async (req, res) => {
   const rows = await db.all(
     `SELECT cpp.id, cpp.product_id, cpp.price, p.name, p.price AS standard_price

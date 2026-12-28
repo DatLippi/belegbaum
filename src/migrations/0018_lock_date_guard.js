@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Periodensperre nur vorwärts (GoBD-Festschreibung).
+ * Period lock only forwards (GoBD finalisation).
  *
- * - `companies.lock_date_set_at`: Zeitpunkt der letzten Vorwärts-Verschiebung. Binnen 24 Stunden darf der Eigentümer
- *   einen Tippfehler korrigieren (mit Begründung, protokolliert), danach ist die Sperre endgültig.
- * - `companies.lock_date_prev`: die davor bereits endgültige Sperre – eine Korrektur darf nie dahinter zurückgehen.
+ * - `companies.lock_date_set_at`: time of the last move forward. Within 24 hours the owner may correct
+ *   a typo (with a reason, logged), after that the lock is final.
+ * - `companies.lock_date_prev`: the lock that was already final before – a correction must never go back beyond it.
  *
- * Bestehende Sperren haben keinen Zeitpunkt und gelten damit sofort als endgültig.
+ * Existing locks have no time and therefore count as final at once.
  */
 module.exports = {
   id: '0018_lock_date_guard',

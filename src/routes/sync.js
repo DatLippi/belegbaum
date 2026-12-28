@@ -5,7 +5,7 @@ const db = require('../db');
 const { parseSince, serverNow, RETENTION_DAYS, SAFETY_SECONDS } = require('../sync');
 const router = express.Router();
 
-/** Art in den Löschvermerken (siehe Migration 0039) → Modul, dessen Leserecht sie sehen darf. */
+/** Kind in the deletion notes (see migration 0039) → module whose read right may see them. */
 const ENTITY_MODULE = {
   clients: 'clients',
   invoices: 'invoices',
@@ -17,14 +17,15 @@ const ENTITY_MODULE = {
   products: 'products',
 };
 
-/** Höchstens so viele Vermerke je Antwort; darüber soll die App ohnehin komplett neu laden. */
+/** At most this many notes per response; beyond that the app should load everything again anyway. */
 const MAX_TOMBSTONES = 10000;
 
 /**
- * Seit `since` gelöschte Datensätze je Art (nur Arten mit Leserecht), damit die App sie aus ihrem Zwischenspeicher
- * entfernen kann. `since` ist Pflicht. Liegt es vor der Aufbewahrungszeit der Vermerke (90 Tage) oder vor einem Zurücksetzen
- * des Bestands (Restore) oder gibt es mehr als 10 000 Treffer, ist `full_resync_required` gesetzt: Die App lädt dann alles neu. `server_time` ist der Stand für den
- * nächsten Abgleich (siehe `src/sync.js`: mit `safety_seconds` Abstand davor nachfragen).
+ * Records deleted since `since`, per kind (only kinds with a read right), so that the app can remove them from its
+ * cache. `since` is mandatory. If it is before the retention period of the notes (90 days) or before a reset of the
+ * data (restore), or if there are more than 10 000 hits, `full_resync_required` is set: the app then loads everything
+ * again. `server_time` is the state for the next sync (see `src/sync.js`: ask with a margin of `safety_seconds` before
+ * it).
  */
 router.get('/deleted', async (req, res) => {
   const since = parseSince(req.query.since);
@@ -32,7 +33,7 @@ router.get('/deleted', async (req, res) => {
   const serverTime = await serverNow();
   const body = { server_time: serverTime, retention_days: RETENTION_DAYS, safety_seconds: SAFETY_SECONDS };
 
-  // Zu alt (Vermerke schon bereinigt) oder der Bestand wurde seither zurückgesetzt (Restore): alles neu laden
+  // Too old (notes already cleaned up) or the data has been reset since (restore): load everything again
   const tooOld = await db.get(
     `SELECT (?::timestamptz < now() - (?::int * interval '1 day')
              OR EXISTS (SELECT 1 FROM sync_resets WHERE reset_at > ?::timestamptz)) AS old`,

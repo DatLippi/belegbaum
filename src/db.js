@@ -1,17 +1,17 @@
 'use strict';
 
-// Lädt .env, falls vorhanden (PGHOST, PGDATABASE, PGUSER, PGPASSWORD, PGPORT …)
+// Loads .env if present (PGHOST, PGDATABASE, PGUSER, PGPASSWORD, PGPORT …)
 try {
-  require('dotenv').config({ quiet: true }); // quiet: keine Startmeldung in den JSON-Logs (ab dotenv 17)
+  require('dotenv').config({ quiet: true }); // quiet: no start message in the JSON logs (from dotenv 17)
 } catch (_) {
-  /* dotenv optional */
+  /* dotenv is optional */
 }
 
 const { Pool, types } = require('pg');
 
 /* ------------------------------------------------------------------ *
- * Typ-Parser: PostgreSQL-Werte so zurückgeben, wie es die Anwendung
- * bisher erwartet (Zahlen als JS-number, Datum/Zeit als String).
+ * Type parsers: return PostgreSQL values the way the application
+ * has expected them so far (numbers as JS number, date/time as string).
  * ------------------------------------------------------------------ */
 types.setTypeParser(20, (v) => (v === null ? null : parseInt(v, 10))); // int8 / bigint (COUNT)
 types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v))); // numeric
@@ -23,13 +23,14 @@ const pool = new Pool({
   host: process.env.PGHOST || '127.0.0.1',
   port: Number(process.env.PGPORT || 5432),
   user: process.env.PGUSER || 'belegbaum',
-  // Ersatzwert nur für die lokale Entwicklung; in Produktion meldet src/securityChecks.js ein fehlendes PGPASSWORD
+  // Substitute value for local development only; in production src/securityChecks.js reports a missing PGPASSWORD
   password: process.env.PGPASSWORD || 'belegbaum',
   database: process.env.PGDATABASE || 'belegbaum',
   max: Number(process.env.PGPOOL_MAX || 10),
   idleTimeoutMillis: 30000,
-  // Grenzen, damit hängende bzw. teure Abfragen den Pool nicht für alle Mandanten blockieren: Warten auf eine
-  // Verbindung, Laufzeit je Anweisung, offene Transaktion ohne Aktivität (Migrationen heben das Statement-Limit auf)
+  // Limits so that hanging or expensive queries do not block the pool for all tenants: waiting for a connection, run
+  // time
+  // per statement, open transaction without activity (migrations lift the statement limit)
   connectionTimeoutMillis: Number(process.env.PGPOOL_CONNECT_TIMEOUT_MS || 10000),
   statement_timeout: Number(process.env.BELEGBAUM_DB_STATEMENT_TIMEOUT_MS || 60000),
   idle_in_transaction_session_timeout: Number(process.env.BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS || 60000),
@@ -38,8 +39,8 @@ const pool = new Pool({
 pool.on('error', (err) => console.error('PostgreSQL-Pool-Fehler:', err.message));
 
 /* ------------------------------------------------------------------ *
- * Query-Helfer. Platzhalter werden von "?" auf "$1, $2 …" umgeschrieben,
- * damit die Query-Strings kompakt bleiben.
+ * Query helpers. Placeholders are rewritten from "?" to "$1, $2 …",
+ * so that the query strings stay compact.
  * ------------------------------------------------------------------ */
 function convert(sql) {
   let i = 0;
@@ -82,7 +83,7 @@ async function exec(sql) {
   await pool.query(sql);
 }
 
-/** Transaktion: fn erhält einen Executor mit denselben get/all/run-Methoden. */
+/** Transaction: fn receives an executor with the same get/all/run methods. */
 async function tx(fn) {
   const client = await pool.connect();
   const executor = {
@@ -762,10 +763,10 @@ CREATE TRIGGER belegbaum_worm_archive_documents
 let initPromise = null;
 function init() {
   if (!initPromise) {
-    // Versioniertes Migrationssystem (Baseline = bestehendes SCHEMA).
+    // Versioned migration system (baseline = existing SCHEMA).
     const { runMigrations } = require('./migrations');
     initPromise = runMigrations(SCHEMA).catch((e) => {
-      initPromise = null; // erneuter Versuch möglich
+      initPromise = null; // another attempt is possible
       throw e;
     });
   }
@@ -781,16 +782,16 @@ const api = {
   exec,
   tx,
   init,
-  /** Führt ausstehende Migrationen erneut aus (ohne init-Memo), z. B. nach einem Restore oder in src/wartung.js. */
+  /** Runs pending migrations again (without the init memo), e.g. after a restore or in src/wartung.js. */
   migrate: (opts) => require('./migrations').runMigrations(SCHEMA, opts),
   convert,
 };
 
-// Wichtig: vor dem CLI-Block exportieren, damit `require('./migrations')` (das
-// seinerseits `./db` lädt) die vollständigen Helfer vorfindet.
+// Important: export before the CLI block, so that `require('./migrations')` (which itself
+// loads `./db`) finds the complete helpers.
 module.exports = api;
 
-// Direkter Aufruf: `node src/db.js migrate` legt das Schema an.
+// Direct call: `node src/db.js migrate` creates the schema.
 if (require.main === module && process.argv[2] === 'migrate') {
   init()
     .then(() => {

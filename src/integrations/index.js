@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Plugin-Registry für Zahlungsanbieter.
+ * Plugin registry for payment providers.
  *
- * Ein Treiber ist ein Modul mit
+ * A driver is a module with
  * `{ id, label, methods, defaultMethods, configFields, currencies?, isConfigured(cfg),
  *    createCheckout?(ctx), confirmReturn?(ctx), parseWebhook?(ctx), testConnection?(ctx), instructions? }`.
- * Die Konfiguration je Firma liegt verschlüsselt in `company_gateways` (`src/gatewayConfig.js`),
- * den Bezahlablauf steuert `src/onlinePayments.js` – neue Anbieter nur hier registrieren.
+ * The configuration per company is stored encrypted in `company_gateways` (`src/gatewayConfig.js`),
+ * `src/onlinePayments.js` controls the payment flow – register new providers only here.
  */
 
 const registry = new Map();
@@ -23,9 +23,9 @@ function get(id) {
 }
 
 /**
- * Bietet diese Instanz den Anbieter an? `BELEGBAUM_GATEWAYS` ist eine kommagetrennte Liste von Anbieter-IDs
- * (z. B. `bank_transfer` für die Beta); leer heißt alle. Ein nicht angebotener Anbieter fehlt in den Einstellungen,
- * im Kundenportal und bei Webhooks. `get()` findet ihn weiter, damit ältere Zahlungsvorgänge ihre Bezeichnung behalten.
+ * Does this instance offer the provider? `BELEGBAUM_GATEWAYS` is a comma-separated list of provider IDs
+ * (e.g. `bank_transfer` for the beta); empty means all. A provider that is not offered is missing from the settings,
+ * the customer portal and webhooks. `get()` still finds it, so that older payment attempts keep their label.
  * @param {string} id
  * @returns {boolean}
  */
@@ -35,7 +35,7 @@ function allowed(id) {
   return raw.split(',').map((s) => s.trim().toLowerCase()).includes(id);
 }
 
-/** Die Anbieter, die diese Instanz anbietet (siehe `allowed`). */
+/** The providers that this instance offers (see `allowed`). */
 function list() {
   return [...registry.values()].filter((g) => allowed(g.id));
 }

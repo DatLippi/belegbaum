@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Anzahlungs-/Abschlagsrechnungen mit Anrechnung in der Schlussrechnung.
+ * Deposit/progress invoices, applied in the final invoice.
  *
- * - `invoices.is_deposit`: Rechnung ist eine Anzahlungsrechnung (bleibt `invoice_type='invoice'`).
- * - `invoices.deposit_quote_id`: Angebot, zu dem die Anzahlung gehört.
- * - `invoices.deposit_applied_to`: Schlussrechnung, in der die Anzahlung angerechnet wurde.
- * - `invoice_items.deposit_invoice_id`: markiert Abzugspositionen („abzgl. Anzahlung …“) der
- *   Schlussrechnung; der Belegrabatt wird auf diese Zeilen nicht angewendet.
+ * - `invoices.is_deposit`: the invoice is a deposit invoice (stays `invoice_type='invoice'`).
+ * - `invoices.deposit_quote_id`: quote to which the deposit belongs.
+ * - `invoices.deposit_applied_to`: final invoice in which the deposit was applied.
+ * - `invoice_items.deposit_invoice_id`: marks deduction items ("abzgl. Anzahlung …") of the
+ *   final invoice; the document discount is not applied to these lines.
  */
 module.exports = {
   id: '0014_deposit_invoices',

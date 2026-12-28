@@ -12,7 +12,7 @@ router.get('/levels', async (req, res) => {
 });
 
 router.put('/levels', async (req, res) => {
-  // Gebühren und Texte der Mahnstufen sind Firmeneinstellungen → Verwaltung; Werte begrenzt
+  // Fees and texts of the dunning levels are company settings → administration; values limited
   assertCan(req, 'admin', 'write');
   const levels = Array.isArray(req.body?.levels) ? req.body.levels : [];
   const bad = levels.length > 10 || levels.some((l) => !l || typeof l !== 'object' || !(Number(l.fee) >= 0 && Number(l.fee) <= 1000) ||
@@ -40,7 +40,7 @@ router.get('/preview', async (req, res) => {
   res.json({ data: await dunning.preview(req.company) });
 });
 
-/** Erinnerungen vor Fälligkeit (Vorschau / Lauf). */
+/** Reminders before the due date (preview / run). */
 router.get('/preview-reminders', async (req, res) => {
   res.json({ data: await dunning.previewBeforeDue(req.company) });
 });
@@ -69,7 +69,7 @@ router.post('/invoice/:id', async (req, res) => {
     'SELECT *, (?::date - due_date) AS days_overdue FROM invoices WHERE id=? AND company_id=?', dunning.businessToday(), req.params.id, req.company.id
   );
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  // Wie im Mahnlauf: nur ausgestellte, offene Rechnungen mit Fälligkeit (keine Entwürfe, Stornos, Gutschriften)
+  // As in the dunning run: only issued, open invoices with a due date (no drafts, cancellations, credit notes)
   const mahnbar =
     !['draft', 'cancelled', 'paid'].includes(inv.status) && Number(inv.balance) > 0 && (inv.invoice_type || 'invoice') === 'invoice' && inv.due_date;
   if (!mahnbar) return res.status(400).json({ error: 'Diese Rechnung kann nicht gemahnt werden.' });

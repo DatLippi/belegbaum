@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * HTTP-Sicherheitsschicht – ohne zusätzliche Abhängigkeit:
+ * HTTP security layer – without an additional dependency:
  *
- * - `securityHeaders()`: Content-Security-Policy, Clickjacking-Schutz, `nosniff`, Referrer-Policy und – in
- *   Produktion über HTTPS – HSTS. Die SPA kommt ohne Inline-Skripte aus (Klicks über `data-href`, docs.html
- *   mit ausgelagertem Skript); Inline-Styles (`style="…"`) bleiben erlaubt.
- *   `BELEGBAUM_CSP=report-only` meldet Verstöße nur (Konsole), `BELEGBAUM_CSP=off` schaltet die CSP ab.
- * - `sameOriginGuard()`: CSRF-Schutz für schreibende API-Anfragen mit Cookie-Anmeldung. Browser senden
- *   `Sec-Fetch-Site`; stammt eine Anfrage von einer fremden Website (`cross-site`/`same-site`), wird sie
- *   abgelehnt. Ohne diesen Header (ältere Browser) prüft der Schutz `Origin` gegen `BELEGBAUM_PUBLIC_URL`,
- *   sofern gesetzt. Anfragen mit `Authorization`/`X-Api-Token` sind nicht betroffen (sendet kein Browser von
- *   selbst). Notausgang: `BELEGBAUM_CSRF=off`.
+ * - `securityHeaders()`: Content-Security-Policy, clickjacking protection, `nosniff`, Referrer-Policy and – in
+ *   production over HTTPS – HSTS. The SPA works without inline scripts (clicks via `data-href`, docs.html
+ *   with an external script); inline styles (`style="…"`) stay allowed.
+ *   `BELEGBAUM_CSP=report-only` only reports violations (console), `BELEGBAUM_CSP=off` switches the CSP off.
+ * - `sameOriginGuard()`: CSRF protection for writing API requests with cookie sign-in. Browsers send
+ *   `Sec-Fetch-Site`; if a request comes from a foreign website (`cross-site`/`same-site`), it is
+ *   rejected. Without this header (older browsers) the protection checks `Origin` against `BELEGBAUM_PUBLIC_URL`,
+ *   if set. Requests with `Authorization`/`X-Api-Token` are not affected (no browser sends these by
+ *   itself). Emergency exit: `BELEGBAUM_CSRF=off`.
  */
 
 const CSP = [
@@ -27,7 +27,7 @@ const CSP = [
   "connect-src 'self'",
 ].join('; ');
 
-/** CSP-Modus: enforce (Standard), report-only oder off. */
+/** CSP mode: enforce (default), report-only or off. */
 function cspMode(env = process.env) {
   const v = String(env.BELEGBAUM_CSP || '').trim().toLowerCase();
   return v === 'off' || v === 'report-only' ? v : 'enforce';
@@ -38,15 +38,15 @@ function securityHeaders() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'same-origin');
-    // Browser-Funktionen, die die Anwendung nie braucht, abschalten; Fenster/Ressourcen nicht mit fremden Seiten teilen
+    // Switch off browser functions that the application never needs; do not share windows/resources with foreign pages
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-    // Das Zähl-Pixel wird von Mail-Programmen (auch Webmail) fremder Herkunft geladen
+    // The tracking pixel is loaded by mail programs (also webmail) of foreign origin
     res.setHeader('Cross-Origin-Resource-Policy', req.path.startsWith('/api/public/track/') ? 'cross-origin' : 'same-origin');
     const mode = cspMode();
     if (mode === 'enforce') res.setHeader('Content-Security-Policy', CSP);
     else if (mode === 'report-only') res.setHeader('Content-Security-Policy-Report-Only', CSP);
-    // HSTS nur, wenn die Verbindung wirklich HTTPS ist (hinter Proxy: BELEGBAUM_TRUST_PROXY + X-Forwarded-Proto)
+    // HSTS only if the connection really is HTTPS (behind a proxy: BELEGBAUM_TRUST_PROXY + X-Forwarded-Proto)
     if (process.env.NODE_ENV === 'production' && req.secure) {
       res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     }
@@ -56,7 +56,7 @@ function securityHeaders() {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Origin aus BELEGBAUM_PUBLIC_URL (oder ''). */
+/** Origin from BELEGBAUM_PUBLIC_URL (or ''). */
 function configuredOrigin(env = process.env) {
   try {
     return env.BELEGBAUM_PUBLIC_URL ? new URL(env.BELEGBAUM_PUBLIC_URL).origin : '';
@@ -65,7 +65,7 @@ function configuredOrigin(env = process.env) {
   }
 }
 
-/** true, wenn die Anfrage als seitenübergreifend (CSRF-verdächtig) abzulehnen ist. */
+/** true if the request must be rejected as cross-site (suspected CSRF). */
 function isCrossSiteRequest(req, env = process.env) {
   if (SAFE_METHODS.has(req.method) || String(env.BELEGBAUM_CSRF || '').trim().toLowerCase() === 'off') return false;
   if (req.headers.authorization || req.headers['x-api-token']) return false;
@@ -88,10 +88,11 @@ function sameOriginGuard() {
 const BODY_TYPES = ['application/json', 'multipart/form-data'];
 
 /**
- * Schreibende API-Anfragen nur mit JSON- oder Multipart-Körper. Formulare fremder Websites
- * (`text/plain`, `application/x-www-form-urlencoded` – ohne CORS-Vorabprüfung möglich) laufen sonst mit leerem Körper
- * weiter; sie werden mit 415 abgelehnt. Anfragen ganz ohne Körper bleiben erlaubt. Ausnahme: Zahlungs-Webhooks, deren
- * Format der Anbieter bestimmt (`/api/pay/webhook/…`, `express.raw`).
+ * Writing API requests only with a JSON or multipart body. Forms of foreign websites
+ * (`text/plain`, `application/x-www-form-urlencoded` – possible without a CORS preflight) would otherwise carry on with
+ * an
+ * empty body; they are rejected with 415. Requests without any body stay allowed. Exception: payment webhooks, whose
+ * format the provider determines (`/api/pay/webhook/…`, `express.raw`).
  */
 function contentTypeGuard() {
   return (req, res, next) => {
@@ -104,8 +105,8 @@ function contentTypeGuard() {
 }
 
 /**
- * API-Spezifikation öffentlich? `BELEGBAUM_PUBLIC_API_DOCS=1|0` erzwingt; sonst nur außerhalb der Produktion
- * (erschwert das Ausspähen der Endpunkte, CI/Entwicklung bleiben unverändert).
+ * Is the API specification public? `BELEGBAUM_PUBLIC_API_DOCS=1|0` forces it; otherwise only outside production
+ * (makes it harder to spy out the endpoints, CI/development stay unchanged).
  */
 function apiDocsPublic(env = process.env) {
   if (env.BELEGBAUM_PUBLIC_API_DOCS === '1') return true;

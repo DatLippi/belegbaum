@@ -1,6 +1,6 @@
 'use strict';
 
-/** Aufgaben einem Teammitglied zuweisen (NULL = nicht zugewiesen); Filter „meine Aufgaben“ über den Index. */
+/** Assign tasks to a team member (NULL = not assigned); the filter "my tasks" uses the index. */
 module.exports = {
   id: '0026_task_assignee',
   async up(exec) {

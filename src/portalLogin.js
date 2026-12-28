@@ -1,15 +1,15 @@
 'use strict';
 
 /**
- * Passwortlose Wege ins Kundenportal: Einladungen (Passwort festlegen) und Anmeldelinks per E-Mail.
+ * Passwordless ways into the customer portal: invitations (set a password) and sign-in links by email.
  *
- * - Token: 32 Byte Zufall (base64url). In `portal_login_tokens` steht nur der SHA-256-Hash, der
- *   Klartext ausschließlich in der E-Mail (das Mail-Protokoll speichert nur den Betreff).
- * - Einmalig: Einlösen setzt `used_at` atomar; eine neue Einladung bzw. ein neuer Anmeldelink
- *   entwertet ältere offene Token derselben Art.
- * - Gültigkeit: Einladung 7 Tage, Anmeldelink 15 Minuten; nur bei aktivem Portalzugang.
- * - Link-Basis nie aus Host/Origin einer anonymen Anfrage (Host-Header-Poisoning), sondern aus
- *   `BELEGBAUM_PUBLIC_URL`; nur bei angemeldeten Verwaltungsbenutzern greift `onlinePayments.baseUrl(req)`.
+ * - Token: 32 random bytes (base64url). `portal_login_tokens` contains only the SHA-256 hash, the
+ *   plain text is only in the email (the mail log stores only the subject).
+ * - One-time: redeeming sets `used_at` atomically; a new invitation or a new sign-in link
+ *   invalidates older open tokens of the same kind.
+ * - Validity: invitation 7 days, sign-in link 15 minutes; only with active portal access.
+ * - The link base never comes from Host/Origin of an anonymous request (Host header poisoning) but from
+ *   `BELEGBAUM_PUBLIC_URL`; `onlinePayments.baseUrl(req)` applies only for signed-in administration users.
  */
 
 const crypto = require('crypto');
@@ -21,7 +21,7 @@ const { log, normalizeEmail } = require('./utils');
 const INVITE_DAYS = 7;
 const MAGIC_MINUTES = 15;
 const TTL_MINUTES = { invite: INVITE_DAYS * 24 * 60, magic: MAGIC_MINUTES };
-/** Höchstens ein Anmeldelink je Kunde in diesem Zeitraum. */
+/** At most one sign-in link per client in this period. */
 const MAGIC_COOLDOWN_SECONDS = 120;
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
@@ -29,13 +29,15 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 const hashToken = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('base64url');
 
-/** Neues Token ausstellen; ältere offene Token derselben Art werden entwertet. Liefert den Klartext. */
+/** Issue a new token; older open tokens of the same kind are invalidated. Returns the plain text. */
 async function issueToken({ companyId, clientId, purpose }) {
   if (!TTL_MINUTES[purpose]) throw new Error(`Unbekannter Token-Zweck: ${purpose}`);
   const token = newToken();
   await db.tx(async (t) => {
-    // Anmeldelinks (kurz gültig) bleiben nebeneinander gültig: Anfragen Dritter für dieselbe Adresse sollen den Link,
-    // den der Kunde gerade öffnet, nicht entwerten. Einladungen ersetzen dagegen die vorherige.
+    // Sign-in links (valid for a short time) stay valid side by side: requests by third parties for the same address
+    // should
+    // not invalidate the link that the client is opening right now. Invitations, on the other hand, replace the
+    // previous one.
     if (purpose !== 'magic') {
       await t.run('UPDATE portal_login_tokens SET used_at=now() WHERE client_id=? AND purpose=? AND used_at IS NULL', clientId, purpose);
     }
@@ -53,8 +55,8 @@ async function issueToken({ companyId, clientId, purpose }) {
 }
 
 /**
- * Gültiges (offenes, nicht abgelaufenes) Token samt Kunde laden, ohne es zu verbrauchen.
- * Kunden ohne aktiven Portalzugang gelten als ungültig.
+ * Load a valid (open, not expired) token together with the client, without using it up.
+ * Clients without active portal access count as invalid.
  */
 async function findToken(token, purpose) {
   if (typeof token !== 'string' || !TOKEN_RE.test(token) || !TTL_MINUTES[purpose]) return null;
@@ -70,7 +72,7 @@ async function findToken(token, purpose) {
   return { tokenId, purpose: p, client };
 }
 
-/** Token atomar verbrauchen; `false`, wenn es inzwischen eingelöst oder abgelaufen ist. */
+/** Use up a token atomically; `false` if it has been redeemed or has expired in the meantime. */
 async function consumeToken(tokenId) {
   const row = await db.get(
     'UPDATE portal_login_tokens SET used_at=now() WHERE id=? AND used_at IS NULL AND expires_at > now() RETURNING id',
@@ -79,12 +81,12 @@ async function consumeToken(tokenId) {
   return !!row;
 }
 
-/** Alle offenen Token eines Kunden entwerten (z. B. beim Deaktivieren des Portalzugangs). */
+/** Invalidate all open tokens of a client (e.g. when portal access is disabled). */
 async function revokeTokens(clientId) {
   await db.run('UPDATE portal_login_tokens SET used_at=now() WHERE client_id=? AND used_at IS NULL', clientId);
 }
 
-/** Konfigurierte öffentliche Basis-URL (ohne abschließenden Schrägstrich) oder ''. */
+/** Configured public base URL (without a trailing slash) or ''. */
 function configuredBaseUrl() {
   const url = String(process.env.BELEGBAUM_PUBLIC_URL || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\/[^\s"'<>]+$/i.test(url)) return '';
@@ -93,8 +95,8 @@ function configuredBaseUrl() {
 }
 
 /**
- * Basis-URL für Links in Portal-Mails. Ohne `req` (anonyme Anfrage) nie aus Host/Origin, sondern nur aus
- * `BELEGBAUM_PUBLIC_URL` – außerhalb der Produktion ersatzweise `http://localhost:<PORT>`.
+ * Base URL for links in portal mails. Without `req` (anonymous request) never from Host/Origin, only from
+ * `BELEGBAUM_PUBLIC_URL` – outside production `http://localhost:<PORT>` as a substitute.
  */
 function portalBaseUrl(req = null) {
   const configured = configuredBaseUrl();
@@ -104,7 +106,7 @@ function portalBaseUrl(req = null) {
   return `http://localhost:${Number(process.env.PORT) || 3000}`;
 }
 
-/** Portal-Mail (Einladung/Anmeldelink) in der Sprache der Firma versenden. */
+/** Send a portal mail (invitation/sign-in link) in the language of the company. */
 async function sendPortalMail(company, client, kind, link) {
   const tpl = await mailer.getTemplate(company.id, kind, company.locale);
   const ctx = mailer.buildContext(
@@ -115,26 +117,26 @@ async function sendPortalMail(company, client, kind, link) {
   );
   const subject = mailer.render(tpl.subject, ctx);
   let text = mailer.render(tpl.body, ctx);
-  // Eigene Vorlagen ohne {{portal.link}} wären nutzlos – Link dann anhängen.
+  // Custom templates without {{portal.link}} would be useless – append the link then.
   if (!text.includes(link)) text += `\n\n${link}`;
   const safeLink = mailer.escapeHtml(link);
   const html = mailer.escapeHtml(text).replace(/\r?\n/g, '<br>').split(safeLink).join(`<a href="${safeLink}">${safeLink}</a>`);
   return mailer.sendMail(company, { to: client.email, subject, text, html, entity: 'client', entityId: client.id });
 }
 
-/** Einladung ausstellen und versenden (Verwaltung). Liefert das Ergebnis von `sendMail`. */
+/** Issue and send an invitation (administration). Returns the result of `sendMail`. */
 async function sendInvite(req, company, client) {
   const base = portalBaseUrl(req);
   const token = await issueToken({ companyId: company.id, clientId: client.id, purpose: 'invite' });
   return sendPortalMail(company, client, 'portal_invite', `${base}/#/portal/invite/${token}`);
 }
 
-/** Anmeldelinks für alle aktiven Portalzugänge mit dieser E-Mail (je Firma ein Link). */
+/** Sign-in links for all active portal accesses with this email (one link per company). */
 async function processMagicLinkRequest(email) {
   const addr = normalizeEmail(email);
   if (!addr || addr.length > 254 || !addr.includes('@')) return 0;
-  // Je Firma höchstens ein Kunde (ein Mandant kann die Liste nicht mit Dubletten füllen und Kunden anderer Firmen
-  // verdrängen); bevorzugt Firmen, in denen sich die Adresse zuletzt angemeldet hat
+  // At most one client per company (a tenant cannot fill the list with duplicates and push out clients of other
+  // companies); prefers companies in which the address signed in most recently
   const clients = await db.all(
     `SELECT * FROM (
        SELECT DISTINCT ON (company_id) * FROM clients WHERE lower(email)=? AND portal_enabled ORDER BY company_id, id
@@ -143,7 +145,7 @@ async function processMagicLinkRequest(email) {
     addr
   );
   const base = portalBaseUrl();
-  // Parallel versenden: ein langsamer oder hängender Firmen-SMTP hält die Links anderer Firmen nicht auf
+  // Send in parallel: a slow or hanging company SMTP server does not hold up the links of other companies
   const results = await Promise.allSettled(
     clients.map(async (client) => {
       const recent = await db.get(
@@ -170,8 +172,8 @@ async function processMagicLinkRequest(email) {
 const pending = new Set();
 
 /**
- * Anmeldelink-Anfrage im Hintergrund verarbeiten: Die HTTP-Antwort ist damit für bekannte und
- * unbekannte E-Mail-Adressen gleich schnell (keine Konto-Enumeration über Laufzeiten).
+ * Process a sign-in link request in the background: the HTTP response is thus equally fast for known and
+ * unknown email addresses (no account enumeration via response times).
  */
 function requestMagicLink(email) {
   const job = processMagicLinkRequest(email)
@@ -184,7 +186,7 @@ function requestMagicLink(email) {
   return job;
 }
 
-/** Wartet, bis alle laufenden Anmeldelink-Anfragen verarbeitet sind (für Tests). */
+/** Waits until all running sign-in link requests have been processed (for tests). */
 async function settled() {
   while (pending.size) await Promise.all([...pending]);
 }

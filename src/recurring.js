@@ -9,9 +9,9 @@ const { log, businessToday, addDays, assertPeriodOpen } = require('./utils');
 const FREQUENCIES = { daily: 'Täglich', weekly: 'Wöchentlich', monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich' };
 
 function computeNextRun(dateStr, frequency, rawCount = 1) {
-  // Intervall 1–120: 0/negative Werte schöben den Termin nicht vor (bei jedem Lauf ein neuer Beleg)
+  // Interval 1–120: 0/negative values would not move the date forward (a new document on every run)
   const count = Math.min(Math.max(Math.trunc(Number(rawCount)) || 1, 1), 120);
-  // In UTC rechnen, damit Sommerzeitwechsel das Datum nicht um einen Tag verschieben.
+  // Calculate in UTC so that daylight saving changes do not shift the date by a day.
   const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`);
   switch (frequency) {
     case 'daily':
@@ -109,7 +109,7 @@ async function updateRecurring(company, id, data) {
       data.notes ?? existing.notes,
       data.terms ?? existing.terms,
       data.footer ?? existing.footer,
-      // Teil-Updates ohne Rabattangaben behalten den bisherigen Rabatt
+      // Partial updates without discount details keep the previous discount
       data.discount !== undefined ? Number(data.discount) || 0 : existing.discount,
       data.is_amount_discount !== undefined ? !!data.is_amount_discount : existing.is_amount_discount,
       data.currency || existing.currency,
@@ -139,9 +139,9 @@ async function updateRecurring(company, id, data) {
 }
 
 /**
- * Erzeugt für alle fälligen Vorlagen Rechnungen. Je Vorlage atomar: Termin weiterschalten (nur wenn er noch derselbe
- * ist – parallele Läufe erzeugen keine Doppelrechnungen) und Rechnung anlegen in einer Transaktion; danach Protokoll
- * und GoBD-Archiv. Eine fehlerhafte Vorlage (z. B. gesperrte Periode) blockiert die übrigen nicht (`errors`).
+ * Creates invoices for all due templates. Atomic per template: move the date on (only if it is still the same –
+ * parallel runs do not create duplicate invoices) and create the invoice in one transaction; then log entry
+ * and GoBD archive. A faulty template (e.g. locked period) does not block the others (`errors`).
  */
 async function runDue(company) {
   const today = businessToday();
@@ -168,7 +168,7 @@ async function runDue(company) {
           company.id,
           rec.next_run_date
         );
-        if (!claimed.changes) return null; // bereits von einem anderen Lauf erzeugt
+        if (!claimed.changes) return null; // already created by another run
         assertPeriodOpen(company, rec.next_run_date);
         const items = await t.all('SELECT * FROM recurring_invoice_items WHERE recurring_invoice_id=? ORDER BY sort_order', rec.id);
         return docs.createInvoiceTx(t, company, {

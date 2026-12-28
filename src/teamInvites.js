@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Team-Einladungen: Niemand wird direkt Mitglied einer Firma, jede Adresse wird eingeladen.
- * - Bestehendes Konto: Annehmen kann nur, wer den Link (Token, gespeichert als SHA-256) hat UND mit genau der
- *   eingeladenen Adresse angemeldet ist – auch ohne eigene Firma (`requireSession`).
- * - Neue Adresse: Wer den Link hat, legt damit das Konto selbst an (`registerViaInvite`, eigenes Passwort). Der Link
- *   ist der Nachweis, dass die Person das Postfach hat; deshalb bekommt ihn der Einladende bei aktiver
- *   Mail-Bestätigung (`verificationRequired`) nicht zu sehen, sonst könnte er fremde Adressen belegen
- *   (Security-Audit 2026-12-09, Befund 4).
- * Einmalig, befristet, widerrufbar.
+ * Team invitations: nobody becomes a member of a company directly, every address is invited.
+ * - Existing account: only someone who has the link (token, stored as SHA-256) AND is signed in with exactly the
+ *   invited address can accept – even without a company of their own (`requireSession`).
+ * - New address: whoever has the link creates the account themselves with it (`registerViaInvite`, own password). The
+ *   link is the proof that the person has the mailbox; that is why the inviting person does not get to see it when mail
+ *   confirmation is active (`verificationRequired`), otherwise they could occupy other people's addresses
+ *   (security audit 2026-12-09, finding 4).
+ * One-time, limited in time, revocable.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -19,20 +19,20 @@ const accountVerify = require('./accountVerify');
 const { portalBaseUrl } = require('./portalLogin');
 const { log, normalizeEmail } = require('./utils');
 
-/** Gültigkeit einer Einladung in Tagen. */
+/** Validity of an invitation in days. */
 const INVITE_DAYS = 7;
 const { httpError } = require('./errorHandler');
 
-/** Rollennamen in englischen Einladungen (die deutschen stehen in permissions.ROLE_LABEL). */
+/** Role names in English invitations (the German ones are in permissions.ROLE_LABEL). */
 const ROLE_LABEL_EN = { owner: 'Owner', admin: 'Administrator', member: 'Member', accountant: 'Accounting', viewer: 'Read only' };
 
 /**
- * Einladung anlegen (ersetzt offene Einladungen derselben Adresse) und per Mail versenden: zuerst über den
- * Mailversand der Firma; ging dort nichts raus (keiner eingerichtet, Fehler, Offline-Betrieb) und hat die Instanz einen
- * Mailserver (`BELEGBAUM_SMTP_HOST`), als Systemmail. Den Link bekommt auch der Einladende, um ihn ohne Mailversand
- * selbst weiterzugeben – außer bei einer neuen Adresse mit aktiver Mail-Bestätigung (`link_withheld`): Dann geht er
- * nur an die Adresse.
- * @param {any} req Anfrage der Team-Verwaltung (req.company, req.user)
+ * Create an invitation (replaces open invitations of the same address) and send it by mail: first via the company's
+ * mail sending; if nothing went out there (none set up, error, offline mode) and the instance has a mail server
+ * (`BELEGBAUM_SMTP_HOST`), as a system mail. The inviting person gets the link too, to pass it on themselves without
+ * mail – except for a new address with active mail confirmation (`link_withheld`): then it goes only to the
+ * address.
+ * @param {any} req request of the team administration (req.company, req.user)
  * @param {{ email: string, role: string, overrides: Record<string, string> | null, newAccount?: boolean }} invite
  */
 async function createInvite(req, { email, role, overrides, newAccount = false }) {
@@ -75,9 +75,9 @@ async function createInvite(req, { email, role, overrides, newAccount = false })
     mailed = sent.status === 'sent';
     const withheld = newAccount && accountVerify.verificationRequired();
     if (!mailed && (accountVerify.systemMailConfigured() || withheld)) {
-      // Über den Mailversand der Firma ging nichts raus (keiner eingerichtet, Fehler oder Offline-Betrieb):
-      // über den Mailserver der Instanz zustellen – für neue und bestehende Konten. Ohne Mailserver landet ein
-      // zurückgehaltener Link nur im Log (Entwicklung mit BELEGBAUM_REGISTRATION_VERIFY=1).
+      // Nothing went out via the company's mail sending (none set up, error or offline mode):
+      // deliver via the mail server of the instance – for new and existing accounts. Without a mail server a
+      // withheld link ends up only in the log (development with BELEGBAUM_REGISTRATION_VERIFY=1).
       mailed = (await accountVerify.sendSystemMail({ to: email, subject, text })).status === 'sent';
     }
   }
@@ -104,7 +104,7 @@ async function createInvite(req, { email, role, overrides, newAccount = false })
   };
 }
 
-/** Offene, gültige Einladung zum Token (wirft 404/410). */
+/** Open, valid invitation for the token (throws 404/410). */
 async function openInvite(token) {
   const inv =
     typeof token === 'string' && token.length >= 20 && token.length <= 100
@@ -119,8 +119,8 @@ async function openInvite(token) {
 }
 
 /**
- * Vorschau ohne Anmeldung (Annahme-Seite): Firma, Rolle, eingeladene Adresse und ob es dafür schon ein Konto gibt –
- * nur für den, der den Link hat.
+ * Preview without sign-in (acceptance page): company, role, invited address and whether an account exists for it –
+ * only for someone who has the link.
  */
 async function invitePreview(token) {
   const inv = await openInvite(token);
@@ -136,10 +136,11 @@ async function invitePreview(token) {
 }
 
 /**
- * Konto über eine Einladung anlegen: Adresse aus der Einladung (per Link bestätigt), Passwort und Name von der
- * eingeladenen Person, Mitgliedschaft in genau einem Schritt. Ohne eigene Firma, wie früher beim direkten Anlegen.
+ * Create an account through an invitation: address from the invitation (confirmed by the link), password and name from
+ * the invited person, membership in exactly one step. Without a company of its own, as in direct creation earlier.
  * @param {unknown} token
- * @param {{ password: unknown, name?: unknown, locale?: string }} input  locale: Oberflächensprache beim Annehmen (de/en)
+ * @param {{ password: unknown, name?: unknown, locale?: string }} input  locale: interface language when accepting
+ *   (de/en)
  */
 async function registerViaInvite(token, { password, name, locale }) {
   const inv = await openInvite(token);
@@ -179,7 +180,7 @@ async function registerViaInvite(token, { password, name, locale }) {
 }
 
 /**
- * Einladung zum Token laden und für den angemeldeten Benutzer prüfen (wirft 404/410/403).
+ * Load the invitation for the token and check it for the signed-in user (throws 404/410/403).
  * @param {{ email: string }} user
  * @param {unknown} token
  */
@@ -191,7 +192,7 @@ async function inviteFor(user, token) {
   return inv;
 }
 
-/** Kurzinfo für die Annahme-Seite. */
+/** Short info for the acceptance page. */
 async function inviteInfo(user, token) {
   const inv = await inviteFor(user, token);
   return {
@@ -203,7 +204,7 @@ async function inviteInfo(user, token) {
   };
 }
 
-/** Einladung annehmen: Mitgliedschaft anlegen, genau einmal (auch bei parallelen Anfragen). */
+/** Accept an invitation: create the membership, exactly once (even with parallel requests). */
 async function acceptInvite(user, token) {
   const inv = await inviteFor(user, token);
   await db.tx(async (t) => {

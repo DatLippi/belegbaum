@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * E-Mail-Öffnungs-Tracking (optional, standardmäßig aus – DSGVO).
+ * Email open tracking (optional, off by default – GDPR).
  *
- * - `companies.track_email_opens`: Schalter je Firma (Standard: aus).
- * - `email_log.tracking_token`: unerratbarer Zufallstoken für das Zähl-Pixel (nur bei aktivem Tracking).
- * - `email_log.opened_at` / `open_count`: erste Öffnung und Anzahl der Pixel-Abrufe (nur ein Hinweis,
- *   Mail-Proxys können Öffnungen vortäuschen oder verhindern).
+ * - `companies.track_email_opens`: switch per company (default: off).
+ * - `email_log.tracking_token`: unguessable random token for the tracking pixel (only with tracking active).
+ * - `email_log.opened_at` / `open_count`: first opening and number of pixel requests (only an indication,
+ *   mail proxies can fake or prevent openings).
  */
 module.exports = {
   id: '0010_email_tracking',

@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Eine E-Rechnung (bereits mit `einvoiceImport.parseEinvoice()` eingelesen) als Ausgabe erfassen: Lieferant finden
- * oder anlegen, Dublette prüfen, Ausgabe buchen, Original unverändert ins GoBD-Archiv. Gemeinsam genutzt von
- * `POST /api/expenses/einvoice` (Datei-Upload) und `src/einvoiceInbox.js` (automatischer Abruf per IMAP) – dieselbe
- * Logik, damit beide Wege identisch Lieferanten zuordnen, Dubletten erkennen und protokollieren.
+ * Record an e-invoice (already read with `einvoiceImport.parseEinvoice()`) as an expense: find or create the vendor,
+ * check for a duplicate, book the expense, put the original unchanged into the GoBD archive. Shared by
+ * `POST /api/expenses/einvoice` (file upload) and `src/einvoiceInbox.js` (automatic fetching via IMAP) – the same
+ * logic, so that both ways assign vendors, recognise duplicates and log identically.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -20,8 +20,8 @@ const normId = (v) => String(v || '').replace(/\s+/g, '').toUpperCase();
 const deDate = (d) => (d ? d.split('-').reverse().join('.') : '');
 
 /**
- * Lieferant zur E-Rechnung finden: USt-IdNr., sonst Name (ohne Groß-/Kleinschreibung). Bewusst nicht über die IBAN –
- * mehrere Lieferanten können dasselbe Konto nutzen (Factoring, Zahlungsdienstleister).
+ * Find the vendor for an e-invoice: VAT ID, otherwise name (ignoring upper/lower case). Deliberately not via the IBAN –
+ * several vendors may use the same account (factoring, payment service providers).
  */
 async function findVendor(companyId, inv) {
   const vat = normId(inv.seller.vat_number);
@@ -33,7 +33,7 @@ async function findVendor(companyId, inv) {
   return v ? { ...v, match: 'name' } : null;
 }
 
-/** Bereits erfasst? Gleiche Rechnungsnummer vom selben Lieferanten. */
+/** Already recorded? Same invoice number from the same vendor. */
 function findDuplicate(companyId, inv, vendor) {
   return db.get(
     `SELECT id, expense_date, amount FROM expenses
@@ -45,7 +45,7 @@ function findDuplicate(companyId, inv, vendor) {
   );
 }
 
-/** Ausgabe aus der E-Rechnung: Brutto und Steuer in Belegwährung, Gutschriften negativ. */
+/** Expense from the e-invoice: gross and tax in the document currency, credit notes negative. */
 function expenseFromEinvoice(inv, b, vendor) {
   const sign = inv.is_credit ? -1 : 1;
   const lines = inv.lines.slice(0, 3).map((l) => l.description).filter(Boolean);
@@ -62,7 +62,7 @@ function expenseFromEinvoice(inv, b, vendor) {
   };
 }
 
-/** Vorschau (`?dry_run=1`): eingelesene Daten, zugeordneter Lieferant, Dublette, abgeleitete Ausgabe. */
+/** Preview (`?dry_run=1`): data read, vendor assigned, duplicate, derived expense. */
 async function preview(companyId, inv, b = {}) {
   const vendor = await findVendor(companyId, inv);
   const duplicate = await findDuplicate(companyId, inv, vendor);
@@ -71,16 +71,17 @@ async function preview(companyId, inv, b = {}) {
 }
 
 /**
- * E-Rechnung als Ausgabe buchen: Periodensperre prüfen, dann in einer Transaktion (Sperre je Firma) die
- * Dublettenprüfung wiederholen (auch über den Datei-Hash), bei Bedarf den Lieferanten anlegen, die Ausgabe einfügen
- * und das Original unverändert archivieren.
+ * Book an e-invoice as an expense: check the period lock, then in one transaction (lock per company) repeat the
+ * duplicate check (also via the file hash), create the vendor if needed, insert the expense
+ * and archive the original unchanged.
  * @param {any} company
- * @param {number|null} userId Erstellender Benutzer; `null` für automatische Erfassung (Postfach-Abruf)
- * @param {*} inv Ergebnis von `parseEinvoice()`
+ * @param {number|null} userId creating user; `null` for automatic recording (mailbox fetching)
+ * @param {*} inv result of `parseEinvoice()`
  * @param {{ category?: string, notes?: string }} body
- * @param {{ buffer: Buffer, originalname?: string, size?: number }} file Originaldatei (XML/PDF)
- * @param {{ vendor?: { id: number, name: string } | null, source?: string }} [opts] vorab ermittelter Lieferant
- *   (sonst erneut gesucht); `source` markiert die Herkunft (z. B. `'email'` für das Postfach, sonst unmarkiert = Upload)
+ * @param {{ buffer: Buffer, originalname?: string, size?: number }} file original file (XML/PDF)
+ * @param {{ vendor?: { id: number, name: string } | null, source?: string }} [opts] vendor determined beforehand
+ *   (otherwise looked up again); `source` marks the origin (e.g. `'email'` for the mailbox, otherwise unmarked =
+ *   upload)
  */
 async function record(company, userId, inv, body, file, opts = {}) {
   const vendor = opts.vendor !== undefined ? opts.vendor : await findVendor(company.id, inv);
@@ -95,8 +96,8 @@ async function record(company, userId, inv, body, file, opts = {}) {
   };
   const einvoice = { ...inv, lines: inv.lines.slice(0, 500), original, imported_at: new Date().toISOString(), ...(opts.source ? { source: opts.source } : {}) };
   const result = await db.tx(async (t) => {
-    // Dublettenprüfung in der Transaktion unter einer Sperre je Firma (parallel verarbeitete gleiche Rechnung), auch
-    // über den Hash der Originaldatei (andere Schreibweise des Lieferanten)
+    // Duplicate check inside the transaction under a lock per company (same invoice processed in parallel), also
+    // via the hash of the original file (different spelling of the vendor)
     await t.get('SELECT pg_advisory_xact_lock(hashtext(?))', `einvoice:${company.id}`);
     const dup = await t.get(
       `SELECT id FROM expenses WHERE company_id=? AND (einvoice->'original'->>'sha256' = ?
@@ -112,7 +113,7 @@ async function record(company, userId, inv, body, file, opts = {}) {
     let createdVendor = false;
     if (!vendorId) {
       const s = inv.seller;
-      // Feldlängen begrenzen: Inhalte stammen aus einer fremden Datei
+      // Limit field lengths: the contents come from a foreign file
       const cut = (v, n = 200) => String(v == null ? '' : v).slice(0, n);
       const created = await t.run(
         `INSERT INTO vendors (company_id, name, contact_name, email, phone, address1, postal_code, city, country, vat_number, iban, notes)
@@ -130,7 +131,7 @@ async function record(company, userId, inv, body, file, opts = {}) {
       expense.notes, expense.document_number, JSON.stringify(einvoice)
     );
     const row = await t.get('SELECT * FROM expenses WHERE id=?', info.lastInsertRowid);
-    // GoBD: Die E-Rechnung wird im Original (XML bzw. PDF) unveränderbar aufbewahrt
+    // GoBD: the e-invoice is kept immutably in the original (XML or PDF)
     await archive.archiveOriginal(company, 'expense', row, file.buffer, userId, t);
     return { expense: row, vendor_id: vendorId, created_vendor: createdVendor };
   });

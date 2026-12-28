@@ -1,35 +1,37 @@
 'use strict';
 
 /**
- * Delta-Sync für die Mobile App (ADR-0011): `updated_since` an den Listen und Löschvermerke.
+ * Delta sync for the mobile app (ADR-0011): `updated_since` on the lists, and deletion notes.
  *
- * Der Abgleich läuft zeitbasiert über `updated_at`. `serverNow()` liefert den Zeitpunkt VOR der Abfrage (die Datenbankuhr,
- * dieselbe, die `updated_at` schreibt): Was während der Abfrage geändert wird, kommt beim nächsten Abgleich. `now()` ist in
- * PostgreSQL der Transaktionsbeginn; eine länger laufende Transaktion kann ihre Zeilen daher mit einem älteren Zeitpunkt
- * freigeben, als ein anderer Abgleich schon gesehen hat. Die App fragt deshalb mit einem Sicherheitsabstand
- * (`SAFETY_SECONDS`) vor ihrem gemerkten Zeitpunkt nach; doppelt gelieferte Zeilen sind unschädlich (sie ersetzen sich).
+ * The sync is time-based via `updated_at`. `serverNow()` returns the point in time BEFORE the query (the database
+ * clock,
+ * the same one that writes `updated_at`): whatever changes during the query comes with the next sync. In PostgreSQL
+ * `now()`
+ * is the start of the transaction; a longer transaction can therefore release its rows with an older point in time than
+ * another sync has already seen. That is why the app asks with a safety margin (`SAFETY_SECONDS`) before its remembered
+ * point in time; rows delivered twice do no harm (they replace each other).
  */
 const db = require('./db');
 
-/** Wie lange Löschvermerke aufbewahrt werden; ältere Abgleichstände muss die App komplett neu laden. */
+/** How long deletion notes are kept; with older sync states the app must load everything again. */
 const RETENTION_DAYS = 90;
-/** Empfohlener Abstand, mit dem die App vor ihren gemerkten Zeitpunkt zurückgeht. */
+/** Recommended margin by which the app goes back before its remembered point in time. */
 const SAFETY_SECONDS = 60;
 
 const badInput = (message) => Object.assign(new Error(message), { status: 400 });
 
-/** Aktueller Zeitpunkt der Datenbankuhr als ISO 8601 in UTC mit Mikrosekunden, z. B. `2026-10-07T09:00:00.123456Z`. */
+/** Current time of the database clock as ISO 8601 in UTC with microseconds, e.g. `2026-10-07T09:00:00.123456Z`. */
 async function serverNow() {
   const row = await db.get(`SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS t`);
   return String(row.t);
 }
 
-/** Datum, optional Uhrzeit (bis Mikrosekunden) und optional Zone (`Z`, `+02`, `+02:00`, `+0200`). */
+/** Date, optionally time (up to microseconds) and optionally zone (`Z`, `+02`, `+02:00`, `+0200`). */
 const ISO_TIMESTAMP = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d{1,6})?)?)?([Zz]|[+-]([01]\d)(:?[0-5]\d)?)?$/;
 
 /**
- * Liest `updated_since` aus der Query: ein ISO-8601-Zeitpunkt. Liefert `null` ohne Angabe, sonst den Zeitpunkt zum
- * Einsetzen als `?::timestamptz` (PostgreSQL prüft den Rest, z. B. den 31. Februar). Ungültiges ergibt 400.
+ * Reads `updated_since` from the query: an ISO 8601 point in time. Returns `null` if not given, otherwise the point in
+ * time for use as `?::timestamptz` (PostgreSQL checks the rest, e.g. 31 February). Invalid input yields 400.
  */
 function parseSince(value) {
   if (value === undefined || value === '') return null;
@@ -41,8 +43,8 @@ function parseSince(value) {
 }
 
 /**
- * Bedingung „seit `updated_since` geändert“ für eine Liste. Gibt `{ sql, params, serverTime }` zurück; ohne Angabe ist
- * `sql` leer und `serverTime` `null`. `column` ist die (qualifizierte) Spalte, z. B. `i.updated_at`.
+ * Condition "changed since `updated_since`" for a list. Returns `{ sql, params, serverTime }`; if not given,
+ * `sql` is empty and `serverTime` is `null`. `column` is the (qualified) column, e.g. `i.updated_at`.
  * @param {{ query?: Record<string, unknown> }} req
  * @param {string} column
  */
@@ -53,22 +55,22 @@ async function updatedSince(req, column) {
   return { sql: ` AND ${column} > ?::timestamptz`, params: [since], serverTime };
 }
 
-/** Antwortfeld `server_time` für Listen mit `updated_since` (sonst leer): der Stand für den nächsten Abgleich. */
+/** Response field `server_time` for lists with `updated_since` (otherwise empty): the state for the next sync. */
 function serverTimeField(since) {
   return since && since.serverTime ? { server_time: since.serverTime } : {};
 }
 
-/** Löschvermerke älter als die Aufbewahrungszeit entfernen (Scheduler). */
+/** Remove deletion notes older than the retention period (scheduler). */
 async function purgeTombstones() {
   const res = await db.run(`DELETE FROM sync_tombstones WHERE deleted_at < now() - (?::int * interval '1 day')`, RETENTION_DAYS);
   return res.changes;
 }
 
 /**
- * Vermerkt, dass der Bestand ohne Löschvermerke zurückgesetzt wurde (Backup-Restore, Seed-Reset): Zeilen können verschwunden
- * oder auf einen älteren Stand zurückgegangen sein. Apps mit einem Abgleichstand davor müssen alles neu laden.
+ * Records that the data was reset without deletion notes (backup restore, seed reset): rows may have disappeared
+ * or gone back to an older state. Apps with a sync state from before must load everything again.
  * @param {string} reason
- * @param {{ run: Function }} [executor] Datenbank oder Transaktion
+ * @param {{ run: Function }} [executor] database or transaction
  */
 async function markReset(reason, executor = db) {
   await executor.run('INSERT INTO sync_resets (reason) VALUES (?)', reason);

@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Angebote führen Währung und Steuermodus wie Rechnungen.
+ * Quotes carry currency and tax mode like invoices.
  *
- * `quotes.currency`/`tax_mode` existierten, wurden aber nie geschrieben (nur Spalten-Standardwerte). Bisher galt
- * faktisch die Firmenwährung und bei der Umwandlung der Steuermodus des Kunden. Daher:
- * - Altbestand bekommt die Firmenwährung.
- * - `tax_mode` NULL = Altbestand ohne eigenen Modus; die Umwandlung ermittelt ihn wie bisher aus dem Kunden.
- * - Vorlagen für wiederkehrende Angebote bekommen eine Währung (NULL = Firmenwährung).
+ * `quotes.currency`/`tax_mode` existed but were never written (only column defaults). In effect the company
+ * currency applied until now, and on conversion the tax mode of the client. Therefore:
+ * - Older data gets the company currency.
+ * - `tax_mode` NULL = older data without its own mode; the conversion takes it from the client as before.
+ * - Templates for recurring quotes get a currency (NULL = company currency).
  */
 module.exports = {
   id: '0024_quote_currency_tax_mode',

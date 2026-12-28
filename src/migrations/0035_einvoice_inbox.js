@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * E-Rechnungs-Postfach: eingehende XRechnung/ZUGFeRD-Mails per IMAP je Firma abrufen und wie beim Upload
- * (`POST /api/expenses/einvoice`) als Ausgabe erfassen. Ein Postfach je Firma; Zugangsdaten verschlüsselt
- * (`sealText()`, Spalte `password`). `last_uid`/`uid_validity` sind der Fortschritts-Cursor des Scheduler-Abrufs;
- * `recent_failures` hält die letzten nicht automatisch verarbeitbaren Mails (Betreff, Absender, Fehler) zur Durchsicht
- * in den Einstellungen, ohne eine eigene Tabelle.
+ * E-invoice mailbox: fetch incoming XRechnung/ZUGFeRD mails via IMAP per company and record them as an expense as
+ * with an upload (`POST /api/expenses/einvoice`). One mailbox per company; credentials encrypted
+ * (`sealText()`, column `password`). `last_uid`/`uid_validity` are the progress cursor of the scheduler;
+ * `recent_failures` holds the latest mails that could not be processed automatically (subject, sender, error) for
+ * review in the settings, without a table of its own.
  */
 module.exports = {
   id: '0035_einvoice_inbox',

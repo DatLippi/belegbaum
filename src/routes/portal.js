@@ -21,30 +21,30 @@ const router = express.Router();
 
 const PORTAL_COOKIE_AGE = 7 * 24 * 60 * 60 * 1000;
 
-/** Einheitliche Meldung für unbekannte E-Mail, inaktiven Zugang und falsches Passwort (keine Konto-Enumeration). */
+/** Uniform message for an unknown email, inactive access and a wrong password (no account enumeration). */
 const LOGIN_FAILED = 'E-Mail oder Passwort ist falsch.';
-/** Einheitliche Meldung für falsche, abgelaufene, verbrauchte oder entwertete Einmal-Links. */
+/** Uniform message for wrong, expired, used or invalidated one-time links. */
 const LINK_INVALID = 'Der Link ist ungültig oder abgelaufen.';
 const MAGIC_LINK_SENT = 'Falls für diese E-Mail-Adresse ein Portalzugang besteht, haben wir Ihnen einen Anmeldelink gesendet.';
 const MIN_PASSWORD = 8;
 
-// Vergleichs-Hash, damit unbekannte E-Mails genauso lange brauchen wie ein falsches Passwort.
+// Comparison hash, so that unknown emails take just as long as a wrong password.
 let dummyHash = null;
 const timingDummy = async () => (dummyHash = dummyHash || (await hashPassword('belegbaum-portal-dummy')));
 
-// Anmeldelinks: zusätzlich zum globalen Portal-Limit je IP und je (normalisierter) E-Mail begrenzen.
+// Sign-in links: limit per IP and per (normalised) email in addition to the global portal limit.
 const MAGIC_WINDOW = 15 * 60 * 1000;
 const magicLimitIp = rateLimit({ windowMs: MAGIC_WINDOW, max: Number(process.env.BELEGBAUM_MAGIC_LINK_IP_MAX || 10), prefix: 'portal-magic-ip' });
 const magicLimitEmail = rateLimit({
   windowMs: MAGIC_WINDOW,
   max: Number(process.env.BELEGBAUM_MAGIC_LINK_EMAIL_MAX || 3),
   prefix: 'portal-magic-mail',
-  // Je Adresse UND Absender: Dritte sollen die Link-Anforderung des Kunden nicht per 429 blockieren können
-  // (gegen Mail-Fluten schützt die Wartezeit je Kunde in portalLogin)
+  // Per address AND sender: third parties should not be able to block the client's link request with a 429
+  // (the waiting time per client in portalLogin protects against floods of mail)
   keyFn: (req) => `${portalLogin.normalizeEmail(req.body && req.body.email)}|${limitKeyIp(req)}`,
 });
 
-/** Portal-Sitzung starten (Cookie wie beim Passwort-Login). */
+/** Start a portal session (cookie as with the password login). */
 async function startSession(res, client) {
   await db.run('UPDATE clients SET portal_last_login=now() WHERE id=?', client.id);
   setCookie(res, COOKIE, signPortalToken(client), PORTAL_COOKIE_AGE);
@@ -52,10 +52,10 @@ async function startSession(res, client) {
 }
 
 /**
- * Zweiter Faktor bei aktivierter 2FA (Login, Anmeldelink, Einladung). Ohne `code` antwortet der
- * Endpunkt mit `{ totp_required: true }` (ohne Cookie); ein falscher oder bereits verwendeter Code
- * zählt als Fehlversuch.
- * @returns {Promise<boolean>} true, wenn die Anmeldung fortgesetzt werden darf (sonst ist die Antwort gesendet).
+ * Second factor with 2FA enabled (login, sign-in link, invitation). Without `code` the
+ * endpoint answers with `{ totp_required: true }` (without a cookie); a wrong or already used code
+ * counts as a failed attempt.
+ * @returns {Promise<boolean>} true if the sign-in may continue (otherwise the response has been sent).
  */
 async function secondFactorOk(req, res, client, code) {
   if (!client.portal_totp_enabled) return true;
@@ -71,12 +71,12 @@ async function secondFactorOk(req, res, client, code) {
   return true;
 }
 
-/** Firmenfelder fürs Portal-Branding (Logo, Markenfarbe, Begrüßung) – nur öffentliche Felder. */
+/** Company fields for the portal branding (logo, brand colour, greeting) – only public fields. */
 const brandingOf = (company) => ({ ...publicCompany(company), portal_welcome: company.portal_welcome || '' });
 
 /**
- * Fehlversuche bei Konto-Aktionen angemeldeter Kunden (2FA ausschalten, Passwort ändern) je Kunde
- * begrenzen – dieselbe Sperre wie beim Login. Liefert den Schlüssel oder null (Antwort 429 gesendet).
+ * Limit failed attempts per client in account actions of signed-in clients (switch 2FA off, change password) –
+ * the same lock as for the login. Returns the key or null (429 response sent).
  */
 function accountThrottle(req, res) {
   const key = `portal-account:${req.portalClient.id}`;
@@ -88,19 +88,20 @@ function accountThrottle(req, res) {
   return key;
 }
 
-/** Nach Änderung der Token-Version die eigene Sitzung mit neuem Cookie fortführen. */
+/** After a change of the token version, continue the own session with a new cookie. */
 function renewSession(res, client) {
   setCookie(res, COOKIE, signPortalToken(client), PORTAL_COOKIE_AGE);
 }
 
 /**
- * Dieselbe E-Mail kann bei mehreren Firmen (oder mehrfach in einer Firma) als Kunde hinterlegt sein.
- * Geprüft werden alle Kunden mit aktivem Portalzugang; passt das Passwort bei mehreren, wählt der
- * Kunde die Firma aus und meldet sich mit `client_id` erneut an (Passwort wird erneut geprüft).
+ * The same email can be stored as a client at several companies (or several times in one company).
+ * All clients with active portal access are checked; if the password matches several, the client
+ * selects the company and signs in again with `client_id` (the password is checked again).
  */
 router.post('/login', loginThrottle, async (req, res) => {
   const { email, password, client_id: clientId, code } = req.body || {};
-  // Mit Firmenauswahl (client_id) nur diesen einen Kandidaten prüfen; sonst höchstens 10 (je ein bcrypt-Vergleich)
+  // With a company selected (client_id) check only this one candidate; otherwise at most 10 (one bcrypt comparison
+  // each)
   const candidates = await db.all(
     `SELECT c.*, co.name AS company_name FROM clients c JOIN companies co ON co.id = c.company_id
      WHERE lower(c.email)=lower(?) AND c.portal_enabled AND c.portal_password_hash IS NOT NULL ${clientId ? 'AND c.id=?' : ''}
@@ -122,7 +123,7 @@ router.post('/login', loginThrottle, async (req, res) => {
     return res.status(401).json({ error: LOGIN_FAILED });
   }
   if (!client) {
-    // Firmenauswahl ist noch keine Anmeldung: Fehlversuche (auch des zweiten Faktors) bleiben gezählt
+    // Selecting a company is not a sign-in yet: failed attempts (also of the second factor) stay counted
     return res.json({ choose: matches.map((c) => ({ client_id: c.id, client_name: c.name, company_name: c.company_name })) });
   }
   if (!(await secondFactorOk(req, res, client, code))) return;
@@ -131,15 +132,15 @@ router.post('/login', loginThrottle, async (req, res) => {
 });
 
 /**
- * Anmeldelink per E-Mail anfordern. Antwortet immer gleich (auch bei unbekannter E-Mail oder
- * inaktivem Zugang); Suche und Versand laufen erst nach der Antwort.
+ * Request a sign-in link by email. Always answers the same (also for an unknown email or
+ * inactive access); lookup and sending run only after the response.
  */
 router.post('/magic-link/request', magicLimitIp, magicLimitEmail, (req, res) => {
   portalLogin.requestMagicLink((req.body || {}).email);
   res.json({ ok: true, message: MAGIC_LINK_SENT });
 });
 
-/** Einmal-Link prüfen, ohne ihn einzulösen (Anzeige von Firma und Empfänger vor der Anmeldung). */
+/** Check a one-time link without redeeming it (display of company and recipient before the sign-in). */
 router.post('/link-info', async (req, res) => {
   const { token, purpose } = req.body || {};
   const found = await portalLogin.findToken(token, purpose === 'invite' ? 'invite' : 'magic');
@@ -157,8 +158,8 @@ router.post('/link-info', async (req, res) => {
 });
 
 /**
- * Anmeldelink einlösen – nur per POST: Die Frontend-Route `#/portal/magic/<token>` zeigt erst einen
- * Button, damit Link-Scanner in Mail-Programmen den Einmal-Link nicht verbrauchen.
+ * Redeem a sign-in link – only via POST: the frontend route `#/portal/magic/<token>` shows a button first,
+ * so that link scanners in mail programs do not use up the one-time link.
  */
 router.post('/magic-link/consume', loginThrottle, async (req, res) => {
   const { token, code } = req.body || {};
@@ -170,7 +171,7 @@ router.post('/magic-link/consume', loginThrottle, async (req, res) => {
   res.json(await startSession(res, found.client));
 });
 
-/** Einladung annehmen: Passwort festlegen, Token verbrauchen und anmelden. */
+/** Accept an invitation: set a password, use up the token and sign in. */
 router.post('/invite/accept', loginThrottle, async (req, res) => {
   const { token, password, code } = req.body || {};
   if (String(password || '').length < MIN_PASSWORD) {
@@ -183,7 +184,7 @@ router.post('/invite/accept', loginThrottle, async (req, res) => {
   if (!(await secondFactorOk(req, res, found.client, code))) return;
   if (!(await portalLogin.consumeToken(found.tokenId))) return res.status(400).json({ error: LINK_INVALID });
   clearLoginFailure(req);
-  // Neues Passwort beendet alle bisherigen Sitzungen (Token-Version)
+  // A new password ends all previous sessions (token version)
   const client = await db.get(
     'UPDATE clients SET portal_password_hash=?, portal_token_version=portal_token_version+1 WHERE id=? RETURNING *',
     await hashPassword(String(password)),
@@ -212,7 +213,7 @@ router.get('/me', requirePortalAuth, async (req, res) => {
   });
 });
 
-/** Alle Portal-Sitzungen dieses Kunden beenden (auch die aktuelle). */
+/** End all portal sessions of this client (including the current one). */
 router.post('/logout-all', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   await bumpTokenVersion(c.id);
@@ -221,7 +222,7 @@ router.post('/logout-all', requirePortalAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Passwort ändern bzw. erstmals festlegen (Zugang nur per Einladung/Anmeldelink). Beendet andere Sitzungen. */
+/** Change the password or set it for the first time (access only by invitation/sign-in link). Ends other sessions. */
 router.post('/password', requirePortalAuth, async (req, res) => {
   const key = accountThrottle(req, res);
   if (!key) return;
@@ -236,8 +237,8 @@ router.post('/password', requirePortalAuth, async (req, res) => {
     throttle.fail(key);
     return res.status(400).json({ error: 'Das aktuelle Passwort ist falsch.' });
   }
-  // Mit aktiver 2FA zusätzlich ein Code: sonst macht eine übernommene Sitzung (Anmeldelink, ohne Passwort) sich per
-  // neuem Passwort dauerhaft und schaltet damit die 2FA ab
+  // With active 2FA also a code: otherwise a captured session (sign-in link, without a password) makes itself permanent
+  // with a new password and thereby switches the 2FA off
   if (c.portal_totp_enabled && !(await consumePortalTotp(c, (req.body || {}).code))) {
     throttle.fail(key);
     return res.status(400).json({ error: 'Bitte den aktuellen Code der Zwei-Faktor-Anmeldung angeben.' });
@@ -253,23 +254,23 @@ router.post('/password', requirePortalAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** 2FA einrichten: neues Secret (verschlüsselt gespeichert, noch nicht aktiv) + QR-Code. */
+/** Set up 2FA: new secret (stored encrypted, not active yet) + QR code. */
 router.post('/2fa/setup', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   if (c.portal_totp_enabled) return res.status(400).json({ error: 'Die Zwei-Faktor-Anmeldung ist bereits aktiv.' });
   const secret = totp.generateSecret();
   const url = totp.otpauthUrl(secret, c.email || c.name, req.portalCompany.name || 'Belegbaum');
-  // Neues Secret → verbrauchte Zeitschritte des alten Secrets vergessen
+  // new secret → forget the time steps used up with the old secret
   await db.run('UPDATE clients SET portal_totp_secret=?, portal_totp_last_step=NULL WHERE id=?', sealTotpSecret(secret), c.id);
   res.json({ data: { secret, otpauth_url: url, qr: await QRCode.toDataURL(url) } });
 });
 
-/** 2FA aktivieren (Code aus der App bestätigt das Secret). Beendet andere Sitzungen. */
+/** Enable 2FA (a code from the app confirms the secret). Ends other sessions. */
 router.post('/2fa/enable', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   if (c.portal_totp_enabled) return res.status(400).json({ error: 'Die Zwei-Faktor-Anmeldung ist bereits aktiv.' });
   if (!c.portal_totp_secret) return res.status(400).json({ error: 'Bitte zuerst die Einrichtung starten.' });
-  // Mit gesetztem Passwort dieses bestätigen (gekaperte Sitzung soll den Kunden nicht aussperren)
+  // If a password is set, confirm it (a hijacked session should not lock the client out)
   if (c.portal_password_hash && !(await verifyPassword(String((req.body || {}).password || ''), c.portal_password_hash))) {
     return res.status(400).json({ error: 'Bitte zur Bestätigung Ihr Passwort eingeben.' });
   }
@@ -283,7 +284,7 @@ router.post('/2fa/enable', requirePortalAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** 2FA ausschalten – mit aktuellem Code oder Passwort. Beendet andere Sitzungen. */
+/** Switch 2FA off – with a current code or the password. Ends other sessions. */
 router.post('/2fa/disable', requirePortalAuth, async (req, res) => {
   const key = accountThrottle(req, res);
   if (!key) return;
@@ -338,7 +339,7 @@ router.get('/invoices', requirePortalAuth, async (req, res) => {
 });
 
 async function ownInvoice(req, id) {
-  // Entwürfe und Stornos zeigt die Liste nicht – per ID ebenso wenig (auch nicht zum Bezahlen)
+  // The list does not show drafts and cancellations – nor are they available by ID (not for paying either)
   const inv = await db.get("SELECT * FROM invoices WHERE id=? AND client_id=? AND status NOT IN ('draft','cancelled')", id, req.portalClient.id);
   if (!inv) return null;
   inv.items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
@@ -358,7 +359,7 @@ router.get('/invoices/:id', requirePortalAuth, async (req, res) => {
 router.get('/invoices/:id/pdf', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  // Vollständig laden (Anzahlungen, Ursprungsrechnung) – bei eingeschaltetem ZUGFeRD wird die E-Rechnung eingebettet
+  // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
   const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
   const buffer = await generateInvoicePdf(full, req.portalCompany, { einvoice: true });
   res.setHeader('Content-Type', 'application/pdf');
@@ -367,14 +368,14 @@ router.get('/invoices/:id/pdf', requirePortalAuth, async (req, res) => {
 });
 
 /**
- * Bezahlen. Ohne `method`: verfügbare Zahlungsarten (+ Überweisungsdaten). Mit `method`:
- * `bank_transfer` → Überweisungsdaten, sonst Weiterleitung zum Anbieter (`redirect_url`).
+ * Pay. Without `method`: available payment methods (+ transfer details). With `method`:
+ * `bank_transfer` → transfer details, otherwise a redirect to the provider (`redirect_url`).
  */
 router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
   if (inv.balance <= 0) return res.status(400).json({ error: 'Diese Rechnung ist bereits bezahlt.' });
-  // Proforma-Rechnungen und Gutschriften sind nicht zu bezahlen
+  // Pro forma invoices and credit notes are not payable
   if ((inv.invoice_type || 'invoice') !== 'invoice') return res.status(400).json({ error: 'Diese Rechnung kann nicht online bezahlt werden.' });
   const company = req.portalCompany;
   const methods = await onlinePayments.availableMethods(company, inv);
@@ -392,7 +393,7 @@ router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
   res.json({ data: { provider: methods.find((m) => m.method === method).gateway, method, ...checkout } });
 });
 
-/** Kompatibilität: Rückkehr aus Stripe-Sessions, die vor den Zahlungsvorgängen gestartet wurden. */
+/** Compatibility: return from Stripe sessions that were started before payment attempts existed. */
 router.post('/invoices/:id/confirm', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
@@ -432,13 +433,13 @@ router.get('/quotes/:id/pdf', requirePortalAuth, async (req, res) => {
   res.send(buffer);
 });
 
-/** Angebot mit E-Signatur annehmen. */
+/** Accept a quote with an e-signature. */
 router.post('/quotes/:id/accept', requirePortalAuth, async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE id=? AND client_id=? AND status <> 'draft'", req.params.id, req.portalClient.id);
   if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
   const b = req.body || {};
   if (!b.signer_name || !b.signature_data) return res.status(400).json({ error: 'Name und Unterschrift sind erforderlich.' });
-  // Nur offene, nicht abgelaufene Angebote, genau einmal; mit Protokoll und Archiv-Snapshot
+  // Only open quotes that have not expired, exactly once; with log entry and archive snapshot
   await acceptQuote(q, {
     signerName: b.signer_name,
     signerEmail: req.portalClient.email || '',
@@ -454,7 +455,7 @@ router.post('/quotes/:id/accept', requirePortalAuth, async (req, res) => {
 router.put('/profile', requirePortalAuth, async (req, res) => {
   const b = req.body || {};
   const cols = ['contact_name', 'phone', 'address1', 'address2', 'postal_code', 'city', 'country'].filter((k) => b[k] !== undefined);
-  // Nur kurze Texte (landen in Belegen/PDFs der Firma)
+  // Only short texts (they end up in documents/PDFs of the company)
   if (cols.some((c) => b[c] !== null && (typeof b[c] !== 'string' || b[c].length > 200))) {
     return res.status(400).json({ error: 'Ungültige Angaben' });
   }

@@ -1,18 +1,21 @@
 'use strict';
 
 /**
- * Ausgabe-Sichten auf Firmen und Kunden.
- * Zugangsdaten (SMTP, Zahlungsanbieter, Portal-Passwort-Hashes) verlassen den Server nie – weder
- * an angemeldete Benutzer (auch nicht an viewer/API-Tokens) noch über öffentliche Beleglinks.
+ * Output views of companies and clients.
+ * Credentials (SMTP, payment providers, portal password hashes) never leave the server – neither
+ * to signed-in users (not even viewers/API tokens) nor via public document links.
  */
 
 const SECRET_FIELDS = ['smtp_pass', 'stripe_secret', 'stripe_webhook_secret'];
 
-/** Firma für angemeldete Benutzer: alles außer Secrets, dafür `<feld>_set`-Flags. */
-/** Interna der Verwaltung (Mailserver, DATEV-Konten, Sperrbegründung) – nur für Benutzer mit Verwaltungsrecht. */
+/** Company for signed-in users: everything except secrets, with `<field>_set` flags instead. */
+/**
+ * Internals of the administration (mail server, DATEV accounts, lock reason) – only for users with the administration
+ * right.
+ */
 const ADMIN_ONLY_FIELDS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_secure', 'lock_note', 'lock_reason', 'datev_consultant_number', 'datev_client_number'];
 
-/** Firma für Benutzer ohne Verwaltungsrecht: ohne Secrets und Verwaltungsinterna. */
+/** Company for users without the administration right: without secrets and administration internals. */
 function companyForMember(company) {
   const out = withoutSecrets(company);
   if (out) for (const f of ADMIN_ONLY_FIELDS) delete out[f];
@@ -36,7 +39,7 @@ const pick = (row, fields) => {
   return out;
 };
 
-/** Firmenfelder, die auf öffentlichen Beleglinks sichtbar sein dürfen (stehen ohnehin auf dem Beleg). */
+/** Company fields that may be visible on public document links (they are on the document anyway). */
 const PUBLIC_COMPANY_FIELDS = [
   'name', 'address1', 'address2', 'postal_code', 'city', 'state', 'country', 'email', 'phone',
   'website', 'vat_number', 'currency', 'locale', 'logo', 'brand_color', 'bank_details', 'invoice_footer',
@@ -45,20 +48,20 @@ const PUBLIC_CLIENT_FIELDS = [
   'name', 'contact_name', 'email', 'address1', 'address2', 'postal_code', 'city', 'state', 'country', 'vat_number',
 ];
 
-/** Firma für anonyme Zugriffe (öffentliche Links): nur die Whitelist. */
+/** Company for anonymous access (public links): only the whitelist. */
 const publicCompany = (company) => pick(company, PUBLIC_COMPANY_FIELDS);
 
-/** Kunde für anonyme Zugriffe (öffentliche Links): nur die Whitelist. */
+/** Client for anonymous access (public links): only the whitelist. */
 const publicClient = (client) => pick(client, PUBLIC_CLIENT_FIELDS);
 
-/** Interne Belegspalten (Mandant, Verknüpfungen, Zusatzfelder) – nicht über öffentliche Links/Portal ausliefern. */
+/** Internal document columns (tenant, links, custom fields) – do not deliver via public links/portal. */
 const INTERNAL_DOC_FIELDS = [
   'company_id', 'client_id', 'custom', 'credit_for_invoice_id', 'deposit_quote_id', 'deposit_applied_to',
   'converted_invoice_id', 'exchange_rate', 'public_token',
 ];
 const INTERNAL_ITEM_FIELDS = ['invoice_id', 'quote_id', 'product_id', 'deposit_invoice_id'];
 
-/** Beleg (Rechnung/Angebot) für Kunden: ohne interne Spalten, Positionen (`items`) ebenso. */
+/** Document (invoice/quote) for clients: without internal columns, the items (`items`) likewise. */
 function customerDocument(doc) {
   if (!doc) return doc;
   const out = { ...doc };
@@ -72,12 +75,12 @@ function customerItem(item) {
   return out;
 }
 
-/** Geheime Kundenspalten (Portal-Passwort-Hash, verschlüsseltes 2FA-Secret) – nie ausliefern. */
+/** Secret client columns (portal password hash, encrypted 2FA secret) – never deliver. */
 const CLIENT_SECRET_FIELDS = ['portal_password_hash', 'portal_totp_secret'];
 
 /**
- * Kunde für angemeldete Benutzer: ohne Portal-Secrets, dafür `portal_password_set`
- * (2FA-Status steht weiterhin in `portal_totp_enabled`).
+ * Client for signed-in users: without portal secrets, with `portal_password_set` instead
+ * (the 2FA state is still in `portal_totp_enabled`).
  */
 function clientWithoutSecrets(client) {
   if (!client) return client;

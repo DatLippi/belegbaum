@@ -21,8 +21,8 @@ const { expectedVersion, conflict } = require('../concurrency');
 const QUOTE_STATUS = ['draft', 'sent', 'approved', 'expired'];
 
 /**
- * Angenommene oder umgewandelte Angebote bleiben angenommen: Ein Zurücksetzen würde sie wieder bearbeitbar machen,
- * während die Unterschrift des Kunden daran hängt.
+ * Accepted or converted quotes stay accepted: resetting them would make them editable again
+ * while the client's signature is attached to them.
  */
 function assertQuoteStatusChange(q, status) {
   if ((q.status === 'approved' || q.converted_invoice_id) && status !== q.status) {
@@ -30,7 +30,7 @@ function assertQuoteStatusChange(q, status) {
   }
 }
 
-/** Nach einer Umwandlung: angerechnete Anzahlungen protokollieren/archivieren und Hinweis auf Entwürfe liefern. */
+/** After a conversion: log/archive applied deposits and return a note about drafts. */
 async function afterConvert(req, quoteId, inv) {
   const applied = inv.applied_deposits || [];
   await docs.recordDepositChange(req.company, req.user.id, applied.map((d) => d.id), (dep) => `Anzahlung ${dep.number} in Schlussrechnung ${inv.number} angerechnet`);
@@ -46,8 +46,8 @@ async function afterConvert(req, quoteId, inv) {
 }
 
 /**
- * Mit dem öffentlichen Link nimmt der Kunde das Angebot an – das ist eine Schreibaktion. Wer Angebote nur lesen darf,
- * bekommt den Link nicht (sonst könnte er im Namen des Kunden annehmen).
+ * With the public link the client accepts the quote – that is a write action. Someone who may only read quotes does
+ * not get the link (otherwise they could accept on behalf of the client).
  */
 function withoutPublicToken(req, row) {
   if (!row || req.can('quotes', 'write')) return row;
@@ -94,7 +94,7 @@ router.get('/', async (req, res) => {
   res.json({ data: rows.map((r) => withoutPublicToken(req, r)), total, limit, offset, ...serverTimeField(since) });
 });
 
-/** Sammelaktionen: Status setzen, in Rechnungen umwandeln, löschen. */
+/** Bulk actions: set status, convert into invoices, delete. */
 router.post('/bulk', async (req, res) => {
   const b = req.body || {};
   const action = b.action;
@@ -106,7 +106,7 @@ router.post('/bulk', async (req, res) => {
   if (ids.length > 500) return res.status(400).json({ error: 'Höchstens 500 Belege je Sammelaktion' });
   if (!['status', 'convert', 'delete'].includes(action)) return res.status(400).json({ error: 'Unbekannte Aktion' });
   if (action === 'status' && !QUOTE_STATUS.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
-  // Umwandeln legt Rechnungen an → zusätzlich Schreibrecht auf Rechnungen
+  // Converting creates invoices → additionally the write right for invoices
   if (action === 'convert') assertCan(req, 'invoices', 'write');
 
   const results = { action, requested: ids.length, succeeded: 0, failed: 0, items: [] };
@@ -143,7 +143,7 @@ router.post('/bulk', async (req, res) => {
         if (dep.notice) item.notice = dep.notice;
       } else {
         assertPeriodOpen(req.company, q.quote_date);
-        // Ohne Löschvermerk im Archiv nicht löschen (GoBD) – Fehler brechen ab
+        // Do not delete without a deletion note in the archive (GoBD) – errors abort
         await archive.archiveDeletion(req.company, 'quote', q, req.user.id);
         await db.run('DELETE FROM quotes WHERE id=?', id);
         await log(req.company.id, req.user.id, 'quote', id, 'deleted', `Angebot ${q.number} gelöscht (Sammelaktion)`);
@@ -169,8 +169,8 @@ router.get('/:id', async (req, res) => {
 });
 
 /**
- * Anzahlungs-/Abschlagsrechnung zum Angebot anlegen: Body `{ percent }` oder `{ amount }` (netto).
- * Das Angebot bleibt unverändert; die Anzahlung wird bei der Umwandlung angerechnet.
+ * Create a deposit/progress invoice for the quote: body `{ percent }` or `{ amount }` (net).
+ * The quote stays unchanged; the deposit is applied on conversion.
  */
 router.post('/:id/deposit', async (req, res) => {
   assertCan(req, 'invoices', 'write');
@@ -196,7 +196,7 @@ router.put('/:id', async (req, res) => {
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b, table: 'quotes', id: req.params.id });
-  // Statuswechsel (z. B. angenommen) nur über die Statusaktion bzw. die Annahme durch den Kunden
+  // Status change (e.g. accepted) only via the status action or the acceptance by the client
   if (b.status !== undefined) {
     const cur = await db.get('SELECT status FROM quotes WHERE id=? AND company_id=?', req.params.id, req.company.id);
     if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Den Status bitte über die Statusaktion ändern.' });
@@ -205,7 +205,7 @@ router.put('/:id', async (req, res) => {
   try {
     q = await docs.updateQuote(req.company, req.params.id, b, { expectedVersion: expectedVersion(req) });
   } catch (e) {
-    // Veralteter Stand (ADR-0011): 409 mit dem aktuellen Beleg
+    // Outdated state (ADR-0011): 409 with the current document
     if (e && e.stale) throw conflict(withoutPublicToken(req, await docs.getQuote(req.company.id, req.params.id)));
     throw e;
   }
@@ -219,7 +219,7 @@ router.delete('/:id', async (req, res) => {
   const q = await docs.getQuote(req.company.id, req.params.id);
   if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
   assertPeriodOpen(req.company, q.quote_date);
-  // Ohne Löschvermerk im Archiv nicht löschen (GoBD) – Fehler brechen ab
+  // Do not delete without a deletion note in the archive (GoBD) – errors abort
   await archive.archiveDeletion(req.company, 'quote', q, req.user.id);
   await db.run('DELETE FROM quotes WHERE id=?', q.id);
   await log(req.company.id, req.user.id, 'quote', q.id, 'deleted', `Angebot ${q.number} gelöscht`);
@@ -247,9 +247,9 @@ router.post('/:id/status', async (req, res) => {
 });
 
 /**
- * Unterschrift vor Ort: Der Mitarbeiter lässt den Kunden auf seinem Gerät unterschreiben (Mobile App). Läuft über
- * `acceptQuote()` (Status-/Ablaufprüfung, genau einmal, Periodensperre, Protokoll, GoBD-Snapshot); der angemeldete
- * Mitarbeiter wird als Erfasser in Unterschrift und Protokoll festgehalten. Body `{ signer_name, signature_data }`.
+ * Signature on site: the employee has the client sign on their device (mobile app). Goes through
+ * `acceptQuote()` (status/expiry check, exactly once, period lock, log, GoBD snapshot); the signed-in
+ * employee is recorded in signature and log as the one who captured it. Body `{ signer_name, signature_data }`.
  */
 router.post('/:id/accept-onsite', async (req, res) => {
   assertCan(req, 'quotes', 'write');
@@ -288,7 +288,7 @@ router.post('/:id/convert', async (req, res) => {
 router.get('/:id/pdf', async (req, res) => {
   const q = await docs.getQuote(req.company.id, req.params.id);
   if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
-  // Fehler gehen an den zentralen Fehlerhandler (Monitoring, keine Interna in der Antwort)
+  // Errors go to the central error handler (monitoring, no internals in the response)
   const buffer = await generateQuotePdf(q, req.company);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', contentDisposition('attachment', `${q.number}.pdf`));

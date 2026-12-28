@@ -12,7 +12,7 @@ const { MODULE_IDS, forbidden } = require('../permissions');
 const { assertOwned } = require('../ownership');
 const { assertPeriodOpen, log } = require('../utils');
 
-/** Belege, deren Anhänge zur Buchführung gehören: Anlegen/Löschen nur in offener Periode (GoBD). */
+/** Documents whose attachments belong to the accounts: create/delete only in an open period (GoBD). */
 const DOC_DATE = {
   invoice: ['invoices', 'invoice_date'],
   quote: ['quotes', 'quote_date'],
@@ -34,14 +34,14 @@ const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${path.extname(file.originalname)}`),
 });
-// Browser senden Dateinamen in UTF-8 (multer-Standard latin1 machte aus „Ü“ Zeichensalat)
+// Browsers send file names in UTF-8 (the multer default latin1 garbled umlauts)
 const upload = multer({ storage, limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 }, defParamCharset: 'utf8' });
 
 const router = express.Router();
 
 /**
- * Anhänge erben das Recht des Moduls ihrer Entität (lesen/herunterladen = read,
- * hochladen/löschen = write). Allgemeine bzw. unbekannte Entitäten gehören zur Verwaltung.
+ * Attachments inherit the right of their entity's module (view/download = read,
+ * upload/delete = write). General or unknown entities belong to the administration.
  */
 const ENTITY_MODULE = {
   invoice: 'invoices',
@@ -59,11 +59,13 @@ const ENTITY_MODULE = {
 function moduleForEntity(entity) {
   const e = String(entity || '').toLowerCase();
   if (ENTITY_MODULE[e]) return ENTITY_MODULE[e];
-  if (MODULE_IDS.includes(e) && e !== 'admin') return e; // Plural (z. B. 'invoices')
+  if (MODULE_IDS.includes(e) && e !== 'admin') return e; // plural (e.g. 'invoices')
   const singular = e.replace(/s$/, '');
   return ENTITY_MODULE[singular] || 'admin';
 }
-/** Entität → Verweistyp für `assertOwned()` (nur bekannte Belegarten; `general` u. Ä. haben keinen Verweis). */
+/**
+ * Entity → reference type for `assertOwned()` (only known document types; `general` and the like have no reference).
+ */
 const OWNED_KINDS = ['invoice', 'quote', 'client', 'product', 'payment', 'expense', 'vendor', 'purchase_order', 'project', 'task', 'time'];
 function ownedKind(entity) {
   const e = String(entity || '').toLowerCase();
@@ -72,8 +74,8 @@ function ownedKind(entity) {
 }
 
 /**
- * Nur unbedenkliche Typen werden mit ihrem Content-Type ausgeliefert; alles andere (HTML, SVG, Skripte …)
- * als Binärdatei – zusammen mit `attachment` und `nosniff` rendert kein Browser aktive Inhalte.
+ * Only harmless types are delivered with their content type; everything else (HTML, SVG, scripts …)
+ * as a binary file – together with `attachment` and `nosniff` no browser renders active content.
  */
 const SAFE_MIME = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain', 'text/csv'];
 const downloadType = (mime) => (SAFE_MIME.includes(String(mime || '').toLowerCase()) ? String(mime).toLowerCase() : 'application/octet-stream');
@@ -105,12 +107,12 @@ router.post('/', upload.single('file'), async (req, res) => {
   const entityId = req.body.entity_id ? Number(req.body.entity_id) : null;
   try {
     assertEntityAccess(req, entity, 'write');
-    // Verknüpfter Datensatz muss zur eigenen Firma gehören (Mandantentrennung, ADR 0002)
+    // The linked record must belong to the own company (tenant separation, ADR 0002)
     const kind = ownedKind(entity);
     if (kind && entityId) await assertOwned(req.company.id, { [kind]: entityId });
     await assertDocumentOpen(req, entity, entityId);
   } catch (e) {
-    fs.unlink(req.file.path, () => {}); // bereits gespeicherte Datei verwerfen
+    fs.unlink(req.file.path, () => {}); // discard the file already stored
     throw e;
   }
   const info = await db
@@ -126,7 +128,7 @@ router.post('/', upload.single('file'), async (req, res) => {
       req.file.size
     )
     .catch((e) => {
-      fs.unlink(req.file.path, () => {}); // keine verwaisten Dateien
+      fs.unlink(req.file.path, () => {}); // no orphaned files
       throw e;
     });
   await log(req.company.id, req.user.id, ownedKind(entity) || 'attachment', entityId, 'attachment_added', `Anhang „${req.file.originalname}“ hinzugefügt`);
@@ -138,8 +140,8 @@ router.get('/:id/download', async (req, res) => {
   if (!a) return res.status(404).json({ error: 'Anhang nicht gefunden' });
   assertEntityAccess(req, a.entity, 'read');
   const filePath = path.join(UPLOAD_DIR, a.filename);
-  // Fehler des Lesestroms (Datei inzwischen gelöscht, EMFILE, EACCES …) abfangen – ein unbehandelter 'error'
-  // beendete sonst den ganzen Prozess (alle Mandanten)
+  // Catch errors of the read stream (file deleted in the meantime, EMFILE, EACCES …) – an unhandled 'error' would
+  // otherwise end the whole process (all tenants)
   let handle;
   try {
     handle = await fs.promises.open(filePath, 'r');
@@ -148,7 +150,7 @@ router.get('/:id/download', async (req, res) => {
   }
   res.setHeader('Content-Type', downloadType(a.mime));
   res.setHeader('Content-Disposition', contentDisposition('attachment', a.original_name));
-  // pipeline schließt Datei und Antwort auch bei Abbruch durch den Client
+  // pipeline closes file and response even when the client aborts
   pipeline(handle.createReadStream(), res, (err) => {
     if (err && !res.headersSent) res.status(500).json({ error: 'Datei konnte nicht gelesen werden' });
   });
@@ -162,7 +164,7 @@ router.delete('/:id', async (req, res) => {
   const filePath = path.join(UPLOAD_DIR, a.filename);
   await db.run('DELETE FROM attachments WHERE id=? AND company_id=?', a.id, req.company.id);
   await log(req.company.id, req.user.id, ownedKind(a.entity) || 'attachment', a.entity_id, 'attachment_deleted', `Anhang „${a.original_name}“ gelöscht`);
-  await fs.promises.unlink(filePath).catch(() => {}); // bereits entfernt: egal
+  await fs.promises.unlink(filePath).catch(() => {}); // already removed: does not matter
   res.json({ ok: true });
 });
 

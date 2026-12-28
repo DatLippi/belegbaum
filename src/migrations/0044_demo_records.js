@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Beispieldaten: merkt sich je Firma die Datensätze, die POST /api/onboard/demo-data angelegt hat.
- * DELETE /api/onboard/demo-data entfernt nur diese Datensätze – nie Daten, die zufällig gleich heißen.
+ * Sample data: remembers per company the records that POST /api/onboard/demo-data created.
+ * DELETE /api/onboard/demo-data removes only these records – never data that happens to have the same name.
  */
 
 module.exports = {

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Minimales Übersetzungssystem (Deutsch/Englisch) für servergenerierte
- * Inhalte (PDF, E-Mail). Die Sprache kommt aus `companies.locale`.
+ * Minimal translation system (German/English) for server-generated
+ * content (PDF, email). The language comes from `companies.locale`.
  */
 
 const DICT = {
@@ -124,7 +124,7 @@ function t(locale, key, vars) {
   return s;
 }
 
-/** Erzeugt eine an eine Sprache gebundene Übersetzungsfunktion. */
+/** Creates a translation function bound to one language. */
 function translator(locale) {
   const lang = normalize(locale);
   return (key, vars) => t(lang, key, vars);

@@ -10,10 +10,10 @@ const { parsePagination, fetchPage } = require('../pagination');
 const pkg = require('../../package.json');
 const router = express.Router();
 
-// Betriebsdaten betreffen die ganze Instanz – nur für Instanz-Administratoren.
+// Operating data concerns the whole instance – only for instance administrators.
 router.use(requireInstanceAdmin);
 
-/** Übersicht für den Tab „System & Fehler“. */
+/** Overview for the tab "System & errors". */
 router.get('/status', async (req, res) => {
   let dbOk = true;
   try {
@@ -27,7 +27,7 @@ router.get('/status', async (req, res) => {
     const [newest] = await require('../backup').listBackups();
     if (newest) lastBackup = { name: newest.name, kind: newest.kind, created_at: newest.created_at, size: newest.size };
   } catch {
-    /* Backup-Verzeichnis nicht lesbar – im Status als „keins“ anzeigen */
+    /* backup directory not readable – show as "none" in the status */
   }
   const snap = monitoring.snapshot();
   res.json({
@@ -52,7 +52,7 @@ router.get('/status', async (req, res) => {
   });
 });
 
-/** Gruppierte Fehler; `resolved=0` (Standard) offen, `1` erledigt, `all` alle. */
+/** Grouped errors; `resolved=0` (default) open, `1` resolved, `all` all. */
 router.get('/errors', async (req, res) => {
   const filter = req.query.resolved === '1' ? 'resolved' : req.query.resolved === 'all' ? 'TRUE' : 'NOT resolved';
   const { rows, total, limit, offset } = await fetchPage(
@@ -77,7 +77,7 @@ router.post('/errors/:id/resolve', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Erledigte Einträge aufräumen. */
+/** Tidy up resolved entries. */
 router.delete('/errors', async (req, res) => {
   const r = await db.run('DELETE FROM error_events WHERE resolved=true');
   res.json({ ok: true, deleted: r.changes });

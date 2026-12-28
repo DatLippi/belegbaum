@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Report-Builder: gespeicherte Auswertungen (Definition als JSON, je Firma eindeutig benannt).
- * `user_id` ist der Ersteller (bleibt bei Löschung des Benutzers als NULL erhalten).
+ * Report builder: saved reports (definition as JSON, name unique per company).
+ * `user_id` is the creator (kept as NULL when the user is deleted).
  */
 module.exports = {
   id: '0022_saved_reports',

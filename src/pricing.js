@@ -4,8 +4,8 @@ const db = require('./db');
 const { round } = require('./utils');
 
 /**
- * Preisregeln je Kunde: Kundenpreis → Gruppenpreis → Listenpreis abzgl. Gruppenrabatt → Listenpreis.
- * `q` ist `db` oder der Executor einer Transaktion.
+ * Price rules per client: client price → group price → list price less group discount → list price.
+ * `q` is `db` or the executor of a transaction.
  */
 async function priceContext(q, companyId, clientId) {
   const ctx = { clientPrices: new Map(), groupPrices: new Map(), discount: 0 };
@@ -36,8 +36,8 @@ function effectivePrice(ctx, product) {
 const missing = (v) => v === undefined || v === null || v === '';
 
 /**
- * Positionen mit `product_id` ergänzen: fehlender Einzelpreis → Preis für diesen Kunden (siehe oben),
- * fehlende Beschreibung/Steuersatz → Werte des Produkts. Angegebene Werte bleiben unverändert.
+ * Complete items with a `product_id`: missing unit price → price for this client (see above),
+ * missing description/tax rate → values of the product. Given values stay unchanged.
  */
 async function fillProductDefaults(q, companyId, clientId, items) {
   const list = items || [];
@@ -60,8 +60,8 @@ async function fillProductDefaults(q, companyId, clientId, items) {
 }
 
 /**
- * Preissperre (`companies.lock_prices`): Produktpositionen müssen den Preis für den Kunden tragen und dürfen keinen
- * Positionsrabatt haben. Wirft HTTP 400 mit der ersten Abweichung. Fehlende Preise ergänzt `fillProductDefaults`.
+ * Price lock (`companies.lock_prices`): product items must carry the price for the client and must not have an item
+ * discount. Throws HTTP 400 with the first deviation. `fillProductDefaults` fills in missing prices.
  */
 async function assertLockedPrices(q, companyId, clientId, items) {
   const lines = (items || []).filter((it) => it && it.product_id);
@@ -88,7 +88,7 @@ async function assertLockedPrices(q, companyId, clientId, items) {
 }
 
 const LOCKABLE = { invoices: 'invoices', quotes: 'quotes', recurring_invoices: 'recurring_invoices', recurring_quotes: 'recurring_quotes' };
-/** Positionstabelle und Fremdschlüssel je sperrbarer Tabelle (gespeicherte Positionen beim Kundenwechsel). */
+/** Item table and foreign key per lockable table (stored items when the client changes). */
 const ITEMS_OF = {
   invoices: ['invoice_items', 'invoice_id'],
   quotes: ['quote_items', 'quote_id'],
@@ -97,14 +97,14 @@ const ITEMS_OF = {
 };
 
 /**
- * Für Routen: Sperre nur, wenn eingeschaltet, Positionen mitgeschickt und ohne Schreibrecht „Verwaltung“.
- * Ohne `client_id` im Body (Ändern) gilt der Kunde des bestehenden Datensatzes (`table` aus LOCKABLE, `id`).
+ * For routes: lock only if switched on, items were sent along and there is no write right for "Verwaltung".
+ * Without `client_id` in the body (change), the client of the existing record applies (`table` from LOCKABLE, `id`).
  * @param {any} req
  * @param {{ items: any, clientId?: any, table?: string, id?: any, body?: any }} opts
  */
 async function enforceLockedPrices(req, { items, clientId, table, id, body = null }) {
   if (!req.company.lock_prices || req.can('admin', 'write')) return;
-  // Auch ohne Positionen: Belegrabatt und Fremdwährung würden den gesperrten Preis ebenso unterlaufen
+  // Even without items: a document discount or foreign currency would undercut the locked price just as well
   if (body && Number(body.discount) > 0) {
     throw Object.assign(new Error('Preise sind gesperrt: kein Belegrabatt. Abweichen dürfen nur Eigentümer und Administratoren.'), { status: 400 });
   }
@@ -116,7 +116,7 @@ async function enforceLockedPrices(req, { items, clientId, table, id, body = nul
     );
   }
   if (!Array.isArray(items)) {
-    // Kundenwechsel ohne Positionen: Die gespeicherten Preise müssen auch für den neuen Kunden stimmen
+    // Change of client without items: the stored prices must be right for the new client too
     if (!clientId || !ITEMS_OF[table] || !id) return;
     const owner = await db.get(`SELECT id FROM ${LOCKABLE[table]} WHERE id=? AND company_id=?`, id, req.company.id);
     if (!owner) return;
@@ -132,10 +132,11 @@ async function enforceLockedPrices(req, { items, clientId, table, id, body = nul
 }
 
 /**
- * Bei Preissperre bestimmen Listen-, Kunden- und Gruppenpreise sowie Gruppenrabatte den einzig zulässigen Preis –
- * ändern darf sie dann nur, wer auch von gesperrten Preisen abweichen darf (Verwaltung). Ohne Sperre: Modulrecht.
+ * With a price lock, list, client and group prices and group discounts determine the only permitted price –
+ * then only those who may also deviate from locked prices (administration) may change them. Without a lock: module
+ * right.
  * @param {any} req
- * @param {boolean} [touchesPrice] betrifft die Änderung überhaupt Preis/Rabatt/Steuersatz?
+ * @param {boolean} [touchesPrice] does the change concern price/discount/tax rate at all?
  */
 function assertPriceChangeAllowed(req, touchesPrice = true) {
   if (!touchesPrice || !req.company.lock_prices || req.can('admin', 'write')) return;

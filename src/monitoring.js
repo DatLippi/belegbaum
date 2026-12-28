@@ -1,15 +1,15 @@
 'use strict';
 
 /**
- * Monitoring & Fehler-Tracking ohne externe Abhängigkeiten.
+ * Monitoring & error tracking without external dependencies.
  *
- *  - `captureError()` gruppiert Serverfehler per Fingerprint in `error_events`
- *    (Zähler, zuletzt gesehen, Request-ID), schreibt eine strukturierte Logzeile und
- *    leitet optional an Sentry weiter (`SENTRY_DSN`). Wirft nie – Monitoring darf nie
- *    selbst zum Ausfall führen.
- *  - Metriken (HTTP, Fehler, Scheduler, Backup, Prozess, DB-Pool) liegen im Speicher –
- *    wie Rate-Limits pro Prozess – und werden unter /api/metrics im Prometheus-Textformat
- *    ausgeliefert (Bearer `BELEGBAUM_METRICS_TOKEN`).
+ *  - `captureError()` groups server errors by fingerprint in `error_events`
+ *    (counter, last seen, request ID), writes a structured log line and
+ *    optionally forwards them to Sentry (`SENTRY_DSN`). Never throws – monitoring must never
+ *    cause an outage itself.
+ *  - Metrics (HTTP, errors, scheduler, backup, process, database pool) are held in memory –
+ *    per process, like rate limits – and are delivered under /api/metrics in the Prometheus text
+ *    format (bearer `BELEGBAUM_METRICS_TOKEN`).
  */
 
 const crypto = require('crypto');
@@ -23,18 +23,18 @@ const APP_ROOT = path.join(__dirname, '..');
 const CAPTURED = Symbol('belegbaum.captured');
 const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 
-const httpCounts = new Map(); // "METHOD|route|status" → Anzahl
+const httpCounts = new Map(); // "METHOD|route|status" → count
 const httpDurations = new Map(); // "METHOD|route" → { buckets[], sum, count }
-const errorCounts = new Map(); // source → Anzahl
+const errorCounts = new Map(); // source → count
 const scheduler = { runs: 0, errors: 0, last_run_at: null, last_duration_ms: null, last_error_count: 0 };
 const backups = { last_success_at: null, last_failure_at: null, last_error: null };
 const startedAt = new Date();
 
 /* ------------------------------------------------------------------ *
- * Fehler
+ * Errors
  * ------------------------------------------------------------------ */
 
-/** Variable Anteile (IDs, Zahlen, UUIDs) ersetzen, damit gleiche Fehler gruppiert werden. */
+/** Replace variable parts (IDs, numbers, UUIDs) so that identical errors are grouped. */
 function normalizeMessage(message) {
   return String(message || '')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
@@ -43,7 +43,7 @@ function normalizeMessage(message) {
     .slice(0, 300);
 }
 
-/** Stackframes aus dem eigenen Code (ohne node_modules), ohne Zeilennummern. */
+/** Stack frames from our own code (without node_modules), without line numbers. */
 function appFrames(stack) {
   const frames = [];
   for (const line of String(stack || '').split('\n')) {
@@ -56,7 +56,7 @@ function appFrames(stack) {
   return frames;
 }
 
-/** Stabiler Fingerprint: Quelle + Typ + normalisierte Meldung + erste drei App-Frames. */
+/** Stable fingerprint: source + type + normalised message + first three app frames. */
 function fingerprint(err, source = 'app') {
   const parts = [source, err.name || 'Error', normalizeMessage(err.message), ...appFrames(err.stack).slice(0, 3)];
   return crypto.createHash('sha256').update(parts.join('|')).digest('hex');
@@ -70,17 +70,17 @@ function toError(value) {
 }
 
 /**
- * Erfasst einen Fehler. `ctx`: { source, req, status }.
- * @returns {Promise<string|null>} Fingerprint oder null, wenn die Erfassung selbst scheiterte.
+ * Captures an error. `ctx`: { source, req, status }.
+ * @returns {Promise<string|null>} fingerprint, or null if capturing itself failed.
  */
 async function captureError(value, ctx = {}) {
   const err = toError(value);
-  // Jeder Fehler wird nur einmal erfasst (z. B. im Backup-Modul und danach im Fehlerhandler).
+  // Every error is captured only once (e.g. in the backup module and then in the error handler).
   if (err[CAPTURED]) return null;
   try {
     Object.defineProperty(err, CAPTURED, { value: true });
   } catch {
-    /* eingefrorenes Fehlerobjekt – dann eben ohne Markierung */
+    /* frozen error object – then without a marker */
   }
   const source = ctx.source || 'app';
   const req = ctx.req || null;
@@ -95,7 +95,8 @@ async function captureError(value, ctx = {}) {
   errorCounts.set(source, (errorCounts.get(source) || 0) + 1);
   try {
     const fp = fingerprint(err, source);
-    // Das Wartungs-CLI (scripts/wartung.js) meldet Fehler selbst in Klartext; die JSON-Zeile bliebe dort unlesbar
+    // The maintenance CLI (scripts/wartung.js) reports errors itself in plain text; the JSON line would be unreadable
+    // there
     if (!process.env.BELEGBAUM_CLI) console.error(
       JSON.stringify({
         ts: new Date().toISOString(),
@@ -112,7 +113,7 @@ async function captureError(value, ctx = {}) {
         stack: err.stack,
       })
     );
-    sentry.client().send(err, { ...info, source, fingerprint: fp }); // fire-and-forget, wirft nie
+    sentry.client().send(err, { ...info, source, fingerprint: fp }); // fire-and-forget, never throws
     await db.run(
       `INSERT INTO error_events (fingerprint, source, name, message, stack, last_request_id, last_method, last_path, last_status, last_user_id, last_company_id)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)
@@ -141,10 +142,10 @@ async function captureError(value, ctx = {}) {
 }
 
 /* ------------------------------------------------------------------ *
- * Metriken
+ * Metrics
  * ------------------------------------------------------------------ */
 
-/** Routenmuster statt konkreter URL – begrenzt die Zahl der Label-Kombinationen. */
+/** Route pattern instead of the concrete URL – limits the number of label combinations. */
 function routeLabel(req) {
   if (req.route && req.route.path !== undefined) {
     if (typeof req.route.path !== 'string') return 'spa';
@@ -196,7 +197,7 @@ function recordBackup(ok, error = null) {
   }
 }
 
-/** Kurzfassung für die Admin-Oberfläche. */
+/** Summary for the admin interface. */
 function snapshot() {
   let requests = 0;
   let serverErrors = 0;
@@ -218,7 +219,7 @@ const esc = (v) => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace
 const labels = (obj) => `{${Object.entries(obj).map(([k, v]) => `${k}="${esc(v)}"`).join(',')}}`;
 const ts = (iso) => (iso ? Math.round(new Date(iso).getTime() / 1000) : 0);
 
-/** Prometheus-Textformat 0.0.4. */
+/** Prometheus text format 0.0.4. */
 function renderPrometheus({ pool = db.pool, maintenanceActive = require('./maintenance').active() } = {}) {
   const out = [];
   const metric = (name, type, help) => out.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
@@ -275,16 +276,16 @@ function renderPrometheus({ pool = db.pool, maintenanceActive = require('./maint
   return out.join('\n') + '\n';
 }
 
-/** Zeitkonstanter Vergleich des Metrik-Tokens. */
+/** Constant-time comparison of the metrics token. */
 function checkMetricsToken(authorization, token = process.env.BELEGBAUM_METRICS_TOKEN) {
-  // Zu kurze Tokens (erratbar) gelten als nicht gesetzt
+  // Tokens that are too short (guessable) count as not set
   if (!token || String(token).length < 16) return false;
   const given = String(authorization || '').startsWith('Bearer ') ? String(authorization).slice(7) : '';
   const h = (v) => crypto.createHash('sha256').update(v).digest();
   return crypto.timingSafeEqual(h(given), h(token));
 }
 
-/** Nur für Tests: Metriken zurücksetzen. */
+/** For tests only: reset the metrics. */
 function resetMetrics() {
   httpCounts.clear();
   httpDurations.clear();

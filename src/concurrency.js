@@ -1,23 +1,23 @@
 'use strict';
 
 /**
- * Konfliktprüfung für schreibende Anfragen (ADR-0011): Eine App, die offline gearbeitet hat, schickt mit, welchen Stand
- * sie geändert hat. Hat sich der Datensatz inzwischen geändert, lehnt der Server mit 409 ab und liefert den aktuellen Stand
- * mit (`current`), statt still zu überschreiben.
+ * Conflict check for writing requests (ADR-0011): an app that worked offline sends along which state it changed. If the
+ * record has changed in the meantime, the server refuses with 409 and includes the current state (`current`) instead of
+ * silently overwriting.
  *
- * Der Stand ist `updated_at` genau so, wie die API ihn ausliefert (Text, unverändert zurückschicken). Er kommt als
- * `If-Match`-Header (mit oder ohne Anführungszeichen) oder als `expected_updated_at` im Körper. Ohne Angabe gilt wie bisher
- * „letzter Schreiber gewinnt“; Browser und Skripte bleiben also unberührt.
+ * The state is `updated_at` exactly as the API delivers it (text, send it back unchanged). It comes as the `If-Match`
+ * header (with or without quotation marks) or as `expected_updated_at` in the body. Without it, "last writer wins"
+ * applies as before; browsers and scripts therefore stay unaffected.
  *
- * `updated_at` setzt ein Datenbank-Trigger bei jedem Update (Migration 0039): Auch Änderungen, die die Routen nicht selbst
- * vermerken (Zahlung, Statuswechsel), ändern den Stand.
+ * A database trigger sets `updated_at` on every update (migration 0039): changes that the routes do not note themselves
+ * (payment, status change) change the state too.
  */
 const MAX_VERSION_LENGTH = 64;
 
 const badInput = (message) => Object.assign(new Error(message), { status: 400 });
 
 /**
- * Der erwartete Stand aus der Anfrage oder `null`.
+ * The expected state from the request or `null`.
  * @param {{ get?: (name: string) => string | undefined, body?: any }} req
  */
 function expectedVersion(req) {
@@ -30,17 +30,17 @@ function expectedVersion(req) {
   return value;
 }
 
-/** Der Stand einer Zeile so, wie die API ihn ausliefert. */
+/** The state of a row as the API delivers it. */
 const versionOf = (row) => String(row.updated_at);
 
-/** Der Konfliktfehler: 409 mit dem aktuellen Stand des Datensatzes. */
+/** The conflict error: 409 with the current state of the record. */
 function conflict(current) {
   return Object.assign(new Error('Der Datensatz wurde inzwischen geändert.'), { status: 409, details: { code: 'conflict', current } });
 }
 
 /**
- * Zusatzbedingung für ein einzelnes `UPDATE … WHERE id=? …`: nur zu aktualisieren, wenn der Stand noch stimmt. Zusammen mit
- * [resolveStaleUpdate] atomar, ohne Sperre. Ohne erwarteten Stand ist `sql` leer.
+ * Extra condition for a single `UPDATE … WHERE id=? …`: update only if the state still matches. Atomic together with
+ * [resolveStaleUpdate], without a lock. Without an expected state `sql` is empty.
  * @param {*} req
  * @param {string} [column]
  */
@@ -50,8 +50,8 @@ function versionClause(req, column = 'updated_at') {
 }
 
 /**
- * Nach einem `UPDATE`, das wegen [versionClause] keine Zeile getroffen hat: 404, wenn es den Datensatz nicht gibt, sonst 409
- * mit dem aktuellen Stand. `load` liefert den Datensatz in der Form der API (oder `null`).
+ * After an `UPDATE` that hit no row because of [versionClause]: 404 if the record does not exist, otherwise 409
+ * with the current state. `load` returns the record in the form of the API (or `null`).
  */
 async function resolveStaleUpdate(load, notFoundMessage) {
   const row = await load();
@@ -60,10 +60,10 @@ async function resolveStaleUpdate(load, notFoundMessage) {
 }
 
 /**
- * Prüft den Stand an einer Zeile, die der Aufrufer schon unter Sperre gelesen hat (`SELECT … FOR UPDATE`).
+ * Checks the state on a row that the caller has already read under a lock (`SELECT … FOR UPDATE`).
  * @param {*} req
  * @param {{ updated_at: unknown }} row
- * @param {() => any} [present] liefert den Datensatz in der Form der API für `current` (Standard: die Zeile)
+ * @param {() => any} [present] returns the record in the form of the API for `current` (default: the row)
  */
 function assertVersion(req, row, present = () => row) {
   const version = expectedVersion(req);

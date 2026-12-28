@@ -1,26 +1,26 @@
 'use strict';
 
 /**
- * Rollen und Rechte pro Modul.
+ * Roles and rights per module.
  *
- * Jede Mitgliedschaft (`company_users`) hat eine Rolle (Preset) und optional
- * Einzel-Overrides (`company_users.permissions`, JSONB: Modul → 'none'|'read'|'write').
- * `NULL` bedeutet: nur das Rollen-Preset gilt.
+ * Every membership (`company_users`) has a role (preset) and optionally
+ * individual overrides (`company_users.permissions`, JSONB: module → 'none'|'read'|'write').
+ * `NULL` means: only the role preset applies.
  *
- * Regeln:
- * - `owner`/`admin` haben immer alle Rechte inkl. Modul `admin`; Overrides wirken dort nicht.
- * - Das Modul `admin` (Firmeneinstellungen, API-Tokens, Webhooks, E-Mail, Zahlungsanbieter,
- *   Zusatzfelder) ist an die Rolle gebunden und per Override nicht vergebbar.
- * - `viewer` bleibt eine Nur-Lese-Rolle: Overrides können Module ausblenden (`none`),
- *   aber kein Schreibrecht verleihen.
- * - Unbekannte Rollen (Altdaten mit freiem Text) werden wie `member` behandelt.
- * - API-Tokens handeln mit der aktuellen Rolle und den Overrides ihres Erstellers (siehe `attachRole` in `src/auth.js`).
+ * Rules:
+ * - `owner`/`admin` always have all rights including the module `admin`; overrides have no effect there.
+ * - The module `admin` (company settings, API tokens, webhooks, email, payment providers,
+ *   custom fields) is tied to the role and cannot be granted by an override.
+ * - `viewer` stays a read-only role: overrides can hide modules (`none`),
+ *   but cannot grant a write right.
+ * - Unknown roles (old data with free text) are treated like `member`.
+ * - API tokens act with the current role and the overrides of their creator (see `attachRole` in `src/auth.js`).
  */
 
 const LEVELS = ['none', 'read', 'write'];
 const RANK = { none: 0, read: 1, write: 2 };
 
-/** Module mit deutscher Bezeichnung (Reihenfolge = Anzeige in der Rechte-Matrix). */
+/** Modules with their German label (order = display in the rights matrix). */
 const MODULES = [
   { id: 'invoices', label: 'Rechnungen', hint: 'Rechnungen, Mahnwesen, wiederkehrende Rechnungen' },
   { id: 'quotes', label: 'Angebote', hint: 'Angebote, wiederkehrende Angebote' },
@@ -55,13 +55,13 @@ const ROLE_HINT = {
 
 const all = (level) => Object.fromEntries(MODULE_IDS.map((m) => [m, level]));
 
-/** Rollen-Presets. */
+/** Role presets. */
 const PRESETS = {
   owner: all('write'),
   admin: all('write'),
   member: { ...all('write'), audit: 'read', admin: 'none' },
-  // Buchhaltung: Belege/Zahlungen/Ausgaben/Export bearbeiten; Kunden, Produkte und
-  // Projekte/Zeiten nur lesen (abrechenbare Zeiten nachvollziehen, Stammdaten nicht ändern).
+  // Accounting: edit documents/payments/expenses/export; clients, products and
+  // projects/times read only (follow billable times, do not change master data).
   accountant: {
     invoices: 'write',
     quotes: 'write',
@@ -82,8 +82,8 @@ const isFullRole = (role) => role === 'owner' || role === 'admin';
 const normRole = (role) => (ROLES.includes(role) ? role : 'member');
 
 /**
- * Prüft Overrides aus einer Anfrage. Liefert `{ value }` (normiertes Objekt oder `null`)
- * oder `{ error }` mit deutscher Meldung.
+ * Checks overrides from a request. Returns `{ value }` (normalised object or `null`)
+ * or `{ error }` with a German message.
  */
 function validateOverrides(input) {
   if (input === null || input === undefined || input === '') return { value: null };
@@ -99,12 +99,12 @@ function validateOverrides(input) {
   return { value: Object.keys(out).length ? out : null };
 }
 
-/** Token-Voreinstellung „nur lesen“: alle Module lesen, Verwaltung nicht. */
+/** Token preset "read only": read all modules, not the administration. */
 const READ_ONLY_SCOPES = Object.freeze(Object.fromEntries(MODULE_IDS.map((m) => [m, m === 'admin' ? 'none' : 'read'])));
 
 /**
- * Rechte eines API-Tokens prüfen: leer/`full` = wie der Ersteller (null), `read` = nur lesen,
- * sonst Objekt Modul → Stufe (fehlende Module = none).
+ * Check the rights of an API token: empty/`full` = like the creator (null), `read` = read only,
+ * otherwise an object module → level (missing modules = none).
  * @returns {{ value?: Record<string,string>|null, error?: string }}
  */
 function validateScopes(input) {
@@ -120,7 +120,7 @@ function validateScopes(input) {
   return { value: out };
 }
 
-/** Rechte auf die eines Tokens begrenzen (je Modul das Minimum; nicht genannte Module = none). */
+/** Limit rights to those of a token (the minimum per module; modules not named = none). */
 function restrict(perms, scopes) {
   if (!scopes || typeof scopes !== 'object') return perms;
   const out = {};
@@ -132,7 +132,7 @@ function restrict(perms, scopes) {
 }
 
 /**
- * Effektive Rechte: Preset der Rolle, überlagert von gültigen Overrides.
+ * Effective rights: preset of the role, overlaid by valid overrides.
  * @param {string} role
  * @param {Record<string,string>|null} [overrides]
  * @returns {Record<string,'none'|'read'|'write'>}
@@ -143,23 +143,23 @@ function resolve(role, overrides) {
   if (isFullRole(r) || !overrides || typeof overrides !== 'object') return perms;
   for (const [mod, level] of Object.entries(overrides)) {
     if (!MODULE_IDS.includes(mod) || mod === 'admin' || !LEVELS.includes(level)) continue;
-    // viewer bleibt Nur-Lesen: höchstens 'read'
+    // viewer stays read-only: at most 'read'
     perms[mod] = r === 'viewer' && level === 'write' ? 'read' : level;
   }
   return perms;
 }
 
 /**
- * @param {Record<string,string>} perms effektive Rechte
- * @param {string} mod Modul
- * @param {string} action 'read' oder 'write'
+ * @param {Record<string,string>} perms effective rights
+ * @param {string} mod module
+ * @param {string} action 'read' or 'write'
  */
 function can(perms, mod, action = 'read') {
   if (!perms) return false;
   return (RANK[perms[mod]] || 0) >= (RANK[action] || 2);
 }
 
-/** Aktion aus der HTTP-Methode: GET/HEAD/OPTIONS = lesen, sonst schreiben. */
+/** Action from the HTTP method: GET/HEAD/OPTIONS = read, otherwise write. */
 const actionFor = (method) => (['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase()) ? 'read' : 'write');
 
 function forbidden(mod, action) {
@@ -168,8 +168,8 @@ function forbidden(mod, action) {
 }
 
 /**
- * Wirft 403, wenn die Anfrage das Modulrecht nicht hat – für Endpunkte, die über ihr eigenes Modul hinaus
- * in andere Module schreiben oder lesen (z. B. Rechnung aus Zeiten, Angebot → Rechnung).
+ * Throws 403 if the request does not have the module right – for endpoints that write to or read from modules
+ * beyond their own (e.g. invoice from times, quote → invoice).
  * @param {{ can?: (mod: string, action?: string) => boolean }} req
  * @param {string} mod
  * @param {'read'|'write'} [action]
@@ -179,10 +179,10 @@ function assertCan(req, mod, action = 'write') {
 }
 
 /**
- * Express-Middleware: verlangt für das Modul Leserecht (GET/HEAD) bzw. Schreibrecht.
- * Voraussetzung: `attachRole` hat `req.can` gesetzt.
+ * Express middleware: requires the read right (GET/HEAD) or write right for the module.
+ * Precondition: `attachRole` has set `req.can`.
  * @param {string} mod
- * @param {'read'|'write'} [fixedAction] feste Aktion statt aus der Methode abgeleitet
+ * @param {'read'|'write'} [fixedAction] fixed action instead of one derived from the method
  */
 function requireModule(mod, fixedAction) {
   if (!MODULE_IDS.includes(mod)) throw new Error(`Unbekanntes Modul: ${mod}`);
@@ -195,8 +195,8 @@ function requireModule(mod, fixedAction) {
 }
 
 /**
- * Wie `requireModule`, aber Lesen ist für jeden Angemeldeten frei; nur Schreiben verlangt
- * das Modulrecht (z. B. Zusatzfeld-Definitionen, die jedes Formular zum Rendern braucht).
+ * Like `requireModule`, but reading is free for everyone signed in; only writing requires
+ * the module right (e.g. custom field definitions, which every form needs for rendering).
  * @param {string} mod
  */
 function requireModuleWrite(mod) {

@@ -1,6 +1,6 @@
 'use strict';
 
-/** PDF-Design je Firma (`classic`, `modern`, `compact`; Allow-List im Server). */
+/** PDF design per company (`classic`, `modern`, `compact`; allow list in the server). */
 module.exports = {
   id: '0012_pdf_design',
   async up(exec) {

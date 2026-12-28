@@ -1,18 +1,19 @@
 'use strict';
 
 /**
- * Offline-Betrieb und Hinweiszeile einer Instanz.
+ * Offline mode and notice line of an instance.
  *
- * `BELEGBAUM_OFFLINE=1` sperrt jede ausgehende Verbindung der Anwendung: Mailversand (SMTP), Postfach-Abruf (IMAP),
- * Online-Zahlungen (Stripe, PayPal), Push, Webhooks und Fehlermeldungen an Sentry. Alles andere – Firmen, Kunden,
- * Angebote, Rechnungen, PDF und E-Rechnung, Ausgaben, Exporte, Backups – arbeitet unverändert.
- * Die Sperre greift an zwei Stellen: in `netGuard` (SMTP, IMAP, Webhooks, Push) und an `fetch` (alle HTTP-Aufrufe).
- * Im Docker-Betrieb mit `deploy/` sperrt zusätzlich das Netz (`internal: true`); der Schalter sorgt dafür, dass die
- * Oberfläche dann eine verständliche Meldung zeigt statt einer Zeitüberschreitung.
+ * `BELEGBAUM_OFFLINE=1` blocks every outgoing connection of the application: sending mail (SMTP), fetching mailboxes
+ * (IMAP), online payments (Stripe, PayPal), push, webhooks and error reports to Sentry. Everything else – companies,
+ * clients, quotes, invoices, PDF and e-invoice, expenses, exports, backups – works unchanged.
+ * The block takes effect in two places: in `netGuard` (SMTP, IMAP, webhooks, push) and on `fetch` (all HTTP calls).
+ * In Docker operation with `deploy/` the network blocks as well (`internal: true`); the switch makes sure that the
+ * interface then shows an understandable message instead of a timeout.
  *
- * `BELEGBAUM_HINWEIS="…"` zeigt eine Zeile unten in der Oberfläche, z. B. „Beta-Testlauf · keine Transaktionen möglich“.
- * `BELEGBAUM_SPERRHINWEIS="…"` ist der Text im Pop-up, wenn jemand eine gesperrte Funktion anklickt (Versand, Registrierung).
- * Gesperrte Funktionen bleiben sichtbar; die Antwort trägt `offline: true`, die Oberfläche zeigt dann das Pop-up.
+ * `BELEGBAUM_HINWEIS="…"` shows a line at the bottom of the interface, e.g. "Beta test run · no transactions possible".
+ * `BELEGBAUM_SPERRHINWEIS="…"` is the text in the pop-up when someone clicks a blocked function (sending,
+ * registration).
+ * Blocked functions stay visible; the response carries `offline: true`, and the interface then shows the pop-up.
  */
 
 const { httpError } = require('./errorHandler');
@@ -27,12 +28,12 @@ function isOffline(env = process.env) {
 
 const offlineError = () => Object.assign(httpError(503, OFFLINE_MESSAGE), { offline: true });
 
-/** Wirft im Offline-Betrieb; vor jedem ausgehenden Aufruf. @param {NodeJS.ProcessEnv} [env] */
+/** Throws in offline mode; before every outgoing call. @param {NodeJS.ProcessEnv} [env] */
 function assertOnline(env = process.env) {
   if (isOffline(env)) throw offlineError();
 }
 
-/** Ersetzt im Offline-Betrieb das globale `fetch` durch eine Sperre (einmal beim Start). @param {NodeJS.ProcessEnv} [env] */
+/** In offline mode replaces the global `fetch` with a block (once on start). @param {NodeJS.ProcessEnv} [env] */
 function install(env = process.env) {
   const current = /** @type {any} */ (globalThis.fetch);
   if (!isOffline(env) || current?.belegbaumOffline) return;
@@ -43,14 +44,14 @@ function install(env = process.env) {
   globalThis.fetch = blocked;
 }
 
-/** Hinweiszeile (höchstens 200 Zeichen, ohne Zeilenumbrüche). @param {NodeJS.ProcessEnv} [env] */
+/** Notice line (at most 200 characters, without line breaks). @param {NodeJS.ProcessEnv} [env] */
 function notice(env = process.env) {
   return String(env.BELEGBAUM_HINWEIS || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 const DEFAULT_BLOCKED = 'Diese Funktion ist auf dieser Installation nicht verfügbar.';
 
-/** Text des Pop-ups bei gesperrten Funktionen (höchstens 300 Zeichen). @param {NodeJS.ProcessEnv} [env] */
+/** Text of the pop-up for blocked functions (at most 300 characters). @param {NodeJS.ProcessEnv} [env] */
 function blockedText(env = process.env) {
   return String(env.BELEGBAUM_SPERRHINWEIS || '').replace(/\s+/g, ' ').trim().slice(0, 300) || DEFAULT_BLOCKED;
 }

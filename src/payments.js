@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Zahlungsarten (`payments.method`) und Überweisungsanweisung.
- * Online-Zahlungen (Stripe, PayPal, SEPA) laufen über `src/onlinePayments.js`,
- * die Anbieter selbst sind Plugins in `src/integrations/`.
+ * Payment methods (`payments.method`) and transfer instructions.
+ * Online payments (Stripe, PayPal, SEPA) go through `src/onlinePayments.js`,
+ * the providers themselves are plugins in `src/integrations/`.
  */
 
 const gateways = require('./integrations');
 
-/** Zahlungsarten für erfasste Zahlungen (`payments.method`). */
+/** Payment methods for recorded payments (`payments.method`). */
 const METHODS = ['bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other'];
 const METHOD_LABEL = {
   bank_transfer: 'Banküberweisung',

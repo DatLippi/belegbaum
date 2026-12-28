@@ -8,14 +8,14 @@ const { nextNumber, round, businessToday, addDays } = require('./utils');
 const DEMO_EMAIL = 'demo@example.org';
 const DEMO_PASSWORD = 'demo1234';
 
-/** Geschäftsdatum (Zeitzone der Instanz, wie überall in Belegbaum) plus `n` Tage. */
+/** Business date (time zone of the instance, as everywhere in Belegbaum) plus `n` days. */
 function daysFromNow(n) {
   return addDays(businessToday(), n);
 }
 
 /**
- * Demo-Daten gibt es nur außerhalb der Produktion: Das Demo-Konto hat ein öffentlich bekanntes Passwort
- * (demo@example.org / demo1234). Liefert den Grund der Ablehnung oder null.
+ * Demo data exists only outside production: the demo account has a publicly known password
+ * (demo@example.org / demo1234). Returns the reason for the refusal or null.
  * @param {NodeJS.ProcessEnv} env
  */
 function productionRefusal(env = process.env) {
@@ -25,9 +25,10 @@ function productionRefusal(env = process.env) {
 }
 
 /**
- * Darf `--force` die Datenbank zurücksetzen? Der Reset leert alle Tabellen samt Hash-Kette und WORM-Archiv. Erlaubt ist
- * er deshalb nur außerhalb der Produktion und nur, solange die Datenbank nichts als die Demo enthält: genau ein Konto
- * (das Demo-Konto) und keine Firma eines anderen Kontos. Liefert den Grund der Ablehnung oder null.
+ * May `--force` reset the database? The reset empties all tables including the hash chain and the WORM archive. It is
+ * therefore only allowed outside production and only while the database contains nothing but the demo: exactly one
+ * account
+ * (the demo account) and no company of another account. Returns the reason for the refusal or null.
  * @param {{ env?: NodeJS.ProcessEnv, otherUsers: number, otherCompanies: number }} lage
  */
 function forceResetRefusal({ env = process.env, otherUsers, otherCompanies }) {
@@ -41,7 +42,7 @@ function forceResetRefusal({ env = process.env, otherUsers, otherCompanies }) {
 }
 
 async function run() {
-  // Vor jedem Datenbankzugriff: In Produktion entsteht weder das Demo-Konto noch ein Reset.
+  // Before any database access: in production there is neither a demo account nor a reset.
   const prod = productionRefusal();
   if (prod) throw new Error(prod);
   await db.init();
@@ -60,8 +61,8 @@ async function run() {
     );
     const refusal = forceResetRefusal({ otherUsers: counts.other_users, otherCompanies: counts.other_companies });
     if (refusal) throw new Error(refusal);
-    // Kompletter Reset inkl. Zurücksetzen der Auto-Increment-Sequenzen.
-    // Die WORM-Trigger werden für den kontrollierten Reset kurz deaktiviert.
+    // Complete reset including the auto-increment sequences.
+    // The WORM triggers are briefly disabled for the controlled reset.
     await db.exec(
       `ALTER TABLE audit_chain DISABLE TRIGGER belegbaum_worm_audit_chain;
        ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;`
@@ -94,7 +95,7 @@ async function run() {
     'Zahlbar innerhalb von 14 Tagen ohne Abzug.',
     'Vielen Dank für Ihren Auftrag! Wir freuen uns auf die Zusammenarbeit.',
     '30/123/45678',
-    // Beispiel-IBAN (Prüfziffer gültig) – IBAN/BIC werden in die XRechnung übernommen
+    // Example IBAN (valid check digits) – IBAN/BIC are taken over into the XRechnung
     'Musterbank Berlin · IBAN DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX',
     user.id
   );
@@ -124,7 +125,7 @@ async function run() {
     );
     clientIds.push(info.lastInsertRowid);
   }
-  // Käuferreferenz für die XRechnung (bei Behörden die Leitweg-ID)
+  // Buyer reference for the XRechnung (the Leitweg-ID for public authorities)
   await db.run('UPDATE clients SET buyer_reference=? WHERE id=?', 'TS-EINKAUF-2026', clientIds[0]);
 
   const products = [
@@ -150,7 +151,7 @@ async function run() {
     productIds.push(info.lastInsertRowid);
   }
 
-  // ---- Rechnungen ----
+  // ---- Invoices ----
   const invoiceDefs = [
     { client: 0, items: [[0, 24], [1, 6]], status: 'paid', daysAgo: 70, paid: true },
     { client: 1, items: [[2, 3], [3, 1]], status: 'paid', daysAgo: 45, paid: true },
@@ -215,7 +216,7 @@ async function run() {
     }
   }
 
-  // ---- Angebote ----
+  // ---- Quotes ----
   await docs.createQuote(company, {
     client_id: clientIds[4],
     quote_date: daysFromNow(-8),
@@ -234,7 +235,7 @@ async function run() {
     items: [{ product_id: productIds[3], description: 'Server-Setup – Cluster', quantity: 2, unit_price: 450, tax_rate: 19 }],
   });
 
-  // ---- Ausgaben ----
+  // ---- Expenses ----
   const expenses = [
     ['Strato AG', 'Software/Abos', 49.9, 7.97, -40],
     ['Bürobedarf Meyer', 'Bürobedarf', 124.5, 19.9, -35],
@@ -259,7 +260,7 @@ async function run() {
     );
   }
 
-  // ---- Projekt + Aufgaben + Zeiterfassung ----
+  // ---- Project + tasks + time tracking ----
   const projInfo = await db.run(
     `INSERT INTO projects (company_id, client_id, name, description, budget, hourly_rate, start_date, status)
      VALUES (?,?,?,?,?,?,?,?)`,
@@ -302,7 +303,7 @@ async function run() {
     );
   }
 
-  // ---- Lieferant + Bestellung ----
+  // ---- Vendor + purchase order ----
   const vInfo = await db.run(
     `INSERT INTO vendors (company_id, name, email, city, country, iban) VALUES (?,?,?,?,?,?)`,
     company.id,
@@ -336,7 +337,7 @@ async function run() {
     0
   );
 
-  // ---- Wiederkehrende Rechnung ----
+  // ---- Recurring invoice ----
   const recInfo = await db.run(
     `INSERT INTO recurring_invoices (company_id, client_id, frequency, interval_count, start_date, next_run_date, due_days, auto_send, status, currency, generated_count)
      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,

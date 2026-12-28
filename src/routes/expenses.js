@@ -14,7 +14,7 @@ const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
 
-// E-Rechnungen kommen als XML oder PDF; im Speicher halten, das Original landet im GoBD-Archiv
+// E-invoices come as XML or PDF; keep them in memory, the original ends up in the GoBD archive
 const einvoiceUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 }, defParamCharset: 'utf8' });
 
 const CATEGORIES = einvoiceExpense.CATEGORIES;
@@ -22,10 +22,11 @@ const CATEGORIES = einvoiceExpense.CATEGORIES;
 router.get('/meta', (req, res) => res.json({ categories: CATEGORIES }));
 
 /**
- * Eingehende E-Rechnung (XRechnung als UBL/CII, ZUGFeRD/Factur-X-PDF) als Ausgabe erfassen. `?dry_run=1` liefert nur die
- * Vorschau (eingelesene Daten, Hinweise, zugeordneter Lieferant, Dublette). Beim Erfassen: Lieferant anlegen, falls
- * unbekannt; Ausgabe mit Rechnungsnummer und E-Rechnungsdaten; Original unverändert ins GoBD-Archiv – alles in einer
- * Transaktion (`src/expenseEinvoice.js`, auch vom automatischen Postfach-Abruf genutzt).
+ * Record an incoming e-invoice (XRechnung as UBL/CII, ZUGFeRD/Factur-X PDF) as an expense. `?dry_run=1` returns only
+ * the preview (data read, notes, vendor assigned, duplicate). When recording: create the vendor if unknown; expense
+ * with
+ * invoice number and e-invoice data; original unchanged into the GoBD archive – all in one transaction
+ * (`src/expenseEinvoice.js`, also used by the automatic mailbox fetching).
  */
 router.post('/einvoice', einvoiceUpload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Keine Datei empfangen' });
@@ -52,7 +53,7 @@ router.post('/einvoice', einvoiceUpload.single('file'), async (req, res) => {
   });
 });
 
-/** Original der als Ausgabe erfassten E-Rechnung aus dem GoBD-Archiv (unverändert, wie empfangen). */
+/** Original of the e-invoice recorded as an expense, from the GoBD archive (unchanged, as received). */
 router.get('/:id/einvoice', async (req, res) => {
   const e = await db.get('SELECT id, einvoice FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!e || !e.einvoice) return res.status(404).json({ error: 'Keine E-Rechnung zu dieser Ausgabe' });
@@ -165,7 +166,7 @@ router.put('/:id', async (req, res) => {
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
   if (cols.length) {
-    // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+    // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(
       `UPDATE expenses SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
@@ -188,8 +189,9 @@ router.delete('/:id', async (req, res) => {
   const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!e) return res.status(404).json({ error: 'Ausgabe nicht gefunden' });
   assertPeriodOpen(req.company, e.expense_date);
-  // Eingangsrechnung: Löschung vorher als eigene Archivversion vermerken (das Original bleibt im Archiv);
-  // scheitert der Vermerk, wird nicht gelöscht
+  // Incoming invoice: note the deletion beforehand as an archive version of its own (the original stays in the
+  // archive);
+  // if the note fails, nothing is deleted
   if (e.einvoice) await archive.archiveDeletion(req.company, 'expense', e, req.user.id);
   await db.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id);
   await log(req.company.id, req.user.id, 'expense', e.id, 'deleted', `Ausgabe gelöscht`);

@@ -8,9 +8,9 @@ const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
 
 /**
- * Startseite: wird nie komplett gesperrt. Kennzahlen/Listen ohne Leserecht auf ihr Quellmodul
- * werden ausgeblendet (`null` bzw. leere Liste) und in `hidden` genannt; Diagramm und Top-Kunden
- * zählen als Auswertung und brauchen zusätzlich das Modul „reports“.
+ * Start page: never blocked completely. Key figures/lists without a read right for their source module
+ * are hidden (`null` or an empty list) and named in `hidden`; chart and top clients
+ * count as a report and additionally need the module "reports".
  */
 router.get('/', async (req, res) => {
   const cid = req.company.id;
@@ -25,23 +25,23 @@ router.get('/', async (req, res) => {
   if (!canCli) hidden.push('clients');
   if (!canPay) hidden.push('payments');
   if (!canRep) hidden.push('reports');
-  // Fällige wiederkehrende Rechnungen/Ausgaben automatisch erzeugen (best-effort)
-  // (atomar je Vorlage; nur wer Rechnungen bzw. Ausgaben schreiben darf, stößt das an – nicht jeder Lesezugriff)
+  // Automatically create due recurring invoices/expenses (best effort)
+  // (atomic per template; only someone who may write invoices or expenses triggers it – not every read access)
   try {
     if (req.can('invoices', 'write')) await recurring.runDue(req.company);
     if (req.can('expenses', 'write')) await recurringExpenses.runDue(req.company);
   } catch (_) {
-    /* Generatoren dürfen das Dashboard nicht blockieren */
+    /* generators must not block the dashboard */
   }
   const today = businessToday();
   const thisMonth = today.slice(0, 7);
   const thisYear = today.slice(0, 4);
-  const months = lastMonths(thisMonth, 12); // beginnt spätestens im Januar des laufenden Jahres
+  const months = lastMonths(thisMonth, 12); // begins in January of the current year at the latest
   const windowStart = `${months[0]}-01`;
   const none = async () => null;
 
-  // Unabhängige Abfragen parallel. Rechnungen: Status-Übersicht und alle Rechnungs-Kennzahlen aus einer gruppierten
-  // Abfrage (je Status die Teilsummen, daraus die Kennzahlen) statt je Kennzahl einem eigenen Durchlauf.
+  // Independent queries in parallel. Invoices: status overview and all invoice key figures from one grouped
+  // query (the subtotals per status, from them the key figures) instead of a pass of its own per key figure.
   const [byStatus, expRows, clientRow, revByMonth, recentRows, topClients, recentPayments] = await Promise.all([
     !canInv ? none() : db.all(
       `SELECT status, COUNT(*) AS count,
@@ -55,7 +55,7 @@ router.get('/', async (req, res) => {
       thisMonth,
       cid
     ),
-    // Ausgaben je Monat ab Fensterbeginn: liefert Jahr, Monat und Diagrammreihe aus einer Abfrage
+    // Expenses per month from the start of the window: yields year, month and chart series from one query
     !canExp ? none() : db.all(
       `SELECT to_char(expense_date,'YYYY-MM') AS m, COALESCE(SUM(amount),0) AS v
        FROM expenses WHERE company_id=? AND expense_date >= ? GROUP BY 1`,
@@ -74,7 +74,7 @@ router.get('/', async (req, res) => {
        FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.company_id=? ORDER BY i.id DESC LIMIT 8`,
       cid
     ),
-    // Erst je Kunde summieren (Index auf invoices.company_id), dann nur die fünf größten mit Namen verknüpfen
+    // First sum up per client (index on invoices.company_id), then join only the five largest with names
     !(canRep && canInv && canCli) ? [] : db.all(
       `SELECT c.id, c.name, t.total
        FROM (SELECT client_id, SUM(total * exchange_rate) AS total FROM invoices
@@ -102,7 +102,7 @@ router.get('/', async (req, res) => {
   }));
   const statusCounts = (byStatus || []).map(({ status, count, total }) => ({ status, count, total }));
   const OPEN = (s) => !['draft', 'cancelled', 'paid'].includes(s);
-  /** Summe der Spalte `col` über die Status, für die `where(status)` gilt; ohne Leserecht `null`. */
+  /** Sum of the column `col` over the statuses for which `where(status)` holds; `null` without a read right. */
   const kpi = (col, where) => (byStatus ? round(byStatus.filter((r) => where(r.status)).reduce((s, r) => s + Number(r[col]), 0)) : null);
 
   const recentInvoices = recentRows.map((i) => {

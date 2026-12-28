@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Pflichtangaben für gültige E-Rechnungen (XRechnung 3.0 / EN16931).
+ * Mandatory details for valid e-invoices (XRechnung 3.0 / EN16931).
  *
- * - `companies.tax_number`: Steuernummer (BT-32). Ohne USt-IdNr. ist sie die einzige zulässige Steuerkennung des
- *   Verkäufers (BR-S-02, § 14 Abs. 4 Nr. 2 UStG); sie erscheint auch auf dem PDF.
- * - `clients.buyer_reference`: Leitweg-ID bzw. Käuferreferenz (BT-10) – bei öffentlichen Auftraggebern Pflicht.
+ * - `companies.tax_number`: tax number (BT-32). Without a VAT ID it is the only permitted tax identifier of the
+ *   seller (BR-S-02, § 14 Abs. 4 Nr. 2 UStG); it also appears on the PDF.
+ * - `clients.buyer_reference`: Leitweg-ID or buyer reference (BT-10) – mandatory for public-sector clients.
  */
 module.exports = {
   id: '0019_einvoice_fields',

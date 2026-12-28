@@ -9,7 +9,7 @@ router.get('/', async (req, res) => {
   res.json({ data: await db.all('SELECT * FROM exchange_rates WHERE company_id=? ORDER BY rate_date DESC, currency', req.company.id) });
 });
 
-/** Aktuellen Kurs für eine Währung (letzter Eintrag). */
+/** Current rate for a currency (last entry). */
 router.get('/:currency', async (req, res) => {
   const row = await db.get(
     'SELECT * FROM exchange_rates WHERE company_id=? AND upper(currency)=upper(?) ORDER BY rate_date DESC LIMIT 1',

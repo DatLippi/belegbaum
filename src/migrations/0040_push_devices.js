@@ -1,15 +1,18 @@
 'use strict';
 
 /**
- * Push-Benachrichtigungen für die Mobile App (ADR-0012).
+ * Push notifications for the mobile app (ADR-0012).
  *
- * `push_devices`: ein FCM-Token je Gerät, gebunden an eine App-Sitzung (ADR-0010) und deren Benutzer. Bewusst OHNE Firma:
- * Wer Empfänger ist, entscheidet beim Versand die aktuelle Mitgliedschaft samt Leserecht des Moduls – ein entferntes Mitglied
- * oder eine beendete Sitzung bekommt sofort nichts mehr. Das Token ist eindeutig; meldet sich dasselbe Gerät mit einem anderen
- * Konto an, wechselt die Zeile den Besitzer (der Vorgänger bekommt dann nichts mehr).
+ * `push_devices`: one FCM token per device, bound to an app session (ADR-0010) and its user. Deliberately WITHOUT a
+ * company:
+ * the current membership together with the module's read right decides at sending time who receives a message – a
+ * removed
+ * member or an ended session gets nothing any more at once. The token is unique; if the same device signs in with a
+ * different account, the row changes owner (the predecessor then gets nothing any more).
  *
- * `push_sent`: Protokoll zur Entdoppelung (z. B. „Rechnung überfällig“ höchstens einmal je Rechnung, auch bei mehrfachem
- * Scheduler-Lauf oder mehreren Instanzen). Der Eintrag wird vor dem Versand durch INSERT … ON CONFLICT DO NOTHING beansprucht.
+ * `push_sent`: log for deduplication (e.g. "invoice overdue" at most once per invoice, even with repeated scheduler
+ * runs
+ * or several instances). The entry is claimed before sending by INSERT … ON CONFLICT DO NOTHING.
  */
 module.exports = {
   id: '0040_push_devices',

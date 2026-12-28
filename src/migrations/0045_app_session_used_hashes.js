@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Alle bereits eingelösten Refresh-Tokens einer App-Sitzung merken (nur als Hash). Taucht irgendein früheres Token
- * wieder auf, wird die Sitzung gesperrt – bisher erkannte die Rotation nur das unmittelbar vorige Token, ein Dieb, der
- * zweimal rotierte, behielt die Sitzung (Security-Audit 2026-12-09).
+ * Remember all refresh tokens of an app session already redeemed (only as a hash). If any earlier token turns up
+ * again, the session is blocked – until now the rotation only recognised the token directly before it, and a thief
+ * who rotated twice kept the session (security audit 2026-12-09).
  */
 module.exports = {
   id: '0045_app_session_used_hashes',

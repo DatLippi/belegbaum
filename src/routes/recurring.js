@@ -51,7 +51,7 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Erzeugt alle fälligen Rechnungen. */
+/** Creates all due invoices. */
 router.post('/run', async (req, res) => {
   const result = await recurring.runDue(req.company);
   res.json({ data: result });

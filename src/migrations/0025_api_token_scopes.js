@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Rechte je API-Token: `scopes` = Modul → none/read/write. NULL = Rechte des Erstellers (bisheriges Verhalten).
- * Wirksam ist je Modul das Minimum aus Ersteller-Rechten und Token-Rechten.
+ * Rights per API token: `scopes` = module → none/read/write. NULL = rights of the creator (previous behaviour).
+ * What takes effect per module is the minimum of the creator's rights and the token's rights.
  */
 module.exports = {
   id: '0025_api_token_scopes',

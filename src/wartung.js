@@ -1,24 +1,24 @@
 'use strict';
 
 /**
- * Update-Prozedur und Instandhaltungsprüfung für Datenbank und GoBD-Nachweiskette.
+ * Update procedure and maintenance check for the database and the GoBD chain of evidence.
  *
- * Aufrufer: `scripts/wartung.js` (CLI, `npm run db:pruefen` / `npm run db:update`) und darüber
- * `deploy/belegbaum-host update|pruefen` (im Container mit dem neuen Image, bevor die Anwendung startet).
+ * Callers: `scripts/wartung.js` (CLI, `npm run db:pruefen` / `npm run db:update`) and on top of it
+ * `deploy/belegbaum-host update|pruefen` (in the container with the new image, before the application starts).
  *
- * `pruefen()` liest nur: Verbindung, Schema-Stand, WORM-Trigger, Kette und Belegarchiv jeder Firma.
+ * `pruefen()` only reads: connection, schema state, WORM triggers, chain and document archive of every company.
  *
- * `update()` läuft in festen Schritten und bricht beim ersten Fehler ab:
- *   1. Vorprüfung (rein lesend) – scheitert sie, wird nichts gesichert, migriert oder protokolliert.
- *   2. Sicherung (`backup.createBackup({ kind: 'update' })`) – nur, wenn Migrationen ausstehen.
- *   3. Migrationen (`db.migrate()`, jede in eigener Transaktion).
- *   4. Nachprüfung – jede Firma tief geprüft, und die vor dem Update vorhandenen Glieder sind unverändert
- *      (das Glied Nr. n_vorher trägt noch den Hash von vorher; die Hash-Verkettung bindet alle früheren daran).
- *   5. Je Firma ein Kettenglied `system.update` (nur bei angewendeten Migrationen) und eine Zeile im
- *      Update-Protokoll `<Backup-Ordner>/update-log.jsonl` (jeder Lauf, auch gescheiterte).
+ * `update()` runs in fixed steps and aborts at the first error:
+ *   1. Pre-check (read-only) – if it fails, nothing is backed up, migrated or logged.
+ *   2. Backup (`backup.createBackup({ kind: 'update' })`) – only if migrations are pending.
+ *   3. Migrations (`db.migrate()`, each in its own transaction).
+ *   4. Post-check – every company verified deeply, and the links that existed before the update are unchanged
+ *      (link no. n_before still carries the hash from before; the hash chaining binds all earlier ones to it).
+ *   5. One chain link `system.update` per company (only if migrations were applied) and one line in the
+ *      update log `<backup folder>/update-log.jsonl` (every run, also failed ones).
  *
- * Die Prozedur repariert nie: eine schon vorher gebrochene Kette wird gemeldet, nicht verändert
- * (AGENTS.md, Regel 4 und 6).
+ * The procedure never repairs: a chain that was already broken before is reported, not changed
+ * (AGENTS.md, rules 4 and 6).
  */
 
 const fs = require('fs');
@@ -36,30 +36,30 @@ const WORM_TRIGGER = [
 ];
 
 /**
- * Marke in `schema_migrations`, solange ein Update Migrationen begonnen, aber die Nachprüfung noch nicht bestanden
- * hat. Sie steht in der Datenbank selbst: Eine Sicherung von vor dem Update enthält sie nicht, ein Rückweg entfernt sie
- * also von allein. Solange sie steht, startet der Server nicht und jeder Abbruch gilt als „verändert“ (Exit 2).
+ * Marker in `schema_migrations` while an update has begun migrations but has not passed the post-check yet.
+ * It is in the database itself: a backup from before the update does not contain it, so a way back removes it
+ * by itself. While it is there, the server does not start and every abort counts as "changed" (exit 2).
  */
 const MARKE = '~update-unvollstaendig';
 
-/** Schlüssel der Session-Sperre: höchstens ein Update gleichzeitig je Datenbank. */
-const SPERR_SCHLUESSEL = 0x62656c65; // „bele“
+/** Key of the session lock: at most one update at a time per database. */
+const SPERR_SCHLUESSEL = 0x62656c65; // "bele"
 
-/** „1 Firma“, „3 Firmen“. */
+/** "1 Firma", "3 Firmen" (count with singular or plural). */
 function anzahl(n, eins, mehr) {
   return `${n} ${n === 1 ? eins : mehr}`;
 }
 
-/** Lange Migrationslisten kürzen: „0001_baseline … 0042_user_look“. */
+/** Shorten long lists of migrations: "0001_baseline … 0042_user_look". */
 function liste(ids) {
   return ids.length > 4 ? `${ids[0]} … ${ids[ids.length - 1]}` : ids.join(', ');
 }
 
-/** Bekannte Migrationen dieses Codes gegen die in der Datenbank angewendeten. */
+/** Known migrations of this code against those applied in the database. */
 async function schemaStand() {
   const bekannt = loadMigrations('').map((m) => m.id);
   const t = await db.get("SELECT to_regclass('schema_migrations') IS NOT NULL AS da");
-  // applied_at steht in der Sitzungszeit der Datenbank (meist UTC); für die Meldung in Geschäftszeit umrechnen
+  // applied_at is in the session time of the database (mostly UTC); convert it to business time for the message
   const zeilen = t && t.da
     ? await db.all(
         `SELECT id, to_char((applied_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE ?, 'DD.MM.YYYY HH24:MI') AS zeit
@@ -79,7 +79,7 @@ async function schemaStand() {
   };
 }
 
-/** Beide WORM-Trigger müssen existieren und aktiv sein (tgenabled 'O' oder 'A'). */
+/** Both WORM triggers must exist and be active (tgenabled 'O' or 'A'). */
 async function wormStand() {
   const zeilen = await db.all(
     `SELECT c.relname AS tabelle, t.tgname AS trigger, t.tgenabled::text AS an
@@ -94,8 +94,8 @@ async function wormStand() {
 }
 
 /**
- * Andere Sitzungen auf dieser Datenbank (z. B. ein noch laufender Server). Eigene Verbindungen tragen
- * denselben `application_name` (die CLI setzt `PGAPPNAME`) und zählen nicht.
+ * Other sessions on this database (e.g. a server that is still running). Our own connections carry
+ * the same `application_name` (the CLI sets `PGAPPNAME`) and do not count.
  */
 async function fremdeVerbindungen() {
   const r = await db.get(
@@ -107,26 +107,27 @@ async function fremdeVerbindungen() {
   return { anzahl: r ? r.n : 0, namen: (r && r.namen) || '' };
 }
 
-/** Läuft der Prozess in einem Docker-Container (Compose-Installation)? Dann nennen die Hinweise die Compose-Befehle. */
+/** Is the process running in a Docker container (Compose installation)? Then the hints name the Compose commands. */
 function imContainer() {
   return process.env.BELEGBAUM_CONTAINER === '1' || fs.existsSync('/.dockerenv');
 }
 
-/** Compose-Formen der Wege nach einem unvollständigen Update (Dienstname `belegbaum`, siehe docker-compose.yml). */
+/** Compose forms of the ways after an incomplete update (service name `belegbaum`, see docker-compose.yml). */
 function composeWege(sicherung) {
   return {
-    // Der Dienst startet mit `restart: unless-stopped` nach jedem Abbruch neu: erst anhalten, dann fortsetzen, dann wieder starten
+    // With `restart: unless-stopped` the service restarts after every abort: first stop it, then resume, then start it
+    // again
     fortsetzen: 'docker compose stop belegbaum && docker compose run --rm belegbaum npm run db:update && docker compose up -d belegbaum',
     zurueck: `docker compose stop belegbaum && docker compose run --rm belegbaum node scripts/wartung.js zurueck ${sicherung || '<Sicherung>'} --ja`,
   };
 }
 
-/** „pg_dump (PostgreSQL) 18.3 / pg_restore (PostgreSQL) 18.3“ für Meldungen. */
+/** "pg_dump (PostgreSQL) 18.3 / pg_restore (PostgreSQL) 18.3" for messages. */
 function versionen(w) {
   return [w.pg_dump_version, w.pg_restore_version].filter(Boolean).join(' / ') || 'pg_dump/pg_restore';
 }
 
-/** Meldung zu offenen fremden Verbindungen; der Belegbaum-Server nennt sich `belegbaum-server` (siehe src/server.js). */
+/** Message about open foreign connections; the Belegbaum server calls itself `belegbaum-server` (see src/server.js). */
 function verbindungsMeldung(v) {
   const namen = v.namen ? v.namen.split(', ') : [];
   const server = namen.includes('belegbaum-server');
@@ -135,7 +136,7 @@ function verbindungsMeldung(v) {
   return `${anzahl(v.anzahl, 'andere Verbindung', 'andere Verbindungen')} zur Datenbank offen (${wer})`;
 }
 
-/** Stand je Firma: Prüfergebnis plus Zahl und letzter Hash von Kette und Archiv. */
+/** State per company: check result plus count and last hash of chain and archive. */
 async function firmenStand({ tief = true } = {}) {
   const firmen = await db.all('SELECT id, name FROM companies ORDER BY id');
   const ergebnis = [];
@@ -158,9 +159,9 @@ async function firmenStand({ tief = true } = {}) {
 }
 
 /**
- * Vergleicht den Stand nach dem Update mit dem vorher: Jede Firma von vorher existiert noch, das Glied Nr.
- * `anzahl_vorher` trägt noch den Hash von vorher (Kette nach `seq`, Archiv nach `id`). Zusammen mit
- * `verify` (jedes Glied verweist auf den Hash seines Vorgängers) sind damit alle älteren Glieder unverändert.
+ * Compares the state after the update with the one before: every company from before still exists, link no.
+ * `anzahl_vorher` still carries the hash from before (chain by `seq`, archive by `id`). Together with
+ * `verify` (every link refers to the hash of its predecessor) all older links are thus unchanged.
  */
 async function vergleiche(vorher) {
   const abweichungen = [];
@@ -187,7 +188,7 @@ async function vergleiche(vorher) {
   return abweichungen;
 }
 
-/** Befund von archive.verify als Satz, mit der Stelle des Bruchs (Glied-Nummer bzw. Beleg und Version). */
+/** Finding of archive.verify as a sentence, with the position of the break (link number, or document and version). */
 function grundMitStelle(v) {
   if (!v.chain.ok && v.chain.reason) return `${v.chain.reason}${v.chain.broken_at != null ? ` (Glied Nr. ${v.chain.broken_at})` : ''}`;
   if (!v.archive.ok && v.archive.reason) {
@@ -197,7 +198,7 @@ function grundMitStelle(v) {
   return 'Kette unvollständig (Protokolleinträge ohne Kettenglied)';
 }
 
-/** Kerntabellen, deren Zeilen ein Update nie verlieren darf (Benutzer, Firmen und ihre Belege), mit Bezeichnung. */
+/** Core tables whose rows an update must never lose (users, companies and their documents), with a label. */
 const BESTAND_TABELLEN = [
   ['users', 'Benutzer', 'Benutzer'],
   ['companies', 'Firma', 'Firmen'],
@@ -210,8 +211,8 @@ const BESTAND_TABELLEN = [
 ];
 
 /**
- * Zeilenzahl der Kerntabellen und die IDs der Benutzer und Firmen. Ein Update migriert die Datenbank an Ort und Stelle;
- * dieser Stand belegt danach, dass kein Benutzer, keine Firma und kein Beleg verloren gegangen ist.
+ * Row counts of the core tables and the IDs of users and companies. An update migrates the database in place;
+ * afterwards this state proves that no user, no company and no document has been lost.
  * @returns {Promise<{ zahlen: Record<string, number>, benutzer: number[], firmen: number[] }>}
  */
 async function bestandStand() {
@@ -227,7 +228,10 @@ async function bestandStand() {
   return { zahlen, benutzer: await ids('users'), firmen: await ids('companies') };
 }
 
-/** Was nach dem Update fehlt: gesunkene Zeilenzahlen und verschwundene Benutzer-/Firmen-IDs (leer = alles erhalten). */
+/**
+ * What is missing after the update: row counts that have dropped and user/company IDs that have disappeared (empty =
+ * all kept).
+ */
 function bestandAbweichungen(vorher, nachher, erlaubt = []) {
   const abw = [];
   for (const [tabelle, , mehr] of BESTAND_TABELLEN) {
@@ -245,20 +249,20 @@ function bestandAbweichungen(vorher, nachher, erlaubt = []) {
 }
 
 /**
- * Fingerabdruck von Kette und Belegarchiv je Firma über den ganzen Inhalt der Zeilen (nicht nur die Hash-Spalte):
- * Anzahl und md5 über die md5 aller Zeilen. Bei einer bestätigten Kettenstörung ersetzt er die Prüfung durch
- * `archive.verify`, die nur den ersten Befund meldet: jede weitere Änderung an Kette oder Archiv fällt hier auf.
+ * Fingerprint of chain and document archive per company over the entire content of the rows (not just the hash column):
+ * count and md5 over the md5 of all rows. With a confirmed chain fault it replaces the check by
+ * `archive.verify`, which reports only the first finding: any further change to chain or archive shows up here.
  */
 /**
- * Spalten, über die der Fingerabdruck gebildet wird: der Inhalt der Zeile ohne das PDF (dafür `pdf_hash`) und ohne
- * später angefügte Spalten. Eine Migration, die eine Spalte an eine WORM-Tabelle hängt, ändert ihn so nicht; das Lesen
- * der PDFs entfällt.
+ * Columns over which the fingerprint is built: the content of the row without the PDF (`pdf_hash` instead) and without
+ * columns added later. A migration that adds a column to a WORM table therefore does not change it; and there is
+ * no need to read the PDFs.
  */
 const FINGER_SPALTEN = {
   audit_chain: ['id', 'company_id', 'seq', 'event_type', 'entity', 'entity_id', 'user_id', 'message', 'payload', 'payload_hash', 'prev_hash', 'hash', 'occurred_at'],
   archive_documents: ['id', 'company_id', 'entity', 'entity_id', 'version', 'number', 'document_date', 'status', 'content', 'content_hash', 'pdf_hash', 'prev_hash', 'hash', 'archived_by', 'occurred_at'],
 };
-/** SQL-Ausdruck, der eine Zeile (Alias `t`) als Text über die festen Spalten bildet. */
+/** SQL expression that turns a row (alias `t`) into text over the fixed columns. */
 const fingerZeile = (tabelle) => `concat_ws('|', ${FINGER_SPALTEN[/** @type {'audit_chain' | 'archive_documents'} */ (tabelle)].map((c) => `COALESCE(t.${c}::text, '~')`).join(', ')})`;
 
 async function kettenFingerabdruck() {
@@ -280,8 +284,8 @@ async function kettenFingerabdruck() {
 }
 
 /**
- * Bei bestätigter Störung meldet `archive.verify` nur den ersten Befund: Was nach dem Stand von vor dem Update angehängt
- * wurde, wird deshalb einzeln geprüft (jeder Vorgänger-Hash muss der Hash des Vorgängers sein).
+ * With a confirmed fault `archive.verify` reports only the first finding: whatever was appended after the state from
+ * before the update is therefore checked one by one (every previous hash must be the hash of the predecessor).
  */
 async function angehaengteBefunde(vorher) {
   const abw = [];
@@ -297,7 +301,10 @@ async function angehaengteBefunde(vorher) {
   return abw;
 }
 
-/** Vergleicht den Stand nach dem Update mit dem Fingerabdruck von vorher: Anhängen ist erlaubt, jede Änderung bis dahin nicht. */
+/**
+ * Compares the state after the update with the fingerprint from before: appending is allowed, any change up to there is
+ * not.
+ */
 async function fingerabdruckAbweichungen(vorher) {
   const abw = [];
   for (const [id, f] of Object.entries(vorher)) {
@@ -312,15 +319,16 @@ async function fingerabdruckAbweichungen(vorher) {
   return abw;
 }
 
-/** Kurzfassung für die Ausgabe: „3 Benutzer, 1 Firma, 12 Kunden, 40 Rechnungen“. */
+/** Summary for the output: "3 Benutzer, 1 Firma, 12 Kunden, 40 Rechnungen" (users, companies, clients, invoices). */
 function bestandText(b) {
   return BESTAND_TABELLEN.filter(([t]) => t in b.zahlen && ['users', 'companies', 'clients', 'invoices'].includes(t))
     .map(([t, eins, mehr]) => anzahl(b.zahlen[t], eins, mehr)).join(', ');
 }
 
 /**
- * Programmstand dieses Laufs: `BELEGBAUM_BUILD` (z. B. im Docker-Image gesetzt) oder der Git-Commit des Programmordners;
- * sonst null. Das Protokoll hält ihn fest, damit nach einem Abbruch feststeht, auf welchen Stand es zurückgeht.
+ * Program version of this run: `BELEGBAUM_BUILD` (e.g. set in the Docker image) or the Git commit of the program
+ * folder;
+ * otherwise null. The log records it, so that after an abort it is clear which version to go back to.
  */
 function programmStand() {
   if (process.env.BELEGBAUM_BUILD) return process.env.BELEGBAUM_BUILD.slice(0, 40);
@@ -333,29 +341,32 @@ function programmStand() {
   }
 }
 
-/** Fehlerarten, nach denen nur der Rückweg hilft; sie bleiben bis zum Rückweg bestehen, auch nach späteren frühen Abbrüchen. */
+/**
+ * Kinds of errors after which only the way back helps; they persist until the way back, even after later early aborts.
+ */
 const RUECKWEG_ARTEN = ['bestand', 'fingerabdruck', 'anker'];
 
-/** Tabellen, deren Zeilen die angegebenen Migrationen ausdrücklich entfernen dürfen (`removes: ['clients']` in der Migration). */
+/** Tables whose rows the given migrations may explicitly remove (`removes: ['clients']` in the migration). */
 function erklaerteEntfernungen(ids) {
   return loadMigrations('').filter((m) => ids.includes(m.id)).flatMap((m) => (Array.isArray(m.removes) ? m.removes : []));
 }
 
 /**
- * Einträge des noch offenen Update-Laufs (neueste zuerst bis zum letzten abgeschlossenen Lauf): der erste, der die
- * Datenbank verändert hat, trägt Sicherung, Siegel und Bestand von vor dem Update.
+ * Entries of the update run that is still open (newest first back to the last completed run): the first one that
+ * changed the database carries the backup, seal and data counts from before the update.
  */
 async function offenerLauf() {
-  const eintraege = await leseProtokoll(Number.MAX_SAFE_INTEGER); // bis zum Anker, gleich wie viele Läufe dazwischen liegen
+  const eintraege = await leseProtokoll(Number.MAX_SAFE_INTEGER); // up to the anchor, no matter how many runs lie in between
   const offen = [];
   let erster = null;
   for (const e of eintraege) {
-    if (e.ok) break; // ein abgeschlossener Lauf oder ein Rückweg beendet den offenen Lauf
+    if (e.ok) break; // a completed run or a way back ends the open run
     offen.push(e);
-    // Der Anker „begonnen“ steht vor der Marke im Protokoll (Siegel, Bestand, Fingerabdruck, Sicherung des ersten Laufs).
-    // Der jüngste Anker gehört zum offenen Update; ältere gehören zu Updates, die zurückgenommen wurden – gleich wie, und auch
-    // wenn deren Ende (z. B. ein Rückweg außerhalb dieses Programms) nicht im Protokoll steht. Läufe dazwischen (frühe
-    // Abbrüche, nicht erreichbare Datenbank, Fortsetzungen) ändern daran nichts.
+    // The anchor "begonnen" is in the log before the marker (seal, data counts, fingerprint, backup of the first run).
+    // The latest anchor belongs to the open update; older ones belong to updates that were taken back – no matter how,
+    // and
+    // even if their end (e.g. a way back outside this program) is not in the log. Runs in between (early
+    // aborts, unreachable database, resumptions) do not change that.
     if (e.ereignis === 'begonnen') {
       erster = e;
       break;
@@ -365,9 +376,12 @@ async function offenerLauf() {
   return { eintraege: offen, erster, migrationen };
 }
 
-/** Der Stand, auf den ein Rückweg zurückgeht: der letzte erfolgreiche Lauf mit anderem Programmstand, sonst der letzte erfolgreiche. */
+/**
+ * The version a way back returns to: the last successful run with a different program version, otherwise the last
+ * successful one.
+ */
 async function vorherigerProgrammstand(aktuell) {
-  // Nur echte Update-Läufe zählen; ein Rückweg-Eintrag trägt den Stand, der zurückgenommen wurde
+  // Only real update runs count; a way-back entry carries the version that was taken back
   const ok = (await leseProtokoll(200)).filter((e) => e.ok && e.commit && e.schritt !== 'zurueck');
   const anders = ok.find((e) => e.commit !== aktuell);
   const e = anders || ok[0];
@@ -375,8 +389,8 @@ async function vorherigerProgrammstand(aktuell) {
 }
 
 /**
- * Lesende Instandhaltungsprüfung. `ok` ist nur wahr, wenn nichts aussteht, nichts unbekannt ist, beide
- * WORM-Trigger aktiv sind und Kette und Archiv jeder Firma die (tiefe) Prüfung bestehen.
+ * Read-only maintenance check. `ok` is true only if nothing is pending, nothing is unknown, both WORM
+ * triggers are active and chain and archive of every company pass the (deep) check.
  */
 async function pruefen({ tief = true } = {}) {
   const schema = await schemaStand();
@@ -389,7 +403,7 @@ async function pruefen({ tief = true } = {}) {
   if (!schema.neu && schema.ausstehend.length) befunde.push(`${anzahl(schema.ausstehend.length, 'Migration steht', 'Migrationen stehen')} aus: ${liste(schema.ausstehend)}.`);
   for (const w of worm) if (!w.ok) befunde.push(`Schreibschutz (WORM) für ${w.tabelle}: Trigger ${w.trigger} ${w.zustand}.`);
   for (const f of firmen) if (!f.ok) befunde.push(`Firma ${f.id} (${f.name}): ${f.grund}.`);
-  // Hat der letzte Lauf des offenen Updates festgestellt, dass nur der Rückweg hilft, sagt die Prüfung das auch
+  // If the last run of the open update found that only the way back helps, the check says so too
   const offenerArt = schema.unvollstaendig ? ((await offenerLauf()).eintraege.find((e) => RUECKWEG_ARTEN.includes(e.art)) || {}).art || null : null;
   return { ok: befunde.length === 0, version: pkg.version, tief, schema, worm, firmen, befunde, offenerArt };
 }
@@ -398,7 +412,7 @@ function protokollDatei() {
   return path.join(backup.backupDir(), 'update-log.jsonl');
 }
 
-/** Vermerk im Protokoll: ein Rückweg (Sicherung zurückgespielt) beendet ein offenes Update; spätere Läufe fangen neu an. */
+/** Note in the log: a way back (backup restored) ends an open update; later runs start afresh. */
 async function protokolliereRueckweg({ sicherung, quelle = 'zurueck' }) {
   await protokolliere({
     at: new Date().toISOString(), dauer_ms: 0, quelle, version: pkg.version, ok: true, schritt: 'zurueck',
@@ -412,7 +426,7 @@ async function protokolliere(eintrag) {
   await fsp.appendFile(datei, JSON.stringify(eintrag) + '\n', { mode: 0o600 });
 }
 
-/** Letzte Einträge des Update-Protokolls, neueste zuerst. */
+/** Last entries of the update log, newest first. */
 async function leseProtokoll(limit = 20) {
   let text;
   try {
@@ -436,7 +450,7 @@ async function leseProtokoll(limit = 20) {
     .slice(0, limit);
 }
 
-/** Verständlicher Text für typische Verbindungsfehler, sonst null. */
+/** Understandable text for typical connection errors, otherwise null. */
 function verbindungsFehler(e) {
   if (/time zone .* not recognized/i.test(String(e && e.message))) return 'Die Zeitzone ist unbekannt (BELEGBAUM_TIMEZONE, z. B. Europe/Berlin).';
   const code = e && /** @type {any} */ (e).code;
@@ -447,7 +461,7 @@ function verbindungsFehler(e) {
   return null;
 }
 
-/** Fehler der Prozedur: `schritt` sagt, wo sie stand, `veraendert`, ob schon geschrieben wurde. */
+/** Error of the procedure: `schritt` says where it was, `veraendert` whether something had already been written. */
 class UpdateFehler extends Error {
   /**
    * @param {string} message
@@ -458,19 +472,25 @@ class UpdateFehler extends Error {
     this.schritt = schritt;
     this.veraendert = veraendert;
     this.details = details;
-    /** Fehlerart für den Hinweis „Weiter:“ (verbindungen, unbekannt, worm, kette, sperre, unerreichbar, sicherung, migration, nachpruefung …) */
+    /**
+     * Kind of error for the hint "Weiter:" (verbindungen, unbekannt, worm, kette, sperre, unerreichbar, sicherung,
+     * migration, nachpruefung …)
+     */
     this.art = art;
   }
 }
 
 /**
- * Führt das Update aus. `melde(schritt, text)` erhält den Fortschritt (für die CLI).
+ * Runs the update. `melde(schritt, text)` receives the progress (for the CLI).
  *
- * @param {{ melde?: (schritt: string, text: string) => void, trotzVerbindungen?: boolean, trotzWerkzeug?: boolean, immerSichern?: boolean,
+ * @param {{ melde?: (schritt: string, text: string) => void, trotzVerbindungen?: boolean, trotzWerkzeug?: boolean,
+ *   immerSichern?: boolean,
  *           tief?: boolean, quelle?: 'befehl' | 'serverstart', ketteBekannt?: string }} [opts]
- * @returns {Promise<{ ok: boolean, version: string, migrationen: string[], ausstehend: string[], sicherung: string|null,
+ * @returns {Promise<{ ok: boolean, version: string, migrationen: string[], ausstehend: string[], sicherung:
+ *   string|null,
  *           firmen: number, schritt: string, veraendert: boolean, fortsetzung?: boolean, unerreichbar?: boolean,
- *           art?: string, fehler?: string, details?: string[], commit?: string|null, vorherigerStand?: { commit: string, version: string, at: string }|null,
+ *           art?: string, fehler?: string, details?: string[], commit?: string|null, vorherigerStand?: { commit:
+ *           string, version: string, at: string }|null,
  *           siegel?: any[], bestand?: any }>}
  */
 async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkzeug = false, immerSichern = false, tief = true, quelle = 'befehl', ketteBekannt = '' } = {}) {
@@ -484,19 +504,20 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
   let gesperrt = false;
   try {
     sperre = await db.pool.connect();
-    // Bricht die Verbindung ab, meldet der nächste Aufruf den Fehler; ohne Listener stürzte der Prozess ab.
-    // Eine verlorene Sitzung hebt die Sperre auf: das wird vor den Migrationen geprüft.
+    // If the connection breaks, the next call reports the error; without a listener the process would crash.
+    // A lost session releases the lock: that is checked before the migrations.
     sperre.on('error', beiSperrFehler);
-    // Der Stand der Marke steht vor jeder weiteren Prüfung fest: auch ein früher Abbruch (Sperre, fremde Verbindung) weiß
-    // dann, ob ein abgebrochenes Update die Datenbank schon verändert hat, und trägt das ins Protokoll
+    // The state of the marker is known before any further check: even an early abort (lock, foreign connection) then
+    // knows
+    // whether an aborted update has already changed the database, and writes that to the log
     const schema = await schemaStand();
     lauf.ausstehend = schema.ausstehend;
-    // Ein abgebrochenes Update hat die Datenbank schon verändert: jeder Abbruch dieses Laufs ist dann „verändert“
+    // An aborted update has already changed the database: every abort of this run then counts as "changed"
     const fortsetzung = !!schema.unvollstaendig;
     lauf.veraendert = fortsetzung;
     lauf.fortsetzung = fortsetzung;
-    // Der offene Lauf (Anker im Protokoll) steht ebenfalls vorab fest: die Sicherung des ersten Laufs ist der Rückweg und
-    // steht in jeder Meldung, auch bei einem frühen Abbruch
+    // The open run (anchor in the log) is known beforehand too: the backup of the first run is the way back and
+    // appears in every message, even on an early abort
     /** @type {any} */
     let offen = null;
     if (fortsetzung) {
@@ -507,7 +528,7 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
     gesperrt = !!(r.rows[0] && r.rows[0].ok);
     if (!gesperrt) throw new UpdateFehler('Ein anderes Update läuft gerade auf dieser Datenbank.', { schritt: 'vorpruefung', veraendert: fortsetzung, art: 'sperre' });
 
-    // 1. Vorprüfung – rein lesend
+    // 1. Pre-check – read-only
     const verbindungen = await fremdeVerbindungen();
     if (verbindungen.anzahl && !trotzVerbindungen) {
       throw new UpdateFehler(
@@ -543,8 +564,9 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       }
       bestandVorher = await bestandStand();
       if (fortsetzung) {
-        // Die Fortsetzung baut auf dem Ausgangsstand auf, den der erste Lauf vor der Marke ins Protokoll geschrieben hat
-        // („begonnen“: Siegel, Bestand, Fingerabdruck, Sicherung). Fehlt er, ist die Fortsetzung nicht prüfbar: nur der Rückweg.
+        // The resumption builds on the initial state that the first run wrote to the log before the marker
+        // ("begonnen": seal, data counts, fingerprint, backup). If it is missing, the resumption cannot be checked:
+        // only the way back.
         const erster = offen && offen.erster;
         if (!erster || !Array.isArray(erster.siegel) || !erster.bestand || !erster.fingerabdruck) {
           throw new UpdateFehler('Der Ausgangsstand des abgebrochenen Updates fehlt im Update-Protokoll. Eine Fortsetzung wäre nicht prüfbar; es bleibt der Rückweg.', {
@@ -559,7 +581,7 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
         }
         const abw = await vergleiche(erster.siegel);
         if (abw.length) {
-          // Fehlen nur Firmen, ist das ein Bestandsverlust, keine Veränderung der Kette; beides: nur der Rückweg
+          // If only companies are missing, that is a loss of data, not a change of the chain; both: only the way back
           const nurFirmen = abw.every((a) => a.grund === 'Firma fehlt nach dem Update');
           throw new UpdateFehler(nurFirmen
             ? 'Seit dem abgebrochenen Update fehlt Bestand (Firmen). Das Update wird nicht fortgesetzt.'
@@ -586,9 +608,11 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
         const begruendung = String(ketteBekannt || '').trim();
         const details = kaputt.map((f) => `Firma ${f.id} (${f.name}): ${f.grund}`);
         if (fortsetzung) {
-          // Eine Störung, die beim Beginn nicht schon bekannt und bestätigt war, hat das Update selbst verursacht: nur der Rückweg
+          // A fault that was not already known and confirmed at the beginning was caused by the update itself: only the
+          // way back
           const bekannt = (offen && offen.erster && offen.erster.kette_befunde) || [];
-          // Befunde der Tiefenprüfung (PDF) kann ein Anker ohne Tiefenprüfung (--schnell) nicht kennen: kein Vorwurf an das Update
+          // An anchor without a deep check (--schnell) cannot know findings of the deep check (PDF): the update is not
+          // to blame
           const nichtGeprueft = (f) => offen && offen.erster && offen.erster.tief === false && tief && /PDF/i.test(f.grund);
           const neu = kaputt.filter((f) => !bekannt.some((b) => b.id === f.id && b.grund === f.grund) && !nichtGeprueft(f));
           if (neu.length) {
@@ -597,8 +621,8 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
             });
           }
         }
-        // Eine bekannte, geklärte Störung darf das Update nicht für immer sperren – aber nur mit einer Begründung, die im
-        // Protokoll und in der Kette steht, und nur, solange sich sonst nichts ändert (Fingerabdruck). Repariert wird nie.
+        // A known, clarified fault must not block the update forever – but only with a reason that is written to the
+        // log and the chain, and only while nothing else changes (fingerprint). Nothing is ever repaired.
         if (!begruendung) {
           throw new UpdateFehler('Die Nachweiskette ist schon vor dem Update nicht intakt. Das Update ändert daran nichts.', {
             schritt: 'vorpruefung', veraendert: fortsetzung, art: 'kette', details,
@@ -612,8 +636,9 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
         lauf.bekannteStoerung = { begruendung, befunde: kaputt.map((f) => ({ id: f.id, grund: f.grund })) };
         melde('vorpruefung', `Kette nicht intakt, aber als bekannt bestätigt (${begruendung}): ${details.join('; ')}.`);
       }
-      // Fingerabdruck über den ganzen Inhalt von Kette und Archiv: Maßstab der Nachprüfung (angehängt werden darf, sonst
-      // darf sich nichts ändern) und Teil des Ausgangsstands im Protokoll
+      // Fingerprint over the entire content of chain and archive: the yardstick of the post-check (appending is
+      // allowed,
+      // otherwise nothing may change) and part of the initial state in the log
       if (!fortsetzung && (schema.ausstehend.length || immerSichern)) ketteStand = await kettenFingerabdruck();
       const glieder = vorher.reduce((s, f) => s + f.kette.anzahl, 0);
       const belege = vorher.reduce((s, f) => s + f.archiv.anzahl, 0);
@@ -631,18 +656,18 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       return lauf;
     }
 
-    // 2. Sicherung – vor jeder Änderung
+    // 2. Backup – before any change
     lauf.schritt = 'sicherung';
     if (schema.neu) {
       melde('sicherung', 'Keine Sicherung nötig: die Datenbank ist leer.');
     } else if (fortsetzung) {
-      // Eine Sicherung des halb aktualisierten Stands hilft beim Rückweg nicht; maßgeblich ist die vom ersten Lauf
+      // A backup of the half-updated state does not help on the way back; the one from the first run is decisive
       melde('sicherung', lauf.sicherung
         ? `Übersprungen: maßgeblich ist die Sicherung des abgebrochenen Laufs (${lauf.sicherung}).`
         : 'Übersprungen: maßgeblich ist die Sicherung des abgebrochenen Laufs (node scripts/wartung.js protokoll).');
     } else {
-      // Die Sicherung ist der Rückweg: lässt sie sich mit den vorhandenen pg-Werkzeugen nicht zurückspielen, gibt es
-      // keinen. Dann wird nichts migriert (außer ausdrücklich mit --trotz-werkzeug).
+      // The backup is the way back: if it cannot be restored with the pg tools available, there is none.
+      // Then nothing is migrated (except explicitly with --trotz-werkzeug).
       const werkzeug = await backup.toolsInfo().catch(() => null);
       if (werkzeug && !werkzeug.compatible && !trotzWerkzeug) {
         throw new UpdateFehler(
@@ -653,7 +678,7 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       try {
         const info = await backup.createBackup({ kind: 'update' });
         lauf.sicherung = info.name;
-        // Die Sicherung ist der Rückweg: passt pg_restore nicht zum Server, scheitert das Zurückspielen in der Oberfläche
+        // The backup is the way back: if pg_restore does not match the server, restoring in the interface fails
         const warnung = werkzeug && !werkzeug.compatible
           ? ` – Achtung (--trotz-werkzeug): ${versionen(werkzeug)} passt nicht zum Server (Hauptversion ${werkzeug.server_major}); Zurückspielen scheitert vermutlich.`
           : '';
@@ -667,12 +692,12 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       throw new UpdateFehler('Die Verbindung, die das Update gegen ein zweites Update absichert, ist abgebrochen. Nichts wurde migriert.', { schritt: 'sicherung', veraendert: fortsetzung, art: 'sperre' });
     }
 
-    // 3. Migrationen – ab der Marke gilt die Datenbank als verändert, bis die Nachprüfung bestanden ist
+    // 3. Migrations – from the marker on the database counts as changed until the post-check has passed
     lauf.schritt = 'migration';
     if (schema.ausstehend.length) {
       if (!schema.neu && !fortsetzung) {
-        // Der Ausgangsstand kommt VOR der Marke ins Protokoll: bricht der Prozess danach ab (Absturz, SIGTERM), kann die
-        // Fortsetzung gegen ihn prüfen. Gelingt das Schreiben nicht, ist noch nichts verändert.
+        // The initial state goes into the log BEFORE the marker: if the process aborts after that (crash, SIGTERM), the
+        // resumption can check against it. If writing fails, nothing has been changed yet.
         try {
           await protokolliere({
             ereignis: 'begonnen', at: new Date().toISOString(), quelle, version: pkg.version, commit: lauf.commit, ausstehend: schema.ausstehend,
@@ -691,8 +716,8 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
         const res = await db.migrate({ logger: { log: () => {} } });
         lauf.migrationen = res.applied;
       } catch (e) {
-        // Nur wenn sicher feststeht, dass keine Migration angewendet wurde, gilt der Lauf als „nicht verändert“;
-        // jede Unsicherheit (z. B. abgebrochene Verbindung) bleibt „verändert“
+        // Only if it is certain that no migration was applied does the run count as "not changed";
+        // any uncertainty (e.g. a broken connection) stays "changed"
         let unveraendert = false;
         try {
           const neu = await schemaStand();
@@ -702,7 +727,7 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
             unveraendert = true;
           }
         } catch (_) {
-          /* Zustand unklar → verändert */
+          /* state unclear → changed */
         }
         throw new UpdateFehler(`Migration fehlgeschlagen: ${/** @type {Error} */ (e).message}`, {
           schritt: 'migration',
@@ -716,38 +741,40 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
 
     if (!schema.ausstehend.length && fortsetzung) melde('migration', 'Keine Migration mehr offen (im abgebrochenen Lauf schon angewendet).');
 
-    // 4. Nachprüfung
+    // 4. Post-check
     lauf.schritt = 'nachpruefung';
     const danachSchema = await schemaStand();
     const worm = await wormStand();
     const nachher = await firmenStand({ tief });
     const bestandNachher = schema.neu ? null : await bestandStand();
-    // Eine Migration kann ausdrücklich erklären, dass sie Zeilen einer Kerntabelle entfernt (`removes: ['clients']`)
+    // A migration can explicitly declare that it removes rows of a core table (`removes: ['clients']`)
     const erklaert = erklaerteEntfernungen([...(offen ? offen.migrationen : []), ...(lauf.migrationen || [])]);
     const bestandAbw = bestandVorher && bestandNachher ? bestandAbweichungen(bestandVorher, bestandNachher, erklaert) : [];
-    // „Firma fehlt“ ist ein Bestandsverlust wie die gesunkenen Zeilenzahlen; die Bestandsprüfung nennt die Firma mit ID,
-    // eine ausdrücklich erklärte Entfernung von Firmen (`removes: ['companies']`) ist erlaubt
+    // "Company is missing" is a loss of data like the row counts that have dropped; the data check names the company
+    // with its
+    // ID, and an explicitly declared removal of companies (`removes: ['companies']`) is allowed
     const abwVergleich = (await vergleiche(vorher)).filter((a) => a.grund !== 'Firma fehlt nach dem Update' || !erklaert.includes('companies'));
     const firmaFehlt = abwVergleich.filter((a) => a.grund === 'Firma fehlt nach dem Update').length;
     const vergleichDetails = abwVergleich.filter((a) => a.grund !== 'Firma fehlt nach dem Update').map((a) => `Firma ${a.firma} (${a.name}): ${a.grund}`);
     const details = [
       ...danachSchema.ausstehend.map((id) => `Migration ${id} steht noch aus`),
       ...worm.filter((w) => !w.ok).map((w) => `${w.tabelle}: Trigger ${w.trigger} ${w.zustand}`),
-      // Nur die vorher bestätigte, unveränderte Störung ist erlaubt; jede andere oder neue ist ein Befund
+      // Only the unchanged fault confirmed beforehand is allowed; any other or new one is a finding
       ...nachher.filter((f) => !f.ok && !(lauf.bekannteStoerung && lauf.bekannteStoerung.befunde.some((b) => b.id === f.id && b.grund === f.grund)))
         .map((f) => `Firma ${f.id} (${f.name}): ${f.grund}`),
       ...vergleichDetails,
-      // Bei bestätigter Störung prüft der Fingerabdruck, dass sonst nichts in Kette und Archiv angefasst wurde
+      // With a confirmed fault the fingerprint checks that nothing else in chain and archive was touched
       ...(ketteStand ? await fingerabdruckAbweichungen(ketteStand) : []),
       ...(ketteStand && lauf.bekannteStoerung ? await angehaengteBefunde(ketteStand) : []),
       ...bestandAbw,
     ];
     if (details.length) {
-      // Fehlt nur Bestand, hilft ein Fortsetzen nicht: die Ausgabe bietet dann nur den Rückweg an
-      // Wurde Kette oder Archiv von vor dem Update angefasst, oder fehlt Bestand, hilft ein Fortsetzen nicht: nur der Rückweg
+      // If only data is missing, resuming does not help: the output then offers only the way back
+      // If chain or archive from before the update was touched, or data is missing, resuming does not help: only the
+      // way back
       const fpAbw = ketteStand ? details.filter((d) => /bis zum Stand von vor dem Update ist nicht mehr|nach dem Stand von vor dem Update ein Eintrag angehängt/.test(d)).length : 0;
-      // Eine Firma, die vorher in Ordnung war und es jetzt nicht mehr ist, hat das Update gestört (auch durch ein angehängtes
-      // falsches Glied): nur der Rückweg
+      // If a company was in order before and no longer is now, the update broke it (also through a wrong link that was
+      // appended): only the way back
       const neueStoerung = nachher.some((f) => !f.ok && !(lauf.bekannteStoerung && lauf.bekannteStoerung.befunde.some((b) => b.id === f.id && b.grund === f.grund)));
       const nurBestand = bestandAbw.length + firmaFehlt > 0 && details.length === bestandAbw.length;
       throw new UpdateFehler('Die Nachprüfung hat Abweichungen gefunden.', { schritt: 'nachpruefung', veraendert: lauf.veraendert, details, art: fpAbw || neueStoerung ? 'fingerabdruck' : nurBestand ? 'bestand' : 'nachpruefung' });
@@ -757,11 +784,11 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       : `Kette unverändert und intakt (${anzahl(nachher.length, 'Firma', 'Firmen')}${tief ? ', tief geprüft' : ''}), Schreibschutz aktiv.`);
     if (bestandNachher) melde('nachpruefung', `Bestand erhalten: ${bestandText(bestandNachher)}.`);
 
-    // 5. Nachweis in der Kette jeder Firma
+    // 5. Proof in the chain of every company
     lauf.schritt = 'protokoll';
     if (lauf.migrationen.length || fortsetzung) {
       const { log } = require('./utils');
-      // Bei einer Fortsetzung zählen auch die Migrationen der abgebrochenen Läufe
+      // On a resumption the migrations of the aborted runs count too
       const alle = [...new Set([...(offen ? offen.migrationen : []), ...lauf.migrationen])];
       const commit = programmStand();
       const text = `Update auf Version ${pkg.version}${commit ? ` (Stand ${commit})` : ''}` + (fortsetzung ? ` (Fortsetzung des Updates vom ${schema.unvollstaendig})` : '') +
@@ -772,9 +799,9 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
       for (const f of nachher) await log(f.id, null, 'system', null, 'update', text);
       if (nachher.length) melde('protokoll', `Update in der Kette jeder Firma vermerkt (${anzahl(nachher.length, 'neues Glied', 'neue Glieder')} system.update).`);
     }
-    // Erst jetzt ist das Update abgeschlossen
+    // Only now is the update complete
     await db.run('DELETE FROM schema_migrations WHERE id=?', MARKE);
-    // Update-Sicherungen werden nicht ewig gesammelt: die jüngsten bleiben (BELEGBAUM_BACKUP_KEEP_UPDATE, Standard 5)
+    // Update backups are not collected forever: the latest ones stay (BELEGBAUM_BACKUP_KEEP_UPDATE, default 5)
     if (lauf.sicherung) {
       const weg = await backup.pruneUpdateBackups().catch(() => []);
       if (weg.length) melde('protokoll', `${anzahl(weg.length, 'ältere Update-Sicherung', 'ältere Update-Sicherungen')} aufgeräumt (die jüngsten bleiben).`);
@@ -784,8 +811,8 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
     lauf.schritt = 'fertig';
     return lauf;
   } catch (err) {
-    // Jeder Fehler, bevor die Datenbank eine erste Antwort gab (auch ein unbekannter Verbindungsfehler wie SSL), heißt:
-    // nicht erreichbar, Stand unbekannt
+    // Any error before the database gave a first answer (also an unknown connection error such as SSL) means:
+    // not reachable, state unknown
     const verbindung = !(err instanceof UpdateFehler) && !sperre ? (verbindungsFehler(err) || /** @type {Error} */ (err).message) : null;
     if (verbindung) lauf.unerreichbar = true;
     const e = err instanceof UpdateFehler ? err : new UpdateFehler(verbindung || /** @type {Error} */ (err).message, { schritt: lauf.schritt, veraendert: lauf.veraendert });
@@ -799,10 +826,11 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
   } finally {
     if (sperre) {
       if (gesperrt) await sperre.query('SELECT pg_advisory_unlock($1)', [SPERR_SCHLUESSEL]).catch(() => {});
-      // Verbindung schließen statt zurück in den Pool: kein Listener bleibt hängen, die Sitzungssperre ist sicher weg
+      // Close the connection instead of returning it to the pool: no listener is left behind, the session lock is
+      // certainly gone
       sperre.release(true);
     }
-    // Jeder Lauf steht im Protokoll – auch „nichts zu tun“ und Abbrüche
+    // Every run is in the log – also "nothing to do" and aborts
     await protokolliere({
       at: start.toISOString(),
       dauer_ms: Date.now() - start.getTime(),
@@ -827,20 +855,22 @@ async function update({ melde = () => {}, trotzVerbindungen = false, trotzWerkze
 }
 
 /**
- * Serverstart (`src/server.js`): Stehen in einer bestehenden Datenbank Migrationen aus, läuft dieselbe Prozedur wie
- * bei `npm run db:update`, bevor der Server Anfragen annimmt; scheitert sie, startet der Server nicht. So migriert
- * auch ein Start nach `git pull` oder mit neuem Image nie ungeprüft. Eine leere Datenbank und eine aktuelle legt bzw.
- * lässt `db.init()` wie bisher an. Fremde Verbindungen werden hier nicht geprüft (weitere Prozesse derselben
- * Instanz sind erlaubt); die Session-Sperre verhindert zwei gleichzeitige Updates.
- * `BELEGBAUM_UPDATE_BEIM_START=0` schaltet das ab (dann migriert `db.init()` ohne Prüfung, wie vor dieser Prozedur).
+ * Server start (`src/server.js`): if migrations are pending in an existing database, the same procedure runs as with
+ * `npm run db:update` before the server accepts requests; if it fails, the server does not start. This way a start
+ * after `git pull` or with a new image never migrates unchecked either. `db.init()` still creates an empty database
+ * and leaves an up-to-date one alone, as before. Foreign connections are not checked here (further processes of the
+ * same instance are allowed); the session lock prevents two simultaneous updates.
+ * `BELEGBAUM_UPDATE_BEIM_START=0` switches this off (then `db.init()` migrates without a check, as before this
+ * procedure).
  */
 /**
  * @param {{ logger?: { log: (text: string) => void } }} [opts]
- * @returns {Promise<any>} Ergebnis von `update()` oder `{ uebersprungen: true }`
+ * @returns {Promise<any>} result of `update()` or `{ uebersprungen: true }`
  */
 async function beimStart({ logger = console } = {}) {
   const aus = process.env.BELEGBAUM_UPDATE_BEIM_START === '0';
-  // Auch ohne Prozedur startet der Server nicht auf einem halb aktualisierten Stand: danach ginge es ungeprüft weiter
+  // Even without the procedure the server does not start on a half-updated state: it would carry on unchecked after
+  // that
   const schema = await schemaStand().catch((e) => { if (aus) return null; throw e; });
   if (!schema) return { uebersprungen: true };
   if (schema.unvollstaendig) {
@@ -861,8 +891,8 @@ async function beimStart({ logger = console } = {}) {
     );
   }
   if (aus || schema.neu || (!schema.ausstehend.length && !schema.unbekannt.length)) return { uebersprungen: true };
-  // Neustart-Schleife eines Supervisors: denselben gescheiterten Lauf nicht bei jedem Start wiederholen (jeder Versuch
-  // legte sonst eine neue Sicherung an). Erneut versucht wird ausdrücklich mit `npm run db:update`.
+  // Restart loop of a supervisor: do not repeat the same failed run on every start (every attempt would otherwise
+  // create a new backup). An explicit `npm run db:update` tries again.
   const [letzter] = await leseProtokoll(1);
   if (letzter && !letzter.ok && letzter.quelle === 'serverstart' && letzter.version === pkg.version &&
       JSON.stringify(letzter.ausstehend || []) === JSON.stringify(schema.ausstehend)) {

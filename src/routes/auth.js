@@ -33,14 +33,14 @@ const appSessions = require('../appSessions');
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 
-// Vergleichs-Hash, damit unbekannte E-Mails genauso lange brauchen wie ein falsches Passwort (wie im Portal).
+// Comparison hash, so that unknown emails take just as long as a wrong password (as in the portal).
 let dummyHash = null;
 const timingDummy = async () => (dummyHash = dummyHash || (await hashPassword('belegbaum-login-dummy')));
 
 router.post('/register', loginThrottle, async (req, res) => {
   const { email, password, name, company_name, setup_code } = req.body || {};
   if (!registrationOpen()) {
-    // Ersteinrichtung: erstes Konto nur mit Einrichtungscode; danach bleibt die Registrierung zu
+    // First setup: first account only with the setup code; after that registration stays closed
     const { setupPending, setupCodeMatches } = require('../auth');
     if (!(await setupPending())) {
       return res.status(403).json({ error: require('../offline').blockedText(), offline: true });
@@ -63,15 +63,16 @@ router.post('/register', loginThrottle, async (req, res) => {
   if (weak) return res.status(400).json({ error: weak });
   const verify = require('../accountVerify');
   if (verify.verificationRequired()) {
-    // Gleiche Antwort für neue und bekannte Adressen (keine Konto-Enumeration); Anmeldung erst nach Bestätigung
+    // Same response for new and known addresses (no account enumeration); sign-in only after confirmation
     const base = require('../portalLogin').portalBaseUrl(req);
     const mailLang = require('../errorMessages').errorLocale(req);
     const known = await db.get('SELECT id, email_verified_at FROM users WHERE lower(email)=?', addr);
     if (known && known.email_verified_at) {
       await verify.sendAlreadyRegistered(addr, base, mailLang);
     } else if (known) {
-      // Noch unbestätigtes Konto: Es gelten die Zugangsdaten der letzten Registrierung, ältere Links verfallen.
-      // Bestätigt wird nur mit Link und diesem Passwort – wer die Adresse vorab registriert, übernimmt so kein Konto.
+      // Account not confirmed yet: the credentials of the last registration apply, older links expire.
+      // Confirmation needs the link and this password – so registering an address in advance does not take over an
+      // account.
       await db.run(
         'UPDATE users SET password_hash=?, name=?, locale=?, token_version=token_version+1 WHERE id=? AND email_verified_at IS NULL',
         await hashPassword(String(password)),
@@ -90,8 +91,8 @@ router.post('/register', loginThrottle, async (req, res) => {
     }
     return res.json({ verify_required: true, message: 'Bitte bestätigen Sie Ihre E-Mail-Adresse – wir haben Ihnen einen Link gesendet.' });
   }
-  // Fehler laufen über den zentralen Handler: „bereits registriert“ bleibt 400, DB-Meldungen (z. B. der eindeutige
-  // Index bei gleichzeitiger Registrierung → 409) gelangen nicht ungefiltert zum Client.
+  // Errors go through the central handler: "already registered" stays 400, database messages (e.g. the unique
+  // index on simultaneous registration → 409) do not reach the client unfiltered.
   const user = await register(addr, String(password), name, require('../errorMessages').errorLocale(req));
   if (company_name) await db.run('UPDATE companies SET name=? WHERE user_id=?', company_name, user.id);
   const token = signToken(user);
@@ -99,7 +100,7 @@ router.post('/register', loginThrottle, async (req, res) => {
   res.json({ user, token });
 });
 
-/** Bestätigungslink einlösen und anmelden; nötig sind Link **und** das Passwort aus der Registrierung. */
+/** Redeem the confirmation link and sign in; this needs the link **and** the password from the registration. */
 router.post('/verify', loginThrottle, async (req, res) => {
   const { token, password } = req.body || {};
   if (!password) return res.status(400).json({ error: 'Bitte das Passwort aus der Registrierung eingeben.', password_required: true });
@@ -116,16 +117,16 @@ router.post('/verify', loginThrottle, async (req, res) => {
 });
 
 /*
- * Passwort vergessen (src/passwordReset.js): nur mit Mailserver der Instanz (BELEGBAUM_SMTP_HOST), auch im
- * Offline-Betrieb – der Link ist eine Systemmail, kein Versand einer Firma. Je IP höchstens 20 Anforderungen je Stunde,
- * gesperrte Login-Schlüssel (E-Mail+IP) bleiben gesperrt; je Adresse begrenzt passwordReset selbst.
+ * Forgot password (src/passwordReset.js): only with a mail server of the instance (BELEGBAUM_SMTP_HOST), also in
+ * offline mode – the link is a system mail, not mail sent by a company. At most 20 requests per IP and hour,
+ * locked login keys (email+IP) stay locked; passwordReset itself limits per address.
  */
 const forgotLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 20, prefix: 'pw-forgot' });
 const resetDisabled = (res) => {
   res.status(404).json({ error: require('../passwordReset').DISABLED_TEXT, password_reset: false });
 };
 
-/** Reset-Link anfordern: gleiche Antwort für bekannte und unbekannte Adressen, die Mail geht im Hintergrund raus. */
+/** Request a reset link: same response for known and unknown addresses, the mail goes out in the background. */
 router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => {
   const pr = require('../passwordReset');
   if (!pr.enabled()) return resetDisabled(res);
@@ -133,12 +134,13 @@ router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => 
   if (!addr || addr.length > 254 || !EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
   const base = require('../portalLogin').portalBaseUrl(req);
   const mailLang = require('../errorMessages').errorLocale(req);
-  // Nicht warten: Sonst verriete die Antwortzeit, ob es das Konto gibt. Fehler landen im Log, nie beim Client.
+  // Do not wait: otherwise the response time would reveal whether the account exists. Errors end up in the log, never
+  // at the client.
   pr.requestReset(addr, base, mailLang).catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'Passwort vergessen: Versand fehlgeschlagen', error: e.message })));
   res.json({ ok: true });
 });
 
-/** Neues Passwort mit dem Link setzen; danach sind alle Sitzungen beendet, angemeldet wird neu (2FA bleibt). */
+/** Set a new password with the link; after that all sessions have ended and a new sign-in is needed (2FA stays). */
 router.post('/password/reset', loginThrottle, async (req, res) => {
   const pr = require('../passwordReset');
   if (!pr.enabled()) return resetDisabled(res);
@@ -157,20 +159,21 @@ router.post('/password/reset', loginThrottle, async (req, res) => {
   clearLoginFailure(req);
   await pr.logReset(updated);
   await pr.sendChangedNotice(updated, require('../portalLogin').portalBaseUrl(req));
-  // Eine mitgeschickte Sitzung gehört nach dem Zurücksetzen nicht mehr dazu
+  // A session sent along no longer belongs after the reset
   clearCookie(res, COOKIE);
   clearCookie(res, COMPANY_COOKIE);
   res.json({ ok: true });
 });
 
 /**
- * Zugangsdaten prüfen (Passwort, Mail-Bestätigung, 2FA) – gemeinsam für Browser- und App-Anmeldung.
- * Liefert den Benutzer oder hat bereits mit 401/403 geantwortet (dann `null`).
+ * Check credentials (password, mail confirmation, 2FA) – shared by browser and app sign-in.
+ * Returns the user, or has already answered with 401/403 (then `null`).
  */
 async function checkCredentials(req, res) {
   const { email, password, totp } = req.body || {};
-  // Mit Mail-Bestätigung eine einzige Antwort für „falsch“ und „noch nicht bestätigt“: Sonst verriete ein Login mit dem
-  // eben bei der Registrierung gewählten Passwort, ob es die Adresse schon gab (Registrierung antwortet ja gleich).
+  // With mail confirmation a single answer for "wrong" and "not confirmed yet": otherwise a login with the password
+  // just
+  // chosen at registration would reveal whether the address already existed (registration answers the same, after all).
   const failText = require('../accountVerify').verificationRequired()
     ? 'E-Mail oder Passwort ist falsch – oder die E-Mail-Adresse ist noch nicht bestätigt (Link in der Mail).'
     : 'E-Mail oder Passwort ist falsch';
@@ -195,7 +198,7 @@ async function checkCredentials(req, res) {
       res.status(401).json({ error: 'Zwei-Faktor-Code erforderlich', totp_required: true });
       return null;
     }
-    // Jeder Code gilt nur einmal (Schutz gegen abgefangene bzw. mitgelesene Codes)
+    // Every code is valid only once (protection against codes intercepted or read by others)
     if (!(await consumeTotp(user, totp))) {
       recordLoginFailure(req);
       res.status(401).json({ error: 'Ungültiger Zwei-Faktor-Code', totp_required: true });
@@ -206,7 +209,7 @@ async function checkCredentials(req, res) {
   return user;
 }
 
-// locale: die Oberfläche zeigt schon die Begrüßung nach dem Login in der Sprache des Kontos
+// locale: the interface already shows the greeting after the login in the language of the account
 const publicUser = (user) => ({ id: user.id, email: user.email, name: user.name, totp_enabled: !!user.totp_enabled, locale: user.locale || 'de' });
 
 router.post('/login', loginThrottle, async (req, res) => {
@@ -217,7 +220,7 @@ router.post('/login', loginThrottle, async (req, res) => {
   res.json({ user: publicUser(user), token });
 });
 
-/* --- Mobile App (ADR-0010): Zugriffs-Token + rotierendes Refresh-Token, kein Cookie --- */
+/* --- Mobile app (ADR-0010): access token + rotating refresh token, no cookie --- */
 
 router.post('/app/login', loginThrottle, async (req, res) => {
   const user = await checkCredentials(req, res);
@@ -235,7 +238,7 @@ router.post('/app/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Angemeldete Geräte (App-Sitzungen) des Benutzers; `current` markiert die Sitzung der Anfrage. */
+/** Signed-in devices (app sessions) of the user; `current` marks the session of the request. */
 router.get('/app/sessions', requireAuth, denyApiToken, async (req, res) => {
   const rows = await appSessions.listForUser(req.user.id);
   res.json({ data: rows.map((r) => ({ ...r, current: r.id === req.appSessionId })) });
@@ -251,14 +254,14 @@ router.delete('/app/sessions/:id', requireAuth, denyApiToken, async (req, res) =
 });
 
 router.post('/logout', async (req, res) => {
-  // Die Sitzung serverseitig sperren (nicht nur das Cookie löschen)
+  // Block the session on the server (not just delete the cookie)
   await revokeSession(req);
   clearCookie(res, COOKIE);
   clearCookie(res, COMPANY_COOKIE);
   res.json({ ok: true });
 });
 
-/** Alle Sitzungen des Benutzers beenden (auch die aktuelle) – z. B. nach Verlust eines Geräts. */
+/** End all sessions of the user (including the current one) – e.g. after losing a device. */
 router.post('/logout-all', requireAuth, denyApiToken, async (req, res) => {
   await bumpTokenVersion(req.user.id);
   await log(req.company.id, req.user.id, 'user', req.user.id, 'logout_all', `Alle Sitzungen von ${req.user.email} beendet`);
@@ -267,7 +270,7 @@ router.post('/logout-all', requireAuth, denyApiToken, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Team-Einladung ansehen bzw. annehmen – auch ohne eigene Firma (nur Browser-Sitzung, Token im Body). */
+/** View or accept a team invitation – even without a company of one's own (browser session only, token in the body). */
 router.post('/invite/info', requireSession, async (req, res) => {
   res.json({ data: await require('../teamInvites').inviteInfo(req.user, (req.body || {}).token) });
 });
@@ -277,10 +280,10 @@ router.post('/invite/accept', requireSession, async (req, res) => {
 });
 
 /**
- * Einladung ohne Anmeldung ansehen (Annahme-Seite): Firma, Rolle, Adresse, ob es dafür schon ein Konto gibt.
- * Mit `?optional=1` antwortet ein ungültiger oder abgelaufener Link mit `200 { data: null, error, status }` statt
- * 404/410, damit die Annahme-Seite keinen Fehler in der Browser-Konsole erzeugt; ohne den Schalter bleibt es beim
- * Fehlerstatus.
+ * View an invitation without signing in (acceptance page): company, role, address, whether an account exists for it.
+ * With `?optional=1` an invalid or expired link gets `200 { data: null, error, status }` instead of
+ * 404/410, so that the acceptance page causes no error in the browser console; without the switch the
+ * error status stays.
  */
 router.post('/invite/preview', loginThrottle, async (req, res) => {
   try {
@@ -293,8 +296,8 @@ router.post('/invite/preview', loginThrottle, async (req, res) => {
 });
 
 /**
- * Konto über eine Team-Einladung anlegen (neue Adresse): eigenes Passwort, danach angemeldet und Mitglied. Gilt auch
- * bei geschlossener Selbstregistrierung – die Einladung ist die Erlaubnis, der Link der Nachweis des Postfachs.
+ * Create an account through a team invitation (new address): own password, then signed in and a member. Also applies
+ * with self-registration closed – the invitation is the permission, the link the proof of the mailbox.
  */
 router.post('/invite/register', loginThrottle, async (req, res) => {
   const { token, password, name } = req.body || {};
@@ -308,8 +311,8 @@ router.post('/invite/register', loginThrottle, async (req, res) => {
 });
 
 /**
- * Neue Profiladresse bestätigen (Link aus der Mail an die neue Adresse). Nur angemeldet und nur für das Konto, das
- * den Wechsel angefordert hat; danach enden andere Sitzungen.
+ * Confirm a new profile address (link from the mail to the new address). Only signed in and only for the account that
+ * requested the change; after that other sessions end.
  */
 router.post('/email/confirm', requireSession, async (req, res) => {
   const result = await require('../accountVerify').consumeEmailChange(req.user.id, (req.body || {}).token);
@@ -323,8 +326,8 @@ router.post('/email/confirm', requireSession, async (req, res) => {
 });
 
 /**
- * Angemeldeter Benutzer, aktuelle Firma sowie Rolle und effektive Modulrechte (für die Navigation).
- * Mit `?optional=1` antwortet die Route ohne Anmeldung mit `200 { user: null }` statt 401 (Seitenstart).
+ * Signed-in user, current company, role and effective module rights (for the navigation).
+ * With `?optional=1` the route answers without a sign-in with `200 { user: null }` instead of 401 (page start).
  */
 router.get('/me', (req, res, next) => (req.query.optional === '1' ? optionalAuth : requireAuth)(req, res, next), attachRole, async (req, res) => {
   const instanceAdmin = !req.viaApiToken && (await isInstanceAdmin(req.user));

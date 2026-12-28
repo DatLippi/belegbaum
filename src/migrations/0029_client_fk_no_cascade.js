@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * Belege hängen nicht mehr kaskadierend am Kunden: Wer einen Kunden löscht, durfte bisher Rechnungen, Angebote und
- * Zahlungen mitlöschen – ohne Periodensperre, Löschvermerk im Archiv und Rechteprüfung (GoBD). Jetzt verhindert die
- * Datenbank das (NO ACTION: Prüfung am Ende der Anweisung, damit das Löschen einer ganzen Firma weiter kaskadiert).
+ * Documents no longer cascade with the client: until now, whoever deleted a client could delete invoices, quotes and
+ * payments along with it – without the period lock, a deletion note in the archive or a rights check (GoBD). Now the
+ * database prevents that (NO ACTION: check at the end of the statement, so that deleting a whole company still
+ * cascades).
  */
 const TABLES = ['invoices', 'quotes', 'payments'];
 

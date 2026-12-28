@@ -7,27 +7,28 @@ const { EVENT_IDS } = require('../push');
 const router = express.Router();
 
 /**
- * Geräte für Push-Benachrichtigungen (ADR-0012). Nur mit App-Sitzung (ADR-0010) und nie per API-Token: Ein Gerät gehört zu
- * genau einer Sitzung und fällt mit ihr weg (Abmelden, Widerruf, Passwortwechsel). Das Gerätetoken wird nie ausgeliefert.
+ * Devices for push notifications (ADR-0012). Only with an app session (ADR-0010) and never via an API token: a device
+ * belongs to exactly one session and goes away with it (sign-out, revocation, password change). The device token is
+ * never delivered.
  */
 
 const MAX_DEVICES_PER_USER = 10;
 const PLATFORMS = ['android', 'ios'];
 const LOCALES = ['de', 'en'];
-/** Gerätetoken von FCM: Buchstaben, Ziffern und `_ - : .`; die Länge ist großzügig begrenzt. */
+/** Device token of FCM: letters, digits and `_ - : .`; the length is limited generously. */
 const TOKEN_RE = /^[A-Za-z0-9_:.-]{20,4096}$/;
 const COLUMNS = 'id, platform, locale, events, created_at, last_seen_at';
 
 const { httpError } = require('../errorHandler');
 
-/** Nur Aufrufe aus einer App-Sitzung (Zugriffs-JWT mit `sid`) dürfen Geräte verwalten. */
+/** Only calls from an app session (access JWT with `sid`) may manage devices. */
 function requireAppSession(req, res, next) {
   if (req.appSessionId == null) return next(httpError(403, 'Push-Benachrichtigungen gibt es nur in der App-Sitzung.'));
   next();
 }
 router.use(denyApiToken, requireAppSession);
 
-/** Eingeschaltete Ereignisse: Liste bekannter Ereignisse; fehlt sie, gelten alle. */
+/** Events switched on: list of known events; if it is missing, all apply. */
 function parseEvents(value) {
   if (value === undefined || value === null) return EVENT_IDS;
   if (!Array.isArray(value) || value.some((e) => typeof e !== 'string')) throw httpError(400, 'Ereignisse müssen eine Liste von Namen sein.');
@@ -42,15 +43,15 @@ function parseLocale(value, fallback) {
   return value;
 }
 
-/** Das Gerät dieser Sitzung (falls registriert) – ohne Token. */
+/** The device of this session (if registered) – without the token. */
 router.get('/', async (req, res) => {
   const rows = await db.all(`SELECT ${COLUMNS} FROM push_devices WHERE user_id=? AND app_session_id=? ORDER BY id`, req.user.id, req.appSessionId);
   res.json({ data: rows });
 });
 
 /**
- * Gerät registrieren oder das Token erneuern. Eine Sitzung hat höchstens ein Token (FCM wechselt es gelegentlich); ein Token
- * gehört immer nur einer Zeile: Meldet sich dasselbe Gerät mit einem anderen Konto an, wechselt die Zeile den Besitzer.
+ * Register a device or renew the token. A session has at most one token (FCM changes it occasionally); a token
+ * always belongs to only one row: if the same device signs in with a different account, the row changes owner.
  */
 router.post('/', async (req, res) => {
   const b = req.body || {};
@@ -74,7 +75,8 @@ router.post('/', async (req, res) => {
       locale,
       JSON.stringify(events)
     );
-    // Neues Token der Sitzung ersetzt das alte; zu viele Geräte eines Kontos: die am längsten ungenutzten gehen zuerst
+    // A new token of the session replaces the old one; too many devices of an account: those unused the longest go
+    // first
     await t.run('DELETE FROM push_devices WHERE app_session_id=? AND id<>?', req.appSessionId, row.id);
     await t.run(
       `DELETE FROM push_devices WHERE user_id=? AND id NOT IN
@@ -88,7 +90,7 @@ router.post('/', async (req, res) => {
   res.status(201).json({ data: device });
 });
 
-/** Ereignisse und Sprache des eigenen Geräts ändern. */
+/** Change events and language of one's own device. */
 router.put('/:id', async (req, res) => {
   const b = req.body || {};
   const cur = await db.get('SELECT id, locale, events FROM push_devices WHERE id=? AND user_id=? AND app_session_id=?', req.params.id, req.user.id, req.appSessionId);
@@ -106,7 +108,7 @@ router.put('/:id', async (req, res) => {
   res.json({ data: row });
 });
 
-/** Gerät abmelden (z. B. wenn der Benutzer Benachrichtigungen ausschaltet). */
+/** Unregister a device (e.g. when the user switches notifications off). */
 router.delete('/:id', async (req, res) => {
   const r = await db.run('DELETE FROM push_devices WHERE id=? AND user_id=? AND app_session_id=?', req.params.id, req.user.id, req.appSessionId);
   if (!r.changes) throw httpError(404, 'Gerät nicht gefunden');

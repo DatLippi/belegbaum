@@ -13,14 +13,14 @@ const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
 
-// Der Router hängt unter `/api` (Root); das Modulrecht „projects“ gilt nur für seine Pfade.
+// The router is mounted under `/api` (root); the module right "projects" applies only to its paths.
 router.use(['/projects', '/tasks', '/time'], requireModule('projects'));
 
-/* ----------------------------- Projekte ----------------------------- */
+/* ----------------------------- Projects ----------------------------- */
 router.get('/projects', async (req, res) => {
   const since = await updatedSince(req, 'p.updated_at');
   const rows = await db.all(
-    // Zeiten einmal je Firma gruppiert statt zwei Unterabfragen je Projekt (Lasttest: 1,3 s → wenige ms)
+    // Times grouped once per company instead of two subqueries per project (load test: 1.3 s → a few ms)
     `SELECT p.*, c.name AS client_name, COALESCE(te.minutes, 0) AS minutes, COALESCE(te.unbilled, 0) AS unbilled
      FROM projects p
      LEFT JOIN clients c ON c.id=p.client_id
@@ -87,7 +87,7 @@ router.put('/projects/:id', async (req, res) => {
   };
   const cols = Object.keys(map).filter((k) => b[k] !== undefined);
   if (cols.length) {
-    // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+    // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(
       `UPDATE projects SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
@@ -110,11 +110,11 @@ router.delete('/projects/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/* ------------------------------ Aufgaben ----------------------------- */
-/** Erlaubte Status = Spalten des Aufgaben-Boards (Reihenfolge = Anzeige). */
+/* -------------------------------- Tasks ------------------------------- */
+/** Allowed statuses = columns of the task board (order = display). */
 const TASK_STATUS = ['open', 'in_progress', 'done'];
 
-/** Prüft den Status; wirft HTTP 400 bei unbekannten Werten. */
+/** Checks the status; throws HTTP 400 for unknown values. */
 function assertTaskStatus(status) {
   if (!TASK_STATUS.includes(status)) {
     throw Object.assign(new Error(`Ungültiger Status – erlaubt: ${TASK_STATUS.join(', ')}`), { status: 400 });
@@ -122,18 +122,18 @@ function assertTaskStatus(status) {
   return status;
 }
 
-/** Aufgabenspalten inkl. Name der zuständigen Person (Alias t = tasks, u = users). */
-// Nur der Name – E-Mail-Adressen des Teams sehen allein Owner/Admins
+/** Task columns including the name of the person responsible (alias t = tasks, u = users). */
+// Only the name – email addresses of the team are visible to owner/admins alone
 const TASK_COLS = 't.*, u.name AS assigned_name';
 const taskById = (id) => db.get(`SELECT ${TASK_COLS} FROM tasks t LEFT JOIN users u ON u.id=t.assigned_user_id WHERE t.id=?`, id);
 const assigneeOf = (v) => (v === undefined ? undefined : Number(v) || null);
 
-/** SQL-Teilausdruck: nächste Sortierposition am Ende einer Spalte (Firma, Projekt, Status). */
+/** SQL fragment: next sort position at the end of a column (company, project, status). */
 const NEXT_SORT_SQL = `(SELECT COALESCE(MAX(sort_order) + 1, 0) FROM tasks WHERE company_id=? AND project_id IS NOT DISTINCT FROM ? AND status=?)`;
 
 /**
- * Aufgaben, optional gefiltert: `project_id`, `status`, `assigned` = me | none | <Benutzer-ID>.
- * Projektübergreifend sortiert nach Projekt, dann Board-Reihenfolge; `project_name` für das Gesamt-Board.
+ * Tasks, optionally filtered: `project_id`, `status`, `assigned` = me | none | <user ID>.
+ * Across projects sorted by project, then board order; `project_name` for the overall board.
  */
 router.get('/tasks', async (req, res) => {
   const params = [req.company.id];
@@ -195,9 +195,9 @@ router.post('/tasks', async (req, res) => {
 });
 
 /**
- * Board-Reihenfolge einer Spalte setzen: `{ project_id, status, ids: [taskId, …] }`.
- * Alle Aufgaben in `ids` erhalten den Status der Spalte und `sort_order` = Index (eine Transaktion).
- * Muss vor `PUT /tasks/:id` stehen. Fremde/unbekannte IDs oder Aufgaben eines anderen Projekts → 400.
+ * Set the board order of a column: `{ project_id, status, ids: [taskId, …] }`.
+ * All tasks in `ids` get the status of the column and `sort_order` = index (one transaction).
+ * Must come before `PUT /tasks/:id`. Foreign/unknown IDs or tasks of another project → 400.
  */
 router.put('/tasks/reorder', async (req, res) => {
   const b = req.body || {};
@@ -237,8 +237,8 @@ router.put('/tasks/:id', async (req, res) => {
   const b = req.body || {};
   if (b.status !== undefined) assertTaskStatus(b.status);
   await assertOwned(req.company.id, { project: b.project_id, member: b.assigned_user_id });
-  // sort_order wird hier bewusst nicht übernommen (nur über /tasks/reorder); wechselt die Aufgabe
-  // Spalte oder Projekt, landet sie am Ende der Zielspalte.
+  // sort_order is deliberately not taken over here (only via /tasks/reorder); if the task changes
+  // column or project, it ends up at the end of the target column.
   const newStatus = b.status !== undefined ? b.status : t.status;
   const newProject = b.project_id !== undefined ? b.project_id || null : t.project_id;
   const map = {
@@ -257,7 +257,7 @@ router.put('/tasks/:id', async (req, res) => {
     values.push(req.company.id, newProject, newStatus);
   }
   if (sets.length) {
-    // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+    // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(`UPDATE tasks SET ${sets.join(',')} WHERE id=? AND company_id=?${ver.sql}`, ...values, t.id, req.company.id, ...ver.params);
     if (!result.changes) await resolveStaleUpdate(() => taskById(t.id), 'Aufgabe nicht gefunden');
@@ -274,7 +274,7 @@ router.delete('/tasks/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/* --------------------------- Zeiterfassung --------------------------- */
+/* --------------------------- Time tracking --------------------------- */
 router.get('/time', async (req, res) => {
   const { project_id, from, to, billable, uninvoiced } = req.query;
   const params = [req.company.id];
@@ -299,7 +299,7 @@ router.get('/time', async (req, res) => {
   const since = await updatedSince(req, 't.updated_at');
   where += since.sql;
   params.push(...since.params);
-  // Seitenweise (limit/offset wie bei den Belegen); Summen über alle Treffer per SQL statt über geladene Zeilen
+  // Page by page (limit/offset as with the documents); totals over all hits via SQL instead of over loaded rows
   const page = await fetchPage(
     `SELECT t.*, p.name AS project_name, c.name AS client_name FROM time_entries t
      LEFT JOIN projects p ON p.id=t.project_id AND p.company_id=t.company_id
@@ -337,7 +337,7 @@ router.post('/time', async (req, res) => {
   res.status(201).json({ data: await db.get('SELECT * FROM time_entries WHERE id=?', info.lastInsertRowid) });
 });
 
-/* Live-Timer: je Benutzer und Firma höchstens einer; Routen stehen vor `/time/:id`. */
+/* Live timer: at most one per user and company; the routes come before `/time/:id`. */
 const TIMER_SQL = `SELECT r.*, p.name AS project_name,
        FLOOR(EXTRACT(EPOCH FROM (now() - r.started_at)))::int AS elapsed_seconds
      FROM running_timers r LEFT JOIN projects p ON p.id=r.project_id
@@ -354,7 +354,7 @@ router.post('/time/timer/start', async (req, res) => {
     return res.status(409).json({ error: 'Es läuft bereits ein Timer – bitte zuerst stoppen.' });
   }
   const task = b.task_id ? await db.get('SELECT * FROM tasks WHERE id=? AND company_id=?', b.task_id, req.company.id) : null;
-  // Aufgabe muss zum gewählten Projekt gehören
+  // The task must belong to the selected project
   if (task && b.project_id && Number(task.project_id) !== Number(b.project_id)) {
     return res.status(400).json({ error: 'Die Aufgabe gehört zu einem anderen Projekt.' });
   }
@@ -411,7 +411,7 @@ router.delete('/time/timer', async (req, res) => {
 router.put('/time/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM time_entries WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!t) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
-  // Abgerechnete Zeiten sind Grundlage einer Rechnung → nicht mehr änderbar (sonst weichen Beleg und Nachweis ab)
+  // Billed times are the basis of an invoice → can no longer be changed (otherwise document and evidence differ)
   if (t.invoiced_invoice_id) return res.status(409).json({ error: 'Der Eintrag ist bereits abgerechnet und kann nicht mehr geändert werden.' });
   const b = req.body || {};
   await assertOwned(req.company.id, { project: b.project_id, task: b.task_id });
@@ -426,7 +426,7 @@ router.put('/time/:id', async (req, res) => {
   };
   const cols = Object.keys(map).filter((k) => b[k] !== undefined);
   if (cols.length) {
-    // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+    // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(
       `UPDATE time_entries SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
@@ -450,9 +450,9 @@ router.delete('/time/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Aus gewählten Zeit-Einträgen eine Rechnung erzeugen. */
+/** Create an invoice from selected time entries. */
 router.post('/time/invoice', async (req, res) => {
-  // Legt eine Rechnung an → braucht zusätzlich zum Modul „Projekte“ Schreibrecht auf Rechnungen
+  // Creates an invoice → needs the write right for invoices in addition to the module "Projekte"
   assertCan(req, 'invoices', 'write');
   const b = req.body || {};
   const ids = Array.isArray(b.entry_ids) ? b.entry_ids.map(Number).filter(Boolean) : [];
@@ -492,8 +492,8 @@ router.post('/time/invoice', async (req, res) => {
   };
   assertPeriodOpen(req.company, data.invoice_date);
   const entryIds = entries.map((e) => e.id);
-  // Rechnung und Markierung in einer Transaktion: nur eigene, noch offene Einträge; laufen zwei Anfragen
-  // gleichzeitig, findet die zweite keine offenen Einträge mehr und wird zurückgerollt (keine Doppelabrechnung).
+  // Invoice and marking in one transaction: only own entries that are still open; if two requests run
+  // simultaneously, the second finds no open entries any more and is rolled back (no double billing).
   const invoice = await db.tx(async (t) => {
     const inv = await docs.createInvoiceTx(t, req.company, data);
     const marked = await t.run(

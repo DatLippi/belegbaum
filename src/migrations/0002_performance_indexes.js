@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Performance-Indizes für häufige Filter/Reports (Liste, Zeitraum, Status).
- * Idempotent – kann jederzeit erneut ausgeführt werden.
+ * Performance indexes for frequent filters/reports (list, period, status).
+ * Idempotent – can be run again at any time.
  */
 module.exports = {
   id: '0002_performance_indexes',

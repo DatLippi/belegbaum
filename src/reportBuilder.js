@@ -1,24 +1,24 @@
 'use strict';
 
 /**
- * Report-Builder: übersetzt eine JSON-Definition in parametrisiertes SQL.
+ * Report builder: translates a JSON definition into parameterised SQL.
  *
- * Sicherheitsprinzipien:
- * - Felder, Operatoren, Aggregationen und Zeiträume stammen ausschließlich aus den festen
- *   Whitelists unten (`ENTITIES`, `OPS_BY_TYPE`, `FUNCS`, `PERIODS`). In den SQL-Text gelangen nur
- *   Konstanten aus diesen Tabellen – nie Zeichen aus der Nutzereingabe.
- * - Alle Werte (Filter, Zeitraum, Limit) werden ausschließlich als `?`-Parameter gebunden.
- * - Jede Abfrage erzwingt `company_id = ?`; verknüpfte Tabellen werden zusätzlich auf dieselbe Firma
- *   eingeschränkt.
- * - Harte Grenzen: max. 5000 Zeilen, 3 Gruppierungen, 20 Filter, 10 Kennzahlen, 20 Spalten.
+ * Security principles:
+ * - Fields, operators, aggregations and periods come only from the fixed whitelists below
+ *   (`ENTITIES`, `OPS_BY_TYPE`, `FUNCS`, `PERIODS`). Only constants from these tables get into
+ *   the SQL text – never characters from user input.
+ * - All values (filter, period, limit) are bound only as `?` parameters.
+ * - Every query enforces `company_id = ?`; joined tables are additionally restricted to the same
+ *   company.
+ * - Hard limits: max. 5000 rows, 3 groupings, 20 filters, 10 metrics, 20 columns.
  *
- * Vorzeichen-Konvention (Rechnungen): Gutschriften (`invoice_type = 'credit'`) sind in der Datenbank
- * positiv gespeichert und werden in allen Geldfeldern mit **negativem Vorzeichen** ausgewertet.
- * Beträge sind in Firmenwährung (Betrag × Wechselkurs des Belegs). Angebote, Zahlungen und Ausgaben
- * werden unverändert (Belegwährung) ausgewertet.
+ * Sign convention (invoices): credit notes (`invoice_type = 'credit'`) are stored as positive values in the
+ * database and are evaluated with a **negative sign** in all money fields.
+ * Amounts are in the company currency (amount × exchange rate of the document). Quotes, payments and expenses
+ * are evaluated unchanged (document currency).
  *
- * `exclude_drafts` (Standard `true`) schließt bei Rechnungen Entwürfe, Stornierte und Proforma-
- * Rechnungen aus, bei Angeboten Entwürfe. Bei Zahlungen, Ausgaben und Zeiten ohne Wirkung.
+ * `exclude_drafts` (default `true`) excludes drafts, cancelled and pro forma invoices for invoices,
+ * and drafts for quotes. It has no effect on payments, expenses and times.
  */
 
 const db = require('./db');
@@ -37,7 +37,7 @@ const ENTITY_KEYS = ['invoices', 'invoice_items', 'quotes', 'payments', 'expense
 const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'between', 'is_null'];
 const FUNCS = ['count', 'sum', 'avg', 'min', 'max'];
 
-/** Zeiträume für Datumsgruppierung: Formatmuster für `to_char` (Konstanten, nie Nutzereingabe). */
+/** Periods for grouping by date: format patterns for `to_char` (constants, never user input). */
 const PERIODS = {
   year: { label: 'Jahr', fmt: 'YYYY' },
   quarter: { label: 'Quartal', fmt: 'YYYY-"Q"Q' },
@@ -58,7 +58,7 @@ const OP_LABEL = {
 };
 const FUNC_LABEL = { count: 'Anzahl', sum: 'Summe', avg: 'Durchschnitt', min: 'Minimum', max: 'Maximum' };
 
-/** Englische Bezeichnungen für Benutzer mit `users.locale = 'en'` (Felder je Schlüssel, entitätsübergreifend). */
+/** English labels for users with `users.locale = 'en'` (fields per key, across entities). */
 const EN = {
   entities: {
     invoices: 'Invoices', invoice_items: 'Invoice line items', quotes: 'Quotes', payments: 'Payments', expenses: 'Expenses', time_entries: 'Time entries',
@@ -92,7 +92,7 @@ const EN = {
   periods: { year: 'Year', quarter: 'Quarter', month: 'Month' },
 };
 
-/** Deutsche Bezeichnungen (Felder, Operatoren, Funktionen, Zeiträume, Datenquellen) → englische, für Fehlermeldungen. */
+/** German labels (fields, operators, functions, periods, data sources) → English ones, for error messages. */
 function labelTermsEn() {
   const map = new Map();
   for (const [ek, ent] of Object.entries(ENTITIES)) {
@@ -105,7 +105,7 @@ function labelTermsEn() {
   return map;
 }
 
-/** Bezeichnungen in der Benutzersprache (`en`, sonst Deutsch). */
+/** Labels in the user's language (`en`, otherwise German). */
 function labels(locale) {
   const en = locale === 'en';
   return {
@@ -118,7 +118,7 @@ function labels(locale) {
   };
 }
 
-/** Erlaubte Operatoren je Feldtyp. */
+/** Allowed operators per field type. */
 const OPS_BY_TYPE = {
   text: ['eq', 'neq', 'contains', 'in', 'is_null'],
   number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'in', 'is_null'],
@@ -126,24 +126,24 @@ const OPS_BY_TYPE = {
   bool: ['eq', 'neq'],
 };
 
-/** Gutschriften negativ auswerten (siehe Kopfkommentar). */
+/** Evaluate credit notes as negative (see the comment at the top). */
 const INV_SIGN = "(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END)";
 const invMoney = (col) => `(${INV_SIGN} * i.${col} * i.exchange_rate)`;
 
 /**
- * Anteil einer Position nach Belegrabatt – wie `calculateTotals()`: Der Belegrabatt verteilt sich anteilig auf die
- * regulären Positionen (gespeichertes `line_total` = nach Positionsrabatt), Anzahlungsabzüge bleiben unrabattiert.
- * Die Rabattbasis (Unterabfrage) wird nur für Rechnungen mit Belegrabatt ermittelt.
+ * Share of an item after the document discount – like `calculateTotals()`: the document discount is spread
+ * proportionally over the regular items (stored `line_total` = after the item discount), deposit deductions stay
+ * undiscounted. The discount base (subquery) is only determined for invoices with a document discount.
  */
 const ITEM_DISCOUNT_FACTOR =
   '(CASE WHEN i.discount_total = 0 OR ii.deposit_invoice_id IS NOT NULL THEN 1 ELSE COALESCE(1 - i.discount_total / NULLIF(' +
   '(SELECT SUM(x.line_total) FROM invoice_items x WHERE x.invoice_id = i.id AND x.deposit_invoice_id IS NULL), 0), 1) END)';
-/** Netto der Position in Firmenwährung (Gutschriften negativ), nach anteiligem Belegrabatt. */
+/** Net amount of the item in the company currency (credit notes negative), after the proportional document discount. */
 const ITEM_NET = `(${INV_SIGN} * ii.line_total * i.exchange_rate * ${ITEM_DISCOUNT_FACTOR})`;
 
 /**
- * Feld-Whitelist je Entität.
- * `expr` = SQL-Ausdruck (Konstante), `type` = text|number|date|bool, `unit` = money|hours|minutes.
+ * Field whitelist per entity.
+ * `expr` = SQL expression (constant), `type` = text|number|date|bool, `unit` = money|hours|minutes.
  */
 const ENTITIES = {
   invoices: {
@@ -196,7 +196,7 @@ const ENTITIES = {
       invoice_date: { label: 'Rechnungsdatum', type: 'date', expr: 'i.invoice_date' },
       product_name: { label: 'Produkt', type: 'text', expr: 'pd.name' },
       description: { label: 'Beschreibung', type: 'text', expr: 'ii.description' },
-      // als Text, damit danach gruppiert werden kann („19“, „7“, „0“)
+      // as text, so that it can be used for grouping ("19", "7", "0")
       tax_rate: { label: 'Steuersatz (%)', type: 'text', expr: "rtrim(to_char(ii.tax_rate, 'FM999990.999'), '.')" },
       deposit_deduction: { label: 'Anzahlungsabzug', type: 'bool', expr: '(ii.deposit_invoice_id IS NOT NULL)' },
       quantity: { label: 'Menge', type: 'number', expr: `(${INV_SIGN} * ii.quantity)` },
@@ -302,7 +302,7 @@ const ENTITIES = {
   },
 };
 
-/** Fehler in der Definition → HTTP 400 mit deutscher Meldung. */
+/** Error in the definition → HTTP 400 with a German message. */
 class ReportDefinitionError extends Error {
   constructor(message) {
     super(message);
@@ -369,7 +369,7 @@ function normalizeFilter(ent, f, i) {
   return { field: f.field, op: f.op, value: scalar(def.type, f.value, what) };
 }
 
-/** group_by-Eintrag: "feld", "feld:month" oder { field, period }. */
+/** group_by entry: "field", "field:month" or { field, period }. */
 function normalizeGroup(ent, g, i) {
   const what = `Gruppierung ${i + 1}`;
   let field;
@@ -406,8 +406,8 @@ function normalizeMetric(ent, m, i) {
 const KNOWN_KEYS = ['entity', 'filters', 'group_by', 'metrics', 'columns', 'date_field', 'from', 'to', 'exclude_drafts', 'sort', 'limit'];
 
 /**
- * Prüft eine Definition und liefert die normalisierte Fassung (wird auch so gespeichert).
- * Wirft `ReportDefinitionError` (400).
+ * Checks a definition and returns the normalised version (which is also what gets stored).
+ * Throws `ReportDefinitionError` (400).
  * @param {any} input
  */
 function normalizeDefinition(input) {
@@ -482,7 +482,7 @@ function normalizeDefinition(input) {
 const groupAlias = (g) => (g.period ? `${g.field}_${g.period}` : g.field);
 const metricAlias = (m) => (m.field ? `${m.fn}_${m.field}` : 'count');
 
-/** Ausgabespalten (Schlüssel, Beschriftung in der Benutzersprache, Typ) einer normalisierten Definition. */
+/** Output columns (key, label in the user's language, type) of a normalised definition. */
 function outputColumns(def, locale = 'de') {
   const ent = ENTITIES[def.entity];
   const L = labels(locale);
@@ -511,7 +511,7 @@ function outputColumns(def, locale = 'de') {
   return cols;
 }
 
-/** Filterklausel; Werte nur als Parameter. */
+/** Filter clause; values only as parameters. */
 function filterClause(ent, f, params) {
   const def = ent.fields[f.field];
   const e = def.expr;
@@ -550,11 +550,11 @@ function metricExpr(ent, m) {
 }
 
 /**
- * Baut die Abfragen für eine Definition (`company_id` aus der Sitzung, nie aus der Definition).
- * Liefert `{ definition, columns, mode, sql, params, totalsSql, totalsParams }`.
+ * Builds the queries for a definition (`company_id` from the session, never from the definition).
+ * Returns `{ definition, columns, mode, sql, params, totalsSql, totalsParams }`.
  * @param {number} companyId
  * @param {any} input
- * @param {string} [locale] Sprache der Spaltenbeschriftungen (`en`, sonst Deutsch)
+ * @param {string} [locale] language of the column labels (`en`, otherwise German)
  */
 function buildQuery(companyId, input, locale = 'de') {
   const def = normalizeDefinition(input);
@@ -598,7 +598,7 @@ function buildQuery(companyId, input, locale = 'de') {
       .join(', ');
   }
 
-  // Sortierung über die Ordinalposition der Ausgabespalte (kein Alias-/Spaltenkonflikt möglich)
+  // Sorting by the ordinal position of the output column (no alias/column conflict possible)
   let orderSql;
   if (def.sort) {
     const idx = columns.findIndex((c) => c.key === def.sort.field) + 1;
@@ -609,20 +609,20 @@ function buildQuery(companyId, input, locale = 'de') {
     const idx = columns.findIndex((c) => c.key === def.date_field) + 1;
     orderSql = idx ? `ORDER BY ${idx} DESC, ${ent.idCol} DESC` : `ORDER BY ${ent.idCol} DESC`;
   }
-  const params = [...whereParams, def.limit + 1]; // eine Zeile mehr, um Kürzung zu erkennen
+  const params = [...whereParams, def.limit + 1]; // one more row, to detect truncation
   const sql = `SELECT ${select} FROM ${ent.from} ${whereSql} ${groupSql} ${orderSql} LIMIT ?`.replace(/\s+/g, ' ');
   return { definition: def, columns, mode, sql, params, totalsSql, totalsParams: whereParams };
 }
 
 /**
- * Führt eine Definition aus. Liefert `{ definition, columns, rows, totals, truncated, mode }`.
- * `truncated`: es gab mehr Zeilen als das Limit.
+ * Executes a definition. Returns `{ definition, columns, rows, totals, truncated, mode }`.
+ * `truncated`: there were more rows than the limit.
  */
 async function runReport(companyId, input, { locale = 'de' } = {}) {
   const q = buildQuery(companyId, input, locale);
   const [raw, sums] = await db.tx(async (t) => {
-    // JIT-Übersetzung lohnt sich für diese kurzen Auswertungen nicht: Bei Rechnungspositionen (100 000 Zeilen) kostete
-    // sie ~0,6 s für eine Abfrage von ~0,1 s. SET LOCAL gilt nur für diese (lesende) Transaktion.
+    // JIT compilation does not pay off for these short reports: for invoice items (100 000 rows) it cost
+    // ~0.6 s for a query of ~0.1 s. SET LOCAL applies only to this (reading) transaction.
     await t.exec('SET LOCAL jit = off');
     return [await t.all(q.sql, ...q.params), q.totalsSql ? await t.get(q.totalsSql.replace(/\s+/g, ' '), ...q.totalsParams) : null];
   });
@@ -641,10 +641,10 @@ async function runReport(companyId, input, { locale = 'de' } = {}) {
   return { definition: q.definition, columns: q.columns, mode: q.mode, rows, totals, truncated };
 }
 
-/** Beschreibung für die Oberfläche (`GET /api/reports/builder/meta`) in der Benutzersprache. */
+/** Description for the interface (`GET /api/reports/builder/meta`) in the user's language. */
 /**
- * Modul, dessen Leserecht eine Datenquelle verlangt – der Report-Builder liefert Zeilendaten, das Recht „Berichte“
- * allein darf sie nicht freigeben.
+ * Module whose read right a data source requires – the report builder delivers row data, and the right "Berichte"
+ * alone must not release it.
  */
 const ENTITY_MODULE = {
   invoices: 'invoices',
@@ -656,9 +656,9 @@ const ENTITY_MODULE = {
 };
 
 /**
- * Bezeichnungen, Felder und Optionen für die Oberfläche.
+ * Labels, fields and options for the interface.
  * @param {string} [locale]
- * @param {(mod: string, action?: string) => boolean} [can] nur Datenquellen mit Leserecht aufführen
+ * @param {(mod: string, action?: string) => boolean} [can] list only data sources with a read right
  */
 function describe(locale = 'de', can = null) {
   const L = labels(locale);
