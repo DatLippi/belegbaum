@@ -6,6 +6,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Changed
+
+- The German interface, its error messages and the mails to accounts and team members now say "du" throughout. Documents,
+  mails to customers, public links and the customer portal keep "Sie".
+
 ## 0.10.0 – beta (2026-12-28)
 
 The first published version.

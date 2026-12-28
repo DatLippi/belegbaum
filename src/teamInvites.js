@@ -61,15 +61,15 @@ async function createInvite(req, { email, role, overrides, newAccount = false })
         ? `Use this link to create your account and join the team (valid for ${INVITE_DAYS} days):`
         : `Sign in and accept the invitation here (valid for ${INVITE_DAYS} days):`
       : newAccount
-        ? `Legen Sie über diesen Link Ihr Konto an und treten Sie dem Team bei (gültig ${INVITE_DAYS} Tage):`
-        : `Melden Sie sich an und nehmen Sie die Einladung hier an (gültig ${INVITE_DAYS} Tage):`;
+        ? `Lege über diesen Link dein Konto an und tritt dem Team bei (gültig ${INVITE_DAYS} Tage):`
+        : `Melde dich an und nimm die Einladung hier an (gültig ${INVITE_DAYS} Tage):`;
     const text = en
       ? `${inviter} invites you to the team of “${req.company.name}” in Belegbaum (role: ${roleLabel}).\n\n` +
         `${step}\n${link}\n\n` +
         'If you did not expect this invitation, you can ignore this message.'
-      : `${inviter} lädt Sie in das Team von „${req.company.name}“ in Belegbaum ein (Rolle: ${roleLabel}).\n\n` +
+      : `${inviter} lädt dich in das Team von „${req.company.name}“ in Belegbaum ein (Rolle: ${roleLabel}).\n\n` +
         `${step}\n${link}\n\n` +
-        'Wenn Sie diese Einladung nicht erwartet haben, können Sie die Nachricht ignorieren.';
+        'Wenn du diese Einladung nicht erwartet hast, kannst du die Nachricht ignorieren.';
     const subject = en ? `Invitation to the team of ${req.company.name}` : `Einladung ins Team von ${req.company.name}`;
     const sent = await mailer.sendMail(req.company, { to: email, subject, text, entity: 'company', entityId: req.company.id });
     mailed = sent.status === 'sent';

@@ -129,7 +129,7 @@ router.post('/test', async (req, res) => {
   const result = await mailer.sendMail(req.company, {
     to,
     subject: 'Belegbaum Testmail',
-    text: 'Diese Testnachricht bestätigt, dass Ihre SMTP-Konfiguration funktioniert.',
+    text: 'Diese Testnachricht bestätigt, dass deine SMTP-Konfiguration funktioniert.',
     entity: 'test',
   });
   await log(req.company.id, req.user.id, 'email', null, 'tested', `Testmail an ${to} (${result.status})`);

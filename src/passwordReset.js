@@ -38,13 +38,13 @@ const TEXTS = {
   de: {
     reset_subject: 'Belegbaum: Passwort zurücksetzen',
     reset_text: (minutes, link) =>
-      `Für Ihr Belegbaum-Konto wurde ein neues Passwort angefordert. Über diesen Link legen Sie es fest (gültig ${minutes} Minuten, nur einmal):\n${link}\n\n` +
-      'Wenn Sie das nicht angefordert haben, ignorieren Sie diese Nachricht; Ihr Passwort bleibt unverändert.',
+      `Für dein Belegbaum-Konto wurde ein neues Passwort angefordert. Über diesen Link legst du es fest (gültig ${minutes} Minuten, nur einmal):\n${link}\n\n` +
+      'Wenn du das nicht angefordert hast, ignoriere diese Nachricht; dein Passwort bleibt unverändert.',
     changed_subject: 'Belegbaum: Passwort wurde geändert',
     changed_text: (base) =>
-      'Das Passwort Ihres Belegbaum-Kontos wurde über „Passwort vergessen“ neu gesetzt. Alle angemeldeten Sitzungen ' +
+      'Das Passwort deines Belegbaum-Kontos wurde über „Passwort vergessen“ neu gesetzt. Alle angemeldeten Sitzungen ' +
       `wurden beendet.\nAnmelden: ${base}/\n\n` +
-      'Wenn Sie das nicht waren, setzen Sie Ihr Passwort sofort erneut zurück und informieren Sie den Betreiber der Installation.',
+      'Wenn du das nicht warst, setze dein Passwort sofort erneut zurück und informiere den Betreiber der Installation.',
   },
   en: {
     reset_subject: 'Belegbaum: reset your password',

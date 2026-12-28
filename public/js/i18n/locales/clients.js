@@ -94,7 +94,7 @@ registerMessages('clients', {
     'portal.toast_invited': 'Einladung gesendet',
     'portal.toast_saved': 'Portalzugang gespeichert',
     'portal.twofa_title': 'Zwei-Faktor-Anmeldung aktiv',
-    'portal.twofa_hint': 'Hat der Kunde keinen Zugriff mehr auf seine Authenticator-App, können Sie die 2FA zurücksetzen. Laufende Sitzungen des Kunden enden.',
+    'portal.twofa_hint': 'Hat der Kunde keinen Zugriff mehr auf seine Authenticator-App, kannst du die 2FA zurücksetzen. Laufende Sitzungen des Kunden enden.',
     'portal.twofa_reset': '2FA zurücksetzen',
     'portal.twofa_confirm': 'Zwei-Faktor-Anmeldung im Kundenportal für {name} wirklich zurücksetzen?',
     'portal.toast_twofa_reset': 'Zwei-Faktor-Anmeldung zurückgesetzt',
