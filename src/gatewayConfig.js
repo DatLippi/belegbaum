@@ -1,17 +1,17 @@
 'use strict';
 
-/** BELEGBAUM_SANDBOX_ONLY: 1/true/yes/on (fail-closed gegenüber Schreibvarianten). */
+/** BELEGBAUM_SANDBOX_ONLY: 1/true/yes/on (fail-closed towards spelling variants). */
 function sandboxOnly() {
   return ['1', 'true', 'yes', 'on', 'ja'].includes(String(process.env.BELEGBAUM_SANDBOX_ONLY || '').trim().toLowerCase());
 }
 
 /**
- * Konfiguration der Zahlungsanbieter je Firma.
+ * Configuration of the payment providers per company.
  *
- * - Zugangsdaten liegen verschlüsselt in `company_gateways.config` (`src/secretBox.js`).
- * - Ausgaben (`view`) enthalten nie Secrets, nur `set` + die letzten vier Zeichen.
- * - Rückfall: Firmen mit Stripe-Keys in den alten Spalten `companies.stripe_*` funktionieren
- *   unverändert weiter; beim ersten Speichern wandern die Keys verschlüsselt in `company_gateways`.
+ * - Credentials are stored encrypted in `company_gateways.config` (`src/secretBox.js`).
+ * - Output (`view`) never contains secrets, only `set` + the last four characters.
+ * - Fallback: companies with Stripe keys in the old columns `companies.stripe_*` keep working
+ *   unchanged; on the first save the keys move, encrypted, to `company_gateways`.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -30,7 +30,7 @@ function driverFor(id) {
 }
 
 function legacyStripe(company) {
-  // Alt-Felder können verschlüsselt (v1:) oder als Klartext (Altbestand) vorliegen – vor der Präfix-Prüfung entschlüsseln
+  // Old fields may be encrypted (v1:) or plain text (older data) – decrypt before checking the prefix
   const secretKey = company ? openText(company.stripe_secret) : '';
   if (!secretKey) return null;
   if (sandboxOnly() && !secretKey.startsWith('sk_test_')) return null;
@@ -58,7 +58,7 @@ function defaults(driver) {
   return {
     id: null,
     gateway: driver.id,
-    enabled: driver.id === 'bank_transfer', // Überweisung war schon immer verfügbar
+    enabled: driver.id === 'bank_transfer', // Bank transfer has always been available
     test_mode: false,
     config: {},
     config_error: '',
@@ -96,7 +96,7 @@ function fromRow(row) {
   };
 }
 
-/** Alle registrierten Anbieter mit der Konfiguration dieser Firma (gespeichert, Altspalten oder Standard). */
+/** All registered providers with the configuration of this company (stored, old columns or default). */
 async function load(company) {
   const rows = await db.all('SELECT * FROM company_gateways WHERE company_id=?', company.id);
   const stored = new Map(rows.map((r) => [r.gateway, fromRow(r)]));
@@ -111,7 +111,7 @@ async function get(company, gatewayId) {
   return (await load(company)).find((e) => e.gateway === gatewayId);
 }
 
-/** Aktiv und mit allen Pflicht-Zugangsdaten? */
+/** Active and with all mandatory credentials? */
 function isReady(entry) {
   const d = gateways.get(entry.gateway);
   if (sandboxOnly() && ['stripe', 'paypal'].includes(entry.gateway)) {
@@ -123,7 +123,7 @@ function isReady(entry) {
   return !!(d && entry.enabled && !entry.config_error && d.isConfigured(entry.config));
 }
 
-/** Ausgabe für die Verwaltung – ohne Secrets. */
+/** Output for the administration – without secrets. */
 function view(entry, baseUrl, showWebhook = false) {
   const d = driverFor(entry.gateway);
   const config = {};
@@ -153,7 +153,7 @@ function view(entry, baseUrl, showWebhook = false) {
   };
 }
 
-/** Speichern: leere Secret-Felder bleiben unverändert; Altspalten werden übernommen und geleert. */
+/** Saving: empty secret fields stay unchanged; old columns are taken over and emptied. */
 async function save(company, gatewayId, input = {}) {
   const d = driverFor(gatewayId);
   const current = await get(company, gatewayId);
@@ -161,7 +161,7 @@ async function save(company, gatewayId, input = {}) {
   const given = input.config || {};
   for (const f of d.configFields) {
     if (given[f.key] === undefined) continue;
-    // Leer oder die angezeigte Maske („••••1234“) zurückgeschickt: gespeichertes Secret behalten
+    // Empty, or the displayed mask ("••••1234") sent back: keep the stored secret
     if (f.secret && (given[f.key] === '' || String(given[f.key]).startsWith('••••'))) continue;
     config[f.key] = String(given[f.key]).trim();
   }
@@ -211,8 +211,8 @@ async function save(company, gatewayId, input = {}) {
 }
 
 /**
- * Geheimen Schlüssel der Webhook-URL erneuern (z. B. nach Weitergabe/Leck): die alte URL ist sofort ungültig, die neue
- * muss beim Anbieter hinterlegt werden. Liefert den aktualisierten Eintrag oder null (Anbieter nicht eingerichtet).
+ * Renew the secret key of the webhook URL (e.g. after it was passed on/leaked): the old URL is invalid at once, the new
+ * one must be entered at the provider. Returns the updated entry or null (provider not set up).
  */
 async function rotateWebhookKey(company, gatewayId) {
   const row = await db.get(
@@ -224,7 +224,7 @@ async function rotateWebhookKey(company, gatewayId) {
   return row ? fromRow(row) : null;
 }
 
-/** Webhook-Empfänger: Anbieter-Datensatz über ID + geheimen Schlüssel finden. */
+/** Webhook receiver: find the provider record by ID + secret key. */
 async function findForWebhook(id, key) {
   const row = await db.get('SELECT * FROM company_gateways WHERE id=?', Number(id) || 0);
   if (!row || !key) return null;

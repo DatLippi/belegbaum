@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Verzugszinsen: Zinssatz (% p. a.) je Firma; der je Mahnung berechnete Betrag wird in
- * `invoice_reminders.interest` festgehalten. Die Zinsen werden mitgeteilt, aber nicht in die
- * (archivierte) Rechnung geschrieben.
+ * Default interest: interest rate (% p.a.) per company; the amount calculated per reminder is
+ * recorded in `invoice_reminders.interest`. The interest is communicated but not written into the
+ * (archived) invoice.
  */
 module.exports = {
   id: '0007_dunning_interest',

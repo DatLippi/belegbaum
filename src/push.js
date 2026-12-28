@@ -1,16 +1,17 @@
 'use strict';
 
 /**
- * Push-Benachrichtigungen für die Mobile App über Firebase Cloud Messaging, HTTP v1 (ADR-0012).
+ * Push notifications for the mobile app via Firebase Cloud Messaging, HTTP v1 (ADR-0012).
  *
- * - Ohne `BELEGBAUM_FCM_CREDENTIALS` ist Push abgeschaltet: alle Funktionen sind dann stille No-ops, nichts schlägt fehl.
- * - Ziele sind fest verdrahtet (`oauth2.googleapis.com`, `fcm.googleapis.com`), keine benutzerdefinierten URLs; deshalb kein
- *   `netGuard`. Die Adresse für das OAuth-Token wird NICHT aus der Zugangsdatei übernommen.
- * - Empfänger bestimmt der Versand selbst: aktive App-Sitzung + aktuelle Mitgliedschaft der Firma + Leserecht auf das Modul
- *   des Ereignisses + das Ereignis ist am Gerät eingeschaltet. Mehr Entscheidungen hat der Aufrufer nicht zu treffen.
- * - Die Nachricht enthält nur ein allgemeines Ereignis und IDs, nie Beträge oder Kundennamen (Sperrbildschirm). Die App lädt
- *   die Einzelheiten nach dem Tippen selbst – mit den Rechten des angemeldeten Benutzers.
- * - Der Versand blockiert nie den Geschäftsvorgang: `notifyAsync()` fängt jeden Fehler ab und meldet ihn nur ans Monitoring.
+ * - Without `BELEGBAUM_FCM_CREDENTIALS` push is switched off: all functions are then silent no-ops, nothing fails.
+ * - Targets are hard-wired (`oauth2.googleapis.com`, `fcm.googleapis.com`), no user-defined URLs; hence no
+ *   `netGuard`. The address for the OAuth token is NOT taken from the credentials file.
+ * - The sending itself determines the recipients: active app session + current membership of the company + read right
+ *   for
+ *   the module of the event + the event is switched on at the device. The caller has no further decisions to make.
+ * - The message contains only a general event and IDs, never amounts or client names (lock screen). After a tap the app
+ *   loads the details itself – with the rights of the signed-in user.
+ * - Sending never blocks the business operation: `notifyAsync()` catches every error and only reports it to monitoring.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -25,20 +26,22 @@ const FCM_HOST = 'fcm.googleapis.com';
 const ALLOWED_HOSTS = new Set([FCM_HOST, 'oauth2.googleapis.com']);
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const REQUEST_TIMEOUT_MS = 10000;
-/** Zugriffs-Token der Google-API gelten eine Stunde; früher erneuern, damit keines mitten im Versand abläuft. */
+/**
+ * Access tokens of the Google API are valid for one hour; renew earlier so that none expires in the middle of sending.
+ */
 const TOKEN_REFRESH_MARGIN_MS = 60 * 1000;
-/** Mehr Geräte je Ereignis und Firma werden nicht bedient (Schutz vor einer Flut bei fehlerhaften Registrierungen). */
+/** More devices per event and company are not served (protection against a flood from faulty registrations). */
 const MAX_DEVICES_PER_EVENT = 200;
-/** Gleichzeitige Anfragen an FCM je Ereignis. */
+/** Simultaneous requests to FCM per event. */
 const SEND_CONCURRENCY = 10;
-/** Nach so vielen Übertragungsfehlern in einem Ereignis bricht der Versand ab (FCM gestört: nicht 200 Zeitlimits abwarten). */
+/** After this many transfer errors in one event sending aborts (FCM out of order: do not wait for 200 timeouts). */
 const MAX_FAILURES_PER_EVENT = 5;
-/** Höchstens so viele überfällige Rechnungen je Firma und Lauf werden zum Entdoppeln beansprucht. */
+/** At most this many overdue invoices per company and run are claimed for deduplication. */
 const OVERDUE_BATCH = 500;
-/** Einträge in `push_sent` älter als das (Tage) werden entfernt – spätestens dann ist die Rechnung längst abgeschlossen. */
+/** Entries in `push_sent` older than this (days) are removed – by then the invoice has long been settled. */
 const SENT_RETENTION_DAYS = 400;
 
-/** Ereignis → Modul, dessen Leserecht Empfänger haben müssen, und Texte je Sprache (ohne Namen/Beträge). */
+/** Event → module whose read right recipients must have, and texts per language (without names/amounts). */
 const EVENTS = {
   payment_received: {
     module: 'payments',
@@ -60,12 +63,13 @@ const EVENTS = {
 const EVENT_IDS = Object.keys(EVENTS);
 const ENTITIES = ['invoice', 'invoices', 'quote', 'expense'];
 
-/* ------------------------------------------------------------------ Zugangsdaten */
+/* ------------------------------------------------------------------ Credentials */
 
 /**
- * Service-Account aus `BELEGBAUM_FCM_CREDENTIALS` (JSON-Text oder Pfad zu einer JSON-Datei, vom Betreiber gesetzt).
+ * Service account from `BELEGBAUM_FCM_CREDENTIALS` (JSON text or path to a JSON file, set by the operator).
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {{ credentials: { project_id: string, client_email: string, private_key: string } | null, problem: string | null }}
+ * @returns {{ credentials: { project_id: string, client_email: string, private_key: string } | null, problem: string |
+ *   null }}
  */
 function readCredentials(env = process.env) {
   const raw = String(env.BELEGBAUM_FCM_CREDENTIALS || '').trim();
@@ -90,23 +94,23 @@ function readCredentials(env = process.env) {
   return { credentials: { project_id: json.project_id, client_email: json.client_email, private_key: json.private_key }, problem: null };
 }
 
-/** Zugangsdaten werden einmal gelesen und dann gemerkt (`reset()` für Tests). */
+/** Credentials are read once and then remembered (`reset()` for tests). */
 let loaded = null;
 const credentials = () => {
   if (!loaded) loaded = readCredentials();
   return loaded.credentials;
 };
 
-/** Läuft Push? (Zugangsdaten vorhanden und gültig.) */
+/** Is push running? (Credentials present and valid.) */
 const isEnabled = () => credentials() !== null;
 
-/** Beschreibung eines Konfigurationsproblems für die Startwarnungen (`null`, wenn alles stimmt oder Push bewusst aus ist). */
+/** Description of a configuration problem for the start warnings (`null` if all is well or push is off on purpose). */
 const configProblem = (env = process.env) => readCredentials(env).problem;
 
-/* ------------------------------------------------------------------ Übertragung */
+/* ------------------------------------------------------------------ Transport */
 
 /**
- * Standard-Übertragung: nur die beiden festen Google-Hosts, mit Zeitlimit.
+ * Default transport: only the two fixed Google hosts, with a time limit.
  * @param {{ url: string, method?: string, headers?: Record<string,string>, body?: string }} req
  * @returns {Promise<{ status: number, json: any }>}
  */
@@ -125,16 +129,18 @@ async function httpTransport({ url, method = 'POST', headers = {}, body }) {
 }
 
 let transport = httpTransport;
-/** Für Tests: eigene Übertragung einsetzen; `null` stellt die echte wieder her. */
+/** For tests: plug in a custom transport; `null` restores the real one. */
 const setTransport = (fn) => {
   transport = fn || httpTransport;
 };
 
 const base64url = (input) => Buffer.from(input).toString('base64url');
 
-/** Zugriffs-Token der Google-API per signiertem Service-Account-JWT (RS256), gemerkt bis kurz vor Ablauf. */
+/**
+ * Access token of the Google API via a signed service account JWT (RS256), remembered until shortly before it expires.
+ */
 let cachedToken = null;
-/** Läuft schon ein Abruf, warten alle anderen darauf (zehn gleichzeitige Sendungen holen nicht zehn Token). */
+/** If a fetch is already running, all others wait for it (ten simultaneous sendings do not fetch ten tokens). */
 let tokenRequest = null;
 function accessToken() {
   if (cachedToken && cachedToken.expiresAt - TOKEN_REFRESH_MARGIN_MS > Date.now()) return Promise.resolve(cachedToken.token);
@@ -163,18 +169,18 @@ async function fetchAccessToken() {
   return cachedToken.token;
 }
 
-/** Hat FCM das Gerätetoken als ungültig/abgemeldet zurückgewiesen? (Dann wird es gelöscht.) */
+/** Has FCM rejected the device token as invalid/unregistered? (Then it is deleted.) */
 function isDeadToken(status, json) {
   const error = json && json.error;
   if (!error) return false;
   const codes = Array.isArray(error.details) ? error.details.map((d) => d && d.errorCode) : [];
-  // Nur ausdrücklich „abgemeldet“: Ein 404 aus anderem Grund (falsches Projekt, Proxy) darf keine Registrierungen löschen
+  // Only an explicit "unregistered": a 404 for another reason (wrong project, proxy) must not delete registrations
   if (codes.includes('UNREGISTERED')) return true;
   return status === 400 && error.status === 'INVALID_ARGUMENT' && /registration token/i.test(String(error.message || ''));
 }
 
 /**
- * Eine Nachricht an ein Gerät. `'ok'`, `'dead'` (Token löschen) oder wirft bei sonstigen Fehlern.
+ * One message to one device. `'ok'`, `'dead'` (delete the token) or throws on other errors.
  * @param {string} token
  * @param {{ title: string, body: string, data: Record<string,string> }} message
  */
@@ -195,7 +201,7 @@ async function sendToToken(token, message) {
     });
   let res = await send();
   if (res.status === 401) {
-    cachedToken = null; // abgelaufen oder widerrufen: einmal mit neuem Token wiederholen
+    cachedToken = null; // expired or revoked: retry once with a new token
     res = await send();
   }
   if (res.status >= 200 && res.status < 300) return 'ok';
@@ -203,11 +209,11 @@ async function sendToToken(token, message) {
   throw new Error(`Push: FCM antwortete mit HTTP ${res.status}`);
 }
 
-/* ------------------------------------------------------------------ Empfänger und Versand */
+/* ------------------------------------------------------------------ Recipients and sending */
 
 /**
- * Geräte, die dieses Ereignis dieser Firma bekommen dürfen: aktive Sitzung, aktuelle Mitgliedschaft (oder Altdaten-Eigentümer),
- * Leserecht auf das Modul, Ereignis am Gerät eingeschaltet.
+ * Devices that may receive this event of this company: active session, current membership (or legacy owner),
+ * read right for the module, event switched on at the device.
  * @param {number} companyId
  * @param {string} event
  */
@@ -235,7 +241,7 @@ async function recipients(companyId, event) {
     .slice(0, MAX_DEVICES_PER_EVENT);
 }
 
-/** Nachricht für ein Gerät: nur Ereignis, Firma und ein Verweis (alles Zeichenketten, wie FCM es verlangt). */
+/** Message for a device: only event, company and a reference (all strings, as FCM requires). */
 function buildMessage(event, companyId, ref, locale) {
   const text = EVENTS[event].text[locale === 'en' ? 'en' : 'de'];
   const data = { event, company_id: String(companyId) };
@@ -247,10 +253,11 @@ function buildMessage(event, companyId, ref, locale) {
 }
 
 /**
- * Ereignis an alle berechtigten Geräte der Firma senden. Wirft nicht wegen einzelner Geräte; tote Tokens werden gelöscht.
+ * Send an event to all entitled devices of the company. Does not throw because of single devices; dead tokens are
+ * deleted.
  * @param {number} companyId
- * @param {string} event Schlüssel aus `EVENTS`
- * @param {{ entity?: string, id?: number }} [ref] Worauf sich das Ereignis bezieht
+ * @param {string} event key from `EVENTS`
+ * @param {{ entity?: string, id?: number }} [ref] what the event refers to
  * @returns {Promise<{ sent: number, removed: number, failed: number }>}
  */
 async function notify(companyId, event, ref) {
@@ -271,7 +278,7 @@ async function notify(companyId, event, ref) {
             result.sent += 1;
             return;
           }
-          // Nur löschen, wenn das Token inzwischen nicht neu registriert wurde (gleiche Zeile, gleiches Token)
+          // Delete only if the token has not been registered again in the meantime (same row, same token)
           await db.run('DELETE FROM push_devices WHERE id=? AND fcm_token=?', device.id, device.fcm_token);
           result.removed += 1;
         } catch (e) {
@@ -281,16 +288,17 @@ async function notify(companyId, event, ref) {
       })
     );
   }
-  // Ein Fehlerereignis je Versand statt eines je Gerät
+  // One error event per sending instead of one per device
   if (firstError) await monitoring.captureError(firstError, { source: 'push', event, failed: result.failed });
   return result;
 }
 
-/** Laufende Versände, damit Tests und das Herunterfahren darauf warten können. */
+/** Running sendings, so that tests and the shutdown can wait for them. */
 const pending = new Set();
 
 /**
- * Wie `notify()`, aber ohne zu warten und ohne je zu werfen: für Aufrufe mitten in Geschäftsvorgängen, nach dem Festschreiben.
+ * Like `notify()`, but without waiting and without ever throwing: for calls within business operations, after the
+ * commit.
  * @param {number} companyId
  * @param {string} event
  * @param {{ entity?: string, id?: number }} [ref]
@@ -303,14 +311,14 @@ function notifyAsync(companyId, event, ref) {
   pending.add(job);
 }
 
-/** Wartet, bis alle laufenden Versände fertig sind. */
+/** Waits until all running sendings are finished. */
 const idle = () => Promise.all([...pending]);
 
 /**
- * Täglicher Lauf: überfällige Rechnungen einer Firma, die noch nie gemeldet wurden, in EINER Nachricht melden. Das Entdoppeln
- * übernimmt `push_sent` (beansprucht vor dem Versand, auch bei parallelen Läufen höchstens einmal je Rechnung).
+ * Daily run: report overdue invoices of a company that have never been reported in ONE message. `push_sent` takes care
+ * of deduplication (claimed before sending, at most once per invoice even with parallel runs).
  * @param {{ id: number }} company
- * @returns {Promise<number>} Anzahl neu gemeldeter Rechnungen
+ * @returns {Promise<number>} number of newly reported invoices
  */
 async function notifyOverdue(company) {
   if (!isEnabled()) return 0;
@@ -334,19 +342,19 @@ async function notifyOverdue(company) {
     [open.map((r) => r.id)]
   );
   if (!claimed.length) return 0;
-  // Beansprucht ist beansprucht: Fällt FCM aus, geht diese Meldung verloren (lieber das als täglich dieselbe wiederholt).
-  // Der Versand läuft im Hintergrund, damit eine langsame FCM-Antwort den Scheduler nicht aufhält.
+  // Claimed is claimed: if FCM is down, this message is lost (better than repeating the same one every day).
+  // Sending runs in the background, so that a slow FCM response does not hold up the scheduler.
   notifyAsync(company.id, 'invoice_overdue', claimed.length === 1 ? { entity: 'invoice', id: claimed[0].entity_id } : { entity: 'invoices' });
   return claimed.length;
 }
 
-/** Alte Einträge der Entdoppelung entfernen (Scheduler, firmenübergreifend). */
+/** Remove old deduplication entries (scheduler, across companies). */
 async function purgeSent() {
   const res = await db.run(`DELETE FROM push_sent WHERE sent_at < now() - (?::int * interval '1 day')`, SENT_RETENTION_DAYS);
   return res.changes;
 }
 
-/** Für Tests: gemerkte Zugangsdaten und Zugriffs-Token verwerfen (und die Umgebung neu lesen). */
+/** For tests: discard remembered credentials and access tokens (and read the environment again). */
 function reset() {
   loaded = null;
   cachedToken = null;

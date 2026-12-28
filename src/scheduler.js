@@ -1,19 +1,19 @@
 'use strict';
 
 /**
- * Leichter In-Process-Scheduler. Führt in festem Intervall die wiederkehrenden
- * Aufgaben aus, die bisher nur manuell über die /run-Endpunkte angestoßen wurden:
- *  - fällige wiederkehrende Rechnungen und Angebote
- *  - fällige wiederkehrende Ausgaben
- *  - Mahnlauf
+ * Lightweight in-process scheduler. At a fixed interval it runs the recurring
+ * tasks that used to be started only manually via the /run endpoints:
+ *  - due recurring invoices and quotes
+ *  - due recurring expenses
+ *  - dunning run
  *
- * Steuerung über Umgebungsvariablen:
- *  - BELEGBAUM_SCHEDULER=0            Scheduler deaktivieren
- *  - BELEGBAUM_SCHEDULER_INTERVAL_MIN Intervall in Minuten (Standard 30)
- *  - BELEGBAUM_MAHNLAUF_MAX / BELEGBAUM_MAHNLAUF_SEKUNDEN  Mail-Budget je Firma und Lauf (Standard 50 / 120 s)
+ * Controlled by environment variables:
+ *  - BELEGBAUM_SCHEDULER=0            switch the scheduler off
+ *  - BELEGBAUM_SCHEDULER_INTERVAL_MIN interval in minutes (default 30)
+ *  - BELEGBAUM_MAHNLAUF_MAX / BELEGBAUM_MAHNLAUF_SEKUNDEN  mail budget per company and run (default 50 / 120 s)
  *
- * Der Gesamtlauf hält eine globale Sperre; ein manueller Lauf einer Firma sperrt nur diese Firma.
- *  - BELEGBAUM_BACKUP_INTERVAL_H      automatische Backups alle N Stunden (Standard 0 = aus)
+ * The complete run holds a global lock; a manual run of a company locks only this company.
+ *  - BELEGBAUM_BACKUP_INTERVAL_H      automatic backups every N hours (default 0 = off)
  */
 
 const db = require('./db');
@@ -30,12 +30,12 @@ const push = require('./push');
 let timer = null;
 let backupTimer = null;
 let running = false;
-/** Firmen, für die gerade ein manueller Lauf aus den Einstellungen läuft (je Firma gesperrt, nicht global). */
+/** Companies for which a manual run from the settings is in progress (locked per company, not globally). */
 const companyRuns = new Set();
 
 /**
- * Budget je Firma und Lauf für Mahnungen und Zahlungserinnerungen: Ein langsamer Mailserver einer Firma darf den
- * Lauf der übrigen Firmen nicht aufhalten; was übrig bleibt, kommt im nächsten Lauf.
+ * Budget per company and run for dunning letters and payment reminders: a slow mail server of one company must not
+ * hold up the run of the other companies; whatever is left over comes in the next run.
  */
 const MAIL_BUDGET = {
   maxPerRun: Number(process.env.BELEGBAUM_MAHNLAUF_MAX || 50),
@@ -43,14 +43,14 @@ const MAIL_BUDGET = {
 };
 
 /**
- * Führt alle fälligen Jobs aus (idempotent, überlappungsgeschützt) – über alle Firmen oder, mit `companyId`,
- * nur für eine Firma (manueller Lauf aus den Einstellungen; Firmen-Admins starten nie Läufe anderer Mandanten).
+ * Runs all due jobs (idempotent, protected against overlap) – across all companies or, with `companyId`,
+ * only for one company (manual run from the settings; company admins never start runs of other tenants).
  */
 async function runAllJobs({ logger = console, companyId = null } = {}) {
   if (running) return { skipped: true, reason: 'Ein Scheduler-Lauf ist bereits aktiv' };
   if (companyId && companyRuns.has(Number(companyId))) return { skipped: true, reason: 'Ein Scheduler-Lauf ist bereits aktiv' };
   if (maintenance.active()) return { skipped: true, reason: 'Wartungsmodus aktiv' };
-  // Ein manueller Lauf sperrt nur die eigene Firma; der Gesamtlauf überspringt sie solange.
+  // A manual run locks only its own company; the complete run skips it in the meantime.
   if (companyId) companyRuns.add(Number(companyId));
   else running = true;
   const started = Date.now();
@@ -64,7 +64,7 @@ async function runAllJobs({ logger = console, companyId = null } = {}) {
       summary.companies += 1;
       await runCompanyJobs(company, summary);
     }
-    // Firmenübergreifend: Löschvermerke für die App nach der Aufbewahrungszeit entfernen (nur im Gesamtlauf)
+    // Across companies: remove deletion notes for the app after the retention period (only in the complete run)
     if (!companyId) {
       try {
         summary.tombstones_purged = await sync.purgeTombstones();
@@ -89,7 +89,7 @@ async function runAllJobs({ logger = console, companyId = null } = {}) {
   return summary;
 }
 
-/** Fällige Jobs einer Firma; Fehler je Job landen in der Zusammenfassung, die übrigen Jobs laufen weiter. */
+/** Due jobs of a company; errors per job end up in the summary, the other jobs carry on. */
 async function runCompanyJobs(company, summary) {
   try {
     const r = await recurring.runDue(company);
@@ -113,7 +113,7 @@ async function runCompanyJobs(company, summary) {
     jobFailed(summary, 'recurring-expenses', company, e);
   }
   try {
-    // Automatischer Mahnlauf nur, wenn die Firma ihn eingeschaltet hat (Opt-in)
+    // Automatic dunning run only if the company has switched it on (opt-in)
     const r = company.dunning_enabled ? await dunning.run(company, MAIL_BUDGET) : { count: 0 };
     summary.reminders += r.count || 0;
   } catch (e) {
@@ -126,13 +126,13 @@ async function runCompanyJobs(company, summary) {
     jobFailed(summary, 'reminders-before', company, e);
   }
   try {
-    // Push „Rechnung überfällig“: je Rechnung höchstens einmal (Entdoppelung in push_sent); ohne FCM-Zugang ein No-op
+    // Push "invoice overdue": at most once per invoice (deduplication in push_sent); a no-op without FCM credentials
     summary.push_overdue = (summary.push_overdue || 0) + (await push.notifyOverdue(company));
   } catch (e) {
     jobFailed(summary, 'push-overdue', company, e);
   }
   try {
-    // Postfach-Abruf nur, wenn eingerichtet (checkDue() prüft das selbst ohne Verbindungsaufbau)
+    // Mailbox fetching only if set up (checkDue() checks that itself without opening a connection)
     const r = await einvoiceInbox.checkDue(company);
     summary.einvoice_imported += r.imported || 0;
     if (r.error) summary.errors.push(`einvoice-inbox#${company.id}: ${r.error}`);
@@ -141,7 +141,7 @@ async function runCompanyJobs(company, summary) {
   }
 }
 
-/** Fehlgeschlagenen Job in der Zusammenfassung vermerken und im Fehler-Tracking erfassen. */
+/** Note a failed job in the summary and capture it in error tracking. */
 function jobFailed(summary, job, company, e) {
   summary.errors.push(`${job}#${company.id}: ${e.message}`);
   monitoring.captureError(e, { source: `scheduler:${job}` });
@@ -169,10 +169,10 @@ function start({ logger = console, intervalMinutes = 0 } = {}) {
   return timer;
 }
 
-/** Automatisches Backup + Aufräumen alter automatischer Backups (BELEGBAUM_BACKUP_KEEP). */
+/** Automatic backup + tidying up old automatic backups (BELEGBAUM_BACKUP_KEEP). */
 async function runAutoBackup({ logger = console } = {}) {
   if (maintenance.active()) return null;
-  const backup = require('./backup'); // spät laden: backup.js nutzt seinerseits den Scheduler
+  const backup = require('./backup'); // load late: backup.js itself uses the scheduler
   try {
     const info = await backup.createBackup({ kind: 'auto' });
     await backup.pruneAutoBackups();
@@ -190,7 +190,7 @@ function stop() {
   backupTimer = null;
 }
 
-/** true, solange ein Lauf aktiv ist (z. B. damit ein Restore darauf warten kann). */
+/** true while a run is active (e.g. so that a restore can wait for it). */
 function isRunning() {
   return running || companyRuns.size > 0;
 }

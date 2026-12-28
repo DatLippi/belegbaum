@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * Stripe-Treiber: Kreditkarte und SEPA-Lastschrift über Stripe Checkout. Ohne SDK, per `fetch`.
+ * Stripe driver: credit card and SEPA direct debit via Stripe Checkout. Without an SDK, via `fetch`.
  *
- * SEPA-Lastschriften sind nach dem Checkout zunächst „in Bearbeitung“ (payment_status `unpaid`)
- * und werden erst per Webhook (`checkout.session.async_payment_succeeded/failed`) endgültig.
+ * After the checkout SEPA direct debits are "in progress" at first (payment_status `unpaid`)
+ * and only become final by webhook (`checkout.session.async_payment_succeeded/failed`).
  */
 const crypto = require('crypto');
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 const METHOD_TYPES = { credit_card: 'card', sepa: 'sepa_debit' };
-// Währungen ohne Nachkommastellen (Stripe erwartet dort ganze Einheiten)
+// Currencies without decimal places (Stripe expects whole units there)
 const ZERO_DECIMAL = ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'];
 const SIGNATURE_TOLERANCE_SEC = 300;
 
@@ -40,7 +40,7 @@ async function stripeRequest(cfg, method, path, params) {
   return data;
 }
 
-/** Checkout-Session auf das Ergebnis eines Bezahlvorgangs abbilden. */
+/** Map a checkout session to the result of a payment attempt. */
 function sessionResult(session) {
   const base = {
     providerRef: session.id,
@@ -50,13 +50,13 @@ function sessionResult(session) {
     clientReference: session.client_reference_id || '',
   };
   if (session.payment_status === 'paid' || session.payment_status === 'no_payment_required') return { ...base, status: 'succeeded' };
-  if (session.status === 'complete') return { ...base, status: 'pending' }; // SEPA: Einzug läuft
+  if (session.status === 'complete') return { ...base, status: 'pending' }; // SEPA: collection is running
   if (session.status === 'expired') return { ...base, status: 'cancelled', reason: 'Checkout abgelaufen' };
   return { ...base, status: 'open' };
 }
 
 /**
- * Prüft die `Stripe-Signature` (HMAC-SHA256 über `<t>.<rohdaten>`) inkl. Zeitfenster.
+ * Checks the `Stripe-Signature` (HMAC-SHA256 over `<t>.<raw data>`) including the time window.
  * @param {Buffer|string} rawBody
  */
 function verifySignature(rawBody, header, secret, nowMs = Date.now()) {
@@ -81,7 +81,7 @@ module.exports = {
   label: 'Stripe',
   methods: ['credit_card', 'sepa'],
   defaultMethods: ['credit_card'],
-  /** SEPA-Lastschrift gibt es nur in Euro. */
+  /** SEPA direct debit exists only in euros. */
   currencies: { sepa: ['EUR'] },
   configFields: [
     { key: 'secret_key', label: 'Secret Key', secret: true, required: true, placeholder: 'sk_live_…' },
@@ -95,7 +95,7 @@ module.exports = {
     return !!(cfg && cfg.secret_key);
   },
 
-  /** Legt eine Checkout-Session an → { redirectUrl, providerRef }. */
+  /** Creates a checkout session → { redirectUrl, providerRef }. */
   async createCheckout({ cfg, company, invoice, client, attempt, method, returnUrl, cancelUrl }) {
     const currency = String(attempt.currency || company.currency || 'EUR').toLowerCase();
     const params = new URLSearchParams();
@@ -117,21 +117,21 @@ module.exports = {
     return { redirectUrl: session.url, providerRef: session.id };
   },
 
-  /** Nach der Rückkehr: Session abfragen (nie den URL-Parametern vertrauen). */
+  /** After the return: query the session (never trust the URL parameters). */
   async confirmReturn({ cfg, attempt }) {
     const session = await stripeRequest(cfg, 'GET', `/checkout/sessions/${encodeURIComponent(attempt.provider_ref)}`);
     return sessionResult(session);
   },
 
   /**
-   * Webhook prüfen und in Ergebnisse übersetzen; ungültige Signatur → 400.
+   * Check a webhook and translate it into results; invalid signature → 400.
    * @param {{ cfg: any, headers: any, rawBody: any, testMode?: boolean }} ctx
    */
   async parseWebhook({ cfg, testMode = undefined, headers, rawBody }) {
     if (!cfg.webhook_secret) throw httpError(400, 'Kein Webhook-Signing-Secret hinterlegt');
     if (!verifySignature(rawBody, headers['stripe-signature'], cfg.webhook_secret)) throw httpError(400, 'Ungültige Signatur');
     const event = JSON.parse(String(rawBody));
-    // Live-Ereignis auf Test-Konfiguration (oder umgekehrt) nicht buchen
+    // Do not book a live event on a test configuration (or the other way round)
     if (typeof event.livemode === 'boolean' && typeof testMode === 'boolean' && event.livemode === testMode) return [];
     const session = event.data && event.data.object;
     if (!session || session.object !== 'checkout.session') return [];
@@ -148,7 +148,7 @@ module.exports = {
     }
   },
 
-  /** Zugangsdaten prüfen (liest den Kontostand, ändert nichts). */
+  /** Check the credentials (reads the account balance, changes nothing). */
   async testConnection({ cfg }) {
     const balance = await stripeRequest(cfg, 'GET', '/balance');
     return { ok: true, message: `Verbunden (${balance.livemode ? 'Live' : 'Test'}modus)` };

@@ -12,13 +12,13 @@ const { isDesign, listDesigns, DEFAULT_DESIGN } = require('../pdf');
 const { generatePdf, isValidLogo } = require('../pdfService');
 const { requireModule } = require('../permissions');
 const router = express.Router();
-// Firmendaten ändern und Hintergrundjobs starten gehört zur Verwaltung (Owner/Admin);
-// Lesen der Firmendaten sowie eigenes Profil/Passwort bleiben für jeden Benutzer offen.
+// Changing company data and starting background jobs belongs to the administration (owner/admin);
+// reading the company data and one's own profile/password stay open to every user.
 const adminWrite = requireModule('admin', 'write');
 
-// Oberflächensprachen je Benutzer (Admin-Übersetzung); Belege/Portal/Mails folgen companies.locale.
+// Interface languages per user (admin translation); documents/portal/mails follow companies.locale.
 const USER_LOCALES = ['de', 'en'];
-// Optik der Verwaltungsoberfläche je Benutzer (public/js/look.js, public/css/app.css)
+// Look of the administration interface per user (public/js/look.js, public/css/app.css)
 const USER_LOOKS = ['leitsystem', 'klassisch'];
 
 const COMPANY_FIELDS = [
@@ -41,12 +41,12 @@ router.get('/company', (req, res) =>
 
 router.put('/company', adminWrite, async (req, res) => {
   const b = req.body || {};
-  // Im Sandbox-Modus Zugangsdaten ausschließlich verschlüsselt über /api/gateways speichern.
+  // In sandbox mode store credentials only encrypted, via /api/gateways.
   if (require('../gatewayConfig').sandboxOnly() &&
       ['stripe_secret', 'stripe_publishable', 'stripe_webhook_secret'].some((field) => b[field] !== undefined && b[field] !== '')) {
     return res.status(400).json({ error: 'Im Sandbox-Modus (BELEGBAUM_SANDBOX_ONLY) Stripe-Zugangsdaten nur unter Zahlungsanbieter eintragen.' });
   }
-  // Nummernzähler positive ganze Zahlen; Muster/Präfixe kurz; DATEV-Konten nur Ziffern; Währung ISO-Code
+  // Number counters positive integers; patterns/prefixes short; DATEV accounts digits only; currency ISO code
   const isSet = (f) => b[f] !== undefined && b[f] !== null && b[f] !== '';
   const badField = [
     ...['invoice_next_number', 'quote_next_number', 'payment_next_number', 'credit_next_number', 'proforma_next_number']
@@ -60,12 +60,12 @@ router.put('/company', adminWrite, async (req, res) => {
   if (b.pdf_design !== undefined && !isDesign(b.pdf_design)) {
     return res.status(400).json({ error: 'Unbekanntes PDF-Design' });
   }
-  // Logo nur als PNG/JPEG-Data-URL (keine URLs/Pfade). Nur geänderte Werte prüfen: Das
-  // Formular schickt das gespeicherte Logo mit – Firmen mit Alt-Logo (URL/Pfad) sollen weiter speichern können.
+  // Logo only as a PNG/JPEG data URL (no URLs/paths). Check only changed values: the form sends the
+  // stored logo along – companies with an old logo (URL/path) should still be able to save.
   if (b.logo !== undefined && b.logo !== '' && b.logo !== req.company.logo && !isValidLogo(b.logo)) {
     return res.status(400).json({ error: 'Das Logo muss ein PNG- oder JPEG-Bild sein (höchstens 1 MB und 3000 × 3000 Pixel, bitte in den Einstellungen hochladen).' });
   }
-  // Periodensperre nur vorwärts (GoBD-Festschreibung): vor jedem Schreiben prüfen, damit nichts halb gespeichert wird
+  // Period lock only forwards (GoBD finalisation): check before any writing, so that nothing is half saved
   const lockPlan = b.lock_date === undefined
     ? { changed: false }
     : planLockChange(req.company, b.lock_date, {
@@ -73,7 +73,7 @@ router.put('/company', adminWrite, async (req, res) => {
       viaApiToken: !!req.viaApiToken,
       reason: b.lock_reason,
     });
-  // Leere Secret-Felder bedeuten „unverändert lassen“ (Secrets werden nie ausgeliefert)
+  // Empty secret fields mean "leave unchanged" (secrets are never delivered)
   const cols = COMPANY_FIELDS.filter((f) => f !== 'lock_date' && b[f] !== undefined && !(SECRET_FIELDS.includes(f) && b[f] === ''));
   if (cols.length) {
     const values = cols.map((f) => {
@@ -84,13 +84,13 @@ router.put('/company', adminWrite, async (req, res) => {
         return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
       }
       if (f === 'dunning_interest_rate') return Math.min(100, Math.max(0, Number(b[f]) || 0));
-      if (SECRET_FIELDS.includes(f)) return sealText(b[f]); // nur verschlüsselt speichern
+      if (SECRET_FIELDS.includes(f)) return sealText(b[f]); // store only encrypted
       return b[f];
     });
     await db.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
   }
   if (lockPlan.changed) {
-    // Gegen den aktuellen, gesperrten Stand neu planen (zwei gleichzeitige Änderungen: kein Lost Update)
+    // Plan again against the current, locked state (two simultaneous changes: no lost update)
     await db.tx(async (t) => {
       const fresh = await t.get('SELECT * FROM companies WHERE id=? FOR UPDATE', req.company.id);
       const plan = planLockChange(fresh, b.lock_date, { isOwner: req.companyRole === 'owner', viaApiToken: !!req.viaApiToken, reason: b.lock_reason });
@@ -102,7 +102,7 @@ router.put('/company', adminWrite, async (req, res) => {
         plan.lock_date_prev,
         req.company.id
       );
-      // GoBD-relevant: jede Änderung (auch die Korrektur) mit alt → neu und Begründung in die Hash-Kette
+      // GoBD-relevant: every change (including the correction) with old → new and reason into the hash chain
       const before = fresh.lock_date ? String(fresh.lock_date).slice(0, 10) : null;
       const note = plan.correction ? ` – Korrektur binnen 24 h: ${String(b.lock_reason).trim()}` : b.lock_note ? ` (${b.lock_note})` : '';
       await log(req.company.id, req.user.id, 'company', req.company.id, 'lock_date', `Periodensperre geändert: ${before || 'keine'} → ${plan.lock_date || 'keine'}${note}`, t);
@@ -112,7 +112,7 @@ router.put('/company', adminWrite, async (req, res) => {
   res.json({ data: withoutSecrets(updated) });
 });
 
-/** Beispiel-Beleg für die Design-Vorschau (nichts wird gespeichert). */
+/** Sample document for the design preview (nothing is stored). */
 function previewRecord(company) {
   const en = company.locale === 'en';
   const day = (offset) => addDays(businessToday(), offset);
@@ -151,7 +151,7 @@ function previewRecord(company) {
   };
 }
 
-/** PDF-Vorschau eines Designs mit Beispieldaten der eigenen Firma (Logo, Markenfarbe); speichert nichts. */
+/** PDF preview of a design with sample data of the own company (logo, brand colour); stores nothing. */
 router.get('/pdf-preview', async (req, res) => {
   const design = req.query.design === undefined ? (isDesign(req.company.pdf_design) ? req.company.pdf_design : DEFAULT_DESIGN) : req.query.design;
   if (!isDesign(design)) {
@@ -163,15 +163,15 @@ router.get('/pdf-preview', async (req, res) => {
   res.send(buffer);
 });
 
-/** Verfügbare PDF-Designs (für die Auswahl in den Einstellungen). */
+/** Available PDF designs (for the selection in the settings). */
 router.get('/pdf-designs', (req, res) => res.json({ data: listDesigns() }));
 
 /**
- * Eigenes Profil. Eine neue E-Mail-Adresse wird normalisiert, verlangt das aktuelle Passwort
- * (`current_password`), darf keine Admin-Adresse aus BELEGBAUM_ADMIN_EMAILS sein und beendet alle
- * anderen Sitzungen. Mit aktiver Mail-Bestätigung gilt sie erst nach dem Link an die neue Adresse
- * (`email_pending` in der Antwort, Einlösen über `POST /api/auth/email/confirm`). `locale` ist die Oberflächensprache, `look` die Optik (`leitsystem`/`klassisch`) des
- * Benutzers. Nie per API-Token.
+ * Own profile. A new email address is normalised, requires the current password
+ * (`current_password`), must not be an admin address from BELEGBAUM_ADMIN_EMAILS and ends all
+ * other sessions. With active mail confirmation it applies only after the link to the new address
+ * (`email_pending` in the response, redeem via `POST /api/auth/email/confirm`). `locale` is the interface language,
+ * `look` the look (`leitsystem`/`klassisch`) of the user. Never via an API token.
  */
 router.put('/profile', denyApiToken, async (req, res) => {
   const { name, email, locale, look, current_password: currentPassword } = req.body || {};
@@ -202,7 +202,8 @@ router.put('/profile', denyApiToken, async (req, res) => {
     const exists = await db.get('SELECT id FROM users WHERE lower(email)=? AND id<>?', nextEmail, req.user.id);
     if (exists) return res.status(400).json({ error: 'E-Mail ist bereits vergeben' });
   }
-  // Mit Mail-Bestätigung gilt eine neue Adresse erst nach dem Link an diese Adresse (Security-Audit 2026-12-09, Befund 4)
+  // With mail confirmation a new address applies only after the link to this address (security audit 2026-12-09,
+  // finding 4)
   let emailPending = null;
   const accountVerify = require('../accountVerify');
   if (nextEmail && accountVerify.verificationRequired()) {
@@ -228,7 +229,7 @@ router.put('/profile', denyApiToken, async (req, res) => {
   res.json(emailPending ? { data, email_pending: emailPending } : { data });
 });
 
-/** Eigenes Passwort ändern: Fehlversuche werden gebremst, andere Sitzungen enden. Nie per API-Token. */
+/** Change one's own password: failed attempts are slowed down, other sessions end. Never via an API token. */
 router.put('/password', denyApiToken, async (req, res) => {
   const key = accountThrottle(req, res);
   if (!key) return;
@@ -252,8 +253,8 @@ router.put('/password', denyApiToken, async (req, res) => {
 });
 
 /**
- * Führt die geplanten Hintergrundjobs (wiederkehrende Belege/Ausgaben, Mahnwesen) für die eigene Firma manuell aus.
- * Fehlerdetails gehen ins Monitoring, an den Client nur die Anzahl.
+ * Manually runs the scheduled background jobs (recurring documents/expenses, dunning) for the own company.
+ * Error details go to monitoring, the client gets only the number.
  */
 router.post('/run-jobs', adminWrite, async (req, res) => {
   const { runAllJobs } = require('../scheduler');

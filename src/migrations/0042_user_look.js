@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Optik der Verwaltungsoberfläche je Benutzer: „leitsystem“ (Standard, farbige Bereiche) oder „klassisch“
- * (Branchenstandard). Gesetzt über `PUT /api/settings/profile`, angewendet in public/js/look.js.
+ * Look of the administration interface per user: "leitsystem" (default, coloured areas) or "klassisch"
+ * (industry standard). Set via `PUT /api/settings/profile`, applied in public/js/look.js.
  */
 module.exports = {
   id: '0042_user_look',

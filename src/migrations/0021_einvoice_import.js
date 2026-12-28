@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Empfangene E-Rechnungen als Ausgabe erfassen (E-Rechnung Schritt 3).
+ * Record received e-invoices as expenses (e-invoice step 3).
  *
- * - `expenses.document_number`: Rechnungsnummer des Lieferanten (auch zur Dublettenprüfung).
- * - `expenses.einvoice`: eingelesene Daten der E-Rechnung (Format, Lieferant, Steuer, Positionen, Hinweise,
- *   Prüfsumme der Originaldatei). Das Original selbst liegt unveränderbar im GoBD-Archiv (`archive_documents`,
- *   Belegart `expense`).
+ * - `expenses.document_number`: invoice number of the vendor (also for the duplicate check).
+ * - `expenses.einvoice`: data read from the e-invoice (format, vendor, tax, items, notes, checksum of the
+ *   original file). The original itself is stored immutably in the GoBD archive (`archive_documents`,
+ *   document type `expense`).
  */
 module.exports = {
   id: '0021_einvoice_import',

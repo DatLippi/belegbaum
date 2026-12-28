@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Indizes aus dem Lasttest (scripts/loadtest.mjs, scripts/perf-seed.js): Listen und Summen je Firma/Projekt sowie
- * Fremdschlüssel, die Postgres beim Löschen des Elterndatensatzes prüft (ohne Index: Durchlauf der ganzen Tabelle).
- * Ohne CONCURRENTLY (Migration läuft in einer Transaktion) – bei sehr großen Beständen kurz schreibgesperrt.
+ * Indexes from the load test (scripts/loadtest.mjs, scripts/perf-seed.js): lists and totals per company/project, and
+ * foreign keys that Postgres checks when the parent record is deleted (without an index: a scan of the whole table).
+ * Without CONCURRENTLY (the migration runs in a transaction) – with very large databases briefly locked for writing.
  */
 module.exports = {
   id: '0028_perf_indexes',

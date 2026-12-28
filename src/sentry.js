@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Minimaler Sentry-Client ohne SDK: schickt Fehler als Envelope an die in `SENTRY_DSN`
- * konfigurierte Instanz (sentry.io oder selbst gehostet).
+ * Minimal Sentry client without an SDK: sends errors as an envelope to the instance configured in
+ * `SENTRY_DSN` (sentry.io or self-hosted).
  *
- * Datensparsam (DSGVO): übertragen werden nur Fehlertyp, Meldung, Stack (relative Pfade),
- * Methode + Pfad ohne Query, Request-ID, Status sowie User-/Firmen-ID – keine Bodies,
- * Header, Cookies oder E-Mail-Adressen. Sendungen sind je Fingerprint gedrosselt und
- * blockieren nie die Anwendung (Fire-and-forget mit Timeout).
+ * Sparing with data (GDPR): only the error type, message, stack (relative paths), method + path
+ * without query, request ID, status and user/company ID are transferred – no bodies, headers,
+ * cookies or email addresses. Sending is throttled per fingerprint and never blocks the
+ * application (fire-and-forget with a timeout).
  */
 
 const crypto = require('crypto');
@@ -16,7 +16,7 @@ const pkg = require('../package.json');
 
 const APP_ROOT = path.join(__dirname, '..');
 
-/** `https://<key>@<host>[/<pfad>]/<projekt>` → Ziel-URL und Schlüssel. */
+/** `https://<key>@<host>[/<path>]/<project>` → target URL and key. */
 function parseDsn(dsn) {
   if (!dsn) return null;
   let u;
@@ -36,7 +36,7 @@ function parseDsn(dsn) {
   };
 }
 
-/** Stack-Zeilen → Sentry-Frames (älteste zuerst), Pfade relativ zur Anwendung. */
+/** Stack lines → Sentry frames (oldest first), paths relative to the application. */
 function parseFrames(stack) {
   const frames = [];
   for (const line of String(stack || '').split('\n')) {
@@ -55,7 +55,7 @@ function parseFrames(stack) {
   return frames.reverse();
 }
 
-/** Baut das Sentry-Event (ohne personenbezogene Daten außer IDs). */
+/** Builds the Sentry event (without personal data except IDs). */
 function buildEvent(err, ctx = {}, { environment = process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV || 'production' } = {}) {
   const tags = { source: ctx.source || 'app' };
   if (ctx.requestId) tags.request_id = String(ctx.requestId);
@@ -84,15 +84,16 @@ function buildEnvelope(event, dsn) {
 }
 
 /**
- * Erzeugt einen Client. `transport` ist austauschbar (Tests); Standard ist `fetch`.
- * @param {{ dsn?: string, transport?: (url: string, init: any) => Promise<any>, throttleMs?: number, now?: () => number }} [opts]
+ * Creates a client. `transport` can be exchanged (tests); the default is `fetch`.
+ * @param {{ dsn?: string, transport?: (url: string, init: any) => Promise<any>, throttleMs?: number, now?: () => number
+ *   }} [opts]
  */
 function createClient({ dsn = process.env.SENTRY_DSN, transport = (url, init) => fetch(url, init), throttleMs = 60000, now = Date.now } = {}) {
   const target = parseDsn(dsn);
   const lastSent = new Map();
   return {
     enabled: !!target,
-    /** Sendet einen Fehler; liefert true, wenn tatsächlich gesendet wurde. Wirft nie. */
+    /** Sends an error; returns true if it was actually sent. Never throws. */
     async send(err, ctx = {}) {
       if (!target) return false;
       const key = ctx.fingerprint || `${err.name}:${err.message}`;
@@ -121,7 +122,7 @@ function createClient({ dsn = process.env.SENTRY_DSN, transport = (url, init) =>
 }
 
 let defaultClient = null;
-/** Client aus der Umgebung (SENTRY_DSN), beim ersten Zugriff erzeugt. */
+/** Client from the environment (SENTRY_DSN), created on first access. */
 function client() {
   if (!defaultClient) defaultClient = createClient();
   return defaultClient;

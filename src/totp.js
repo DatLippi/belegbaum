@@ -61,8 +61,8 @@ function totp(secret, time = Date.now(), step = 30) {
 }
 
 /**
- * Prüft einen TOTP-Code mit ±`window` Zeitfenstern Toleranz und liefert den passenden Zeitschritt
- * (Zähler) oder -1. Mit dem Zeitschritt lässt sich die erneute Verwendung desselben Codes erkennen.
+ * Checks a TOTP code with a tolerance of ±`window` time windows and returns the matching time step
+ * (counter) or -1. The time step makes it possible to recognise repeated use of the same code.
  */
 function verifyStep(secret, token, window = 1, now = Date.now()) {
   if (!secret || !token) return -1;
@@ -75,7 +75,7 @@ function verifyStep(secret, token, window = 1, now = Date.now()) {
   return -1;
 }
 
-/** Prüft einen TOTP-Code mit ±1 Zeitfenster Toleranz (ohne Schutz gegen Wiederverwendung). */
+/** Checks a TOTP code with a tolerance of ±1 time window (without protection against reuse). */
 function verify(secret, token, window = 1) {
   return verifyStep(secret, token, window) >= 0;
 }

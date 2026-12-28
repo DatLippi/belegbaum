@@ -6,7 +6,7 @@ const { calculateTotals, businessToday, assertPeriodOpen, log } = require('../ut
 const { assertOwned } = require('../ownership');
 const router = express.Router();
 
-/* ----------------------------- Lieferanten ----------------------------- */
+/* ------------------------------- Vendors ------------------------------ */
 router.get('/', async (req, res) => {
   const params = [req.company.id];
   let where = 'company_id=?';
@@ -48,7 +48,7 @@ router.put('/:id', async (req, res) => {
   );
   if (cols.length) {
     await db.run(`UPDATE vendors SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => b[c]), v.id);
-    // IBAN-Änderungen sind betrugsrelevant (Zahlungsumleitung) → protokollieren
+    // IBAN changes are relevant to fraud (diverted payments) → log them
     await log(req.company.id, req.user.id, 'vendor', v.id, 'updated', `Lieferant ${v.name} geändert (${cols.join(', ')})`);
   }
   res.json({ data: await db.get('SELECT * FROM vendors WHERE id=?', v.id) });
@@ -62,7 +62,7 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/* --------------------------- Bestellungen --------------------------- */
+/* ------------------------- Purchase orders -------------------------- */
 async function getPo(companyId, id) {
   const po = await db.get(
     `SELECT po.*, v.name AS vendor_name FROM purchase_orders po JOIN vendors v ON v.id=po.vendor_id
@@ -135,13 +135,13 @@ router.delete('/purchase-orders/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Bestellung als Ausgabe übernehmen. */
+/** Take over a purchase order as an expense. */
 router.post('/purchase-orders/:id/expense', async (req, res) => {
   const po = await getPo(req.company.id, req.params.id);
   if (!po) return res.status(404).json({ error: 'Bestellung nicht gefunden' });
   if (po.status === 'invoiced') return res.status(409).json({ error: 'Die Bestellung wurde bereits als Ausgabe übernommen.' });
   assertPeriodOpen(req.company, po.po_date);
-  // Status nur einmal umschalten (parallele Anfragen) und Ausgabe samt Protokoll in derselben Transaktion
+  // Switch the status only once (parallel requests) and the expense with its log entry in the same transaction
   const expenseId = await db.tx(async (t) => {
     const claimed = await t.run(
       `UPDATE purchase_orders SET status='invoiced' WHERE id=? AND company_id=? AND status<>'invoiced'`,

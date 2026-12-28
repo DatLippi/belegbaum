@@ -10,7 +10,7 @@ router.get('/', async (req, res) => {
   res.json({ data: await db.all('SELECT * FROM recurring_expenses WHERE company_id=? ORDER BY next_run_date', req.company.id) });
 });
 
-/** Betrag ≥ 0, Datum ISO, Häufigkeit bekannt. */
+/** Amount ≥ 0, ISO date, known frequency. */
 function invalidTemplate(b, partial) {
   if ((!partial || b.amount !== undefined) && !(Number(b.amount) >= 0 && Number.isFinite(Number(b.amount)))) return 'Ungültiger Betrag';
   if (b.next_run_date !== undefined && b.next_run_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.next_run_date))) return 'Ungültiges Datum.';

@@ -10,18 +10,18 @@ const { assertCan } = require('../permissions');
 const router = express.Router();
 
 /* ------------------------------------------------------------------
- * Report-Builder (eigene Auswertungen)
+ * Report builder (custom reports)
  *
- * Rechte: Der Mount in `server.js` verlangt für das Modul „reports“ bei GET Lese-, sonst Schreibrecht.
- * Ausnahme (dort ausdrücklich freigegeben): `POST /builder/run` und `POST /saved/:id/run` sind reine
- * Lesefunktionen (POST nur wegen des Definitions-Bodys) und brauchen nur Leserecht. Speichern,
- * Ändern und Löschen bleiben Schreibrecht.
+ * Rights: for the module "reports" the mount in `server.js` requires the read right for GET, otherwise the write
+ * right. Exception (explicitly released there): `POST /builder/run` and `POST /saved/:id/run` are purely reading
+ * functions (POST only because of the definition body) and need only the read right. Saving, changing and
+ * deleting still need the write right.
  * ---------------------------------------------------------------- */
 
-/** Oberflächensprache des Benutzers (ADR-0008) für Report-Builder-Beschriftungen. */
+/** Interface language of the user (ADR-0008) for report builder labels. */
 const uiLocale = (req) => (req.user && req.user.locale === 'en' ? 'en' : 'de');
 
-/** Ergebnis als Antwort: JSON (paginiert) oder CSV-Download. */
+/** Result as a response: JSON (paginated) or CSV download. */
 function sendResult(req, res, result, filename) {
   if (req.query.format === 'csv') {
     const cols = result.columns.map((c) => ({ label: c.label, value: (r) => r[c.key] }));
@@ -55,7 +55,7 @@ function sendResult(req, res, result, filename) {
 }
 
 /**
- * Der Report-Builder liefert Zeilendaten: zusätzlich zu „Berichte“ braucht jede Datenquelle Leserecht auf ihr Modul.
+ * The report builder delivers row data: in addition to "Berichte" every data source needs a read right for its module.
  * @param {any} req
  * @param {any} definition
  */
@@ -65,12 +65,12 @@ function assertEntityReadable(req, definition) {
   if (mod) assertCan(req, mod, 'read');
 }
 
-/** Felder, Operatoren und Grenzen je Datenquelle (für die Oberfläche; nur Quellen mit Leserecht). */
+/** Fields, operators and limits per data source (for the interface; only sources with a read right). */
 router.get('/builder/meta', (req, res) => {
   res.json({ data: { ...builder.describe(uiLocale(req), req.can), currency: req.company.currency } });
 });
 
-/** Definition ausführen (Leserecht genügt, siehe oben). `?format=csv` liefert einen Download. */
+/** Run a definition (the read right is enough, see above). `?format=csv` returns a download. */
 router.post('/builder/run', async (req, res) => {
   const input = req.body && req.body.definition !== undefined ? req.body.definition : req.body;
   assertEntityReadable(req, input);
@@ -144,7 +144,7 @@ router.delete('/saved/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Gespeicherte Auswertung ausführen (Leserecht genügt). */
+/** Run a saved report (the read right is enough). */
 router.post('/saved/:id/run', async (req, res) => {
   const cur = await findSaved(req);
   if (!cur) return res.status(404).json({ error: 'Auswertung nicht gefunden' });
@@ -153,9 +153,9 @@ router.post('/saved/:id/run', async (req, res) => {
   sendResult(req, res, result, cur.name);
 });
 
-/** Gewinn- und Verlustrechnung nach Monaten für ein Jahr. */
+/** Profit and loss statement by month for one year. */
 router.get('/profit-loss', async (req, res) => {
-  // Feste Berichte lesen fremde Module: deren Leserecht gilt zusätzlich zu „reports“
+  // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
@@ -192,16 +192,17 @@ router.get('/profit-loss', async (req, res) => {
 });
 
 const AGED_OPEN = "i.company_id=? AND i.status NOT IN ('draft','cancelled','paid') AND i.balance > 0";
-// Alter gegen das Geschäftsdatum (`d.today` aus TODAY_JOIN), nicht gegen CURRENT_DATE der meist in UTC laufenden DB.
+// Age against the business date (`d.today` from TODAY_JOIN), not against CURRENT_DATE of the database, which mostly
+// runs in UTC.
 const TODAY_JOIN = 'CROSS JOIN (SELECT ?::date AS today) d';
 const AGE = '(d.today - COALESCE(i.due_date, i.invoice_date))';
 
 /**
- * Offene Posten (Forderungen) nach Alter. Summen je Stufe und Gesamtsumme per SQL über alle offenen Posten;
- * die Liste enthält die ältesten `limit` Posten (Standard 500, höchstens 5000), `count` = Anzahl insgesamt.
+ * Open items (receivables) by age. Totals per level and grand total via SQL over all open items;
+ * the list contains the oldest `limit` items (default 500, at most 5000), `count` = total number.
  */
 router.get('/aged-receivables', async (req, res) => {
-  // Feste Berichte lesen fremde Module: deren Leserecht gilt zusätzlich zu „reports“
+  // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'clients', 'read');
   const cid = req.company.id;
@@ -220,7 +221,7 @@ router.get('/aged-receivables', async (req, res) => {
     cid
   );
   const invoices = await db.all(
-    // Nur die angezeigten Spalten (kein public_token u. Ä.)
+    // Only the columns displayed (no public_token and the like)
     `SELECT i.id, i.number, i.client_id, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.currency, i.exchange_rate,
             c.name AS client_name, ${AGE} AS age_days
      FROM invoices i JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id ${TODAY_JOIN}
@@ -239,22 +240,22 @@ router.get('/aged-receivables', async (req, res) => {
   res.json({ data: { rows, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
 });
 
-/** Zeitraum aus `from`/`to`; Standard: 1. Januar bis heute (Geschäftsdatum). */
+/** Period from `from`/`to`; default: 1 January until today (business date). */
 function dateRange(query) {
   const today = businessToday();
   return { from: query.from || `${today.slice(0, 4)}-01-01`, to: query.to || today };
 }
 
-/** Umsatzsteuer-Auswertung: vereinnahmte USt pro Steuersatz. */
+/** VAT report: VAT collected per tax rate. */
 router.get('/tax-summary', async (req, res) => {
-  // Feste Berichte lesen fremde Module: deren Leserecht gilt zusätzlich zu „reports“
+  // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const { from, to } = dateRange(req.query);
   const rows = (
     await db.all(
-      // Nur ausgestellte Rechnungen (keine Entwürfe/Proforma), Gutschriften mindern die Umsatzsteuer
+      // Only issued invoices (no drafts/pro forma), credit notes reduce the VAT
       `SELECT ii.tax_rate,
               COALESCE(SUM(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END*ii.quantity*ii.unit_price*(1-ii.discount/100.0)*i.exchange_rate),0) AS net,
               COALESCE(SUM(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END*ii.quantity*ii.unit_price*(1-ii.discount/100.0)*ii.tax_rate/100.0*i.exchange_rate),0) AS tax
@@ -278,9 +279,9 @@ router.get('/tax-summary', async (req, res) => {
   res.json({ data: { from, to, rows, totals, expenseTax, currency: req.company.currency } });
 });
 
-/** Umsatz je Kunde. */
+/** Revenue per client. */
 router.get('/sales-by-client', async (req, res) => {
-  // Feste Berichte lesen fremde Module: deren Leserecht gilt zusätzlich zu „reports“
+  // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'clients', 'read');
   const cid = req.company.id;
@@ -300,9 +301,9 @@ router.get('/sales-by-client', async (req, res) => {
   res.json({ data: { from, to, rows, currency: req.company.currency } });
 });
 
-/** Ausgaben je Kategorie. */
+/** Expenses per category. */
 router.get('/expenses-by-category', async (req, res) => {
-  // Feste Berichte lesen fremde Module: deren Leserecht gilt zusätzlich zu „reports“
+  // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const { from, to } = dateRange(req.query);
@@ -320,8 +321,8 @@ router.get('/expenses-by-category', async (req, res) => {
   res.json({ data: { from, to, rows, total, currency: req.company.currency } });
 });
 
-/** Aktivitätsprotokoll. */
-// Aktivitätsprotokoll = Protokolltexte aller Module → wie das GoBD-Protokoll nur mit Leserecht „Archiv & GoBD“
+/** Activity log. */
+// Activity log = log texts of all modules → like the GoBD log only with the read right "Archiv & GoBD"
 router.get('/activity', async (req, res) => {
   assertCan(req, 'audit', 'read');
   const rows = await db.all('SELECT * FROM activity_log WHERE company_id=? ORDER BY id DESC LIMIT 100', req.company.id);

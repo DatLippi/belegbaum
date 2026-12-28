@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Einladungen ins Team: Bestehende Konten werden nicht mehr direkt eingetragen, sondern bekommen eine Einladung,
- * die der Kontoinhaber mit dem Link (Token nur als SHA-256 gespeichert) selbst annimmt.
+ * Invitations to the team: existing accounts are no longer added directly but get an invitation that the
+ * account holder accepts themselves with the link (token stored only as SHA-256).
  */
 module.exports = {
   id: '0030_company_invites',

@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Kundenportal: optionale Zwei-Faktor-Anmeldung (TOTP) und Widerruf von Sitzungen.
- * - `portal_totp_secret`: mit `secretBox.seal` verschlüsselt, wird nie ausgeliefert.
- * - `portal_token_version`: steht als `tv` im Portal-JWT; Erhöhen beendet alle laufenden Sitzungen
- *   (2FA an/aus, Passwort gesetzt/geändert, Zugang deaktiviert, „überall abmelden").
+ * Customer portal: optional two-factor sign-in (TOTP) and revocation of sessions.
+ * - `portal_totp_secret`: encrypted with `secretBox.seal`, never delivered.
+ * - `portal_token_version`: is in the portal JWT as `tv`; raising it ends all running sessions
+ *   (2FA on/off, password set/changed, access disabled, "sign out everywhere").
  */
 module.exports = {
   id: '0016_portal_2fa',

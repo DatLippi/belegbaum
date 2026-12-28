@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Kundengruppen: Gruppenrabatt und gruppenweite Produktpreise.
- * Preisreihenfolge bei Belegen: Kundenpreis → Gruppenpreis → Listenpreis abzgl. Gruppenrabatt.
+ * Client groups: group discount and product prices for the whole group.
+ * Order of prices in documents: client price → group price → list price less group discount.
  */
 module.exports = {
   id: '0008_client_groups',

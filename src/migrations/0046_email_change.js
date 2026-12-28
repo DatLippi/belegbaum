@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Wechsel der eigenen E-Mail-Adresse erst nach Bestätigung (Security-Audit 2026-12-09, Befund 4): Der Einmal-Link
- * steht in `user_tokens` (purpose `email_change`), die neue Adresse daneben, bis der Link eingelöst ist.
+ * Change of the user's own email address only after confirmation (security audit 2026-12-09, finding 4): the one-time
+ * link is in `user_tokens` (purpose `email_change`), the new address next to it until the link is redeemed.
  */
 module.exports = {
   id: '0046_email_change',

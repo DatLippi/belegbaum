@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Fehler-Tracking: gruppierte Serverfehler (ein Eintrag je Fingerprint, mit Zähler).
- * Instanzweit, nicht mandantenbezogen; kein WORM – erledigte Einträge dürfen gelöscht werden.
+ * Error tracking: grouped server errors (one entry per fingerprint, with a counter).
+ * Instance-wide, not tied to a tenant; no WORM – resolved entries may be deleted.
  */
 module.exports = {
   id: '0004_error_events',

@@ -6,12 +6,13 @@ const exports_ = require('../exports');
 const { requireModule } = require('../permissions');
 const router = express.Router();
 
-// Exporte laden alle Zeilen des Zeitraums in den Speicher (bewusst ungekürzt – Buchhaltungsdaten). Damit parallele
-// Anfragen den Server nicht auslasten: höchstens ein Export je Firma und wenige instanzweit (sonst 429).
+// Exports load all rows of the period into memory (deliberately not truncated – accounting data). So that parallel
+// requests do not overload the server: at most one export per company and a few across the instance (otherwise 429).
 router.use(exclusive({ max: Number(process.env.BELEGBAUM_EXPORT_CONCURRENCY) || 2, message: 'Es läuft bereits ein Export – bitte kurz warten und erneut versuchen.' }));
 
-// Zusätzlich zum Modul „exports“ (Mount) braucht jede Datei Leserecht auf ihre Quellen – je Route, nicht über
-// req.path (Express routet ohne Groß-/Kleinschreibung und mit Schrägstrich am Ende; sonst umgehbar).
+// In addition to the module "exports" (mount) every file needs a read right for its sources – per route, not via
+// req.path (Express routes without regard to upper/lower case and with a trailing slash; it could be bypassed
+// otherwise).
 const needs = (...mods) => mods.map((m) => requireModule(m, 'read'));
 const send = (res, filename, content) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Konfiguration der Zahlungsanbieter je Firma (geschützt, für die Einstellungen).
+ * Configuration of the payment providers per company (protected, for the settings).
  *
- * - `GET /api/gateways` – alle Anbieter mit Feldern, Secret-Hinweisen (nie die Werte)
- *   und der Webhook-URL (inkl. geheimem Schlüssel im Pfad).
- * - `PUT /api/gateways/:gateway` – Konfiguration speichern. Leere Secret-Felder lassen
- *   gespeicherte Werte unverändert; Alt-Spalten (`companies.stripe_*`) wandern verschlüsselt
- *   in `company_gateways` und werden geleert.
- * - `POST /api/gateways/:gateway/test` – Zugangsdaten beim Anbieter prüfen.
+ * - `GET /api/gateways` – all providers with fields, hints about secrets (never the values)
+ *   and the webhook URL (including the secret key in the path).
+ * - `PUT /api/gateways/:gateway` – save the configuration. Empty secret fields leave stored
+ *   values unchanged; old columns (`companies.stripe_*`) move, encrypted, to
+ *   `company_gateways` and are emptied.
+ * - `POST /api/gateways/:gateway/test` – check the credentials at the provider.
  */
 const express = require('express');
 const gatewayConfig = require('../gatewayConfig');
@@ -19,7 +19,7 @@ const { log } = require('../utils');
 const router = express.Router();
 
 const { httpError } = require('../errorHandler');
-// Webhook-URL enthält einen geheimen Schlüssel; sie gehört nicht in Viewer-/API-Token-Antworten.
+// The webhook URL contains a secret key; it does not belong in responses to viewers/API tokens.
 const canSeeWebhook = (req) => !req.viaApiToken && req.can('admin', 'read');
 
 router.get('/', async (req, res) => {
@@ -32,7 +32,7 @@ router.put('/:gateway', async (req, res) => {
   res.json({ data: gatewayConfig.view(entry, onlinePayments.baseUrl(req), canSeeWebhook(req)) });
 });
 
-/** Webhook-Schlüssel erneuern: alte Webhook-URL sofort ungültig (beim Anbieter die neue URL eintragen). */
+/** Renew the webhook key: the old webhook URL is invalid at once (enter the new URL at the provider). */
 router.post('/:gateway/rotate-webhook-key', denyApiToken, async (req, res) => {
   const entry = await gatewayConfig.rotateWebhookKey(req.company, req.params.gateway);
   if (!entry) throw httpError(404, 'Zahlungsanbieter ist nicht eingerichtet');

@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const net = require('net');
 
-/** Gesamtlimit je versendeter Mail (Verbindung, Anmeldung, Übertragung). */
+/** Total limit per mail sent (connection, sign-in, transfer). */
 const MAIL_TIMEOUT_MS = 45000;
 const nodemailer = require('nodemailer');
 const db = require('./db');
@@ -76,7 +76,7 @@ const DEFAULT_TEMPLATES = {
   },
 };
 
-/** Englische Standardvorlagen für alle Kunden-Mails; gewählt, wenn `companies.locale` Englisch ist (wie das PDF). */
+/** English default templates for all client mails; chosen if `companies.locale` is English (like the PDF). */
 const DEFAULT_TEMPLATES_EN = {
   invoice: {
     subject: 'Invoice {{invoice.number}} from {{company.name}}',
@@ -142,7 +142,7 @@ const DEFAULT_TEMPLATES_EN = {
   },
 };
 
-/** Ersetzt {{pfad.zum.wert}} durch Werte aus dem Kontext. */
+/** Replaces {{path.to.value}} with values from the context. */
 function render(template, ctx) {
   return String(template || '').replace(/{{\s*([\w.]+)\s*}}/g, (_, path) => {
     const val = path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), ctx);
@@ -151,8 +151,8 @@ function render(template, ctx) {
 }
 
 /**
- * Vorlage der Firma oder Standardvorlage. `locale` wählt – ohne eigene Vorlage der Firma – die
- * englische Standardfassung (Firmensprache Englisch, wie das PDF).
+ * Template of the company or default template. `locale` selects – without the company's own template – the
+ * English default version (company language English, like the PDF).
  */
 async function getTemplate(companyId, kind, locale = 'de') {
   const row = await db.get(
@@ -165,16 +165,16 @@ async function getTemplate(companyId, kind, locale = 'de') {
   return { ...(en || DEFAULT_TEMPLATES[kind] || DEFAULT_TEMPLATES.invoice), kind };
 }
 
-/** Sprache einer Mail aus `companies.locale`: alles außer Englisch bleibt Deutsch. */
+/** Language of a mail from `companies.locale`: everything except English stays German. */
 const mailLocale = (locale) => (String(locale || '').slice(0, 2) === 'en' ? 'en' : 'de');
 
-/** Betrag wie im PDF der Firmensprache: `1.428,00 EUR` (de) oder `1,428.00 EUR` (en). */
+/** Amount as in the PDF of the company language: `1.428,00 EUR` (de) or `1,428.00 EUR` (en). */
 function fmtMoney(n, currency = 'EUR', locale = 'de') {
   const tag = mailLocale(locale) === 'en' ? 'en-US' : 'de-DE';
   return (Number(n) || 0).toLocaleString(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + currency;
 }
 
-/** Datum wie im PDF der Firmensprache: `23.12.2026` (de) oder `12/23/2026` (en). */
+/** Date as in the PDF of the company language: `23.12.2026` (de) or `12/23/2026` (en). */
 function fmtDate(d, locale = 'de') {
   if (!d) return '';
   const [y, m, day] = String(d).slice(0, 10).split('-');
@@ -182,7 +182,7 @@ function fmtDate(d, locale = 'de') {
   return mailLocale(locale) === 'en' ? `${m}/${day}/${y}` : `${day}.${m}.${y}`;
 }
 
-/** Kontext für Templates aus Firma + Kunde + Beleg bauen. */
+/** Build the context for templates from company + client + document. */
 function buildContext(company, client, entity, extra = {}) {
   const kindKey = extra.kind || 'invoice';
   return {
@@ -193,7 +193,7 @@ function buildContext(company, client, entity, extra = {}) {
       website: company.website,
       currency: company.currency,
     },
-    // Vorlagen lösen beliebige Pfade auf – Kunden-Geheimfelder (Portal-Hash, TOTP-Secret) gar nicht erst anbieten
+    // Templates resolve arbitrary paths – do not even offer the client's secret fields (portal hash, TOTP secret)
     client: clientWithoutSecrets(client) || {},
     ...extra,
     [kindKey]: entity || {},
@@ -202,7 +202,7 @@ function buildContext(company, client, entity, extra = {}) {
   };
 }
 
-/** Maskiert Text für die Einbettung in HTML. */
+/** Escapes text for embedding in HTML. */
 function escapeHtml(str) {
   return String(str == null ? '' : str)
     .replace(/&/g, '&amp;')
@@ -212,23 +212,23 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/** Basis-URL für das Zähl-Pixel – ausschließlich aus BELEGBAUM_PUBLIC_URL (nie aus Host/Origin). */
+/** Base URL for the tracking pixel – only from BELEGBAUM_PUBLIC_URL (never from Host/Origin). */
 function trackingBaseUrl() {
   const url = String(process.env.BELEGBAUM_PUBLIC_URL || '').trim().replace(/\/+$/, '');
   return /^https?:\/\/[^\s"'<>]+$/i.test(url) ? url : '';
 }
 
-/** Zufallstoken (128 Bit, hex) für das Zähl-Pixel. */
+/** Random token (128 bit, hex) for the tracking pixel. */
 function newTrackingToken() {
   return crypto.randomBytes(16).toString('hex');
 }
 
-/** Token nur, wenn die Firma Tracking aktiviert hat UND eine öffentliche URL konfiguriert ist. */
+/** Token only if the company has enabled tracking AND a public URL is configured. */
 function trackingTokenFor(company) {
   return company && company.track_email_opens && trackingBaseUrl() ? newTrackingToken() : '';
 }
 
-/** HTML-Teil der Mail: Text wird escaped, Zeilenumbrüche werden zu <br>; optional mit Zähl-Pixel. */
+/** HTML part of the mail: text is escaped, line breaks become <br>; optionally with a tracking pixel. */
 function buildHtml(text, html = '', token = '') {
   let out = html || escapeHtml(text).replace(/\r?\n/g, '<br>');
   if (token) {
@@ -248,8 +248,8 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
     status = 'simulated';
   } else {
     try {
-      // Nur öffentliche bzw. per BELEGBAUM_OUTBOUND_ALLOW freigegebene SMTP-Server.
-      // Verbunden wird mit der geprüften IP; `servername` hält SNI und Zertifikatsprüfung auf dem Hostnamen.
+      // Only SMTP servers that are public or allowed by BELEGBAUM_OUTBOUND_ALLOW.
+      // The connection goes to the checked IP; `servername` keeps SNI and certificate checks on the host name.
       const host = String(company.smtp_host).trim();
       const target = await netGuard.resolvePublic(host);
       const transport = nodemailer.createTransport({
@@ -258,15 +258,15 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
         port: Number(company.smtp_port) || 587,
         secure: !!company.smtp_secure,
         auth: company.smtp_user ? { user: company.smtp_user, pass: openText(company.smtp_pass) } : undefined,
-        // Ein langsamer oder böswilliger SMTP-Server (Tarpit) darf weder Anfragen noch den Scheduler aller Firmen
-        // aufhalten: kurze Zeitlimits je Phase plus Gesamtlimit je Mail (unten)
+        // A slow or malicious SMTP server (tarpit) must hold up neither requests nor the scheduler of all companies:
+        // short time limits per phase plus a total limit per mail (below)
         connectionTimeout: 10000,
         greetingTimeout: 10000,
         socketTimeout: 30000,
         dnsTimeout: 10000,
       });
       const sending = transport.sendMail({
-        // Objektform: nodemailer kodiert Namen/Adresse selbst (keine Header-Tricks über Anführungszeichen)
+        // Object form: nodemailer encodes name/address itself (no header tricks via quotation marks)
         from: { name: String(fromName).replace(/[\r\n]/g, ' '), address: String(from).trim() },
         to,
         replyTo: replyTo || company.email || undefined,

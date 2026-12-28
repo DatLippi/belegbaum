@@ -1,21 +1,20 @@
 'use strict';
 
 /**
- * Datensicherung & Wiederherstellung (instanzweit, alle Mandanten).
+ * Backup & restore (instance-wide, all tenants).
  *
- * Ein Backup ist eine Datei `belegbaum-YYYYMMDD-HHMMSS-<art>.tar.gz` mit
- *  - `db.dump`       – pg_dump im Custom-Format (konsistenter Snapshot)
- *  - `uploads/`      – Kopie der Anhänge (BELEGBAUM_UPLOAD_DIR)
- *  - `manifest.json` – Version, Migrationen, SHA-256 des Dumps
- * Daneben liegt `<name>.json` (Manifest + Größe), damit die Liste ohne Entpacken auskommt.
+ * A backup is a file `belegbaum-YYYYMMDD-HHMMSS-<kind>.tar.gz` with
+ *  - `db.dump`       – pg_dump in the custom format (consistent snapshot)
+ *  - `uploads/`      – copy of the attachments (BELEGBAUM_UPLOAD_DIR)
+ *  - `manifest.json` – version, migrations, SHA-256 of the dump
+ * Next to it lies `<name>.json` (manifest + size), so that the list works without unpacking.
  *
- * Ein Restore legt vorher immer ein Sicherheits-Backup (`-pre-restore`) an, schaltet den
- * Wartungsmodus ein, spielt den Dump in einer einzigen Transaktion ein, zieht Migrationen
- * nach und protokolliert den Vorgang in der GoBD-Kette jeder Firma sowie in
- * `restore-log.jsonl` (außerhalb der DB, überlebt jeden Restore).
+ * A restore always creates a safety backup first (`-pre-restore`), switches maintenance mode on, applies the dump in a
+ * single transaction, catches up on migrations and records the event in the GoBD chain of every company and in
+ * `restore-log.jsonl` (outside the database, survives every restore).
  *
- * Externe Programme (pg_dump, pg_restore, tar) laufen per spawn mit Argument-Array –
- * ohne Shell; das DB-Passwort wird nur über PGPASSWORD übergeben, nie über argv.
+ * External programs (pg_dump, pg_restore, tar) run via spawn with an argument array – without a shell; the database
+ * password is only passed via PGPASSWORD, never via argv.
  */
 
 const fs = require('fs');
@@ -36,30 +35,30 @@ const RESTORE_LOG = 'restore-log.jsonl';
 const { httpError } = require('./errorHandler');
 
 /* ------------------------------------------------------------------ *
- * Konfiguration & reine Hilfsfunktionen (unit-testbar)
+ * Configuration & pure helper functions (unit-testable)
  * ------------------------------------------------------------------ */
 
 function backupDir() {
   return process.env.BELEGBAUM_BACKUP_DIR || path.join(__dirname, '..', 'data', 'backups');
 }
 
-/** Gleicher Pfad wie in routes/attachments.js. */
+/** Same path as in routes/attachments.js. */
 function uploadDir() {
   return process.env.BELEGBAUM_UPLOAD_DIR || path.join(__dirname, '..', 'data', 'uploads');
 }
 
 
-/** Hauptversion des Datenbankservers (16, 17 …) oder null. */
+/** Major version of the database server (16, 17 …) or null. */
 async function serverMajorVersion() {
   const row = await db.get('SHOW server_version_num');
   return row ? Math.floor(Number(row.server_version_num) / 10000) : null;
 }
 
 /**
- * Das pg-Werkzeug, das zur Hauptversion des Servers passt. Ein Dump lässt sich nur mit einem `pg_restore` gleicher
- * Hauptversion zurückspielen (ein neueres schreibt Parameter, die ein älterer Server nicht kennt, z. B.
- * `transaction_timeout`). Ist die Umgebungsvariable gesetzt, gilt sie; sonst das Werkzeug der Server-Hauptversion unter
- * /usr/lib/postgresql/<N>/bin (Docker-Image: 16 und 17), sonst das auf dem PATH.
+ * The pg tool that matches the major version of the server. A dump can only be restored with a `pg_restore` of the same
+ * major version (a newer one writes parameters that an older server does not know, e.g. `transaction_timeout`).
+ * If the environment variable is set, it applies; otherwise the tool of the server's major version under
+ * /usr/lib/postgresql/<N>/bin (Docker image: 16 and 17), otherwise the one on the PATH.
  */
 async function pgTool(name, envName) {
   if (process.env[envName]) return process.env[envName];
@@ -71,7 +70,7 @@ async function pgTool(name, envName) {
   return name;
 }
 
-/** Verbindungsdaten wie in db.js – als Umgebung für die pg-Werkzeuge. */
+/** Connection data as in db.js – as an environment for the pg tools. */
 function pgEnv(base = process.env) {
   return {
     ...base,
@@ -88,10 +87,11 @@ function dumpArgs(file) {
 }
 
 /**
- * SQL, das alles Eigene im aktuellen Schema entfernt (Tabellen, Ansichten, Sequenzen; CASCADE). Ein Restore mit
- * `--clean` löscht nur, was im Dump steht: Eine Tabelle, die erst eine spätere Migration angelegt hat und per
- * Fremdschlüssel auf `users` zeigt, würde das Löschen von `users` blockieren. Beim Zurückspielen läuft dieses SQL
- * deshalb in derselben Transaktion vor dem Dump (WORM-Trigger sperren nur UPDATE/DELETE/TRUNCATE, nicht DROP).
+ * SQL that removes everything of our own in the current schema (tables, views, sequences; CASCADE). A restore with
+ * `--clean` deletes only what is in the dump: a table that a later migration created and that points to `users` by
+ * foreign key would block the deletion of `users`. That is why, on restore, this SQL runs in the same transaction
+ * before
+ * the dump (WORM triggers only block UPDATE/DELETE/TRUNCATE, not DROP).
  */
 const SCHEMA_LEEREN_SQL = `SET client_min_messages = warning; -- keine NOTICE-Zeilen (CASCADE) im Fehlertext
 DO $leeren$
@@ -112,12 +112,14 @@ BEGIN
 END
 $leeren$;`;
 
-/** psql: leert das Schema und spielt den Dump in EINER Transaktion ein (pg_restore erzeugt das SQL, psql führt es aus). */
+/**
+ * psql: empties the schema and applies the dump in ONE transaction (pg_restore generates the SQL, psql executes it).
+ */
 function psqlArgs() {
   return ['--no-psqlrc', '--quiet', '--single-transaction', '-v', 'ON_ERROR_STOP=1', '--command', SCHEMA_LEEREN_SQL, '--file', '-'];
 }
 
-/** SQL des Dumps ausgeben lassen (kein --single-transaction/--dbname: das übernimmt psql). */
+/** Have the SQL of the dump printed (no --single-transaction/--dbname: psql takes care of that). */
 function restoreSqlArgs(file) {
   return ['--clean', '--if-exists', '--no-owner', '--no-privileges', '--file', '-', file];
 }
@@ -125,9 +127,9 @@ function restoreSqlArgs(file) {
 const RESTORE_FEHLER = 'Das Zurückspielen ist fehlgeschlagen. Die Datenbank ist unverändert (die Wiederherstellung läuft in einer Transaktion). Einzelheiten stehen im Fehlerprotokoll der Instanz.';
 
 /**
- * pg_restore (SQL nach stdout) → psql (Schema leeren + SQL einspielen) in einer Transaktion.
- * Bricht pg_restore ab, wird psql beendet, ohne dass sein Eingabestrom endet: Das Ende des Stroms würde psql als
- * vollständiges Skript lesen und die Transaktion abschließen; so wird sie zurückgerollt.
+ * pg_restore (SQL to stdout) → psql (empty the schema + apply the SQL) in one transaction.
+ * If pg_restore aborts, psql is terminated without its input stream ending: psql would read the end of the stream as a
+ * complete script and commit the transaction; this way it is rolled back.
  */
 async function restoreInOneTransaction(dumpFile, env) {
   const restoreCmd = await pgTool('pg_restore', 'BELEGBAUM_PG_RESTORE');
@@ -149,13 +151,13 @@ async function restoreInOneTransaction(dumpFile, env) {
     ps.stderr.on('data', (d) => (psErr += d));
     ps.stdout.resume();
     rs.stdout.pipe(ps.stdin, { end: false });
-    ps.stdin.on('error', () => {}); // psql bricht bei einem Fehler ab: EPIPE ist dann Folge, nicht Ursache
+    ps.stdin.on('error', () => {}); // psql aborts on an error: EPIPE is then the consequence, not the cause
     rs.on('error', (e) => finish(new Error(`${restoreCmd} ist nicht ausführbar: ${e.message}`)));
     ps.on('error', (e) => finish(new Error(`${psqlCmd} ist nicht ausführbar: ${e.message}`)));
     rs.on('close', (c) => {
       rsCode = c;
       if (c !== 0) return finish(new Error(`pg_restore fehlgeschlagen (Code ${c}): ${rsErr.trim().slice(-800)}`));
-      ps.stdin.end(); // erst jetzt ist das Skript vollständig
+      ps.stdin.end(); // only now is the script complete
     });
     ps.on('close', (c) => {
       if (c !== 0) return finish(new Error(`psql fehlgeschlagen (Code ${c}): ${psErr.trim().slice(-800)}`));
@@ -185,16 +187,16 @@ function buildName(kind, date = new Date()) {
   return `belegbaum-${stamp}-${kind}.tar.gz`;
 }
 
-/** Dateiname im Archiv unterhalb von uploads/: flach, ohne Pfadanteile. */
+/** File name in the archive below uploads/: flat, without path parts. */
 function isFlatName(n) {
   return !!n && n !== '.' && n !== '..' && !/[/\\\0]/.test(n);
 }
 
 /**
- * Prüft das Inhaltsverzeichnis eines Archivs. `names` stammt aus `tar -tzf`,
- * `types` aus der ersten Spalte von `tar -tvzf` (gleiche Reihenfolge).
- * Erlaubt: manifest.json, db.dump, uploads/ und flache Dateien darin – nur reguläre
- * Dateien und Ordner (keine Symlinks/Hardlinks/Geräte).
+ * Checks the table of contents of an archive. `names` comes from `tar -tzf`,
+ * `types` from the first column of `tar -tvzf` (same order).
+ * Allowed: manifest.json, db.dump, uploads/ and flat files in it – only regular
+ * files and directories (no symlinks/hard links/devices).
  */
 function validateListing(names, types) {
   if (!names.length || names.length !== types.length) return { ok: false, reason: 'Archiv-Inhaltsverzeichnis ist unlesbar' };
@@ -215,14 +217,14 @@ function validateListing(names, types) {
   return { ok: true };
 }
 
-/** Prüft das Manifest gegen die bekannten Migrationen dieser Version. */
+/** Checks the manifest against the known migrations of this version. */
 function checkManifest(manifest, knownMigrations) {
   if (!manifest || typeof manifest !== 'object') return { ok: false, status: 400, reason: 'Manifest fehlt oder ist ungültig' };
   if (manifest.format !== FORMAT) return { ok: false, status: 400, reason: `Nicht unterstütztes Backup-Format (${manifest.format})` };
   if (!Array.isArray(manifest.migrations) || typeof manifest.db_sha256 !== 'string') {
     return { ok: false, status: 400, reason: 'Manifest ist unvollständig' };
   }
-  // Marken wie „~update-unvollstaendig“ (src/wartung.js) sind keine Migrationen
+  // Markers such as "~update-unvollstaendig" (src/wartung.js) are not migrations
   const unknown = manifest.migrations.filter((id) => !String(id).startsWith('~') && !knownMigrations.includes(id));
   if (unknown.length) {
     return { ok: false, status: 409, reason: `Backup stammt aus einer neueren Version (unbekannte Migrationen: ${unknown.join(', ')})` };
@@ -230,14 +232,14 @@ function checkManifest(manifest, knownMigrations) {
   return { ok: true };
 }
 
-/** Hauptversion aus `pg_dump (PostgreSQL) 16.15 …`. */
+/** Major version from `pg_dump (PostgreSQL) 16.15 …`. */
 function parseToolMajor(versionOutput) {
   const m = /(\d+)(?:\.(\d+))?/.exec(String(versionOutput || ''));
   return m ? Number(m[1]) : null;
 }
 
 /* ------------------------------------------------------------------ *
- * Prozesse & Dateien
+ * Processes & files
  * ------------------------------------------------------------------ */
 
 /** @param {string} cmd @param {string[]} args @param {{ env?: NodeJS.ProcessEnv }} [opts] */
@@ -262,7 +264,7 @@ async function sha256File(file) {
   return hash.digest('hex');
 }
 
-/** Kopiert alle regulären Dateien (flach) von `from` nach `to`; liefert die Anzahl. */
+/** Copies all regular files (flat) from `from` to `to`; returns the number. */
 async function copyFlatFiles(from, to) {
   await fsp.mkdir(to, { recursive: true });
   if (!fs.existsSync(from)) return 0;
@@ -288,7 +290,7 @@ function knownMigrationIds() {
 }
 
 /* ------------------------------------------------------------------ *
- * Sperre: immer nur ein Backup oder Restore gleichzeitig
+ * Lock: only ever one backup or restore at a time
  * ------------------------------------------------------------------ */
 
 let busy = false;
@@ -316,15 +318,16 @@ async function createBackupRaw({ kind, userId }) {
   try {
     const env = pgEnv();
     const dumpFile = path.join(staging, 'db.dump');
-    // Kettenstand und Dump aus demselben Snapshot: so stimmt der Stand im Manifest genau mit dem Dump überein
-    // (daran misst das Zurückspielen, wie viele Kettenglieder danach fehlen würden)
+    // Chain state and dump from the same snapshot: this way the state in the manifest matches the dump exactly
+    // (the restore uses it to measure how many chain links would be missing afterwards)
     const stand = await db.pool.connect();
     let chain = [];
     let userIds = [];
     try {
       await stand.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      // Die Verbindung hält nur den Snapshot und ruht, solange pg_dump läuft; bei großen Beständen dauert das länger
-      // als das Leerlauf-Limit des Pools (60 s) – sonst bricht die Sicherung mit „idle-in-transaction timeout“ ab
+      // The connection only holds the snapshot and rests while pg_dump runs; with large databases that takes longer
+      // than the
+      // idle limit of the pool (60 s) – otherwise the backup aborts with "idle-in-transaction timeout"
       await stand.query('SET LOCAL idle_in_transaction_session_timeout = 0');
       const snap = (await stand.query('SELECT pg_export_snapshot() AS id')).rows[0].id;
       chain = (await stand.query(
@@ -368,7 +371,7 @@ async function createBackupRaw({ kind, userId }) {
     await fsp.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2));
     const part = target + '.part';
     await runTool('tar', ['-czf', part, '-C', staging, 'manifest.json', 'db.dump', 'uploads'], { env: process.env });
-    // Backups enthalten alle Mandantendaten und Secrets → nur für den Dienstbenutzer lesbar
+    // Backups contain all tenant data and secrets → readable only by the service user
     await fsp.chmod(part, 0o600);
     await fsp.rename(part, target);
     const info = { ...manifest, name, size: (await fsp.stat(target)).size };
@@ -382,13 +385,13 @@ async function createBackupRaw({ kind, userId }) {
   }
 }
 
-/** Erstellt ein Backup (`manual`, `auto` oder `update` – Letzteres legt `src/wartung.js` vor Migrationen an). */
+/** Creates a backup (`manual`, `auto` or `update` – the latter is created by `src/wartung.js` before migrations). */
 async function createBackup({ kind = 'manual', userId = null } = {}) {
   if (!KINDS.includes(kind) || kind === 'pre-restore') throw httpError(400, 'Unbekannte Backup-Art.');
   return withLock(() => createBackupTracked({ kind, userId }));
 }
 
-/** Backup erzeugen und Erfolg/Fehler im Monitoring festhalten. */
+/** Create a backup and record success/failure in monitoring. */
 async function createBackupTracked(opts) {
   try {
     const info = await createBackupRaw(opts);
@@ -403,7 +406,7 @@ async function createBackupTracked(opts) {
   }
 }
 
-/** Alle Backups, neueste zuerst. */
+/** All backups, newest first. */
 async function listBackups() {
   const dir = await ensureDir();
   const names = (await fsp.readdir(dir)).filter(isValidName).sort().reverse();
@@ -415,7 +418,7 @@ async function listBackups() {
     try {
       meta = JSON.parse(await fsp.readFile(path.join(dir, sidecarName(name)), 'utf8'));
     } catch {
-      meta = { created_at: stat.mtime.toISOString() }; // z. B. manuell hineinkopiert
+      meta = { created_at: stat.mtime.toISOString() }; // e.g. copied in by hand
     }
     const kind = kindOf(name);
     list.push({ ...meta, name, kind, size: stat.size, deletable: kind !== 'pre-restore' });
@@ -423,7 +426,7 @@ async function listBackups() {
   return list;
 }
 
-/** Absoluter Pfad eines vorhandenen Backups (400 bei ungültigem Namen, 404 wenn nicht da). */
+/** Absolute path of an existing backup (400 for an invalid name, 404 if it is not there). */
 function backupPath(name) {
   if (!isValidName(name)) throw httpError(400, 'Ungültiger Backup-Name.');
   const file = path.join(backupDir(), name);
@@ -440,7 +443,7 @@ async function deleteBackup(name) {
   await fsp.rm(path.join(backupDir(), sidecarName(name)), { force: true });
 }
 
-/** Löscht automatische Backups über `keep` hinaus (manuelle/Pre-Restore bleiben). */
+/** Deletes automatic backups beyond `keep` (manual/pre-restore ones stay). */
 async function pruneAutoBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEEP || 14)) {
   const autos = (await listBackups()).filter((b) => b.kind === 'auto');
   const remove = autos.slice(Math.max(0, keep));
@@ -449,10 +452,10 @@ async function pruneAutoBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEEP 
 }
 
 /**
- * Räumt Update-Sicherungen auf: die jüngsten `keep` bleiben (BELEGBAUM_BACKUP_KEEP_UPDATE, Standard 5). Ein noch offenes
- * Update (Marke gesetzt) behält seine Sicherung immer; sie ist der Rückweg.
+ * Tidies up update backups: the latest `keep` stay (BELEGBAUM_BACKUP_KEEP_UPDATE, default 5). An update that is still
+ * open (marker set) always keeps its backup; it is the way back.
  * @param {number} [keep]
- * @returns {Promise<string[]>} Namen der gelöschten Sicherungen
+ * @returns {Promise<string[]>} names of the deleted backups
  */
 async function pruneUpdateBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEEP_UPDATE || 5)) {
   const marke = await db.get("SELECT 1 AS da FROM schema_migrations WHERE id LIKE '~%'").catch(() => null);
@@ -463,25 +466,25 @@ async function pruneUpdateBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEE
   return weg.map((b) => b.name);
 }
 
-/** Versionen von pg_dump und Server – die Hauptversionen müssen übereinstimmen (siehe pgTool). */
+/** Versions of pg_dump and server – the major versions must match (see pgTool). */
 async function toolsInfo() {
   let dumpVersion = null;
   try {
     dumpVersion = (await runTool(await pgTool('pg_dump', 'BELEGBAUM_PG_DUMP'), ['--version'])).stdout.trim();
   } catch {
-    /* Werkzeug fehlt – wird unten als inkompatibel gemeldet */
+    /* tool is missing – reported as incompatible below */
   }
   let restoreVersion = null;
   try {
     restoreVersion = (await runTool(await pgTool('pg_restore', 'BELEGBAUM_PG_RESTORE'), ['--version'])).stdout.trim();
   } catch {
-    /* Werkzeug fehlt – gilt unten als inkompatibel */
+    /* tool is missing – counts as incompatible below */
   }
   let psqlVersion = null;
   try {
     psqlVersion = (await runTool(await pgTool('psql', 'BELEGBAUM_PSQL'), ['--version'])).stdout.trim();
   } catch {
-    /* psql fehlt: das Zurückspielen geht nicht (restoreInOneTransaction) */
+    /* psql is missing: restoring does not work (restoreInOneTransaction) */
   }
   const serverMajor = await serverMajorVersion();
   const dumpMajor = parseToolMajor(dumpVersion);
@@ -491,7 +494,7 @@ async function toolsInfo() {
     pg_restore_version: restoreVersion,
     psql_version: psqlVersion,
     server_major: serverMajor,
-    // Beide Werkzeuge müssen zur Server-Hauptversion passen: das eine macht die Sicherung, das andere ist der Rückweg
+    // Both tools must match the server's major version: one makes the backup, the other is the way back
     compatible: serverMajor !== null && dumpMajor === serverMajor && restoreMajor === serverMajor && psqlVersion !== null,
   };
 }
@@ -500,7 +503,7 @@ async function toolsInfo() {
  * Restore
  * ------------------------------------------------------------------ */
 
-/** Prüft das Archiv, entpackt es nach `staging` und liefert das Manifest. */
+/** Checks the archive, unpacks it to `staging` and returns the manifest. */
 async function extractAndValidate(archivePath, staging) {
   let names;
   let types;
@@ -508,7 +511,7 @@ async function extractAndValidate(archivePath, staging) {
     names = (await runTool('tar', ['-tzf', archivePath], { env: process.env })).stdout.split('\n').filter(Boolean);
     const verbose = (await runTool('tar', ['-tvzf', archivePath], { env: process.env })).stdout.split('\n').filter(Boolean);
     types = verbose.map((l) => l[0]);
-    // Entpackte Größe und Anzahl vorab begrenzen (Dekompressionsbombe füllt sonst die Platte)
+    // Limit unpacked size and count in advance (otherwise a decompression bomb fills the disk)
     const total = verbose.reduce((sum, l) => sum + (Number(l.trim().split(/\s+/)[2]) || 0), 0);
     const maxBytes = Number(process.env.BELEGBAUM_RESTORE_MAX_BYTES || 20 * 1024 ** 3);
     if (verbose.length > 200000 || total > maxBytes) throw Object.assign(new Error('zu groß'), { tooLarge: true });
@@ -533,7 +536,9 @@ async function extractAndValidate(archivePath, staging) {
   return manifest;
 }
 
-/** Manifest einer Sicherung lesen, ohne das Archiv zu entpacken (nur zur Anzeige; die Prüfung macht extractAndValidate). */
+/**
+ * Read the manifest of a backup without unpacking the archive (for display only; extractAndValidate does the check).
+ */
 async function readManifest(archivePath) {
   try {
     return JSON.parse((await runTool('tar', ['-xzOf', archivePath, 'manifest.json'], { env: process.env })).stdout);
@@ -543,12 +548,13 @@ async function readManifest(archivePath) {
 }
 
 /**
- * Was beim Zurückspielen der Sicherung verloren ginge: Kettenglieder und Archivversionen, die jetzt in der Datenbank
- * stehen und im Stand der Sicherung nicht vorhanden waren (auch ganze Firmen), und Benutzer, die erst nach der Sicherung
- * angelegt wurden. Weicht die Kette von der der Sicherung ab (anderer letzter Hash an der Stelle der Sicherung, etwa nach
- * einem früheren Rückweg), ist die Zahl eine Obergrenze (`abweichend`). `null`, wenn die Sicherung keinen Kettenstand trägt
- * (ältere Sicherungen). Der jetzige Stand bleibt nur in der „pre-restore“-Sicherung.
- * @returns {Promise<{ firmen: { company_id: number, name: string, chain_links: number, archive_versions: number, abweichend: boolean }[], benutzer: { id: number, email: string }[] } | null>}
+ * What restoring the backup would lose: chain links and archive versions that are in the database now and did not exist
+ * in the state of the backup (also whole companies), and users who were only created after the backup. If the chain
+ * differs from that of the backup (different last hash at the position of the backup, for instance after an earlier way
+ * back), the number is an upper limit (`abweichend`). `null` if the backup carries no chain state (older backups).
+ * The present state remains only in the "pre-restore" backup.
+ * @returns {Promise<{ firmen: { company_id: number, name: string, chain_links: number, archive_versions: number,
+ *   abweichend: boolean }[], benutzer: { id: number, email: string }[] } | null>}
  */
 async function verlusteGegen(manifest) {
   if (!manifest || !Array.isArray(manifest.chain)) return null;
@@ -559,11 +565,12 @@ async function verlusteGegen(manifest) {
             (SELECT COUNT(*) FROM archive_documents d WHERE d.company_id = c.id)::int AS archive_versions
        FROM companies c ORDER BY c.id`
   );
-  /** Verlust einer Reihe (Kette oder Archiv): Anzahl und, wenn bekannt, der Hash des letzten Eintrags der Sicherung prüfen. */
+  /** Loss of one series (chain or archive): the count and, if known, check the hash of the last entry of the backup. */
   const reihe = async (tabelle, ordnung, firma, aktuell, vorher, hashVorher) => {
     if (!vorher) return { weg: aktuell, abweichend: false };
-    // Kürzer als die Sicherung: die jetzige Kette ist nicht deren Fortsetzung (etwa nach einem früheren Rückweg); wie viel
-    // davon in der Sicherung steht, lässt sich ohne ihre Hashliste nicht sagen → Obergrenze
+    // Shorter than the backup: the present chain is not its continuation (for instance after an earlier way back); how
+    // much
+    // of it is in the backup cannot be said without its list of hashes → upper limit
     if (aktuell < vorher) return { weg: aktuell, abweichend: true };
     if (hashVorher) {
       const g = await db.get(`SELECT hash FROM ${tabelle} WHERE company_id=? ORDER BY ${ordnung} OFFSET ? LIMIT 1`, firma, vorher - 1);
@@ -586,12 +593,12 @@ async function verlusteGegen(manifest) {
   return { firmen, benutzer };
 }
 
-/** Nichts geht verloren? (`null` = unbekannt zählt nicht als „nichts“.) */
+/** Is nothing lost? (`null` = unknown does not count as "nothing".) */
 function verlusteLeer(v) {
   return !!v && v.firmen.length === 0 && v.benutzer.length === 0;
 }
 
-/** Verluste als Sätze für Ausgabe und Kettenglied. */
+/** Losses as sentences for output and chain link. */
 function verlusteText(v) {
   const zeilen = v.firmen.map((f) => {
     const teile = [];
@@ -617,7 +624,7 @@ async function appendRestoreLog(entry) {
   await fsp.appendFile(path.join(dir, RESTORE_LOG), JSON.stringify(entry) + '\n');
 }
 
-/** Restore-Verlauf, neueste zuerst. */
+/** Restore history, newest first. */
 async function readRestoreLog(limit = 50) {
   const file = path.join(backupDir(), RESTORE_LOG);
   if (!fs.existsSync(file)) return [];
@@ -627,16 +634,16 @@ async function readRestoreLog(limit = 50) {
     try {
       entries.push(JSON.parse(line));
     } catch {
-      /* defekte Zeile überspringen */
+      /* skip a broken line */
     }
   }
   return entries;
 }
 
 /**
- * Stellt die gesamte Instanz aus einem Archiv wieder her.
- * `migrate: false` (nur `scripts/wartung.js zurueck`): den Stand des Backups lassen, wie er ist – der Rückweg zum vorherigen
- * Programmstand darf nicht wieder auf den neuen Stand migrieren.
+ * Restores the entire instance from an archive.
+ * `migrate: false` (only `scripts/wartung.js zurueck`): leave the state of the backup as it is – the way back to the
+ * previous program version must not migrate to the new state again.
  * @param {{ archivePath: string, label: string, userId?: number|null, migrate?: boolean }} opts
  */
 async function restoreBackup({ archivePath, label, userId = null, migrate = true }) {
@@ -649,11 +656,12 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
     const staging = await fsp.mkdtemp(path.join(dir, '.restore-'));
     let entered = false;
     let preName = null;
-    let eingespielt = false; // ab hier hat sich die Datenbank geändert; davor ist ein Abbruch folgenlos (eine Transaktion)
+    let eingespielt = false; // from here on the database has changed; before that an abort has no consequences (one transaction)
     try {
       const manifest = await extractAndValidate(archivePath, staging);
-      // Erst in den Wartungsmodus, dann Verluste zählen und den jetzigen Stand sichern: so steht in der Sicherung und in der
-      // Verlustzahl alles, was vor dem Wartungsmodus bestätigt wurde, und nichts kommt mehr dazu
+      // First switch to maintenance mode, then count losses and back up the present state: this way the backup and the
+      // number
+      // of losses contain everything confirmed before maintenance mode, and nothing more is added
       maintenance.enter('restore');
       entered = true;
       await maintenance.waitForIdle({ exclude: 1 });
@@ -667,20 +675,21 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
       try {
         await restoreInOneTransaction(path.join(staging, 'db.dump'), env);
       } catch (e) {
-        // Rohtext (pg_restore/psql) nur ins Fehlerprotokoll; Oberfläche und API bekommen einen verständlichen Satz
+        // Raw text (pg_restore/psql) only to the error log; interface and API get a sentence people can understand
         throw Object.assign(httpError(500, RESTORE_FEHLER), { roh: e.message });
       }
       eingespielt = true;
       const migriert = migrate ? ((await db.migrate()) || {}).applied || [] : [];
-      // Ein Restore setzt Zeilen und Löschvermerke zurück, ohne selbst welche zu erzeugen: Apps müssen alles neu laden.
+      // A restore resets rows and deletion notes without creating any itself: apps must load everything again.
       await require('./sync').markReset(`backup_restored:${label}`);
-      // Nach dem Einspielen gelten Sitzungen wieder, die zum Backup-Zeitpunkt gültig waren (Passwörter, entfernte
-      // Mitglieder, Portal-Kunden) → alle Sitzungen beenden; jeder meldet sich mit dem Stand des Backups neu an.
+      // After the restore, sessions that were valid at the time of the backup are valid again (passwords, removed
+      // members,
+      // portal clients) → end all sessions; everyone signs in again with the state of the backup.
       await db.run('UPDATE users SET token_version = token_version + 1');
       await db.run('UPDATE clients SET portal_token_version = portal_token_version + 1');
       const uploads = await copyFlatFiles(path.join(staging, 'uploads'), uploadDir());
 
-      // Den Restore selbst in der GoBD-Kette jeder Firma dokumentieren und die Kette prüfen.
+      // Document the restore itself in the GoBD chain of every company and verify the chain.
       const actor = userId ? await db.get('SELECT id FROM users WHERE id=?', userId) : null;
       const message = `Datensicherung ${label} (Stand ${manifest.created_at}) wiederhergestellt; vorheriger Zustand gesichert in ${pre.name}` +
         (migriert.length ? `; danach migriert: ${migriert.join(', ')}` : '') +
@@ -691,7 +700,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
         const v = await archive.verify(c.id);
         verify.push({ company_id: c.id, ok: v.ok });
       }
-      // Das Protokoll der Update-Läufe hält fest, dass dieser Stand zurückgespielt wurde (beendet ein offenes Update)
+      // The log of the update runs records that this state was restored (ends an open update)
       await require('./wartung').protokolliereRueckweg({ sicherung: label, quelle: migrate ? 'wiederherstellen' : 'zurueck' })
         .catch((e) => console.error(`Hinweis: Das Update-Protokoll ließ sich nicht schreiben (${e.message}).`));
       Object.assign(entry, { ok: true, backup_created_at: manifest.created_at, uploads_restored: uploads, verify });
@@ -707,7 +716,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
     } catch (e) {
       entry.error = e.message;
       e.veraendert = eingespielt;
-      // Nichts eingespielt (eine Transaktion, zurückgerollt): die Sicherung des unveränderten Stands ist überflüssig
+      // Nothing was applied (one transaction, rolled back): the backup of the unchanged state is superfluous
       if (!eingespielt && preName) {
         await fsp.rm(path.join(dir, preName), { force: true }).catch(() => {});
         await fsp.rm(path.join(dir, sidecarName(preName)), { force: true }).catch(() => {});
@@ -725,7 +734,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
 }
 
 module.exports = {
-  // Betrieb
+  // operation
   createBackup,
   listBackups,
   backupPath,
@@ -741,7 +750,7 @@ module.exports = {
   toolsInfo,
   backupDir,
   uploadDir,
-  // reine Funktionen (Tests)
+  // pure functions (tests)
   pgEnv,
   dumpArgs,
   psqlArgs,

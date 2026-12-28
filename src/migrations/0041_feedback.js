@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Rückmeldungen aus der Oberfläche (Knopf „Feedback“): Fehler, Störendes, Ideen. Bleiben in der Instanz; der Betreiber
- * liest sie mit `deploy/belegbaum-host feedback` oder in der Datenbank. Firma und Benutzer werden beim Löschen auf NULL
- * gesetzt, damit die Rückmeldung erhalten bleibt.
+ * Feedback from the interface (button "Feedback"): errors, annoyances, ideas. It stays in the instance; the operator
+ * reads it with `deploy/belegbaum-host feedback` or in the database. On deletion, company and user are set to NULL,
+ * so that the feedback is kept.
  */
 module.exports = {
   id: '0041_feedback',

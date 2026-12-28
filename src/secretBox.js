@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Verschlüsselung gespeicherter Zugangsdaten (Zahlungsanbieter, SMTP-Passwort, TOTP-Secrets).
+ * Encryption of stored credentials (payment providers, SMTP password, TOTP secrets).
  *
- * AES-256-GCM, Schlüssel = SHA-256(BELEGBAUM_SECRET | 'gateways'). Format: `v1:<base64(iv|tag|daten)>`.
- * Wird BELEGBAUM_SECRET geändert, sind gespeicherte Zugangsdaten nicht mehr lesbar und müssen neu
- * eingetragen werden (`open()` wirft dann).
+ * AES-256-GCM, key = SHA-256(BELEGBAUM_SECRET | 'gateways'). Format: `v1:<base64(iv|tag|data)>`.
+ * If BELEGBAUM_SECRET is changed, stored credentials can no longer be read and must be entered
+ * again (`open()` then throws).
  */
 const crypto = require('crypto');
 
@@ -16,7 +16,7 @@ function key() {
   return crypto.createHash('sha256').update(`${secret}|gateways`).digest();
 }
 
-/** Objekt verschlüsseln. */
+/** Encrypt an object. */
 function seal(value) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key(), iv);
@@ -24,7 +24,7 @@ function seal(value) {
   return PREFIX + Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
 }
 
-/** Entschlüsseln; leerer Text ergibt `{}`, manipulierte oder fremd verschlüsselte Daten werfen. */
+/** Decrypt; an empty text yields `{}`, manipulated data or data encrypted elsewhere throws. */
 function open(text) {
   if (!text) return {};
   if (!String(text).startsWith(PREFIX)) throw new Error('Unbekanntes Format der Zugangsdaten');
@@ -35,18 +35,18 @@ function open(text) {
   return JSON.parse(plain);
 }
 
-/** Einzelnen Text verschlüsseln (Passwort, TOTP-Secret); leerer Text bleibt leer. */
+/** Encrypt a single text (password, TOTP secret); an empty text stays empty. */
 function sealText(value) {
   return value ? seal({ v: String(value) }) : '';
 }
 
-/** Ist der gespeicherte Wert bereits verschlüsselt? */
+/** Is the stored value already encrypted? */
 const isSealed = (value) => String(value || '').startsWith(PREFIX);
 
 /**
- * Gespeicherten Text lesen: Verschlüsseltes (`v1:`) wird entschlüsselt, Altbestand im
- * Klartext unverändert zurückgegeben – so klappt die Umstellung ohne Stichtag. Nicht entschlüsselbar (z. B. nach
- * Wechsel von BELEGBAUM_SECRET) → '' (Wert muss neu eingetragen bzw. die 2FA zurückgesetzt werden).
+ * Read a stored text: encrypted text (`v1:`) is decrypted, older data in plain text is
+ * returned unchanged – so the changeover works without a cut-off date. Not decryptable (e.g. after
+ * changing BELEGBAUM_SECRET) → '' (the value must be entered again, or the 2FA reset).
  */
 function openText(value) {
   if (!value) return '';

@@ -53,7 +53,7 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Gruppenweite Produktpreise. */
+/** Product prices for the whole group. */
 router.get('/:id/prices', async (req, res) => {
   const g = await db.get('SELECT id FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!g) return res.status(404).json({ error: 'Kundengruppe nicht gefunden' });

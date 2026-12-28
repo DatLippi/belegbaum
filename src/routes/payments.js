@@ -14,8 +14,8 @@ const { getInvoice } = require('../documents');
 const { httpError } = require('../errorHandler');
 
 /**
- * Rechnung für eine manuelle Zahlung prüfen (in der Transaktion, Zeile gesperrt): gehört zum Kunden, ist ausgestellt
- * (kein Entwurf/Storno) und der Betrag übersteigt den offenen Rest nicht – ohne die gerade geänderte Zahlung selbst.
+ * Check an invoice for a manual payment (in the transaction, row locked): it belongs to the client, is issued
+ * (no draft/cancellation) and the amount does not exceed the open rest – not counting the payment being changed.
  */
 async function assertPayable(t, companyId, { invoiceId, clientId, amount, excludePaymentId = 0 }) {
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, companyId);
@@ -34,7 +34,7 @@ async function assertPayable(t, companyId, { invoiceId, clientId, amount, exclud
   if (amount > open + 0.005) throw httpError(400, `Betrag ${amount} übersteigt den offenen Betrag ${open} der Rechnung „${inv.number}“`);
 }
 
-/** Nach Zahlungsänderungen neue Archivversion der betroffenen Rechnungen (Stand bezahlt/offen, GoBD). */
+/** After changes to payments a new archive version of the invoices concerned (state paid/open, GoBD). */
 async function archiveInvoices(req, ids) {
   for (const id of new Set(ids.filter(Boolean).map(Number))) {
     const inv = await getInvoice(req.company.id, id);
@@ -158,7 +158,7 @@ router.put('/:id', async (req, res) => {
   await assertOwned(req.company.id, { client: b.client_id, invoice: b.invoice_id });
   assertPeriodOpen(req.company, p.payment_date);
   assertPeriodOpen(req.company, b.payment_date);
-  // Gleiche Regeln wie beim Erfassen: Betrag > 0, bekannte Zahlungsart, Rechnung des Kunden, kein Überzahlen
+  // Same rules as when recording: amount > 0, known payment method, invoice of the client, no overpayment
   const next = {
     amount: b.amount !== undefined ? round(b.amount) : Number(p.amount),
     method: b.method !== undefined ? b.method : p.method,

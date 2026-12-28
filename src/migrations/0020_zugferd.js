@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * ZUGFeRD/Factur-X: Firmen können Rechnungs-PDFs als PDF/A-3 mit eingebetteter E-Rechnung (CII, Profil EN 16931)
- * erzeugen lassen. Standardmäßig aus – bestehende Installationen behalten ihr bisheriges PDF.
+ * ZUGFeRD/Factur-X: companies can have invoice PDFs generated as PDF/A-3 with an embedded e-invoice (CII, profile
+ * EN 16931). Off by default – existing installations keep their previous PDF.
  */
 module.exports = {
   id: '0020_zugferd',

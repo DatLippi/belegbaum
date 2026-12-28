@@ -1,25 +1,26 @@
 'use strict';
 
 /**
- * Feedback-Knopf der Oberfläche.
+ * Feedback button of the interface.
  *
- * `BELEGBAUM_FEEDBACK` legt fest, wohin eine Rückmeldung geht:
- * - leer oder `intern` (Standard): in die Tabelle `feedback` dieser Instanz; der Betreiber liest sie mit
- *   `deploy/belegbaum-host feedback`. Funktioniert auch im Offline-Betrieb.
- * - eine https-Adresse (z. B. die Issue-Seite des Repos auf GitHub): der Knopf öffnet diese Seite.
- * - `aus`: kein Knopf.
+ * `BELEGBAUM_FEEDBACK` determines where feedback goes:
+ * - empty or `intern` (default): into the table `feedback` of this instance; the operator reads it with
+ *   `deploy/belegbaum-host feedback`. Also works in offline mode.
+ * - an https address (e.g. the issue page of the repo on GitHub): the button opens this page.
+ * - `aus`: no button.
  *
- * `BELEGBAUM_FEEDBACK_MAIL` (Komma-Liste): Bei internem Feedback geht zusätzlich eine Benachrichtigung an diese
- * Adressen, über den Systemmail-Server der Instanz (`BELEGBAUM_SMTP_*`, siehe accountVerify.sendSystemMail). Das ist
- * der Server des Betreibers, kein Ziel, das eine Firma einträgt; die Offline-Sperre gilt dafür deshalb nicht. Die
- * Mail läuft nach dem Speichern im Hintergrund: Scheitert sie, bleibt die Rückmeldung trotzdem gespeichert.
+ * `BELEGBAUM_FEEDBACK_MAIL` (comma-separated list): with internal feedback, a notification also goes to these
+ * addresses,
+ * via the system mail server of the instance (`BELEGBAUM_SMTP_*`, see accountVerify.sendSystemMail). That is the
+ * operator's server, not a target entered by a company; the offline block therefore does not apply to it. The mail runs
+ * in the background after saving: if it fails, the feedback is stored all the same.
  */
 
 const db = require('./db');
 
 const KINDS = ['bug', 'stoert', 'idee'];
 
-/** `{ mode: 'intern' }`, `{ mode: 'link', url }` oder `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
+/** `{ mode: 'intern' }`, `{ mode: 'link', url }` or `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
 function target(env = process.env) {
   const v = String(env.BELEGBAUM_FEEDBACK || '').trim();
   if (!v || v.toLowerCase() === 'intern') return { mode: 'intern' };
@@ -28,7 +29,7 @@ function target(env = process.env) {
   return { mode: 'intern' };
 }
 
-/** Speichert eine Rückmeldung; wirft 400 bei leerer oder zu langer Nachricht. */
+/** Stores a piece of feedback; throws 400 if the message is empty or too long. */
 async function save({ companyId, userId, kind, message, page, userAgent, appVersion }) {
   const text = String(message || '').trim();
   if (!text) throw Object.assign(new Error('Bitte beschreiben, was passiert ist.'), { status: 400 });
@@ -51,7 +52,7 @@ async function save({ companyId, userId, kind, message, page, userAgent, appVers
 
 const ART = { bug: 'Fehler', stoert: 'Stört', idee: 'Idee' };
 
-/** Empfänger aus BELEGBAUM_FEEDBACK_MAIL. @param {NodeJS.ProcessEnv} [env] */
+/** Recipients from BELEGBAUM_FEEDBACK_MAIL. @param {NodeJS.ProcessEnv} [env] */
 function empfaenger(env = process.env) {
   return String(env.BELEGBAUM_FEEDBACK_MAIL || '')
     .split(',')
@@ -59,7 +60,7 @@ function empfaenger(env = process.env) {
     .filter((s) => /^[^\s@]+@[^\s@]+$/.test(s));
 }
 
-/** Betreff und Text der Benachrichtigung (ohne Datenbankzugriff, damit testbar). */
+/** Subject and text of the notification (without database access, so that it can be tested). */
 function mailInhalt(f, { email = '', firma = '', instanz = '' } = {}) {
   const art = ART[f.kind] || f.kind;
   const subject = `[Belegbaum-Feedback] ${art}${firma ? ` · ${firma}` : ''}`;
@@ -80,7 +81,7 @@ function mailInhalt(f, { email = '', firma = '', instanz = '' } = {}) {
   return { subject, text };
 }
 
-/** Benachrichtigung an BELEGBAUM_FEEDBACK_MAIL; liefert die Ergebnisse je Empfänger. */
+/** Notification to BELEGBAUM_FEEDBACK_MAIL; returns the results per recipient. */
 async function benachrichtigen(f) {
   const an = empfaenger();
   if (!an.length) return [];

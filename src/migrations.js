@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Versioniertes Migrationssystem.
+ * Versioned migration system.
  *
- * - `0001_baseline` ist das bestehende Schema (`SCHEMA` aus `db.js`), damit die
- *   Historie der bestehenden Datenbank lückenlos erfasst ist.
- * - Neue Änderungen gehören als nummerierte Datei in `src/migrations/` (z. B.
- *   `0003_add_xyz.js`) mit `module.exports = { id, up(exec) }`. Sie laufen genau
- *   einmal und werden in `schema_migrations` protokolliert.
- * - Die Baseline selbst wird nicht mehr verändert; sie dient nur als Ausgangspunkt.
+ * - `0001_baseline` is the existing schema (`SCHEMA` from `db.js`), so that the
+ *   history of the existing database is recorded without gaps.
+ * - New changes belong in `src/migrations/` as a numbered file (e.g.
+ *   `0003_add_xyz.js`) with `module.exports = { id, up(exec) }`. They run exactly
+ *   once and are recorded in `schema_migrations`.
+ * - The baseline itself is no longer changed; it only serves as the starting point.
  */
 
 const fs = require('fs');
@@ -43,7 +43,7 @@ async function runMigrations(baseline, { logger = console } = {}) {
   for (const m of migrations) {
     if (applied.has(m.id)) continue;
     await db.tx(async (t) => {
-      // Indizes auf großen Tabellen dürfen länger dauern als das allgemeine Statement-Limit
+      // Indexes on large tables may take longer than the general statement limit
       await t.exec('SET LOCAL statement_timeout = 0');
       await m.up((sql) => t.exec(sql));
       await t.run('INSERT INTO schema_migrations (id) VALUES (?)', m.id);

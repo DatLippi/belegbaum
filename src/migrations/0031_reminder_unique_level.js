@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Mahnungen idempotent: je Rechnung und Mahnstufe höchstens eine (nicht fehlgeschlagene) Mahnung. Parallele Läufe
- * oder ein Fehler nach dem Versand führten sonst zu Doppelmails und doppelten Gebühren. Vorhandene Dubletten werden
- * als `duplicate` markiert (nicht gelöscht), damit der Index angelegt werden kann.
+ * Idempotent reminders: at most one (not failed) reminder per invoice and dunning level. Otherwise parallel runs
+ * or an error after sending led to duplicate mails and duplicate fees. Existing duplicates are marked as
+ * `duplicate` (not deleted), so that the index can be created.
  */
 module.exports = {
   id: '0031_reminder_unique_level',

@@ -5,22 +5,22 @@ const db = require('./db');
 
 const round = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-/** E-Mail-Adresse vereinheitlichen (getrimmt, kleingeschrieben) – Grundlage für Login, Dubletten und Admin-Abgleich. */
+/** Normalise an email address (trimmed, lower case) – the basis for login, duplicates and matching admins. */
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
-/** Leere Datums-/Textwerte zu NULL machen (PostgreSQL mag kein '' in DATE). */
+/** Turn empty date/text values into NULL (PostgreSQL does not like '' in DATE). */
 function emptyToNull(v) {
   if (v === undefined || v === null) return null;
   if (typeof v === 'string' && v.trim() === '') return null;
   return v;
 }
 
-/** true, wenn die Position eine Anzahlungs-Abzugszeile einer Schlussrechnung ist. */
+/** true if the item is a deposit deduction line of a final invoice. */
 const isDepositDeduction = (it) => !!(it && it.deposit_invoice_id);
 
 const DEFAULT_TIMEZONE = 'Europe/Berlin';
 
-/** Gültige IANA-Zeitzone oder `null` (z. B. für einen Tippfehler in BELEGBAUM_TIMEZONE). */
+/** Valid IANA time zone or `null` (e.g. for a typo in BELEGBAUM_TIMEZONE). */
 function validTimeZone(name) {
   const tz = String(name || '').trim();
   if (!tz) return null;
@@ -33,12 +33,12 @@ function validTimeZone(name) {
 }
 
 /**
- * Zeitzone der Geschäftsdaten („heute“): Rechnungs-/Zahlungsdatum, Fälligkeit, Periodensperre, Scheduler, Nummern-Muster.
- * Server und Datenbank laufen oft in UTC – deren Datum wäre in Deutschland bis 1 bzw. 2 Uhr noch der Vortag.
+ * Time zone of the business data ("today"): invoice/payment date, due date, period lock, scheduler, number patterns.
+ * Server and database often run in UTC – in Germany their date would still be the previous day until 1 or 2 am.
  */
 const BUSINESS_TZ = validTimeZone(process.env.BELEGBAUM_TIMEZONE) || DEFAULT_TIMEZONE;
 
-/** Datum und Uhrzeit in der Geschäftszeitzone als Zahlen-Strings (`year`, `month`, `day`, `hour`, `minute`, `second`). */
+/** Date and time in the business time zone as numeric strings (`year`, `month`, `day`, `hour`, `minute`, `second`). */
 function businessClock(now = new Date(), tz = BUSINESS_TZ) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
@@ -47,36 +47,36 @@ function businessClock(now = new Date(), tz = BUSINESS_TZ) {
   return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute'), second: get('second') };
 }
 
-/** Heutiges Kalenderdatum in der Geschäftszeitzone als 'YYYY-MM-DD' (nicht das UTC-Datum). */
+/** Today's calendar date in the business time zone as 'YYYY-MM-DD' (not the UTC date). */
 function businessToday(now = new Date(), tz = BUSINESS_TZ) {
   const c = businessClock(now, tz);
   return `${c.year}-${c.month}-${c.day}`;
 }
 
-/** Kalenderdatum ('YYYY-MM-DD') plus `days` Tage – reine Datumsrechnung ohne Zeitzone. */
+/** Calendar date ('YYYY-MM-DD') plus `days` days – pure date arithmetic without a time zone. */
 function addDays(isoDate, days) {
   const d = new Date(`${String(isoDate).slice(0, 10)}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + (Number(days) || 0));
   return d.toISOString().slice(0, 10);
 }
 
-/** Die letzten `count` Monate bis einschließlich `month` ('YYYY-MM'), aufsteigend. */
+/** The last `count` months up to and including `month` ('YYYY-MM'), ascending. */
 function lastMonths(month, count) {
   const [y, m] = String(month).split('-').map(Number);
   return Array.from({ length: count }, (_, i) => new Date(Date.UTC(y, m - 1 - (count - 1 - i), 1)).toISOString().slice(0, 7));
 }
 
 /**
- * Berechnet Summen einer Rechnung/Angebots-Positionenliste.
+ * Calculates the totals of an invoice/quote item list.
  *
- * Der Belegrabatt (Prozent oder Betrag) bezieht sich nur auf die regulären Positionen.
- * Anzahlungs-Abzugszeilen (`deposit_invoice_id` gesetzt, negative Menge) sind bereits
- * abgerechnete Nettobeträge und werden weder rabattiert noch in die Rabattbasis
- * einbezogen – sonst würde z. B. ein 10-%-Rabatt auch auf den Abzug wirken und die
- * Schlussrechnung ergäbe nicht „Angebot − Anzahlungen“. Ohne Abzugszeilen ist das
- * Ergebnis identisch zur bisherigen Berechnung (Rabattbasis = Zwischensumme).
+ * The document discount (percentage or amount) refers only to the regular items.
+ * Deposit deduction lines (`deposit_invoice_id` set, negative quantity) are net amounts
+ * already invoiced and are neither discounted nor included in the discount base –
+ * otherwise a 10 % discount, for example, would also apply to the deduction, and the
+ * final invoice would not come to "quote − deposits". Without deduction lines the
+ * result is identical to the previous calculation (discount base = subtotal).
  *
- * `tax_breakdown` liefert je Steuersatz die (rabattierte) Bemessungsgrundlage und die Steuer.
+ * `tax_breakdown` returns the (discounted) taxable amount and the tax per tax rate.
  */
 function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   const normItems = (items || []).map((it) => {
@@ -90,7 +90,7 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   });
 
   const subtotal = round(normItems.reduce((s, it) => s + it.line_total, 0));
-  // Rabattbasis: nur reguläre Positionen (ohne Anzahlungsabzüge)
+  // Discount base: only regular items (without deposit deductions)
   const base = round(normItems.reduce((s, it) => s + (isDepositDeduction(it) ? 0 : it.line_total), 0));
 
   let discountTotal = 0;
@@ -123,7 +123,7 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   return { items: normItems, subtotal, discount_total: discountTotal, tax_total: taxTotal, total, tax_breakdown };
 }
 
-/** Nummern-Muster auflösen: {prefix} {YYYY} {YY} {MM} {0000} {SEQ} */
+/** Resolve number patterns: {prefix} {YYYY} {YY} {MM} {0000} {SEQ} */
 function formatNumber(pattern, prefix, seq, now = new Date()) {
   const { year, month } = businessClock(now);
   return String(pattern || '{prefix}{YYYY}-{0000}')
@@ -135,7 +135,7 @@ function formatNumber(pattern, prefix, seq, now = new Date()) {
     .replace(/\{(0+)\}/g, (_, zeros) => String(seq).padStart(zeros.length, '0'));
 }
 
-/** Nächste Rechnungs-/Angebots-/Zahlungs-/Gutschrift-/Proforma-Nummer erzeugen. */
+/** Create the next invoice/quote/payment/credit note/pro forma number. */
 async function nextNumber(companyOrId, kind, q = db) {
   const companyId = typeof companyOrId === 'object' ? companyOrId.id : companyOrId;
   const map = {
@@ -146,8 +146,8 @@ async function nextNumber(companyOrId, kind, q = db) {
     proforma: ['proforma_prefix', 'proforma_next_number', 'proforma_number_pattern'],
   };
   const [prefixCol, nextCol, patternCol] = map[kind] || map.invoice;
-  // Lesen und Hochzählen in EINER Anweisung (Zeilensperre bis zum Ende der Transaktion): parallele Belege bekommen
-  // nie dieselbe Nummer
+  // Reading and counting up in ONE statement (row lock until the end of the transaction): parallel documents
+  // never get the same number
   const row = await q.get(
     `UPDATE companies SET ${nextCol} = COALESCE(${nextCol}, 1) + 1 WHERE id = ?
      RETURNING ${nextCol} - 1 AS seq, ${prefixCol} AS prefix, ${patternCol} AS pattern`,
@@ -163,7 +163,7 @@ function token(bytes = 24) {
 
 async function log(companyId, userId, entity, entityId, action, rawMessage = '', q = db) {
   const archive = require('./archive');
-  // Texte aus Importen, Dateien usw. erreichen log() auch ohne Anfragekörper → hier ebenfalls bereinigen
+  // Texts from imports, files etc. reach log() without a request body too → clean them here as well
   const message = require('./http').wellFormed(rawMessage == null ? '' : rawMessage);
   const insertActivity = (exec) =>
     exec.run(
@@ -183,7 +183,7 @@ async function log(companyId, userId, entity, entityId, action, rawMessage = '',
     message,
     payload: { action, entity, entity_id: entityId || null, message },
   };
-  // Protokoll und Hash-Kette atomar in derselben Transaktion schreiben.
+  // Write the log entry and the hash chain atomically in the same transaction.
   if (q === db) {
     await db.tx(async (t) => {
       await insertActivity(t);
@@ -196,8 +196,8 @@ async function log(companyId, userId, entity, entityId, action, rawMessage = '',
 }
 
 /* ------------------------------------------------------------------ *
- * Periodensperre (GoBD): Datensätze bis einschließlich lock_date sind
- * unveränderlich. Verstöße lösen einen Fehler mit HTTP-Status 423 aus.
+ * Period lock (GoBD): records up to and including lock_date are
+ * immutable. Violations raise an error with HTTP status 423.
  * ------------------------------------------------------------------ */
 class PeriodLockedError extends Error {
   constructor(message) {
@@ -208,8 +208,8 @@ class PeriodLockedError extends Error {
 }
 
 /**
- * Datum für die Periodensperre als JJJJ-MM-TT (leer = heute). Andere Schreibweisen, die PostgreSQL ebenfalls annimmt
- * (`20250105`, `Jan 5 2025`), würden den Textvergleich umgehen → 400 statt still „offen“ (fail closed).
+ * Date for the period lock as YYYY-MM-DD (empty = today). Other spellings that PostgreSQL accepts as well
+ * (`20250105`, `Jan 5 2025`) would bypass the text comparison → 400 instead of silently "open" (fail closed).
  */
 function periodDate(dateStr) {
   const s = String(dateStr == null ? '' : dateStr).trim();
@@ -222,14 +222,14 @@ function periodDate(dateStr) {
   return `${m[1]}-${m[2]}-${m[3]}`;
 }
 
-/** true, wenn ein Datum innerhalb der gesperrten Periode liegt (wirft 400 bei ungültigem Datum). */
+/** true if a date lies within the locked period (throws 400 for an invalid date). */
 function periodLocked(company, dateStr) {
   const d = periodDate(dateStr);
   if (!company || !company.lock_date) return false;
   return d <= String(company.lock_date).slice(0, 10);
 }
 
-/** Wirft, wenn das Datum in der gesperrten Periode liegt. */
+/** Throws if the date lies in the locked period. */
 function assertPeriodOpen(company, dateStr) {
   if (periodLocked(company, dateStr)) {
     throw new PeriodLockedError(
@@ -239,24 +239,25 @@ function assertPeriodOpen(company, dateStr) {
   }
 }
 
-/** Korrekturfenster nach dem Setzen einer Periodensperre (Tippfehler). */
+/** Correction window after setting a period lock (typo). */
 const LOCK_CORRECTION_MS = 24 * 60 * 60 * 1000;
 
 const lockError = (status, message) => Object.assign(new Error(message), { status });
 const isoDay = (v) => (v ? String(v).slice(0, 10) : null);
 
 /**
- * Prüft eine Änderung der Periodensperre (GoBD-Festschreibung) und liefert die zu speichernden Werte.
+ * Checks a change of the period lock (GoBD finalisation) and returns the values to store.
  *
- * - Vorwärts (später oder erstmals setzen) ist immer erlaubt; die bis dahin endgültige Sperre wird gemerkt.
- * - Zurück (früher oder aufheben) nur der Eigentümer – nicht per API-Token –, binnen 24 Stunden nach dem letzten
- *   Vorwärts-Schritt, mit Begründung und nie hinter die davor endgültige Sperre (`lock_date_prev`).
- * - Sperren ohne `lock_date_set_at` (vor dieser Regel gesetzt) sind sofort endgültig.
+ * - Forward (later, or set for the first time) is always allowed; the lock that was final until then is remembered.
+ * - Back (earlier, or lift it) only by the owner – not via an API token –, within 24 hours after the last
+ *   forward step, with a reason and never before the lock that was final before it (`lock_date_prev`).
+ * - Locks without `lock_date_set_at` (set before this rule) are final at once.
  *
- * @param {any} company Firmenzeile mit lock_date, lock_date_set_at, lock_date_prev
- * @param {any} requested neues Sperrdatum (YYYY-MM-DD) oder leer zum Aufheben
+ * @param {any} company company row with lock_date, lock_date_set_at, lock_date_prev
+ * @param {any} requested new lock date (YYYY-MM-DD) or empty to lift it
  * @param {{ isOwner?: boolean, viaApiToken?: boolean, reason?: string, now?: Date }} [opts]
- * @returns {{ changed: boolean, correction?: boolean, lock_date?: string|null, lock_date_set_at?: Date|null, lock_date_prev?: string|null }}
+ * @returns {{ changed: boolean, correction?: boolean, lock_date?: string|null, lock_date_set_at?: Date|null,
+ *   lock_date_prev?: string|null }}
  */
 function planLockChange(company, requested, { isOwner = false, viaApiToken = false, reason = '', now = new Date() } = {}) {
   const current = isoDay(company.lock_date);
@@ -265,8 +266,8 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
     throw lockError(400, 'Ungültiges Datum.');
   }
   if (next === current) return { changed: false };
-  // Festgeschrieben werden nur vergangene Zeiträume; eine Sperre in der Zukunft würde nach 24 h alle Buchungen
-  // bis dahin unwiderruflich blockieren.
+  // Only past periods are finalised; a lock in the future would irrevocably block all bookings
+  // until then after 24 h.
   if (next && next > businessToday(now)) {
     throw lockError(400, 'Die Periodensperre darf höchstens bis heute reichen.');
   }
@@ -276,8 +277,8 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
   const prev = isoDay(company.lock_date_prev);
 
   if (current === null || (next !== null && next > current)) {
-    // Vorwärts: Innerhalb des Korrekturfensters bleibt die ältere endgültige Sperre maßgeblich – und das Fenster läuft
-    // ab dem ersten Setzen weiter (kein gleitendes Fenster, sonst bliebe die Sperre durch tägliches Vorschieben ewig korrigierbar)
+    // Forward: within the correction window the older final lock stays decisive – and the window keeps running from the
+    // first setting (no sliding window, otherwise daily steps forward would keep the lock correctable forever)
     return {
       changed: true,
       correction: false,
@@ -305,7 +306,7 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
   return { changed: true, correction: true, lock_date: next, lock_date_set_at: setAt, lock_date_prev: prev };
 }
 
-/** Leitet den effektiven Rechnungsstatus aus Zahlungen/Fälligkeit ab. */
+/** Derives the effective invoice status from payments/due date. */
 function deriveInvoiceStatus(invoice) {
   if (invoice.status === 'draft') return 'draft';
   if (invoice.status === 'cancelled') return 'cancelled';
@@ -316,13 +317,13 @@ function deriveInvoiceStatus(invoice) {
   return invoice.status === 'sent' ? 'sent' : invoice.status;
 }
 
-/** Dokumentierte Beispielwerte für BELEGBAUM_SECRET – im Produktivbetrieb verboten. */
+/** Documented example values for BELEGBAUM_SECRET – forbidden in production. */
 const DEV_SECRETS = ['belegbaum-dev-secret-change-me', 'bitte-aendern'];
 
 /**
- * Start-Blocker: In Produktion (`NODE_ENV=production`) ohne ausreichendes BELEGBAUM_SECRET
- * gar nicht starten – der Demo-Wert oder ein fehlendes Secret würde JWTs fälschbar machen.
- * Wirft einen Fehler; der Aufrufer beendet den Prozess mit einer lesbaren Meldung.
+ * Start blocker: in production (`NODE_ENV=production`) do not start at all without a sufficient
+ * BELEGBAUM_SECRET – the demo value or a missing secret would make JWTs forgeable.
+ * Throws an error; the caller ends the process with a readable message.
  * @param {NodeJS.ProcessEnv} [env=process.env]
  */
 function assertProductionSecret(env = process.env) {

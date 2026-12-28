@@ -1,20 +1,22 @@
 'use strict';
 
 /**
- * „Passwort vergessen“ für Verwaltungskonten. Aktiv, sobald die Instanz einen eigenen Mailserver hat
- * (`BELEGBAUM_SMTP_HOST`); der Link geht als Systemmail (`sendSystemMail`) an die Kontoadresse und funktioniert
- * deshalb auch im Offline-Betrieb (`BELEGBAUM_OFFLINE=1` sperrt nur den Mailversand der Firmen).
+ * "Forgot password" for administration accounts. Active as soon as the instance has its own mail server
+ * (`BELEGBAUM_SMTP_HOST`); the link goes to the account address as a system mail (`sendSystemMail`) and therefore also
+ * works in offline mode (`BELEGBAUM_OFFLINE=1` only blocks the companies' mail).
  *
- * - Anfordern antwortet immer gleich, ob es das Konto gibt oder nicht (keine Konto-Enumeration). Die Mail geht im
- *   Hintergrund raus, damit auch die Antwortzeit nichts verrät.
- * - Der Link (`#/password-reset/<token>`) gilt `RESET_MINUTES` Minuten und genau einmal; gespeichert wird nur der
- *   SHA-256 des Tokens (`user_tokens`, purpose `reset`). Ein neuer Link entwertet ältere.
- * - Je Adresse höchstens `PER_ADDRESS_MAX` Mails je Stunde (darüber gleiche Antwort, aber keine Mail).
- * - Der Link baut auf `BELEGBAUM_PUBLIC_URL` auf, nie auf dem Host-Header (`portalLogin.portalBaseUrl` →
- *   `onlinePayments.baseUrl`). In Produktion ohne gültige HTTPS-Adresse ist die Funktion deshalb aus, statt mit 503 zu
- *   scheitern; die Anmeldeseite zeigt den Link dann nicht.
- * - Nach dem Setzen enden alle Sitzungen des Kontos (`bumpTokenVersion`), offene Reset-Links verfallen, das Konto
- *   bekommt einen Hinweis per Mail. Zwei-Faktor-Anmeldung bleibt unverändert und wird beim nächsten Login verlangt.
+ * - A request always gets the same answer, whether the account exists or not (no account enumeration). The mail goes
+ *   out
+ *   in the background, so that the response time reveals nothing either.
+ * - The link (`#/password-reset/<token>`) is valid for `RESET_MINUTES` minutes and exactly once; only the SHA-256 of
+ *   the
+ *   token is stored (`user_tokens`, purpose `reset`). A new link invalidates older ones.
+ * - At most `PER_ADDRESS_MAX` mails per address and hour (beyond that the same answer, but no mail).
+ * - The link is based on `BELEGBAUM_PUBLIC_URL`, never on the Host header (`portalLogin.portalBaseUrl` →
+ *   `onlinePayments.baseUrl`). In production without a valid HTTPS address the function is therefore off instead of
+ *   failing with 503; the sign-in page then does not show the link.
+ * - After the password is set, all sessions of the account end (`bumpTokenVersion`), open reset links expire, and the
+ *   account gets a notice by mail. Two-factor sign-in stays unchanged and is required at the next login.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -22,16 +24,16 @@ const { RateLimiter } = require('./http');
 const { log } = require('./utils');
 const accountVerify = require('./accountVerify');
 
-/** Gültigkeit eines Reset-Links in Minuten. */
+/** Validity of a reset link in minutes. */
 const RESET_MINUTES = 60;
-/** Höchstzahl Reset-Mails je Adresse und Stunde. */
+/** Maximum number of reset mails per address and hour. */
 const PER_ADDRESS_MAX = 3;
 const perAddress = new RateLimiter({ windowMs: 60 * 60 * 1000, max: PER_ADDRESS_MAX });
 
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const accountLocale = (locale) => (String(locale || '').slice(0, 2) === 'en' ? 'en' : 'de');
 
-/** Texte der Reset-Mails (Deutsch und Englisch). */
+/** Texts of the reset mails (German and English). */
 const TEXTS = {
   de: {
     reset_subject: 'Belegbaum: Passwort zurücksetzen',
@@ -57,14 +59,14 @@ const TEXTS = {
   },
 };
 
-/** Passwort vergessen ist nur mit eigenem Mailserver der Instanz verfügbar. */
+/** Forgot password is only available with the instance's own mail server. */
 function enabled(env = process.env) {
   return accountVerify.systemMailConfigured(env) && linkBaseAvailable(env);
 }
 
 /**
- * Gibt es eine Basis-Adresse für den Link? In Produktion nur eine gültige HTTPS-URL in `BELEGBAUM_PUBLIC_URL` – dieselbe
- * Prüfung wie `onlinePayments.baseUrl`; außerhalb der Produktion genügt der lokale Ersatz.
+ * Is there a base address for the link? In production only a valid HTTPS URL in `BELEGBAUM_PUBLIC_URL` – the same
+ * check as `onlinePayments.baseUrl`; outside production the local substitute is enough.
  * @param {NodeJS.ProcessEnv} env
  */
 function linkBaseAvailable(env) {
@@ -77,15 +79,15 @@ function linkBaseAvailable(env) {
   }
 }
 
-/** Antwort der Endpunkte ohne Mailserver der Instanz (404 mit `password_reset: false`). */
+/** Response of the endpoints without a mail server of the instance (404 with `password_reset: false`). */
 const DISABLED_TEXT = 'Passwort vergessen ist auf dieser Installation nicht eingerichtet (kein Mailserver). Bitte wenden Sie sich an den Betreiber.';
 
 /**
- * Reset-Link ausstellen und senden – nur für vorhandene Konten (bei aktiver Mail-Bestätigung nur bestätigte).
- * Liefert das Versprechen des Versands (Tests warten darauf; die Route wartet bewusst nicht).
- * @param {string} email normalisierte Adresse
- * @param {string} baseUrl öffentliche Adresse der Instanz
- * @param {string} uiLocale Sprache der Oberfläche bei der Anforderung
+ * Issue and send a reset link – only for existing accounts (with active mail confirmation only confirmed ones).
+ * Returns the promise of the sending (tests wait for it; the route deliberately does not).
+ * @param {string} email normalised address
+ * @param {string} baseUrl public address of the instance
+ * @param {string} uiLocale interface language at the time of the request
  */
 async function requestReset(email, baseUrl, uiLocale = 'de') {
   if (!perAddress.check(hashToken(email)).allowed) return { status: 'throttled' };
@@ -107,7 +109,7 @@ async function requestReset(email, baseUrl, uiLocale = 'de') {
   return accountVerify.sendSystemMail({ to: user.email, subject: tx.reset_subject, text: tx.reset_text(RESET_MINUTES, link) });
 }
 
-/** Offener, gültiger Reset-Link → Konto (ohne ihn zu verbrauchen) oder null. */
+/** Open, valid reset link → account (without using it up) or null. */
 async function pendingReset(token) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
   return db.get(
@@ -118,11 +120,11 @@ async function pendingReset(token) {
 }
 
 /**
- * Neues Passwort mit einem Reset-Link setzen. Der Link wird atomar verbraucht (auch bei parallelen Anfragen genau
- * einmal), alle offenen Reset-Links des Kontos verfallen, alle Sitzungen enden. Das Passwort muss vorher geprüft sein.
- * Liefert das Konto oder null (Link ungültig, abgelaufen oder verbraucht).
+ * Set a new password with a reset link. The link is used up atomically (exactly once even with parallel requests),
+ * all open reset links of the account expire, all sessions end. The password must have been checked beforehand.
+ * Returns the account or null (link invalid, expired or used up).
  * @param {string} token
- * @param {string} passwordHash bcrypt-Hash des neuen Passworts
+ * @param {string} passwordHash bcrypt hash of the new password
  */
 async function consumeReset(token, passwordHash) {
   const { bumpTokenVersion } = require('./auth');
@@ -139,7 +141,7 @@ async function consumeReset(token, passwordHash) {
   });
 }
 
-/** Protokoll in jeder Firma, in der das Konto Mitglied ist (Aktivitätslog und Kette je Firma). */
+/** Log entry in every company in which the account is a member (activity log and chain per company). */
 async function logReset(user) {
   const rows = await db.all('SELECT company_id FROM company_users WHERE user_id=? ORDER BY company_id', user.id);
   for (const r of rows) {
@@ -147,7 +149,7 @@ async function logReset(user) {
   }
 }
 
-/** Hinweis an das Konto, dass das Passwort neu gesetzt wurde. */
+/** Notice to the account that the password has been reset. */
 async function sendChangedNotice(user, baseUrl) {
   const tx = TEXTS[accountLocale(user.locale)];
   return accountVerify.sendSystemMail({ to: user.email, subject: tx.changed_subject, text: tx.changed_text(baseUrl) });

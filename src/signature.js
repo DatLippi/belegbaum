@@ -1,25 +1,25 @@
 'use strict';
 
 /**
- * Unterschriften auf Angeboten: gemeinsame Grenzen und Prüfung für die Unterschrift vor Ort (Mitarbeiter-API).
- * `acceptQuote()` kürzt Name und Bild auf dieselben Grenzen (öffentlicher Link und Portal übernehmen die Eingabe
- * dort unverändert); die Unterschrift vor Ort wird vorher mit `validateSignature()` streng geprüft, damit nichts
- * Abgeschnittenes oder Fremdes im Archiv landet.
+ * Signatures on quotes: shared limits and check for the signature on site (employee API).
+ * `acceptQuote()` cuts name and image to the same limits (public link and portal take the input over
+ * unchanged there); the signature on site is checked strictly with `validateSignature()` first, so that nothing
+ * cut off or foreign ends up in the archive.
  */
 
-/** Längster Name des Unterzeichners (Zeichen). */
+/** Longest name of the signer (characters). */
 const MAX_SIGNER_NAME = 200;
-/** Größte Unterschrift als Data-URL-Text (Zeichen, entspricht der Kürzung in der Tabelle `signatures`). */
+/** Largest signature as data URL text (characters, matches the cut-off in the table `signatures`). */
 const MAX_SIGNATURE_LENGTH = 200000;
 
 const PNG_DATA_URL = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/;
-/** Die ersten Bytes jeder PNG-Datei (0x89 „PNG“ CR LF 0x1A LF), base64-kodiert. */
+/** The first bytes of every PNG file (0x89 "PNG" CR LF 0x1A LF), base64-encoded. */
 const PNG_MAGIC_BASE64 = 'iVBORw0KGgo';
 
 const { httpError } = require('./errorHandler');
 
 /**
- * Prüft Name und Unterschrift einer Annahme vor Ort und liefert die bereinigten Werte.
+ * Checks name and signature of an acceptance on site and returns the cleaned values.
  * @param {{ signerName?: unknown, signatureData?: unknown }} input
  * @returns {{ signerName: string, signatureData: string }}
  */

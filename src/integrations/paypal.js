@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * PayPal-Treiber über die REST-API (Orders v2). Ohne SDK, per `fetch`; der Kunde wird zu PayPal weitergeleitet
- * (kein eingebettetes Fremdskript) und die Zahlung nach der Rückkehr serverseitig „captured“.
+ * PayPal driver via the REST API (Orders v2). Without an SDK, via `fetch`; the client is redirected to PayPal
+ * (no embedded third-party script) and the payment is captured on the server after the return.
  */
 
 const API = { live: 'https://api-m.paypal.com', sandbox: 'https://api-m.sandbox.paypal.com' };
-// Währungen ohne Nachkommastellen bei PayPal
+// Currencies without decimal places at PayPal
 const ZERO_DECIMAL = ['HUF', 'JPY', 'TWD'];
 const tokenCache = new Map();
 
@@ -22,9 +22,9 @@ function errorMessage(data, status) {
   return (data && (data.message || data.error_description || data.error)) || `HTTP ${status}`;
 }
 
-/** OAuth2-Token (Client Credentials), zwischengespeichert bis kurz vor Ablauf. */
+/** OAuth2 token (client credentials), cached until shortly before it expires. */
 async function accessToken(cfg, testMode) {
-  // Schlüssel auch über das Secret: gleiche Client-ID mit anderem Secret (andere Firma) bekommt nie fremde Tokens
+  // Key also includes the secret: the same client ID with a different secret (other company) never gets foreign tokens
   const cacheKey = `${base(testMode)}|${cfg.client_id}|${require('crypto').createHash('sha256').update(String(cfg.client_secret || '')).digest('hex')}`;
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cached.token;
@@ -54,7 +54,7 @@ async function paypalRequest(cfg, testMode, method, path, body, extraHeaders = {
   return { ok: res.ok, status: res.status, data };
 }
 
-/** Bestellung (Order) auf das Ergebnis eines Bezahlvorgangs abbilden. */
+/** Map an order to the result of a payment attempt. */
 function orderResult(order) {
   const unit = (order.purchase_units || [])[0] || {};
   const capture = ((unit.payments || {}).captures || [])[0];
@@ -89,7 +89,7 @@ module.exports = {
     return !!(cfg && cfg.client_id && cfg.client_secret);
   },
 
-  /** Order anlegen (intent CAPTURE) → Weiterleitung auf die PayPal-Freigabe. */
+  /** Create an order (intent CAPTURE) → redirect to the PayPal approval. */
   async createCheckout({ cfg, testMode, company, invoice, attempt, returnUrl, cancelUrl }) {
     const currency = String(attempt.currency || company.currency || 'EUR').toUpperCase();
     const order = {
@@ -97,7 +97,7 @@ module.exports = {
       purchase_units: [
         {
           reference_id: `attempt-${attempt.id}`,
-          // Muss bei PayPal je Händlerkonto eindeutig sein
+          // Must be unique per merchant account at PayPal
           invoice_id: `${invoice.number}-${attempt.id}`,
           custom_id: attempt.token,
           description: `Rechnung ${invoice.number}`,
@@ -123,7 +123,7 @@ module.exports = {
     return { redirectUrl: link.href, providerRef: res.data.id };
   },
 
-  /** Nach der Rückkehr: Zahlung einziehen (capture); bereits eingezogene Orders werden nur gelesen. */
+  /** After the return: collect the payment (capture); orders already captured are only read. */
   async confirmReturn({ cfg, testMode, attempt }) {
     const id = encodeURIComponent(attempt.provider_ref);
     const res = await paypalRequest(cfg, testMode, 'POST', `/v2/checkout/orders/${id}/capture`, undefined, {
@@ -142,7 +142,7 @@ module.exports = {
     throw httpError(502, 'PayPal: ' + errorMessage(res.data, res.status));
   },
 
-  /** Webhook über die PayPal-API verifizieren (verify-webhook-signature) und übersetzen. */
+  /** Verify a webhook via the PayPal API (verify-webhook-signature) and translate it. */
   async parseWebhook({ cfg, testMode, headers, rawBody }) {
     if (!cfg.webhook_id) throw httpError(400, 'Keine Webhook-ID hinterlegt');
     let event;
@@ -184,7 +184,7 @@ module.exports = {
     }
   },
 
-  /** Zugangsdaten prüfen (holt nur ein Token). */
+  /** Check the credentials (only fetches a token). */
   async testConnection({ cfg, testMode }) {
     await accessToken(cfg, testMode);
     return { ok: true, message: `Verbunden (${testMode ? 'Sandbox' : 'Live'})` };

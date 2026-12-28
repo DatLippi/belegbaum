@@ -1,6 +1,6 @@
 'use strict';
 
-/** Fallback-Zahlungsweg: Überweisungsanweisung, manuell durch die Buchhaltung bestätigt. */
+/** Fallback payment route: transfer instructions, confirmed manually by accounting. */
 module.exports = {
   id: 'bank_transfer',
   label: 'Überweisung',

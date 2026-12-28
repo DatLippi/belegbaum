@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Wartungsmodus (z. B. während einer Wiederherstellung): Die API antwortet mit 503,
- * nur `/api/health` und `/api/metrics` bleiben erreichbar. Laufende Requests werden gezählt, damit ein
- * exklusiver Vorgang warten kann, bis die Anwendung ruhig ist. Der Zustand gilt –
- * wie Rate-Limits – pro Prozess.
+ * Maintenance mode (e.g. during a restore): the API answers with 503,
+ * only `/api/health` and `/api/metrics` stay reachable. Running requests are counted, so that an
+ * exclusive operation can wait until the application is quiet. The state applies –
+ * like rate limits – per process.
  */
 
 const state = { active: false, reason: '', since: null, inflight: 0 };
@@ -29,7 +29,7 @@ function status() {
   return { active: state.active, reason: state.reason, since: state.since, inflight: state.inflight };
 }
 
-/** Wartet, bis höchstens `exclude` Requests laufen (der aufrufende zählt mit). */
+/** Waits until at most `exclude` requests are running (the calling one counts). */
 async function waitForIdle({ exclude = 1, timeoutMs = 10000, pollMs = 50 } = {}) {
   const deadline = Date.now() + timeoutMs;
   while (state.inflight > exclude) {
@@ -39,7 +39,7 @@ async function waitForIdle({ exclude = 1, timeoutMs = 10000, pollMs = 50 } = {})
   return true;
 }
 
-/** Middleware für den `/api`-Präfix (Pfade sind relativ zum Mount-Punkt). */
+/** Middleware for the `/api` prefix (paths are relative to the mount point). */
 function middleware() {
   return (req, res, next) => {
     if (state.active && req.path !== '/health' && req.path !== '/metrics') {

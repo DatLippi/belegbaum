@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Online-Bezahlung im Kundenportal.
+ * Online payment in the customer portal.
  *
- * Ablauf: `startCheckout` legt einen Zahlungsvorgang (`payment_attempts`) an und leitet zum Anbieter
- * weiter. Rückkehr (`handleReturn`) und Webhooks (`handleWebhook`) fragen den Anbieter und rufen
- * `settle` auf – dort wird unter Zeilensperre genau einmal gebucht, egal wie oft und in welcher
- * Reihenfolge Rückkehr und Webhook eintreffen. Ausstehende SEPA-Lastschriften bleiben am Vorgang;
- * `payments` enthält nur tatsächlich eingegangenes Geld.
+ * Flow: `startCheckout` creates a payment attempt (`payment_attempts`) and redirects to the provider.
+ * The return (`handleReturn`) and webhooks (`handleWebhook`) ask the provider and call `settle` – there
+ * the booking happens exactly once under a row lock, no matter how often and in which order return and
+ * webhook arrive. Pending SEPA direct debits stay with the attempt; `payments` contains only money that
+ * has actually arrived.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -23,7 +23,7 @@ const push = require('./push');
 const { httpError } = require('./errorHandler');
 const RESULT_STATES = ['succeeded', 'pending', 'failed', 'cancelled'];
 
-/** Öffentliche Basis-URL für Rückkehr- und Webhook-Adressen (in Produktion fest vorgeben). */
+/** Public base URL for return and webhook addresses (set a fixed one in production). */
 function baseUrl(req) {
   const configured = String(process.env.BELEGBAUM_PUBLIC_URL || '').replace(/\/+$/, '');
   if (process.env.NODE_ENV === 'production') {
@@ -39,8 +39,9 @@ function baseUrl(req) {
     }
   }
   if (configured) return configured;
-  // Ohne BELEGBAUM_PUBLIC_URL (nur außerhalb der Produktion): den Host-Header nur für lokale Adressen übernehmen –
-  // sonst könnte ein gefälschter Host Rückkehr-/Anmeldelinks auf eine fremde Domain lenken (Origin ebenso nie).
+  // Without BELEGBAUM_PUBLIC_URL (only outside production): use the Host header only for local addresses –
+  // otherwise a forged host could direct return/sign-in links to a foreign domain (for the same reason never use
+  // Origin).
   const host = String(req.get('host') || '');
   if (/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i.test(host)) return `${req.protocol}://${host}`;
   return `http://localhost:${Number(process.env.PORT) || 3000}`;
@@ -48,7 +49,7 @@ function baseUrl(req) {
 
 const invoiceCurrency = (company, invoice) => String(invoice.currency || company.currency || 'EUR').toUpperCase();
 
-/** Zahlungsarten für diese Rechnung: [{ method, gateway, label }] – je Methode gewinnt der erste Anbieter. */
+/** Payment methods for this invoice: [{ method, gateway, label }] – per method the first provider wins. */
 async function availableMethods(company, invoice) {
   const balance = round(invoice.balance != null ? invoice.balance : invoice.total - invoice.amount_paid);
   const currency = invoiceCurrency(company, invoice);
@@ -68,7 +69,7 @@ async function availableMethods(company, invoice) {
   return out;
 }
 
-/** Ausstehende Vorgänge (z. B. SEPA im Einzug) je Rechnung. */
+/** Pending attempts (e.g. SEPA being collected) per invoice. */
 async function pendingByInvoice(companyId, invoiceIds) {
   const ids = invoiceIds.map(Number).filter(Boolean);
   if (!ids.length) return new Map();
@@ -81,7 +82,7 @@ async function pendingByInvoice(companyId, invoiceIds) {
   return new Map(rows.map((r) => [r.invoice_id, r]));
 }
 
-/** Bezahlvorgang starten → { redirect_url, attempt }. */
+/** Start a payment attempt → { redirect_url, attempt }. */
 async function startCheckout({ company, client, invoice, method, base }) {
   const choice = (await availableMethods(company, invoice)).find((m) => m.method === method);
   if (!choice || choice.gateway === 'bank_transfer') throw httpError(400, 'Diese Zahlungsart ist nicht verfügbar.');
@@ -126,9 +127,9 @@ async function startCheckout({ company, client, invoice, method, base }) {
 }
 
 /**
- * Ergebnis des Anbieters übernehmen. Unter `FOR UPDATE` auf den Vorgang: Erfolg bucht genau eine
- * Zahlung (Nummernkreis, Rechnungsstand), `pending`/`failed`/`cancelled` ändern nur den Status.
- * Ein Erfolg ist endgültig; fehlgeschlagene/abgebrochene Vorgänge öffnet nur eine Erfolgsmeldung wieder.
+ * Take over the provider's result. Under `FOR UPDATE` on the attempt: success books exactly one payment
+ * (number range, invoice state), `pending`/`failed`/`cancelled` only change the status.
+ * A success is final; only a success message reopens failed/cancelled attempts.
  */
 async function settle(attemptId, result) {
   if (!result || !RESULT_STATES.includes(result.status)) return { changed: false };
@@ -144,8 +145,8 @@ async function settle(attemptId, result) {
       return { attempt: { ...a, status: result.status }, changed: true, company, invoice };
     }
 
-    // Meldet der Anbieter eine andere Währung als beim Start des Vorgangs, nicht als Zahlung in Belegwährung buchen
-    // (Beträge wären falsch) – der Vorgang bleibt zur Prüfung stehen und landet im Fehler-Monitoring
+    // If the provider reports a currency other than at the start of the attempt, do not book it as a payment in the
+    // document currency (amounts would be wrong) – the attempt stays open for review and ends up in error monitoring
     if (result.currency && a.currency && String(result.currency).toUpperCase() !== String(a.currency).toUpperCase()) {
       await t.run(
         `UPDATE payment_attempts SET status='failed', failure_reason=?, updated_at=now() WHERE id=?`,
@@ -158,7 +159,7 @@ async function settle(attemptId, result) {
     const paymentDate = businessToday();
     assertPeriodOpen(company, paymentDate);
     const amount = round(result.amount != null && !Number.isNaN(Number(result.amount)) ? result.amount : a.amount);
-    // Ohne Anbieter-Referenz eine neutrale Vorgangsnummer – nie den Token (öffnet die Rückkehr-URL)
+    // Without a provider reference a neutral attempt number – never the token (it opens the return URL)
     const reference = String(result.reference || a.provider_ref || `vorgang-${a.id}`);
     const existing = await t.get('SELECT id, number FROM payments WHERE company_id=? AND gateway=? AND transaction_reference=?', a.company_id, a.gateway, reference);
     let payment = existing;
@@ -191,7 +192,7 @@ async function settle(attemptId, result) {
   return outcome;
 }
 
-/** Protokoll (Hash-Kette), GoBD-Archiv und Webhooks nach einer Statusänderung. */
+/** Log (hash chain), GoBD archive and webhooks after a status change. */
 async function afterSettle({ attempt, company, invoice, payment, amount, created }, result) {
   const entity = invoice ? 'invoice' : 'payment';
   const entityId = invoice ? invoice.id : payment ? payment.id : null;
@@ -217,7 +218,7 @@ async function attemptByToken(token) {
   return db.get('SELECT * FROM payment_attempts WHERE token=?', String(token || ''));
 }
 
-/** Rückkehr vom Anbieter: Status beim Anbieter abfragen (nie der URL vertrauen) und übernehmen. */
+/** Return from the provider: query the status at the provider (never trust the URL) and take it over. */
 async function handleReturn(token) {
   const a = await attemptByToken(token);
   if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
@@ -231,7 +232,7 @@ async function handleReturn(token) {
   return { status: now.status, invoice_id: now.invoice_id };
 }
 
-/** Abbruch beim Anbieter: offener Vorgang wird beendet. */
+/** Cancellation at the provider: the open attempt is ended. */
 async function handleCancel(token) {
   const a = await attemptByToken(token);
   if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
@@ -239,7 +240,7 @@ async function handleCancel(token) {
   return { status: a.status === 'open' ? 'cancelled' : a.status, invoice_id: a.invoice_id };
 }
 
-/** Webhook eines Anbieters: Signatur prüft der Treiber, danach je Ereignis `settle`. */
+/** Webhook of a provider: the driver checks the signature, then `settle` per event. */
 async function handleWebhook(gatewayRowId, key, { headers, rawBody }) {
   const entry = await gatewayConfig.findForWebhook(gatewayRowId, key);
   const driver = entry && gateways.allowed(entry.gateway) && gateways.get(entry.gateway);
@@ -261,8 +262,8 @@ async function handleWebhook(gatewayRowId, key, { headers, rawBody }) {
 }
 
 /**
- * Kompatibilität für Stripe-Sessions, die vor Einführung der Zahlungsvorgänge gestartet wurden
- * (`#/portal?stripe=success&session_id=…`). Die Session muss zu dieser Rechnung gehören.
+ * Compatibility for Stripe sessions started before payment attempts were introduced
+ * (`#/portal?stripe=success&session_id=…`). The session must belong to this invoice.
  */
 async function confirmLegacyStripe(company, invoice, sessionId) {
   const entry = await gatewayConfig.get(company, 'stripe');

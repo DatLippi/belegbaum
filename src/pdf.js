@@ -26,18 +26,17 @@ const STATUS_KEY = {
   converted: 'status_converted',
 };
 
-/** Prüft, ob ein String eine gültige Hex-Farbe ist (White-Label). */
+/** Checks whether a string is a valid hex colour (white label). */
 function isHexColor(v) {
   return typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v.trim());
 }
 
 /* ------------------------------------------------------------------ *
- * Designs (Themes)
+ * Designs (themes)
  *
- * Alle Designs nutzen dieselben Zeichenfunktionen; sie unterscheiden sich nur
- * durch die Werte dieser Theme-Objekte (Schrift, Größen, Abstände, Farben,
- * Kopfband, Zebra-Zeilen, Tabellenkopf-Stil). `classic` bildet das ursprüngliche
- * Layout unverändert ab.
+ * All designs use the same drawing functions; they differ only in the values of
+ * these theme objects (font, sizes, spacing, colours, header band, zebra rows,
+ * table header style). `classic` reproduces the original layout unchanged.
  * ------------------------------------------------------------------ */
 
 const GRAY = '#64748b';
@@ -50,7 +49,7 @@ const THEMES = {
     label: 'Klassisch',
     description: 'Das bisherige, schlichte Layout mit heller Tabellenkopfzeile.',
     fonts: { regular: 'Helvetica', bold: 'Helvetica-Bold' },
-    band: 0, // Höhe des farbigen Kopfbands (0 = keins)
+    band: 0, // height of the coloured header band (0 = none)
     topY: 50,
     logo: { top: 44, fit: [150, 52], bottom: 106 },
     name: { size: 20, accent: false, offset: 24 },
@@ -107,13 +106,13 @@ const THEMES = {
 const DEFAULT_DESIGN = 'classic';
 const DESIGN_IDS = Object.keys(THEMES);
 
-/** Prüft, ob ein Designname bekannt ist (Allow-List). */
+/** Checks whether a design name is known (allow list). */
 const isDesign = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(THEMES, id);
 
-/** Metadaten der verfügbaren Designs (für die Auswahl in der Oberfläche). */
+/** Metadata of the available designs (for the selection in the interface). */
 const listDesigns = () => DESIGN_IDS.map((id) => ({ id, label: THEMES[id].label, description: THEMES[id].description }));
 
-/** Titelschlüssel des Belegs: Angebot, Gutschrift, Proforma, Anzahlungsrechnung oder Rechnung. */
+/** Title key of the document: quote, credit note, pro forma, deposit invoice or invoice. */
 function titleKey(doc) {
   if (doc.kind === 'quote') return 'quote';
   if (doc.invoice_type === 'credit') return 'credit';
@@ -122,7 +121,7 @@ function titleKey(doc) {
   return 'invoice';
 }
 
-/** Baut den Zeichenkontext (Übersetzung, Formatierer, Theme, Farben) für einen Beleg. */
+/** Builds the drawing context (translation, formatters, theme, colours) for a document. */
 function createContext(pdf, doc, { company, client, items, logo, accent: accentOpt, design }) {
   const locale = company.locale === 'en' ? 'en' : 'de';
   const numLocale = locale === 'de' ? 'de-DE' : 'en-US';
@@ -153,7 +152,7 @@ function createContext(pdf, doc, { company, client, items, logo, accent: accentO
   };
 }
 
-/** Kopf: Logo, Firmenblock, Titel/Meta rechts, Empfänger. Setzt `ctx.tableTop`. */
+/** Header: logo, company block, title/meta on the right, recipient. Sets `ctx.tableTop`. */
 function drawHeader(ctx) {
   const { pdf, doc, company, client, logo, theme, tr, dfmt, accent, gray, dark, isQuote } = ctx;
   const { regular, bold } = theme.fonts;
@@ -194,7 +193,7 @@ function drawHeader(ctx) {
     pdf.text(`${tr('vat_id')}: ${company.vat_number}`, 50, yy);
     yy += step;
   }
-  // Steuernummer (§ 14 Abs. 4 Nr. 2 UStG: Steuernummer oder USt-IdNr.)
+  // Tax number (§ 14 Abs. 4 Nr. 2 UStG: tax number or VAT ID)
   if (company.tax_number) {
     pdf.text(`${tr('tax_number')}: ${company.tax_number}`, 50, yy);
     yy += step;
@@ -245,7 +244,7 @@ function drawHeader(ctx) {
   ctx.tableTop = Math.max(boxY + 16 + cAddr.length * r.line + r.tableGap, r.tableMinY);
 }
 
-/** Positionstabelle mit Kopfzeile, Zeilentrennern, optionalen Zebra-Zeilen und Seitenumbruch. */
+/** Item table with header row, row separators, optional zebra rows and page break. */
 function drawItems(ctx) {
   const { pdf, items, theme, tr, num, dark, accent, tableTop, rightEdge } = ctx;
   const { regular, bold } = theme.fonts;
@@ -288,7 +287,7 @@ function drawItems(ctx) {
   ctx.y = y;
 }
 
-/** Summenblock (Zwischensumme, Rabatt, Steuer, Gesamt, ggf. Bezahlt/Restbetrag). */
+/** Totals block (subtotal, discount, tax, total, paid/open balance if applicable). */
 function drawTotals(ctx) {
   const { pdf, doc, theme, tr, num, gray, dark, accent, currency, isQuote, rightEdge } = ctx;
   const { regular, bold } = theme.fonts;
@@ -304,7 +303,7 @@ function drawTotals(ctx) {
   };
   line(tr('subtotal'), num(doc.subtotal));
   if (doc.discount_total > 0) line(tr('discount'), `- ${num(doc.discount_total)}`);
-  // Bei mehreren Steuersätzen die Steuer je Satz ausweisen (z. B. 19 % und 7 %), sonst eine Zeile
+  // With several tax rates show the tax per rate (e.g. 19 % and 7 %), otherwise one line
   const rates = (doc.tax_breakdown || []).filter((g) => g.rate > 0);
   if (rates.length > 1) {
     for (const g of rates) line(tr('tax_rate', { rate: g.rate }), num(g.tax));
@@ -329,7 +328,7 @@ function drawTotals(ctx) {
   ctx.y = y;
 }
 
-/** Textblöcke: Bedingungen, Bankverbindung, Steuerhinweis, Notizen, Fußtext. */
+/** Text blocks: terms, bank details, tax note, notes, footer text. */
 function drawTextBlocks(ctx) {
   const { pdf, doc, company, theme, tr, gray, dark } = ctx;
   const { regular, bold } = theme.fonts;
@@ -352,7 +351,7 @@ function drawTextBlocks(ctx) {
   textBlock(tr('footer'), doc.footer || company.invoice_footer);
 }
 
-/** Seitenübergreifend: Kopfband (falls im Design) sowie Fußzeile mit Seitenzahl auf jeder Seite. */
+/** Across pages: header band (if the design has one) and footer with the page number on every page. */
 function drawFooter(ctx) {
   const { pdf, company, theme, tr, gray, accent } = ctx;
   const f = theme.footer;
@@ -372,8 +371,8 @@ function drawFooter(ctx) {
 }
 
 /**
- * Zeichnet ein Rechnungs-/Angebotsdokument in ein PDFKit-Dokument (ohne end()).
- * `opts.design` wählt das Theme (`classic`, `modern`, `compact`); unbekannte Werte fallen auf `classic` zurück.
+ * Draws an invoice/quote document into a PDFKit document (without end()).
+ * `opts.design` selects the theme (`classic`, `modern`, `compact`); unknown values fall back to `classic`.
  */
 function drawDocument(pdf, doc, opts) {
   const ctx = createContext(pdf, doc, opts);
@@ -384,15 +383,15 @@ function drawDocument(pdf, doc, opts) {
   drawFooter(ctx);
 }
 
-// PDF/A verlangt eingebettete Schriften; Liberation Sans (SIL OFL 1.1) hat dieselben Laufweiten wie Helvetica,
-// das Layout bleibt also unverändert. Die Standard-PDFs nutzen weiter die (nicht eingebettete) Helvetica.
+// PDF/A requires embedded fonts; Liberation Sans (SIL OFL 1.1) has the same widths as Helvetica, so the layout stays
+// unchanged. The standard PDFs still use Helvetica (not embedded).
 const FONT_DIR = path.join(__dirname, 'fonts');
 const EMBEDDED_FONTS = { Helvetica: path.join(FONT_DIR, 'LiberationSans-Regular.ttf'), 'Helvetica-Bold': path.join(FONT_DIR, 'LiberationSans-Bold.ttf') };
 
 /**
- * PDF/A verbietet Verweise auf das Ersatz-Glyph `.notdef`: Zeichen, die die eingebettete Schrift nicht kennt (etwa
- * Emojis in einer Positionsbeschreibung), werden als „?“ ausgegeben, Steuerzeichen außer dem Zeilenumbruch als Leerzeichen.
- * Gilt auch für die Breitenberechnung, damit Umbrüche und Ausrichtung zum gedruckten Text passen.
+ * PDF/A forbids references to the substitute glyph `.notdef`: characters that the embedded font does not know (such as
+ * emojis in an item description) are output as "?", control characters except the line break as a space.
+ * This also applies to the width calculation, so that line breaks and alignment match the printed text.
  */
 function glyphSafe(pdfDoc) {
   const pdf = /** @type {any} */ (pdfDoc);
@@ -413,9 +412,9 @@ function glyphSafe(pdfDoc) {
 }
 
 /**
- * Neues, noch nicht beendetes PDF-Dokument für ein Belegobjekt. Mit `opts.einvoice` (`{ xml, filename, xmp }`) entsteht
- * ein PDF/A-3b mit eingebetteter E-Rechnung (ZUGFeRD/Factur-X): Schriften eingebettet, sRGB-Ausgabebedingung, das XML
- * als zugeordnete Datei (`AFRelationship /Alternative`) und die Factur-X-Angaben in den XMP-Metadaten.
+ * New PDF document for a document object, not finished yet. With `opts.einvoice` (`{ xml, filename, xmp }`) it becomes
+ * a PDF/A-3b with an embedded e-invoice (ZUGFeRD/Factur-X): fonts embedded, sRGB output intent, the XML
+ * as an associated file (`AFRelationship /Alternative`) and the Factur-X details in the XMP metadata.
  */
 function createPdfDocument(doc, opts) {
   const einvoice = opts && opts.einvoice;
@@ -438,14 +437,14 @@ function createPdfDocument(doc, opts) {
   return pdf;
 }
 
-/** Streamt das PDF in einen beschreibbaren Stream (z.B. HTTP-Response). */
+/** Streams the PDF into a writable stream (e.g. HTTP response). */
 function renderDocument(doc, { stream, ...opts }) {
   const pdf = createPdfDocument(doc, opts);
   pdf.pipe(stream);
   pdf.end();
 }
 
-/** Erzeugt einen PDF-Buffer (Promise). */
+/** Creates a PDF buffer (promise). */
 function buildPdfBuffer(doc, opts) {
   return new Promise((resolve, reject) => {
     const chunks = [];

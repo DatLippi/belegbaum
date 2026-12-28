@@ -11,16 +11,18 @@ const router = express.Router();
 
 const companyFor = (companyId) => db.get('SELECT * FROM companies WHERE id=?', companyId);
 
-// Wiederholte Abrufe desselben Beleg-PDFs (auch von vielen IPs) 60 s lang aus dem Speicher.
-// Der Schlüssel enthält Änderungsstand, Status und Zahlungen – geänderte Belege werden sofort neu erzeugt.
-// Schlüssel enthält Änderungszeit/Stand → 10 min sicher (teurer, unauthentisierter Pfad)
+// Serve repeated requests for the same document PDF (also from many IPs) from memory for 60 s.
+// The key contains modification state, status and payments – changed documents are generated again at once.
+// The key contains modification time/state → safe for 10 min (expensive, unauthenticated path)
 const cachedPdf = createPdfCache({ ttlMs: 10 * 60 * 1000 });
 const pdfKey = (kind, d) => [kind, d.id, new Date(d.updated_at).getTime(), d.status, d.total, d.amount_paid].join('|');
 
-/* --- E-Mail-Öffnungs-Tracking (Zähl-Pixel) ---
- * Antwortet IMMER mit demselben 1x1-GIF (auch bei unbekanntem Token oder überschrittenem Limit),
- * damit sich gültige Token nicht erraten lassen. Es werden weder IP noch User-Agent gespeichert
- * und der Rechnungsstatus wird nie verändert – die Öffnung ist nur ein Hinweis („vermutlich geöffnet“). */
+/*
+ * --- Email open tracking (tracking pixel) ---
+ * ALWAYS answers with the same 1x1 GIF (also for an unknown token or an exceeded limit),
+ * so that valid tokens cannot be guessed. Neither IP nor user agent is stored,
+ * and the invoice status is never changed – the opening is only an indication ("probably opened").
+ */
 const TRACK_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 const TRACK_TOKEN = /^[a-f0-9]{32}$/;
 const MAX_OPEN_COUNT = 1000;
@@ -33,7 +35,7 @@ const trackLimiter = rateLimit({
 router.get('/track/:token.gif', async (req, res) => {
   res.set({ 'Content-Type': 'image/gif', 'Cache-Control': 'no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' });
   const token = String(req.params.token || '');
-  // Bei Überschreitung des Limits weiterhin das Bild liefern, aber nichts mehr zählen.
+  // When the limit is exceeded, still deliver the image but stop counting.
   if (TRACK_TOKEN.test(token) && trackLimiter.check(limitKeyIp(req)).allowed) {
     await db.run(
       `UPDATE email_log SET opened_at = COALESCE(opened_at, now()), open_count = LEAST(open_count + 1, ?)
@@ -52,7 +54,7 @@ router.get('/invoice/:token', async (req, res) => {
   const client = await db.get('SELECT * FROM clients WHERE id=?', inv.client_id);
   const items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
   if (inv.status === 'sent') {
-    // bedingt: eine parallele Stornierung o. Ä. nicht überschreiben
+    // conditional: do not overwrite a parallel cancellation or the like
     await db.run(`UPDATE invoices SET status='viewed' WHERE id=? AND status='sent'`, inv.id);
   }
   inv.balance = Math.round((inv.total - inv.amount_paid) * 100) / 100;
@@ -64,7 +66,7 @@ router.get('/invoice/:token/pdf', async (req, res) => {
   const inv = await db.get("SELECT * FROM invoices WHERE public_token=? AND status <> 'draft'", req.params.token);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
   const buffer = await cachedPdf(pdfKey('invoice', inv), async () => {
-    // Vollständig laden (Anzahlungen, Ursprungsrechnung) – bei eingeschaltetem ZUGFeRD wird die E-Rechnung eingebettet
+    // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
     const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
     return generateInvoicePdf(full, await companyFor(inv.company_id), { einvoice: true });
   });
@@ -100,7 +102,7 @@ router.post('/quote/:token/approve', async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE public_token=? AND status <> 'draft'", req.params.token);
   if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
   const b = req.body || {};
-  // Nur offene, nicht abgelaufene Angebote, genau einmal; mit Protokoll und Archiv-Snapshot
+  // Only open quotes that have not expired, exactly once; with log entry and archive snapshot
   await acceptQuote(q, {
     signerName: b.signer_name || '',
     signerEmail: b.signer_email || '',

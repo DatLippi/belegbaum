@@ -17,14 +17,14 @@ const EVENTS = [
 
 router.get('/events', (req, res) => res.json({ data: EVENTS }));
 
-/** Signatur-Secret nie ausliefern (nur beim Anlegen einmal), gespeichert verschlüsselt. */
+/** Never deliver the signature secret (only once on creation); stored encrypted. */
 const view = (w) => {
   const { secret, ...rest } = w;
   const plain = openText(secret);
   return { ...rest, secret_set: !!plain, secret_hint: plain ? `••••${String(plain).slice(-4)}` : '' };
 };
 
-/** Typen/Werte prüfen; liefert Fehlertext oder null. */
+/** Check types/values; returns an error text or null. */
 function invalid(b, partial) {
   if ((!partial || b.url !== undefined) && typeof b.url !== 'string') return 'Ungültige URL';
   if (b.event !== undefined && !(b.event === '*' || EVENTS.includes(b.event))) return 'Unbekanntes Ereignis';
@@ -43,7 +43,7 @@ router.post('/', async (req, res) => {
   const b = req.body || {};
   const bad = invalid(b, false);
   if (bad) return res.status(400).json({ error: bad });
-  // Nur öffentliche http(s)-Ziele; die aufgelöste IP prüft die Zustellung erneut.
+  // Only public http(s) targets; the delivery checks the resolved IP again.
   const urlError = netGuard.checkUrl(b.url);
   if (urlError) return res.status(400).json({ error: urlError });
   const secret = b.secret || crypto.randomBytes(24).toString('hex');

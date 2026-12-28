@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * Zahlungsanbieter je Firma.
+ * Payment providers per company.
  *
- * - `company_gateways`: Konfiguration je Anbieter; `config` ist mit AES-256-GCM verschlüsselt
- *   (`src/secretBox.js`), `webhook_key` macht die Webhook-URL unerratbar.
- * - `payment_attempts`: serverseitiger Kontext eines Bezahlvorgangs (Rechnung, Betrag, Anbieter-
- *   Referenz, Status). Ausstehende SEPA-Lastschriften bleiben hier, bis der Anbieter sie bestätigt –
- *   `payments` enthält weiterhin nur tatsächlich eingegangenes Geld.
- * - `payments.gateway` + eindeutiger Teilindex: dieselbe Anbieter-Transaktion wird nie doppelt gebucht.
+ * - `company_gateways`: configuration per provider; `config` is encrypted with AES-256-GCM
+ *   (`src/secretBox.js`), `webhook_key` makes the webhook URL unguessable.
+ * - `payment_attempts`: server-side context of a payment attempt (invoice, amount, provider
+ *   reference, status). Pending SEPA direct debits stay here until the provider confirms them –
+ *   `payments` still contains only money that has actually arrived.
+ * - `payments.gateway` + unique partial index: the same provider transaction is never booked twice.
  */
 module.exports = {
   id: '0005_payment_gateways',

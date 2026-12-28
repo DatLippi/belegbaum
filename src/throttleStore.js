@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Datenbank-Ablage für `LoginThrottle` (src/http.js): Der Speicher im Prozess bleibt der schnelle Weg, jede Änderung
- * wird zusätzlich in `login_throttle` geschrieben. Beim Start lädt `restore()` laufende Sperren und Zähler zurück, die
- * Login-Prüfung fragt bei Bedarf die Tabelle (Sperren anderer Instanzen). Fehler der Ablage stören die Anmeldung nie –
- * dann gilt wie bisher nur der Speicher.
+ * Database store for `LoginThrottle` (src/http.js): the memory in the process stays the fast path, every change is
+ * additionally written to `login_throttle`. On start `restore()` loads running locks and counters back, and the login
+ * check asks the table when needed (locks of other instances). Errors of the store never disturb the sign-in –
+ * then only the memory applies, as before.
  */
 const db = require('./db');
 
@@ -43,7 +43,7 @@ module.exports = {
       warn(err);
     }
   },
-  /** Eintrag eines Schlüssels (oder null). */
+  /** Entry of a key (or null). */
   async get(keyHash) {
     try {
       const row = await db.get('SELECT count, locked_until, last_seen FROM login_throttle WHERE key_hash=?', keyHash);
@@ -53,7 +53,7 @@ module.exports = {
       return null;
     }
   },
-  /** Alle noch relevanten Einträge (gesperrt oder jünger als `sinceMs`); Abgelaufenes wird dabei gelöscht. */
+  /** All entries that still matter (locked or younger than `sinceMs`); expired ones are deleted along the way. */
   async load(sinceMs, limit) {
     try {
       const since = new Date(sinceMs);
@@ -70,7 +70,7 @@ module.exports = {
       return [];
     }
   },
-  /** Abgelaufene Einträge entfernen. */
+  /** Remove expired entries. */
   async prune(sinceMs) {
     try {
       await db.run('DELETE FROM login_throttle WHERE (locked_until IS NULL OR locked_until < now()) AND last_seen < ?', new Date(sinceMs));

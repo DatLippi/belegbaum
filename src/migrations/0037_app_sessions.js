@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * App-Sitzungen (Mobile App, ADR-0010): je Gerät eine Zeile mit rotierendem Refresh-Token (nur als SHA-256).
- * `prev_hash` hält das zuletzt ersetzte Token – taucht es erneut auf, wurde es abgegriffen und die Sitzung wird
- * gesperrt. `token_version` ist der Stand von `users.token_version` beim Anmelden (Widerruf wie beim Login-JWT).
+ * App sessions (mobile app, ADR-0010): one row per device with a rotating refresh token (only as SHA-256).
+ * `prev_hash` holds the token replaced last – if it turns up again, it was stolen and the session is
+ * blocked. `token_version` is the state of `users.token_version` at sign-in (revocation as with the login JWT).
  */
 module.exports = {
   id: '0037_app_sessions',

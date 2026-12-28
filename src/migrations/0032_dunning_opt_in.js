@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Automatischer Mahnlauf nur noch nach ausdrücklichem Einschalten je Firma (Opt-in). Firmen, die das Mahnwesen schon
- * nutzen (versendete Mahnungen oder eigene Mahnstufen), behalten es eingeschaltet; manuelles Mahnen geht immer.
+ * Automatic dunning run only after it has been switched on explicitly per company (opt-in). Companies that already
+ * use dunning (reminders sent or their own dunning levels) keep it switched on; manual dunning always works.
  */
 module.exports = {
   id: '0032_dunning_opt_in',

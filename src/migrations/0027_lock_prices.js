@@ -1,6 +1,9 @@
 'use strict';
 
-/** Preise sperren: bei Produktpositionen weicht nur, wer das Modul „Verwaltung“ schreiben darf, vom Kundenpreis ab. */
+/**
+ * Lock prices: for product items only someone with the write right for the module "Verwaltung" may deviate from the
+ * client price.
+ */
 module.exports = {
   id: '0027_lock_prices',
   async up(exec) {

@@ -1,17 +1,17 @@
 'use strict';
 
 /**
- * E-Rechnungs-Postfach: eingehende XRechnung-XML/ZUGFeRD-PDF-Anhänge aus einem IMAP-Postfach je Firma abrufen und wie
- * beim Upload (`POST /api/expenses/einvoice`) als Ausgabe erfassen (`src/expenseEinvoice.js`). Ein Postfach je Firma
- * (`einvoice_inboxes`), Zugangsdaten verschlüsselt (`sealText()`/`openText()`). Die Verbindung läuft ausschließlich
- * über `netGuard.lookup()` (keine internen Ziele außer per `BELEGBAUM_OUTBOUND_ALLOW`), wie beim SMTP-Versand in
+ * E-invoice mailbox: fetch incoming XRechnung XML/ZUGFeRD PDF attachments from one IMAP mailbox per company and record
+ * them as an expense as with an upload (`POST /api/expenses/einvoice`, `src/expenseEinvoice.js`). One mailbox per
+ * company
+ * (`einvoice_inboxes`), credentials encrypted (`sealText()`/`openText()`). The connection goes only through
+ * `netGuard.lookup()` (no internal targets except via `BELEGBAUM_OUTBOUND_ALLOW`), as with sending by SMTP in
  * `src/mailer.js`.
  *
- * Nachrichten ohne erkennbaren XML-/PDF-Anhang werden stillschweigend übersprungen (der Posteingang kann auch andere
- * Mail enthalten). Nachrichten MIT einem Anhang, der sich aber nicht als E-Rechnung einlesen oder nicht buchen lässt
- * (Periodensperre, defekte Datei), zählen als Fehlschlag: Der Cursor rückt trotzdem vor (kein Dauer-Retry bei jedem
- * Lauf), die letzten Fehlschläge stehen zur Durchsicht in `recent_failures` (Einstellungen). Dubletten (bereits
- * erfasst) sind kein Fehler.
+ * Messages without a recognisable XML/PDF attachment are skipped silently (the inbox may contain other mail too).
+ * Messages WITH an attachment that cannot be read as an e-invoice or cannot be booked (period lock, broken file) count
+ * as a failure: the cursor moves on anyway (no permanent retry on every run), and the latest failures are kept for
+ * review in `recent_failures` (settings). Duplicates (already recorded) are not an error.
  */
 const net = require('net');
 const { ImapFlow } = require('imapflow');
@@ -22,19 +22,19 @@ const { parseEinvoice } = require('./einvoiceImport');
 const expenseEinvoice = require('./expenseEinvoice');
 const push = require('./push');
 
-const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024; // wie beim Upload (multer-Limit in routes/expenses.js)
-const MAX_MESSAGES_PER_RUN = 200; // Rückstand wird über mehrere Läufe abgearbeitet, kein Dauerblockieren
+const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024; // as with the upload (multer limit in routes/expenses.js)
+const MAX_MESSAGES_PER_RUN = 200; // a backlog is worked off over several runs, no permanent blocking
 const MAX_RECENT_FAILURES = 20;
 const OVERALL_TIMEOUT_MS = 2 * 60 * 1000;
 
-/** Aktuelles Postfach einer Firma (oder `null`, wenn keins eingerichtet ist). */
+/** Current mailbox of a company (or `null` if none is set up). */
 async function loadConfig(companyId) {
   return db.get('SELECT * FROM einvoice_inboxes WHERE company_id=?', companyId);
 }
 
 /**
- * Anhänge erkennen, die eine E-Rechnung sein könnten: Dateiname endet auf `.xml`/`.pdf` oder der Content-Type ist
- * XML bzw. PDF. Durchsucht multipart-Knoten rekursiv; reine Text-/HTML-Teile des Mail-Textes fallen nie hinein.
+ * Recognise attachments that could be an e-invoice: the file name ends in `.xml`/`.pdf` or the content type is
+ * XML or PDF. Searches multipart nodes recursively; plain text/HTML parts of the mail text never match.
  * @param {import('imapflow').MessageStructureObject} node
  * @returns {{ part: string, filename: string, isPdf: boolean }[]}
  */
@@ -52,7 +52,7 @@ function findAttachmentParts(node, out = []) {
   return out;
 }
 
-/** Stream mit Größenlimit in einen Buffer lesen (Anhänge kommen aus einer fremden Quelle). */
+/** Read a stream into a buffer with a size limit (attachments come from a foreign source). */
 function bufferStream(stream, maxBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -71,12 +71,12 @@ function bufferStream(stream, maxBytes) {
 }
 
 /**
- * Neuen ImapFlow-Client für die gespeicherte Konfiguration erzeugen (noch nicht verbunden). SSRF-Schutz wie beim
- * SMTP-Versand in `src/mailer.js`: Hostnamen werden vorab über `netGuard.resolvePublic()` aufgelöst und geprüft (nur
- * öffentliche bzw. per `BELEGBAUM_OUTBOUND_ALLOW` freigegebene Adressen – auch als Literal, z. B. eine interne
- * IP-Adresse direkt als Host). Verbunden wird mit der geprüften Adresse; `servername` hält SNI/Zertifikatsprüfung
- * auf dem ursprünglichen Hostnamen (ein `lookup`-Hook würde bei einer IP als Host nie aufgerufen, da Node dafür
- * keine Namensauflösung braucht – das wäre sonst eine Lücke).
+ * Create a new ImapFlow client for the stored configuration (not connected yet). SSRF protection as with sending by
+ * SMTP in `src/mailer.js`: host names are resolved and checked beforehand via `netGuard.resolvePublic()` (only public
+ * addresses or those allowed by `BELEGBAUM_OUTBOUND_ALLOW` – also as a literal, e.g. an internal IP address directly as
+ * the host). The connection goes to the checked address; `servername` keeps SNI/certificate checks on the original host
+ * name (a `lookup` hook would never be called for an IP as the host, because Node needs no name resolution for it –
+ * that would otherwise be a gap).
  */
 async function buildClient(row) {
   const host = String(row.host).trim();
@@ -93,15 +93,15 @@ async function buildClient(row) {
     socketTimeout: 30000,
     tls: { minVersion: 'TLSv1.2' },
   });
-  // Ohne Listener beendet ein 'error'-Ereignis (Socket-Timeout, abgebrochene Verbindung) den ganzen Prozess.
-  // Der laufende Aufruf scheitert ohnehin mit eigenem Fehler; hier wird nur festgehalten, was passiert ist.
+  // Without a listener an 'error' event (socket timeout, broken connection) ends the whole process.
+  // The running call fails with its own error anyway; here we only record what happened.
   client.on('error', (err) => {
     /** @type {any} */ (client).lastError = err;
   });
   return client;
 }
 
-/** Verbindung + Postfach testen, ohne Mails abzurufen (für den „Verbindung testen“-Knopf). */
+/** Test connection + mailbox without fetching mails (for the "test connection" button). */
 async function testConnection(row) {
   const client = await buildClient(row);
   try {
@@ -114,8 +114,8 @@ async function testConnection(row) {
 }
 
 /**
- * Eine Nachricht verarbeiten: ersten Anhang, der sich als E-Rechnung einlesen und buchen lässt, erfassen. Gibt
- * `'imported'`, `'duplicate'` oder `'failed'` zurück; `'skipped'`, wenn kein tauglicher Anhang gefunden wurde.
+ * Process one message: record the first attachment that can be read and booked as an e-invoice. Returns
+ * `'imported'`, `'duplicate'` or `'failed'`; `'skipped'` if no suitable attachment was found.
  */
 async function processMessage(client, company, msg, parts) {
   let lastError = null;
@@ -137,7 +137,7 @@ async function processMessage(client, company, msg, parts) {
   return { outcome: 'failed', error: lastError };
 }
 
-/** Postfach einer Firma abrufen, sofern eingerichtet und aktiviert; aktualisiert Cursor/Fehlerprotokoll. */
+/** Fetch the mailbox of a company if it is set up and enabled; updates the cursor/error log. */
 async function checkInbox(company) {
   const row = await loadConfig(company.id);
   if (!row || !row.enabled) return { skipped: true };
@@ -156,28 +156,29 @@ async function checkInbox(company) {
     await client.connect();
     const lock = await client.getMailboxLock(row.folder || 'INBOX');
     try {
-      // Innerhalb der Sperre ist immer ein Postfach ausgewählt (sonst hätte getMailboxLock() geworfen)
+      // Inside the lock a mailbox is always selected (otherwise getMailboxLock() would have thrown)
       const mailbox = /** @type {import('imapflow').MailboxObject} */ (client.mailbox);
       const mailboxUidValidity = Number(mailbox.uidValidity) || 0;
-      // Server hat die UIDs neu vergeben (UIDVALIDITY geändert): von vorn beginnen; bereits erfasste Rechnungen
-      // werden über die Dublettenprüfung (Rechnungsnummer/Hash) trotzdem nicht doppelt gebucht.
+      // The server has reassigned the UIDs (UIDVALIDITY changed): start from the beginning; invoices already recorded
+      // are still not booked twice, thanks to the duplicate check (invoice number/hash).
       if (uidValidity && mailboxUidValidity !== uidValidity) lastUid = 0;
       uidValidity = mailboxUidValidity;
 
       let maxUid = lastUid;
-      // Erst die Kopfdaten aller neuen Nachrichten einsammeln, dann die Anhänge laden: Solange `fetch()` läuft,
-      // verträgt die Verbindung keinen zweiten Befehl (`download()` darin bricht am echten Server mit „Connection not
-      // available“ ab; die Bibliothek arbeitet Befehle nacheinander ab).
+      // First collect the headers of all new messages, then load the attachments: while `fetch()` is running, the
+      // connection cannot take a second command (`download()` inside it aborts on a real server with "Connection not
+      // available"; the library works through commands one after the other).
       /** @type {{ uid: number, envelope: any, bodyStructure: any }[]} */
       const pending = [];
       if (mailbox.exists > 0) {
         for await (const msg of client.fetch(`${lastUid + 1}:*`, { uid: true, envelope: true, bodyStructure: true }, { uid: true })) {
-          if (msg.uid <= lastUid) continue; // IMAP liefert bei offenem Bereich auch die letzte bekannte UID erneut
+          if (msg.uid <= lastUid) continue; // With an open range IMAP also returns the last known UID again
           pending.push({ uid: msg.uid, envelope: msg.envelope, bodyStructure: msg.bodyStructure });
         }
       }
-      // Grenze je Lauf: die ältesten zuerst; was darüber liegt, zählt nicht als verarbeitet (maxUid unverändert), damit
-      // der nächste Lauf genau dort fortsetzt statt es zu überspringen
+      // Limit per run: the oldest first; whatever lies beyond it does not count as processed (maxUid unchanged), so
+      // that
+      // the next run continues exactly there instead of skipping it
       pending.sort((a, b) => a.uid - b.uid);
       for (const msg of pending.slice(0, MAX_MESSAGES_PER_RUN)) {
         maxUid = Math.max(maxUid, msg.uid);
@@ -228,7 +229,7 @@ async function checkInbox(company) {
   return summary;
 }
 
-/** Fällige Jobs des Scheduler: nur, wenn ein aktiviertes Postfach existiert (sonst günstiger No-op ohne Verbindung). */
+/** Due jobs of the scheduler: only if an enabled mailbox exists (otherwise a cheap no-op without a connection). */
 async function checkDue(company) {
   const row = await db.get('SELECT enabled FROM einvoice_inboxes WHERE company_id=? AND enabled=true', company.id);
   if (!row) return { skipped: true };

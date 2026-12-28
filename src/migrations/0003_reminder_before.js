@@ -1,6 +1,6 @@
 'use strict';
 
-/** Zahlungserinnerungen vor Fälligkeit (konfigurierbar je Firma). */
+/** Payment reminders before the due date (configurable per company). */
 module.exports = {
   id: '0003_reminder_before',
   async up(exec) {

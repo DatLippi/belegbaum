@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Sicherheitsprüfungen beim Serverstart. Sie liefern nur Warnungen und blockieren den Start nicht
- * (Betrieb soll bei Altbeständen weiterlaufen); der Betreiber sieht sie im Log.
+ * Security checks on server start. They only return warnings and do not block the start
+ * (operation should continue with older data); the operator sees them in the log.
  */
 
 const fs = require('fs');
@@ -12,28 +12,28 @@ const { instanceAdminEmails, registrationOpen, DEMO_EMAILS } = require('./auth')
 const { sealText, openText, isSealed } = require('./secretBox');
 const { validTimeZone, DEFAULT_TIMEZONE, DEV_SECRETS } = require('./utils');
 
-/** DNS-Abfragen beim Start dürfen ihn nicht aufhalten. */
+/** DNS queries must not hold up the start. */
 const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), ms).unref())]);
 
-/** Liefert eine Liste von Warnungen (deutsch, je ein Satz mit Handlungsempfehlung). */
+/** Returns a list of warnings (in German, one sentence each with a recommendation). */
 async function startupWarnings() {
   const warnings = [];
 
-  // Ein Tippfehler in der Zeitzone fiele still auf die Vorgabe zurück – Beleg- und Fälligkeitsdaten wären dann ggf. falsch.
+  // A typo in the time zone would silently fall back to the default – document and due dates might then be wrong.
   const tz = process.env.BELEGBAUM_TIMEZONE;
   if (tz && !validTimeZone(tz)) {
     warnings.push(`BELEGBAUM_TIMEZONE: „${tz}“ ist keine gültige Zeitzone – es gilt ${DEFAULT_TIMEZONE}. IANA-Namen wie Europe/Vienna verwenden.`);
   }
 
-  // Push: ein gesetzter, aber unbrauchbarer FCM-Zugang schaltet Push still ab – das soll auffallen
+  // Push: FCM credentials that are set but unusable silently switch push off – that should be noticed
   const pushProblem = require('./push').configProblem();
   if (pushProblem) warnings.push(pushProblem);
 
-  // 1.6: Eine eingetragene, aber noch nicht registrierte Admin-Adresse kann jede Person registrieren.
+  // 1.6: Anyone can register an admin address that is listed but not registered yet.
   const admins = instanceAdminEmails();
-  // Konten mit einer Schreibvariante einer Admin-Adresse: vor dem Fix ein Weg zur Übernahme (heute wirkungslos),
-  // daher prüfen und bereinigen – sie blockieren außerdem die Registrierung der echten Adresse.
+  // Accounts with a spelling variant of an admin address: before the fix a way to take over (no effect today),
+  // so check and clean them up – they also block the registration of the real address.
   if (admins.length) {
     const variants = await db.all('SELECT id, email FROM users WHERE lower(email) = ANY(?) AND NOT (email = ANY(?))', admins, admins);
     for (const v of variants) {
@@ -50,7 +50,7 @@ async function startupWarnings() {
     );
   }
   if (admins.length && registrationOpen()) {
-    // Einzelnes Array als Parameter einpacken – sonst liest der DB-Helfer es als Parameterliste
+    // Wrap a single array as a parameter – otherwise the database helper reads it as the parameter list
     const known = new Set((await db.all('SELECT email FROM users WHERE email = ANY(?)', [admins])).map((r) => r.email));
     for (const email of admins.filter((a) => !known.has(a))) {
       warnings.push(
@@ -60,8 +60,8 @@ async function startupWarnings() {
     }
   }
 
-  // Ohne BELEGBAUM_ADMIN_EMAILS ist der erste Benutzer Instanz-Admin (Backups/Restore aller Mandanten) – bei einer
-  // Demo-Instanz das Konto mit öffentlich bekanntem Passwort.
+  // Without BELEGBAUM_ADMIN_EMAILS the first user is instance admin (backups/restore of all tenants) – on a
+  // demo instance that is the account with the publicly known password.
   if (!admins.length) {
     const first = await db.get('SELECT email FROM users ORDER BY id LIMIT 1');
     if (first) {
@@ -73,8 +73,8 @@ async function startupWarnings() {
     }
   }
 
-  // Ohne PGPASSWORD meldet sich die Anwendung mit dem Ersatzwert „belegbaum“ an (src/db.js) – in Produktion ein
-  // bekanntes Passwort, das niemand bewusst gewählt hat
+  // Without PGPASSWORD the application signs in with the substitute value "belegbaum" (src/db.js) – in production a
+  // known password that nobody chose deliberately
   if (process.env.NODE_ENV === 'production' && !process.env.PGPASSWORD) {
     warnings.push(
       'PGPASSWORD ist nicht gesetzt – die Anwendung meldet sich mit dem Ersatzpasswort „belegbaum“ an der Datenbank an. ' +
@@ -82,8 +82,8 @@ async function startupWarnings() {
     );
   }
 
-  // Restore spielt einen pg_dump ein: mit Superuser-Rechten der App-Rolle könnte ein manipulierter Dump SQL mit
-  // Superuser-Rechten ausführen (z. B. COPY … FROM PROGRAM)
+  // A restore applies a pg_dump: with superuser rights of the app role, a manipulated dump could execute SQL with
+  // superuser rights (e.g. COPY … FROM PROGRAM)
   const role = await db.get('SELECT rolsuper FROM pg_roles WHERE rolname = current_user');
   if (role && role.rolsuper) {
     warnings.push(
@@ -92,13 +92,14 @@ async function startupWarnings() {
     );
   }
 
-  // Ohne eigenes Secret signieren alle Instanzen mit demselben bekannten Wert (JWT fälschbar, Zugangsdaten entschlüsselbar)
+  // Without a secret of its own every instance signs with the same known value (JWT can be forged, credentials
+  // decrypted)
   const ownSecret = String(process.env.BELEGBAUM_SECRET || '');
   if (!ownSecret || DEV_SECRETS.includes(ownSecret) || ownSecret.length < 32) {
     warnings.push('BELEGBAUM_SECRET fehlt oder ist ein Beispiel-/Kurzwert – Sitzungen sind fälschbar. Langen Zufallswert (≥ 32 Zeichen) setzen.');
   }
 
-  // Abgeschaltete Schutzmechanismen (Notausgänge) nicht unbemerkt in Betrieb lassen
+  // Do not leave disabled protections (emergency exits) in operation unnoticed
   for (const [name, off] of [['BELEGBAUM_CSRF', 'off'], ['BELEGBAUM_CSP', 'off']]) {
     if (String(process.env[name] || '').trim().toLowerCase() === off) warnings.push(`${name}=${off}: Schutz ist abgeschaltet – nur vorübergehend zur Fehlersuche verwenden.`);
   }
@@ -108,7 +109,8 @@ async function startupWarnings() {
   const metrics = String(process.env.BELEGBAUM_METRICS_TOKEN || '');
   if (metrics && metrics.length < 16) warnings.push('BELEGBAUM_METRICS_TOKEN ist kürzer als 16 Zeichen und wird ignoriert – längeren Zufallswert setzen.');
 
-  // Ohne NODE_ENV=production entfallen Secret-Pflicht, Secure-/__Host-Cookies, HSTS und die geschützte API-Spezifikation
+  // Without NODE_ENV=production there is no secret requirement, no Secure/__Host cookies, no HSTS and no protected API
+  // specification
   if (process.env.NODE_ENV !== 'production') {
     const secret = String(process.env.BELEGBAUM_SECRET || '');
     const publicUrl = String(process.env.BELEGBAUM_PUBLIC_URL || '');
@@ -120,7 +122,7 @@ async function startupWarnings() {
     }
   }
 
-  // Migration 0017 legt den eindeutigen Index auf lower(email) nur ohne Dubletten an.
+  // Migration 0017 creates the unique index on lower(email) only if there are no duplicates.
   const index = await db.get("SELECT 1 AS x FROM pg_indexes WHERE tablename='users' AND indexname='idx_users_email_lower'");
   if (!index) {
     const dup = await db.get('SELECT COUNT(*) AS n FROM (SELECT lower(email) FROM users GROUP BY lower(email) HAVING COUNT(*) > 1) d');
@@ -130,7 +132,7 @@ async function startupWarnings() {
     );
   }
 
-  // 1.7: Logos als URL/Dateipfad lädt der Server nicht mehr (SSRF/Dateizugriff) – dort neu hochladen.
+  // 1.7: The server no longer loads logos given as a URL/file path (SSRF/file access) – upload them again there.
   const legacyLogos = await db.all("SELECT id FROM companies WHERE logo <> '' AND logo NOT LIKE 'data:image/%' ORDER BY id");
   if (legacyLogos.length) {
     warnings.push(
@@ -139,7 +141,7 @@ async function startupWarnings() {
     );
   }
 
-  // 1.8: Aktive Webhooks und SMTP-Server mit internem Ziel werden bei der Zustellung blockiert.
+  // 1.8: Active webhooks and SMTP servers with an internal target are blocked on delivery.
   const hooks = (await db.all('SELECT id, company_id, url FROM webhooks WHERE active=true ORDER BY id')).filter((h) => netGuard.checkUrl(h.url));
   if (hooks.length) {
     warnings.push(
@@ -154,7 +156,7 @@ async function startupWarnings() {
       try {
         await withTimeout(netGuard.resolvePublic(c.smtp_host), 3000);
       } catch (e) {
-        if (e.status === 400) blocked.push(`#${c.id} (${c.smtp_host})`); // DNS-Fehler o. Ä. sind hier kein Befund
+        if (e.status === 400) blocked.push(`#${c.id} (${c.smtp_host})`); // DNS errors and the like are not a finding here
       }
     })
   );
@@ -165,7 +167,7 @@ async function startupWarnings() {
     );
   }
 
-  // 3.14: Der Prozess läuft im Container nicht als root – Anhänge/Backups müssen trotzdem schreibbar sein
+  // 3.14: In the container the process does not run as root – attachments/backups must be writable all the same
   const backup = require('./backup');
   const readOnly = [backup.uploadDir(), backup.backupDir()].filter((dir) => {
     try {
@@ -182,7 +184,7 @@ async function startupWarnings() {
     );
   }
 
-  // 2.9: Verschlüsselte Zugangsdaten, die sich nicht mehr öffnen lassen (BELEGBAUM_SECRET gewechselt?)
+  // 2.9: Encrypted credentials that can no longer be opened (BELEGBAUM_SECRET changed?)
   const unreadable = (value) => isSealed(value) && !openText(value);
   const lockedOut = (await db.all(`SELECT email, totp_secret FROM users WHERE totp_enabled AND totp_secret LIKE 'v1:%'`))
     .filter((u) => unreadable(u.totp_secret))
@@ -206,7 +208,7 @@ async function startupWarnings() {
   return warnings;
 }
 
-/** Gespeicherte Zugangsdaten, die verschlüsselt werden. */
+/** Stored credentials that are encrypted. */
 const SEALED_COLUMNS = [
   ['users', 'totp_secret'],
   ['companies', 'smtp_pass'],
@@ -216,11 +218,11 @@ const SEALED_COLUMNS = [
 ];
 
 /**
- * Zugangsdaten aus der Zeit vor der Verschlüsselung (Klartext) nachträglich verschlüsseln.
- * Nur mit ausdrücklich gesetztem BELEGBAUM_SECRET – mit dem Entwicklungs-Schlüssel verschlüsselte Werte wären nach
- * dem späteren Setzen eines Secrets unlesbar. Das UPDATE greift nur, solange der Wert noch derselbe Klartext ist
- * (sicher bei parallel startenden Instanzen). Leser akzeptieren beide Formen (`openText`).
- * @returns {Promise<number>} Anzahl verschlüsselter Werte
+ * Encrypt credentials from the time before encryption (plain text) retroactively.
+ * Only with an explicitly set BELEGBAUM_SECRET – values encrypted with the development key would be unreadable after
+ * a secret is set later. The UPDATE only takes effect while the value is still the same plain text
+ * (safe with instances starting in parallel). Readers accept both forms (`openText`).
+ * @returns {Promise<number>} number of encrypted values
  */
 async function sealLegacySecrets(env = process.env) {
   if (!env.BELEGBAUM_SECRET) return 0;
@@ -234,7 +236,7 @@ async function sealLegacySecrets(env = process.env) {
   return sealed;
 }
 
-/** Warnungen ins Log schreiben; Fehler hier dürfen den Start nie verhindern. */
+/** Write warnings to the log; errors here must never prevent the start. */
 async function logStartupWarnings(logger = console) {
   try {
     const sealed = await sealLegacySecrets();

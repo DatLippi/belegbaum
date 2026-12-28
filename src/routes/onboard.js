@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Onboarding: Welcome-Status und Beispieldaten.
+ * Onboarding: welcome state and sample data.
  *
- * Beispieldaten anlegen und entfernen dürfen nur Eigentümer und Administratoren in einer echten Sitzung (kein
- * API-Token), und nur mit Schreibrecht auf jedes betroffene Modul. Angelegt wird über dieselben Wege wie in den
- * Fachrouten (Nummernkreis, Periodensperre, Protokoll, GoBD-Archiv); Rechnungen entstehen als Entwürfe.
- * Jeder angelegte Datensatz steht in `demo_records`; entfernt wird nur, was dort steht und noch löschbar ist:
- * Rechnungen nur als Entwurf, Ausgaben nur in offener Periode, Kunden nur ohne Belege.
+ * Only owners and administrators may create and remove sample data, in a real session (no API token) and only with
+ * the write right for every module concerned. Creation goes the same ways as in the regular routes (number range,
+ * period lock, log, GoBD archive); invoices are created as drafts.
+ * Every record created is listed in `demo_records`; only what is listed there and can still be deleted is removed:
+ * invoices only as drafts, expenses only in an open period, clients only without documents.
  */
 
 const express = require('express');
@@ -21,12 +21,12 @@ const router = express.Router();
 
 const DEMO_MODULES = ['clients', 'products', 'invoices', 'expenses'];
 
-/** Darf der Aufrufer Beispieldaten anlegen/entfernen? (ohne Wurf, für den Status) */
+/** May the caller create/remove sample data? (without throwing, for the state) */
 function demoAllowed(req) {
   return !req.viaApiToken && isFullRole(req.companyRole) && DEMO_MODULES.every((m) => typeof req.can === 'function' && req.can(m, 'write'));
 }
 
-/** Middleware: wirft 403, wenn der Aufrufer keine Beispieldaten verwalten darf. */
+/** Middleware: throws 403 if the caller may not manage sample data. */
 function requireDemoRights(req, res, next) {
   if (req.viaApiToken || !isFullRole(req.companyRole)) {
     return res.status(403).json({ error: 'Beispieldaten können nur Eigentümer und Administratoren verwalten.' });
@@ -35,13 +35,13 @@ function requireDemoRights(req, res, next) {
   next();
 }
 
-/** IDs der gemerkten Beispieldatensätze einer Art. */
+/** IDs of the remembered sample records of one kind. */
 async function demoIds(companyId, entity, q = db) {
   const rows = await q.all('SELECT entity_id FROM demo_records WHERE company_id=? AND entity=? ORDER BY entity_id', companyId, entity);
   return rows.map((r) => r.entity_id);
 }
 
-/** GET /api/onboard/status – Liefert Onboarding-Status des aktuellen Benutzers. */
+/** GET /api/onboard/status – returns the onboarding state of the current user. */
 router.get('/status', requireAuth, async (req, res) => {
   const user = await db.get('SELECT onboarding_seen_at FROM users WHERE id=?', req.user.id);
   const demo = await db.get('SELECT 1 FROM demo_records WHERE company_id=? LIMIT 1', req.company.id);
@@ -53,7 +53,7 @@ router.get('/status', requireAuth, async (req, res) => {
 });
 
 /**
- * SQL-Bedingung „keine Beispieldaten“. Beide Werte sind feste Namen aus PROGRESS_COUNTS, nie Eingaben.
+ * SQL condition "no sample data". Both values are fixed names from PROGRESS_COUNTS, never input.
  * @param {string} table
  * @param {string} entity
  */
@@ -61,24 +61,24 @@ const ownRow = (table, entity) =>
   `NOT EXISTS (SELECT 1 FROM demo_records d WHERE d.company_id=${table}.company_id AND d.entity='${entity}' AND d.entity_id=${table}.id)`;
 
 /**
- * SQL-Bedingung „Beleg mit Inhalt“: ein Betrag und mindestens eine beschriebene Position. Ein leer gespeicherter Beleg
- * über 0 € ist kein erledigter Schritt. Feste Namen aus PROGRESS_COUNTS, nie Eingaben.
+ * SQL condition "document with content": an amount and at least one item with a description. A document saved empty
+ * with €0 is not a completed step. Fixed names from PROGRESS_COUNTS, never input.
  * @param {'invoice' | 'quote'} kind
  */
 const filled = (kind) =>
   `${kind}s.total>0 AND EXISTS (SELECT 1 FROM ${kind}_items it WHERE it.${kind}_id=${kind}s.id AND btrim(it.description)<>'')`;
 
-/** SQL-Bedingung „Kunde mit Anschrift“: Straße, PLZ und Ort gehören auf jede Rechnung an ihn. */
+/** SQL condition "client with address": street, postcode and town belong on every invoice to them. */
 const ADDRESSED = "btrim(coalesce(address1,''))<>'' AND btrim(coalesce(postal_code,''))<>'' AND btrim(coalesce(city,''))<>''";
 
 /**
- * Zählungen für den Tutorial-Fortschritt: je Datenart eine Abfrage, scharf auf die Firma. Ein Eintrag zählt nur, wenn
- * der Aufrufer das Modul lesen darf; sonst bleibt er `null` (das Tutorial zeigt den Schritt dann als nicht freigegeben).
- * Nur feste SQL-Texte, keine Eingaben des Aufrufers. Gezählt wird nur, was der Schritt wirklich verlangt: Beispieldaten
- * (`demo_records`) zählen nicht als selbst angelegt, Kunden nur mit Anschrift (`ADDRESSED`),
- * Rechnungen und Angebote nur mit Inhalt (`filled`), „gesendet“ heißt Mail verschickt (nicht nur Status „Offen“),
- * „angenommen“ gilt auch nach der Umwandlung, aber nur mit vermerkter Annahme.
- * @type {Array<[string, string, string]>} [Schlüssel, Modul, SQL mit genau einem Platzhalter für company_id]
+ * Counts for the tutorial progress: one query per kind of data, strictly for the company. An entry counts only if
+ * the caller may read the module; otherwise it stays `null` (the tutorial then shows the step as not released).
+ * Only fixed SQL texts, no input from the caller. Only what the step really requires is counted: sample data
+ * (`demo_records`) does not count as created by the user, clients only with an address (`ADDRESSED`),
+ * invoices and quotes only with content (`filled`), "sent" means a mail was sent (not just the status "open"),
+ * "accepted" also holds after the conversion, but only with a recorded acceptance.
+ * @type {Array<[string, string, string]>} [key, module, SQL with exactly one placeholder for company_id]
  */
 const PROGRESS_COUNTS = [
   ['clients', 'clients', `SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND ${ADDRESSED} AND ${ownRow('clients', 'client')}`],
@@ -104,8 +104,8 @@ const PROGRESS_COUNTS = [
 ];
 
 /**
- * GET /api/onboard/progress – Fakten für den Tutorial-Fortschritt (Zahlen je Datenart, `null` ohne Leserecht) und
- * Angaben aus den Firmendaten, die jeder Angemeldete sieht.
+ * GET /api/onboard/progress – facts for the tutorial progress (numbers per kind of data, `null` without a read right)
+ * and details from the company data that everyone signed in can see.
  */
 router.get('/progress', requireAuth, async (req, res) => {
   const c = req.company;
@@ -126,19 +126,19 @@ router.get('/progress', requireAuth, async (req, res) => {
   for (const [key, n] of counts) facts[key] = n;
   const team = await db.get('SELECT COUNT(*)::int AS n FROM company_users WHERE company_id=?', c.id);
   facts.team_members = team ? team.n : 0;
-  // Das Logo lädt `requireAuth` nicht mit (große Data-URL); hier nur, ob eines hinterlegt ist
+  // `requireAuth` does not load the logo (large data URL); here only whether one is stored
   const logo = await db.get("SELECT (logo IS NOT NULL AND logo<>'') AS has FROM companies WHERE id=?", c.id);
   facts.company_logo = !!logo?.has;
   res.json({ facts });
 });
 
-/** POST /api/onboard/welcome – Markiert Welcome-Screen als gesehen. */
+/** POST /api/onboard/welcome – marks the welcome screen as seen. */
 router.post('/welcome', requireAuth, async (req, res) => {
   await db.run('UPDATE users SET onboarding_seen_at=now() WHERE id=?', req.user.id);
   res.json({ ok: true });
 });
 
-/** POST /api/onboard/demo-data – Legt Beispieldaten an (idempotent). */
+/** POST /api/onboard/demo-data – creates sample data (idempotent). */
 router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
   const company = req.company;
   const today = businessToday();
@@ -179,7 +179,7 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
       await remember('product', r.lastInsertRowid);
     }
 
-    // Rechnungen als Entwürfe über den regulären Weg (Nummernkreis, Summen)
+    // Invoices as drafts through the regular way (number range, totals)
     const [beratung, lizenz] = out.products;
     const drafts = [
       { client_id: out.clients[0].id, items: [
@@ -217,9 +217,9 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
 });
 
 /**
- * DELETE /api/onboard/demo-data – Entfernt nur die gemerkten Beispieldaten, soweit sie noch löschbar sind.
- * Antwort: { ok, kept } – `kept` zählt Datensätze, die bleiben (ausgestellte Rechnungen, gesperrte Periode,
- * Kunden mit Belegen); sie lassen sich wie alle anderen Daten über die Fachseiten stornieren bzw. archivieren.
+ * DELETE /api/onboard/demo-data – removes only the remembered sample data, as far as it can still be deleted.
+ * Response: { ok, kept } – `kept` counts records that stay (issued invoices, locked period,
+ * clients with documents); like all other data they can be cancelled or archived on their pages.
  */
 router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
   const company = req.company;
@@ -239,7 +239,7 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
     const inv = await docs.getInvoice(company.id, id);
     if (!inv) { await forget('invoice', id); continue; }
     if (inv.status !== 'draft' || !isOpen(inv.invoice_date)) { kept++; continue; }
-    // Ohne Löschvermerk im Archiv nicht löschen (GoBD) – Fehler brechen ab
+    // Do not delete without a deletion note in the archive (GoBD) – errors abort
     await archive.archiveDeletion(company, 'invoice', inv, req.user.id);
     await db.run('DELETE FROM invoices WHERE id=? AND company_id=?', inv.id, company.id);
     await log(company.id, req.user.id, 'invoice', inv.id, 'deleted', `Beispielrechnung ${inv.number} gelöscht`);
@@ -267,7 +267,7 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   for (const id of await demoIds(company.id, 'client')) {
     const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', id, company.id);
     if (!c) { await forget('client', id); continue; }
-    // Belege (GoBD) nie über den Kunden mitlöschen
+    // Never delete documents (GoBD) along with the client
     const used = await db.get(
       `SELECT EXISTS (SELECT 1 FROM invoices WHERE client_id=? AND company_id=?)
            OR EXISTS (SELECT 1 FROM quotes WHERE client_id=? AND company_id=?)

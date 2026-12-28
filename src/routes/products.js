@@ -11,7 +11,7 @@ const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurr
 
 const FIELDS = ['name', 'description', 'price', 'unit', 'tax_rate', 'track_stock', 'stock_quantity'];
 
-/** Preis ≥ 0, Steuersatz 0–100 (negative Listenpreise würden jeden Beleg mit diesem Produkt verfälschen). */
+/** Price ≥ 0, tax rate 0–100 (negative list prices would falsify every document with this product). */
 function assertProductValues(b) {
   const bad = (v, min, max) => v !== undefined && v !== null && v !== '' && !(Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max);
   if (bad(b.price, 0, 1e12)) throw Object.assign(new Error('Der Preis muss eine Zahl ab 0 sein.'), { status: 400 });
@@ -70,7 +70,7 @@ router.put('/:id', async (req, res) => {
   assertPriceChangeAllowed(req, ['price', 'tax_rate'].some((f) => b[f] !== undefined && Number(b[f]) !== Number(existing[f])));
   const cols = FIELDS.filter((f) => b[f] !== undefined);
   if (cols.length) {
-    // Konfliktprüfung (If-Match / expected_updated_at): nur aktualisieren, wenn der Stand noch stimmt (ADR-0011)
+    // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(
       `UPDATE products SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
@@ -97,7 +97,7 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Bestand anpassen (Zu-/Abgang). */
+/** Adjust the stock (additions/removals). */
 router.post('/:id/stock', async (req, res) => {
   const p = await db.get('SELECT * FROM products WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!p) return res.status(404).json({ error: 'Produkt nicht gefunden' });

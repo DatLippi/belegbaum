@@ -12,12 +12,12 @@ const accountKey = (req) => `restore|${req.user.id}`;
 const { requireInstanceAdmin, verifyPassword, consumeTotp, renewSession } = require('../auth');
 const router = express.Router();
 
-// Backups betreffen alle Mandanten – nur für Instanz-Administratoren.
+// Backups concern all tenants – only for instance administrators.
 router.use(requireInstanceAdmin);
 
 /**
- * Restore beendet alle Sitzungen (backup.js); die des Admins, der ihn ausgelöst hat, läuft mit dem Stand des Backups
- * weiter, sofern sein Konto dort existiert.
+ * A restore ends all sessions (backup.js); that of the admin who started it carries on with the state of the backup,
+ * provided their account exists there.
  */
 async function restoreAndRenew(req, res, opts) {
   const result = await backup.restoreBackup({ ...opts, userId: req.user.id });
@@ -40,7 +40,7 @@ const upload = multer({
   limits: { fileSize: Number(process.env.BELEGBAUM_BACKUP_UPLOAD_MAX_MB || 1024) * 1024 * 1024, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 },
 });
 
-/** Upload mit verständlicher Antwort bei zu großen Dateien. */
+/** Upload with an understandable response for files that are too large. */
 function receiveArchive(req, res, next) {
   upload.single('file')(req, res, (err) => {
     if (err && err.code === 'LIMIT_FILE_SIZE') return next(httpError(413, 'Die Backup-Datei ist zu groß.'));
@@ -48,9 +48,9 @@ function receiveArchive(req, res, next) {
   });
 }
 
-/** Destruktive Aktion: Passwort (und ggf. 2FA-Code) erneut bestätigen lassen. */
+/** Destructive action: have the password (and the 2FA code, if used) confirmed again. */
 async function confirmIdentity(req) {
-  // Fehlversuche wie bei anderen Konto-Aktionen bremsen (sonst Passwort-Raten über die Restore-Bestätigung)
+  // Slow down failed attempts as with other account actions (otherwise guessing passwords via the restore confirmation)
   const key = accountKey(req);
   if (throttle.isLocked(key)) throw httpError(429, 'Zu viele Fehlversuche. Bitte später erneut versuchen.');
   const { password, totp } = req.body || {};
@@ -94,14 +94,16 @@ router.post('/restore-upload', receiveArchive, async (req, res) => {
 
 router.get('/:name/download', (req, res) => {
   const file = backup.backupPath(req.params.name);
-  // root getrennt: ein Datenverzeichnis unter einem Punkt-Ordner (~/.belegbaum) darf den Download nicht verhindern
+  // root separately: a data directory below a dot folder (~/.belegbaum) must not prevent the download
   res.download(path.basename(file), req.params.name, {
     root: path.dirname(file),
     headers: { 'Content-Type': 'application/gzip' },
   });
 });
 
-/** Was das Zurückspielen verwerfen würde (Kettenglieder, Belege und Benutzer, die nach der Sicherung entstanden sind). `lost: null` = unbekannt. */
+/**
+ * What the restore would discard (chain links, documents and users created after the backup). `lost: null` = unknown.
+ */
 router.get('/:name/impact', async (req, res) => {
   const file = backup.backupPath(req.params.name);
   res.json({ data: { lost: await backup.verlusteGegen(await backup.readManifest(file)) } });

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Aufgaben-Board (Kanban): Reihenfolge der Aufgaben innerhalb einer Spalte (Status) je Projekt.
- * `sort_order` wird nur über `PUT /api/tasks/reorder` und beim Anlegen (ans Spaltenende) gesetzt.
- * Bestehende Aufgaben behalten ihre bisherige Reihenfolge (nach id) je Projekt und Status.
+ * Task board (Kanban): order of the tasks within a column (status) per project.
+ * `sort_order` is only set via `PUT /api/tasks/reorder` and on creation (at the end of the column).
+ * Existing tasks keep their previous order (by id) per project and status.
  */
 module.exports = {
   id: '0011_task_sort_order',

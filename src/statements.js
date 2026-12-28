@@ -11,7 +11,7 @@ const deDate = (d) => {
   return y && m && day ? `${day}.${m}.${y}` : d;
 };
 
-/** Kontoauszug (Forderungsübersicht) für einen Kunden. */
+/** Account statement (overview of receivables) for a client. */
 function buildStatementBuffer({ company, client, invoices, payments }) {
   return new Promise((resolve, reject) => {
     const cur = company.currency || 'EUR';
@@ -53,7 +53,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
 
     pdf.font('Helvetica').fontSize(9);
     const entries = [
-      // Beträge in der Währung des jeweiligen Belegs (nicht pauschal in Firmenwährung)
+      // Amounts in the currency of the respective document (not in the company currency across the board)
       ...invoices.map((i) => ({ date: i.invoice_date, number: i.number, type: i.invoice_type === 'credit' ? 'Gutschrift' : 'Rechnung', amount: i.total, balance: i.balance, cur: i.currency || cur })),
       ...payments.map((p) => ({ date: p.payment_date, number: p.number, type: 'Zahlung', amount: -p.amount, balance: 0, cur: p.currency || cur })),
     ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -75,7 +75,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     y += 8;
     pdf.moveTo(350, y).lineTo(545, y).strokeColor(accent).lineWidth(1).stroke();
     y += 8;
-    // Offener Saldo je Währung (Beträge verschiedener Währungen nicht addieren)
+    // Open balance per currency (do not add up amounts in different currencies)
     const open = new Map();
     for (const i of invoices) open.set(i.currency || cur, (open.get(i.currency || cur) || 0) + Number(i.balance || 0));
     if (!open.size) open.set(cur, 0);

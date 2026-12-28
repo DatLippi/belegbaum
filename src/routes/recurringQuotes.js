@@ -17,7 +17,7 @@ router.get('/', async (req, res) => {
   res.json({ data: rows });
 });
 
-/** Erzeugt alle fälligen Angebote (vor `/:id` deklariert). */
+/** Creates all due quotes (declared before `/:id`). */
 router.post('/run', async (req, res) => {
   res.json({ data: await recurringQuotes.runDue(req.company) });
 });

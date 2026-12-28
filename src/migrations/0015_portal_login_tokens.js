@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Einmal-Token für das Kundenportal: Einladungen (7 Tage) und Anmeldelinks per E-Mail (15 Minuten).
- * Gespeichert wird ausschließlich der SHA-256-Hash des Tokens; der Klartext steht nur in der E-Mail.
- * `used_at` markiert eingelöste bzw. durch eine neuere Einladung/Anmeldung entwertete Token.
+ * One-time tokens for the customer portal: invitations (7 days) and sign-in links by email (15 minutes).
+ * Only the SHA-256 hash of the token is stored; the plain text is only in the email.
+ * `used_at` marks tokens that were redeemed or invalidated by a newer invitation/sign-in.
  */
 module.exports = {
   id: '0015_portal_login_tokens',

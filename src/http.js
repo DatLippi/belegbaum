@@ -3,19 +3,18 @@
 const crypto = require('crypto');
 
 /**
- * Ermittelt die Client-IP.
- * Benutzt ausschließlich `req.ip`: Der Wert wird nur dann aus `X-Forwarded-For` erzeugt, wenn
- * `trust proxy` in `src/server.js` explizit konfiguriert ist (BELEGBAUM_TRUST_PROXY). Ein vom
- * Client selbst gesetzter Header wird sonst ignoriert – Rate-Limiting und Login-Throttle
- * lassen sich nicht durch X-Forwarded-For-Spoofing umgehen.
+ * Determines the client IP.
+ * Uses only `req.ip`: the value is derived from `X-Forwarded-For` only if `trust proxy` is explicitly
+ * configured in `src/server.js` (BELEGBAUM_TRUST_PROXY). Otherwise a header set by the client itself is
+ * ignored – rate limiting and the login throttle cannot be bypassed by X-Forwarded-For spoofing.
  */
 function clientIp(req) {
   return (req.ip || (req.socket && req.socket.remoteAddress) || 'unknown').replace(/^::ffff:/, '');
 }
 
 /**
- * Schlüssel für Rate-Limits und Login-Sperren: IPv4 wie gehabt, IPv6 auf das /64-Präfix gekürzt – ein Anschluss bekommt
- * meist ein ganzes /64, einzelne Adressen daraus würden jede Grenze aushebeln.
+ * Key for rate limits and login locks: IPv4 as is, IPv6 shortened to the /64 prefix – a connection usually gets a whole
+ * /64, and single addresses from it would defeat every limit.
  */
 function limitKeyIp(req) {
   const ip = clientIp(req);
@@ -24,7 +23,7 @@ function limitKeyIp(req) {
   return `${full.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
 }
 
-/** Zerlegt eine IPv6-Adresse in ihre acht Gruppen (`::` aufgefüllt). */
+/** Splits an IPv6 address into its eight groups (`::` filled in). */
 function ipv6Groups(ip) {
   const [head, tail = ''] = ip.split('::');
   const left = head ? head.split(':') : [];
@@ -33,11 +32,11 @@ function ipv6Groups(ip) {
 }
 
 /**
- * IP-Adresse für das Anfrage-Protokoll, gesteuert über `BELEGBAUM_LOG_IP`:
- * `gekuerzt` (Standard) kürzt IPv4 auf /24 (letzte Stelle 0) und IPv6 auf /48, damit das Protokoll keine vollständige
- * IP-Adresse enthält (Datenschutz) und trotzdem Netz und Häufung erkennbar bleiben; `voll` schreibt die ganze Adresse,
- * `aus` lässt das Feld weg (Rückgabe `undefined`). Rate-Limits und Login-Sperre nutzen weiter die volle Adresse, aber
- * nur im Speicher bzw. als Hash.
+ * IP address for the request log, controlled by `BELEGBAUM_LOG_IP`:
+ * `gekuerzt` (default) shortens IPv4 to /24 (last part 0) and IPv6 to /48, so that the log contains no complete IP
+ * address (data protection) and network and clustering remain recognisable; `voll` writes the whole address,
+ * `aus` omits the field (returns `undefined`). Rate limits and the login lock still use the full address, but only in
+ * memory or as a hash.
  * @param {import('express').Request} req
  * @param {NodeJS.ProcessEnv} [env]
  */
@@ -54,8 +53,8 @@ function logIp(req, env = process.env) {
 }
 
 /**
- * In-Memory-Rate-Limiter mit festen Fenstern.
- * Die eigentliche Logik ist als Klasse kapselt und damit testbar.
+ * In-memory rate limiter with fixed windows.
+ * The actual logic is encapsulated in a class and therefore testable.
  */
 class RateLimiter {
   constructor({ windowMs = 60000, max = 60 } = {}) {
@@ -89,7 +88,7 @@ class RateLimiter {
   }
 }
 
-/** Express-Middleware für Rate-Limiting. */
+/** Express middleware for rate limiting. */
 function rateLimit({ windowMs = 60000, max = 60, prefix = '', keyFn = undefined } = {}) {
   const limiter = new RateLimiter({ windowMs, max });
   const middleware = (req, res, next) => {
@@ -108,9 +107,9 @@ function rateLimit({ windowMs = 60000, max = 60, prefix = '', keyFn = undefined 
 }
 
 /**
- * Sperrt einen Schlüssel (z. B. E-Mail+IP) nach zu vielen Fehlversuchen. Intern nur als SHA-256 des Schlüssels geführt.
- * Mit `store` (src/throttleStore.js) wird jede Änderung zusätzlich dauerhaft abgelegt: `restore()` lädt Sperren nach
- * einem Neustart zurück, `isLockedShared()` sieht auch Sperren anderer Instanzen.
+ * Locks a key (e.g. email+IP) after too many failed attempts. Kept internally only as the SHA-256 of the key.
+ * With `store` (src/throttleStore.js) every change is also stored permanently: `restore()` loads locks back after a
+ * restart, `isLockedShared()` also sees the locks of other instances.
  */
 class LoginThrottle {
   constructor({ maxAttempts = 5, lockMs = 15 * 60 * 1000, maxEntries = 50000, store = null } = {}) {
@@ -126,18 +125,18 @@ class LoginThrottle {
     return crypto.createHash('sha256').update(String(key)).digest('hex').slice(0, 40);
   }
 
-  /** Schreibvorgang der Ablage verfolgen (für `flush()`); Fehler fängt die Ablage selbst ab. */
+  /** Track a write to the store (for `flush()`); the store catches errors itself. */
   track(promise) {
     const p = Promise.resolve(promise).finally(() => this.pending.delete(p));
     this.pending.add(p);
   }
 
-  /** Wartet auf alle ausstehenden Schreibvorgänge (Tests, geordnetes Herunterfahren). */
+  /** Waits for all pending writes (tests, orderly shutdown). */
   async flush() {
     while (this.pending.size) await Promise.all([...this.pending]);
   }
 
-  /** Abgelaufene Einträge entfernen; bei Überlauf die ältesten (Einfügereihenfolge) – Speicher bleibt begrenzt. */
+  /** Remove expired entries; on overflow the oldest (insertion order) – memory stays limited. */
   prune(now = Date.now()) {
     for (const [key, e] of this.state) {
       if (e.lockedUntil <= now && now - e.lastSeen > this.lockMs) this.state.delete(key);
@@ -151,8 +150,8 @@ class LoginThrottle {
   }
 
   /**
-   * Wie `isLocked`, fragt aber zusätzlich die Ablage (Sperre einer anderen Instanz bzw. vor einem Neustart) und
-   * übernimmt deren Stand in den Speicher.
+   * Like `isLocked`, but also asks the store (lock of another instance or from before a restart) and
+   * takes its state over into memory.
    */
   async isLockedShared(key, now = Date.now()) {
     if (this.isLocked(key, now)) return true;
@@ -177,7 +176,7 @@ class LoginThrottle {
       e.count = 0;
       e.lockedUntil = 0;
     }
-    // Zähler verfallen nach der Sperrdauer ohne weitere Fehlversuche
+    // Counters expire after the lock period without further failed attempts
     if (!e.lockedUntil && now - e.lastSeen > this.lockMs) e.count = 0;
     e.lastSeen = now;
     e.count += 1;
@@ -201,7 +200,7 @@ class LoginThrottle {
     if (this.store) this.track(this.store.remove(h));
   }
 
-  /** Beim Start: noch laufende Sperren und frische Zähler aus der Ablage laden. */
+  /** On start: load locks still running and recent counters from the store. */
   async restore(now = Date.now()) {
     if (!this.store) return 0;
     const rows = await this.store.load(now - this.lockMs, this.maxEntries);
@@ -213,8 +212,8 @@ class LoginThrottle {
 }
 
 /**
- * Token und geheime Webhook-URL-Schlüssel vor Logs, Monitoring und Sentry entfernen – auch die Zugangs-Token
- * öffentlicher Beleglinks und des Zähl-Pixels (wer sie kennt, sieht Rechnung bzw. Angebot).
+ * Remove tokens and secret webhook URL keys before logs, monitoring and Sentry – also the access tokens
+ * of public document links and of the tracking pixel (whoever knows them sees the invoice or quote).
  */
 function safePath(url) {
   const text = String(url || '');
@@ -228,19 +227,19 @@ function safePath(url) {
     return path.replace(/^(\/api\/public\/(?:invoice|quote)\/)[^/]+/, '$1[redacted]')
       .replace(/^(\/api\/public\/track\/)[^/]+?(\.gif)?$/, '$1[redacted]$2');
   }
-  // Suchbegriffe, Adressen und Codes aus Query-Strings nicht ins Log (personenbezogene Daten)
+  // Keep search terms, addresses and codes from query strings out of the log (personal data)
   return text.replace(/([?&](?:q|search|email|token|code)=)[^&]*/gi, '$1[redacted]');
 }
 
 /**
- * `Content-Disposition` mit sicherem Dateinamen: Belegnummern und Anhangnamen kommen vom
- * Benutzer – `"`, `\`, Zeilenumbrüche oder Nicht-ASCII-Zeichen dürfen den Header nicht brechen. ASCII-Ersatzname für alte
- * Clients plus `filename*` (RFC 5987/6266) mit dem echten Namen.
+ * `Content-Disposition` with a safe file name: document numbers and attachment names come from the user – `"`, `\`,
+ * line breaks or non-ASCII characters must not break the header. An ASCII substitute name for old clients plus
+ * `filename*` (RFC 5987/6266) with the real name.
  * @param {'attachment'|'inline'} type
  * @param {string} filename
  */
 function contentDisposition(type, filename) {
-  // Steuerzeichen (Zeilenumbruch, NUL …) durch Leerzeichen ersetzen
+  // replace control characters (line break, NUL …) with spaces
   const cleaned = Array.from(String(filename || ''), (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? ' ' : ch));
   const name = cleaned.join('').trim() || 'download';
   const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
@@ -248,10 +247,10 @@ function contentDisposition(type, filename) {
   return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-/** Request-Logging als strukturiertes JSON inkl. Request-ID und Dauer. */
+/** Request logging as structured JSON including request ID and duration. */
 function requestId() {
   return (req, res, next) => {
-    // Fremde Request-IDs nur in harmloser Form übernehmen (Log-/Monitoring-Fälschung, beliebige Länge)
+    // Take over foreign request IDs only in a harmless form (log/monitoring forgery, arbitrary length)
     const given = String(req.headers['x-request-id'] || '');
     req.id = /^[A-Za-z0-9._:-]{1,64}$/.test(given) ? given : crypto.randomUUID();
     res.setHeader('X-Request-Id', req.id);
@@ -283,17 +282,17 @@ function requestLogger({ logger = console, skip = /^\/api\/(health|ready)$/ } = 
   };
 }
 
-// Einzelne UTF-16-Surrogate (ohne Partner) und NUL-Zeichen nimmt PostgreSQL in TEXT/JSONB nicht an. Kämen sie bis
-// in log()/das Archiv, scheiterte das Protokoll erst NACH der fachlichen Änderung (Änderung ohne Protokoll, GoBD).
+// PostgreSQL does not accept single UTF-16 surrogates (without a partner) and NUL characters in TEXT/JSONB. If they got
+// as far as log()/the archive, logging would only fail AFTER the actual change (change without a log entry, GoBD).
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-/** Text für die Datenbank: einzelne Surrogate → U+FFFD, NUL entfernt. */
+/** Text for the database: single surrogates → U+FFFD, NUL removed. */
 function wellFormed(text) {
   return String(text).replace(LONE_SURROGATE, '\ufffd').split('\u0000').join('');
 }
 
 /**
- * Bereinigt alle Zeichenketten (auch Schlüssel) eines JSON-Körpers rekursiv (Tiefe begrenzt).
+ * Cleans all strings (including keys) of a JSON body recursively (depth limited).
  * @param {unknown} value
  * @param {number} [depth]
  * @returns {unknown}
@@ -303,14 +302,14 @@ function sanitizeJson(value, depth = 0) {
   if (!value || typeof value !== 'object' || depth > 32) return value;
   if (Array.isArray(value)) return value.map((v) => sanitizeJson(v, depth + 1));
   const out = {};
-  // defineProperty statt Zuweisung: ein Schlüssel „__proto__“ bleibt eigene Eigenschaft (keine Prototyp-Änderung)
+  // defineProperty instead of assignment: a key "__proto__" stays an own property (no change of the prototype)
   for (const [k, v] of Object.entries(value)) {
     Object.defineProperty(out, wellFormed(k), { value: sanitizeJson(v, depth + 1), enumerable: true, writable: true, configurable: true });
   }
   return out;
 }
 
-/** Middleware nach `express.json()`: Anfragekörper vor allen Routen bereinigen. */
+/** Middleware after `express.json()`: clean request bodies before all routes. */
 function sanitizeBody() {
   return function sanitizeBodyMw(req, _res, next) {
     if (req.body && typeof req.body === 'object') req.body = sanitizeJson(req.body);
@@ -319,8 +318,8 @@ function sanitizeBody() {
 }
 
 /**
- * Teure Vorgänge (Export, Import) begrenzen: je Firma höchstens einer gleichzeitig und instanzweit höchstens `max`;
- * sonst 429 mit `message`. Die Sperre endet mit der Antwort (auch bei Abbruch der Verbindung).
+ * Limit expensive operations (export, import): at most one at a time per company and at most `max` across the instance;
+ * otherwise 429 with `message`. The lock ends with the response (also when the connection is aborted).
  * @param {{ max: number, message: string }} opts
  */
 function exclusive({ max, message }) {

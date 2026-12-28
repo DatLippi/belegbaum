@@ -11,9 +11,9 @@ const router = express.Router();
 const { httpError } = require('../errorHandler');
 
 /**
- * Bucht einen Bankumsatz als Zahlung auf eine Rechnung – wie `POST /api/payments`:
- * Periodensperre nach Buchungsdatum (423), Zahlung und Umsatzstatus in einer Transaktion (ein bereits zugeordneter
- * Umsatz wird nie doppelt gebucht), danach Protokoll und GoBD-Snapshot der Rechnung.
+ * Books a bank transaction as a payment on an invoice – like `POST /api/payments`:
+ * period lock by booking date (423), payment and transaction status in one database transaction (a bank transaction
+ * that is already matched is never booked twice), then log entry and GoBD snapshot of the invoice.
  */
 async function bookTransaction(req, txn, inv, amount, notes) {
   assertPeriodOpen(req.company, txn.booking_date);
@@ -52,7 +52,7 @@ async function bookTransaction(req, txn, inv, amount, notes) {
   return pay;
 }
 
-/** Sehr toleranter CSV-Parser für Kontoauszüge (; oder ,). */
+/** Very tolerant CSV parser for account statements (; or ,). */
 function parseBankCsv(text) {
   const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
   if (!lines.length) return [];
@@ -123,7 +123,7 @@ router.get('/', async (req, res) => {
 
 router.post('/import', async (req, res) => {
   const rows = parseBankCsv((req.body || {}).csv);
-  // Mengen- und Wertgrenzen: ein Import ist ein Kontoauszug, keine Massendatei
+  // Limits on quantity and value: an import is an account statement, not a mass file
   if (rows.length > 5000) return res.status(400).json({ error: 'Höchstens 5000 Umsätze je Import' });
   if (rows.some((r) => !/^\d{4}-\d{2}-\d{2}$/.test(String(r.booking_date)) || !Number.isFinite(Number(r.amount)))) {
     return res.status(400).json({ error: 'Ungültige Umsätze (Datum JJJJ-MM-TT und Betrag erforderlich)' });
@@ -146,7 +146,7 @@ router.post('/import', async (req, res) => {
   res.status(201).json({ data: { imported } });
 });
 
-/** Automatische Zuordnung: Zahlungseingang → offene Rechnung (Betrag + Name/Referenz). */
+/** Automatic matching: incoming payment → open invoice (amount + name/reference). */
 router.post('/auto-match', async (req, res) => {
   const txns = await db.all(
     `SELECT * FROM bank_transactions WHERE company_id=? AND status='open' AND amount > 0 ORDER BY booking_date`,
@@ -154,7 +154,7 @@ router.post('/auto-match', async (req, res) => {
   );
   const matched = [];
   const skipped = [];
-  // LIKE-Platzhalter (% _ \) in Bankdaten wörtlich nehmen; leere Werte passen auf nichts (sonst „%%“ = alles)
+  // Take LIKE placeholders (% _ \) in bank data literally; empty values match nothing (otherwise "%%" = everything)
   const like = (v) => `%${String(v).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   for (const t of txns) {
     const ref = String(t.reference || '').trim();
@@ -179,7 +179,7 @@ router.post('/auto-match', async (req, res) => {
     try {
       await bookTransaction(req, t, inv, round(t.amount), 'Automatischer Bankabgleich');
     } catch (e) {
-      // Gesperrte Periode oder parallel zugeordnet: Umsatz überspringen, Rest weiter abgleichen
+      // Period locked or matched in parallel: skip the transaction, carry on matching the rest
       if (e.status === 423 || e.status === 409) {
         skipped.push({ transaction_id: t.id, invoice: inv.number, error: e.message });
         continue;
@@ -192,14 +192,14 @@ router.post('/auto-match', async (req, res) => {
   res.json({ data: { matched_count: matched.length, matched, skipped } });
 });
 
-/** Manuelle Zuordnung zu einer Rechnung. */
+/** Manual matching to an invoice. */
 router.post('/:id/match', async (req, res) => {
   const t = await db.get('SELECT * FROM bank_transactions WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!t) return res.status(404).json({ error: 'Umsatz nicht gefunden' });
   const inv = await db.get('SELECT * FROM invoices WHERE id=? AND company_id=?', (req.body || {}).invoice_id, req.company.id);
   if (!inv) return res.status(400).json({ error: 'Rechnung nicht gefunden' });
   if (t.status === 'matched') return res.status(409).json({ error: 'Der Umsatz wurde bereits zugeordnet.' });
-  // Nur Zahlungseingänge auf ausgestellte, offene Rechnungen; keine Überzahlung
+  // Only incoming payments on issued, open invoices; no overpayment
   if (!(Number(t.amount) > 0)) return res.status(400).json({ error: 'Nur Zahlungseingänge können Rechnungen zugeordnet werden.' });
   if (['draft', 'cancelled', 'paid'].includes(inv.status)) return res.status(400).json({ error: 'Die Rechnung ist nicht offen.' });
   const amount = round(t.amount);
@@ -208,7 +208,7 @@ router.post('/:id/match', async (req, res) => {
   res.json({ ok: true, payment_id: pay.id });
 });
 
-// Zugeordnete (gebuchte) Umsätze bleiben unverändert – sonst ließe sich derselbe Umsatz erneut zuordnen (Doppelbuchung)
+// Matched (booked) transactions stay unchanged – otherwise the same one could be matched again (double booking)
 router.post('/:id/ignore', async (req, res) => {
   const r = await db.run(`UPDATE bank_transactions SET status='ignored' WHERE id=? AND company_id=? AND status<>'matched'`, req.params.id, req.company.id);
   if (!r.changes) return res.status(409).json({ error: 'Zugeordnete Umsätze können nicht ignoriert oder gelöscht werden.' });

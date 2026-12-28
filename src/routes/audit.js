@@ -10,8 +10,8 @@ const { forbidden } = require('../permissions');
 const router = express.Router();
 
 /**
- * Archivierte Belegart → Modul: Das Modul `audit` zeigt Protokoll und Hash-Kette, vollständige
- * Beleginhalte und PDFs aber nur mit Leserecht auf die Belegart selbst (wie bei Anhängen).
+ * Archived document type → module: the module `audit` shows the log and hash chain, but complete document
+ * contents and PDFs only with a read right for the document type itself (as with attachments).
  */
 const ARCHIVE_MODULE = { invoice: 'invoices', quote: 'quotes', expense: 'expenses' };
 const archiveModule = (entity) => ARCHIVE_MODULE[entity] || 'admin';
@@ -21,7 +21,7 @@ function assertArchiveAccess(req, entity) {
   if (!req.can(mod, 'read')) throw forbidden(mod, 'read');
 }
 
-/** Übersicht der Hash-Kette (neueste zuerst, paginiert). */
+/** Overview of the hash chain (newest first, paginated). */
 router.get('/', async (req, res) => {
   const limit = Math.min(Math.max(Math.trunc(Number(req.query.limit)) || 100, 1), 500);
   const offset = Math.max(Math.trunc(Number(req.query.offset)) || 0, 0);
@@ -51,9 +51,9 @@ router.get('/stats', async (req, res) => {
 });
 
 /**
- * Firmenspezifische GoBD-Verfahrensdokumentation als Markdown-Download.
- * Die Vorlage in docs/ wird mit den aktuellen Firmen- und Integritätsdaten
- * gefüllt, sodass das Dokument den Systemzustand zum Erstellungszeitpunkt belegt.
+ * Company-specific GoBD procedural documentation as a Markdown download.
+ * The template in docs/ is filled with the current company and integrity data,
+ * so that the document proves the state of the system at the time it was created.
  */
 router.get('/verfahrensdokumentation', async (req, res) => {
   const file = path.join(__dirname, '..', '..', 'docs', 'GoBD-Verfahrensdokumentation.md');
@@ -92,13 +92,13 @@ router.get('/verfahrensdokumentation', async (req, res) => {
   res.send(md);
 });
 
-/** Integritätsprüfung: `?deep=1` prüft zusätzlich die archivierten PDF-Bytes. */
+/** Integrity check: `?deep=1` also checks the archived PDF bytes. */
 router.get('/verify', async (req, res) => {
   const deep = req.query.deep === '1' || req.query.deep === 'true';
   res.json({ data: await archive.verify(req.company.id, { deep }) });
 });
 
-/** Vollständiger Audit-Export (JSON) für Prüfer / Betriebsprüfung. */
+/** Complete audit export (JSON) for auditors / tax audits. */
 router.get('/export', async (req, res) => {
   const chain = await db.all(
     'SELECT seq, event_type, entity, entity_id, user_id, message, payload, payload_hash, prev_hash, hash, occurred_at FROM audit_chain WHERE company_id=? ORDER BY seq',
@@ -120,7 +120,7 @@ router.get('/export', async (req, res) => {
     verification,
     chain,
     archive: docs,
-    // Belegarten ohne Leserecht fehlen im Export
+    // document types without a read right are missing from the export
     archive_omitted: Object.keys(ARCHIVE_MODULE).filter((e) => !readable.includes(e)),
   };
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -128,7 +128,7 @@ router.get('/export', async (req, res) => {
   res.send(JSON.stringify(payload));
 });
 
-/** Archivierte Belege (ohne PDF-Bytes, gruppierbar). */
+/** Archived documents (without PDF bytes, can be grouped). */
 router.get('/archive', async (req, res) => {
   const params = [req.company.id, readableEntities(req)];
   let where = 'company_id = ? AND entity = ANY(?)';
@@ -149,7 +149,7 @@ router.get('/archive', async (req, res) => {
   res.json({ data: rows });
 });
 
-/** Alle Versionen zu einem Beleg. */
+/** All versions of a document. */
 router.get('/archive/:entity/:id', async (req, res) => {
   assertArchiveAccess(req, req.params.entity);
   const rows = await db.all(
@@ -163,7 +163,7 @@ router.get('/archive/:entity/:id', async (req, res) => {
   res.json({ data: rows });
 });
 
-/** Eine konkrete Archivversion inkl. vollständigem Inhalt. */
+/** One specific archive version including its complete content. */
 router.get('/archive/:entity/:id/:version', async (req, res) => {
   assertArchiveAccess(req, req.params.entity);
   const row = await db.get(
@@ -178,7 +178,7 @@ router.get('/archive/:entity/:id/:version', async (req, res) => {
   res.json({ data: row });
 });
 
-/** Archiviertes PDF einer Version (die zum Ausstellungszeitpunkt gültige Datei). */
+/** Archived PDF of a version (the file valid at the time of issue). */
 router.get('/archive/:entity/:id/:version/pdf', async (req, res) => {
   assertArchiveAccess(req, req.params.entity);
   const row = await db.get(
@@ -190,7 +190,7 @@ router.get('/archive/:entity/:id/:version/pdf', async (req, res) => {
   );
   if (!row) return res.status(404).json({ error: 'Archivversion nicht gefunden' });
   if (!row.pdf) return res.status(404).json({ error: 'Für diese Version ist kein PDF archiviert' });
-  // Eingangsrechnungen liegen im Original vor – als XML (XRechnung) oder PDF (ZUGFeRD)
+  // Incoming invoices are stored in the original – as XML (XRechnung) or PDF (ZUGFeRD)
   const isPdf = row.pdf.subarray(0, 1024).toString('latin1').includes('%PDF-');
   res.setHeader('Content-Type', isPdf ? 'application/pdf' : 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', contentDisposition('attachment', `${row.number || 'beleg'}-v${row.version}.${isPdf ? 'pdf' : 'xml'}`));

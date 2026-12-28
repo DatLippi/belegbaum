@@ -21,8 +21,8 @@ const { updatedSince, serverTimeField } = require('../sync');
 const { expectedVersion, conflict } = require('../concurrency');
 
 /**
- * Bucht eine Zahlung über den offenen Betrag. Die Rechnungszeile wird gesperrt (FOR UPDATE),
- * damit parallele Aufrufe denselben Betrag nicht doppelt erfassen.
+ * Books a payment for the open amount. The invoice row is locked (FOR UPDATE),
+ * so that parallel calls do not record the same amount twice.
  */
 async function markInvoicePaid(company, invoiceId, { date, method }) {
   return db.tx(async (t) => {
@@ -58,8 +58,8 @@ function isIsoDate(s) {
 }
 
 /**
- * Anzahlungsregeln vor Statuswechsel/Löschung prüfen. Wird eine Schlussrechnung storniert oder
- * gelöscht, werden ihre Anzahlungen wieder freigegeben (Rückgabe: freigegebene IDs).
+ * Check the deposit rules before a status change/deletion. If a final invoice is cancelled or
+ * deleted, its deposits are released again (returns: released IDs).
  */
 /** @param {{ status?: string, deleting?: boolean }} [opts] */
 async function releaseDepositsFor(company, inv, opts = {}) {
@@ -72,12 +72,12 @@ async function releaseDepositsFor(company, inv, opts = {}) {
 
 const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number} aufgehoben (Schlussrechnung ${inv.number} storniert/gelöscht)`;
 
-/** Versendet eine Rechnung und markiert Entwürfe als versendet. Wiederverwendbar für Einzel- und Sammelversand. */
+/** Sends an invoice and marks drafts as sent. Reusable for sending single and multiple invoices. */
 async function emailInvoice(company, inv, user, opts = {}) {
   const client = inv.client || {};
   const to = opts.to || client.email;
   if (!to) return { ok: false, status: 400, error: 'Für diesen Kunden ist keine E-Mail-Adresse hinterlegt.' };
-  // Ein Entwurf wird mit dem Versand ausgestellt → wie jede Änderung nur in offener Periode (GoBD)
+  // Sending issues a draft → like every change only in an open period (GoBD)
   if (inv.status === 'draft') assertPeriodOpen(company, inv.invoice_date);
   const tpl = await getTemplate(company.id, 'invoice', company.locale);
   const ctx = buildContext(company, client, {
@@ -94,12 +94,12 @@ async function emailInvoice(company, inv, user, opts = {}) {
       await docs.attachCreditFor(company.id, inv);
       attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
     } catch (_) {
-      /* PDF optional */
+      /* the PDF is optional */
     }
   }
   const mail = await sendMail(company, { to, subject, text: body, attachments, entity: 'invoice', entityId: inv.id });
-  // Nur ein zugestellter (bzw. ohne SMTP simulierter) Versand stellt den Entwurf aus – bedingt, damit parallele
-  // Statuswechsel nicht überschrieben werden; danach neue Archivversion (Status „versendet“)
+  // Only a delivered sending (or a simulated one without SMTP) issues the draft – conditionally, so that parallel
+  // status changes are not overwritten; after that a new archive version (status "sent")
   let issued = false;
   if (inv.status === 'draft' && mail.status !== 'failed') {
     const r = await db.run(
@@ -164,8 +164,8 @@ router.get('/', async (req, res) => {
 });
 
 /**
- * Zurück auf „Entwurf“ geht nur, solange die Rechnung nie ausgestellt war: Entwürfe darf man löschen und umnummerieren,
- * ausgestellte Rechnungen nicht (GoBD) – Korrektur über Storno bzw. Gutschrift.
+ * Going back to "draft" works only as long as the invoice was never issued: drafts may be deleted and renumbered,
+ * issued invoices may not (GoBD) – correct them by cancellation or credit note.
  */
 function assertStatusChange(inv, status) {
   if (status === 'draft' && inv.status !== 'draft') {
@@ -173,7 +173,7 @@ function assertStatusChange(inv, status) {
   }
 }
 
-/** Sammelaktionen: Status setzen, als bezahlt markieren, per E-Mail versenden, löschen. */
+/** Bulk actions: set status, mark as paid, send by email, delete. */
 const ALLOWED_BULK_STATUS = ['draft', 'sent', 'viewed', 'cancelled', 'overdue'];
 const BULK_ACTIONS = ['status', 'mark_paid', 'email', 'delete'];
 router.post('/bulk', async (req, res) => {
@@ -190,10 +190,10 @@ router.post('/bulk', async (req, res) => {
   if (action === 'status' && !ALLOWED_BULK_STATUS.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
   const payment = { date: b.payment_date || businessToday(), method: METHODS.includes(b.method) ? b.method : 'bank_transfer' };
   if (action === 'mark_paid') {
-    // „als bezahlt markieren“ bucht Zahlungen → zusätzlich Schreibrecht auf Zahlungen
+    // "mark as paid" books payments → additionally the write right for payments
     assertCan(req, 'payments', 'write');
     if (!isIsoDate(payment.date)) return res.status(400).json({ error: 'Ungültiges Zahlungsdatum' });
-    // Wie bei POST /api/payments entscheidet das Zahlungsdatum über die Periodensperre (→ 423)
+    // As with POST /api/payments the payment date decides about the period lock (→ 423)
     assertPeriodOpen(req.company, payment.date);
   }
 
@@ -238,7 +238,7 @@ router.post('/bulk', async (req, res) => {
       } else {
         if (inv.status !== 'draft') throw Object.assign(new Error('Ausgestellte Rechnungen können nicht gelöscht werden – bitte stornieren (GoBD).'), { status: 409 });
         const released = await releaseDepositsFor(req.company, inv, { deleting: true });
-        // Ohne Löschvermerk im Archiv nicht löschen (GoBD) – Fehler brechen ab
+        // Do not delete without a deletion note in the archive (GoBD) – errors abort
         await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
         await db.run('DELETE FROM invoices WHERE id=?', id);
         await log(req.company.id, req.user.id, 'invoice', id, 'deleted', `Rechnung ${inv.number} gelöscht (Sammelaktion)`);
@@ -258,7 +258,7 @@ router.get('/:id', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
   inv.effective_status = deriveInvoiceStatus(inv);
-  // Zahlungen gehören zum Modul „payments“: nur mit dessen Leserecht mitliefern (wie im Kundendetail)
+  // Payments belong to the module "payments": include them only with its read right (as in the client detail)
   if (req.can('payments', 'read')) {
     inv.payments = await db.all('SELECT * FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, req.company.id);
   }
@@ -267,10 +267,10 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  // Verweis auf eine Ursprungsrechnung setzt nur POST /:id/credit (sonst ungeprüfter Fremdverweis)
+  // Only POST /:id/credit sets the reference to an original invoice (otherwise an unchecked foreign reference)
   const { credit_for_invoice_id: _credit, ...b } = req.body || {};
   if (!b.client_id) return res.status(400).json({ error: 'Kunde ist erforderlich' });
-  // Anlegen nur als Entwurf oder versendet; bezahlt/storniert ergeben sich aus Zahlungen bzw. der Statusaktion
+  // Create only as draft or sent; paid/cancelled result from payments or the status action
   if (b.status !== undefined && !['draft', 'sent'].includes(b.status)) return res.status(400).json({ error: 'Ungültiger Status' });
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
@@ -285,7 +285,7 @@ router.put('/:id', async (req, res) => {
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b, table: 'invoices', id: req.params.id });
-  // Statuswechsel nur über POST /:id/status (Anzahlungen, Protokoll, Archiv)
+  // Status change only via POST /:id/status (deposits, log, archive)
   if (b.status !== undefined) {
     const cur = await db.get('SELECT status FROM invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
     if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Den Status bitte über die Statusaktion ändern.' });
@@ -294,7 +294,7 @@ router.put('/:id', async (req, res) => {
   try {
     inv = await docs.updateInvoice(req.company, req.params.id, b, { expectedVersion: expectedVersion(req) });
   } catch (e) {
-    // Veralteter Stand (ADR-0011): 409 mit dem aktuellen Beleg
+    // Outdated state (ADR-0011): 409 with the current document
     if (e && e.stale) throw conflict(await docs.getInvoice(req.company.id, req.params.id));
     throw e;
   }
@@ -307,11 +307,11 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  // Nur Entwürfe löschen; ausgestellte Rechnungen werden storniert (GoBD: Belege bleiben erhalten)
+  // Delete only drafts; issued invoices are cancelled (GoBD: documents are kept)
   if (inv.status !== 'draft') return res.status(409).json({ error: 'Ausgestellte Rechnungen können nicht gelöscht werden – bitte stornieren (GoBD).' });
   assertPeriodOpen(req.company, inv.invoice_date);
   const released = await releaseDepositsFor(req.company, inv, { deleting: true });
-  // Ohne Löschvermerk im Archiv nicht löschen (GoBD) – Fehler brechen ab
+  // Do not delete without a deletion note in the archive (GoBD) – errors abort
   await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
   await db.run('DELETE FROM invoices WHERE id=?', inv.id);
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'deleted', `Rechnung ${inv.number} gelöscht`);
@@ -342,14 +342,14 @@ router.post('/:id/status', async (req, res) => {
   res.json({ data: updated });
 });
 
-/** Rechnung/Gutschrift/Proforma per E-Mail versenden (echter SMTP-Versand, falls konfiguriert). */
+/** Send an invoice/credit note/pro forma by email (real SMTP sending if configured). */
 router.post('/:id/email', async (req, res) => {
   require('../offline').assertOnline();
   const inv = await docs.getInvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
   const b = req.body || {};
-  // Genau ein Empfänger; ein anderer als die Kundenadresse nur mit Verwaltungsrecht (sonst Versand beliebiger Texte an
-  // beliebige Adressen über den SMTP-Server der Firma)
+  // Exactly one recipient; one other than the client address only with the administration right (otherwise arbitrary
+  // texts could be sent to arbitrary addresses via the company's SMTP server)
   if (b.to !== undefined && b.to !== '') {
     const to = String(b.to).trim();
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
@@ -370,10 +370,10 @@ router.post('/:id/email', async (req, res) => {
   });
 });
 
-/** Rechnung für die XRechnung laden; Gutschriften mit Verweis auf die Ursprungsrechnung (BG-3). */
+/** Load an invoice for the XRechnung; credit notes with a reference to the original invoice (BG-3). */
 /**
- * Pflichtangaben für eine gültige E-Rechnung prüfen (Fehler/Hinweise für die Oberfläche vor dem Download).
- * Standard ist die XRechnung; `?format=zugferd` prüft die Angaben für das ZUGFeRD-PDF (Profil EN 16931).
+ * Check the mandatory details for a valid e-invoice (errors/notes for the interface before the download).
+ * The default is the XRechnung; `?format=zugferd` checks the details for the ZUGFeRD PDF (profile EN 16931).
  */
 router.get('/:id/xrechnung/check', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
@@ -384,9 +384,9 @@ router.get('/:id/xrechnung/check', async (req, res) => {
 });
 
 /**
- * XRechnung/E-Rechnung als XML (UBL 2.1, XRechnung 3.0); Gutschriften als UBL-CreditNote.
- * Das XML kommt auch bei fehlenden Pflichtangaben; `X-Einvoice-Valid: false` zeigt dann an, dass es ungültig ist
- * (Einzelheiten liefert `…/xrechnung/check`).
+ * XRechnung/e-invoice as XML (UBL 2.1, XRechnung 3.0); credit notes as a UBL CreditNote.
+ * The XML is delivered even if mandatory details are missing; `X-Einvoice-Valid: false` then shows that it is invalid
+ * (`…/xrechnung/check` gives the details).
  */
 router.get('/:id/xrechnung', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
@@ -399,11 +399,11 @@ router.get('/:id/xrechnung', async (req, res) => {
   res.send(xml);
 });
 
-/** Gutschrift zu einer Rechnung erzeugen. */
+/** Create a credit note for an invoice. */
 router.post('/:id/credit', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  // Gutschrift nur zu einer ausgestellten Rechnung (keine Gutschrift/Proforma, kein Entwurf/Storno) und nur einmal
+  // Credit note only for an issued invoice (no credit note/pro forma, no draft/cancellation) and only once
   if ((inv.invoice_type || 'invoice') !== 'invoice' || ['draft', 'cancelled'].includes(inv.status)) {
     return res.status(400).json({ error: 'Eine Gutschrift ist nur zu einer ausgestellten Rechnung möglich.' });
   }
@@ -434,7 +434,7 @@ router.post('/:id/credit', async (req, res) => {
       unit_price: it.unit_price,
       tax_rate: it.tax_rate,
       discount: it.discount,
-      // Abzugszeilen einer Schlussrechnung bleiben als solche erhalten (Rabattbasis wie im Original)
+      // Deduction lines of a final invoice are kept as such (discount base as in the original)
       deposit_invoice_id: it.deposit_invoice_id || null,
     })),
   }, { keepDepositLines: true });
@@ -444,8 +444,8 @@ router.post('/:id/credit', async (req, res) => {
 });
 
 /**
- * Anzahlungsrechnungen in einer Entwurfs-Schlussrechnung anrechnen: Body `{ deposit_ids: [..] }`.
- * Je Anzahlung und Steuersatz entsteht eine Abzugszeile (Menge −1, positiver Einzelpreis).
+ * Apply deposit invoices in a draft final invoice: body `{ deposit_ids: [..] }`.
+ * One deduction line per deposit and tax rate (quantity −1, positive unit price).
  */
 router.post('/:id/apply-deposits', async (req, res) => {
   const b = req.body || {};
@@ -461,8 +461,8 @@ router.post('/:id/apply-deposits', async (req, res) => {
 router.get('/:id/pdf', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  // Fehler gehen an den zentralen Fehlerhandler (Monitoring, keine Interna in der Antwort).
-  // Mit eingeschaltetem ZUGFeRD ein PDF/A-3 mit eingebetteter E-Rechnung (sofern die Pflichtangaben vollständig sind).
+  // Errors go to the central error handler (monitoring, no internals in the response).
+  // With ZUGFeRD switched on, a PDF/A-3 with an embedded e-invoice (if the mandatory details are complete).
   const buffer = await generateInvoicePdf(inv, req.company, { einvoice: true });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', contentDisposition('attachment', `${inv.number}.pdf`));

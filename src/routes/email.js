@@ -8,7 +8,7 @@ const { sealText } = require('../secretBox');
 const { requireModule, actionFor } = require('../permissions');
 const router = express.Router();
 
-/** Mail-Protokoll eines Belegs → Modul des Belegs; alles andere (SMTP, Vorlagen, Gesamtprotokoll) → „admin“. */
+/** Mail log of a document → module of the document; everything else (SMTP, templates, complete log) → "admin". */
 const LOG_ENTITY_MODULE = { invoice: 'invoices', quote: 'quotes', client: 'clients', payment: 'payments' };
 router.use((req, res, next) => {
   const mod = req.method === 'GET' && req.path === '/log' && LOG_ENTITY_MODULE[String(req.query.entity || '')];
@@ -42,12 +42,12 @@ router.put('/settings', async (req, res) => {
   const vals = [];
   for (const f of SMTP_FIELDS) {
     if (b[f] === undefined) continue;
-    if (f === 'smtp_pass' && b[f] === '') continue; // leeres Passwort nicht überschreiben
+    if (f === 'smtp_pass' && b[f] === '') continue; // do not overwrite with an empty password
     if (f === 'smtp_port' && b[f] !== '' && b[f] !== null && !(Number.isInteger(Number(b[f])) && Number(b[f]) >= 1 && Number(b[f]) <= 65535)) {
       return res.status(400).json({ error: 'Ungültiger SMTP-Port' });
     }
     cols.push(`${f}=?`);
-    if (f === 'smtp_pass') vals.push(sealText(b[f])); // nur verschlüsselt speichern
+    if (f === 'smtp_pass') vals.push(sealText(b[f])); // store only encrypted
     else vals.push(BOOL_FIELDS.includes(f) ? isTrue(b[f]) : f === 'smtp_port' ? Number(b[f]) || 587 : b[f]);
   }
   if (cols.length) await db.run(`UPDATE companies SET ${cols.join(',')} WHERE id=?`, ...vals, req.company.id);
@@ -56,7 +56,7 @@ router.put('/settings', async (req, res) => {
 
 router.get('/templates', async (req, res) => {
   const rows = await db.all('SELECT * FROM email_templates WHERE company_id=? ORDER BY kind, id', req.company.id);
-  // Standardvorlagen in der Firmensprache (wie sie ohne eigene Vorlage versendet würden)
+  // Default templates in the company language (as they would be sent without a custom template)
   const en = mailer.mailLocale(req.company.locale) === 'en';
   const builtin = Object.entries(mailer.DEFAULT_TEMPLATES).map(([kind, t]) => ({
     id: null, kind, name: kind, ...((en && mailer.DEFAULT_TEMPLATES_EN[kind]) || t), builtin: true,
@@ -93,7 +93,7 @@ router.delete('/templates/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-/** Versandprotokoll; optional gefiltert nach `entity` und `entity_id`. Der Tracking-Token wird nie ausgeliefert. */
+/** Sending log; optionally filtered by `entity` and `entity_id`. The tracking token is never delivered. */
 router.get('/log', async (req, res) => {
   const where = ['company_id=?'];
   const params = [req.company.id];
@@ -117,8 +117,8 @@ router.get('/log', async (req, res) => {
   });
 });
 
-/** Testmail versenden. */
-// Testmails: höchstens 10 je Firma und Stunde, genau ein Empfänger (kein Versand-Relay)
+/** Send a test mail. */
+// Test mails: at most 10 per company and hour, exactly one recipient (no mail relay)
 const testLimiter = new (require('../http').RateLimiter)({ windowMs: 60 * 60 * 1000, max: 10 });
 router.post('/test', async (req, res) => {
   require('../offline').assertOnline();

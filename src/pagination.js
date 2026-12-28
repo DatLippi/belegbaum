@@ -3,8 +3,8 @@
 const db = require('./db');
 
 /**
- * Liest limit/offset aus der Query. Ohne `limit` bleibt die Liste unbegrenzt
- * (abwärtskompatibel); mit `limit` wird paginiert.
+ * Reads limit/offset from the query. Without `limit` the list stays unlimited
+ * (backward compatible); with `limit` it is paginated.
  */
 function parsePagination(query = {}, { maxLimit = 500 } = {}) {
   const rawLimit = query.limit !== undefined && query.limit !== '' ? parseInt(query.limit, 10) : 0;
@@ -15,8 +15,8 @@ function parsePagination(query = {}, { maxLimit = 500 } = {}) {
 }
 
 /**
- * Führt eine Listenabfrage aus und liefert bei Paginierung die Gesamtzahl mit.
- * `countSql` muss dieselben WHERE-Parameter erwarten wie `baseSql`.
+ * Runs a list query and, with pagination, also returns the total number.
+ * `countSql` must expect the same WHERE parameters as `baseSql`.
  */
 async function fetchPage(baseSql, countSql, params, pagination) {
   const { limit, offset, paginated } = pagination;

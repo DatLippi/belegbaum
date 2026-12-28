@@ -18,8 +18,8 @@ router.get('/', async (req, res) => {
   res.json({ data: rows, modules: permissions.MODULES });
 });
 
-// Neue Tokens nur mit echter Sitzung und erneuter Bestätigung (Passwort, bei 2FA zusätzlich Code): eine erbeutete
-// Sitzung soll sich keinen dauerhaften Zweitzugang anlegen, der „Überall abmelden“ und Passwortwechsel überlebt.
+// New tokens only with a real session and renewed confirmation (password, with 2FA also a code): a captured session
+// should not be able to create a permanent second access that survives "sign out everywhere" and a password change.
 router.post('/', denyApiToken, async (req, res) => {
   const b = req.body || {};
   const key = accountThrottle(req, res);

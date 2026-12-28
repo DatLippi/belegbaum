@@ -10,15 +10,15 @@ function dataUrlToBuffer(dataUrl) {
   return { buffer: Buffer.from(m[2], 'base64'), mime: m[1] };
 }
 
-/** Zulässiges Logo: PNG oder JPEG als Base64-Data-URL (so lädt die Oberfläche Logos hoch). */
+/** Permitted logo: PNG or JPEG as a Base64 data URL (this is how the interface uploads logos). */
 const LOGO_RE = /^data:image\/(png|jpe?g);base64,[A-Za-z0-9+/=\s]+$/i;
-// Grenzen gegen „Dekompressionsbomben“: pdfkit entpackt das Bild bei jeder PDF-Erzeugung synchron
+// Limits against "decompression bombs": pdfkit unpacks the image synchronously on every PDF generation
 const LOGO_MAX_BYTES = 1024 * 1024;
 const LOGO_MAX_SIDE = 3000;
 const LOGO_MAX_PIXELS = 6000000;
 
 /**
- * Breite/Höhe eines PNG (IHDR) bzw. JPEG (SOF-Marker) ohne Dekodieren; null, wenn nicht lesbar.
+ * Width/height of a PNG (IHDR) or JPEG (SOF marker) without decoding; null if not readable.
  * @param {Buffer} buf
  * @returns {{ width: number, height: number, interlaced?: boolean } | null}
  */
@@ -41,7 +41,7 @@ function imageSize(buf) {
   return null;
 }
 
-/** Bild klein genug für die PDF-Erzeugung? */
+/** Is the image small enough for PDF generation? */
 function logoWithinLimits(buf) {
   if (!buf || buf.length > LOGO_MAX_BYTES) return false;
   const size = imageSize(buf);
@@ -56,19 +56,19 @@ const isValidLogo = (value) => {
 };
 
 /**
- * Löst das Firmenlogo zu einem pdfkit-fähigen Buffer auf – ausschließlich aus Data-URLs (PNG/JPEG).
- * URLs und Dateipfade werden bewusst nicht mehr geladen: Sie erlaubten Anfragen an interne Dienste und das
- * Lesen beliebiger Serverdateien. Solche Alt-Werte meldet `securityChecks` beim Start.
+ * Resolves the company logo to a buffer pdfkit can use – only from data URLs (PNG/JPEG).
+ * URLs and file paths are deliberately no longer loaded: they allowed requests to internal services and
+ * reading arbitrary server files. `securityChecks` reports such old values on start.
  */
 async function resolveLogo(company) {
   const logo = company && company.logo;
   if (!logo || typeof logo !== 'string' || !logo.startsWith('data:image')) return null;
   try {
     const parsed = dataUrlToBuffer(logo);
-    // Altbestand ohne Prüfung beim Speichern: zu große Bilder lieber weglassen als den Server blockieren
+    // Older data without a check on saving: better to leave out images that are too large than to block the server
     if (parsed && /jpe?g|png/i.test(parsed.mime) && logoWithinLimits(parsed.buffer)) return parsed;
   } catch (_) {
-    /* Logo ist optional */
+    /* the logo is optional */
   }
   return null;
 }
@@ -102,12 +102,12 @@ function toDocShape(record, kind) {
           ? record.balance
           : record.total - (record.amount_paid || 0),
     items: record.items || [],
-    // Steuer je Satz (nur für die Aufschlüsselung im Summenblock bei mehreren Sätzen)
+    // Tax per rate (only for the breakdown in the totals block when there are several rates)
     tax_breakdown: calculateTotals(record.items || [], record.discount, record.is_amount_discount).tax_breakdown,
   };
 }
 
-/** PDF-Design der Firma; unbekannte oder fehlende Werte fallen auf `classic` zurück. */
+/** PDF design of the company; unknown or missing values fall back to `classic`. */
 const resolveDesign = (company) => (company && isDesign(company.pdf_design) ? company.pdf_design : DEFAULT_DESIGN);
 
 /** @param {{ einvoice?: { xml: string, filename: string, xmp: string } }} [extra] */
@@ -125,11 +125,12 @@ async function generatePdf(record, company, kind, extra = {}) {
 }
 
 /**
- * Rechnungs-PDF, bei eingeschaltetem ZUGFeRD (`companies.zugferd`) als PDF/A-3 mit eingebetteter E-Rechnung
- * (Factur-X, Profil EN 16931). Fehlen Pflichtangaben, entsteht das normale PDF – `zugferd: 'incomplete'` samt
- * `issues` sagt dann, warum. Die Rechnung braucht Positionen, Kunde, `applied_deposits` und bei Gutschriften
- * `credit_for` (wie `docs.getInvoice()` + `docs.attachCreditFor()`).
- * @returns {Promise<{ buffer: Buffer, zugferd: 'embedded'|'incomplete'|null, issues: Array<{ level: string, field: string, message: string }> }>}
+ * Invoice PDF; with ZUGFeRD switched on (`companies.zugferd`) as PDF/A-3 with an embedded e-invoice
+ * (Factur-X, profile EN 16931). If mandatory details are missing, the normal PDF is created – `zugferd: 'incomplete'`
+ * together with `issues` then says why. The invoice needs items, client, `applied_deposits` and, for credit notes,
+ * `credit_for` (like `docs.getInvoice()` + `docs.attachCreditFor()`).
+ * @returns {Promise<{ buffer: Buffer, zugferd: 'embedded'|'incomplete'|null, issues: Array<{ level: string, field:
+ *   string, message: string }> }>}
  */
 async function buildInvoicePdf(invoice, company) {
   if (!zugferdApplies(company, invoice)) return { buffer: await generatePdf(invoice, company, 'invoice'), zugferd: null, issues: [] };
@@ -142,9 +143,9 @@ async function buildInvoicePdf(invoice, company) {
 }
 
 /**
- * Rechnungs-PDF als Buffer. `{ einvoice: true }` bettet die E-Rechnung ein, sofern die Firma ZUGFeRD eingeschaltet hat –
- * für alles, was an Kunden geht oder archiviert wird (Download, E-Mail, Portal, öffentlicher Link, GoBD-Archiv);
- * ohne bleibt es das reine Druckbild.
+ * Invoice PDF as a buffer. `{ einvoice: true }` embeds the e-invoice if the company has ZUGFeRD switched on –
+ * for everything that goes to customers or is archived (download, email, portal, public link, GoBD archive);
+ * without it, it stays the plain print image.
  * @param {{ einvoice?: boolean }} [opts]
  */
 const generateInvoicePdf = async (invoice, company, opts = {}) =>
@@ -152,10 +153,10 @@ const generateInvoicePdf = async (invoice, company, opts = {}) =>
 const generateQuotePdf = (quote, company) => generatePdf(quote, company, 'quote');
 
 /**
- * Kurzlebiger PDF-Cache: Die PDF-Erzeugung ist die teuerste Operation hinter öffentlichen
- * Beleglinks. Gleiche Schlüssel werden `ttlMs` lang aus dem Speicher bedient – auch gleichzeitige Anfragen teilen sich
- * eine Erzeugung. Höchstens `max` Einträge (älteste fallen zuerst heraus); fehlgeschlagene Erzeugungen bleiben nicht
- * im Cache. Der Schlüssel muss den Änderungsstand des Belegs enthalten.
+ * Short-lived PDF cache: generating PDFs is the most expensive operation behind public document links.
+ * Identical keys are served from memory for `ttlMs` – simultaneous requests share one generation too. At most `max`
+ * entries (the oldest drop out first); failed generations do not stay in the cache. The key must contain the
+ * modification state of the document.
  * @param {{ ttlMs?: number, max?: number, now?: () => number }} [opts]
  * @returns {(key: string, build: () => Promise<Buffer>) => Promise<Buffer>}
  */
@@ -168,7 +169,7 @@ function createPdfCache({ ttlMs = 60 * 1000, max = 50, now = Date.now } = {}) {
     if (hit) return hit.promise;
     const promise = Promise.resolve().then(build);
     entries.set(key, { promise, expires: t + ttlMs });
-    // Fehlgeschlagene Erzeugung nicht zwischenspeichern (nur den eigenen Eintrag entfernen, nie einen neueren)
+    // Do not cache a failed generation (remove only our own entry, never a newer one)
     promise.catch(() => entries.get(key)?.promise === promise && entries.delete(key));
     while (entries.size > max) entries.delete(entries.keys().next().value);
     return promise;

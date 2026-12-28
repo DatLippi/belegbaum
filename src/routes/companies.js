@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  // Nur-Lese-Benutzer (Rolle in der aktuellen Firma) legen keine neuen Firmen an
+  // Read-only users (role in the current company) do not create new companies
   if (req.companyRole === 'viewer') return res.status(403).json({ error: 'Nur-Lese-Zugriff: Neue Firmen können Sie nicht anlegen.' });
   if (req.apiTokenScopes && !req.can('admin', 'write')) return res.status(403).json({ error: 'Keine Berechtigung: Dieser API-Token darf keine Firmen anlegen.' });
   const b = req.body || {};
@@ -36,7 +36,7 @@ router.post('/', async (req, res) => {
   if (typeof b.name !== 'string' || b.name.length > 200 || (b.currency !== undefined && !/^[A-Za-z]{3}$/.test(String(b.currency)))) {
     return res.status(400).json({ error: 'Ungültige Angaben' });
   }
-  // Begrenzung gegen massenhaftes Anlegen über ein Konto
+  // Limit against mass creation through one account
   const own = await db.get("SELECT COUNT(*)::int AS n FROM company_users WHERE user_id=? AND role='owner'", req.user.id);
   if (own.n >= 50) return res.status(400).json({ error: 'Höchstens 50 eigene Firmen je Konto' });
   const company = await db.tx(async (t) => {
@@ -63,13 +63,13 @@ router.post('/:id/switch', async (req, res) => {
 });
 
 /* ------------------------------ Team ------------------------------ */
-// Team-Verwaltung ist Owner/Admin vorbehalten (API-Tokens mit der Rolle ihres Erstellers).
-// Grenzen: nur Owner (nie per API-Token) vergeben/ändern/entfernen Owner; der letzte Owner bleibt erhalten.
+// Team administration is reserved for owner/admin (API tokens with the role of their creator).
+// Limits: only owners (never via an API token) grant/change/remove owners; the last owner is kept.
 
-/** Owner-Rechte bei der Team-Verwaltung: angemeldeter Owner, nie ein API-Token. */
+/** Owner rights in team administration: a signed-in owner, never an API token. */
 const actsAsOwner = (req) => req.companyRole === 'owner' && !req.viaApiToken;
 
-// Zusätzlich das Modul „Verwaltung“ – begrenzt eingeschränkte API-Tokens (Owner/Admin haben es ohnehin)
+// Additionally the module "Verwaltung" – limits restricted API tokens (owner/admin have it anyway)
 const requireTeamAdmin = (req, res, next) =>
   permissions.isFullRole(req.companyRole) && req.can('admin', 'write')
     ? next()
@@ -105,7 +105,7 @@ router.get('/users', async (req, res) => {
      JOIN users u ON u.id=cu.user_id WHERE cu.company_id=? ORDER BY cu.id`,
     req.company.id
   );
-  // E-Mail-Adressen und Rechte sehen nur Eigentümer/Administratoren; übrige Mitglieder nur Name und Rolle.
+  // Only owners/administrators see email addresses and rights; other members only name and role.
   const full = permissions.isFullRole(req.companyRole) && req.can('admin', 'read');
   res.json({
     data: full ? rows.map(memberView) : rows.map((r) => ({ id: r.id, name: r.name, role: r.role, created_at: r.created_at })),
@@ -114,10 +114,11 @@ router.get('/users', async (req, res) => {
   });
 });
 
-// Mitglieder einladen nur in einer echten Sitzung (Kontoaktion, nie per API-Token). Jede Adresse wird eingeladen:
-// Bestehende Konten nehmen die Einladung selbst an (sonst könnten fremde Firmen Konten kapern), neue Adressen legen
-// ihr Konto über den Link selbst an – kein vom Einladenden gewähltes Passwort, keine Adresse ohne Postfach-Nachweis
-// (Security-Audit 2026-12-09, Befund 4).
+// Invite members only in a real session (account action, never via an API token). Every address is invited:
+// existing accounts accept the invitation themselves (otherwise foreign companies could capture accounts), new
+// addresses
+// create their account themselves via the link – no password chosen by the inviting person, no address without proof of
+// the mailbox (security audit 2026-12-09, finding 4).
 router.post('/users', denyApiToken, requireTeamAdmin, async (req, res) => {
   const b = req.body || {};
   if (!b.email) return res.status(400).json({ error: 'E-Mail ist erforderlich' });
@@ -125,14 +126,14 @@ router.post('/users', denyApiToken, requireTeamAdmin, async (req, res) => {
   if (role === 'owner' && !actsAsOwner(req)) throw httpError(403, 'Nur Eigentümer (nicht per API-Token) können die Rolle „Eigentümer“ vergeben.');
   const overrides = permissions.isFullRole(role) ? null : parseOverrides(b.permissions);
   const email = normalizeEmail(b.email);
-  // Bestehende Konten unabhängig von der Groß-/Kleinschreibung finden (keine Dubletten anlegen)
+  // Find existing accounts regardless of upper/lower case (do not create duplicates)
   const existing = await db.get('SELECT * FROM users WHERE lower(email)=? ORDER BY id LIMIT 1', email);
   if (existing) {
     const member = await db.get('SELECT id FROM company_users WHERE company_id=? AND user_id=?', req.company.id, existing.id);
     if (member) return res.status(409).json({ error: 'Benutzer ist bereits Mitglied dieser Firma' });
   } else {
     if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
-    // Konten mit Admin-Adresse entstehen nur per Registrierung durch den Betreiber
+    // Accounts with an admin address are only created by the operator's registration
     if (isAdminEmail(email)) {
       return res.status(403).json({ error: 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert und kann hier nicht angelegt werden.' });
     }
@@ -141,7 +142,7 @@ router.post('/users', denyApiToken, requireTeamAdmin, async (req, res) => {
   res.status(202).json({ data: invite });
 });
 
-/** Offene Einladungen der Firma (Team-Verwaltung). */
+/** Open invitations of the company (team administration). */
 router.get('/invites', requireTeamAdmin, async (req, res) => {
   const rows = await db.all(
     `SELECT id, email, role, permissions, created_at, expires_at, (expires_at < now()) AS expired FROM company_invites
@@ -169,7 +170,7 @@ router.put('/users/:userId', requireTeamAdmin, async (req, res) => {
   if (!target) return res.status(404).json({ error: 'Mitglied nicht gefunden' });
   const isOwnerCaller = actsAsOwner(req);
   if (target.role === 'owner' && !isOwnerCaller) return res.status(400).json({ error: 'Der Eigentümer kann nur von einem Eigentümer geändert werden' });
-  // Admins ändern nur sich selbst und Nicht-Admins – andere Admins nur der Eigentümer
+  // Admins change only themselves and non-admins – other admins only the owner
   if (target.role === 'admin' && !isOwnerCaller && target.user_id !== req.user.id) {
     throw httpError(403, 'Andere Administratoren kann nur der Eigentümer ändern oder entfernen.');
   }
@@ -181,7 +182,7 @@ router.put('/users/:userId', requireTeamAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Der letzte Eigentümer kann nicht herabgestuft werden.' });
   }
   let overrides = Object.prototype.hasOwnProperty.call(b, 'permissions') ? parseOverrides(b.permissions) : target.permissions || null;
-  if (permissions.isFullRole(role)) overrides = null; // Owner/Admin haben immer alle Rechte
+  if (permissions.isFullRole(role)) overrides = null; // owner/admin always have all rights
   await db.run('UPDATE company_users SET role=?, permissions=? WHERE id=?', role, overrides ? JSON.stringify(overrides) : null, target.id);
   const changes = [];
   if (role !== target.role) changes.push(`Rolle ${target.role} → ${role}`);
@@ -204,7 +205,7 @@ router.delete('/users/:userId', requireTeamAdmin, async (req, res) => {
     throw httpError(403, 'Andere Administratoren kann nur der Eigentümer ändern oder entfernen.');
   }
   await db.tx(async (t) => {
-    // Firmenzeile sperren: zwei gleichzeitige Entfernungen lassen die Firma nie ohne Eigentümer zurück
+    // Lock the company row: two simultaneous removals never leave the company without an owner
     await t.get('SELECT id FROM companies WHERE id=? FOR UPDATE', req.company.id);
     if (target.role === 'owner') {
       const owners = await t.get("SELECT COUNT(*)::int AS n FROM company_users WHERE company_id=? AND role='owner'", req.company.id);
@@ -212,7 +213,7 @@ router.delete('/users/:userId', requireTeamAdmin, async (req, res) => {
     }
     await t.run('DELETE FROM company_users WHERE id=?', target.id);
     await t.run('UPDATE tasks SET assigned_user_id=NULL WHERE company_id=? AND assigned_user_id=?', req.company.id, target.user_id);
-    // Seine API-Tokens dieser Firma entfernen – sonst würden sie bei einer erneuten Aufnahme wieder gültig
+    // Remove their API tokens of this company – otherwise they would become valid again if the person is added again
     await t.run('DELETE FROM api_tokens WHERE company_id=? AND user_id=?', req.company.id, target.user_id);
   });
   await log(req.company.id, req.user.id, 'company', req.company.id, 'user_removed', `${target.email} (${target.role}) entfernt`);

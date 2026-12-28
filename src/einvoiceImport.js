@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Eingehende E-Rechnungen lesen: XRechnung/PEPPOL als UBL (Invoice, CreditNote), XRechnung/Factur-X als CII
- * (CrossIndustryInvoice) sowie ZUGFeRD/Factur-X-PDFs mit eingebettetem XML. Ergebnis ist ein einheitlicher Datensatz
- * (Lieferant, Nummer, Datum, Beträge, Steuer, Positionen) plus Hinweise aus einer Plausibilitätsprüfung
- * (Rechenregeln, Empfänger, Profil). Eine vollständige Schematron-Prüfung ersetzt das nicht.
+ * Read incoming e-invoices: XRechnung/PEPPOL as UBL (Invoice, CreditNote), XRechnung/Factur-X as CII
+ * (CrossIndustryInvoice) and ZUGFeRD/Factur-X PDFs with embedded XML. The result is a uniform record
+ * (vendor, number, date, amounts, tax, items) plus notes from a plausibility check
+ * (calculation rules, recipient, profile). It does not replace a complete Schematron validation.
  */
 const zlib = require('zlib');
 const { parseXml, first, all, text } = require('./xml');
@@ -24,7 +24,7 @@ const num = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-/** Datum aus ISO (JJJJ-MM-TT) oder CII-Format 102 (JJJJMMTT) → JJJJ-MM-TT; sonst ''. */
+/** Date from ISO (YYYY-MM-DD) or CII format 102 (YYYYMMDD) → YYYY-MM-DD; otherwise ''. */
 function isoDate(v) {
   const s = String(v || '').trim();
   if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
@@ -34,15 +34,15 @@ function isoDate(v) {
 const normId = (v) => String(v || '').replace(/\s+/g, '').toUpperCase();
 
 /* ---------------------------------------------------------------- *
- * PDF: eingebettetes XML (ZUGFeRD/Factur-X) finden
+ * PDF: find the embedded XML (ZUGFeRD/Factur-X)
  * ---------------------------------------------------------------- */
 
 const isInvoiceXml = (s) => /<([A-Za-z0-9_-]+:)?(CrossIndustryInvoice|CrossIndustryDocument|Invoice|CreditNote)[\s>]/.test(s.slice(0, 4096));
 
 /**
- * Sucht im PDF die eingebettete Rechnungs-XML. Betrachtet werden Datenströme, deren Wörterbuch sie als eingebettete
- * Datei bzw. XML kennzeichnet (`/EmbeddedFile`, Subtyp `…xml`); komprimierte Ströme (FlateDecode) werden mit
- * Größenlimit entpackt. Verschlüsselte PDFs werden abgelehnt.
+ * Looks for the embedded invoice XML in the PDF. It considers data streams whose dictionary marks them as an embedded
+ * file or XML (`/EmbeddedFile`, subtype `…xml`); compressed streams (FlateDecode) are unpacked with a size limit.
+ * Encrypted PDFs are rejected.
  * @param {Buffer} buf
  * @returns {string | null}
  */
@@ -54,8 +54,8 @@ function extractXmlFromPdf(buf) {
   let candidates = 0;
   let streams = 0;
   while ((m = re.exec(s))) {
-    // Linear bleiben: das Wörterbuch nur in einem begrenzten Fenster vor „stream“ suchen (sonst quadratische
-    // Laufzeit bei vielen Strömen) und die Zahl der betrachteten Ströme begrenzen
+    // Stay linear: look for the dictionary only in a limited window before "stream" (otherwise quadratic run time
+    // with many streams) and limit the number of streams considered
     if (++streams > 5000) break;
     const windowStart = Math.max(0, m.index - 4096);
     const rel = s.slice(windowStart, m.index).lastIndexOf('obj');
@@ -71,10 +71,10 @@ function extractXmlFromPdf(buf) {
       try {
         data = zlib.inflateSync(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength: MAX_INFLATE_BYTES });
       } catch (_) {
-        continue; // beschädigter oder anders kodierter Strom
+        continue; // damaged or differently encoded stream
       }
     } else if (/\/Filter/.test(dict)) {
-      continue; // andere Filter (ASCII85, LZW …) kommen bei E-Rechnungen praktisch nicht vor
+      continue; // other filters (ASCII85, LZW …) practically never occur in e-invoices
     }
     const xml = data.toString('utf8').replace(/^\uFEFF/, '').trim();
     if (isInvoiceXml(xml)) return xml;
@@ -108,7 +108,7 @@ function ublParty(party) {
 function parseUbl(root) {
   const isCreditNote = root.local === 'CreditNote';
   const currency = text(root, 'DocumentCurrencyCode');
-  // Bei abweichender Steuerwährung gibt es zwei TaxTotal – maßgeblich ist die in Belegwährung
+  // With a different tax currency there are two TaxTotal – the one in the document currency counts
   const taxTotals = all(root, 'TaxTotal');
   const taxTotal = taxTotals.find((t) => (first(t, 'TaxAmount')?.attrs.currencyID || currency) === currency) || taxTotals[0] || null;
   const totals = first(root, 'LegalMonetaryTotal');
@@ -255,10 +255,10 @@ function parseCii(root) {
 }
 
 /* ---------------------------------------------------------------- *
- * Einlesen + Plausibilitätsprüfung
+ * Reading + plausibility check
  * ---------------------------------------------------------------- */
 
-/** Bezeichnung für die Oberfläche aus Syntax, Profil und Herkunft (PDF). */
+/** Label for the interface from syntax, profile and origin (PDF). */
 function formatLabel(inv, fromPdf) {
   const p = inv.profile.toLowerCase();
   const kind = p.includes('xrechnung') ? 'XRechnung' : fromPdf ? 'ZUGFeRD/Factur-X' : p.includes('peppol') ? 'PEPPOL' : 'E-Rechnung';
@@ -272,7 +272,7 @@ function formatLabel(inv, fromPdf) {
 }
 
 /**
- * Plausibilität: Pflichtfelder (sonst Fehler), Rechenregeln, Empfänger, Profil (Hinweise).
+ * Plausibility: mandatory fields (otherwise errors), calculation rules, recipient, profile (notes).
  * @param {ReturnType<typeof parseUbl>} inv
  * @param {{ name?: string, vat_number?: string, currency?: string }} [company]
  */
@@ -303,7 +303,7 @@ function checkInvoice(inv, company = {}) {
   }
   if (inv.taxes.some((x) => x.category === 'AE')) warnings.push('Reverse-Charge: Die Umsatzsteuer schuldet Ihre Firma als Leistungsempfänger (§ 13b UStG) – Steuer und Vorsteuer selbst erfassen.');
   if (company.currency && inv.currency !== company.currency) warnings.push(`Rechnungswährung ${inv.currency} (Firmenwährung ${company.currency}).`);
-  // Empfänger: USt-IdNr. oder Name sollte zur eigenen Firma passen
+  // Recipient: VAT ID or name should match the own company
   const buyerVat = normId(inv.buyer.vat_number);
   const ownVat = normId(company.vat_number);
   if (buyerVat && ownVat) {
@@ -316,9 +316,9 @@ function checkInvoice(inv, company = {}) {
 }
 
 /**
- * Datei (XML oder PDF) als E-Rechnung einlesen.
+ * Read a file (XML or PDF) as an e-invoice.
  * @param {Buffer} buf
- * @param {{ name?: string, vat_number?: string, currency?: string }} [company] zur Prüfung des Empfängers
+ * @param {{ name?: string, vat_number?: string, currency?: string }} [company] for checking the recipient
  */
 function parseEinvoice(buf, company = {}) {
   if (!buf || !buf.length) throw importError('Leere Datei.');
