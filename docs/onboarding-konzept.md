@@ -104,7 +104,7 @@
 | Erste Rechnung | Button „Neu“ in Rechnungsliste | „Hier legst du deine erste Rechnung an. Pflichtfelder sind markiert.“ |
 | E-Rechnung | Checkbox „XRechnung/ZUGFeRD“ im Editor | „Erzeugt eine maschinenlesbare Rechnung nach EN 16931. Für Behörden oft Pflicht.“ |
 | Periodensperre | Sperr-Datum in Einstellungen | „Belege bis einschließlich diesem Datum lassen sich nicht mehr ändern (GoBD). Das Datum darf höchstens heute sein und lässt sich jederzeit später setzen. Früher setzen oder aufheben kann nur der Eigentümer, binnen 24 Stunden und mit Begründung.“ |
-| Bankimport | Button „CSV importieren“ | „Ziehe eine CSV-Kontoauszugsdatei hierher. Belegbaum schlägt passende Zahlungen vor.“ |
+| Bankimport | Button „CSV importieren“ | „Kontoauszüge als CSV importieren. Belegbaum schlägt passende Zahlungen vor.“ |
 
 **Verhalten:**
 - Erscheint beim Überfahren oder Fokussieren des Ziels, bis der Nutzer sie mit × ausblendet (LocalStorage-Flag pro

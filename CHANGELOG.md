@@ -80,9 +80,13 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 - Development dependencies raised: `cross-spawn` 7.1.2 (command and argument injection on Windows) and `minimatch`
   11.0.12 (cache key bypass), both only pulled in by ESLint. The Docker image installs without development
   dependencies and was not affected.
+- `semver` raised to 7.8.6 (regular expression denial of service in range parsing, GHSA-rfgr-cjwv-66j6), pulled in by
+  `jsonwebtoken`.
 
 ### Fixed
 
+- The hint for the bank import matches the menu entry it belongs to, and the empty task board no longer says the same
+  thing twice.
 - Onboarding hints in the sidebar stayed open after the pointer left and piled up while moving over several entries.
   They now close when the pointer leaves the entry (or the hint itself), on scroll and on page change; only one is
   open at a time, and it shows again on the next hover until dismissed with ×.
