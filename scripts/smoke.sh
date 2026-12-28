@@ -33,6 +33,11 @@ for ep in dashboard clients products invoices quotes payments expenses \
   check "GET /api/$ep" 200 "$code"
 done
 
+# Off by default, so switch it on first
+curl -s -o /dev/null -b "$JAR" -X PUT "$BASE/api/settings/company" -H 'Content-Type: application/json' -d '{"cash_basis_report":true}'
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE/api/reports/cash-basis")
+check "GET /api/reports/cash-basis" 200 "$code"
+
 # Not signed in -> 401
 code=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/invoices")
 check "GET /api/invoices without login" 401 "$code"

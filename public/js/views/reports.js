@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, downloadFile } from '../api.js';
 import { $, $$, money, number, date, toast, monthLabel, statusBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/reports.js';
@@ -6,6 +6,7 @@ import { categoryLabel } from './expenses.js';
 
 const TABS = [
   ['profit-loss', 'reports.tabs.profit_loss'],
+  ['cash-basis', 'reports.tabs.cash'],
   ['aged-receivables', 'reports.tabs.aged'],
   ['tax-summary', 'reports.tabs.tax'],
   ['sales-by-client', 'reports.tabs.sales'],
@@ -13,6 +14,61 @@ const TABS = [
   ['activity', 'reports.tabs.activity'],
   ['builder', 'reports.tabs.builder'],
 ];
+
+/** Official sources of the cash basis report besides the form of the year (src/cashBasis.js). */
+const ESTG = [['§ 4', '4'], ['§ 6', '6'], ['§ 9b', '9b'], ['§ 11', '11']];
+
+/** Cash basis report (EÜR): receipts and expenses of a year in the lines of the official form. */
+async function renderCashBasis(body, cur, year) {
+  const d = (await api.get(`/reports/cash-basis?year=${year}`)).data;
+  const n = d.notices;
+  const thisYear = Number(todayIso().slice(0, 4));
+  const lineNo = (r) => r.line || '–';
+  const row = (r) => html`<tr><td class="num">${lineNo(r)}</td><td>${at(`reports.cash.line.${r.code}`)}
+      ${r.non_deductible ? html`<br><small class="muted">${at('reports.cash.non_deductible', { amount: money(r.non_deductible, cur) })}</small>` : ''}
+      ${r.not_taxable ? html`<br><small class="muted">${at('reports.cash.not_taxable', { amount: money(r.not_taxable.amount, cur), line: lineNo(r.not_taxable) })}</small>` : ''}</td>
+    <td class="num">${money(r.amount, cur)}</td></tr>`;
+  const table = (title, rows, empty, sumLabel, sum) => html`
+    <div class="mt-24"><h3>${title}</h3></div>
+    <div class="table-wrap"><table class="cash-basis">
+      <thead><tr><th class="num" style="width:1%">${at('reports.cash.col.line')}</th><th>${at('reports.cash.col.name')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
+      <tbody>${rows.length ? rows.map(row) : html`<tr><td colspan="3" class="muted">${empty}</td></tr>`}</tbody>
+      <tfoot><tr class="total-row"><td></td><td>${sumLabel}</td><td class="num">${money(sum, cur)}</td></tr></tfoot>
+    </table></div>`;
+  const notes = [
+    d.skipped.length && at('reports.cash.note.skipped', { list: d.skipped.slice(0, 10).map((s) => s.number).join(', ') + (d.skipped.length > 10 ? ' …' : '') }),
+    n.payment_assumed.count && at('reports.cash.note.assumed', { count: n.payment_assumed.count, total: money(n.payment_assumed.total, cur) }),
+    n.payment_open.count && at('reports.cash.note.open', { count: n.payment_open.count, total: money(n.payment_open.total, cur) }),
+    n.vat_payments_missing && at('reports.cash.note.vat_missing'),
+    n.vat_shifted.length && at('reports.cash.note.vat_shifted', { total: money(n.vat_shifted.reduce((s, v) => s + v.amount, 0), cur), year: d.year + 1 }),
+    n.without_category && at('reports.cash.note.no_category', { count: n.without_category }),
+    n.possible_assets && at('reports.cash.note.assets', { count: n.possible_assets }),
+    d.income.some((r) => r.code === 'unassigned') && at('reports.cash.note.unassigned', { currency: cur }),
+    d.expenses.some((r) => r.code === '221') && at('reports.cash.note.travel'),
+    !d.form && at('reports.cash.note.no_form', { year: d.year }),
+  ].filter(Boolean);
+  const link = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  body.innerHTML = html`
+    <div class="card card-pad">
+      <div class="section-title"><h2>${at('reports.cash.title', { year: d.year })}</h2>
+        <div class="btn-group">
+          <select id="cash-year" style="width:auto" aria-label="${at('reports.cash.year')}">${Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => html`<option value="${y}" ${y === d.year ? 'selected' : ''}>${y}</option>`)}</select>
+          <button class="btn" id="cash-csv">${at('reports.cash.csv')}</button>
+        </div>
+      </div>
+      <p class="muted" style="max-width:75ch">${at('reports.cash.preview')}</p>
+      <p><span class="chip">${at('reports.cash.profit')} <strong>${money(d.totals.profit, cur)}</strong></span></p>
+      ${notes.length ? html`<div class="export-note"><p><strong>${at('reports.cash.note.title')}</strong></p><ul>${notes.map((t) => html`<li>${t}</li>`)}</ul></div>` : ''}
+      ${table(at('reports.cash.income'), d.income, at('reports.cash.no_income'), at('reports.cash.sum_income'), d.totals.income)}
+      ${table(at('reports.cash.expenses'), d.expenses, at('reports.cash.no_expenses'), at('reports.cash.sum_expenses'), d.totals.expenses)}
+      <p class="muted mt-16" style="max-width:75ch">${at('reports.cash.missing')}</p>
+      <p class="muted mb-0">${at('reports.cash.sources')} ${d.form ? html`${link(d.form.source, at('reports.cash.source_form', { year: d.form.year }))}, ` : ''}${ESTG.map(([label, file], i) => html`${i ? ', ' : ''}${link(`https://www.gesetze-im-internet.de/estg/__${file}.html`, `${label} EStG`)}`)}</p>
+    </div>`;
+  /** @type {HTMLSelectElement} */ ($('#cash-year', body)).onchange = (e) => {
+    renderCashBasis(body, cur, Number(/** @type {HTMLSelectElement} */ (e.target).value)).catch((err) => toast(err.message, 'error'));
+  };
+  $('#cash-csv', body).onclick = () => downloadFile(`/reports/cash-basis?year=${d.year}&format=csv`, at('reports.cash.csv_name', { year: d.year })).catch((err) => toast(err.message, 'error'));
+}
 
 export async function renderReports(container, ctx) {
   let tab = 'profit-loss';
@@ -23,7 +79,7 @@ export async function renderReports(container, ctx) {
 
   container.innerHTML = html`
     <div class="pill-tabs mb-0" id="report-tabs">
-      ${TABS.filter(([v]) => v !== 'activity' || ctx.can('audit')).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
+      ${TABS.filter(([v]) => (v !== 'activity' || ctx.can('audit')) && (v !== 'cash-basis' || ctx.company.cash_basis_report)).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
     </div>
     <div id="report-body" class="mt-16"></div>`;
 
@@ -34,6 +90,8 @@ export async function renderReports(container, ctx) {
     try {
       if (tab === 'builder') {
         await renderBuilder(body, ctx);
+      } else if (tab === 'cash-basis') {
+        await renderCashBasis(body, cur, year);
       } else if (tab === 'profit-loss') {
         const d = (await api.get(`/reports/profit-loss?year=${year}`)).data;
         body.innerHTML = html`
@@ -46,6 +104,7 @@ export async function renderReports(container, ctx) {
               <tbody>${d.months.map((m) => html`<tr><td>${monthLabel(m.month)}</td><td class="num">${money(m.revenue, cur)}</td><td class="num">${money(m.expenses, cur)}</td><td class="num" style="color:${m.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(m.profit, cur)}</td></tr>`)}</tbody>
               <tfoot><tr class="total-row"><td>${at('common.word.total')}</td><td class="num">${money(d.totals.revenue, cur)}</td><td class="num">${money(d.totals.expenses, cur)}</td><td class="num">${money(d.totals.profit, cur)}</td></tr></tfoot>
             </table></div>
+            <p class="muted mt-16 mb-0" style="max-width:75ch">${at('reports.pl.hint')} ${at(ctx.company.cash_basis_report ? 'reports.pl.hint_on' : 'reports.pl.hint_off')}</p>
           </div>`;
       } else if (tab === 'aged-receivables') {
         const d = (await api.get('/reports/aged-receivables')).data;

@@ -188,6 +188,7 @@ und – nur bei Entwürfen – Löschen.
 ![Ausgaben mit „E-Rechnung importieren“ und „Ausgabe erfassen“](media/tutorial/11-ausgaben.png)
 
 1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum, Beleg als Datei.
+   „Bezahlt am“ ist mit dem Belegdatum vorbelegt; leer heißt, die Ausgabe ist noch offen.
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
    aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
@@ -225,6 +226,7 @@ und – nur bei Entwürfen – Löschen.
 1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
    eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
    wie deine Rechnungen, Rabatte sind abgezogen. Sie ist eine Übersicht, keine fertige Umsatzsteuer-Voranmeldung.
+   Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
    und was nicht, steht im [Abschnitt zum DATEV-Export](#datev-export-im-einzelnen).
@@ -259,7 +261,7 @@ und – nur bei Entwürfen – Löschen.
 - **Zeitraum:** höchstens ein Kalenderjahr je Datei, weil die Buchungszeilen nur Tag und Monat enthalten. Ein abweichendes
   Wirtschaftsjahr wird nicht unterstützt.
 - **Nicht buchbare Belege** nennt Belegbaum nach dem Laden mit Grund: andere Steuersätze als 19 %, 7 % und 0 %, Belege in
-  Fremdwährung ohne Kurs (Ausgaben haben nie einen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr. Gib sie gesondert an die Steuerberatung.
+  Fremdwährung ohne Kurs (Ausgaben haben nie einen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr., außerdem Umsatzsteuer ans Finanzamt. Gib sie gesondert an die Steuerberatung.
 - **Prüfen lassen:** Anzahlungsrechnungen werden wie normale Rechnungen gebucht, Mahngebühren wie Erlöse mit 0 %,
   bei steuerfreien Auslandsrechnungen also auf dem Konto dieser Rechnung.
 
@@ -305,6 +307,63 @@ Quellen: [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html),
 [§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) und das
 [BMF-Schreiben vom 18.03.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.html)
 (Abschnitte 14.7a, 19.1 und 19.7 UStAE), gelesen am 28.12.2026.
+
+### EÜR-Übersicht im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Sprich die Zahlen mit deiner Steuerberatung ab, bevor du sie überträgst.
+
+Die Übersicht hilft beim Ausfüllen der Anlage EÜR. Sie ist für alle gedacht, die ihren Gewinn mit der
+Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finanzamt schickt Belegbaum nichts.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → EÜR-Übersicht. Danach gibt es unter Berichte den Reiter „EÜR“.
+- **Es zählt der Tag der Zahlung.** Eine Rechnung vom November, die der Kunde im Januar bezahlt, gehört ins neue Jahr. Bei
+  Teilzahlungen zählt jeder Teil in seinem Jahr. „Gewinn & Verlust“ rechnet anders: brutto und nach Belegdatum.
+- **Zahlungsdatum der Ausgaben:** Bei Ausgaben ohne Angabe nimmt die Übersicht das Belegdatum und nennt ihre Anzahl. Prüf
+  vor allem Belege rund um den Jahreswechsel, und zwar bevor du das Jahr sperrst: Danach bleibt es beim Belegdatum. Offene
+  Ausgaben zählen nicht mit. Du kannst sie auch nach der Sperre als bezahlt eintragen, mit einem Datum nach dem Sperrdatum.
+- **Mit Umsatzsteuer:** Einnahmen und Ausgaben stehen netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer haben eigene Zeilen.
+- **Zahlungen ans Finanzamt:** Trag deine Umsatzsteuer-Vorauszahlungen als Ausgabe mit der Kategorie „Umsatzsteuer ans
+  Finanzamt“ ein, Erstattungen mit Minus. Was zwischen dem 1. und 10. Januar fließt, rechnet Belegbaum zum alten Jahr. Richtig
+  ist das nur, wenn der Betrag auch in diesen Tagen fällig war. Eine verspätete Zahlung ordnest du selbst dem neuen Jahr zu.
+- **Kleinunternehmer:** Einnahmen und Ausgaben stehen brutto, die Einnahmen in Zeile 12. Leistungen, die im Ausland steuerbar
+  sind, stehen zusätzlich in Zeile 13. Umsätze aus der Zeit vor dem Wechsel behalten ihre Umsatzsteuer.
+- **Bewirtung:** 70 % der Kosten sind abziehbar, die übrigen 30 % nennt die Übersicht daneben. Die Vorsteuer zählt ganz.
+
+| Kategorie | Zeile 2025 | Zeile 2026 |
+|---|---|---|
+| Material | 27 | 29 |
+| Fremdleistungen | 29 | 30 |
+| Miete | 39 | 40 |
+| Telefon/Internet | 43 | 44 |
+| Reisekosten (Übernachtung, Nebenkosten) | 44 | 45 |
+| Weiterbildung | 45 | 46 |
+| Steuer- und Rechtsberatung | 46 | 47 |
+| Versicherungen/Beiträge | 49 | 50 |
+| Software/Abos | 50 | 51 |
+| Bürobedarf | 51 | 52 |
+| Werbung | 54 | 55 |
+| Vorsteuer aus allen Ausgaben | 57 | 58 |
+| Umsatzsteuer ans Finanzamt | 58 | 59 |
+| Sonstiges, ohne Kategorie | 60 | 61 |
+| Bewirtung | 63 | 64 |
+| Fahrzeugkosten, Bahn, Flug, Taxi | 70 | 71 |
+
+**Nicht enthalten:** Abschreibungen, Privatanteile, Entnahmen und Einlagen, Kilometer-, Verpflegungs- und
+Homeoffice-Pauschalen, abweichende Wirtschaftsjahre. Ausgaben über 800 € netto zählen voll; die Übersicht erinnert daran,
+dass Geräte und Möbel meist abgeschrieben werden. Zahlungen in Fremdwährung rechnet sie mit dem Kurs der Rechnung um. Fehlt
+der Kurs, zählt der Betrag nicht mit und wird genannt.
+
+Durchgerechnet: Ein Kunde zahlt 1.190 €, davon sind 1.000 € Einnahme und 190 € Umsatzsteuer. Du bezahlst Büromaterial für
+119 € und ein Geschäftsessen für 119 €. Abziehbar sind 100 € Büromaterial, 70 € Bewirtung und 38 € Vorsteuer. Einnahmen
+minus Ausgaben ergibt 1.190 € − 208 € = 982 €.
+
+Quellen: [§ 4](https://www.gesetze-im-internet.de/estg/__4.html), [§ 6](https://www.gesetze-im-internet.de/estg/__6.html),
+[§ 9b](https://www.gesetze-im-internet.de/estg/__9b.html) und [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html),
+Vordruck und Anleitung zur Anlage EÜR
+[2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=4)
+(BMF-Schreiben vom 01.09.2026) und
+[2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2025-08-29-anlage-EUER-2025.pdf?__blob=publicationFile&v=3)
+(BMF-Schreiben vom 29.08.2025), gelesen am 28.12.2026.
 
 ## Kapitel 11: Team und Zugänge
 

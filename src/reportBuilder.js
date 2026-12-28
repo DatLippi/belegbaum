@@ -277,6 +277,7 @@ const ENTITIES = {
       notes: { label: 'Notiz', type: 'text', expr: 'e.notes' },
       billable: { label: 'Weiterberechenbar', type: 'bool', expr: 'e.billable' },
       expense_date: { label: 'Ausgabendatum', type: 'date', expr: 'e.expense_date' },
+      payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'e.payment_date' },
       amount: { label: 'Betrag', type: 'number', unit: 'money', expr: 'e.amount' },
       tax_amount: { label: 'Vorsteuer', type: 'number', unit: 'money', expr: 'e.tax_amount' },
     },

@@ -93,6 +93,7 @@ async function expenseList(company, { from = "", to = "" }) {
       { label: 'Brutto', key: 'amount' },
       { label: 'Weiterberechnung', value: (r) => (r.billable ? 'ja' : 'nein') },
       { label: 'Notiz', key: 'notes' },
+      { label: 'Bezahlt am', value: (r) => (r.payment_open ? 'offen' : deDate(r.payment_date)) },
     ],
     rows
   );
