@@ -179,6 +179,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   e-invoices when relevant files have changed. `main` accepts changes only through a pull request whose jobs `test` and
   `einvoice` are green on the current state of `main`; a workflow with a path filter must not become a required check,
   because a skipped workflow stays pending forever.
+- `.github/workflows/install.yml` installs on an empty system with the commands from the README ("Quick start with
+  Docker", first code block) and with `deploy/belegbaum-host`. It runs when files of the installation change and weekly.
+  Wait for it before merging such a change; it is not a required check because of its path filter.
 - Two free models that do not come from Anthropic review every pull request for security defects
   (`.github/workflows/security-review.yml`, `scripts/security-review/`, ADR-0014) and write one comment. Read it before
   merging: fix every **high** finding or answer in the pull request why it does not apply. "Not reviewed" does not hold

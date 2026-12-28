@@ -97,6 +97,8 @@ app.get('/api/instance', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: '
       // "Forgot password" only with a mail server of the instance (BELEGBAUM_SMTP_HOST); otherwise the sign-in hides
       // the link
       password_reset: require('./passwordReset').enabled(),
+      // Session cookies are `Secure`: over plain HTTP the browser drops them, except on this computer (localhost)
+      https_required: require('./sessionCookies').sessionCookieOptions(0).secure,
     });
   } catch (e) {
     next(e);

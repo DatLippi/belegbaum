@@ -3,7 +3,7 @@ name: Publish container image
 # Builds the container image and stores it in the GitHub Container Registry of the repository it runs in
 # (ghcr.io/<owner>/<repo>, in lower case). Runs only for version tags (v*, also when a release is created)
 # and needs only the built-in GITHUB_TOKEN – so it works unchanged in every fork.
-# Testing happens in ci.yml.
+# Testing of the program happens in ci.yml; here the finished image has to start on an empty system before it is pushed.
 on:
   push:
     tags: ['v*']
@@ -22,6 +22,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: The tag matches the version of the program
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+
+      # Images for arm64 too (Raspberry Pi, many NAS devices)
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - id: build
+        run: echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build for the check
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: belegbaum:check
+          build-args: BELEGBAUM_BUILD=${{ steps.build.outputs.commit }}
+
+      - name: Start on an empty system and use it
+        env:
+          BELEGBAUM_IMAGE: belegbaum:check
+        run: |
+          printf 'BELEGBAUM_SECRET=%s\nPGPASSWORD=%s\nPGPASSWORD_APP=%s\n' \
+            "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
+          docker compose up -d --no-build
+          node scripts/install-check.mjs first http://127.0.0.1:3000 > /dev/null || { docker compose logs --tail 100; exit 1; }
+          docker compose down --volumes
+          rm .env
 
       # metadata-action writes the image name in lower case (GHCR requires it) and derives the tags:
       # v1.2.3 → 1.2.3, 1.2 and latest; plus the commit (sha-…).
@@ -44,6 +74,8 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
+          build-args: BELEGBAUM_BUILD=${{ steps.build.outputs.commit }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

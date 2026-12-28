@@ -29,6 +29,9 @@ services:
     restart: unless-stopped
 
   belegbaum:
+    # `docker compose up -d` loads the published image (latest version) and builds from this folder only if there is none.
+    # A fixed version: BELEGBAUM_IMAGE=ghcr.io/datlippi/belegbaum:<version> in .env. Build it yourself: add `--build`.
+    image: ${BELEGBAUM_IMAGE:-ghcr.io/datlippi/belegbaum:latest}
     build:
       context: .
       args:

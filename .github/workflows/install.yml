@@ -1,0 +1,99 @@
+name: Installation
+
+# Installs Belegbaum on an empty system exactly as described and uses it: first account, invoice, PDF, backup, restart.
+# `compose` runs the commands from the README, `host` the setup for a server of one's own.
+# Not a required check: with a path filter it would stay pending on other pull requests (AGENTS.md, "Tests").
+on:
+  pull_request:
+    paths:
+      - README.md
+      - Dockerfile
+      - .dockerignore
+      - docker-compose.yml
+      - deploy/**
+      - package.json
+      - package-lock.json
+      - scripts/docker-*.sh
+      - scripts/db-app-role.sql
+      - scripts/install-check.mjs
+      - src/migrations/**
+      - .github/workflows/install.yml
+  schedule:
+    - cron: '0 5 * * 1' # base images change without a commit here
+  workflow_dispatch:
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Quick start from the README
+        run: |
+          # The first code block of the section, without fetching the repository: this checkout is what gets tested
+          awk '/^## Quick start with Docker/ {s=1} s && /^```bash/ {b=1; next} b && /^```/ {exit} b' README.md |
+            grep -vE '^(git clone|cd) ' > "$RUNNER_TEMP/quick-start.sh"
+          cat "$RUNNER_TEMP/quick-start.sh"
+          grep -q 'docker compose up' "$RUNNER_TEMP/quick-start.sh"
+          # Build the image from this checkout first; `up` then finds it and does not load the published one
+          PGPASSWORD=build BELEGBAUM_SECRET=build docker compose build
+          bash -e "$RUNNER_TEMP/quick-start.sh"
+
+      - name: First account, invoice, PDF, backup
+        run: node scripts/install-check.mjs first http://127.0.0.1:3000 > "$RUNNER_TEMP/account.json"
+
+      - name: The application is not a superuser of the database
+        run: |
+          answer=$(docker compose exec -T db psql -U belegbaum -d belegbaum -tAc \
+            "SELECT r.rolname, r.rolsuper FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid='invoices'::regclass")
+          echo "$answer"; [ "$answer" = "belegbaum_app|f" ]
+
+      - name: Data survive new containers
+        run: |
+          docker compose down
+          docker compose up -d
+          node scripts/install-check.mjs again http://127.0.0.1:3000 "$(cat "$RUNNER_TEMP/account.json")"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 100 || true
+
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Caddy issues the certificate for *.localhost itself; the check therefore does not verify it
+      ADDRESS: invoices.localhost
+      NODE_TLS_REJECT_UNAUTHORIZED: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up the server
+        run: |
+          echo "127.0.0.1 $ADDRESS" | sudo tee -a /etc/hosts
+          sudo deploy/belegbaum-host setup "$ADDRESS" admin@example.org
+
+      - name: First account with the setup code, invoice, PDF, backup
+        run: |
+          code=$(sudo deploy/belegbaum-host setup-code invoices | sed -n 's/^ *Setup code: //p')
+          node scripts/install-check.mjs first "https://$ADDRESS" "$code" > "$RUNNER_TEMP/account.json"
+
+      - name: Update and check
+        run: |
+          sudo deploy/belegbaum-host update
+          sudo deploy/belegbaum-host check
+          node scripts/install-check.mjs again "https://$ADDRESS" "$(cat "$RUNNER_TEMP/account.json")"
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sudo docker logs --tail 100 belegbaum-invoices || true
+          sudo docker logs --tail 50 belegbaum-proxy || true

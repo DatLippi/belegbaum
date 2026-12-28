@@ -50,7 +50,11 @@ Docker Compose (`docker-compose.yml`):
 - Wer den Container selbst mit `user:` startet, sorgt für ein schreibbares `/app/data`:
   `docker compose run --rm --user root belegbaum chown -R node:node /app/data`.
 - Das Image installiert Abhängigkeiten mit `npm ci` exakt nach `package-lock.json`.
-- `.github/workflows/image.yml` baut aus `main` ein Image nach `ghcr.io/<owner>/belegbaum`.
+- `docker compose up -d` lädt das fertige Image der neuesten Version (`ghcr.io/datlippi/belegbaum:latest`, für amd64 und
+  arm64). Eine feste Version stellst du mit `BELEGBAUM_IMAGE=ghcr.io/datlippi/belegbaum:<version>` in der `.env` ein. Mit
+  `--build` baut Compose stattdessen aus dem Ordner, zum Beispiel für den Stand von `main`.
+- `.github/workflows/image.yml` baut das Image bei jedem Versions-Tag (`v…`), startet es auf einem leeren System und
+  veröffentlicht es erst danach. `.github/workflows/install.yml` prüft beide Installationswege.
 
 ## Reverse-Proxy, TLS, HSTS
 
@@ -84,7 +88,7 @@ server {
   IP-Adressen fälschen.
 - Nur den Proxy (443/80) nach außen öffnen; App-Port und PostgreSQL bleiben intern.
 - In Produktion tragen die Sitzungs-Cookies das Präfix `__Host-` und das `Secure`-Flag. Über reines HTTP ist dann keine
-  Anmeldung möglich.
+  Anmeldung möglich, außer am Server selbst über `http://localhost`. Die Anmeldeseite sagt das und sperrt das Formular.
 - Content-Security-Policy, Clickjacking-Schutz und CSRF-Prüfung sind eingebaut. Notausgänge nur zur Fehlersuche:
   `BELEGBAUM_CSP=report-only`, `BELEGBAUM_CSRF=off`.
 
@@ -335,6 +339,8 @@ und intakt ist (`src/updateProcedure.js`, ADR-0013).
 git pull && deploy/belegbaum-host update
 
 # Docker Compose (Schnellstart): die Prozedur läuft beim Start des neuen Images
+git pull && docker compose pull belegbaum && docker compose up -d
+# … oder selbst aus dem Ordner gebaut:
 git pull && BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build
 docker compose logs belegbaum         # Ausgabe der Prozedur; bei Exit-2-Lage startet der Container nicht
 docker compose stop belegbaum && docker compose run --rm belegbaum npm run db:update && docker compose up -d belegbaum   # Fortsetzen von Hand: den Dienst vorher anhalten (er startet sonst nach jedem Abbruch neu und hält eine Verbindung offen)
