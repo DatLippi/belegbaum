@@ -266,7 +266,7 @@ Vorlage.
 
 | Variable | Standard | Wirkung |
 |---|---|---|
-| `BELEGBAUM_RATELIMIT_MAX` | `600` | Anfragen je Fenster und IP |
+| `BELEGBAUM_RATELIMIT_MAX` | `600` | Anfragen je Fenster und IP; `/api/instance` und `/api/openapi.json` zählen jeweils für sich |
 | `BELEGBAUM_RATELIMIT_AUTH_MAX` | `30` | Anmeldevorgänge (POST) an `/api/auth` und alle Anfragen an `/api/portal`; lesende Aufrufe wie `/api/auth/me` zählen unter `BELEGBAUM_RATELIMIT_MAX` |
 | `BELEGBAUM_RATELIMIT_PUBLIC_MAX` | `120` | öffentliche Beleglinks |
 | `BELEGBAUM_TRACK_RATELIMIT_MAX` | `300` | Zähl-Pixel `/api/public/track/…` |
