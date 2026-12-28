@@ -29,7 +29,7 @@ async function withVerifyMails(fn) {
   const mails = [];
   const orig = console.log;
   console.log = (line, ...rest) => {
-    if (typeof line === 'string' && line.includes('Systemmail')) mails.push(JSON.parse(line));
+    if (typeof line === 'string' && line.includes('System mail')) mails.push(JSON.parse(line));
     else orig(line, ...rest);
   };
   try {
