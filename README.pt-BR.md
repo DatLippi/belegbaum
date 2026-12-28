@@ -43,6 +43,8 @@ backend, PostgreSQL como banco de dados e uma interface web sem etapa de build.
 - **Faturas eletrônicas**:
   - de saída em XRechnung 3.0 (UBL) e, sob demanda, ZUGFeRD/Factur-X como PDF/A-3b no perfil EN 16931,
   - de entrada por upload ou de uma caixa de correio IMAP; o arquivo original é arquivado sem alterações.
+- **Pequenas empresas (§ 19 UStG)**: uma opção por empresa para documentos sem IVA, com a nota de isenção no PDF e na fatura
+  eletrônica (versão preliminar, não revisada por consultor fiscal).
 - **Ferramentas GoBD**: cadeia de hashes sobre todas as operações registradas, arquivo de documentos WORM com um PDF
   por versão, bloqueio de período, verificação de integridade, exportação de auditoria e um modelo para a documentação
   do procedimento.

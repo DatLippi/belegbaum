@@ -244,6 +244,7 @@ und – nur bei Entwürfen – Löschen.
   19 % sieht genauso aus, ist aber keine deutsche Vorsteuer.
 - **Reverse Charge:** Das Konto richtet sich nach USt-IdNr. und Land des Kunden (Inland, EU, Drittland). Ohne beides gilt der
   Kunde als deutsch.
+- **Kleinunternehmer:** Rechnungen nach § 19 UStG laufen auf 8192 (SKR 03) oder 4184 (SKR 04), Ausgaben ohne Steuerschlüssel.
 - **Konten:** Unter „DATEV-Konten“ wählst du SKR 03 oder SKR 04. Leere Felder nutzen das graue Standardkonto. Alle Ausgaben
   laufen auf ein Konto; Lieferant und Kategorie stehen im Buchungstext, damit die Kanzlei umbuchen kann.
 - **Zeitraum:** höchstens ein Kalenderjahr je Datei, weil die Buchungszeilen nur Tag und Monat enthalten. Ein abweichendes
@@ -256,6 +257,45 @@ und – nur bei Entwürfen – Löschen.
 Grundlage sind die [Formatbeschreibung von DATEV](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)
 (Buchungsstapel, Version 13), die DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026) und die Steuerschlüssel-Tabelle von
 DATEV. In einem DATEV-Programm wurde der Import noch nicht erprobt.
+
+### Kleinunternehmer im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Klär mit deiner Steuerberatung, ob und ab wann die Regelung für dich gilt.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Kleinunternehmer. Ab Werk ist der Schalter aus. „Gilt ab“ und „Gilt
+  bis“ brauchst du nur, wenn du wechselst.
+- **Auf dem Beleg:** PDF und öffentlicher Link zeigen den Betrag in einer Summe, ohne Steuersatz, mit dem Hinweis auf § 19
+  UStG. In XRechnung und ZUGFeRD steht die Rechnung als steuerbefreit (Kategorie E) mit diesem Grund.
+- **Pflichtangaben:** Name und Anschrift von dir und dem Kunden, deine Steuernummer oder USt-IdNr., Datum, Leistung und Betrag
+  mit Hinweis (§ 34a UStDV). Das Leistungsdatum ist für dich keine Pflicht, Belegbaum mahnt es deshalb nicht an.
+- **Wechsel:** Es zählt, wann du geleistet hast (Ende des Leistungszeitraums). Ohne Leistungsdatum zählt das Belegdatum. Bist
+  du bis 31.12. Kleinunternehmer und schreibst im Januar die Rechnung für Dezember, bleibt sie ohne Umsatzsteuer.
+- **Vorhandene Belege** ändert der Schalter nicht, auch keine Entwürfe und Angebote. Passt ein Entwurf nicht zur Regelung,
+  warnt Belegbaum vor dem Ausstellen; die Sammelaktion stellt ihn nicht aus. Im Entwurf änderst du die „Steuerart“. Die Gutschrift zu einer alten Rechnung behält deren Umsatzsteuer.
+- **Regelung endet:** Lass den Schalter an und trag unter „Gilt bis“ den letzten Tag ein. Schaltest du ganz aus, rechnen
+  Umsatzsteuer-Bericht und DATEV-Export auch für die frühere Zeit wieder mit Vorsteuer.
+- **Anzahlungen** und Schlussrechnung behalten die Steuerart des Angebots. Soll sie wechseln, lösch den Entwurf der Anzahlung,
+  ändere das Angebot (nach der Annahme: schreib ein neues) und erstell die Anzahlung noch einmal. Eine Anzahlung mit Umsatzsteuer lässt sich nicht
+  in einer Rechnung ohne Umsatzsteuer anrechnen. Fällt der Wechsel dazwischen, frag deine Steuerberatung.
+- **Wiederkehrende Rechnungen** richten sich bei jedem Lauf neu nach der Regelung. Die Steuersätze in Vorlagen und Produkten
+  bleiben gespeichert und gelten wieder, wenn sie endet.
+- **Kunden im Ausland:** Steht beim Kunden „Reverse-Charge“ und sitzt er im Ausland, bleibt es dabei, denn § 19 UStG gilt nur
+  für Umsätze im Inland. Innergemeinschaftliche Lieferungen und Ausfuhren laufen als Kleinunternehmer-Rechnung. Verkaufst
+  du neue Fahrzeuge in die EU, gilt § 19 UStG nicht: Wähl die Steuerart selbst.
+- **Ausgaben:** Vorsteuer kannst du nicht abziehen. Umsatzsteuer-Bericht und DATEV-Export lassen sie für die Zeit der Regelung weg.
+- **CSV-Import:** Ein leerer Steuersatz heißt dann „ohne Umsatzsteuer“. Steht in der Datei ein Satz, behält der Beleg ihn, und
+  der Import weist darauf hin.
+- **Umsatzgrenzen** (25.000 € im Vorjahr, 100.000 € im laufenden Jahr) überwacht Belegbaum nicht. Schon der Umsatz, mit dem du
+  die 100.000 € überschreitest, ist steuerpflichtig, ebenso ältere Rechnungen, die erst danach bezahlt werden. Diesen Fall
+  erkennt Belegbaum nicht.
+
+Durchgerechnet: 5 Illustrationen zu 80 € und ein Nutzungsrecht zu 100 € sind 500 €. Bei 10 % Rabatt zahlt der Kunde 450 €.
+Mit 30 % Anzahlung auf ein Angebot über 1.000 € sind es erst 300 €, dann 700 €.
+
+Quellen: [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html),
+[§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) und das
+[BMF-Schreiben vom 18.03.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.html)
+(Abschnitte 14.7a, 19.1 und 19.7 UStAE), gelesen am 28.12.2026.
 
 ## Kapitel 11: Team und Zugänge
 
@@ -286,10 +326,9 @@ von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnu
 experimentell: mit nachgebildeten Anbieterantworten getestet, nicht mit echten Konten abgenommen. Vorerst nur mit
 Testzugängen ausprobieren, siehe [`zahlungen.md`](zahlungen.md).
 
-**Ich bin Kleinunternehmer (§ 19 UStG).** Einen eigenen Modus gibt es dafür nicht. Setz in jeder Position die USt. auf 0 und
-schreib den Hinweis auf die Steuerbefreiung für Kleinunternehmer unter „Hinweise“. XRechnung und ZUGFeRD führen die
-Positionen dann als Nullsatz (Kategorie Z), nicht als steuerbefreit mit Befreiungsgrund; klär vorher mit deiner
-Steuerberatung, ob das für dich passt.
+**Ich bin Kleinunternehmer (§ 19 UStG).** Schalte es unter Einstellungen → Firma & Nummern → Kleinunternehmer ein. Ab dann
+haben neue Belege keine Umsatzsteuer, und der Hinweis auf die Steuerbefreiung steht von selbst darauf. Was dabei zu
+beachten ist, steht im [Abschnitt für Kleinunternehmer](#kleinunternehmer-im-einzelnen).
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen

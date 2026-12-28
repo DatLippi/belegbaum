@@ -255,7 +255,11 @@ function drawHeader(ctx) {
 function drawItems(ctx) {
   const { pdf, items, theme, tr, num, dark, accent, tableTop, rightEdge } = ctx;
   const { regular, bold } = theme.fonts;
-  const cols = { pos: 50, desc: 72, qty: 320, price: 372, tax: 438, total: 487 };
+  // Small business: the amount in one sum, without a rate or a VAT amount (§ 34a no. 5 UStDV)
+  const noVat = ctx.doc.tax_mode === 'small_business';
+  const cols = noVat
+    ? { pos: 50, desc: 72, qty: 350, price: 415, tax: 0, total: 487 }
+    : { pos: 50, desc: 72, qty: 320, price: 372, tax: 438, total: 487 };
   const h = theme.head;
   const rw = theme.rows;
 
@@ -266,7 +270,7 @@ function drawItems(ctx) {
   pdf.text(tr('col_description'), cols.desc, ty);
   pdf.text(tr('col_qty'), cols.qty, ty, { width: 45, align: 'right' });
   pdf.text(tr('col_unit_price'), cols.price, ty, { width: 60, align: 'right' });
-  pdf.text(tr('col_tax'), cols.tax, ty, { width: 40, align: 'right' });
+  if (!noVat) pdf.text(tr('col_tax'), cols.tax, ty, { width: 40, align: 'right' });
   pdf.text(tr('col_total'), cols.total, ty, { width: 58, align: 'right' });
 
   let y = tableTop + rw.start;
@@ -286,7 +290,7 @@ function drawItems(ctx) {
     pdf.text(desc, cols.desc, y, { width: 240 });
     pdf.text(String(it.quantity), cols.qty, y, { width: 45, align: 'right' });
     pdf.text(num(it.unit_price), cols.price, y, { width: 60, align: 'right' });
-    pdf.text(`${it.tax_rate}%`, cols.tax, y, { width: 40, align: 'right' });
+    if (!noVat) pdf.text(`${it.tax_rate}%`, cols.tax, y, { width: 40, align: 'right' });
     pdf.text(num(it.line_total), cols.total, y, { width: 58, align: 'right' });
     y += rowH;
     pdf.moveTo(50, y - 3).lineTo(rightEdge, y - 3).strokeColor(rw.line).lineWidth(0.5).stroke();
@@ -308,11 +312,14 @@ function drawTotals(ctx) {
     pdf.fillColor(opts.valueColor || dark).text(value, sumValX, y, { width: 105, align: 'right' });
     y += opts.gap || t.gap;
   };
-  line(tr('subtotal'), num(doc.subtotal));
+  const noVat = doc.tax_mode === 'small_business';
+  if (!noVat || doc.discount_total > 0) line(tr('subtotal'), num(doc.subtotal));
   if (doc.discount_total > 0) line(tr('discount'), `- ${num(doc.discount_total)}`);
   // With several tax rates show the tax per rate (e.g. 19 % and 7 %), otherwise one line
   const rates = (doc.tax_breakdown || []).filter((g) => g.rate > 0);
-  if (rates.length > 1) {
+  if (noVat) {
+    // no VAT line, the note is in the text blocks
+  } else if (rates.length > 1) {
     for (const g of rates) line(tr('tax_rate', { rate: g.rate }), num(g.tax));
   } else {
     line(tr('tax'), num(doc.tax_total));
@@ -352,7 +359,7 @@ function drawTextBlocks(ctx) {
   };
   textBlock(tr('terms'), doc.terms);
   if (company.bank_details) textBlock(tr('bank_details'), company.bank_details);
-  const taxKey = { reverse_charge: 'tax_reverse_charge', intra_eu: 'tax_intra_eu', export: 'tax_export' }[doc.tax_mode];
+  const taxKey = { reverse_charge: 'tax_reverse_charge', intra_eu: 'tax_intra_eu', export: 'tax_export', small_business: 'tax_small_business' }[doc.tax_mode];
   if (taxKey) textBlock(tr('tax_notice'), tr(taxKey));
   textBlock(tr('notes'), doc.notes);
   textBlock(tr('footer'), doc.footer || company.invoice_footer);

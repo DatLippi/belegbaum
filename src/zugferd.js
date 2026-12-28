@@ -8,7 +8,7 @@
  * tax categories from `taxCategory()`, IBAN/BIC from `bankAccount()`. The CI checks it with the
  * Mustang validator (XSD, EN16931 Schematron for CII, PDF/A-3 via veraPDF) – `npm run validate:einvoice`.
  */
-const { xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory } = require('./exports');
+const { xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory, TAX_EXEMPTION } = require('./exports');
 const { serviceDates } = require('./serviceDate');
 
 /** Identifier of the profile EN 16931 (BT-24) and name of the embedded file according to Factur-X 1.0 / ZUGFeRD 2.3. */
@@ -50,7 +50,7 @@ function facturxXml(invoice, company, client, items) {
   const totals = xrechnungTotals(invoice, items);
   const isCredit = invoice.invoice_type === 'credit';
   const mode = invoice.tax_mode || 'standard';
-  const exempt = ['reverse_charge', 'intra_eu', 'export'].includes(mode);
+  const exempt = !!TAX_EXEMPTION[mode];
   const typeCode = isCredit ? '381' : invoice.is_deposit ? '386' : '380';
   const cc = (p) => countryCode(p.country_code || p.country) || 'DE';
 

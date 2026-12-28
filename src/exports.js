@@ -270,6 +270,8 @@ const TAX_EXEMPTION = {
   reverse_charge: { id: 'AE', code: 'VATEX-EU-AE', reason: 'Steuerschuldnerschaft des Leistungsempfängers (Reverse-Charge-Verfahren)' },
   intra_eu: { id: 'K', code: 'VATEX-EU-IC', reason: 'Steuerfreie innergemeinschaftliche Lieferung' },
   export: { id: 'G', code: 'VATEX-EU-G', reason: 'Steuerfreie Ausfuhrlieferung' },
+  // The VATEX list has no code for § 19 UStG; BR-E-10 accepts the reason as text alone
+  small_business: { id: 'E', code: '', reason: 'Steuerbefreiung für Kleinunternehmer (§ 19 UStG)' },
 };
 /** VAT category (BT-151/BT-118) from the tax mode of the document and the tax rate. */
 function taxCategory(mode, rate) {
@@ -311,10 +313,11 @@ function xrechnungIssues(invoice, company, client, items = [], opts = {}) {
   }
 
   // The date of supply is mandatory on an invoice (§ 14 Abs. 4 Nr. 6 UStG); EN 16931 requires it only for
-  // intra-Community supplies (BR-IC-11). A deposit invoice is issued before the supply.
+  // intra-Community supplies (BR-IC-11). A deposit invoice is issued before the supply. § 34a UStDV does not ask small
+  // businesses for it.
   if (!serviceDates(invoice)) {
     if (mode === 'intra_eu') err('invoice.service_date', 'The date of supply is missing (mandatory for intra-community supplies).');
-    else if (!isCredit && !invoice.is_deposit && !invoice.service_date_legacy) warn('invoice.service_date', 'The date of supply of the invoice is missing.');
+    else if (!isCredit && mode !== 'small_business' && !invoice.is_deposit && !invoice.service_date_legacy) warn('invoice.service_date', 'The date of supply of the invoice is missing.');
   }
 
   const payable = xrechnungTotals(invoice, items).payable;
@@ -347,7 +350,8 @@ function xrechnung(invoice, company, client, items) {
 
   const taxCategoryXml = (rate, withReason) => {
     const c = taxCategory(mode, rate);
-    const reason = withReason && c.code ? `<cbc:TaxExemptionReasonCode>${c.code}</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>${xmlEscape(c.reason)}</cbc:TaxExemptionReason>` : '';
+    const reasonCode = c.code ? `<cbc:TaxExemptionReasonCode>${c.code}</cbc:TaxExemptionReasonCode>` : '';
+    const reason = withReason && c.reason ? `${reasonCode}<cbc:TaxExemptionReason>${xmlEscape(c.reason)}</cbc:TaxExemptionReason>` : '';
     return `<cac:TaxCategory><cbc:ID>${c.id}</cbc:ID><cbc:Percent>${amt(c.rate)}</cbc:Percent>${reason}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory>`;
   };
   // 386 = prepayment/deposit invoice, 380 = commercial invoice, 381 = credit note (UNTDID 1001)
@@ -538,5 +542,5 @@ function xrechnung(invoice, company, client, items) {
 
 module.exports = {
   toCsv, csvEscape, datevText, invoiceList, expenseList, paymentList, clientList, productList, xrechnung, xrechnungTotals,
-  xrechnungIssues, countryCode, validIban, bankAccount, taxCategory, deDate,
+  xrechnungIssues, countryCode, validIban, bankAccount, taxCategory, TAX_EXEMPTION, deDate,
 };

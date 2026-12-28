@@ -249,7 +249,7 @@ const schemas = {
       invoice_type: { type: 'string', enum: ['invoice', 'credit', 'proforma'] },
       currency: { type: 'string' },
       exchange_rate: { type: 'number' },
-      tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export'] },
+      tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business'], description: 'If missing: from client and company on the date of supply (otherwise the invoice date). Every mode except `standard` sets the tax rates to 0. `small_business` = exemption under § 19 UStG' },
       discount: { type: 'number' },
       is_amount_discount: { type: 'boolean' },
       notes: { type: 'string' },
@@ -327,7 +327,7 @@ const schemas = {
       tax_mode: {
         type: 'string',
         nullable: true,
-        enum: ['standard', 'reverse_charge', 'intra_eu', 'export', null],
+        enum: ['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business', null],
         description: 'Empty = tax mode of the client or the company; carried over on conversion and to deposits. null only for old records.',
       },
       discount: { type: 'number' },
@@ -517,6 +517,12 @@ const schemas = {
         type: 'boolean',
         description: 'Invoice PDFs as ZUGFeRD/Factur-X (PDF/A-3b with an embedded e-invoice `factur-x.xml`, profile EN 16931) – applies to download, email, customer portal and public link',
       },
+      small_business: {
+        type: 'boolean',
+        description: 'Exemption for small businesses (§ 19 UStG), default false. New documents without their own `tax_mode` get `small_business`; services for clients abroad with `reverse_charge` keep that mode. Preview, not reviewed by a tax adviser',
+      },
+      small_business_from: { type: 'string', format: 'date', nullable: true, description: 'First day of the exemption (empty = always); the date of supply decides' },
+      small_business_until: { type: 'string', format: 'date', nullable: true, description: 'Last day of the exemption (empty = no end)' },
       currency: { type: 'string' },
       locale: { type: 'string', enum: ['de', 'en'] },
       brand_color: { type: 'string', description: 'White-label brand colour' },
@@ -1033,6 +1039,19 @@ function crud(base, tag, { input = 'ClientInput', model = 'Client', query = list
 }
 
 crud('/api/clients', 'Clients', { input: 'ClientInput', model: 'Client', paged: true, sync: true });
+paths['/api/clients/{id}/tax-mode'] = {
+  get: {
+    tags: ['Clients'],
+    summary: 'Tax mode of a new document for the client',
+    description: 'What an invoice or quote gets if it does not name a `tax_mode`: depends on the client, the company and, for small businesses, on the date.',
+    parameters: [p('id'), q('date', 'Date of supply, otherwise date of the document (YYYY-MM-DD, default: today)', { type: 'string', format: 'date' })],
+    responses: {
+      200: out('Tax mode', { type: 'object', properties: { tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business'] } } }),
+      400: ERR('Invalid date'),
+      404: ERR('Not found'),
+    },
+  },
+};
 paths['/api/clients/{id}/portal-invite'] = {
   post: {
     tags: ['Clients'],

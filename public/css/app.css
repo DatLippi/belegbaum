@@ -268,6 +268,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; min-height: 72px; }
+.form-row[hidden] { display: none; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 0; }
 .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 14px; row-gap: 0; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

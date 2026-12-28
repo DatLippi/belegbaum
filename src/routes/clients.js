@@ -3,7 +3,8 @@
 const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
-const { log } = require('../utils');
+const { log, isIsoDate } = require('../utils');
+const { TAX_MODES, defaultTaxMode } = require('../taxMode');
 const { parsePagination, fetchPage } = require('../pagination');
 const { buildStatementBuffer } = require('../statements');
 const { assertOwned } = require('../ownership');
@@ -21,6 +22,8 @@ const FIELDS = [
   'city', 'state', 'postal_code', 'country', 'vat_number', 'currency', 'notes', 'tax_mode', 'custom', 'group_id',
   'buyer_reference',
 ];
+/** `small_business` is a setting of the company, never of a client. */
+const badTaxMode = (b) => !!b.tax_mode && !TAX_MODES.includes(b.tax_mode);
 const val = (f, b) => (f === 'custom' ? JSON.stringify(b[f] || {}) : f === 'group_id' ? b[f] || null : b[f]);
 
 /**
@@ -76,6 +79,15 @@ router.get('/', async (req, res) => {
   res.json({ data: clients.map(clientWithoutSecrets), total, limit, offset, ...serverTimeField(since) });
 });
 
+/** Tax mode that a new document for the client gets on `date` (date of supply, otherwise of the document). */
+router.get('/:id/tax-mode', async (req, res) => {
+  const client = await db.get('SELECT tax_mode, country, vat_number FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
+  if (!client) return res.status(404).json({ error: 'Client not found' });
+  const date = String(req.query.date || '');
+  if (date && !isIsoDate(date)) return res.status(400).json({ error: 'Invalid date (format: YYYY-MM-DD).' });
+  res.json({ data: { tax_mode: defaultTaxMode(req.company, client, date) } });
+});
+
 router.get('/:id', async (req, res) => {
   const client = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!client) return res.status(404).json({ error: 'Client not found' });
@@ -113,6 +125,7 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   const b = req.body || {};
   if (!b.name) return res.status(400).json({ error: 'Name is required' });
+  if (badTaxMode(b)) return res.status(400).json({ error: 'Invalid tax mode' });
   await assertOwned(req.company.id, { group: b.group_id });
   assertPriceChangeAllowed(req, !!b.group_id);
   const cols = FIELDS.filter((f) => b[f] !== undefined);
@@ -130,6 +143,7 @@ router.put('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!existing) return res.status(404).json({ error: 'Client not found' });
   const b = req.body || {};
+  if (badTaxMode(b)) return res.status(400).json({ error: 'Invalid tax mode' });
   await assertOwned(req.company.id, { group: b.group_id });
   const norm = (e) => String(e || '').trim().toLowerCase();
   // With an active portal the email is the sign-in address (sign-in links go there) → change it only with the

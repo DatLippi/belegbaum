@@ -181,7 +181,7 @@ async function runDue(company) {
           date: rec.next_run_date, next: nextRun, last: follows ? rec.last_run_date : null, frequency: rec.frequency, count: rec.interval_count,
         });
         // An intra-Community invoice without a date of supply has no valid e-invoice: leave it as a draft to complete
-        const incomplete = !service.service_from && (await docs.resolveTaxMode(t, company, rec)) === 'intra_eu';
+        const incomplete = !service.service_from && (await docs.resolveTaxMode(t, company, { client_id: rec.client_id, invoice_date: rec.next_run_date, ...service })) === 'intra_eu';
         return docs.createInvoiceTx(t, company, {
           client_id: rec.client_id,
           invoice_date: rec.next_run_date,

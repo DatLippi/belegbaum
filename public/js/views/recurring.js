@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { $, $$, money, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/recurring.js';
+import { isSmallBusiness } from '../invoiceCheck.js';
 import { categoryLabel } from './expenses.js';
 
 const FREQ = {
@@ -60,6 +61,7 @@ function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
         <div class="field"><label><input type="checkbox" name="${isQuote ? 'mark_sent' : 'auto_send'}" style="width:auto" ${(isQuote ? rec?.mark_sent : rec?.auto_send) ? 'checked' : ''}> ${at(isQuote ? 'recurring.form.mark_sent_quote' : 'recurring.form.mark_sent_invoice')}</label></div>
         <div class="section-title mt-16"><h3 style="margin:0">${at('recurring.form.items')}</h3><button type="button" class="btn sm" id="rec-add-item">${icon('plus')} ${at('recurring.form.add_item')}</button></div>
         <div id="rec-items">${itemRows(rec?.items)}</div>
+        ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
         <div class="field mt-16"><label>${at('recurring.form.notes')}</label><textarea name="notes">${rec?.notes}</textarea></div>
       </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'recurring.form.create')}</button>`,

@@ -8,6 +8,7 @@ const { fillProductDefaults } = require('./pricing');
 const { clientWithoutSecrets } = require('./redact');
 const { translator } = require('./i18n');
 const { readServiceDates } = require('./serviceDate');
+const { DOCUMENT_TAX_MODES, ZERO_TAX_MODES, decisiveDate, defaultTaxMode } = require('./taxMode');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
@@ -104,8 +105,6 @@ async function getQuote(companyId, id, q = db) {
   return quote;
 }
 
-const ZERO_TAX_MODES = ['reverse_charge', 'intra_eu', 'export'];
-
 /** Stock change caused by document items (direction -1 = consumption, +1 = return). */
 async function stockMove(q, items, direction, companyId) {
   for (const it of items || []) {
@@ -122,9 +121,21 @@ async function stockMove(q, items, direction, companyId) {
   }
 }
 
+/** Tax mode of a document: its own, otherwise from client and company on the date of supply. */
 async function resolveTaxMode(t, company, data) {
-  const client = data.client_id ? await t.get('SELECT tax_mode FROM clients WHERE id = ? AND company_id = ?', data.client_id, company.id) : null;
-  return data.tax_mode || (client && client.tax_mode) || company.default_tax_mode || 'standard';
+  if (data.tax_mode) return data.tax_mode;
+  const client = data.client_id
+    ? await t.get('SELECT tax_mode, country, vat_number FROM clients WHERE id = ? AND company_id = ?', data.client_id, company.id)
+    : null;
+  return defaultTaxMode(company, client, decisiveDate(data));
+}
+
+/**
+ * Tax mode of a stored document. An older quote has none (NULL): it is from before the exemption for small
+ * businesses existed here, so the mode comes from client and company without it, and saving never removes the VAT.
+ */
+async function storedTaxMode(t, company, record, clientId = record.client_id) {
+  return record.tax_mode || resolveTaxMode(t, { ...company, small_business: false }, { client_id: clientId });
 }
 
 function applyTaxMode(items, taxMode) {
@@ -178,6 +189,9 @@ function assertDocumentInput(data) {
   if (data.currency !== undefined && data.currency !== null && data.currency !== '' && !/^[A-Za-z]{3}$/.test(String(data.currency))) {
     throw badInput('Invalid currency');
   }
+  if (data.tax_mode && !DOCUMENT_TAX_MODES.includes(data.tax_mode)) {
+    throw badInput('Invalid tax mode');
+  }
   if (data.exchange_rate !== undefined && data.exchange_rate !== null && data.exchange_rate !== '' && !(Number(data.exchange_rate) > 0 && Number.isFinite(Number(data.exchange_rate)))) {
     throw badInput('The exchange rate must be greater than 0.');
   }
@@ -188,7 +202,7 @@ async function createInvoiceTx(t, company, data, opts = {}) {
   const service = readServiceDates(data);
   const type = data.invoice_type || 'invoice';
   const kind = type === 'credit' ? 'credit' : type === 'proforma' ? 'proforma' : 'invoice';
-  const taxMode = await resolveTaxMode(t, company, data);
+  const taxMode = await resolveTaxMode(t, company, { ...data, service_from: service.from, service_to: service.to });
   const items = await fillProductDefaults(t, company.id, data.client_id, opts.keepDepositLines ? data.items : stripDepositLines(data.items));
   const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
   const number =
@@ -273,7 +287,14 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       throw badInput('The number of an issued invoice cannot be changed.');
     }
     const oldItems = await loadItems(t, 'invoice_items', 'invoice_id', id);
-    const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, data));
+    const taxMode = data.tax_mode || (await storedTaxMode(t, company, existing, data.client_id || existing.client_id));
+    // The final invoice takes over the tax mode of the quote: a deposit with another one could never be applied
+    if (existing.deposit_quote_id && taxMode !== (existing.tax_mode || 'standard')) {
+      const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=?', existing.deposit_quote_id, company.id);
+      if (quote && taxMode !== (await storedTaxMode(t, company, quote))) {
+        throw httpError(400, 'A deposit invoice keeps the tax mode of its quote. Please delete the draft, change the tax mode in the quote or write a new quote, and create the deposit again.');
+      }
+    }
     // Deposit deductions are kept and are maintained only on the server (not from the body)
     const deductions = oldItems.filter(isDepositDeduction);
     if (
@@ -281,6 +302,10 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       ((data.client_id && Number(data.client_id) !== Number(existing.client_id)) || (data.currency && data.currency !== existing.currency))
     ) {
       throw httpError(400, 'Client and currency of a final invoice with applied deposits cannot be changed.');
+    }
+    // The deduction is the net amount of the deposit: with another tax mode it no longer matches what was paid
+    if (deductions.length && taxMode !== (existing.tax_mode || 'standard')) {
+      throw httpError(400, 'The tax mode of a final invoice with applied deposits cannot be changed.');
     }
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
@@ -424,8 +449,7 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     if (!existing) return null;
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
     const clientId = data.client_id || existing.client_id;
-    // Older data without its own tax mode (NULL) gets that of the client on saving
-    const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, { ...data, client_id: clientId }));
+    const taxMode = data.tax_mode || (await storedTaxMode(t, company, existing, clientId));
     const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, withoutExemption(data.items)), taxMode);
     const calc = calculateTotals(items, data.discount, data.is_amount_discount);
     assertPeriodOpen(company, existing.quote_date);
@@ -568,6 +592,11 @@ async function createDepositInvoice(company, quoteId, body = {}) {
       };
     });
 
+    const earlier = await t.get(
+      "SELECT tax_mode FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit AND status <> 'cancelled' ORDER BY id LIMIT 1",
+      company.id,
+      quote.id
+    );
     return createInvoiceTx(
       t,
       company,
@@ -576,9 +605,9 @@ async function createDepositInvoice(company, quoteId, body = {}) {
         po_number: quote.po_number,
         invoice_date: invoiceDate,
         status: 'draft',
-        // Currency/tax mode of the quote; older data without a mode (NULL) → mode of the client
+        // Currency/tax mode of the quote; without a mode (NULL) that of its earlier deposits
         currency: quote.currency || company.currency || 'EUR',
-        tax_mode: quote.tax_mode || undefined,
+        tax_mode: quote.tax_mode || (earlier && earlier.tax_mode) || (await storedTaxMode(t, company, quote)),
         notes: body.notes || '',
         terms: quote.terms,
         footer: quote.footer,
@@ -614,6 +643,7 @@ function depositApplyError(deposit, final) {
   if (deposit.status === 'cancelled') return `Deposit ${deposit.number} is cancelled.`;
   if (Number(deposit.client_id) !== Number(final.client_id)) return `Deposit ${deposit.number} belongs to a different client.`;
   if ((deposit.currency || 'EUR') !== (final.currency || 'EUR')) return `Deposit ${deposit.number} has a different currency.`;
+  if ((deposit.tax_mode || 'standard') !== (final.tax_mode || 'standard')) return `Deposit ${deposit.number} has a different tax mode.`;
   return null;
 }
 
@@ -633,7 +663,12 @@ async function convertQuoteToInvoice(company, quoteId) {
       quoteId
     );
     const currency = q.currency || company.currency || 'EUR';
-    const draftInvoice = { client_id: q.client_id, currency };
+    // An old quote without a tax mode follows its deposits
+    const taxMode = q.tax_mode || (deposits[0] && deposits[0].tax_mode) || (await storedTaxMode(t, company, q));
+    // Leaving such a deposit out silently would bill it twice
+    const other = deposits.find((d) => (d.tax_mode || 'standard') !== taxMode);
+    if (other) throw httpError(409, `Deposit ${other.number} has a different tax mode.`);
+    const draftInvoice = { client_id: q.client_id, currency, tax_mode: taxMode };
     const applicable = deposits.filter((d) => !depositApplyError(d, draftInvoice));
     const deductions = [];
     for (const d of applicable) deductions.push(...(await depositDeductionLines(t, company, d)));
@@ -647,7 +682,7 @@ async function convertQuoteToInvoice(company, quoteId) {
         due_date: '',
         status: 'draft',
         currency,
-        tax_mode: q.tax_mode || undefined,
+        tax_mode: taxMode,
         notes: q.notes,
         terms: q.terms,
         footer: q.footer,
@@ -762,7 +797,7 @@ async function recordDepositChange(company, userId, depositIds, message) {
   }
 }
 
-/** Deposits that can be applied to a draft final invoice (same client and currency). */
+/** Deposits that can be applied to a draft final invoice (same client, currency and tax mode). */
 async function availableDeposits(companyId, inv) {
   if (!inv || inv.invoice_type !== 'invoice' || inv.is_deposit || inv.status !== 'draft') return [];
   return db.all(
@@ -770,12 +805,13 @@ async function availableDeposits(companyId, inv) {
             d.deposit_quote_id, q.number AS deposit_quote_number
        FROM invoices d LEFT JOIN quotes q ON q.id = d.deposit_quote_id AND q.company_id = d.company_id
       WHERE d.company_id=? AND d.is_deposit AND d.deposit_applied_to IS NULL AND d.id <> ?
-        AND d.client_id=? AND d.currency=? AND d.status NOT IN ('draft','cancelled')
+        AND d.client_id=? AND d.currency=? AND d.tax_mode=? AND d.status NOT IN ('draft','cancelled')
       ORDER BY d.invoice_date, d.id`,
     companyId,
     inv.id,
     inv.client_id,
-    inv.currency || 'EUR'
+    inv.currency || 'EUR',
+    inv.tax_mode || 'standard'
   );
 }
 
