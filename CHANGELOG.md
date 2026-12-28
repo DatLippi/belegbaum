@@ -11,6 +11,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 - The German interface, its error messages and the mails to accounts and team members now say "du" throughout. Documents,
   mails to customers, public links and the customer portal keep "Sie".
 
+### Security
+
+- `POST /api/invoices/{id}/email` accepts only text for `subject` and `body`, and outgoing mails never load files or
+  addresses as their content. Please update if people you do not fully trust can edit invoices.
+
 ## 0.10.0 – beta (2026-12-28)
 
 The first published version.
