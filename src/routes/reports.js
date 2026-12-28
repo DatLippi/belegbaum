@@ -7,6 +7,7 @@ const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
 const { vatByRate } = require('../taxReport');
+const { cashBasis } = require('../cashBasis');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 
@@ -270,6 +271,43 @@ router.get('/tax-summary', async (req, res) => {
   );
   const totals = rows.reduce((a, r) => ({ net: round(a.net + r.net), tax: round(a.tax + r.tax) }), { net: 0, tax: 0 });
   res.json({ data: { from, to, rows, totals, expenseTax, currency: req.company.currency } });
+});
+
+/** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */
+const CASH_BASIS_COLUMNS = [
+  { de: 'Zahlungsdatum', en: 'Payment date', key: 'date' },
+  { de: 'Art', en: 'Type', value: (r, en) => (r.type === 'payment' ? (en ? 'Receipt' : 'Einnahme') : en ? 'Expense' : 'Ausgabe') },
+  { de: 'Beleg', en: 'Document', key: 'number' },
+  { de: 'Name', en: 'Name', key: 'name' },
+  { de: 'Kategorie', en: 'Category', key: 'category' },
+  { de: 'Zeile Anlage EÜR', en: 'Line of Anlage EÜR', value: (r) => r.line || '' },
+  { de: 'Kennzahl', en: 'Field code', value: (r) => (r.code === 'unassigned' ? '' : r.code) },
+  { de: 'Betrag', en: 'Amount', value: (r) => r.amount.toFixed(2) },
+  { de: 'Davon nicht steuerbar', en: 'Of which not taxable', value: (r) => (r.not_taxable ? r.not_taxable.toFixed(2) : '') },
+  { de: 'Nicht abziehbar', en: 'Not deductible', value: (r) => (r.non_deductible ? r.non_deductible.toFixed(2) : '') },
+];
+
+/**
+ * Overview for the cash basis accounting (EÜR) of one calendar year by payment date and line of the official form
+ * (`src/cashBasis.js`). Only when switched on in the settings. `?format=csv` lists the single amounts.
+ */
+router.get('/cash-basis', async (req, res) => {
+  // Fixed reports read other modules: their read right applies in addition to "reports"
+  assertCan(req, 'invoices', 'read');
+  assertCan(req, 'payments', 'read');
+  assertCan(req, 'expenses', 'read');
+  if (!req.company.cash_basis_report) return res.status(409).json({ error: 'The cash basis report is switched off. You can switch it on in the settings of the company.' });
+  const year = String(req.query.year || businessToday().slice(0, 4));
+  if (!/^20\d\d$/.test(year)) return res.status(400).json({ error: 'Invalid year' });
+  const { entries, ...report } = await cashBasis(req.company, Number(year));
+  if (req.query.format === 'csv') {
+    const en = uiLocale(req) === 'en';
+    const columns = CASH_BASIS_COLUMNS.map((c) => ({ label: en ? c.en : c.de, value: (r) => (c.key ? r[c.key] : c.value(r, en)) }));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', contentDisposition('attachment', en ? `cash-basis-${year}.csv` : `euer-${year}.csv`));
+    return res.send(toCsv(columns, entries));
+  }
+  res.json({ data: { ...report, currency: req.company.currency } });
 });
 
 /** Revenue per client. */

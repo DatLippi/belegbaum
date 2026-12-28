@@ -119,6 +119,7 @@ router.post('/', async (req, res) => {
     let remaining = amount;
     const open = await t.all(
       `SELECT * FROM invoices WHERE company_id=? AND client_id=? AND status NOT IN ('draft','cancelled','paid')
+         AND COALESCE(invoice_type,'invoice') <> 'credit'
        ORDER BY invoice_date, id`,
       req.company.id,
       b.client_id

@@ -173,6 +173,15 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.cash.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.cash.preview')}</p>
+      <form id="cash-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="cash_basis_report" style="width:auto" ${c.cash_basis_report ? 'checked' : ''}> ${at('settings.cash.enabled')}</label></div>
+        <p class="muted" style="max-width:75ch">${at('settings.cash.effect')}</p>
+        <button class="btn primary" type="submit">${at('common.action.save')}</button>
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.einvoice.title')}</h2></div>
       <p class="muted">${at('settings.einvoice.intro_a')} <code>factur-x.xml</code>${at('settings.einvoice.intro_b')}</p>
       <form id="einvoice-form">
@@ -334,6 +343,17 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { ...formToObject(e.target), small_business: smallSwitch.checked });
       toast(at(smallSwitch.checked ? 'settings.small.toast.on' : 'settings.small.toast.off'), 'success');
       renderCompany(body, ctx);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  $('#cash-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    const enabled = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=cash_basis_report]')).checked;
+    try {
+      await api.put('/settings/company', { cash_basis_report: enabled });
+      ctx.company.cash_basis_report = enabled;
+      toast(at(enabled ? 'settings.cash.toast.on' : 'settings.cash.toast.off'), 'success');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -1366,7 +1386,7 @@ async function renderPaymentsSettings(body, container) {
   });
 }
 
-const DATEV_REASONS = { tax_rate: 'settings.export.datev_skip.tax_rate', currency: 'settings.export.datev_skip.currency', vat_id: 'settings.export.datev_skip.vat_id', country: 'settings.export.datev_skip.country', split: 'settings.export.datev_skip.split', total: 'settings.export.datev_skip.total' };
+const DATEV_REASONS = { tax_rate: 'settings.export.datev_skip.tax_rate', currency: 'settings.export.datev_skip.currency', vat_id: 'settings.export.datev_skip.vat_id', vat_payment: 'settings.export.datev_skip.vat_payment', country: 'settings.export.datev_skip.country', split: 'settings.export.datev_skip.split', total: 'settings.export.datev_skip.total' };
 
 /** What the downloaded DATEV batch contains, and which documents are missing from it and why. */
 function datevResult(check) {

@@ -10,14 +10,13 @@ const { contentDisposition } = require('../http');
 const archive = require('../archive');
 const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
+const { CATEGORIES, paymentColumns } = require('../expensePayment');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
 
 // E-invoices come as XML or PDF; keep them in memory, the original ends up in the GoBD archive
 const einvoiceUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 }, defParamCharset: 'utf8' });
-
-const CATEGORIES = einvoiceExpense.CATEGORIES;
 
 router.get('/meta', (req, res) => res.json({ categories: CATEGORIES }));
 
@@ -125,10 +124,12 @@ router.post('/', async (req, res) => {
     billable: !!b.billable,
     document_number: typeof b.document_number === 'string' ? b.document_number.trim() : '',
   };
+  const payment = paymentColumns(b.payment_date) || { payment_date: null, payment_open: false };
   assertPeriodOpen(req.company, data.expense_date);
+  if (payment.payment_date) assertPeriodOpen(req.company, payment.payment_date);
   const info = await db.run(
-    `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, document_number)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, document_number, payment_date, payment_open)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     req.company.id,
     data.client_id,
     data.vendor,
@@ -139,7 +140,9 @@ router.post('/', async (req, res) => {
     data.currency,
     data.notes,
     data.billable,
-    data.document_number
+    data.document_number,
+    payment.payment_date,
+    payment.payment_open
   );
   await log(req.company.id, req.user.id, 'expense', info.lastInsertRowid, 'created', `Ausgabe über ${round(b.amount)} erfasst`);
   res.status(201).json({ data: await db.get('SELECT * FROM expenses WHERE id=?', info.lastInsertRowid) });
@@ -150,8 +153,7 @@ router.put('/:id', async (req, res) => {
   if (!e) return res.status(404).json({ error: 'Expense not found' });
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id });
-  assertPeriodOpen(req.company, e.expense_date);
-  assertPeriodOpen(req.company, b.expense_date);
+  const payment = paymentColumns(b.payment_date);
   const map = {
     client_id: () => b.client_id || null,
     vendor: () => b.vendor,
@@ -165,6 +167,19 @@ router.put('/:id', async (req, res) => {
     document_number: () => String(b.document_number ?? '').trim(),
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
+  // Paying an old document is a posting of its own, like a payment on an invoice: only the days of payment must be open
+  if (cols.length || !payment) {
+    assertPeriodOpen(req.company, e.expense_date);
+    assertPeriodOpen(req.company, b.expense_date);
+  }
+  // Not stated so far: naming the day adds something missing, it does not move a recorded payment
+  if (e.payment_date) assertPeriodOpen(req.company, e.payment_date);
+  if (payment) {
+    if (payment.payment_date) assertPeriodOpen(req.company, payment.payment_date);
+    map.payment_date = () => payment.payment_date;
+    map.payment_open = () => payment.payment_open;
+    cols.push('payment_date', 'payment_open');
+  }
   if (cols.length) {
     // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
@@ -189,6 +204,7 @@ router.delete('/:id', async (req, res) => {
   const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!e) return res.status(404).json({ error: 'Expense not found' });
   assertPeriodOpen(req.company, e.expense_date);
+  if (e.payment_date) assertPeriodOpen(req.company, e.payment_date);
   // Incoming invoice: note the deletion beforehand as an archive version of its own (the original stays in the
   // archive);
   // if the note fails, nothing is deleted

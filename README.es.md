@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3738287cdd6b -->
+<!-- translated-from: README.md sha256:caf6e415a380 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -43,7 +43,8 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
 - **Gastos y proveedores**, también recurrentes. **Proyectos, tareas y registro de tiempo**, facturables.
 - **Herramientas GoBD**: cadena de hashes, archivo de documentos de escritura única, bloqueo de períodos, comprobación de
   integridad, exportación de auditoría y una plantilla para la documentación del procedimiento.
-- **Pequeñas empresas (§ 19 UStG)** y **exportación DATEV** (ambas en versión preliminar, no revisadas por un asesor fiscal),
+- **Pequeñas empresas (§ 19 UStG)**, **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas del formulario
+  oficial y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
   CSV, generador de informes.
 - **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional.
 - **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.

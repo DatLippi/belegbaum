@@ -5,9 +5,10 @@ import { demoButton } from '../onboard.js';
 import '../i18n/locales/expenses.js';
 
 // Categories are stored as German values (API/database); only the display is translated.
-const CATEGORIES = [
+export const CATEGORIES = [
   'Bürobedarf', 'Reisekosten', 'Bewirtung', 'Fahrzeugkosten', 'Telefon/Internet',
-  'Software/Abos', 'Weiterbildung', 'Miete', 'Material', 'Sonstiges',
+  'Software/Abos', 'Weiterbildung', 'Miete', 'Material', 'Fremdleistungen', 'Werbung',
+  'Versicherungen/Beiträge', 'Steuer- und Rechtsberatung', 'Umsatzsteuer ans Finanzamt', 'Sonstiges',
 ];
 const CATEGORY_KEY = {
   'Bürobedarf': 'expenses.category.office',
@@ -19,6 +20,11 @@ const CATEGORY_KEY = {
   'Weiterbildung': 'expenses.category.training',
   'Miete': 'expenses.category.rent',
   'Material': 'expenses.category.materials',
+  'Fremdleistungen': 'expenses.category.services',
+  'Werbung': 'expenses.category.advertising',
+  'Versicherungen/Beiträge': 'expenses.category.insurance',
+  'Steuer- und Rechtsberatung': 'expenses.category.advice',
+  'Umsatzsteuer ans Finanzamt': 'expenses.category.vat_payment',
   'Sonstiges': 'expenses.category.other',
 };
 
@@ -26,6 +32,20 @@ const CATEGORY_KEY = {
 export function categoryLabel(category) {
   const key = CATEGORY_KEY[category];
   return key ? at(key) : category;
+}
+
+/** Day of payment for the form: open = empty, not stated (new or older expenses) = the document date as a suggestion. */
+const paidValue = (e) => (e.payment_open ? '' : String(e.payment_date || e.expense_date || todayIso()).slice(0, 10));
+
+/** Only what was changed: the payment of an old expense can be entered even if its document date is locked. */
+function changedFields(expense, data) {
+  const same = (key) => (typeof data[key] === 'number'
+    ? data[key] === Number(expense[key] || 0)
+    : typeof data[key] === 'boolean'
+      ? data[key] === !!expense[key]
+      : String(data[key] ?? '').replace(/\r\n/g, '\n') === String(expense[key] ?? '').replace(/\r\n/g, '\n'));
+  // Not stated and not stated remain different: saving confirms the suggested day
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !same(key) || (key === 'payment_date' && !data[key] && !expense.payment_open)));
 }
 
 function expenseForm(e = {}, clients = []) {
@@ -38,6 +58,8 @@ function expenseForm(e = {}, clients = []) {
         <div class="field"><label>${at('expenses.form.amount')}</label><input type="number" step="0.01" name="amount" value="${e.amount ?? ''}" required></div>
         <div class="field"><label>${at('expenses.form.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="${e.tax_amount ?? 0}"></div>
       </div>
+      <div class="field"><label for="exp-paid">${at('expenses.form.paid')}</label><input type="date" id="exp-paid" name="payment_date" aria-describedby="exp-paid-hint" value="${paidValue(e)}">
+        <small class="muted" id="exp-paid-hint">${at(e.id && !e.payment_date && !e.payment_open ? 'expenses.form.paid_assumed' : 'expenses.form.paid_hint')}</small></div>
       <div class="form-row-3">
         <div class="field"><label>${at('expenses.form.vendor')}</label><input name="vendor" value="${e.vendor}"></div>
         <div class="field"><label>${at('expenses.form.document_number')}</label><input name="document_number" value="${e.document_number || ''}" placeholder="${at('expenses.form.document_number_ph')}"></div>
@@ -73,7 +95,7 @@ export async function renderExpenses(container, ctx) {
         <tbody>
           ${rows.length ? rows.map((e) => html`
             <tr>
-              <td>${date(e.expense_date)}</td>
+              <td>${date(e.expense_date)}${e.payment_open ? html` <span class="badge sent" style="margin-inline-start:6px">${at('expenses.list.open')}</span>` : ''}</td>
               <td><strong>${e.vendor || '–'}</strong>${e.document_number ? html` <span class="muted">${e.document_number}</span>` : ''}
                 ${e.einvoice ? html` <button class="badge converted" data-einvoice="${e.id}" title="${at('expenses.list.einvoice_show')}">${at('expenses.list.einvoice')}</button>` : ''}</td>
               <td>${e.category ? html`<span class="badge neutral">${categoryLabel(e.category)}</span>` : ''}</td>
@@ -179,8 +201,10 @@ async function previewEinvoice(file, onSaved) {
       <form id="einvoice-form">
         <div class="form-row">
           <div class="field"><label>${at('common.field.category')}</label><select name="category"><option value="">${at('expenses.form.none_category')}</option>${CATEGORIES.map((c) => html`<option value="${c}">${categoryLabel(c)}</option>`)}</select></div>
-          <div class="field"><label>${at('expenses.form.notes')}</label><textarea name="notes" rows="2">${expense.notes}</textarea></div>
+          <div class="field"><label for="einvoice-paid">${at('expenses.form.paid')}</label><input type="date" id="einvoice-paid" name="payment_date" aria-describedby="einvoice-paid-hint">
+            <small class="muted" id="einvoice-paid-hint">${at('expenses.form.paid_hint')}</small></div>
         </div>
+        <div class="field"><label>${at('expenses.form.notes')}</label><textarea name="notes" rows="2">${expense.notes}</textarea></div>
       </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-import ${duplicate ? 'disabled' : ''}>${at('expenses.preview.import')}</button>`,
     onMount({ el, close, body }) {
@@ -193,6 +217,7 @@ async function previewEinvoice(file, onSaved) {
         commit.append('file', file);
         commit.append('category', data.category || '');
         commit.append('notes', data.notes || '');
+        commit.append('payment_date', data.payment_date || '');
         try {
           const res = (await api.upload('/expenses/einvoice', commit)).data;
           toast(res.vendor.created
@@ -236,6 +261,12 @@ function openExpenseModal(expense, clients, onSaved) {
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'expenses.modal.create')}</button>`,
     onMount({ el, close, body }) {
       el.querySelector('[data-cancel]').onclick = close;
+      const day = /** @type {HTMLInputElement} */ (body.querySelector('[name=expense_date]'));
+      const paid = /** @type {HTMLInputElement} */ (body.querySelector('[name=payment_date]'));
+      // As long as nobody stated a payment day, the suggestion follows the document date
+      let follow = !isEdit || (!expense.payment_date && !expense.payment_open);
+      paid.onchange = () => { follow = false; };
+      day.onchange = () => { if (follow) paid.value = day.value; };
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
         if (!form.reportValidity()) return;
@@ -244,8 +275,9 @@ function openExpenseModal(expense, clients, onSaved) {
         data.tax_amount = Number(data.tax_amount) || 0;
         data.billable = form.querySelector('[name=billable]').checked;
         if (!data.client_id) data.client_id = null;
+        if (!data.payment_date) data.payment_date = null;
         try {
-          isEdit ? await api.put(`/expenses/${expense.id}`, data) : await api.post('/expenses', data);
+          isEdit ? await api.put(`/expenses/${expense.id}`, changedFields(expense, data)) : await api.post('/expenses', data);
           toast(at(isEdit ? 'expenses.toast.updated' : 'expenses.toast.created'), 'success');
           close();
           onSaved();

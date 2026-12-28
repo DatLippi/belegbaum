@@ -35,6 +35,7 @@ const COMPANY_FIELDS = [
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
   'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
+  'cash_basis_report',
 ];
 
 router.get('/company', (req, res) =>
@@ -90,7 +91,7 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report') {
         return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
       }
       if (f === 'small_business_from' || f === 'small_business_until') return b[f] || null;

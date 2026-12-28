@@ -217,6 +217,11 @@ const simple = {
       if (amount === 0) throw new Error('Amount must not be 0');
       const date = readDate(pick(r, 'datum', 'date', 'expense_date'), 'Date', today());
       assertPeriodOpen(ctx.company, date);
+      // Day of payment, "offen" for not paid yet; without a value the document date counts (see src/expensePayment.js)
+      const payment = pick(r, 'bezahlt am', 'bezahlt_am', 'zahlungsdatum', 'payment_date', 'paid on');
+      const open = /^(offen|open)$/i.test(String(payment || '').trim());
+      const paid = open ? null : readDate(payment, 'Payment date', null);
+      if (paid) assertPeriodOpen(ctx.company, paid);
       const c = clientRef(r);
       const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
       if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
@@ -230,18 +235,21 @@ const simple = {
         currency: pick(r, 'währung', 'waehrung', 'currency') || ctx.company.currency || 'EUR',
         notes: pick(r, 'notiz', 'notizen', 'notes'),
         billable: !!billable,
+        payment_date: paid,
+        payment_open: open,
       };
     },
     async insert(rec, ctx) {
       await ctx.q.run(
-        `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        ctx.company.id, rec.client_id, rec.vendor, rec.category, rec.amount, rec.tax_amount, rec.expense_date, rec.currency, rec.notes, rec.billable
+        `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, payment_date, payment_open)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ctx.company.id, rec.client_id, rec.vendor, rec.category, rec.amount, rec.tax_amount, rec.expense_date, rec.currency, rec.notes, rec.billable,
+        rec.payment_date, rec.payment_open
       );
     },
     template: {
-      header: ['Datum', 'Lieferant', 'Kategorie', 'Betrag', 'Steuerbetrag', 'Währung', 'Kunde', 'Abrechenbar', 'Notiz'],
-      example: ['2025-01-15', 'Büro GmbH', 'Bürobedarf', '119,00', '19,00', 'EUR', '', 'nein', 'Druckerpapier'],
+      header: ['Datum', 'Lieferant', 'Kategorie', 'Betrag', 'Steuerbetrag', 'Währung', 'Kunde', 'Abrechenbar', 'Notiz', 'Bezahlt am'],
+      example: ['2025-01-15', 'Büro GmbH', 'Bürobedarf', '119,00', '19,00', 'EUR', '', 'nein', 'Druckerpapier', '2025-01-20'],
     },
   },
 

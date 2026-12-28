@@ -248,8 +248,8 @@ async function run() {
   ];
   for (const [vendor, cat, amount, tax, days] of expenses) {
     await db.run(
-      `INSERT INTO expenses (company_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO expenses (company_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, payment_date)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
       company.id,
       vendor,
       cat,
@@ -258,7 +258,8 @@ async function run() {
       daysFromNow(days),
       'EUR',
       '',
-      false
+      false,
+      daysFromNow(days)
     );
   }
 

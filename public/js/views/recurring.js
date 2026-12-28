@@ -3,7 +3,7 @@ import { $, $$, money, date, statusBadge, toast, openModal, confirmDialog, formT
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/recurring.js';
 import { isSmallBusiness } from '../invoiceCheck.js';
-import { categoryLabel } from './expenses.js';
+import { CATEGORIES, categoryLabel } from './expenses.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 
 const FREQ = {
@@ -175,7 +175,7 @@ export async function renderRecurring(container, ctx) {
         openModal({
           title: at('recurring.expenses.modal_title'),
           bodyHtml: html`<form>
-            <div class="form-row"><div class="field"><label>${at('common.field.vendor')}</label><input name="vendor"></div><div class="field"><label>${at('common.field.category')}</label><input name="category"></div></div>
+            <div class="form-row"><div class="field"><label>${at('common.field.vendor')}</label><input name="vendor"></div><div class="field"><label>${at('common.field.category')}</label><select name="category"><option value="">–</option>${CATEGORIES.map((c) => html`<option value="${c}">${categoryLabel(c)}</option>`)}</select></div></div>
             <div class="form-row-3"><div class="field"><label>${at('recurring.expenses.amount')}</label><input type="number" step="0.01" name="amount"></div>
             <div class="field"><label>${at('recurring.expenses.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="0"></div>
             <div class="field"><label>${at('recurring.form.frequency')}</label><select name="frequency">${FREQS.map((v) => html`<option value="${v}" ${v === 'monthly' ? 'selected' : ''}>${freqLabel(v)}</option>`)}</select></div></div>

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3738287cdd6b -->
+<!-- translated-from: README.md sha256:caf6e415a380 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -43,7 +43,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
 - **Ausgaben und Lieferanten**, auch wiederkehrend. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.
 - **GoBD-Werkzeuge**: Hash-Kette, unveränderbares Belegarchiv, Periodensperre, Integritätsprüfung, Prüfer-Export und eine
   Vorlage für die Verfahrensdokumentation.
-- **Kleinunternehmer (§ 19 UStG)** und **DATEV-Export** (beides Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
+- **Kleinunternehmer (§ 19 UStG)**, **EÜR-Übersicht** nach den Zeilen des amtlichen Vordrucks und **DATEV-Export** (alles
+  Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
 - **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch.
 - **REST-API** mit OpenAPI-Beschreibung (`/docs`), API-Tokens und Webhooks.
 - **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken.

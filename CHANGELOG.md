@@ -12,6 +12,12 @@ Notable changes to Belegbaum. Every version has a tag and a
   of invoices and quotes, in recurring templates and in mails (`/api/text-snippets`).
 - Sending an invoice opens the mail first: choose a template, change subject and message, then send.
   `GET /api/invoices/{id}/email` returns this preview, and `POST` takes `template_id`.
+- Cash basis overview (EÜR, § 4 (3) EStG) under Reports: receipts and expenses by payment date in the lines of the official
+  form Anlage EÜR 2025 and 2026, with a CSV of the individual amounts. Preview, not reviewed by a tax adviser, off by default
+  (Settings → Company & numbering; `GET /api/reports/cash-basis`).
+- Expenses have a payment date or are marked as unpaid, also in the CSV import and export. For existing expenses the document
+  date counts until you enter another one. An invoice from a locked period can still be marked as paid later.
+- Five more expense categories: subcontractors, advertising, insurance/fees, tax and legal advice, VAT to the tax office.
 - Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
   opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.
 
@@ -22,9 +28,13 @@ Notable changes to Belegbaum. Every version has a tag and a
   text applies.
 - An invoice mail no longer goes out without its PDF when the PDF cannot be created. The draft then stays a draft.
 - Invoices could not be sent from the interface when the client had more than one email address.
+- A payment recorded without choosing an invoice could be applied to an open credit note of the client. It now goes to
+  invoices only.
 
 ### Changed
 
+- The report “Profit & loss” now explains that it goes by document date and gross amounts and is no EÜR.
+- Imported e-invoices and purchase orders turned into expenses start as unpaid.
 - The German interface, its error messages and the mails to accounts and team members now say "du" throughout. Documents,
   mails to customers, public links and the customer portal keep "Sie".
 

@@ -425,6 +425,12 @@ const schemas = {
       notes: { type: 'string' },
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
+      payment_date: {
+        type: 'string',
+        format: 'date',
+        nullable: true,
+        description: 'Day of payment. `null` = not paid yet (`payment_open` becomes true). If missing on creation, the cash basis report uses `expense_date`',
+      },
     },
   },
   Expense: {
@@ -435,6 +441,7 @@ const schemas = {
         properties: {
           id: { type: 'integer', readOnly: true },
           vendor_id: { type: 'integer', nullable: true, readOnly: true },
+          payment_open: { type: 'boolean', readOnly: true, description: 'Not paid yet' },
           einvoice: {
             type: 'object',
             nullable: true,
@@ -553,6 +560,7 @@ const schemas = {
       },
       small_business_from: { type: 'string', format: 'date', nullable: true, description: 'First day of the exemption (empty = always); the date of supply decides' },
       small_business_until: { type: 'string', format: 'date', nullable: true, description: 'Last day of the exemption (empty = no end)' },
+      cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
       currency: { type: 'string' },
       locale: { type: 'string', enum: ['de', 'en'] },
       brand_color: { type: 'string', description: 'White-label brand colour' },
@@ -1278,6 +1286,7 @@ paths['/api/expenses/einvoice'] = {
               file: { type: 'string', format: 'binary', description: 'XML (UBL Invoice/CreditNote, CII) or PDF with embedded XML' },
               category: { type: 'string', description: 'Category of the expense (see `/api/expenses/meta`)' },
               notes: { type: 'string', description: 'Note; empty = automatic from invoice number, due date and line items' },
+              payment_date: { type: 'string', format: 'date', description: 'Day of payment; empty = not paid yet' },
             },
           },
         },
@@ -1805,6 +1814,57 @@ paths['/api/reports/aged-receivables'].get.description =
   'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
 
+const CashBasisRow = {
+  type: 'object',
+  properties: {
+    code: { type: 'string', description: 'Field code of the Anlage EÜR; `unassigned`: payments without an invoice, whose VAT is unknown' },
+    line: { type: 'integer', nullable: true, description: 'Line of the form of that year; null if the form of the year is not stored' },
+    amount: { type: 'number' },
+    not_taxable: { type: 'object', description: 'Code 111 only: the part that line 13 names again (services taxable abroad)' },
+    non_deductible: { type: 'number', description: 'Code 175 only: 30 % of the business entertainment, not contained in `amount`' },
+  },
+};
+const CashBasisSum = { type: 'object', properties: { count: { type: 'integer' }, total: { type: 'number' } } };
+paths['/api/reports/cash-basis'] = {
+  get: {
+    tags: ['Reports'],
+    summary: 'Cash basis accounting (EÜR): receipts and expenses of a calendar year by payment date and line of the Anlage EÜR',
+    description:
+      'Preview, not reviewed by a tax adviser; off by default (`cash_basis_report` of the company). Net amounts, with VAT received and input tax paid as lines of their own; gross for a small business (§ 19 UStG). ' +
+      'Part payments are split in the proportions of the invoice. VAT paid to the tax office from 1 to 10 January belongs to the year before (§ 11 EStG). Depreciation, private use and allowances are not included. ' +
+      'Requires the read right for invoices, payments and expenses. `format=csv` returns the single amounts.',
+    parameters: [q('year', 'Calendar year (default: the current one)', { type: 'integer' }), q('format', '`csv`: single amounts as a file', { type: 'string', enum: ['csv'] })],
+    responses: {
+      200: out('Report', {
+        type: 'object',
+        properties: {
+          year: { type: 'integer' },
+          form: { type: 'object', nullable: true, properties: { year: { type: 'integer' }, source: { type: 'string', description: 'Official form and instructions' } } },
+          income: { type: 'array', items: CashBasisRow },
+          expenses: { type: 'array', items: CashBasisRow },
+          totals: { type: 'object', properties: { income: { type: 'number' }, expenses: { type: 'number' }, profit: { type: 'number' } } },
+          notices: {
+            type: 'object',
+            properties: {
+              payment_assumed: { ...CashBasisSum, description: 'Counted expenses without a payment date: the document date was used' },
+              payment_open: { ...CashBasisSum, description: 'Expenses not paid yet, not counted' },
+              without_category: { type: 'integer' },
+              possible_assets: { type: 'integer', description: 'Expenses over 800 euros net that may have to be depreciated' },
+              vat_shifted: { type: 'array', items: { type: 'object' }, description: 'VAT payments from the first ten days of the following January' },
+              vat_payments_missing: { type: 'boolean', description: 'VAT was received, but no payment to the tax office is recorded' },
+            },
+          },
+          skipped: { type: 'array', items: { type: 'object' }, description: 'Not counted: foreign currency without an exchange rate' },
+          currency: { type: 'string' },
+        },
+      }),
+      400: ERR('Invalid year'),
+      403: ERR('No read right for invoices, payments or expenses'),
+      409: ERR('Switched off'),
+    },
+  },
+};
+
 /* --- Report builder (custom reports) --- */
 const ReportFilter = {
   type: 'object',
@@ -2096,7 +2156,7 @@ paths['/api/exports/datev/check'] = {
           from: { type: 'string', format: 'date' },
           to: { type: 'string', format: 'date' },
           bookings: { type: 'integer' },
-          skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'country', 'total']),
+          skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'country', 'total']),
           review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax', ['split']),
           numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
         },

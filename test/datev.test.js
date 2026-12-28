@@ -91,6 +91,7 @@ test('invoices that cannot be posted are named, not guessed', () => {
 
 test('expenses: input tax through the tax key, credited to payables', () => {
   const e = (amount, tax_amount, extra = {}) => datev.expenseBookings({ id: 4, amount, tax_amount, expense_date: '2026-03-05', currency: 'EUR', ...extra }, accounts, 'EUR');
+  assert.deepEqual(e(500, 0, { category: 'Umsatzsteuer ans Finanzamt' }), { reason: 'vat_payment' });
   assert.deepEqual(booked(e(119, 19)), [[-119, '1610', '4900', '9']]);
   assert.deepEqual(booked(e(107, 7)), [[-107, '1610', '4900', '8']]);
   assert.deepEqual(booked(e(50, 0)), [[-50, '1610', '4900', '']]);

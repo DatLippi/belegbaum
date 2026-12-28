@@ -10,11 +10,7 @@ const crypto = require('crypto');
 const db = require('./db');
 const { round, log, assertPeriodOpen } = require('./utils');
 const archive = require('./archive');
-
-const CATEGORIES = [
-  'Bürobedarf', 'Reisekosten', 'Bewirtung', 'Fahrzeugkosten', 'Telefon/Internet',
-  'Software/Abos', 'Weiterbildung', 'Miete', 'Material', 'Sonstiges',
-];
+const { CATEGORIES, paymentColumns } = require('./expensePayment');
 
 const normId = (v) => String(v || '').replace(/\s+/g, '').toUpperCase();
 const deDate = (d) => (d ? d.split('-').reverse().join('.') : '');
@@ -77,7 +73,7 @@ async function preview(companyId, inv, b = {}) {
  * @param {any} company
  * @param {number|null} userId creating user; `null` for automatic recording (mailbox fetching)
  * @param {*} inv result of `parseEinvoice()`
- * @param {{ category?: string, notes?: string }} body
+ * @param {{ category?: string, notes?: string, payment_date?: string }} body  without `payment_date` the invoice is not paid yet
  * @param {{ buffer: Buffer, originalname?: string, size?: number }} file original file (XML/PDF)
  * @param {{ vendor?: { id: number, name: string } | null, source?: string }} [opts] vendor determined beforehand
  *   (otherwise looked up again); `source` marks the origin (e.g. `'email'` for the mailbox, otherwise unmarked =
@@ -86,7 +82,10 @@ async function preview(companyId, inv, b = {}) {
 async function record(company, userId, inv, body, file, opts = {}) {
   const vendor = opts.vendor !== undefined ? opts.vendor : await findVendor(company.id, inv);
   const expense = expenseFromEinvoice(inv, body || {}, vendor);
+  // An invoice that has just arrived is not paid until somebody says so
+  const payment = paymentColumns((body || {}).payment_date || null);
   assertPeriodOpen(company, expense.expense_date);
+  if (payment.payment_date) assertPeriodOpen(company, payment.payment_date);
 
   const original = {
     filename: file.originalname || `${inv.number}.${inv.from_pdf ? 'pdf' : 'xml'}`,
@@ -125,10 +124,10 @@ async function record(company, userId, inv, body, file, opts = {}) {
       createdVendor = true;
     }
     const info = await t.run(
-      `INSERT INTO expenses (company_id, vendor_id, vendor, category, amount, tax_amount, expense_date, currency, notes, document_number, einvoice)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO expenses (company_id, vendor_id, vendor, category, amount, tax_amount, expense_date, currency, notes, document_number, einvoice, payment_date, payment_open)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       company.id, vendorId, expense.vendor, expense.category, expense.amount, expense.tax_amount, expense.expense_date, expense.currency,
-      expense.notes, expense.document_number, JSON.stringify(einvoice)
+      expense.notes, expense.document_number, JSON.stringify(einvoice), payment.payment_date, payment.payment_open
     );
     const row = await t.get('SELECT * FROM expenses WHERE id=?', info.lastInsertRowid);
     // GoBD: the e-invoice is kept immutably in the original (XML or PDF)

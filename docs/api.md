@@ -80,7 +80,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/dunning` | `levels`, `preview`, `run`, `history`, `invoice/:id` |
 | `/api/projects`, `/api/tasks`, `/api/time` | CRUD, Kanban-Reihenfolge `tasks/reorder`, Timer `time/timer[/start|/stop]`, Abrechnung `time/invoice` |
 | `/api/vendors` | CRUD, Bestellungen `purchase-orders`, daraus Ausgabe `purchase-orders/:id/expense` |
-| `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved` |
+| `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `cash-basis`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved` |
 | `/api/settings` | `company`, `pdf-designs`, `pdf-preview`, `profile`, `password` |
 | `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
 | `/api/email` | Versandeinstellungen, Vorlagen (`is_default`: wird für diese Art automatisch verwendet), Protokoll `log`, `test` |
@@ -200,6 +200,11 @@ Kleinunternehmer (§ 19 UStG, Vorschau, nicht steuerlich geprüft): `PUT /api/se
 Bedarf `small_business_from` und `small_business_until`. Rechnungen und Angebote ohne eigenes `tax_mode` bekommen dann
 `small_business`: Steuersätze werden 0, die E-Rechnung führt Kategorie E mit Befreiungsgrund, das Leistungsdatum ist keine
 Pflicht. Ein mitgeschicktes `tax_mode` hat Vorrang. `GET /api/clients/{id}/tax-mode?date=…` nennt vorab die Steuerart.
+
+EÜR-Übersicht (Vorschau, nicht steuerlich geprüft): `cash_basis_report: true` in den Firmeneinstellungen, dann
+`GET /api/reports/cash-basis?year=2026`; `format=csv` liefert die Einzelbeträge. Ausgeschaltet antwortet der Endpunkt mit 409.
+Ausgaben haben dafür `payment_date`: ein Datum = bezahlt, `null` = offen (`payment_open: true`). Fehlt das Feld beim Anlegen,
+zählt das Belegdatum, und die Übersicht weist darauf hin.
 
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
 (Zusatz in `address2`) und ist keine Pflicht.

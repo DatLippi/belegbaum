@@ -198,7 +198,7 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
 
     const ex = await t.run(
       `INSERT INTO expenses (company_id, expense_date, category, notes, amount, tax_amount, currency)
-       VALUES (?,?,'office','Büromaterial',119,19,'EUR')`,
+       VALUES (?,?,'Bürobedarf','Büromaterial',119,19,'EUR')`,
       company.id, today
     );
     out.expenses.push({ id: ex.lastInsertRowid });

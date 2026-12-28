@@ -17,6 +17,7 @@ const db = require('./db');
 const { addInvoice } = require('./taxReport');
 const { countryCode, datevText } = require('./exports');
 const { isSmallBusiness } = require('./taxMode');
+const { VAT_PAYMENT } = require('./expensePayment');
 const { businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
@@ -173,6 +174,8 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
  */
 function expenseBookings(expense, accounts, currency, smallBusiness = false) {
   if ((expense.currency || currency) !== currency) return { reason: 'currency' };
+  // A tax payment is no cost; the tax adviser posts it from the advance VAT return
+  if (expense.category === VAT_PAYMENT) return { reason: 'vat_payment' };
   const gross = Number(expense.amount);
   const tax = Number(expense.tax_amount);
   const base = {
@@ -232,7 +235,7 @@ function headerLine(company, period, { chart, length }) {
 /**
  * Bookings of the period and the documents that cannot be posted: `skipped` with `type`, `id`, `number` and `reason`
  * (`tax_rate` no DATEV account for the rate, `currency` foreign currency without a rate, `vat_id` EU client without a VAT ID,
- * `country` unknown country of the client, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
+ * `country` unknown country of the client, `vat_payment` VAT paid to the tax office, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
  */
 async function collect(company, query) {
   const period = batchPeriod(query);

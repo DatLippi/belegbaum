@@ -150,8 +150,8 @@ router.post('/purchase-orders/:id/expense', async (req, res) => {
     );
     if (!claimed.changes) throw Object.assign(new Error('The purchase order has already been converted into an expense.'), { status: 409 });
     const info = await t.run(
-      `INSERT INTO expenses (company_id, vendor_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO expenses (company_id, vendor_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, payment_open)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       req.company.id,
       po.vendor_id,
       po.vendor_name,
@@ -161,7 +161,8 @@ router.post('/purchase-orders/:id/expense', async (req, res) => {
       po.po_date,
       req.company.currency,
       `Aus Bestellung ${po.number}`,
-      false
+      false,
+      true
     );
     await log(req.company.id, req.user.id, 'expense', info.lastInsertRowid, 'created', `Ausgabe aus Bestellung ${po.number} erfasst`, t);
     return info.lastInsertRowid;

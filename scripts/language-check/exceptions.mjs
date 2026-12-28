@@ -116,7 +116,7 @@ export const exceptions = [
     reason: 'names of downloaded files, and the title of the customer portal',
   },
   {
-    files: ['src/routes/invoices.js', 'src/routes/quotes.js', 'src/routes/vendors.js', 'src/routes/portal.js', 'src/routes/public.js', 'src/onlinePayments.js', 'src/expenseEinvoice.js', 'src/einvoiceImport.js', 'src/routes/reports.js', 'src/routes/audit.js', 'src/routes/projects.js', 'src/zugferd.js', 'public/js/views/expenses.js'],
+    files: ['src/routes/invoices.js', 'src/routes/quotes.js', 'src/routes/vendors.js', 'src/routes/portal.js', 'src/routes/public.js', 'src/onlinePayments.js', 'src/expenseEinvoice.js', 'src/expensePayment.js', 'src/cashBasis.js', 'src/einvoiceImport.js', 'src/routes/reports.js', 'src/routes/audit.js', 'src/routes/projects.js', 'src/zugferd.js', 'public/js/views/expenses.js'],
     kinds: ['string'],
     reason: 'notes, references, line items and categories stored with documents, archive reasons, and the official GoBD document',
   },
@@ -206,7 +206,7 @@ export const exceptions = [
   },
 
   {
-    files: ['src/taxMode.js', 'public/js/views/settings.js'],
+    files: ['src/taxMode.js', 'src/cashBasis.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
     reason: 'web addresses of the official sources for § 19 UStG',
   },
