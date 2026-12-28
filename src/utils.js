@@ -341,7 +341,14 @@ function assertProductionSecret(env = process.env) {
   }
 }
 
+/** Is the value an existing calendar date in the form YYYY-MM-DD? */
+function isIsoDate(s) {
+  const d = typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
+  return !!d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 module.exports = {
+  isIsoDate,
   round,
   normalizeEmail,
   emptyToNull,

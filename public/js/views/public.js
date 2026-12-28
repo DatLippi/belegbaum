@@ -19,6 +19,8 @@ export async function renderPublicDocument(container, kind, token) {
   const d = kind === 'invoice' ? payload.invoice : payload.quote;
   const cur = d.currency || company.currency;
   const isQuote = kind === 'quote';
+  // Small business (§ 19 UStG): one sum and the note, like the PDF
+  const noVat = d.tax_mode === 'small_business';
   const docType = isQuote ? t('quote') : t('invoice');
 
   // Public view that can be reached anonymously: all values go through `html` (escaped automatically)
@@ -27,7 +29,7 @@ export async function renderPublicDocument(container, kind, token) {
       <td>${i + 1}</td><td>${it.description}</td>
       <td class="num">${number(it.quantity, 2)}</td>
       <td class="num">${money(it.unit_price, cur)}</td>
-      <td class="num">${it.tax_rate}%</td>
+      ${noVat ? '' : html`<td class="num">${it.tax_rate}%</td>`}
       <td class="num">${money(it.line_total, cur)}</td></tr>`
   );
 
@@ -58,18 +60,19 @@ export async function renderPublicDocument(container, kind, token) {
         </div>
 
         <div class="table-wrap mt-24"><table>
-          <thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th><th class="num">${t('vat')}</th><th class="num">${t('amount')}</th></tr></thead>
+          <thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th>${noVat ? '' : html`<th class="num">${t('vat')}</th>`}<th class="num">${t('amount')}</th></tr></thead>
           <tbody>${itemRows}</tbody>
         </table></div>
 
         <div class="totals-box">
           <div class="row"><span>${t('subtotal')}</span><span>${money(d.subtotal, cur)}</span></div>
           ${d.discount_total > 0 ? html`<div class="row"><span>${t('discount')}</span><span>- ${money(d.discount_total, cur)}</span></div>` : ''}
-          <div class="row"><span>${t('tax')}</span><span>${money(d.tax_total, cur)}</span></div>
+          ${noVat ? '' : html`<div class="row"><span>${t('tax')}</span><span>${money(d.tax_total, cur)}</span></div>`}
           <div class="row total"><span>${t('total')}</span><span>${money(d.total, cur)}</span></div>
           ${!isQuote && d.amount_paid > 0 ? html`<div class="row"><span>${t('amount_paid')}</span><span>- ${money(d.amount_paid, cur)}</span></div><div class="row total"><span>${t('balance')}</span><span>${money(d.balance, cur)}</span></div>` : ''}
         </div>
 
+        ${noVat ? html`<p class="mt-24 mb-0">${t('tax_small_business')}</p>` : ''}
         ${d.notes ? html`<div class="mt-24"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('notes')}</div>${d.notes}</div>` : ''}
         ${d.terms ? html`<div class="mt-16"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('terms')}</div>${d.terms}</div>` : ''}
 

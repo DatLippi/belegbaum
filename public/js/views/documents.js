@@ -336,6 +336,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
           ${d.po_number ? detailField(at('documents.field.po_number'), d.po_number) : ''}
           ${detailField(at('common.field.date'), date(d[meta.dateField]))}
           ${kind === 'invoice' && d.service_from ? detailField(at(d.service_to !== d.service_from ? 'documents.field.service_period' : 'documents.field.service_date'), dateRange(d.service_from, d.service_to)) : ''}
+          ${d.tax_mode && d.tax_mode !== 'standard' ? detailField(at('documents.field.tax_mode'), at(`clients.tax_mode.${d.tax_mode}`)) : ''}
           ${kind === 'invoice' ? detailField(at('documents.field.due_on'), date(d.due_date)) : detailField(at('documents.field.valid_until'), date(d.valid_until))}
           ${detailField(at('documents.detail.created'), date(d.created_at))}
           ${kind === 'invoice' ? html`<div id="doc-mailstatus"></div>` : ''}
@@ -508,12 +509,16 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   if (convertBtn) {
     convertBtn.onclick = async () => {
       if (!(await confirmDialog(at('documents.convert.confirm'), { danger: false, okLabel: at('documents.action.convert') }))) return;
-      const res = await api.post(`/quotes/${d.id}/convert`);
-      const inv = res.data;
-      const applied = (res.deposits_applied || []).length;
-      toast(applied ? at('documents.convert.toast_deposits', { number: inv.number, n: applied }) : at('documents.convert.toast', { number: inv.number }), 'success');
-      if (res.notice) toast(res.notice, 'info');
-      location.hash = `#/invoices/${inv.id}`;
+      try {
+        const res = await api.post(`/quotes/${d.id}/convert`);
+        const inv = res.data;
+        const applied = (res.deposits_applied || []).length;
+        toast(applied ? at('documents.convert.toast_deposits', { number: inv.number, n: applied }) : at('documents.convert.toast', { number: inv.number }), 'success');
+        if (res.notice) toast(res.notice, 'info');
+        location.hash = `#/invoices/${inv.id}`;
+      } catch (e) {
+        toast(e.message, 'error');
+      }
     };
   }
   const depositBtn = $('#btn-deposit', container);
@@ -710,6 +715,8 @@ function detailField(label, value) {
 
 /* ============================ EDITOR ============================ */
 
+const TAX_MODES = ['standard', 'small_business', 'reverse_charge', 'intra_eu', 'export'];
+
 export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const meta = KIND[kind];
   const [clients, products, existing] = await Promise.all([
@@ -745,6 +752,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     discount: 0,
     is_amount_discount: 0,
   };
+
+  // Fixed once issued, and as long as deposits are deducted (the server refuses the change)
+  const taxModeLocked = !!existing && (existing.status !== 'draft' || depositLines.length > 0);
 
   const clientOptions = clients
     .map((c) => html`<option value="${c.id}" ${String(c.id) === String(draft.client_id) ? 'selected' : ''}>${c.name}</option>`);
@@ -791,7 +801,14 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
           ${['EUR', 'CHF', 'USD', 'GBP']
             .map((x) => html`<option value="${x}" ${(draft.currency || ctx.company.currency) === x ? 'selected' : ''}>${x}</option>`)}
         </select></div>
-        ${kind === 'invoice' ? '' : html`<div class="field"></div><div class="field"></div>`}
+        ${kind === 'invoice' ? html`</div>
+      <div class="form-row-3">` : ''}
+        <div class="field"><label for="f-tax-mode">${at('documents.field.tax_mode')}</label><select id="f-tax-mode" aria-describedby="tax-mode-hint" ${taxModeLocked ? 'disabled' : ''}>
+          ${existing?.tax_mode ? '' : html`<option value="">${at('documents.editor.tax_mode_auto')}</option>`}
+          ${TAX_MODES.filter((m) => m !== 'small_business' || ctx.company.small_business || existing?.tax_mode === m)
+            .map((m) => html`<option value="${m}" ${existing?.tax_mode === m ? 'selected' : ''}>${at(`clients.tax_mode.${m}`)}</option>`)}
+        </select></div>
+        <div class="field" style="${kind === 'invoice' ? 'grid-column:span 2' : ''}"><p class="muted" id="tax-mode-hint" role="status" style="margin:0"></p></div>
       </div>
     </div>
 
@@ -898,13 +915,68 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     }
   };
 
-  function readItems() {
+  // Tax mode: "automatic" asks the server, which decides from client, company and date of supply
+  const taxSelect = /** @type {HTMLSelectElement} */ ($('#f-tax-mode', container));
+  const UNKNOWN_RATE = 'unknown';
+  let autoMode = 'standard';
+  const taxMode = () => taxSelect.value || autoMode;
+  const taxInput = (/** @type {any} */ row) => /** @type {HTMLInputElement} */ (row.querySelector('[data-f=tax_rate]'));
+  /** Without VAT the rates show 0 and are locked; the entered rate comes back with the standard mode. */
+  function applyTaxMode() {
+    const noVat = taxMode() !== 'standard';
+    let guessed = false;
+    $$('.item-row', itemsRoot).forEach((row) => {
+      const input = taxInput(row);
+      if (noVat && !input.readOnly) {
+        // The rate from before the document was stored without VAT is unknown
+        const unknown = existing && existing.tax_mode && existing.tax_mode !== 'standard' && !Number(input.value) && row.dataset.exemptDescription === undefined;
+        row.dataset.rate = unknown ? UNKNOWN_RATE : input.value;
+        input.value = '0';
+      } else if (!noVat && input.readOnly) {
+        // Offer the rate of the product, otherwise the usual one, and say so
+        const product = productData.find((p) => String(p.id) === row.dataset.productId);
+        const unknown = row.dataset.rate === UNKNOWN_RATE;
+        guessed ||= unknown;
+        input.value = unknown ? String(product?.tax_rate ?? 19) : row.dataset.rate || '0';
+      }
+      input.readOnly = noVat;
+    });
+    $('#tax-mode-hint', container).textContent =
+      (taxSelect.value ? '' : `${at(`clients.tax_mode.${autoMode}`)}. `) + (taxMode() === 'small_business' ? at('documents.editor.small_business_hint') : '') + (guessed ? at('documents.editor.check_rates') : '');
+    refresh();
+  }
+  let taxRequest = 0;
+  async function loadAutoMode() {
+    if (existing?.tax_mode) return;
+    const request = ++taxRequest;
+    const cid = /** @type {HTMLSelectElement} */ ($('#f-client', container)).value;
+    const value = (/** @type {string} */ s) => /** @type {HTMLInputElement | null} */ ($(s, container))?.value || '';
+    const day = value('#f-service-to') || value('#f-service-from') || value('#f-date');
+    if (!cid) return;
+    if (existing) {
+      // Older document without a stored mode: the server takes it from client and company, too
+      autoMode = clients.find((c) => String(c.id) === cid)?.tax_mode || ctx.company.default_tax_mode || 'standard';
+      applyTaxMode();
+      return;
+    }
+    try {
+      const mode = (await api.get(`/clients/${cid}/tax-mode?date=${day}`)).data.tax_mode;
+      if (request !== taxRequest || !container.isConnected) return;
+      autoMode = mode;
+      applyTaxMode();
+    } catch (_) {
+      /* the server decides on saving and gets the entered rates (readItems) */
+    }
+  }
+
+  /** @param {{ entered?: boolean }} [options]  entered: the rates typed in, even while they show 0 */
+  function readItems({ entered = false } = {}) {
     return $$('.item-row', itemsRoot).map((row) => ({
       product_id: Number(row.dataset.productId) || null,
       description: row.querySelector('[data-f=description]').value,
       quantity: Number(row.querySelector('[data-f=quantity]').value) || 0,
       unit_price: Number(row.querySelector('[data-f=unit_price]').value) || 0,
-      tax_rate: Number(row.querySelector('[data-f=tax_rate]').value) || 0,
+      tax_rate: Number(entered && taxInput(row).readOnly ? row.dataset.rate : taxInput(row).value) || 0,
       discount: Number(row.querySelector('[data-f=discount]').value) || 0,
       // Dunning fee: stays without the document discount until the line is renamed
       discount_exempt: row.dataset.exemptDescription !== undefined && row.dataset.exemptDescription === row.querySelector('[data-f=description]').value,
@@ -972,6 +1044,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       if (locked) discountInput.value = '0';
     };
     applyLock();
+    applyTaxMode();
     row.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', refresh));
     row.querySelector('button').onclick = () => {
       if ($$('.item-row', itemsRoot).length > 1) row.remove();
@@ -984,7 +1057,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       if (opt) {
         row.dataset.productId = opt.dataset.id || '';
         priceInput.value = opt.dataset.price;
-        /** @type {any} */ (row.querySelector('[data-f=tax_rate]')).value = opt.dataset.tax;
+        if (taxInput(row).readOnly) row.dataset.rate = opt.dataset.tax;
+        else taxInput(row).value = opt.dataset.tax;
         if (!descInput.value.includes(' – ') && opt.dataset.desc) {
           descInput.value = `${opt.value} – ${opt.dataset.desc}`;
         }
@@ -999,6 +1073,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   }
 
   items.forEach(addItem);
+  taxSelect.onchange = applyTaxMode;
+  ['#f-client', '#f-date', '#f-service-from', '#f-service-to'].forEach((s) => $(s, container)?.addEventListener('change', () => { autoModeLoaded = loadAutoMode(); }));
+  let autoModeLoaded = loadAutoMode();
   // Client prices already when opening (until now only after a change of client); existing items stay unchanged
   if (draft.client_id) loadProducts(draft.client_id).catch(() => {});
   ['#f-discount', '#f-disc-type', '#f-currency'].forEach((s) => {
@@ -1009,6 +1086,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   refresh();
 
   $('#save-doc', container).onclick = async () => {
+    // A date changed just before the click: first the tax mode for it, the check below needs it
+    await autoModeLoaded;
     const payload = {
       client_id: Number($('#f-client', container).value),
       number: $('#f-number', container).value.trim(),
@@ -1023,7 +1102,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       discount: Number($('#f-discount', container).value) || 0,
       is_amount_discount: Number($('#f-disc-type', container).value) === 1,
       currency: $('#f-currency', container).value,
-      items: readItems(),
+      ...(taxSelect.value && !taxModeLocked ? { tax_mode: taxSelect.value } : {}),
+      // "Automatic": the server decides on the mode, with VAT it needs the entered rates
+      items: readItems({ entered: !taxSelect.value }),
     };
     if (!payload.client_id) return toast(at('documents.editor.pick_client'), 'error');
     if (!payload.items.some((it) => String(it.description || '').trim())) {
@@ -1034,7 +1115,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     // Saved as "Offen", the invoice is issued: on this way too, say beforehand what is missing
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
-      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, service_from: payload.service_from || payload.service_to, is_deposit: existing?.is_deposit, tax_mode: existing?.tax_mode, client }, ctx.company);
+      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: calc(readItems()).tax_total, client }, ctx.company);
       const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }

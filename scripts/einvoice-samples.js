@@ -12,7 +12,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { xrechnung, xrechnungIssues, xrechnungTotals } = require('../src/exports');
+const { xrechnung, xrechnungIssues, xrechnungTotals, TAX_EXEMPTION } = require('../src/exports');
 const { buildInvoicePdf } = require('../src/pdfService');
 
 const out = process.argv[2];
@@ -112,6 +112,22 @@ const cases = {
     client: { ...client, buyer_reference: '04011000-12345-34' },
     items: [line('Reinigung', 4, 45.5, 19)],
   },
+  // § 19 UStG: category E with the reason as text; no VAT ID, no date of supply, document discount 10 %
+  kleinunternehmer: {
+    invoice: { ...base, number: 'RE-1018', tax_mode: 'small_business', service_from: null, service_to: null, discount_total: 50 },
+    company: { ...company, name: 'Atelier Muster', vat_number: '' },
+    items: [line('Illustration', 5, 80, 0), line('Nutzungsrecht', 1, 100, 0)],
+  },
+  'kleinunternehmer-schlussrechnung': {
+    invoice: { ...base, number: 'RE-1019', tax_mode: 'small_business', applied_deposits: [{ number: 'RE-1020', invoice_date: '2026-08-01' }] },
+    company: { ...company, name: 'Atelier Muster', vat_number: '' },
+    items: [line('Wandbild', 1, 1000, 0), line('abzgl. Anzahlung RE-1020 vom 01.08.2026', -1, 300, 0, { deposit_invoice_id: 3 }), line('Mahngebühr (15.10.2026)', 1, 5, 0, { discount_exempt: true })],
+  },
+  'kleinunternehmer-gutschrift': {
+    invoice: { ...base, number: 'GS-1003', invoice_type: 'credit', tax_mode: 'small_business', due_date: null, credit_for: { number: 'RE-1018', invoice_date: '2026-09-01' } },
+    company: { ...company, name: 'Atelier Muster', vat_number: '' },
+    items: [line('Gutschrift Illustration', 1, 80, 0)],
+  },
   'nullsatz': { invoice: { ...base, number: 'RE-1009' }, items: [line('Photovoltaik-Anlage (§ 12 Abs. 3 UStG)', 1, 8000, 0)] },
   // ZUGFeRD only (profile EN 16931): without contact details and electronic addresses, which only the XRechnung
   // requires
@@ -149,7 +165,7 @@ const cases = {
     }
     // Totals for the print image (the embedded XML calculates for itself)
     const t = xrechnungTotals(c.invoice, c.items);
-    const exempt = ['reverse_charge', 'intra_eu', 'export'].includes(c.invoice.tax_mode);
+    const exempt = !!TAX_EXEMPTION[c.invoice.tax_mode];
     const sums = { subtotal: t.lineSum, tax_total: exempt ? 0 : t.taxTotal, total: exempt ? t.taxExclusive : t.payable, amount_paid: 0 };
     const pdf = await buildInvoicePdf({ ...c.invoice, ...sums, client: cl, items: c.items }, { ...co, zugferd: true });
     if (pdf.zugferd !== 'embedded') {

@@ -7,6 +7,7 @@
  * - Format: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch, header and
  *   character set on the pages next to it (read 2026-12-28)
  * - Accounts: DATEV charts SKR 03 (Art.-Nr. 11174) and SKR 04 (Art.-Nr. 11175), edition 2026-01-01
+ * - 8192/4184 (small business, § 19 UStG): new in both charts for 2025, replaces 8195/4185
  * - Tax keys 8 and 9 (input tax 7 % and 19 %): DATEV tax key table SKR03/SKR04, document 0907049
  *
  * Every booking carries the gross amount. DATEV splits off the VAT itself: for revenue through the automatic account
@@ -15,6 +16,7 @@
 const db = require('./db');
 const { addInvoice } = require('./taxReport');
 const { countryCode, datevText } = require('./exports');
+const { isSmallBusiness } = require('./taxMode');
 const { businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
@@ -28,6 +30,7 @@ const ACCOUNTS = {
   datev_account_foreign_services: { '03': '8338', '04': '4338' },
   datev_account_intra_eu: { '03': '8125', '04': '4125' },
   datev_account_export: { '03': '8120', '04': '4120' },
+  datev_account_small_business: { '03': '8192', '04': '4184' },
   datev_account_expense: { '03': '4900', '04': '6300' },
   datev_account_payables: { '03': '1610', '04': '3310' },
 };
@@ -124,6 +127,7 @@ function revenueKey(invoice, rate) {
   if (invoice.tax_mode === 'reverse_charge') return reverseCharge(invoice);
   if (invoice.tax_mode === 'intra_eu') return euVatId(invoice.client_vat_number) ? { key: 'datev_account_intra_eu' } : { reason: 'vat_id' };
   if (invoice.tax_mode === 'export') return { key: 'datev_account_export' };
+  if (invoice.tax_mode === 'small_business') return { key: 'datev_account_small_business' };
   return { key: 'datev_account_revenue_zero' };
 }
 
@@ -165,8 +169,9 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
  * or 7 %, the whole amount gets that key. Otherwise (several rates on one receipt) the part that yields exactly this tax
  * at 19 % gets the key and the rest none, so that input tax and total are right. `review: 'split'` asks the user to check
  * this: foreign VAT below 19 % looks the same and is not German input tax.
+ * A small business (§ 19 UStG) cannot deduct input tax (§ 15 (2) UStG): the whole amount without a key.
  */
-function expenseBookings(expense, accounts, currency) {
+function expenseBookings(expense, accounts, currency, smallBusiness = false) {
   if ((expense.currency || currency) !== currency) return { reason: 'currency' };
   const gross = Number(expense.amount);
   const tax = Number(expense.tax_amount);
@@ -180,7 +185,7 @@ function expenseBookings(expense, accounts, currency) {
   };
   // Payables are credited: the sign is the other way round than for receivables
   const booking = (value, key) => ({ ...base, gross: round(-value), key });
-  if (!tax) return { bookings: [booking(gross, '')].filter((b) => b.gross) };
+  if (!tax || smallBusiness) return { bookings: [booking(gross, '')].filter((b) => b.gross) };
   const fits = (rate) => Math.abs((gross * rate) / (100 + rate) - tax) < 0.015;
   if (fits(19)) return { bookings: [booking(gross, '9')] };
   if (fits(7)) return { bookings: [booking(gross, '8')] };
@@ -265,7 +270,7 @@ async function collect(company, query) {
   };
   const currency = company.currency || 'EUR';
   for (const { invoice, items } of invoices.values()) add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
-  for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency));
+  for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency, isSmallBusiness(company, e.expense_date)));
   return { period, settings, bookings, skipped, review };
 }
 

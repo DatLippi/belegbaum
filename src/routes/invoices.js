@@ -4,12 +4,13 @@ const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
 const docs = require('../documents');
-const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, round, businessToday } = require('../utils');
+const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, round, businessToday, isIsoDate } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
 const { xrechnung, xrechnungIssues } = require('../exports');
 const { serviceDates } = require('../serviceDate');
+const { schemeConflict } = require('../taxMode');
 const archive = require('../archive');
 const webhooks = require('../webhooks');
 const { assertOwned, itemProducts } = require('../ownership');
@@ -52,10 +53,6 @@ async function markInvoicePaid(company, invoiceId, { date, method }) {
     await docs.recalcInvoicePayment(inv.id, t);
     return { payment_id: info.lastInsertRowid, number, amount };
   });
-}
-
-function isIsoDate(s) {
-  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 }
 
 /**
@@ -174,6 +171,15 @@ function assertStatusChange(inv, status) {
   }
 }
 
+/**
+ * Bulk actions ask no question: a draft that does not fit the small business setting is not issued this way.
+ * A credit note is: it corrects an invoice as that was issued.
+ */
+function assertSchemeFits(company, inv) {
+  if (inv.status !== 'draft' || inv.invoice_type === 'credit' || !schemeConflict(company, inv)) return;
+  throw Object.assign(new Error('The tax mode does not fit the small business setting on the date of supply. Please open the draft and check it.'), { status: 409 });
+}
+
 /** Bulk actions: set status, mark as paid, send by email, delete. */
 const ALLOWED_BULK_STATUS = ['draft', 'sent', 'viewed', 'cancelled', 'overdue'];
 const BULK_ACTIONS = ['status', 'mark_paid', 'email', 'delete'];
@@ -207,6 +213,7 @@ router.post('/bulk', async (req, res) => {
       if (action !== 'mark_paid') assertPeriodOpen(req.company, inv.invoice_date);
       if (action === 'status') {
         assertStatusChange(inv, status);
+        if (['sent', 'viewed', 'overdue'].includes(status)) assertSchemeFits(req.company, inv);
         const released = await releaseDepositsFor(req.company, inv, { status });
         await db.run(
           `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=?`,
@@ -234,6 +241,7 @@ router.post('/bulk', async (req, res) => {
         );
         webhooks.dispatch(req.company.id, 'invoice.paid', { invoice_id: id, number: inv.number, amount: paid.amount }).catch(() => {});
       } else if (action === 'email') {
+        assertSchemeFits(req.company, inv);
         const r = await emailInvoice(req.company, inv, req.user, {});
         if (!r.ok) throw new Error(r.error);
       } else {
@@ -429,6 +437,8 @@ router.post('/:id/credit', async (req, res) => {
     terms: inv.terms,
     footer: inv.footer,
     currency: inv.currency,
+    // Also after a change of the scheme, the credit note corrects the invoice as it was issued
+    tax_mode: inv.tax_mode,
     discount: inv.discount,
     is_amount_discount: inv.is_amount_discount,
     credit_for_invoice_id: inv.id,

@@ -157,6 +157,20 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.small.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.small.preview')}</p>
+      <form id="small-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="small_business" style="width:auto" ${c.small_business ? 'checked' : ''}> ${at('settings.small.enabled')}</label></div>
+        <div class="form-row" id="small-period" ${c.small_business ? '' : 'hidden'}>
+          <div class="field"><label for="small-from">${at('settings.small.from')}</label><input type="date" id="small-from" name="small_business_from" value="${c.small_business_from || ''}"></div>
+          <div class="field"><label for="small-until">${at('settings.small.until')}</label><input type="date" id="small-until" name="small_business_until" value="${c.small_business_until || ''}"></div>
+        </div>
+        <p class="muted" style="max-width:75ch">${at('settings.small.effect')} ${at('settings.small.limits')}</p>
+        <p class="muted">${at('settings.small.sources')} <a href="https://www.gesetze-im-internet.de/ustg_1980/__19.html" target="_blank" rel="noopener noreferrer">§ 19 UStG</a>, <a href="https://www.gesetze-im-internet.de/ustdv_1980/__34a.html" target="_blank" rel="noopener noreferrer">§ 34a UStDV</a>, <a href="https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.html" target="_blank" rel="noopener noreferrer">${at('settings.small.source_bmf')}</a></p>
+        <button class="btn primary" type="submit">${at('common.action.save')}</button>
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.einvoice.title')}</h2></div>
       <p class="muted">${at('settings.einvoice.intro_a')} <code>factur-x.xml</code>${at('settings.einvoice.intro_b')}</p>
       <form id="einvoice-form">
@@ -298,6 +312,25 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { lock_prices: lock });
       ctx.company.lock_prices = lock;
       toast(lock ? at('settings.prices.toast.on') : at('settings.prices.toast.off'), 'success');
+      renderCompany(body, ctx);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const smallSwitch = /** @type {HTMLInputElement} */ ($('#small-form [name=small_business]', body));
+  smallSwitch.onchange = () => { $('#small-period', body).hidden = !smallSwitch.checked; };
+  $('#small-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    // Without the switch, reports and DATEV treat the exempt time as taxable too: an end date is usually meant
+    if (c.small_business && !smallSwitch.checked && !(await confirmDialog(at('settings.small.off.question'), { danger: false, okLabel: at('settings.small.off.ok'), title: at('settings.small.off.title') }))) {
+      smallSwitch.checked = true;
+      smallSwitch.onchange?.(new Event('change'));
+      /** @type {HTMLInputElement} */ ($('#small-until', body)).focus();
+      return;
+    }
+    try {
+      await api.put('/settings/company', { ...formToObject(e.target), small_business: smallSwitch.checked });
+      toast(at(smallSwitch.checked ? 'settings.small.toast.on' : 'settings.small.toast.off'), 'success');
       renderCompany(body, ctx);
     } catch (err) {
       toast(err.message, 'error');

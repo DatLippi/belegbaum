@@ -257,10 +257,15 @@ router.get('/tax-summary', async (req, res) => {
   const rows = await vatByRate(cid, from, to);
   const expenseTax = round(
     (await db.get(
-      `SELECT COALESCE(SUM(tax_amount),0) v FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ?`,
+      // No input tax for the time as a small business (§ 19, § 15 (2) UStG)
+      `SELECT COALESCE(SUM(tax_amount),0) v FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ?
+         AND NOT (?::boolean AND expense_date >= COALESCE(?::date, expense_date) AND expense_date <= COALESCE(?::date, expense_date))`,
       cid,
       from,
-      to
+      to,
+      !!req.company.small_business,
+      req.company.small_business_from || null,
+      req.company.small_business_until || null
     )).v
   );
   const totals = rows.reduce((a, r) => ({ net: round(a.net + r.net), tax: round(a.tax + r.tax) }), { net: 0, tax: 0 });

@@ -7,6 +7,13 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Added
 
+- Small business scheme under § 19 UStG (preview, not reviewed by a tax adviser, off by default): a switch per company with
+  an optional period (`small_business`, `small_business_from`, `small_business_until`). New documents carry no VAT; the PDF,
+  the public link, XRechnung and ZUGFeRD state the exemption (category E with a reason). The date of supply decides, so
+  a change during the year works in advance. Issued documents, drafts and quotes keep their tax mode, and issuing a
+  draft that does not fit shows a warning. DATEV uses accounts 8192/4184 and posts expenses without input tax.
+- The document editor has a field for the tax mode. Its preview now shows no VAT for clients with reverse charge,
+  intra-Community supply or export. `GET /api/clients/{id}/tax-mode` returns the default for a client.
 - Date of supply or service period as fields of the invoice (`service_from`, `service_to`): on the PDF, behind the public
   link, in the portal and in XRechnung and ZUGFeRD. New invoices suggest the invoice date, issuing names a missing date.
   Invoices from time entries use the first and last day worked, the CSV import reads "Leistung von" and "Leistung bis",
@@ -23,7 +30,6 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   it, and it ends with the finished invoice and what to do next. Their dashboard shows only the way to the first invoice until there are figures.
 - Issuing or sending a draft names what is still missing (own address, tax number, client address, due date) and leads
   there; "Issue anyway" stays possible. New invoices get their due date from the company's payment term.
-- The guide says how to invoice as a small business under § 19 UStG and that there is no dedicated mode for it.
 - Dashboard card "Up next": overdue invoices, drafts, open invoices and the next tutorial step.
 - User menu in the header (account, language, look, portal, API docs, sign out) and "Help for this page".
 - Forgot password for administration accounts: link on the sign-in page, `POST /api/auth/password/forgot` and
@@ -122,6 +128,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Fixed
 
+- A credit note keeps the tax mode of its invoice, even if the client's tax mode has changed since.
+- Deposits with a different tax mode than the final invoice are refused. Before, a deposit with VAT was deducted from an
+  invoice without VAT at its net amount only.
 - **Check earlier VAT reports.** Reports → VAT (`GET /api/reports/tax-summary`) ignored the discount on the whole
   invoice, so net amount and VAT were too high (too low for credit notes with such a discount). Example: 1,000 € net at
   19 % with a 10 % discount appeared as 190 € VAT instead of 171 €. The report now shows the same amounts per tax rate

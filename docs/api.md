@@ -195,6 +195,11 @@ Felds ausgestellt wurden, behalten ihr Rechnungsdatum als Lieferdatum. Vorlagen 
 `service_period`: `current` (Zeitraum ab dem Rechnungsdatum), `previous` (Zeitraum davor), `date` (nur das
 Rechnungsdatum) oder leer (keine Angabe).
 
+Kleinunternehmer (§ 19 UStG, Vorschau, nicht steuerlich geprüft): `PUT /api/settings/company` mit `small_business: true`, bei
+Bedarf `small_business_from` und `small_business_until`. Rechnungen und Angebote ohne eigenes `tax_mode` bekommen dann
+`small_business`: Steuersätze werden 0, die E-Rechnung führt Kategorie E mit Befreiungsgrund, das Leistungsdatum ist keine
+Pflicht. Ein mitgeschicktes `tax_mode` hat Vorrang. `GET /api/clients/{id}/tax-mode?date=…` nennt vorab die Steuerart.
+
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
 (Zusatz in `address2`) und ist keine Pflicht.
 

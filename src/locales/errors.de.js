@@ -107,6 +107,16 @@ const MESSAGES = {
   'Client “{0}” is not unique (several matches) – fill in the column “Kunden-E-Mail”':
     'Kunde „{0}“ ist nicht eindeutig (mehrere Treffer) – Spalte „Kunden-E-Mail“ ausfüllen',
   'Client “{0}” not found': 'Kunde „{0}“ nicht gefunden',
+  'The tax mode of a final invoice with applied deposits cannot be changed.':
+    'Die Steuerart einer Schlussrechnung mit angerechneten Anzahlungen kann nicht geändert werden.',
+  'Invalid tax mode': 'Ungültige Steuerart',
+  'The exemption for small businesses must not end before it starts.': 'Die Kleinunternehmer-Regelung darf nicht vor ihrem Beginn enden.',
+  'The tax mode does not fit the small business setting on the date of supply. Please open the draft and check it.':
+    'Die Steuerart passt zum Leistungsdatum nicht zur Kleinunternehmer-Einstellung. Bitte öffne den Entwurf und prüfe sie.',
+  'A deposit invoice keeps the tax mode of its quote. Please delete the draft, change the tax mode in the quote or write a new quote, and create the deposit again.':
+    'Eine Anzahlungsrechnung behält die Steuerart ihres Angebots. Bitte lösche den Entwurf, ändere die Steuerart im Angebot oder schreib ein neues und erstelle die Anzahlung noch einmal.',
+  'The document keeps the VAT from the file although the exemption for small businesses applies.':
+    'Der Beleg behält die Umsatzsteuer aus der Datei, obwohl die Kleinunternehmer-Regelung gilt.',
   'Client and currency of a final invoice with applied deposits cannot be changed.':
     'Kunde und Währung einer Schlussrechnung mit angerechneten Anzahlungen können nicht geändert werden.',
   'Client group not found': 'Kundengruppe nicht gefunden',
@@ -140,6 +150,7 @@ const MESSAGES = {
   'Current password is incorrect': 'Aktuelles Passwort ist falsch',
   'Deposit {0} belongs to a different client.': 'Die Anzahlung {0} gehört zu einem anderen Kunden.',
   'Deposit {0} has a different currency.': 'Die Anzahlung {0} hat eine andere Währung.',
+  'Deposit {0} has a different tax mode.': 'Die Anzahlung {0} hat eine andere Steuerart.',
   'Deposit {0} has already been applied.': 'Die Anzahlung {0} wurde bereits angerechnet.',
   'Deposit {0} is cancelled.': 'Die Anzahlung {0} ist storniert.',
   'Deposit {0} is still a draft and cannot be applied.': 'Die Anzahlung {0} ist noch ein Entwurf und kann nicht angerechnet werden.',

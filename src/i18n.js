@@ -59,6 +59,7 @@ const DICT = {
     tax_reverse_charge: 'Steuerschuldnerschaft des Leistungsempfängers (Reverse-Charge-Verfahren).',
     tax_intra_eu: 'Innergemeinschaftliche Lieferung/Leistung – steuerfrei nach § 4 Nr. 1b UStG.',
     tax_export: 'Ausfuhrlieferung – steuerfrei.',
+    tax_small_business: 'Steuerbefreiung für Kleinunternehmer nach § 19 UStG. Es wird keine Umsatzsteuer berechnet.',
   },
   en: {
     invoice: 'Invoice',
@@ -113,6 +114,7 @@ const DICT = {
     tax_reverse_charge: 'Reverse charge: VAT is due by the recipient of the service.',
     tax_intra_eu: 'Intra-Community supply/service – VAT exempt.',
     tax_export: 'Export delivery – VAT exempt.',
+    tax_small_business: 'VAT exemption for small businesses (section 19 of the German VAT Act, UStG). No VAT is charged.',
   },
 };
 

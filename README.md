@@ -41,6 +41,8 @@ PostgreSQL as the database, and a web interface without a build step.
 - **E-invoices**:
   - outgoing XRechnung 3.0 (UBL) and, on request, ZUGFeRD/Factur-X as PDF/A-3b in the EN 16931 profile,
   - incoming via upload or from an IMAP mailbox; the original file is archived unchanged.
+- **Small businesses (§ 19 UStG)**: a switch per company for documents without VAT, with the exemption note on the PDF and in
+  the e-invoice (preview, not reviewed by a tax adviser).
 - **GoBD tools**: hash chain over all logged transactions, WORM document archive with a PDF per version, period lock,
   integrity check, audit export and a template for the procedural documentation.
 - **Exports**: DATEV booking batch, CSV, evaluations with a report builder.

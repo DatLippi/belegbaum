@@ -3,6 +3,7 @@ import { $, $$, money, toast, openModal, confirmDialog, formToObject, emptyState
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import '../i18n/locales/products.js';
+import { isSmallBusiness } from '../invoiceCheck.js';
 
 const PRODUCT_FORM = (p = {}) => html`
   <form id="product-form">
@@ -13,6 +14,7 @@ const PRODUCT_FORM = (p = {}) => html`
       <div class="field"><label>${at('products.form.unit')}</label><input name="unit" value="${p.unit || 'Stk.'}"></div>
       <div class="field"><label>${at('products.form.tax_rate')}</label><input type="number" step="0.01" name="tax_rate" value="${p.tax_rate ?? 19}"></div>
     </div>
+    ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
     <div class="form-row">
       <div class="field"><label class="inline"><input type="checkbox" name="track_stock" style="width:auto" ${p.track_stock ? 'checked' : ''}> ${at('products.form.track_stock')}</label></div>
       <div class="field"><label>${at('products.form.stock')}</label><input type="number" step="0.001" name="stock_quantity" value="${p.stock_quantity ?? 0}"></div>

@@ -536,6 +536,7 @@ function readLine(r) {
     unit_price: readNumber(pick(r, 'einzelpreis', 'preis', 'price', 'unit_price'), 'Unit price'),
     tax_rate: readTaxRate(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate')),
     discount,
+    taxed: readNumber(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate'), 'Tax rate', 0) > 0,
   };
 }
 
@@ -596,13 +597,20 @@ async function runDocuments(def, rows, ctx) {
       res.errors.push(...errs);
       continue;
     }
+    // Small business: an empty rate means no VAT, but a document whose file names VAT was issued with VAT
+    const resolved = await docs.resolveTaxMode(db, ctx.company, {
+      client_id: header.client_id, invoice_date: header.date, ...(header.service ? { service_from: header.service.from, service_to: header.service.to } : {}),
+    });
+    const keepVat = resolved === 'small_business' && items.some((it) => it.taxed);
+    for (const it of items) delete it.taxed;
+    if (keepVat) res.warnings.push({ row: lines[0].n, message: 'The document keeps the VAT from the file although the exemption for small businesses applies.' });
     if (ctx.dryRun) {
       res.created++;
       continue;
     }
     try {
       const notes = [header.notes, `Import: ${source}`].filter(Boolean).join('\n');
-      const data = { client_id: header.client_id, status: 'draft', notes, items };
+      const data = { client_id: header.client_id, status: 'draft', notes, items, tax_mode: keepVat ? 'standard' : resolved };
       if (def.entity === 'invoice') {
         data.invoice_date = header.date;
         data.due_date = header.due;

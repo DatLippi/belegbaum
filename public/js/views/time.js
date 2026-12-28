@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
 import { at, getAdminLocale } from '../i18n/admin.js';
 import '../i18n/locales/time.js';
+import { isSmallBusiness } from '../invoiceCheck.js';
 
 /** Hours from minutes in the number notation of the interface language (without fixed decimal places). */
 const hours = (minutes, maxDigits) =>
@@ -170,6 +171,7 @@ export async function renderTime(container, ctx) {
               <div class="field"><label>${at('time.invoice.tax_rate')}</label><input type="number" step="0.01" name="tax_rate" value="19"></div>
               <div class="field"><label>${at('time.invoice.date')}</label><input type="date" name="invoice_date" value="${todayIso()}"></div>
             </div>
+            ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
           </form>`,
         footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('time.invoice.create')}</button>`,
         onMount({ el, body, close }) {

@@ -42,6 +42,8 @@ im Backend, PostgreSQL als Datenbank, eine Weboberfläche ohne Build-Schritt.
 - **E-Rechnung**:
   - ausgehend XRechnung 3.0 (UBL) und auf Wunsch ZUGFeRD/Factur-X als PDF/A-3b im Profil EN 16931,
   - eingehend per Upload oder aus einem IMAP-Postfach; die Originaldatei wird unverändert archiviert.
+- **Kleinunternehmer (§ 19 UStG)**: ein Schalter je Firma für Belege ohne Umsatzsteuer, mit Hinweis auf PDF und in der
+  E-Rechnung (Vorschau, nicht steuerlich geprüft).
 - **GoBD-Werkzeuge**: Hash-Kette über alle protokollierten Vorgänge, WORM-Belegarchiv mit PDF je Version,
   Periodensperre, Integritätsprüfung, Audit-Export und eine Vorlage für die Verfahrensdokumentation.
 - **Exporte**: DATEV-Buchungsstapel, CSV, Auswertungen mit einem Report-Builder.

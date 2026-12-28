@@ -210,6 +210,11 @@ export const exceptions = [
     reason: 'search terms for German users',
   },
 
+  {
+    files: ['src/taxMode.js', 'public/js/views/settings.js'],
+    words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
+    reason: 'web addresses of the official sources for § 19 UStG',
+  },
   // --- Scripts for checks ---
   {
     files: ['scripts/einvoice-samples.js', 'scripts/perf-seed.js', 'scripts/ui-smoke.mjs', 'scripts/loadtest.mjs'],

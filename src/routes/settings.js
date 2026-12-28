@@ -5,12 +5,13 @@ const { contentDisposition } = require('../http');
 const db = require('../db');
 const { hashPassword, verifyPassword, denyApiToken, isAdminEmail, bumpTokenVersion, renewSession, MIN_PASSWORD, weakPassword } = require('../auth');
 const { throttle, accountThrottle } = require('../security');
-const { normalizeEmail, log, planLockChange, businessToday, addDays } = require('../utils');
+const { normalizeEmail, log, planLockChange, businessToday, addDays, isIsoDate } = require('../utils');
 const { SECRET_FIELDS, withoutSecrets } = require('../redact');
 const { sealText } = require('../secretBox');
 const { isDesign, listDesigns, DEFAULT_DESIGN } = require('../pdf');
 const { generatePdf, isValidLogo } = require('../pdfService');
 const { requireModule } = require('../permissions');
+const { TAX_MODES, isSmallBusiness } = require('../taxMode');
 const { ACCOUNTS: DATEV_ACCOUNTS, CHARTS: DATEV_CHARTS, isAccount: isDatevAccount } = require('../datev');
 const router = express.Router();
 // Changing company data and starting background jobs belongs to the administration (owner/admin);
@@ -33,7 +34,7 @@ const COMPANY_FIELDS = [
   'default_tax_mode', 'stripe_secret', 'stripe_publishable', 'stripe_webhook_secret', 'portal_welcome',
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
-  'track_email_opens', 'zugferd', 'lock_prices',
+  'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
 ];
 
 router.get('/company', (req, res) =>
@@ -57,6 +58,8 @@ router.put('/company', adminWrite, async (req, res) => {
     ...['datev_consultant_number', 'datev_client_number'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
     ...Object.keys(DATEV_ACCOUNTS).filter((f) => isSet(f) && !isDatevAccount(f, b[f])),
     ...(b.datev_chart !== undefined && !DATEV_CHARTS.includes(b.datev_chart) ? ['datev_chart'] : []),
+    ...['small_business_from', 'small_business_until'].filter((f) => isSet(f) && !isIsoDate(b[f])),
+    ...(isSet('default_tax_mode') && !TAX_MODES.includes(b.default_tax_mode) ? ['default_tax_mode'] : []),
     ...(isSet('currency') && !/^[A-Za-z]{3}$/.test(String(b.currency)) ? ['currency'] : []),
   ];
   if (badField.length) return res.status(400).json({ error: `Invalid setting: ${badField[0]}` });
@@ -67,6 +70,10 @@ router.put('/company', adminWrite, async (req, res) => {
   // stored logo along – companies with an old logo (URL/path) should still be able to save.
   if (b.logo !== undefined && b.logo !== '' && b.logo !== req.company.logo && !isValidLogo(b.logo)) {
     return res.status(400).json({ error: 'The logo must be a PNG or JPEG image (at most 1 MB and 3000 × 3000 pixels, please upload it in the settings).' });
+  }
+  const limit = (f) => (b[f] === undefined ? req.company[f] : b[f]) || '';
+  if (limit('small_business_from') && limit('small_business_until') && limit('small_business_from') > limit('small_business_until')) {
+    return res.status(400).json({ error: 'The exemption for small businesses must not end before it starts.' });
   }
   // Period lock only forwards (GoBD finalisation): check before any writing, so that nothing is half saved
   const lockPlan = b.lock_date === undefined
@@ -83,14 +90,23 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business') {
         return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
       }
+      if (f === 'small_business_from' || f === 'small_business_until') return b[f] || null;
       if (f === 'dunning_interest_rate') return Math.min(100, Math.max(0, Number(b[f]) || 0));
       if (SECRET_FIELDS.includes(f)) return sealText(b[f]); // store only encrypted
       return b[f];
     });
-    await db.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
+    // Decides about VAT on new documents: setting and entry in the hash chain are written together or not at all
+    const scheme = (c) => (c.small_business ? `an (ab ${c.small_business_from || 'unbegrenzt'}, bis ${c.small_business_until || 'unbegrenzt'})` : 'aus');
+    await db.tx(async (t) => {
+      const before = await t.get('SELECT * FROM companies WHERE id=? FOR UPDATE', req.company.id);
+      await t.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
+      const after = await t.get('SELECT * FROM companies WHERE id=?', req.company.id);
+      if (scheme(after) === scheme(before)) return;
+      await log(req.company.id, req.user.id, 'company', req.company.id, 'small_business', `Kleinunternehmer-Regelung (§ 19 UStG): ${scheme(before)} → ${scheme(after)}`, t);
+    });
   }
   if (lockPlan.changed) {
     // Plan again against the current, locked state (two simultaneous changes: no lost update)
@@ -119,13 +135,14 @@ router.put('/company', adminWrite, async (req, res) => {
 function previewRecord(company) {
   const en = company.locale === 'en';
   const day = (offset) => addDays(businessToday(), offset);
+  const small = isSmallBusiness(company, day(0));
   const items = [
     { description: en ? 'Consulting' : 'Beratung', quantity: 8, unit_price: 95, tax_rate: 19 },
     { description: en ? 'Workshop on site (incl. preparation and follow-up)' : 'Workshop vor Ort (inkl. Vor- und Nachbereitung)', quantity: 1, unit_price: 640, tax_rate: 19 },
     { description: en ? 'Software licence, annual' : 'Software-Lizenz, jährlich', quantity: 3, unit_price: 129, tax_rate: 19 },
     { description: en ? 'Travel expenses' : 'Reisekosten', quantity: 1, unit_price: 84.5, tax_rate: 7 },
     { description: en ? 'Support package' : 'Support-Paket', quantity: 2, unit_price: 49, tax_rate: 19 },
-  ].map((i) => ({ ...i, line_total: Math.round(i.quantity * i.unit_price * 100) / 100 }));
+  ].map((i) => ({ ...i, tax_rate: small ? 0 : i.tax_rate, line_total: Math.round(i.quantity * i.unit_price * 100) / 100 }));
   const subtotal = items.reduce((a, i) => a + i.line_total, 0);
   const tax_total = Math.round(items.reduce((a, i) => a + (i.line_total * i.tax_rate) / 100, 0) * 100) / 100;
   const total = Math.round((subtotal + tax_total) * 100) / 100;
@@ -141,6 +158,7 @@ function previewRecord(company) {
     total,
     amount_paid: 0,
     balance: total,
+    tax_mode: small ? 'small_business' : 'standard',
     terms: company.invoice_terms || (en ? 'Payable within 14 days without deduction.' : 'Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
     notes: en ? 'This is a sample document to preview the PDF design.' : 'Dies ist ein Beispielbeleg zur Vorschau des PDF-Designs.',
     client: {
