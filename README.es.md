@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:409d630b22e0 -->
+<!-- translated-from: README.md sha256:51389437cf10 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -150,7 +150,7 @@ para la operación:
 ## Pruebas
 
 ```bash
-npm run check                 # comprobación de TypeScript (checkJs) y ESLint
+npm run check                 # comprobación de TypeScript (checkJs), ESLint y control de idioma
 npm test                      # pruebas unitarias
 npm run test:integration      # con PostgreSQL local: pruebas de base de datos y HTTP
 npm run smoke                 # prueba rápida de la API contra un servidor en marcha con datos de demostración

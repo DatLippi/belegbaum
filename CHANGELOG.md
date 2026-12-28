@@ -31,6 +31,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- Comments, names, output and tests are now entirely in English. `npm run check` includes a language check
+  (`npm run check:language`) that reports German in the code; exceptions with their reasons are in
+  `scripts/language-check/exceptions.mjs`.
 - The mail to the operator about new feedback, the output of the check and demo scripts and `THIRD_PARTY_NOTICES.md` are
   in English. The variables of the area colours in the stylesheet are now called `--area-*` and `--band`.
 - `CONTRIBUTING.md`, `SECURITY.md` and the templates for issues and pull requests are in English.
