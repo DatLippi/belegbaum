@@ -19,8 +19,8 @@ async function loadItems(q, table, fk, id) {
 
 async function saveItems(q, table, fk, docId, items) {
   await q.run(`DELETE FROM ${table} WHERE ${fk} = ?`, docId);
-  // Only invoice items know deposit deduction lines (`deposit_invoice_id`)
-  const withDeposit = table === 'invoice_items';
+  // Only invoice items know deposit deduction lines (`deposit_invoice_id`) and lines without the document discount
+  const isInvoice = table === 'invoice_items';
   let order = 0;
   for (const it of items || []) {
     const values = [
@@ -34,11 +34,11 @@ async function saveItems(q, table, fk, docId, items) {
       Number(it.line_total) || 0,
       order++,
     ];
-    if (withDeposit) values.push(it.deposit_invoice_id || null);
+    if (isInvoice) values.push(it.deposit_invoice_id || null, it.discount_exempt === true);
     await q.run(
       `INSERT INTO ${table} (${fk}, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order${
-        withDeposit ? ', deposit_invoice_id' : ''
-      }) VALUES (?,?,?,?,?,?,?,?,?${withDeposit ? ',?' : ''})`,
+        isInvoice ? ', deposit_invoice_id, discount_exempt' : ''
+      }) VALUES (?,?,?,?,?,?,?,?,?${isInvoice ? ',?,?' : ''})`,
       values
     );
   }
@@ -137,6 +137,9 @@ function applyTaxMode(items, taxMode) {
  */
 const stripDepositLines = (items) =>
   (items || []).filter((it) => !isDepositDeduction(it)).map((it) => ({ ...it, deposit_invoice_id: null }));
+
+/** Quote items do not store `discount_exempt`; a value from the body would only change the total. */
+const withoutExemption = (items) => (items || []).map((it) => ({ ...it, discount_exempt: false }));
 
 /**
  * Create an invoice within a transaction.
@@ -363,7 +366,7 @@ async function createQuote(company, data) {
   assertPeriodOpen(company, data.quote_date);
   return db.tx(async (t) => {
     const taxMode = await resolveTaxMode(t, company, data);
-    const items = applyTaxMode(await fillProductDefaults(t, company.id, data.client_id, data.items), taxMode);
+    const items = applyTaxMode(await fillProductDefaults(t, company.id, data.client_id, withoutExemption(data.items)), taxMode);
     const calc = calculateTotals(items, data.discount, data.is_amount_discount);
     const number = data.number && data.number.trim() ? data.number.trim() : await nextNumber(company, 'quote', t);
     const info = await t.run(
@@ -406,7 +409,7 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     const clientId = data.client_id || existing.client_id;
     // Older data without its own tax mode (NULL) gets that of the client on saving
     const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, { ...data, client_id: clientId }));
-    const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, data.items), taxMode);
+    const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, withoutExemption(data.items)), taxMode);
     const calc = calculateTotals(items, data.discount, data.is_amount_discount);
     assertPeriodOpen(company, existing.quote_date);
     // Accepted or converted quotes are the basis of a contract → can no longer be changed

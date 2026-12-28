@@ -74,6 +74,16 @@ test('xrechnung: valid UBL/EN16931 XML with escaping', () => {
   assert.ok(xml.includes('Leistung &amp; mehr'), 'the description is not escaped');
 });
 
+test('xrechnung: the document discount leaves the dunning fee alone', () => {
+  const { xrechnungTotals } = require('../src/exports');
+  const t = xrechnungTotals({ discount_total: 100 }, [
+    { tax_rate: 19, line_total: 1000 },
+    { tax_rate: 0, line_total: 5, discount_exempt: true },
+  ]);
+  assert.deepEqual(t.groups.map((g) => [g.rate, g.allowance, g.taxable, g.tax]), [[19, 100, 900, 171], [0, 0, 5, 0]]);
+  assert.equal(t.payable, 1076);
+});
+
 test('xrechnung: final invoice with deposit deductions – consistent totals, no negative prices', () => {
   const { xrechnungTotals } = require('../src/exports');
   const items = [

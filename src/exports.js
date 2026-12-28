@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('./db');
+const { isDiscountExempt } = require('./utils');
 
 /*
  * Formula injection: Excel/LibreOffice evaluate cells that start with = + - @ tab or CR as a formula (=HYPERLINK(…),
@@ -185,7 +186,7 @@ function xrechnungTotals(invoice, items) {
     const g = groups.get(rate) || { rate, net: 0, eligible: 0, allowance: 0 };
     const net = Number(it.line_total) || 0;
     g.net += net;
-    if (!it.deposit_invoice_id) g.eligible += net;
+    if (!isDiscountExempt(it)) g.eligible += net;
     groups.set(rate, g);
   }
   const list = [...groups.values()];

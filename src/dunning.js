@@ -183,9 +183,10 @@ async function addFee(invoiceId, fee, locale = 'de') {
     discount: it.discount,
     // Keeps the deduction of a deposit out of the document discount
     deposit_invoice_id: it.deposit_invoice_id,
+    discount_exempt: it.discount_exempt,
   }));
   const label = mailLocale(locale) === 'en' ? 'Dunning fee' : 'Mahngebühr';
-  mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0 });
+  mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0, discount_exempt: true });
   const calc = calculateTotals(mapped, inv.discount, inv.is_amount_discount);
   await db.run(
     `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, updated_at=now() WHERE id=?`,
@@ -200,8 +201,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
   let order = 0;
   for (const it of calc.items) {
     await db.run(
-      `INSERT INTO invoice_items (invoice_id, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order, deposit_invoice_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO invoice_items (invoice_id, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order, deposit_invoice_id, discount_exempt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       invoiceId,
       it.product_id || null,
       it.description || '',
@@ -211,7 +212,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
       it.discount,
       it.line_total,
       order++,
-      it.deposit_invoice_id || null
+      it.deposit_invoice_id || null,
+      it.discount_exempt === true
     );
   }
   await recalcInvoicePayment(invoiceId);

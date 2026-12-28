@@ -94,3 +94,36 @@ test('deposit and final invoice add up to the quote; a credit note takes the dis
   await sent(credit.id);
   assert.deepEqual(rowsOf(await summary(today, today)), [[19, 900, 171]]);
 });
+
+test('dunning fee: not discounted, also after editing and in the credit note; report, DATEV and builder agree', opts, async () => {
+  const { addFee } = require('../../src/dunning');
+  // Fixed discount of 100 on 1,000: 900 + 171 = 1,071; the fee of 5 comes on top
+  const inv = await post({ invoice_date: '2025-05-10', discount: 100, is_amount_discount: true, items: [line(1000, 19)] });
+  assert.equal(inv.total, 1071);
+  await addFee(inv.id, 5);
+  const amounts = (d) => [d.discount_total, d.tax_total, d.total];
+  const charged = (await a.get(`/api/invoices/${inv.id}`)).data.data;
+  assert.deepEqual(amounts(charged), [100, 171, 1076]);
+  assert.deepEqual(charged.items.map((it) => it.discount_exempt), [false, true]);
+
+  const range = 'from=2025-05-01&to=2025-05-31';
+  assert.deepEqual(rowsOf(await summary('2025-05-01', '2025-05-31')), [[0, 5, 0], [19, 900, 171]]);
+  const datev = (await a.get(`/api/exports/datev.csv?${range}`)).data.split('\r\n').filter((l) => l.includes(inv.number)).map((l) => l.split(';'));
+  assert.deepEqual(datev.map((f) => [f[0], f[7]]), [['1071,00', '8400'], ['5,00', '8200']]);
+  const built = await a.post('/api/reports/builder/run', {
+    definition: { entity: 'invoice_items', group_by: ['tax_rate'], metrics: [{ fn: 'sum', field: 'net' }], from: '2025-05-01', to: '2025-05-31' },
+  });
+  assert.deepEqual(built.data.data.map((r) => [r.tax_rate, Number(r.sum_net)]).sort(), [['0', 5], ['19', 900]]);
+
+  const edited = await a.put(`/api/invoices/${inv.id}`, { discount: 100, is_amount_discount: true, items: charged.items });
+  assert.equal(edited.status, 200, JSON.stringify(edited.data));
+  assert.deepEqual(amounts(edited.data.data), [100, 171, 1076]);
+  await addFee(inv.id, 10);
+  assert.deepEqual(amounts((await a.get(`/api/invoices/${inv.id}`)).data.data), [100, 171, 1086], 'a second fee');
+  assert.deepEqual(amounts((await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data), [100, 171, 1086]);
+});
+
+test('quotes do not know lines without the document discount', opts, async () => {
+  const res = await a.post('/api/quotes', { client_id: client, discount: 10, items: [line(1000, 19, { discount_exempt: true })] });
+  assert.equal(res.data.data.discount_total, 100);
+});

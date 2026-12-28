@@ -152,7 +152,7 @@ test('invoice lines: can be grouped by product/tax rate, document discount pro r
   const q = rb.buildQuery(7, { entity: 'invoice_items', group_by: ['product_name', 'tax_rate'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'quantity' }] });
   assert.match(q.sql, /FROM invoice_items ii JOIN invoices i ON i\.id=ii\.invoice_id/);
   assert.match(q.sql, /WHERE i\.company_id = \?/);
-  assert.match(q.sql, /x\.deposit_invoice_id IS NULL/, 'discount base without deposit deductions');
+  assert.match(q.sql, /x\.deposit_invoice_id IS NULL AND NOT x\.discount_exempt/, 'discount base without deposit deductions and dunning fees');
   assert.match(q.sql, /i\.invoice_type='credit' THEN -1/, 'credit notes negative');
   assert.match(q.sql, /i\.status NOT IN \('draft','cancelled'\)/, 'drafts/cancelled ones excluded');
   assert.equal(q.params[0], 7);

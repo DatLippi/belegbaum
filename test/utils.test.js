@@ -66,6 +66,20 @@ test('calculateTotals: the document discount does not affect deposit deduction l
   assert.equal(plain.total, round2((550 - 55) * 1.19));
 });
 
+test('calculateTotals: the document discount does not affect a dunning fee', () => {
+  const items = [
+    { quantity: 1, unit_price: 1000, tax_rate: 19 },
+    { quantity: 1, unit_price: 5, tax_rate: 0, discount_exempt: true },
+  ];
+  // 10 % only on 1000: 900 + 171 VAT + 5 fee = 1,076; the fixed amount of 100 gives the same
+  for (const [discount, isAmount] of /** @type {[number, boolean][]} */ ([[10, false], [100, true]])) {
+    const r = utils.calculateTotals(items, discount, isAmount);
+    assert.deepEqual([r.subtotal, r.discount_total, r.tax_total, r.total], [1005, 100, 171, 1076]);
+  }
+  // Only the boolean counts, not any other value from a request body
+  assert.equal(utils.calculateTotals([{ ...items[1], discount_exempt: 'false' }], 10).discount_total, 0.5);
+});
+
 test('calculateTotals: mixed rates with a document discount and deductions per rate', () => {
   const r = utils.calculateTotals(
     [

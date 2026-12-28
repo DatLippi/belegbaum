@@ -22,6 +22,7 @@ function addInvoice(groups, invoice, items) {
     unit_price: it.line_total,
     tax_rate: it.tax_rate,
     deposit_invoice_id: it.deposit_invoice_id,
+    discount_exempt: it.discount_exempt,
   }));
   const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
   for (const g of calculateTotals(lines, invoice.discount_total, true).tax_breakdown) {
@@ -49,7 +50,7 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
     // Invoice and items in one statement: an edit saved in between must not mix old and new amounts
     const rows = await db.all(
       `SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total,
-              ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id
+              ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
        FROM (SELECT id, invoice_type, exchange_rate, discount_total FROM invoices
              WHERE company_id=? AND id > ? AND status NOT IN ('cancelled','draft')
                AND COALESCE(invoice_type,'invoice') <> 'proforma' AND invoice_date BETWEEN ? AND ?

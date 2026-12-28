@@ -138,12 +138,12 @@ const invMoney = (col) => `(${INV_SIGN} * i.${col} * i.exchange_rate)`;
 
 /**
  * Share of an item after the document discount – like `calculateTotals()`: the document discount is spread
- * proportionally over the regular items (stored `line_total` = after the item discount), deposit deductions stay
- * undiscounted. The discount base (subquery) is only determined for invoices with a document discount.
+ * proportionally over the regular items (stored `line_total` = after the item discount), deposit deductions and dunning
+ * fees stay undiscounted. The discount base (subquery) is only determined for invoices with a document discount.
  */
 const ITEM_DISCOUNT_FACTOR =
-  '(CASE WHEN i.discount_total = 0 OR ii.deposit_invoice_id IS NOT NULL THEN 1 ELSE COALESCE(1 - i.discount_total / NULLIF(' +
-  '(SELECT SUM(x.line_total) FROM invoice_items x WHERE x.invoice_id = i.id AND x.deposit_invoice_id IS NULL), 0), 1) END)';
+  '(CASE WHEN i.discount_total = 0 OR ii.deposit_invoice_id IS NOT NULL OR ii.discount_exempt THEN 1 ELSE COALESCE(1 - i.discount_total / NULLIF(' +
+  '(SELECT SUM(x.line_total) FROM invoice_items x WHERE x.invoice_id = i.id AND x.deposit_invoice_id IS NULL AND NOT x.discount_exempt), 0), 1) END)';
 /** Net amount of the item in the company currency (credit notes negative), after the proportional document discount. */
 const ITEM_NET = `(${INV_SIGN} * ii.line_total * i.exchange_rate * ${ITEM_DISCOUNT_FACTOR})`;
 

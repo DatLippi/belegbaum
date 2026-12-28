@@ -59,7 +59,7 @@ const INTERNAL_DOC_FIELDS = [
   'company_id', 'client_id', 'custom', 'credit_for_invoice_id', 'deposit_quote_id', 'deposit_applied_to',
   'converted_invoice_id', 'exchange_rate', 'public_token',
 ];
-const INTERNAL_ITEM_FIELDS = ['invoice_id', 'quote_id', 'product_id', 'deposit_invoice_id'];
+const INTERNAL_ITEM_FIELDS = ['invoice_id', 'quote_id', 'product_id', 'deposit_invoice_id', 'discount_exempt'];
 
 /** Document (invoice/quote) for clients: without internal columns, the items (`items`) likewise. */
 function customerDocument(doc) {
