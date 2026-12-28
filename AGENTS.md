@@ -179,6 +179,15 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   e-invoices when relevant files have changed. `main` accepts changes only through a pull request whose jobs `test` and
   `einvoice` are green on the current state of `main`; a workflow with a path filter must not become a required check,
   because a skipped workflow stays pending forever.
+- Two free models that do not come from Anthropic review every pull request for security defects
+  (`.github/workflows/security-review.yml`, `scripts/security-review/`, ADR-0014) and write one comment. Read it before
+  merging: fix every **high** finding or answer in the pull request why it does not apply. "Not reviewed" does not hold
+  anything up. The review never blocks and must not become a required check. The workflow runs with the key on
+  `pull_request_target`: it must never check out or execute the change. It takes the rules from the sections "GoBD",
+  "Tenants and data", "Outbound connections" and "API and HTTP" of this file, so keep their headings. When code changes
+  that a case in `cases.mjs` uses, adapt the case.
+- CodeQL (GitHub default setup, no file in the repository) checks pull requests and `main` for known patterns; its results
+  are under Security → Code scanning. Never publish findings about code that is already on `main` (`SECURITY.md`).
 
 ## Known gaps
 
@@ -220,6 +229,8 @@ npm run test:integration      # test database + 4 copies via scripts/test-db.sh,
 npm run smoke / npm run test:ui   # need a running server with demo data
 npm run perf:seed && npm run loadtest   # bulk data (database name ends in _perf) and load test, see docs/betrieb.md
 npm run validate:einvoice     # e-invoice samples against XSD, Schematron, PDF/A-3 (Java)
+npm run review:security       # security review of the branch by a second model (OPENROUTER_API_KEY; --all: confidential hints)
+npm run review:security:eval  # measure how well free models find planted defects
 npm run db:check              # check database, write protection and chain (read-only); exit 0 only without a finding
 npm run db:update             # update procedure: pre-check → backup → migrations → post-check → record
 node scripts/maintenance.js seal [--json] [--compare < seal.json]   # print or compare chain seals

@@ -1,0 +1,49 @@
+# Security review of every pull request by free models that do not come from Anthropic (ADR-0014). The result is one
+# comment with hints; the review never blocks a merge and must not become a required check: free models are often busy.
+#
+# pull_request_target runs this file and the scripts from main, with access to the key. The change itself is only fetched
+# as Git objects and read as text. Never check it out, install its dependencies or run anything from it here.
+name: Security review
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the pull request
+        required: true
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  second-model:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Review the change
+        env:
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          case "$PR" in ''|*[!0-9]*) echo "Not a pull request number"; exit 1;; esac
+          git fetch --quiet origin "refs/pull/$PR/head:refs/review/head"
+          node scripts/security-review/index.mjs --base origin/main --head refs/review/head --comment "$PR"

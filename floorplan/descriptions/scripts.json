@@ -75,6 +75,22 @@
     "scripts/readme_sprachen.py": {
       "name": "README-Sprachen prüfen",
       "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen; der Übersetzungs-Workflow ruft es auf."
+    },
+    "scripts/security-review/core.mjs": {
+      "name": "Sicherheitsprüfung: Kern",
+      "description": "Stellt die Änderung und die Projektregeln zusammen, fragt ein kostenloses Modell und bereitet die Hinweise für den Kommentar auf."
+    },
+    "scripts/security-review/index.mjs": {
+      "name": "Sicherheitsprüfung starten",
+      "description": "Prüft die Änderung eines Zweigs oder Pull Requests und schreibt das Ergebnis auf Wunsch als Kommentar."
+    },
+    "scripts/security-review/cases.mjs": {
+      "name": "Testfälle der Sicherheitsprüfung",
+      "description": "Echte Dateien mit je einem eingebauten Fehler oder einer harmlosen Änderung, um Modelle zu vergleichen."
+    },
+    "scripts/security-review/eval.mjs": {
+      "name": "Modelle vergleichen",
+      "description": "Misst, wie viele eingebaute Fehler ein Modell findet und wie oft es falsch Alarm schlägt."
     }
   }
 }
