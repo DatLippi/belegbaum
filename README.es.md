@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:6548c3a70d46 -->
+<!-- translated-from: README.md sha256:409d630b22e0 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -69,7 +69,7 @@ HTTPS (Caddy) y una instancia vacía. Después creas la primera cuenta en el nav
 se muestra.
 
 ```bash
-deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Varias instancias separadas en un servidor, copia de seguridad, actualización y resolución de problemas:
@@ -176,8 +176,8 @@ Más información en [`AGENTS.md`](AGENTS.md) y [`CONTRIBUTING.md`](CONTRIBUTING
   cadena no han cambiado y registra la actualización en la cadena. Demuestra que se conservan usuarios, empresas y
   documentos («Bestand erhalten: 3 Benutzer, 1 Firma, …», salida propia del programa). Si falla la comprobación previa,
   la base de datos queda sin cambios.
-- **Mantenimiento**: `npm run db:pruefen` o `deploy/belegbaum-host pruefen` comprueba la base de datos, la protección
-  contra escritura y la cadena de pruebas sin cambiar nada; `siegel` registra el último hash de la cadena de cada
+- **Mantenimiento**: `npm run db:check` o `deploy/belegbaum-host check` comprueba la base de datos, la protección
+  contra escritura y la cadena de pruebas sin cambiar nada; `seal` registra el último hash de la cadena de cada
   empresa para guardarlo externamente.
 
 Detalles: [`docs/betrieb.md`](docs/betrieb.md).

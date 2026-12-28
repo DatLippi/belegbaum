@@ -66,7 +66,7 @@ For operation on the internet with your own address and HTTPS, one command sets 
 entry point (Caddy) and an empty instance. You then create the first account in the browser with the setup code shown.
 
 ```bash
-deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Several separate instances on one server, backup, update and troubleshooting: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
@@ -166,8 +166,8 @@ More in [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
   before are unchanged, and records the update in the chain. It shows that users, companies and documents are preserved
   ("Bestand erhalten: 3 Benutzer, 1 Firma, …", the program's own output). If the pre-check fails, the database stays
   unchanged.
-- **Maintenance**: `npm run db:pruefen` or `deploy/belegbaum-host pruefen` checks the database, the write protection and
-  the proof chain without changing anything; `siegel` records the last chain hash of each company for external storage.
+- **Maintenance**: `npm run db:check` or `deploy/belegbaum-host check` checks the database, the write protection and
+  the proof chain without changing anything; `seal` records the last chain hash of each company for external storage.
 
 Details: [`docs/betrieb.md`](docs/betrieb.md).
 

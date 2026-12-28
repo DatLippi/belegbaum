@@ -111,7 +111,7 @@ test('docker-start: ohne PGPASSWORD_APP bleibt die Verwalter-Verbindung', { skip
 
 test('belegbaum-host knows the commands that the maintenance output names', () => {
   const host = fs.readFileSync(path.join(root, 'deploy', 'belegbaum-host'), 'utf8');
-  const known = [...host.matchAll(/^ {2}([a-z|-]+)\) /gm)].flatMap((m) => m[1].split('|'));
+  const known = [...host.matchAll(/^ {2}([a-z-]+)\) /gm)].map((m) => m[1]);
   const files = ['scripts/maintenance.js', 'scripts/create-account.js', 'src/updateProcedure.js', 'src/feedback.js'];
   const named = files.flatMap((f) => [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/belegbaum-host ([a-z-]+)/g)].map((m) => m[1]));
   assert.ok(named.includes('rollback'));

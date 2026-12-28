@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:6548c3a70d46 -->
+<!-- translated-from: README.md sha256:409d630b22e0 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -67,7 +67,7 @@ Für den Betrieb im Internet mit eigener Adresse und HTTPS gibt es einen Befehl,
 Eingang (Caddy) und eine leere Instanz. Das erste Konto legst du danach im Browser mit dem angezeigten Einrichtungscode an.
 
 ```bash
-deploy/belegbaum-host einrichten rechnungen.example.org admin@example.org
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Mehrere getrennte Instanzen auf einem Server, Sicherung, Update und Fehlersuche: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
@@ -166,8 +166,8 @@ Mehr dazu in [`AGENTS.md`](AGENTS.md) und [`CONTRIBUTING.md`](CONTRIBUTING.md).
   Firma, sichert, migriert, weist nach, dass alle Kettenglieder von vorher unverändert sind, und vermerkt das Update in
   der Kette. Sie belegt, dass Benutzer, Firmen und Belege erhalten sind („Bestand erhalten: 3 Benutzer, 1 Firma, …“).
   Scheitert die Vorprüfung, bleibt die Datenbank unverändert.
-- **Instandhaltung**: `npm run db:pruefen` bzw. `deploy/belegbaum-host pruefen` prüft Datenbank, Schreibschutz und
-  Nachweiskette, ohne etwas zu ändern; `siegel` hält den letzten Ketten-Hash jeder Firma zum externen Aufbewahren fest.
+- **Instandhaltung**: `npm run db:check` bzw. `deploy/belegbaum-host check` prüft Datenbank, Schreibschutz und
+  Nachweiskette, ohne etwas zu ändern; `seal` hält den letzten Ketten-Hash jeder Firma zum externen Aufbewahren fest.
 
 Einzelheiten: [`docs/betrieb.md`](docs/betrieb.md).
 
