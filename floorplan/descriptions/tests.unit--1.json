@@ -163,6 +163,10 @@
     "test/invoiceCheck.test.js": {
       "name": "Tests: Pflichtangaben einer Rechnung",
       "description": "Prüft, dass jede fehlende Angabe genannt wird und die vorbelegte Fälligkeit stimmt."
+    },
+    "test/securityReview.test.js": {
+      "name": "Test: Sicherheitsprüfung",
+      "description": "Prüft Auswahl der Dateien, Auswertung der Antworten, den Kommentar und dass der Ablauf nie fremden Code ausführt."
     }
   }
 }

@@ -29,6 +29,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   (`GET /api/instance` reports `password_reset`). Links in system mails never come from the request's Host header;
   a test keeps it that way.
 
+- Security review of every pull request by two free models that do not come from Anthropic, as one comment with hints
+  (`npm run review:security`, ADR-0014). CodeQL is switched on for the repository.
+
 ### Changed
 
 - Comments, names, output and tests are now entirely in English. `npm run check` includes a language check
