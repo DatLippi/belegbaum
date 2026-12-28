@@ -40,7 +40,7 @@ registerMessages('onboard', {
     'tooltip.dunning': 'Automatische Erinnerungen und Mahnungen für offene Rechnungen. Einmal einrichten, läuft von allein.',
     'tooltip.projects': 'Projekte, Aufgaben und Zeiterfassung an einem Ort. Stunden direkt in Rechnungen übernehmen.',
     'tooltip.expenses': 'Eingangsrechnungen und Belege erfassen. Für DATEV-Export und Steuererklärung.',
-    'tooltip.reports': 'Umsatzsteuer-Voranmeldung, Offene-Posten-Liste, DATEV-Export – fertig zum Herunterladen.',
+    'tooltip.reports': 'Gewinn und Verlust, offene Posten und Umsatzsteuer je Steuersatz als Übersicht. Eine Umsatzsteuer-Voranmeldung ersetzt das nicht.',
 
     'demo.load': 'Beispieldaten laden',
     'demo.remove': 'Beispieldaten entfernen',
@@ -90,7 +90,7 @@ registerMessages('onboard', {
     'tooltip.dunning': 'Automatic reminders and dunning notices for open invoices. Set it up once, then it runs on its own.',
     'tooltip.projects': 'Projects, tasks and time tracking in one place. Transfer hours straight into invoices.',
     'tooltip.expenses': 'Record incoming invoices and receipts. For DATEV export and tax returns.',
-    'tooltip.reports': 'VAT return, open items list, DATEV export – ready to download.',
+    'tooltip.reports': 'An overview of profit and loss, open items and VAT per tax rate. It does not replace your VAT return.',
 
     'demo.load': 'Load sample data',
     'demo.remove': 'Remove sample data',

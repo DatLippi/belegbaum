@@ -1727,6 +1727,8 @@ for (const [ep, summary] of [
     get: { tags: ['Reports'], summary, parameters: [q('from', 'von', { type: 'string', format: 'date' }), q('to', 'bis', { type: 'string', format: 'date' })], responses: { 200: out('OK') } },
   };
 }
+paths['/api/reports/tax-summary'].get.description =
+  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. `expenseTax` is the input VAT of the expenses in the period.';
 paths['/api/reports/aged-receivables'].get.description =
   'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];

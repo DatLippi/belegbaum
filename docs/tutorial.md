@@ -209,7 +209,8 @@ und – nur bei Entwürfen – Löschen.
 ![Archiv & GoBD: Integrität bestätigt, Hash-Kette, archivierte Belege](media/tutorial/13-archiv.png)
 
 1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
-   eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden.
+   eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
+   wie deine Rechnungen, Rabatte sind abgezogen. Sie ist eine Übersicht, keine fertige Umsatzsteuer-Voranmeldung.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV.
 3. **Archiv prüfen.** System → Archiv & GoBD → „Neu prüfen“: Jede Belegversion ist per Hash mit der vorherigen verknüpft.

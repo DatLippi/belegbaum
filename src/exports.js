@@ -181,10 +181,12 @@ async function datevExtf(company, { from = "", to = "" }) {
 
   const rows = [];
   for (const inv of invoices) {
+    // Net after the document discount: `subtotal` is the sum of the items before it
+    const net = Number(inv.subtotal) - Number(inv.discount_total);
     rows.push([
       `${debitAccount}`, `${revenueAccount}`, deDate(inv.invoice_date).replace(/\./g, ''),
       datevText(inv.number).slice(0, 12), datevText(inv.client_name).slice(0, 30),
-      Number(inv.subtotal).toFixed(2), 'S', '', '', '', '0',
+      net.toFixed(2), 'S', '', '', '', '0',
     ].join(';'));
     if (Number(inv.tax_total) > 0) {
       rows.push([

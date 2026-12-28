@@ -6,6 +6,7 @@ const { round, log, businessToday } = require('../utils');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
+const { vatByRate } = require('../taxReport');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 
@@ -246,27 +247,14 @@ function dateRange(query) {
   return { from: query.from || `${today.slice(0, 4)}-01-01`, to: query.to || today };
 }
 
-/** VAT report: VAT collected per tax rate. */
+/** VAT report: VAT collected per tax rate, with the same amounts as on the invoices (`src/taxReport.js`). */
 router.get('/tax-summary', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const { from, to } = dateRange(req.query);
-  const rows = (
-    await db.all(
-      // Only issued invoices (no drafts/pro forma), credit notes reduce the VAT
-      `SELECT ii.tax_rate,
-              COALESCE(SUM(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END*ii.quantity*ii.unit_price*(1-ii.discount/100.0)*i.exchange_rate),0) AS net,
-              COALESCE(SUM(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END*ii.quantity*ii.unit_price*(1-ii.discount/100.0)*ii.tax_rate/100.0*i.exchange_rate),0) AS tax
-       FROM invoice_items ii JOIN invoices i ON i.id=ii.invoice_id AND i.company_id=?
-       WHERE i.status NOT IN ('cancelled','draft') AND COALESCE(i.invoice_type,'invoice') <> 'proforma' AND i.invoice_date BETWEEN ? AND ?
-       GROUP BY ii.tax_rate ORDER BY ii.tax_rate`,
-      cid,
-      from,
-      to
-    )
-  ).map((r) => ({ ...r, net: round(r.net), tax: round(r.tax) }));
+  const rows = await vatByRate(cid, from, to);
   const expenseTax = round(
     (await db.get(
       `SELECT COALESCE(SUM(tax_amount),0) v FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ?`,
