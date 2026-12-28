@@ -3,6 +3,9 @@
 #
 # pull_request_target runs this file and the scripts from main, with access to the key. The change itself is only fetched
 # as Git objects and read as text. Never check it out, install its dependencies or run anything from it here.
+#
+# GitHub blocks pull_request_target in public repositories by default. The Actions policy "security-review" (Settings →
+# Actions → Policies) allows it for the path of this file only; adapt the policy when the file is renamed.
 name: Security review
 
 on:
