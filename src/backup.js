@@ -702,7 +702,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
       }
       // The log of the update runs records that this state was restored (ends an open update)
       await require('./wartung').protokolliereRueckweg({ sicherung: label, quelle: migrate ? 'wiederherstellen' : 'zurueck' })
-        .catch((e) => console.error(`Hinweis: Das Update-Protokoll ließ sich nicht schreiben (${e.message}).`));
+        .catch((e) => console.error(`Note: the update log could not be written (${e.message}).`));
       Object.assign(entry, { ok: true, backup_created_at: manifest.created_at, uploads_restored: uploads, verify });
       return {
         restored: label,
@@ -727,7 +727,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
     } finally {
       if (entered) maintenance.leave();
       entry.duration_ms = Date.now() - started;
-      await appendRestoreLog(entry).catch((e) => console.error('Restore-Protokoll nicht schreibbar:', e.message));
+      await appendRestoreLog(entry).catch((e) => console.error('Restore log not writable:', e.message));
       await fsp.rm(staging, { recursive: true, force: true });
     }
   });

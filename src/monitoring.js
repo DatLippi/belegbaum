@@ -136,7 +136,7 @@ async function captureError(value, ctx = {}) {
     );
     return fp;
   } catch (inner) {
-    console.error('Monitoring: Fehler konnte nicht gespeichert werden:', inner.message, '| ursprünglich:', err.message);
+    console.error('Monitoring: could not store the error:', inner.message, '| original:', err.message);
     return null;
   }
 }
@@ -224,16 +224,16 @@ function renderPrometheus({ pool = db.pool, maintenanceActive = require('./maint
   const out = [];
   const metric = (name, type, help) => out.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
 
-  metric('belegbaum_info', 'gauge', 'Version der Anwendung');
+  metric('belegbaum_info', 'gauge', 'Version of the application');
   out.push(`belegbaum_info${labels({ version: pkg.version, node: process.version })} 1`);
 
-  metric('belegbaum_http_requests_total', 'counter', 'HTTP-Anfragen nach Methode, Route und Status');
+  metric('belegbaum_http_requests_total', 'counter', 'HTTP requests by method, route and status');
   for (const [key, n] of httpCounts) {
     const [method, route, status] = key.split('|');
     out.push(`belegbaum_http_requests_total${labels({ method, route, status })} ${n}`);
   }
 
-  metric('belegbaum_http_request_duration_seconds', 'histogram', 'Antwortzeit nach Methode und Route');
+  metric('belegbaum_http_request_duration_seconds', 'histogram', 'Response time by method and route');
   for (const [key, d] of httpDurations) {
     const [method, route] = key.split('|');
     BUCKETS.forEach((b, i) => out.push(`belegbaum_http_request_duration_seconds_bucket${labels({ method, route, le: b })} ${d.buckets[i]}`));
@@ -242,35 +242,35 @@ function renderPrometheus({ pool = db.pool, maintenanceActive = require('./maint
     out.push(`belegbaum_http_request_duration_seconds_count${labels({ method, route })} ${d.count}`);
   }
 
-  metric('belegbaum_errors_total', 'counter', 'Erfasste Fehler nach Quelle');
+  metric('belegbaum_errors_total', 'counter', 'Recorded errors by source');
   for (const [source, n] of errorCounts) out.push(`belegbaum_errors_total${labels({ source })} ${n}`);
 
-  metric('belegbaum_scheduler_runs_total', 'counter', 'Scheduler-Läufe');
+  metric('belegbaum_scheduler_runs_total', 'counter', 'Scheduler runs');
   out.push(`belegbaum_scheduler_runs_total ${scheduler.runs}`);
-  metric('belegbaum_scheduler_job_errors_total', 'counter', 'Fehlgeschlagene Scheduler-Jobs');
+  metric('belegbaum_scheduler_job_errors_total', 'counter', 'Failed scheduler jobs');
   out.push(`belegbaum_scheduler_job_errors_total ${scheduler.errors}`);
-  metric('belegbaum_scheduler_last_run_timestamp_seconds', 'gauge', 'Zeitpunkt des letzten Scheduler-Laufs');
+  metric('belegbaum_scheduler_last_run_timestamp_seconds', 'gauge', 'Time of the last scheduler run');
   out.push(`belegbaum_scheduler_last_run_timestamp_seconds ${ts(scheduler.last_run_at)}`);
 
-  metric('belegbaum_backup_last_success_timestamp_seconds', 'gauge', 'Zeitpunkt des letzten erfolgreichen Backups (seit Prozessstart)');
+  metric('belegbaum_backup_last_success_timestamp_seconds', 'gauge', 'Time of the last successful backup (since the process started)');
   out.push(`belegbaum_backup_last_success_timestamp_seconds ${ts(backups.last_success_at)}`);
-  metric('belegbaum_backup_last_failure_timestamp_seconds', 'gauge', 'Zeitpunkt des letzten fehlgeschlagenen Backups');
+  metric('belegbaum_backup_last_failure_timestamp_seconds', 'gauge', 'Time of the last failed backup');
   out.push(`belegbaum_backup_last_failure_timestamp_seconds ${ts(backups.last_failure_at)}`);
 
   const mem = process.memoryUsage();
-  metric('belegbaum_process_uptime_seconds', 'gauge', 'Laufzeit des Prozesses');
+  metric('belegbaum_process_uptime_seconds', 'gauge', 'Uptime of the process');
   out.push(`belegbaum_process_uptime_seconds ${Math.round(process.uptime())}`);
-  metric('belegbaum_process_resident_memory_bytes', 'gauge', 'Belegter Arbeitsspeicher (RSS)');
+  metric('belegbaum_process_resident_memory_bytes', 'gauge', 'Memory in use (RSS)');
   out.push(`belegbaum_process_resident_memory_bytes ${mem.rss}`);
-  metric('belegbaum_process_heap_used_bytes', 'gauge', 'Belegter Heap');
+  metric('belegbaum_process_heap_used_bytes', 'gauge', 'Heap in use');
   out.push(`belegbaum_process_heap_used_bytes ${mem.heapUsed}`);
 
-  metric('belegbaum_db_pool_connections', 'gauge', 'Verbindungen im PostgreSQL-Pool');
+  metric('belegbaum_db_pool_connections', 'gauge', 'Connections in the PostgreSQL pool');
   out.push(`belegbaum_db_pool_connections${labels({ state: 'total' })} ${pool.totalCount}`);
   out.push(`belegbaum_db_pool_connections${labels({ state: 'idle' })} ${pool.idleCount}`);
   out.push(`belegbaum_db_pool_connections${labels({ state: 'waiting' })} ${pool.waitingCount}`);
 
-  metric('belegbaum_maintenance_active', 'gauge', '1 während einer Wiederherstellung');
+  metric('belegbaum_maintenance_active', 'gauge', '1 during a restore');
   out.push(`belegbaum_maintenance_active ${maintenanceActive ? 1 : 0}`);
 
   return out.join('\n') + '\n';

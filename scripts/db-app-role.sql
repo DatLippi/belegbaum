@@ -1,17 +1,17 @@
--- Eingeschränkte Datenbank-Rolle für Belegbaum.
+-- Restricted database role for Belegbaum.
 --
--- Ein Restore spielt per pg_restore beliebiges SQL ein. Läuft die Anwendung mit einer Superuser-Rolle (in Docker ist
--- POSTGRES_USER Superuser), hätte ein manipuliertes Backup Zugriff auf den ganzen Datenbank-Server (z. B. COPY … PROGRAM).
--- Dieses Skript legt eine Rolle ohne Sonderrechte an und überträgt ihr Datenbank, Schema und alle Objekte. Danach läuft
--- die Anwendung (PGUSER/PGPASSWORD) mit dieser Rolle; Migrationen, Seed-Reset, Backup und Restore funktionieren weiter.
+-- A restore applies arbitrary SQL via pg_restore. If the application runs with a superuser role (in Docker,
+-- POSTGRES_USER is a superuser), a manipulated backup would have access to the whole database server (e.g. COPY … PROGRAM).
+-- This script creates a role without special rights and hands the database, the schema and all objects over to it. After
+-- that the application (PGUSER/PGPASSWORD) runs with this role; migrations, seed reset, backup and restore keep working.
 --
--- Aufruf als bisheriger Eigentümer (Superuser), mit der Datenbank der Anwendung verbunden:
---   psql -v app_role=belegbaum_app -v app_password='LANGES-ZUFALLSPASSWORT' -d belegbaum -f scripts/db-app-role.sql
+-- Run it as the previous owner (superuser), connected to the database of the application:
+--   psql -v app_role=belegbaum_app -v app_password='LONG-RANDOM-PASSWORD' -d belegbaum -f scripts/db-app-role.sql
 -- Docker Compose:
 --   docker compose exec -T db psql -U belegbaum -d belegbaum -v app_role=belegbaum_app \
---     -v app_password='LANGES-ZUFALLSPASSWORT' < scripts/db-app-role.sql
--- Anschließend PGUSER/PGPASSWORD der Anwendung auf die neue Rolle umstellen und neu starten.
--- Idempotent: ein erneuter Aufruf setzt nur das Passwort neu und überträgt neu hinzugekommene Objekte.
+--     -v app_password='LONG-RANDOM-PASSWORD' < scripts/db-app-role.sql
+-- Then switch PGUSER/PGPASSWORD of the application to the new role and restart it.
+-- Idempotent: running it again only sets the password anew and hands over objects added since.
 
 \set ON_ERROR_STOP on
 
@@ -29,24 +29,24 @@ DECLARE
   app text := current_setting('belegbaum.app_role');
   r record;
 BEGIN
-  -- Tabellen (samt der an Spalten gebundenen Sequenzen)
+  -- Tables (including the sequences bound to columns)
   FOR r IN SELECT c.oid::regclass AS obj FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') LOOP
     EXECUTE format('ALTER TABLE %s OWNER TO %I', r.obj, app);
   END LOOP;
-  -- übrige Sequenzen und Views
+  -- other sequences and views
   FOR r IN SELECT c.oid::regclass AS obj, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = 'public' AND c.relkind IN ('S', 'v', 'm') AND pg_get_userbyid(c.relowner) <> app LOOP
     EXECUTE format('ALTER %s %s OWNER TO %I',
       CASE r.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW' ELSE 'MATERIALIZED VIEW' END, r.obj, app);
   END LOOP;
-  -- Funktionen (u. a. die WORM-Trigger-Funktionen)
+  -- Functions (among others the WORM trigger functions)
   FOR r IN SELECT p.oid::regprocedure AS obj FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
            WHERE n.nspname = 'public' AND pg_get_userbyid(p.proowner) <> app LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO %I', r.obj, app);
   END LOOP;
 END $$;
 
-SELECT format('Fertig: %s besitzt %s Tabellen; Superuser: %s', :'app_role',
+SELECT format('Done: %s owns %s tables; superuser: %s', :'app_role',
   (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = :'app_role'),
-  (SELECT rolsuper FROM pg_roles WHERE rolname = :'app_role')) AS ergebnis;
+  (SELECT rolsuper FROM pg_roles WHERE rolname = :'app_role')) AS result;

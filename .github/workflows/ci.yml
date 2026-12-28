@@ -1,22 +1,22 @@
 name: CI
 
-# Läuft bei Pushes auf main, bei Pull Requests (auch aus Forks) und manuell per workflow_dispatch.
-# Braucht weder Secrets noch eigene Runner: die Datenbank kommt als Service-Container, alle Werte stehen unten.
-# Läuft bei jedem Pull Request, auch wenn er nur Markdown ändert: `test` und `einvoice` sind Pflichtprüfungen von main,
-# und ein übersprungener Workflow bliebe dort für immer „ausstehend“. Beim Bot-PR der README-Bereiche hält GitHub den
-# Lauf an, bis ihn jemand freigibt (AGENTS.md, „README sections“).
+# Runs on pushes to main, on pull requests (from forks too) and manually via workflow_dispatch.
+# Needs neither secrets nor runners of its own: the database comes as a service container, all values are below.
+# Runs on every pull request, even if it only changes Markdown: `test` and `einvoice` are required checks of main,
+# and a skipped workflow would stay "pending" there forever. For the bot pull request of the README sections GitHub
+# holds the run until someone approves it (AGENTS.md, "README sections").
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
-# Ein neuer Push auf dieselbe PR bricht den veralteten Lauf ab.
+# A new push to the same pull request cancels the outdated run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Minimale Rechte für das GITHUB_TOKEN (nur Code lesen)
+# Minimal rights for the GITHUB_TOKEN (only read code)
 permissions:
   contents: read
 
@@ -57,9 +57,9 @@ jobs:
           node-version: 22
           cache: npm
 
-      # pg_dump/pg_restore müssen zur Server-Version (16) passen; der Runner bringt eine neuere mit,
-      # deren Dump (z. B. `SET transaction_timeout`) PostgreSQL 16 nicht einspielen kann.
-      - name: PostgreSQL-16-Client installieren
+      # pg_dump/pg_restore have to match the server version (16); the runner comes with a newer one
+      # whose dump (e.g. `SET transaction_timeout`) PostgreSQL 16 cannot restore.
+      - name: Install PostgreSQL 16 client
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
@@ -71,28 +71,28 @@ jobs:
 
       - run: npm ci
 
-      # Bekannte Schwachstellen in Laufzeit-Abhängigkeiten brechen den Build ab.
-      # `npm ci` prüft zugleich, dass package-lock.json zu package.json passt.
-      - name: Abhängigkeiten auf Schwachstellen prüfen
+      # Known vulnerabilities in runtime dependencies abort the build.
+      # `npm ci` also checks that package-lock.json matches package.json.
+      - name: Check dependencies for vulnerabilities
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Linting & Typprüfung
+      - name: Linting & type check
         run: npm run check
 
-      - name: Schema anlegen
+      - name: Create schema
         run: npm run db:migrate
 
-      - name: Unit-Tests (+ übersprungene Integration)
+      - name: Unit tests (integration skipped)
         run: npm test
 
-      # Parallel: je Testprozess eine eigene DB-Kopie (BELEGBAUM_TEST_DB_SLOTS, Standard 4)
-      - name: DB-Integrationstests
+      # Parallel: one database copy per test process (BELEGBAUM_TEST_DB_SLOTS, default 4)
+      - name: Database integration tests
         run: npm run test:integration
 
-      - name: Demo-Daten
+      - name: Demo data
         run: npm run seed
 
-      - name: Server starten, Smoke- & UI-Tests
+      - name: Start server, smoke & UI tests
         run: |
           nohup node src/server.js > /tmp/server.log 2>&1 &
           for i in $(seq 1 30); do
@@ -104,12 +104,12 @@ jobs:
           npm run smoke
           npm run test:ui
 
-      - name: Logs bei Fehlschlag
+      - name: Logs on failure
         if: failure()
         run: cat /tmp/server.log || true
 
-  # XRechnung/ZUGFeRD gegen XSD, EN16931- und XRechnung-3.0-Schematron sowie PDF/A-3 (Mustang-Validator, Prüfsumme fix).
-  # Läuft parallel zum Test-Job und nur, wenn Dateien geändert wurden, die die erzeugten E-Rechnungen beeinflussen.
+  # XRechnung/ZUGFeRD against XSD, EN16931 and XRechnung 3.0 Schematron and PDF/A-3 (Mustang validator, fixed checksum).
+  # Runs in parallel to the test job and only if files changed that affect the generated e-invoices.
   einvoice:
     runs-on: ubuntu-latest
     steps:
@@ -117,7 +117,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Betroffene Dateien prüfen
+      - name: Check affected files
         id: changes
         env:
           EVENT: ${{ github.event_name }}
@@ -129,7 +129,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Keine Änderung an E-Rechnungs-relevanten Dateien – Validierung übersprungen."
+            echo "No change to files relevant for e-invoices – validation skipped."
           fi
 
       - uses: actions/setup-node@v7
@@ -147,6 +147,6 @@ jobs:
           path: ~/.cache/belegbaum
           key: mustang-${{ hashFiles('scripts/validate-einvoice.sh') }}
 
-      - name: E-Rechnungen validieren
+      - name: Validate e-invoices
         if: steps.changes.outputs.run == 'true'
         run: npm run validate:einvoice

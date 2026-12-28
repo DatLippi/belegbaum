@@ -128,14 +128,14 @@ router.post('/bulk', async (req, res) => {
         );
         await archive
           .archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, id), req.user.id)
-          .catch((e) => console.error('GoBD-Archivierung:', e.message));
+          .catch((e) => console.error('GoBD archiving:', e.message));
         await log(req.company.id, req.user.id, 'quote', id, 'status', `Status ${q.number} → ${status} (Sammelaktion)`);
       } else if (action === 'convert') {
         if (q.converted_invoice_id) throw new Error('already converted into an invoice');
         const inv = await docs.convertQuoteToInvoice(req.company, id);
         await log(req.company.id, req.user.id, 'quote', id, 'converted', `Angebot ${q.number} → Rechnung ${inv.number} (Sammelaktion)`);
-        await archive.archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, id), req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
-        await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+        await archive.archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, id), req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
+        await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
         const dep = await afterConvert(req, id, inv);
         item.invoice_id = inv.id;
         item.invoice_number = inv.number;
@@ -176,7 +176,7 @@ router.post('/:id/deposit', async (req, res) => {
   assertCan(req, 'invoices', 'write');
   const inv = await docs.createDepositInvoice(req.company, req.params.id, req.body || {});
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'created', `Anzahlungsrechnung ${inv.number} zu Angebot ${inv.deposit_quote_number} erstellt`);
-  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.status(201).json({ data: inv });
 });
 
@@ -188,7 +188,7 @@ router.post('/', async (req, res) => {
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
   const q = await docs.createQuote(req.company, b);
   await log(req.company.id, req.user.id, 'quote', q.id, 'created', `Angebot ${q.number} erstellt`);
-  await archive.archiveDocument(req.company, 'quote', q, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'quote', q, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.status(201).json({ data: q });
 });
 
@@ -211,7 +211,7 @@ router.put('/:id', async (req, res) => {
   }
   if (!q) return res.status(404).json({ error: 'Quote not found' });
   await log(req.company.id, req.user.id, 'quote', q.id, 'updated', `Angebot ${q.number} aktualisiert`);
-  await archive.archiveDocument(req.company, 'quote', q, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'quote', q, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: q });
 });
 
@@ -242,7 +242,7 @@ router.post('/:id/status', async (req, res) => {
   );
   await log(req.company.id, req.user.id, 'quote', q.id, 'status', `Status ${q.number} → ${status}`);
   const updated = await docs.getQuote(req.company.id, q.id);
-  await archive.archiveDocument(req.company, 'quote', updated, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'quote', updated, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: updated });
 });
 
@@ -279,8 +279,8 @@ router.post('/:id/convert', async (req, res) => {
   }
   const inv = await docs.convertQuoteToInvoice(req.company, q.id);
   await log(req.company.id, req.user.id, 'quote', q.id, 'converted', `Angebot ${q.number} → Rechnung ${inv.number}`);
-  await archive.archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, q.id), req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
-  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, q.id), req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   const dep = await afterConvert(req, q.id, inv);
   res.json({ data: inv, ...dep });
 });

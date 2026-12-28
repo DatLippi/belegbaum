@@ -508,7 +508,7 @@ router.post('/time/invoice', async (req, res) => {
     return inv;
   });
   await log(req.company.id, req.user.id, 'invoice', invoice.id, 'created', `Rechnung ${invoice.number} aus Zeiterfassung erstellt`);
-  await archive.archiveDocument(req.company, 'invoice', invoice, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', invoice, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.status(201).json({ data: invoice });
 });
 

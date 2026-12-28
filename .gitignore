@@ -1,7 +1,7 @@
-# Abhängigkeiten (werden im Image/CI per npm ci neu installiert)
+# Dependencies (installed anew with npm ci in the image and in CI)
 node_modules/
 
-# Lokale Konfiguration und Geheimnisse – .env.example ist die Vorlage und bleibt eingecheckt
+# Local configuration and secrets – .env.example is the template and stays committed
 .env
 .env.*
 !.env.example
@@ -10,23 +10,23 @@ node_modules/
 *.p12
 *.pfx
 
-# Laufzeitdaten: Anhänge, Backups, Restore-Protokoll (enthalten personenbezogene Daten!)
+# Runtime data: attachments, backups, restore log (contain personal data!)
 data/
 logs/
 *.jsonl
 
-# Protokolle
+# Logs
 *.log
 
-# Lokale Werkzeug- und Editoreinstellungen
+# Local tool and editor settings
 .claude/
 
-# Betriebssystem und IDE
+# Operating system and IDE
 .DS_Store
 Thumbs.db
 __MACOSX/
 .idea/
 .vscode/
 work/
-# Sitzungsablagen der Werkzeuge bleiben außerhalb des Repos (auch halbfertige *.tmp)
+# Session files of the tools stay outside the repository (half-finished *.tmp too)
 /sessions/

@@ -1,5 +1,5 @@
-# Nicht ins Image: Geheimnisse, Laufzeitdaten (Anhänge, Backups mit Daten ALLER Mandanten)
-# und lokale Abhängigkeiten (werden im Image per `npm ci --omit=dev` neu gebaut).
+# Not for the image: secrets, runtime data (attachments, backups with data of ALL companies)
+# and local dependencies (rebuilt in the image with `npm ci --omit=dev`).
 .env
 data/
 node_modules/

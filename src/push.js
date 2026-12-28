@@ -79,18 +79,18 @@ function readCredentials(env = process.env) {
     try {
       text = fs.readFileSync(raw, 'utf8');
     } catch (_) {
-      return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: Datei nicht lesbar – Push ist abgeschaltet.' };
+      return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: file not readable – push is switched off.' };
     }
   }
   let json;
   try {
     json = JSON.parse(text);
   } catch (_) {
-    return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: kein gültiges JSON – Push ist abgeschaltet.' };
+    return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: not valid JSON – push is switched off.' };
   }
   const ok = json && typeof json === 'object' && ['project_id', 'client_email', 'private_key'].every((k) => typeof json[k] === 'string' && json[k]);
-  if (!ok) return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: project_id, client_email oder private_key fehlt – Push ist abgeschaltet.' };
-  if (!/^[a-z0-9-]{4,64}$/.test(json.project_id)) return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: ungültige project_id – Push ist abgeschaltet.' };
+  if (!ok) return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: project_id, client_email or private_key missing – push is switched off.' };
+  if (!/^[a-z0-9-]{4,64}$/.test(json.project_id)) return { credentials: null, problem: 'BELEGBAUM_FCM_CREDENTIALS: invalid project_id – push is switched off.' };
   return { credentials: { project_id: json.project_id, client_email: json.client_email, private_key: json.private_key }, problem: null };
 }
 

@@ -738,7 +738,7 @@ async function recordDepositChange(company, userId, depositIds, message) {
     const dep = await getInvoice(company.id, id);
     if (!dep) continue;
     await log(company.id, userId, 'invoice', id, 'deposit', message(dep));
-    await archive.archiveDocument(company, 'invoice', dep, userId).catch((e) => console.error('GoBD-Archivierung:', e.message));
+    await archive.archiveDocument(company, 'invoice', dep, userId).catch((e) => console.error('GoBD archiving:', e.message));
   }
 }
 
@@ -826,7 +826,7 @@ async function acceptQuote(
   if (!accepted) throw httpError(400, 'The quote can no longer be accepted.');
   await log(company.id, recordedByUserId, 'quote', quote.id, action, message);
   const fresh = await getQuote(company.id, quote.id);
-  await archive.archiveDocument(company, 'quote', fresh, recordedByUserId).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(company, 'quote', fresh, recordedByUserId).catch((e) => console.error('GoBD archiving:', e.message));
   push.notifyAsync(company.id, 'quote_accepted', { entity: 'quote', id: quote.id });
   return fresh;
 }

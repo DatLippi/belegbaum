@@ -16,14 +16,14 @@ const { validTimeZone, DEFAULT_TIMEZONE, DEV_SECRETS } = require('./utils');
 const withTimeout = (promise, ms) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out')), ms).unref())]);
 
-/** Returns a list of warnings (in German, one sentence each with a recommendation). */
+/** Returns a list of warnings (one sentence each with a recommendation). */
 async function startupWarnings() {
   const warnings = [];
 
   // A typo in the time zone would silently fall back to the default – document and due dates might then be wrong.
   const tz = process.env.BELEGBAUM_TIMEZONE;
   if (tz && !validTimeZone(tz)) {
-    warnings.push(`BELEGBAUM_TIMEZONE: „${tz}“ ist keine gültige Zeitzone – es gilt ${DEFAULT_TIMEZONE}. IANA-Namen wie Europe/Vienna verwenden.`);
+    warnings.push(`BELEGBAUM_TIMEZONE: “${tz}” is not a valid time zone – ${DEFAULT_TIMEZONE} applies. Use an IANA name such as Europe/Vienna.`);
   }
 
   // Push: FCM credentials that are set but unusable silently switch push off – that should be noticed
@@ -38,15 +38,15 @@ async function startupWarnings() {
     const variants = await db.all('SELECT id, email FROM users WHERE lower(email) = ANY(?) AND NOT (email = ANY(?))', admins, admins);
     for (const v of variants) {
       warnings.push(
-        `Benutzer #${v.id} (${v.email}) nutzt eine Schreibvariante einer Adresse aus BELEGBAUM_ADMIN_EMAILS – ` +
-          'möglicher Übernahmeversuch aus der Zeit vor dem Sicherheitsupdate; Konto prüfen.'
+        `User #${v.id} (${v.email}) uses a spelling variant of an address from BELEGBAUM_ADMIN_EMAILS – ` +
+          'possibly an attempted takeover from the time before the security update; check the account.'
       );
     }
   }
   if (registrationOpen() && process.env.NODE_ENV === 'production' && !require('./accountVerify').verificationRequired()) {
     warnings.push(
-      'Offene Registrierung ohne Mail-Bestätigung – Konten lassen sich mit fremden Adressen anlegen. ' +
-        'BELEGBAUM_SMTP_HOST (Systemmails) setzen oder die Registrierung schließen (BELEGBAUM_REGISTRATION=closed).'
+      'Open registration without mail confirmation – accounts can be created with addresses of other people. ' +
+        'Set BELEGBAUM_SMTP_HOST (system mails) or close registration (BELEGBAUM_REGISTRATION=closed).'
     );
   }
   if (admins.length && registrationOpen()) {
@@ -54,8 +54,8 @@ async function startupWarnings() {
     const known = new Set((await db.all('SELECT email FROM users WHERE email = ANY(?)', [admins])).map((r) => r.email));
     for (const email of admins.filter((a) => !known.has(a))) {
       warnings.push(
-        `BELEGBAUM_ADMIN_EMAILS: ${email} ist noch nicht registriert – wer sich zuerst mit dieser Adresse registriert, ` +
-          'wird Instanz-Admin. Konto jetzt anlegen oder die Registrierung schließen (BELEGBAUM_REGISTRATION=closed).'
+        `BELEGBAUM_ADMIN_EMAILS: ${email} is not registered yet – whoever registers first with this address ` +
+          'becomes instance admin. Create the account now or close registration (BELEGBAUM_REGISTRATION=closed).'
       );
     }
   }
@@ -66,9 +66,9 @@ async function startupWarnings() {
     const first = await db.get('SELECT email FROM users ORDER BY id LIMIT 1');
     if (first) {
       warnings.push(
-        `BELEGBAUM_ADMIN_EMAILS ist leer – Instanz-Admin ist der erste Benutzer (${first.email})` +
-          `${DEMO_EMAILS.includes(first.email) ? ', das Demo-Konto mit öffentlich bekanntem Passwort' : ''}. ` +
-          'Admin-Adressen ausdrücklich setzen.'
+        `BELEGBAUM_ADMIN_EMAILS is empty – the instance admin is the first user (${first.email})` +
+          `${DEMO_EMAILS.includes(first.email) ? ', the demo account with a publicly known password' : ''}. ` +
+          'Set the admin addresses explicitly.'
       );
     }
   }
@@ -77,8 +77,8 @@ async function startupWarnings() {
   // known password that nobody chose deliberately
   if (process.env.NODE_ENV === 'production' && !process.env.PGPASSWORD) {
     warnings.push(
-      'PGPASSWORD ist nicht gesetzt – die Anwendung meldet sich mit dem Ersatzpasswort „belegbaum“ an der Datenbank an. ' +
-        'Eigenes, langes Passwort für die Datenbankrolle setzen (z. B. openssl rand -hex 24) und in PGPASSWORD eintragen.'
+      'PGPASSWORD is not set – the application signs in to the database with the substitute password “belegbaum”. ' +
+        'Set a long password of your own for the database role (e.g. openssl rand -hex 24) and enter it in PGPASSWORD.'
     );
   }
 
@@ -87,8 +87,8 @@ async function startupWarnings() {
   const role = await db.get('SELECT rolsuper FROM pg_roles WHERE rolname = current_user');
   if (role && role.rolsuper) {
     warnings.push(
-      'Die Datenbankrolle der Anwendung ist Superuser – Restore und mögliche SQL-Fehler hätten volle Server-Rechte. ' +
-        'Eigene Rolle ohne Superuser verwenden (scripts/db-app-role.sql).'
+      'The database role of the application is a superuser – a restore and possible SQL errors would have full server rights. ' +
+        'Use a role of its own without superuser rights (scripts/db-app-role.sql).'
     );
   }
 
@@ -96,18 +96,18 @@ async function startupWarnings() {
   // decrypted)
   const ownSecret = String(process.env.BELEGBAUM_SECRET || '');
   if (!ownSecret || DEV_SECRETS.includes(ownSecret) || ownSecret.length < 32) {
-    warnings.push('BELEGBAUM_SECRET fehlt oder ist ein Beispiel-/Kurzwert – Sitzungen sind fälschbar. Langen Zufallswert (≥ 32 Zeichen) setzen.');
+    warnings.push('BELEGBAUM_SECRET is missing or is a sample/short value – sessions can be forged. Set a long random value (≥ 32 characters).');
   }
 
   // Do not leave disabled protections (emergency exits) in operation unnoticed
   for (const [name, off] of [['BELEGBAUM_CSRF', 'off'], ['BELEGBAUM_CSP', 'off']]) {
-    if (String(process.env[name] || '').trim().toLowerCase() === off) warnings.push(`${name}=${off}: Schutz ist abgeschaltet – nur vorübergehend zur Fehlersuche verwenden.`);
+    if (String(process.env[name] || '').trim().toLowerCase() === off) warnings.push(`${name}=${off}: the protection is switched off – use this only temporarily for troubleshooting.`);
   }
   if (process.env.NODE_ENV === 'production' && !process.env.BELEGBAUM_PUBLIC_URL) {
-    warnings.push('BELEGBAUM_PUBLIC_URL fehlt – Links in Mails (Portal, Einladungen) und Zahlungs-Rückkehradressen sind nicht verfügbar.');
+    warnings.push('BELEGBAUM_PUBLIC_URL is missing – links in mails (portal, invitations) and return addresses for payments are not available.');
   }
   const metrics = String(process.env.BELEGBAUM_METRICS_TOKEN || '');
-  if (metrics && metrics.length < 16) warnings.push('BELEGBAUM_METRICS_TOKEN ist kürzer als 16 Zeichen und wird ignoriert – längeren Zufallswert setzen.');
+  if (metrics && metrics.length < 16) warnings.push('BELEGBAUM_METRICS_TOKEN is shorter than 16 characters and is ignored – set a longer random value.');
 
   // Without NODE_ENV=production there is no secret requirement, no Secure/__Host cookies, no HSTS and no protected API
   // specification
@@ -116,8 +116,8 @@ async function startupWarnings() {
     const publicUrl = String(process.env.BELEGBAUM_PUBLIC_URL || '');
     if (publicUrl.startsWith('https://') || (secret && secret.length >= 32)) {
       warnings.push(
-        'NODE_ENV ist nicht „production“, die Instanz wirkt aber öffentlich (HTTPS-Adresse bzw. eigenes Secret) – ' +
-          'ohne production fehlen Secure-Cookies, HSTS und die Secret-Pflicht. NODE_ENV=production setzen.'
+        'NODE_ENV is not “production”, but the instance looks public (HTTPS address or a secret of its own) – ' +
+          'without production there are no Secure cookies, no HSTS and no mandatory secret. Set NODE_ENV=production.'
       );
     }
   }
@@ -127,8 +127,8 @@ async function startupWarnings() {
   if (!index) {
     const dup = await db.get('SELECT COUNT(*) AS n FROM (SELECT lower(email) FROM users GROUP BY lower(email) HAVING COUNT(*) > 1) d');
     warnings.push(
-      `Benutzerkonten: ${dup ? dup.n : 0} E-Mail-Adresse(n) existieren mehrfach in unterschiedlicher Groß-/Kleinschreibung. ` +
-        'Dubletten bereinigen, dann einmalig ausführen: CREATE UNIQUE INDEX idx_users_email_lower ON users (lower(email));'
+      `User accounts: ${dup ? dup.n : 0} email address(es) exist more than once in different upper/lower case. ` +
+        'Clean up the duplicates, then run once: CREATE UNIQUE INDEX idx_users_email_lower ON users (lower(email));'
     );
   }
 
@@ -136,8 +136,8 @@ async function startupWarnings() {
   const legacyLogos = await db.all("SELECT id FROM companies WHERE logo <> '' AND logo NOT LIKE 'data:image/%' ORDER BY id");
   if (legacyLogos.length) {
     warnings.push(
-      `Firmen ${legacyLogos.map((r) => `#${r.id}`).join(', ')}: Logo ist als URL/Dateipfad hinterlegt und erscheint nicht mehr ` +
-        'im PDF – bitte in den Einstellungen als Bild neu hochladen.'
+      `Companies ${legacyLogos.map((r) => `#${r.id}`).join(', ')}: the logo is stored as a URL/file path and no longer appears ` +
+        'in the PDF – upload it again as an image in the settings.'
     );
   }
 
@@ -145,8 +145,8 @@ async function startupWarnings() {
   const hooks = (await db.all('SELECT id, company_id, url FROM webhooks WHERE active=true ORDER BY id')).filter((h) => netGuard.checkUrl(h.url));
   if (hooks.length) {
     warnings.push(
-      `Webhooks ${hooks.map((h) => `#${h.id} (Firma #${h.company_id})`).join(', ')} zeigen auf interne Ziele und werden nicht ` +
-        'mehr zugestellt – Ziel ändern oder bewusst per BELEGBAUM_OUTBOUND_ALLOW freigeben.'
+      `Webhooks ${hooks.map((h) => `#${h.id} (company #${h.company_id})`).join(', ')} point to internal targets and are no longer ` +
+        'delivered – change the target or allow it on purpose with BELEGBAUM_OUTBOUND_ALLOW.'
     );
   }
   const smtp = await db.all("SELECT id, smtp_host FROM companies WHERE smtp_host <> '' ORDER BY id");
@@ -162,8 +162,8 @@ async function startupWarnings() {
   );
   if (blocked.length) {
     warnings.push(
-      `SMTP-Server der Firmen ${blocked.sort().join(', ')} liegen im internen Netz – Versand wird blockiert, ` +
-        'bis sie per BELEGBAUM_OUTBOUND_ALLOW freigegeben sind.'
+      `SMTP servers of the companies ${blocked.sort().join(', ')} are in the internal network – sending is blocked ` +
+        'until they are allowed with BELEGBAUM_OUTBOUND_ALLOW.'
     );
   }
 
@@ -179,8 +179,8 @@ async function startupWarnings() {
   });
   if (readOnly.length) {
     warnings.push(
-      `Verzeichnis ${readOnly.join(', ')} ist für den Server nicht schreibbar – Anhänge bzw. Backups schlagen fehl. ` +
-        'Rechte anpassen (Docker: `docker compose run --rm --user root belegbaum chown -R node:node /app/data`).'
+      `The server cannot write to the folder ${readOnly.join(', ')} – attachments or backups fail. ` +
+        'Adjust the rights (Docker: `docker compose run --rm --user root belegbaum chown -R node:node /app/data`).'
     );
   }
 
@@ -191,8 +191,8 @@ async function startupWarnings() {
     .map((u) => u.email);
   if (lockedOut.length) {
     warnings.push(
-      `2FA-Secret von ${lockedOut.sort().join(', ')} ist nicht entschlüsselbar (BELEGBAUM_SECRET geändert?) – ` +
-        'Anmeldung unmöglich. Altes Secret wiederherstellen oder 2FA mit `node scripts/reset-2fa.js <email>` zurücksetzen.'
+      `The 2FA secret of ${lockedOut.sort().join(', ')} cannot be decrypted (BELEGBAUM_SECRET changed?) – ` +
+        'signing in is impossible. Bring back the old secret or reset 2FA with `node scripts/reset-2fa.js <email>`.'
     );
   }
   const smtpBroken = (await db.all(`SELECT id, smtp_pass FROM companies WHERE smtp_pass LIKE 'v1:%'`))
@@ -200,8 +200,8 @@ async function startupWarnings() {
     .map((c) => c.id);
   if (smtpBroken.length) {
     warnings.push(
-      `SMTP-Passwort der Firmen ${smtpBroken.join(', ')} ist nicht entschlüsselbar (BELEGBAUM_SECRET geändert?) – ` +
-        'bitte in den E-Mail-Einstellungen neu eintragen.'
+      `The SMTP password of the companies ${smtpBroken.join(', ')} cannot be decrypted (BELEGBAUM_SECRET changed?) – ` +
+        'enter it again in the email settings.'
     );
   }
 
@@ -240,14 +240,14 @@ async function sealLegacySecrets(env = process.env) {
 async function logStartupWarnings(logger = console) {
   try {
     const sealed = await sealLegacySecrets();
-    if (sealed) logger.log(`  🔒 ${sealed} gespeicherte Zugangsdaten (Klartext) verschlüsselt.`);
+    if (sealed) logger.log(`  🔒 ${sealed} stored credentials (plain text) encrypted.`);
   } catch (e) {
-    logger.warn(`  ⚠ Verschlüsseln gespeicherter Zugangsdaten fehlgeschlagen: ${e.message}`);
+    logger.warn(`  ⚠ Encrypting stored credentials failed: ${e.message}`);
   }
   try {
     for (const w of await startupWarnings()) logger.warn(`  ⚠ ${w}`);
   } catch (e) {
-    logger.warn(`  ⚠ Sicherheitsprüfung beim Start fehlgeschlagen: ${e.message}`);
+    logger.warn(`  ⚠ Security check on start failed: ${e.message}`);
   }
 }
 

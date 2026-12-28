@@ -84,7 +84,7 @@ async function runAllJobs({ logger = console, companyId = null } = {}) {
     else running = false;
   }
   summary.duration_ms = Date.now() - started;
-  if (summary.errors.length) logger.error('Scheduler-Fehler:', summary.errors.join(' | '));
+  if (summary.errors.length) logger.error('Scheduler errors:', summary.errors.join(' | '));
   if (!companyId) monitoring.recordSchedulerRun(summary);
   return summary;
 }
@@ -149,22 +149,22 @@ function jobFailed(summary, job, company, e) {
 
 function start({ logger = console, intervalMinutes = 0 } = {}) {
   if (process.env.BELEGBAUM_SCHEDULER === '0') {
-    logger.log('  Scheduler deaktiviert (BELEGBAUM_SCHEDULER=0).');
+    logger.log('  Scheduler disabled (BELEGBAUM_SCHEDULER=0).');
     return null;
   }
   if (timer) return timer;
   const minutes = Math.max(1, intervalMinutes || Number(process.env.BELEGBAUM_SCHEDULER_INTERVAL_MIN || 30));
   timer = setInterval(() => {
-    runAllJobs({ logger }).catch((e) => logger.error('Scheduler-Lauf fehlgeschlagen:', e.message));
+    runAllJobs({ logger }).catch((e) => logger.error('Scheduler run failed:', e.message));
   }, minutes * 60 * 1000);
   if (timer.unref) timer.unref();
-  logger.log(`  Scheduler aktiv: alle ${minutes} Min (wiederkehrende Belege/Ausgaben, Mahnwesen).`);
+  logger.log(`  Scheduler active: every ${minutes} min (recurring documents/expenses, dunning).`);
 
   const backupHours = Number(process.env.BELEGBAUM_BACKUP_INTERVAL_H || 0);
   if (backupHours > 0 && !backupTimer) {
     backupTimer = setInterval(() => runAutoBackup({ logger }), backupHours * 60 * 60 * 1000);
     if (backupTimer.unref) backupTimer.unref();
-    logger.log(`  Automatische Backups aktiv: alle ${backupHours} h.`);
+    logger.log(`  Automatic backups active: every ${backupHours} h.`);
   }
   return timer;
 }
@@ -178,7 +178,7 @@ async function runAutoBackup({ logger = console } = {}) {
     await backup.pruneAutoBackups();
     return info;
   } catch (e) {
-    logger.error('Automatisches Backup fehlgeschlagen:', e.message);
+    logger.error('Automatic backup failed:', e.message);
     return null;
   }
 }

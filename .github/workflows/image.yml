@@ -1,9 +1,9 @@
-name: Container-Image veröffentlichen
+name: Publish container image
 
-# Baut das Container-Image und legt es in der GitHub Container Registry des jeweiligen Repositorys ab
-# (ghcr.io/<owner>/<repo>, in Kleinbuchstaben). Läuft nur für Versions-Tags (v*, auch beim Anlegen eines Releases)
-# und braucht nur das eingebaute GITHUB_TOKEN – funktioniert damit unverändert in jedem Fork.
-# Getestet wird in ci.yml.
+# Builds the container image and stores it in the GitHub Container Registry of the repository it runs in
+# (ghcr.io/<owner>/<repo>, in lower case). Runs only for version tags (v*, also when a release is created)
+# and needs only the built-in GITHUB_TOKEN – so it works unchanged in every fork.
+# Testing happens in ci.yml.
 on:
   push:
     tags: ['v*']
@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # metadata-action schreibt den Image-Namen klein (GHCR verlangt Kleinbuchstaben) und leitet die Tags ab:
-      # v1.2.3 → 1.2.3, 1.2 und latest; dazu der Commit (sha-…).
+      # metadata-action writes the image name in lower case (GHCR requires it) and derives the tags:
+      # v1.2.3 → 1.2.3, 1.2 and latest; plus the commit (sha-…).
       - id: meta
         uses: docker/metadata-action@v6
         with:

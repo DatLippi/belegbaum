@@ -37,7 +37,7 @@ test('Zugangsdaten: leer = Push aus ohne Problem, kaputte Angaben = Push aus mit
   for (const raw of ['{kaputt', '{}', credentialsJson({ private_key: '' }), credentialsJson({ project_id: 'Gross Und Leer' }), '/gibt/es/nicht.json']) {
     const r = push.readCredentials({ BELEGBAUM_FCM_CREDENTIALS: raw });
     assert.equal(r.credentials, null, raw.slice(0, 40));
-    assert.match(r.problem, /BELEGBAUM_FCM_CREDENTIALS.*Push ist abgeschaltet/, raw.slice(0, 40));
+    assert.match(r.problem, /BELEGBAUM_FCM_CREDENTIALS.*push is switched off/, raw.slice(0, 40));
   }
 });
 

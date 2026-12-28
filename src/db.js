@@ -36,7 +36,7 @@ const pool = new Pool({
   idle_in_transaction_session_timeout: Number(process.env.BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS || 60000),
 });
 
-pool.on('error', (err) => console.error('PostgreSQL-Pool-Fehler:', err.message));
+pool.on('error', (err) => console.error('PostgreSQL pool error:', err.message));
 
 /* ------------------------------------------------------------------ *
  * Query helpers. Placeholders are rewritten from "?" to "$1, $2 …",
@@ -795,11 +795,11 @@ module.exports = api;
 if (require.main === module && process.argv[2] === 'migrate') {
   init()
     .then(() => {
-      console.log(`Schema in PostgreSQL bereit (${process.env.PGDATABASE || 'belegbaum'} @ ${process.env.PGHOST || '127.0.0.1'}).`);
+      console.log(`Schema in PostgreSQL ready (${process.env.PGDATABASE || 'belegbaum'} @ ${process.env.PGHOST || '127.0.0.1'}).`);
       return pool.end();
     })
     .catch((e) => {
-      console.error('Migration fehlgeschlagen:', e.message);
+      console.error('Migration failed:', e.message);
       process.exit(1);
     });
 }

@@ -194,7 +194,7 @@ async function runDue(company) {
       });
       if (!inv) continue;
       await log(company.id, null, 'recurring', rec.id, 'generated', `Rechnung ${inv.number} aus Vorlage erzeugt`);
-      await archive.archiveDocument(company, 'invoice', inv, null).catch((e) => console.error('GoBD-Archivierung:', e.message));
+      await archive.archiveDocument(company, 'invoice', inv, null).catch((e) => console.error('GoBD archiving:', e.message));
       created.push({ recurring_id: rec.id, invoice_id: inv.id, number: inv.number });
     } catch (e) {
       errors.push({ recurring_id: rec.id, error: e.message });

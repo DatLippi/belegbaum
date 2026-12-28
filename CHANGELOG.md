@@ -31,6 +31,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- The files an operator works with are English: `.env.example`, Docker and Compose files, workflows, shell scripts, the
+  log lines and start warnings of the server and the help texts of the metrics. Names and values of settings are
+  unchanged. If you filter logs for a German text, adjust the filter.
 - Server messages are English in the code; the German texts come from `src/locales/errors.de.js`. API responses keep
   their texts and stay German without a language. English users now also get English for the messages that were always
   German before: the pop-up of blocked functions and requests that are too large or have an unsupported encoding.
