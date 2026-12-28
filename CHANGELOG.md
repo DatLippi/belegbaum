@@ -109,6 +109,14 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Fixed
 
+- **Check earlier VAT reports.** Reports → VAT (`GET /api/reports/tax-summary`) ignored the discount on the whole
+  invoice, so net amount and VAT were too high (too low for credit notes with such a discount). Example: 1,000 € net at
+  19 % with a 10 % discount appeared as 190 € VAT instead of 171 €. The report now shows the same amounts per tax rate
+  as the invoices. If you gave such discounts and used the report for a VAT return, open it again for those periods and
+  compare. The invoices themselves, their PDFs and e-invoices were always correct.
+- **Check earlier DATEV exports.** The DATEV booking batch had the same fault in the net amount: it posted the revenue
+  before the discount on the whole invoice; the VAT amount was correct. Export the affected periods again and tell your
+  tax adviser. The report builder was not affected.
 - Recurring invoices and quotes: on phones the line items wrap like in the document editor; quantity, unit price and
   VAT are labelled, full-width and easy to tap instead of 27 to 52 px wide. The desktop layout is unchanged.
 - The hint for the bank import matches the menu entry it belongs to, and the empty task board no longer says the same
