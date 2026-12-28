@@ -62,9 +62,12 @@ export const exceptions = [
     files: ['src/updateProcedure.js', 'scripts/maintenance.js', 'src/backup.js', 'src/openapi.js', 'public/js/views/settings.js'],
     kinds: ['comment', 'identifier', 'string', 'output'],
     words: [
-      'abweichend', 'abweichungen', 'aktiv', 'befunde', 'bekannt', 'benutzer', 'bis', 'datenbank', 'dauer', 'eintraege', 'ereignis',
-      'fehler', 'fehlt', 'firma', 'firmen', 'fortsetzung', 'kaputt', 'kette', 'offener', 'protokoll', 'sicherung', 'sperre',
-      'tabelle', 'tief', 'unbekannt', 'verbindungen', 'vom', 'von', 'zeit', 'zurueck',
+      'abgeschaltet', 'abweichend', 'abweichungen', 'aktiv', 'angewendet', 'anzahl', 'ausstehend', 'befunde', 'begonnen',
+      'bekannt', 'bekannte', 'benutzer', 'bestand', 'bis', 'datenbank', 'dauer', 'eintraege', 'ereignis', 'erstellt', 'erster',
+      'fehler', 'fehlt', 'fingerabdruck', 'firma', 'firmen', 'fortsetzung', 'kaputt', 'kette', 'migrationen', 'nachpruefung',
+      'offener', 'protokoll', 'quelle', 'schritt', 'sicherung', 'siegel', 'sperre', 'tabelle', 'tief', 'unbekannt',
+      'unerreichbar', 'unvollstaendig', 'veraendert', 'verbindungen', 'vom', 'von', 'vorheriger', 'vorpruefung', 'werkzeug',
+      'zeit', 'zurueck',
     ],
     reason: 'field names and values of the update log, the seals, `--json` and API responses: written on servers and read by clients',
   },
@@ -99,23 +102,23 @@ export const exceptions = [
     reason: 'column names, country names and values that German CSV files contain; exported files keep their columns',
   },
   {
-    files: ['src/routes/import.js', 'src/routes/exports.js', 'src/routes/expenses.js', 'src/routes/clients.js', 'src/einvoiceInbox.js', 'public/js/views/clients.js', 'public/js/views/portal.js', 'public/js/views/settings.js'],
+    files: ['src/routes/import.js', 'src/routes/exports.js', 'src/routes/expenses.js', 'src/routes/clients.js', 'src/einvoiceInbox.js', 'public/js/api.js', 'public/js/views/clients.js', 'public/js/views/portal.js', 'public/js/views/settings.js'],
     kinds: ['string'],
     words: [
-      'angebot', 'angebote', 'anhang', 'aufgaben', 'ausgaben', 'kontoauszug', 'kunden', 'kundenportal', 'lieferanten', 'produkte',
-      'projekte', 'rechnung', 'rechnungen', 'vorlage', 'zahlungen', 'zeiten',
+      'angebot', 'angebote', 'anhang', 'aufgaben', 'ausgaben', 'buchungsstapel', 'dokument', 'kontoauszug', 'kunden', 'kundenportal', 'lieferanten', 'produkte',
+      'projekte', 'rechnung', 'rechnungen', 'vorlage', 'vorschau', 'zahlungen', 'zeiten',
     ],
     reason: 'names of downloaded files, and the title of the customer portal',
   },
   {
-    files: ['src/routes/invoices.js', 'src/routes/quotes.js', 'src/routes/vendors.js', 'src/routes/portal.js', 'src/routes/public.js', 'src/onlinePayments.js', 'src/expenseEinvoice.js', 'src/einvoiceImport.js', 'src/routes/reports.js', 'src/routes/audit.js', 'public/js/views/expenses.js'],
+    files: ['src/routes/invoices.js', 'src/routes/quotes.js', 'src/routes/vendors.js', 'src/routes/portal.js', 'src/routes/public.js', 'src/onlinePayments.js', 'src/expenseEinvoice.js', 'src/einvoiceImport.js', 'src/routes/reports.js', 'src/routes/audit.js', 'src/routes/projects.js', 'src/zugferd.js', 'public/js/views/expenses.js'],
     kinds: ['string'],
-    reason: 'notes, references and categories stored with documents, archive reasons, and the official GoBD document',
+    reason: 'notes, references, line items and categories stored with documents, archive reasons, and the official GoBD document',
   },
   {
     files: ['public/index.html'],
     kinds: ['text'],
-    words: ['belege', 'lädt', 'rechnungen'],
+    words: ['belege', 'buchhaltung', 'lädt', 'rechnungen'],
     reason: 'start page before the script has loaded the language of the user',
   },
 
@@ -123,7 +126,7 @@ export const exceptions = [
   {
     files: ['public/js/tutorial/chapters.js', 'public/js/views/tutorial.js'],
     kinds: ['string'],
-    words: ['angebot', 'ausgaben', 'firma', 'mahnung', 'projekte', 'rechnung', 'stammdaten', 'zahlung'],
+    words: ['abschluss', 'angebot', 'ausgaben', 'firma', 'mahnung', 'projekte', 'rechnung', 'stammdaten', 'zahlung'],
     reason: 'IDs of the tutorial chapters; the progress of every user is stored under them',
   },
   {
@@ -132,15 +135,27 @@ export const exceptions = [
     reason: 'values of `users.look`, stored in the database',
   },
   {
+    files: ['src/errorMessages.js'],
+    kinds: ['string'],
+    words: ['gruppierung', 'kennzahl'],
+    reason: 'German terms that an English message inserts',
+  },
+  {
+    files: ['README.md'],
+    words: ['struktur'],
+    reason: 'marker of the generated directory tree (see readme-bereiche above)',
+  },
+  {
     files: ['src/envAliases.js', 'src/feedback.js', 'public/js/instance.js'],
-    words: ['aus', 'beim', 'hinweis', 'mahnlauf', 'sekunden', 'sperrhinweis'],
-    reason: 'former German names of settings, which keep working, and the API value `aus` of `feedback.mode`',
+    words: ['aus', 'beim', 'hinweis', 'idee', 'mahnlauf', 'sekunden', 'sperrhinweis'],
+    reason: 'former German names of settings, which keep working, the API value `aus` of `feedback.mode` and the stored kinds of feedback',
   },
   {
     files: ['scripts/wartung.js', 'scripts/konto-anlegen.js', 'scripts/karte-saeubern.mjs', 'scripts/maintenance.js', 'package.json', 'docker-compose.yml'],
     words: [
-      'anlegen', 'bekannt', 'hilfe', 'hinweis', 'immer', 'karte', 'kette', 'konto', 'pruefen', 'protokoll', 'saeubern', 'sichern',
-      'sicherung', 'verbindungen', 'wartung', 'zurueck',
+      'anlegen', 'bekannt', 'fertig', 'hilfe', 'hinweis', 'immer', 'karte', 'kette', 'konto', 'pruefen', 'protokoll',
+      'rueckweg', 'saeubern', 'schnell', 'sichern', 'sicherung', 'siegel', 'trotz', 'verbindungen', 'vergleiche', 'verluste',
+      'vermerken', 'wartung', 'werkzeug', 'zurueck',
     ],
     reason: 'former German names of scripts, commands, options and settings, which keep working (test/oldNames.test.js)',
   },
@@ -148,14 +163,14 @@ export const exceptions = [
     files: ['deploy/belegbaum-host', 'deploy/instance*.compose.yml', 'scripts/maintenance.js'],
     words: [
       'angehalten', 'anlegen', 'bauen', 'einrichten', 'einrichtungscode', 'hilfe', 'hinweis', 'instanz', 'instanzen', 'konto',
-      'letzter', 'liste', 'loeschen', 'lokal', 'protokoll', 'pruefen', 'sicherung', 'sicherungen', 'sperrhinweis', 'vorher',
-      'wartung', 'zurueck',
+      'letzter', 'liste', 'loeschen', 'lokal', 'protokoll', 'pruefen', 'rueckweg', 'sicherung', 'sicherungen', 'siegel',
+      'sperrhinweis', 'veraendert', 'vergleiche', 'vermerken', 'vorher', 'wartung', 'zurueck',
     ],
     reason: 'folders, files and image tags on existing servers, and the former German commands, options and settings',
   },
   {
     files: ['deploy/belegbaum-host'],
-    words: ['diese', 'funktion', 'hier', 'ist', 'keine', 'möglich', 'nicht', 'rechnungen', 'selbst', 'kunde'],
+    words: ['diese', 'funktion', 'hier', 'ist', 'keine', 'möglich', 'nicht', 'rechnungen', 'selbst', 'kunde', 'testlauf', 'transaktionen'],
     reason: 'default notice for the users of a beta instance, sample host names, and the German guide docs/selbst-hosten.md',
   },
   {
@@ -191,8 +206,8 @@ export const exceptions = [
   },
   {
     files: ['package.json'],
-    words: ['rechnung'],
-    reason: 'search term for German users',
+    words: ['buchhaltung', 'rechnung'],
+    reason: 'search terms for German users',
   },
 
   // --- Scripts for checks ---
@@ -216,22 +231,22 @@ export const exceptions = [
     files: ['test/oldNames.test.js', 'test/hostScript.test.js'],
     words: [
       'anlegen', 'bekannt', 'hinweis', 'instanz', 'karte', 'kette', 'konto', 'mahnlauf', 'pruefen', 'saeubern', 'sekunden',
-      'sperrhinweis', 'vorher', 'wartung', 'zurueck',
+      'rueckweg', 'sperrhinweis', 'vermerken', 'vorher', 'wartung', 'zurueck',
     ],
     reason: 'test the former German names',
   },
   {
     files: ['test/updateProcedure.test.js', 'test/integration/updateProcedure.integration.test.js', 'test/integration/http-backup.integration.test.js'],
-    kinds: ['identifier'],
     words: [
-      'befunde', 'bekannt', 'benutzer', 'eintraege', 'ereignis', 'fehler', 'firmen', 'fortsetzung', 'kette', 'offener',
-      'sicherung', 'tabelle', 'unbekannt',
+      'angewendet', 'anzahl', 'ausstehend', 'befunde', 'begonnen', 'bekannt', 'benutzer', 'bestand', 'eintraege', 'ereignis',
+      'erster', 'fehler', 'fingerabdruck', 'firmen', 'fortsetzung', 'kette', 'migrationen', 'offener', 'quelle', 'schritt',
+      'sicherung', 'siegel', 'tabelle', 'unbekannt', 'unerreichbar', 'unvollstaendig', 'veraendert', 'vorheriger',
     ],
     reason: 'field names of the update log, the seals and `--json`, see src/updateProcedure.js',
   },
   {
     files: ['test/csv.test.js', 'test/integration/http-report-items.integration.test.js', 'test/helpers/testDb.js'],
-    words: ['beratung', 'kunde', 'ort'],
-    reason: 'column, product and client names from the German test data',
+    words: ['beratung', 'kunde', 'netto', 'ort'],
+    reason: 'column, product and client names from the German test data and reports',
   },
 ];

@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -34,7 +36,28 @@ test('language check: English, technical terms and quoted values are fine', asyn
 test('language check: in tests only titles and messages count, not the data', async () => {
   const { inFile } = await load();
   const source = "test('Rechnung anlegen', () => { save({ name: 'Müller und Söhne' }); assert.equal(a, 'Kunde', 'nicht gleich'); });";
-  assert.deepEqual(inFile('test/x.test.js', source).map((f) => f.text), ["'Rechnung anlegen'", "'nicht gleich'"]);
+  assert.deepEqual(inFile('test/x.test.js', source).map((f) => f.text), ['Rechnung anlegen', 'nicht gleich']);
+});
+
+test('language check: test data in comparisons and regular expressions is not a message', async () => {
+  const { inFile } = await load();
+  const source = "assert.ok(name === 'Kunde'); assert.ok(/^R/.test('Rechnung 1')); assert.ok(a, 'nicht da');";
+  assert.deepEqual(inFile('test/x.test.js', source).map((f) => f.text), ['nicht da']);
+});
+
+test('language check: error helpers count as output, escape sequences do not hide a word', async () => {
+  const { inJavaScript } = await load();
+  const source = "throw httpError(400, 'Rechnung fehlt');\nlogger.error('Fehler');\nconst a = '\\nFehler', b = 'gel\\u00f6scht';";
+  assert.deepEqual(inJavaScript(source).map((f) => [f.line, f.kind]), [[1, 'output'], [2, 'output'], [3, 'string'], [3, 'string']]);
+});
+
+test('language check: finds files with an umlaut in their name', async (t) => {
+  const { repositoryFiles } = await load();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'belegbaum-language-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  fs.writeFileSync(path.join(dir, 'pr\u00fcfung.js'), '');
+  assert.deepEqual(repositoryFiles(dir), ['pr\u00fcfung.js']);
 });
 
 test('language check: file names and other files', async () => {

@@ -41,6 +41,12 @@ const withoutQuotes = (text) =>
     .replace(/```[\s\S]*?```/g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/`[^`]*`|(?<=\])\([^)\s]*\)|„[^“”]*[“”]|“[^”]*”|"[^"]*"|(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])/g, (m) => m.replace(/[^\n]/g, ' '));
 
+/** Resolves escape sequences of a string without changing its lines: `\\u00fc` → ü, `\\n` → space. */
+const withoutEscapes = (raw) =>
+  raw
+    .replace(/\\(?:u\{([0-9a-f]+)\}|u([0-9a-f]{4})|x([0-9a-f]{2}))/gi, (_, a, b, c) => String.fromCodePoint(parseInt(a || b || c, 16)))
+    .replace(/\\[^\n]/g, ' ');
+
 /** Findings in a text, one per line. */
 function inText(text, kind, firstLine = 1) {
   return text.split('\n').flatMap((line, i) => {
@@ -56,9 +62,19 @@ const calledName = (call) => (call.callee.type === 'MemberExpression' ? call.cal
 /** `log(…)` and `appendAuditEntry(…)` write into the log and the hash chain; `console.log(…)` does not. */
 const isLogEntry = (call) => /^(log|appendAuditEntry)$/.test(calledName(call)) && !(call.callee.object && /^(console|logger)$/.test(call.callee.object.name));
 
-/** `console.…(…)` and `new Error(…)`: read by operators and developers, whatever else the file contains. */
+/** `test(…)`, `t.test(…)`, `test.skip(…)` and the like, but not `/…/.test(…)`. */
+const isTest = ({ callee }) =>
+  callee.type === 'MemberExpression'
+    ? /^(test|t|it|describe)$/.test(callee.object.name) && /^(test|skip|only|todo)$/.test(callee.property.name)
+    : /^(test|it|describe)$/.test(callee.name);
+
+/** Functions that build an error with a message, besides `new …Error(…)`. */
+const ERRORS = /^(\w*Error|badInput|badRequest|tooLarge|unauthorized|bad)$/;
+
+/** `console.…(…)`, `logger.…(…)`, `new Error(…)`, `httpError(…)`: read by operators and developers, whatever else the file contains. */
 const isOutput = (node) =>
-  (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && node.callee.object.name === 'console') ||
+  (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && /^(console|logger)$/.test(node.callee.object.name)) ||
+  (node.type === 'CallExpression' && node.callee.type === 'Identifier' && ERRORS.test(node.callee.name)) ||
   (node.type === 'NewExpression' && /Error$/.test(node.callee.name || ''));
 
 /** Findings in JavaScript: comments, identifiers and strings (in tests only titles and assertion messages). */
@@ -68,9 +84,9 @@ export function inJavaScript(source, { test = false, module = false } = {}) {
   for (const c of ast.comments) findings.push(...inText(withoutQuotes(c.value), 'comment', c.loc.start.line));
 
   const string = (node, kind = 'string') => {
-    if (node.type === 'TemplateLiteral') for (const q of node.quasis) findings.push(...inText(q.value.raw, kind, q.loc.start.line));
-    else if (node.type === 'BinaryExpression') [node.left, node.right].forEach((n) => string(n, kind));
-    else if (node.type === 'Literal' && (typeof node.value === 'string' || node.regex)) findings.push(...inText(node.raw, kind, node.loc.start.line));
+    if (node.type === 'TemplateLiteral') for (const q of node.quasis) findings.push(...inText(withoutEscapes(q.value.raw), kind, q.loc.start.line));
+    else if (node.type === 'BinaryExpression' && node.operator === '+') [node.left, node.right].forEach((n) => string(n, kind));
+    else if (node.type === 'Literal' && (typeof node.value === 'string' || node.regex)) findings.push(...inText(node.regex ? node.raw : withoutEscapes(node.raw.slice(1, -1)), kind, node.loc.start.line));
   };
   const visit = (node, kind = 'string') => {
     if (!node || typeof node.type !== 'string') return;
@@ -80,8 +96,8 @@ export function inJavaScript(source, { test = false, module = false } = {}) {
     }
     if (test && node.type === 'CallExpression') {
       const name = calledName(node);
-      if (/^(test|it|describe|skip|only)$/.test(name) && node.arguments[0]) string(node.arguments[0]);
-      if (ASSERTIONS.test(name) && node.arguments.length > (/^(ok|assert|fail)$/.test(name) ? 0 : 2)) string(node.arguments.at(-1));
+      if (isTest(node) && node.arguments[0]) string(node.arguments[0]);
+      if (ASSERTIONS.test(name) && node.arguments.length > (name === 'fail' ? 0 : /^(ok|assert)$/.test(name) ? 1 : 2)) string(node.arguments.at(-1));
     }
     if (!test && node.type !== 'BinaryExpression') string(node, kind);
     if (node.type === 'CallExpression' && isLogEntry(node)) kind = 'log entry';
@@ -141,8 +157,8 @@ export function check(files, read, list = exceptions) {
 
 /** Files under version control and new ones that are not ignored. */
 export function repositoryFiles(root) {
-  const out = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
-  return out.split('\n').filter((f) => f && !BINARY.test(f) && fs.existsSync(path.join(root, f)) && fs.statSync(path.join(root, f)).isFile());
+  const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
+  return out.split('\0').filter((f) => f && !BINARY.test(f) && fs.existsSync(path.join(root, f)) && fs.statSync(path.join(root, f)).isFile());
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
