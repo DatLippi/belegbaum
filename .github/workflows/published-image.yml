@@ -1,0 +1,41 @@
+name: Published image
+
+# Loads the published image without signing in, as a new user does, and uses it on amd64 and arm64.
+# Runs after image.yml has published a version; image.yml itself only starts the amd64 build before the push.
+on:
+  workflow_run:
+    workflows: ['Publish container image']
+    types: [completed]
+  pull_request:
+    paths: ['.github/workflows/published-image.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Load and start
+        run: |
+          printf 'BELEGBAUM_SECRET=%s\nPGPASSWORD=%s\nPGPASSWORD_APP=%s\n' \
+            "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env
+          docker compose pull
+          docker compose up -d --no-build
+          docker image inspect ghcr.io/datlippi/belegbaum:latest --format '{{.Architecture}} {{index .RepoDigests 0}}'
+
+      - name: First account, invoice, PDF, backup
+        run: node scripts/install-check.mjs first http://127.0.0.1:3000 > /dev/null
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 100 || true
