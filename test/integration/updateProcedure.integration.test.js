@@ -604,7 +604,7 @@ test('records: an update that loses a user does not pass the post-check; otherwi
   const ok = await procedure.update({ report: (_s, t) => messages.push(t) });
   assert.equal(ok.ok, true, ok.fehler);
   assert.ok(messages.some((t) => /^Records kept: .*1 user.*1 company/.test(t)), messages.join(' | '));
-  assert.ok(messages.some((t) => /^Chain intact: 1 company, \d+ chain links, 2 archive versions, checked deeply\.$/.test(t)), messages.join(' | '));
+  assert.ok(messages.some((t) => /^Chain intact: 1 company, \d+ chain links, 2 archive versions, deep check\.$/.test(t)), messages.join(' | '));
 
   await makePending();
   const original = db.migrate;
