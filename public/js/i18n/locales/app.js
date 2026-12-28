@@ -45,7 +45,7 @@ registerMessages('app', {
     'error.not_found.text': 'Die Seite „{path}" existiert nicht.',
     'error.to_dashboard': 'Zum Dashboard',
     'error.no_access.title': 'Kein Zugriff',
-    'error.no_access.text': 'Für „{name}" fehlt Ihnen das Leserecht. Bitte wenden Sie sich an den Eigentümer oder einen Administrator.',
+    'error.no_access.text': 'Für „{name}" fehlt dir das Leserecht. Bitte wende dich an den Eigentümer oder einen Administrator.',
     'error.title': 'Diese Seite ließ sich nicht laden',
     'error.retry': 'Erneut versuchen',
     'discard.title': 'Eingaben verwerfen?',

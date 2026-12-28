@@ -29,7 +29,7 @@ registerMessages('dunning', {
     'preview.empty': 'Aktuell sind keine Mahnungen fällig.',
     'preview.hint': 'Hinweis: Ohne konfigurierten SMTP-Versand werden Mahnungen als „simuliert" protokolliert.',
     'reminders.empty': 'Keine anstehenden Erinnerungen.',
-    'reminders.disabled': 'Erinnerungen sind derzeit deaktiviert – aktivieren Sie sie unter *Einstellungen → Firma*.',
+    'reminders.disabled': 'Erinnerungen sind derzeit deaktiviert – aktiviere sie unter *Einstellungen → Firma*.',
     'auto_disabled': 'Der automatische Mahnlauf ist aus – Mahnungen gehen nur manuell raus. Einschalten unter Einstellungen → Firma.',
     'levels.intro': 'Nach wie vielen Tagen Überfälligkeit welche Stufe greift und welche Gebühr erhoben wird.',
     'levels.edit': 'Mahnstufen bearbeiten',

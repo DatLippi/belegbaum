@@ -26,18 +26,18 @@ const TEXTS = {
   de: {
     verify_subject: 'Belegbaum: E-Mail-Adresse bestätigen',
     verify_text: (hours, link) =>
-      `Bitte bestätigen Sie Ihre E-Mail-Adresse, um Ihr Belegbaum-Konto zu nutzen (gültig ${hours} Stunden):\n${link}\n\nWenn Sie sich nicht registriert haben, ignorieren Sie diese Nachricht.`,
+      `Bitte bestätige deine E-Mail-Adresse, um dein Belegbaum-Konto zu nutzen (gültig ${hours} Stunden):\n${link}\n\nWenn du dich nicht registriert hast, ignoriere diese Nachricht.`,
     known_subject: 'Belegbaum: Konto bereits vorhanden',
-    known_text: (base) => `Für diese E-Mail-Adresse gibt es bereits ein Belegbaum-Konto. Anmelden: ${base}/\n\nWenn Sie das nicht waren, ignorieren Sie diese Nachricht.`,
+    known_text: (base) => `Für diese E-Mail-Adresse gibt es bereits ein Belegbaum-Konto. Anmelden: ${base}/\n\nWenn du das nicht warst, ignoriere diese Nachricht.`,
     change_subject: 'Belegbaum: neue E-Mail-Adresse bestätigen',
     change_text: (oldEmail, hours, link) =>
-      `Für Ihr Belegbaum-Konto (bisher ${oldEmail}) soll diese Adresse gelten. Bestätigen Sie den Wechsel ` +
+      `Für dein Belegbaum-Konto (bisher ${oldEmail}) soll diese Adresse gelten. Bestätige den Wechsel ` +
       `angemeldet über diesen Link (gültig ${hours} Stunden):\n${link}\n\n` +
-      'Wenn Sie das nicht veranlasst haben, ignorieren Sie diese Nachricht.',
+      'Wenn du das nicht veranlasst hast, ignoriere diese Nachricht.',
     notice_subject: 'Belegbaum: Wechsel der E-Mail-Adresse angefordert',
     notice_text: (newEmail) =>
-      `Für Ihr Belegbaum-Konto wurde ein Wechsel der Anmeldeadresse auf ${newEmail} angefordert. Er gilt erst, wenn ` +
-      'der Link an die neue Adresse bestätigt ist. Wenn Sie das nicht waren, ändern Sie bitte Ihr Passwort.',
+      `Für dein Belegbaum-Konto wurde ein Wechsel der Anmeldeadresse auf ${newEmail} angefordert. Er gilt erst, wenn ` +
+      'der Link an die neue Adresse bestätigt ist. Wenn du das nicht warst, ändere bitte dein Passwort.',
   },
   en: {
     verify_subject: 'Belegbaum: confirm your email address',

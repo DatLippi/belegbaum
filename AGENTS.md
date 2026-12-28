@@ -41,7 +41,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    texts for the hash chain, former command names, official terms. Extend the list only for such a reason, not to avoid
    translating.
 1a. German texts of the administration address the user with **du**; texts for the customers of a company (PDF, email,
-   public links, customer portal) use **Sie**. Older administration texts with "Sie" are changed when touched.
+   public links, customer portal) use **Sie**. A message that both can see
+   avoids the address. `test/formOfAddress.test.js` checks the administration.
    *Reason:* the maintainers' decision of 2026-12-28; a mix of both reads as a mistake.
 2. The backend stays **CommonJS** (`'use strict';`, 2 spaces), the frontend **ES modules without build tools**; no new
    runtime dependencies without a good reason.
