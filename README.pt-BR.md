@@ -285,8 +285,10 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -424,6 +426,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -454,6 +457,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js
