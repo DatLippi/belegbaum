@@ -637,7 +637,6 @@ haben
 haken
 hakt
 handeln
-handy
 hat
 hauptdatensatz
 hauptversion

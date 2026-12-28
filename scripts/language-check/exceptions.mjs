@@ -26,10 +26,6 @@ export const exceptions = [
     reason: 'translation files: this is where the German texts for users belong',
   },
   {
-    files: ['src/migrations/**'],
-    reason: 'migrations that have run stay unchanged, including their names and comments',
-  },
-  {
     files: ['scripts/readme_sprachen.py', 'scripts/readme_bereiche.py', 'scripts/readme-bereiche', '.github/workflows/readme-*.yml'],
     reason: 'comes from a template outside this repository and is replaced from there',
   },
@@ -51,6 +47,11 @@ export const exceptions = [
     files: ['src/**', 'scripts/reset-2fa.js'],
     kinds: ['log entry'],
     reason: 'texts in the log and the hash chain are stored bookkeeping data; one language for old and new entries',
+  },
+  {
+    files: ['src/migrations/**'],
+    kinds: ['name', 'string'],
+    reason: 'names and statements of migrations that have run stay unchanged',
   },
   {
     files: ['src/db.js'],
