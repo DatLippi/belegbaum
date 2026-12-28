@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # startet die CI für den eigenen Zweig
 
 concurrency:
   group: readme-bereiche
@@ -55,3 +56,5 @@ jobs:
           else
             echo "Pull Request #$offen aufgefrischt."
           fi
+          # Ein mit GITHUB_TOKEN angelegter Pull Request startet keine CI von selbst; main verlangt sie aber.
+          gh workflow run ci.yml --ref "$zweig"
