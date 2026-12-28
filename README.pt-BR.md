@@ -445,6 +445,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── pricing.test.js
     │   ├── push.test.js
     │   ├── recurring.test.js
+    │   ├── recurringUi.test.js
     │   ├── reportBuilder.test.js
     │   ├── scheduler.test.js
     │   ├── seed.test.js
