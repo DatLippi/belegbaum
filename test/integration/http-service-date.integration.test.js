@@ -4,7 +4,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startApp, seedUser } = require('../helpers/httpApp');
-const { businessToday, addDays } = require('../../src/utils');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -13,6 +12,8 @@ let app;
 let db;
 let c;
 let client;
+let businessToday;
+let addDays;
 const items = [{ description: 'Beratung', quantity: 1, unit_price: 100, tax_rate: 19 }];
 const dates = (inv) => [inv.service_from, inv.service_to];
 
@@ -21,6 +22,7 @@ test.before(async () => {
   app = await startApp();
   db = require('../helpers/testDb').db;
   await require('../helpers/testDb').reset();
+  ({ businessToday, addDays } = require('../../src/utils'));
   await seedUser({ email: 'inhaber@test.de', companyName: 'Leistungs GmbH' });
   c = app.client();
   await c.login('inhaber@test.de');
