@@ -25,6 +25,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `docs/betrieb.md` | operation: proxy, database role, secret, environment variables, backup, updates, limits |
 | `docs/zahlungen.md` | Stripe and PayPal in test mode (experimental) |
 | `docs/GoBD-Verfahrensdokumentation.md` | template; filled with company data by `GET /api/audit/verfahrensdokumentation` |
+| `docs/projektseite.md` | project page (`website/`): build, pictures, publishing; built from `docs/`, not live yet |
 | `docs/adr/` | architecture decisions |
 | `ROADMAP.md` | open items |
 
