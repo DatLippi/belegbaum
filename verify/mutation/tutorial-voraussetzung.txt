@@ -1,0 +1,32 @@
+$ node --test --test-name-pattern='Zeig es mir' test/tutorialProgress.test.js
+mutate tutorial-voraussetzung
+files public/js/tutorial/progress.js (lines 117 to 131)
+planted 12 edits, every one this command can make here.
+killed    11. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     11 of 12 caught of the defects that ran, 91.7%.
+
+survivors. Each is a defect the check did not notice.
+  public/js/tutorial/progress.js:131  boolean: false becomes true
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    public/js/tutorial/progress.js:118  condition: step.needs && facts && facts[step.needs.fact] === 0 becomes true. exit 1
+  killed    public/js/tutorial/progress.js:118  condition: step.needs && facts && facts[step.needs.fact] === 0 becomes false. exit 1
+  killed    public/js/tutorial/progress.js:118  operand: delete step.needs &&. exit 1
+  killed    public/js/tutorial/progress.js:118  operand: delete && facts. exit 1
+  killed    public/js/tutorial/progress.js:118  operand: delete && facts[step.needs.fact] === 0. exit 1
+  killed    public/js/tutorial/progress.js:118  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:118  logic: && becomes ||. exit 1
+  killed    public/js/tutorial/progress.js:118  compare: === becomes !==. exit 1
+  killed    public/js/tutorial/progress.js:118  number: 0 becomes 1. exit 1
+  killed    public/js/tutorial/progress.js:118  word: 'missing' becomes 'show'. exit 1
+  killed    public/js/tutorial/progress.js:119  word: 'show' becomes 'missing'. exit 1
+  survived  public/js/tutorial/progress.js:131  boolean: false becomes true

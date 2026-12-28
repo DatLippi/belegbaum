@@ -64,7 +64,7 @@ export async function renderArchive(container, ctx) {
 
       <div class="card mt-16">
         <div class="section-title" style="padding:16px 16px 0"><h2>${at('archive.docs.title')}</h2></div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="stack">
           <thead><tr><th>${at('archive.docs.col.type')}</th><th>${at('archive.docs.col.document')}</th><th>${at('archive.docs.col.version')}</th><th>${at('common.field.status')}</th><th>${at('common.field.date')}</th><th>${at('archive.docs.col.hash')}</th><th></th></tr></thead>
           <tbody>${docs.length ? docs.map((d) => html`<tr>
             <td>${entityLabel(d.entity)}</td>
@@ -83,12 +83,12 @@ export async function renderArchive(container, ctx) {
 
       <div class="card mt-16">
         <div class="section-title" style="padding:16px 16px 0"><h2>${at('archive.chain.title')}</h2></div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="stack">
           <thead><tr><th>#</th><th>${at('archive.chain.col.time')}</th><th>${at('archive.chain.col.event')}</th><th>${at('archive.chain.col.object')}</th><th>${at('common.field.description')}</th><th>Hash</th></tr></thead>
           <tbody>${chain.length ? chain.map((c) => html`<tr>
             <td>${c.seq}</td>
             <td class="muted">${dateTime(c.occurred_at)}</td>
-            <td><code>${c.event_type}</code></td>
+            <td class="stack-title"><code>${c.event_type}</code></td>
             <td>${c.entity}${c.entity_id ? ' #' + c.entity_id : ''}</td>
             <td>${c.message}</td>
             <td><code title="${c.hash}">${short(c.hash)}</code></td>

@@ -38,6 +38,8 @@ async function request(method, url, body, opts = {}) {
     }
     throw err;
   }
+  // Etwas wurde gespeichert: app.js frischt den Tutorial-Fortschritt auf
+  if (method !== 'GET') window.dispatchEvent(new CustomEvent('belegbaum:changed'));
   return data;
 }
 

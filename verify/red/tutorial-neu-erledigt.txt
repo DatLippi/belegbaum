@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Seit dem letzten Besuch' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:86 compare: === becomes !==
+# exit: 1
+# digest: f45ef7c77f7377fe
+FAIL  tutorial-neu-erledigt. a planted defect made the check fail at public/js/tutorial/progress.js:86: compare: === becomes !== (exit 1)
+✖ Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten Besuch, Reihenfolge wie jetzt (7.817503ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 74.407289
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:134:1
+✖ Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten Besuch, Reihenfolge wie jetzt (7.817503ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   'p',
+  -   'q',
+  -   'r'
+  - ]
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:149:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'p', 'q', 'r' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

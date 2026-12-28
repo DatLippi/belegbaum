@@ -62,8 +62,8 @@ export async function renderProjects(container, ctx, id) {
     container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
     const [projects, clients] = await Promise.all([api.get('/projects').then((r) => r.data), api.get('/clients').then((r) => r.data)]);
     container.innerHTML = html`
-      <div class="toolbar"><div style="flex:1"></div><button class="btn primary" id="new-proj">${at('projects.list.new')}</button></div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="toolbar"><div style="flex:1"></div><button class="btn primary" id="new-proj">${icon('plus')} ${at('projects.list.new')}</button></div>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('projects.list.col.project')}</th><th>${at('common.field.client')}</th><th>${at('common.field.status')}</th><th class="num">${at('projects.list.col.hours')}</th><th class="num">${at('projects.list.col.unbilled')}</th><th></th></tr></thead>
         <tbody>${projects.length ? projects.map((p) => html`<tr class="row-link" data-href="#/projects/${p.id}">
           <td><strong>${p.name}</strong></td><td>${p.client_name || '–'}</td>
@@ -74,7 +74,7 @@ export async function renderProjects(container, ctx, id) {
         </tr>`) : html`<tr><td colspan="6">${emptyState(at('projects.list.empty'), {
             illustration: 'project',
             valueProp: at('common.empty.value.projects'),
-            actionHtml: html`<button class="btn primary" id="new-proj-empty">${at('projects.list.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-proj-empty">${icon('plus')} ${at('projects.list.new')}</button>`,
                       })}</td></tr>`}</tbody>
       </table></div></div>`;
     $('#new-proj', container).onclick = () => projectModal(null, clients, draw);
@@ -182,11 +182,11 @@ function taskModal(task, project, onSaved, { members = [], projects = [] } = {})
 
 /** HTML der Aufgaben als Liste (Tabelle). */
 function tasksListHtml(tasks, cur) {
-  return html`<div class="table-wrap"><table><thead><tr><th>${at('projects.task.col.task')}</th><th>${at('projects.task.assignee')}</th><th class="num">${at('projects.task.col.rate')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
+  return html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('projects.task.col.task')}</th><th>${at('projects.task.assignee')}</th><th class="num">${at('projects.task.col.rate')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
     <tbody>${tasks.length
       ? tasks
           .map(
-            (t) => html`<tr><td>${t.description}</td><td class="muted">${assigneeLabel(t) || '–'}</td><td class="num">${money(t.hourly_rate, cur)}</td><td>${taskStatus(t.status)}</td>
+            (t) => html`<tr><td class="stack-title">${t.description}</td><td class="muted">${assigneeLabel(t) || '–'}</td><td class="num">${money(t.hourly_rate, cur)}</td><td>${taskStatus(t.status)}</td>
             <td class="right"><button class="btn ghost sm" data-timer="${t.id}" title="${at('projects.task.start_timer')}">${icon('play')}</button><button class="btn ghost sm" data-task-edit="${t.id}" title="${at('common.action.edit')}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-task-del="${t.id}" title="${at('common.action.delete')}">${icon('trash', at('common.action.delete'))}</button></td></tr>`
           )
       : html`<tr><td colspan="5" class="muted">${at('projects.task.none')}</td></tr>`}</tbody>
@@ -226,7 +226,7 @@ async function renderProjectDetail(container, ctx, id) {
   const view = loadTasksView();
 
   container.innerHTML = html`
-    <a href="#/projects" class="muted">${at('projects.detail.back')}</a>
+    <a href="#/projects" class="muted">${icon('back')} ${at('projects.detail.back')}</a>
     <div class="flex-between mt-16">
       <h2 style="margin:0">${p.name}</h2>
       <div class="btn-group"><a class="btn" href="#/time">${at('projects.detail.track_time')}</a></div>
@@ -241,15 +241,15 @@ async function renderProjectDetail(container, ctx, id) {
         <div class="section-title"><h2>${at('projects.detail.tasks')}</h2>
           <div class="btn-group">
             <div class="pill-tabs" id="tasks-view"><button data-view="board" class="${view === 'board' ? 'active' : ''}">${at('projects.detail.view.board')}</button><button data-view="list" class="${view === 'list' ? 'active' : ''}">${at('projects.detail.view.list')}</button></div>
-            <button class="btn sm" id="add-task">${at('projects.detail.add_task')}</button>
+            <button class="btn sm" id="add-task">${icon('plus')} ${at('projects.detail.add_task')}</button>
           </div>
         </div>
         ${view === 'board' ? tasksBoardHtml(p.tasks, cur) : tasksListHtml(p.tasks, cur)}
       </div>
       <div class="card card-pad">
         <div class="section-title"><h2>${at('projects.detail.time_entries')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('common.field.date')}</th><th>${at('common.field.description')}</th><th class="num">${at('projects.detail.col.minutes')}</th><th>${at('common.field.status')}</th></tr></thead>
-        <tbody>${p.time_entries.length ? p.time_entries.map((t) => html`<tr><td>${date(t.entry_date)}</td><td>${t.description}</td><td class="num">${t.minutes}</td><td>${t.invoiced_invoice_id ? html`<span class="badge paid">${at('projects.detail.entry.invoiced')}</span>` : t.billable ? html`<span class="badge neutral">${at('projects.detail.entry.open')}</span>` : html`<span class="badge draft">${at('projects.detail.entry.nonbillable')}</span>`}</td></tr>`) : html`<tr><td colspan="4" class="muted">${at('projects.detail.no_entries')}</td></tr>`}</tbody>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('common.field.date')}</th><th>${at('common.field.description')}</th><th class="num">${at('projects.detail.col.minutes')}</th><th>${at('common.field.status')}</th></tr></thead>
+        <tbody>${p.time_entries.length ? p.time_entries.map((t) => html`<tr><td>${date(t.entry_date)}</td><td class="stack-title">${t.description}</td><td class="num">${t.minutes}</td><td>${t.invoiced_invoice_id ? html`<span class="badge paid">${at('projects.detail.entry.invoiced')}</span>` : t.billable ? html`<span class="badge neutral">${at('projects.detail.entry.open')}</span>` : html`<span class="badge draft">${at('projects.detail.entry.nonbillable')}</span>`}</td></tr>`) : html`<tr><td colspan="4" class="muted">${at('projects.detail.no_entries')}</td></tr>`}</tbody>
         </table></div>
       </div>
     </div>`;
@@ -349,13 +349,13 @@ export async function renderTaskBoard(container, ctx) {
           ${opt('', at('projects.board.filter.all'))}${opt('me', at('projects.board.filter.mine'))}${opt('none', at('projects.board.filter.unassigned'))}
           ${members.map((m) => opt(String(m.id), memberName(m)))}
         </select>
-        ${projects.length ? html`<button class="btn sm" id="add-task">${at('projects.detail.add_task')}</button>` : ''}
+        ${projects.length ? html`<button class="btn sm" id="add-task">${icon('plus')} ${at('projects.detail.add_task')}</button>` : ''}
       </div>
     </div>
     ${projects.length ? tasksBoardHtml(tasks, cur, { showProject: true }) : emptyState(at('projects.board.no_projects'), {
             illustration: 'project',
             valueProp: at('common.empty.value.board'),
-            actionHtml: html`<button class="btn primary" id="new-proj-board">${at('projects.list.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-proj-board">${icon('plus')} ${at('projects.list.new')}</button>`,
           })}`;
 
   const redraw = () => renderTaskBoard(container, ctx);

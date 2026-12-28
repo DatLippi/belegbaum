@@ -15,28 +15,42 @@ export async function renderSettings(container, ctx) {
   // Verwaltungs-Tabs nur mit Modul „admin“ (Owner/Admin), Import/Export mit Modul „exports“
   const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   const isAdmin = can('admin', 'read');
-  const tabs = [
-    ['company', 'settings.tab.company'],
-    ...(isAdmin ? [['payments', 'settings.tab.payments'], ['email', 'settings.tab.email'], ['inbox', 'settings.tab.inbox']] : []),
-    ['account', 'settings.tab.account'],
-    ['team', 'settings.tab.team'],
-    ...(isAdmin ? [['api', 'settings.tab.api'], ['custom', 'settings.tab.custom']] : []),
-    ...(can('exports', 'write') ? [['import', 'settings.tab.import']] : []),
-    ...(can('exports', 'read') ? [['export', 'settings.tab.export']] : []),
+  // Reiter in Gruppen; Gruppen ohne sichtbaren Reiter entfallen
+  /** @type {Array<[string, string[][]]>} */
+  const allGroups = [
+    ['settings.group.company', [['company', 'settings.tab.company'], ...(isAdmin ? [['custom', 'settings.tab.custom']] : [])]],
+    ['settings.group.money', isAdmin ? [['payments', 'settings.tab.payments']] : []],
+    ['settings.group.mail', isAdmin ? [['email', 'settings.tab.email'], ['inbox', 'settings.tab.inbox']] : []],
+    ['settings.group.access', [['account', 'settings.tab.account'], ['team', 'settings.tab.team'], ...(isAdmin ? [['api', 'settings.tab.api']] : [])]],
+    ['settings.group.data', [
+      ...(can('exports', 'write') ? [['import', 'settings.tab.import']] : []),
+      ...(can('exports', 'read') ? [['export', 'settings.tab.export']] : []),
+    ]],
     // Instanzweite Verwaltung (alle Mandanten) – nur für Instanz-Admins
-    ...(ctx.user?.instance_admin ? [['backup', 'settings.tab.backup'], ['system', 'settings.tab.system']] : []),
+    ['settings.group.instance', ctx.user?.instance_admin ? [['backup', 'settings.tab.backup'], ['system', 'settings.tab.system']] : []],
   ];
+  const groups = allGroups.filter(([, list]) => list.length);
+  const tabs = groups.flatMap(([, list]) => list);
   if (!tabs.some(([v]) => v === tab)) tab = 'company';
 
   const draw = async () => {
+    const links = groups.map(([groupKey, list]) => html`<div class="settings-group">${at(groupKey)}</div>
+            ${list.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}" aria-current="${tab === v ? 'page' : 'false'}">${at(labelKey)}</button>`)}`);
+    // Schmale Bildschirme: dieselben Gruppen in einer aufklappbaren Liste, damit kein Reiter außer Sicht liegt
     container.innerHTML = html`
-      <div class="pill-tabs">
-        ${tabs.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}">${at(labelKey)}</button>`)}
-      </div>
-      <div id="settings-body" class="mt-16"><div class="empty"><span class="spinner"></span></div></div>`;
+      <div class="settings-layout">
+        <nav class="settings-nav settings-nav--side" aria-label="${at('app.nav.settings')}">${links}</nav>
+        <details class="settings-pick">
+          <summary><strong>${at(tabs.find(([v]) => v === tab)[1])}</strong> <span class="muted">${at('settings.pick_all')}</span> ${icon('chevron')}</summary>
+          <nav class="settings-nav" aria-label="${at('app.nav.settings')}">${links}</nav>
+        </details>
+        <div id="settings-body"><div class="empty"><span class="spinner"></span></div></div>
+      </div>`;
     $$('[data-tab]', container).forEach((b) => {
       b.onclick = () => {
         tab = b.dataset.tab;
+        // Reiter in der Adresse, damit Links (Tutorial, Lesezeichen) und Neuladen ihn wiederfinden
+        history.replaceState(null, '', `#/settings?tab=${tab}`);
         draw();
       };
     });
@@ -53,8 +67,34 @@ export async function renderSettings(container, ctx) {
     else if (tab === 'export') await renderExport(body, ctx);
     else if (tab === 'backup') await renderBackup(body, ctx);
     else if (tab === 'system') await renderSystem(body);
+    sectionIndex(body);
   };
   await draw();
+}
+
+/**
+ * Unterpunkte in der Navigation für einen Reiter mit vielen Karten (z. B. „Firma & Nummern“): je Kartenüberschrift ein
+ * Eintrag unter dem aktiven Reiter, der die Karte in den Blick holt. Unter drei Karten entfallen sie.
+ * @param {HTMLElement} body
+ */
+function sectionIndex(body) {
+  const heads = [...body.querySelectorAll(':scope > .card > .section-title h2, :scope > .card > h2')];
+  if (heads.length < 3) return;
+  for (const active of body.closest('.settings-layout')?.querySelectorAll('.settings-nav [data-tab].active') || []) {
+    const sub = document.createElement('div');
+    sub.className = 'settings-sub';
+    sub.setAttribute('role', 'group');
+    sub.setAttribute('aria-label', at('settings.section_index'));
+    sub.innerHTML = String(html`${heads.map((h, i) => html`<button type="button" data-jump="${i}">${h.textContent}</button>`)}`);
+    active.after(sub);
+    sub.querySelectorAll('[data-jump]').forEach((b) => {
+      /** @type {HTMLButtonElement} */ (b).onclick = () => {
+        /** @type {HTMLDetailsElement | null} */ (b.closest('details'))?.removeAttribute('open');
+        const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        heads[Number(/** @type {HTMLElement} */ (b).dataset.jump)].closest('.card')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      };
+    });
+  }
 }
 
 async function renderCompany(body, ctx) {
@@ -198,7 +238,9 @@ async function renderCompany(body, ctx) {
   $('#company-form', body).onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.put('/settings/company', formToObject(e.target));
+      const saved = formToObject(e.target);
+      await api.put('/settings/company', saved);
+      Object.assign(ctx.company, saved); // Belege prüfen damit sofort, ob Pflichtangaben fehlen
       toast(at('settings.company.toast.saved'), 'success');
       // Kam der Weg aus der XRechnung-Prüfung einer Rechnung, geht es nach dem Speichern dorthin zurück
       const back = backTarget();
@@ -410,7 +452,7 @@ async function renderEmail(body, ctx) {
         ${tpl.data.map((t) => html`<tr><td>${t.kind}</td><td>${t.subject}</td><td class="right"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
         ${tpl.defaults.map((t) => html`<tr><td>${t.kind} <span class="badge neutral">${at('settings.email.default_badge')}</span></td><td class="muted">${t.subject}</td><td></td></tr>`)}
       </tbody></table></div>
-      <button class="btn mt-16" id="new-tpl">${at('settings.email.new_template')}</button>
+      <button class="btn mt-16" id="new-tpl">${icon('plus')} ${at('settings.email.new_template')}</button>
     </div>`;
 
   const loadLog = async () => {
@@ -694,13 +736,13 @@ async function renderTeam(body, ctx, container) {
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.team.companies_title')}</h2><button class="btn sm" id="new-company">${at('settings.team.add_company')}</button></div>
+        <div class="section-title"><h2>${at('settings.team.companies_title')}</h2><button class="btn sm" id="new-company">${icon('plus')} ${at('settings.team.add_company')}</button></div>
         <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_company')}</th><th>${at('settings.team.th_role')}</th><th></th></tr></thead>
         <tbody>${list.map((c) => html`<tr><td>${c.name} ${c.id === ctx.company.id ? html`<span class="badge paid">${at('settings.state.active')}</span>` : ''}</td><td>${roleLabel(c.role)}</td>
         <td class="right">${c.id === ctx.company.id ? '' : html`<button class="btn sm" data-switch="${c.id}">${at('settings.team.switch')}</button>`}</td></tr>`)}</tbody></table></div>
       </div>
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.team.team_title')}</h2>${canManage ? html`<button class="btn sm" id="add-user">${at('settings.team.add_member')}</button>` : ''}</div>
+        <div class="section-title"><h2>${at('settings.team.team_title')}</h2>${canManage ? html`<button class="btn sm" id="add-user">${icon('plus')} ${at('settings.team.add_member')}</button>` : ''}</div>
         <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_user')}</th><th>${at('settings.team.th_role_perms')}</th><th></th></tr></thead>
         <tbody>${users.map((u) => {
           const editable = canManage && (u.role !== 'owner' || myRole === 'owner');
@@ -892,14 +934,14 @@ async function renderApi(body, ctx, container) {
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.api.tokens_title')}</h2><button class="btn sm" id="new-token">${at('settings.api.new_token')}</button></div>
+        <div class="section-title"><h2>${at('settings.api.tokens_title')}</h2><button class="btn sm" id="new-token">${icon('plus')} ${at('settings.api.new_token')}</button></div>
         <p class="muted">${at('settings.api.tokens_hint_a')} <code>Authorization: Bearer &lt;token&gt;</code> ${at('settings.api.tokens_hint_b')} <code>/api/…</code></p>
         <div class="table-wrap"><table><thead><tr><th>${at('common.field.name')}</th><th>${at('settings.api.th_rights')}</th><th>${at('settings.api.last_used')}</th><th></th></tr></thead>
         <tbody>${tokens.length ? tokens.map((t) => html`<tr><td>${t.name}</td><td class="muted">${scopeLabel(t.scopes, modules)}</td><td class="muted">${t.last_used_at ? date(t.last_used_at) : '–'}</td>
         <td class="right"><button class="btn ghost sm" data-deltok="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('settings.api.tokens_empty')}</td></tr>`}</tbody></table></div>
       </div>
       <div class="card card-pad">
-        <div class="section-title"><h2>${at('settings.api.hooks_title')}</h2><button class="btn sm" id="new-hook">${at('settings.api.new_hook')}</button></div>
+        <div class="section-title"><h2>${at('settings.api.hooks_title')}</h2><button class="btn sm" id="new-hook">${icon('plus')} ${at('settings.api.new_hook')}</button></div>
         <div class="table-wrap"><table><thead><tr><th>URL</th><th>Event</th><th></th></tr></thead>
         <tbody>${hooks.length ? hooks.map((h) => html`<tr><td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${h.url}</td><td>${h.event}</td>
         <td class="right"><button class="btn ghost sm" data-delhook="${h.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="3" class="muted">${at('settings.api.hooks_empty')}</td></tr>`}</tbody></table></div>
@@ -998,7 +1040,7 @@ async function renderCustom(body, ctx, container) {
   const fields = (await api.get('/custom-fields')).data;
   body.innerHTML = html`
     <div class="card card-pad">
-      <div class="section-title"><h2>${at('settings.custom.title')}</h2><button class="btn sm" id="new-cf">${at('settings.custom.add')}</button></div>
+      <div class="section-title"><h2>${at('settings.custom.title')}</h2><button class="btn sm" id="new-cf">${icon('plus')} ${at('settings.custom.add')}</button></div>
       <div class="table-wrap"><table><thead><tr><th>${at('settings.custom.th_entity')}</th><th>${at('common.field.name')}</th><th>${at('settings.custom.th_label')}</th><th>${at('settings.field.type')}</th><th></th></tr></thead>
       <tbody>${fields.length ? fields.map((f) => html`<tr><td>${f.entity}</td><td>${f.name}</td><td>${f.label}</td><td>${f.field_type}</td>
       <td class="right"><button class="btn ghost sm" data-delcf="${f.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="5" class="muted">${at('settings.custom.empty')}</td></tr>`}</tbody></table></div>
@@ -1278,14 +1320,14 @@ async function renderBackup(body, ctx) {
         <div class="inline"><input type="file" id="bk-file" accept=".gz,.tgz,application/gzip" style="width:auto"><button class="btn danger" id="bk-upload">${at('settings.backup.restore_upload')}</button></div>
       </div>
     </div>
-    <div class="card mt-16"><div class="table-wrap"><table>
+    <div class="card mt-16"><div class="table-wrap"><table class="stack">
       <thead><tr><th>${at('settings.backup.th_created')}</th><th>${at('common.field.type')}</th><th class="num">${at('settings.backup.th_size')}</th><th class="num">${at('settings.backup.th_companies')}</th><th>${at('settings.backup.th_file')}</th><th></th></tr></thead>
       <tbody>${
         list.length
           ? list
               .map(
                 (b) => html`<tr>
-        <td>${dateTime(b.created_at)}</td>
+        <td class="stack-title">${dateTime(b.created_at)}</td>
         <td><span class="badge ${b.kind === 'pre-restore' || b.kind === 'update' ? 'partial' : 'neutral'}">${BACKUP_KIND[b.kind] ? at(BACKUP_KIND[b.kind]) : b.kind}</span></td>
         <td class="num">${fileSize(b.size)}</td>
         <td class="num">${b.companies_count ?? '–'}</td>
@@ -1558,8 +1600,8 @@ function backTarget() {
   return /^#\/(invoices|quotes)\/\d+$/.test(back) ? back : '';
 }
 
-/** Felder je Prüfbefund der XRechnung (`need=phone,address` aus der Prüfung einer Rechnung). */
-const NEED_FIELDS = { email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
+/** Felder je Prüfbefund (`need=phone,address`): aus der XRechnung-Prüfung oder aus der Rückfrage beim Ausstellen. */
+const NEED_FIELDS = { street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
 
 /** Kommt der Weg aus der XRechnung-Prüfung: fehlende Felder markieren, kurz erklären, zum ersten springen. */
 function markCompanyNeeds(body) {

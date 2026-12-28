@@ -1,0 +1,36 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Schrittzustand' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:23 boolean: true becomes false
+# exit: 1
+# digest: d4467953c56cf94b
+FAIL  tutorial-schrittzustand. a planted defect made the check fail at public/js/tutorial/progress.js:23: boolean: true becomes false (exit 1)
+✔ Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht (6.443791ms)
+✔ Schrittzustand: die Stufe des Schritts entscheidet, ohne Angabe genügt Leserecht (1.035401ms)
+✖ Schrittzustand ohne Rechteangabe: alles lesbar (1.014937ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.051171
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:83:1
+✖ Schrittzustand ohne Rechteangabe: alles lesbar (1.014937ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'locked' !== 'done'
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:85:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'locked',
+    expected: 'done',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

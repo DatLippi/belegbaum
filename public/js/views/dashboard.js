@@ -1,7 +1,9 @@
 import { api } from '../api.js';
-import { $, money, date, statusBadge, monthLabel, STATUS_LABEL, html, emptyState } from '../ui.js';
+import { money, date, statusBadge, monthLabel, html, emptyState, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dashboard.js';
+import '../i18n/locales/tutorial.js';
+import { tutorialSummary } from './tutorial.js';
 
 export async function renderDashboard(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
@@ -22,8 +24,10 @@ export async function renderDashboard(container, ctx) {
     .map(
       (m) => html`
       <div class="bar-col" title="${at('dashboard.chart.bar_title', { month: monthLabel(m.month), revenue: money(m.revenue, cur), expenses: money(m.expenses, cur) })}">
-        <div class="bar" style="height:${Math.round((m.revenue / maxBar) * 100)}%"></div>
-        <div class="bar exp" style="height:${Math.round((m.expenses / maxBar) * 100)}%"></div>
+        <div class="bar-pair">
+          <div class="bar" style="height:${Math.round((m.revenue / maxBar) * 100)}%"></div>
+          <div class="bar exp" style="height:${Math.round((m.expenses / maxBar) * 100)}%"></div>
+        </div>
         <div class="lbl">${monthLabel(m.month).split(' ')[0]}</div>
       </div>`
     );
@@ -68,15 +72,40 @@ export async function renderDashboard(container, ctx) {
         )
     : html`<tr><td colspan="4" class="muted">${at('dashboard.payments.empty')}</td></tr>`;
 
+  const can = (mod, level = 'read') => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
+  const tut = await tutorialSummary(can).catch(() => null);
   // Neue Firma ohne eine einzige Rechnung: statt leerer Kennzahlen zuerst der Weg zur ersten Rechnung
-  const noInvoicesYet = !d.hidden.includes('invoices') && !d.statusCounts.length && !d.recentInvoices.length;
+  const noInvoicesYet = !d.hidden.includes('invoices') && !d.statusCounts.length && !d.recentInvoices.length && can('invoices', 'write');
   const start = noInvoicesYet
     ? html`<div class="card" style="margin-bottom:16px">${emptyState(at('dashboard.start.title'), {
         illustration: 'invoice',
         valueProp: at('dashboard.start.value'),
-        actionHtml: html`<a href="#/invoices/new" class="btn primary">${at('dashboard.start.action')}</a>`,
+        actionHtml: tut?.mission
+          ? html`<a href="#/tutorial" class="btn primary">${icon('map')} ${at('dashboard.start.tutorial')}</a><a href="#/invoices/new" class="btn">${at('dashboard.start.action')}</a>`
+          : html`<a href="#/invoices/new" class="btn primary">${at('dashboard.start.action')}</a>`,
       })}</div>`
     : '';
+
+  // „Als Nächstes“: konkrete Aufgaben aus den Zahlen (überfällig, Entwürfe, offen) und der nächste Tutorial-Schritt
+  const count = (st) => d.statusCounts.find((x) => x.status === st)?.count || 0;
+  const todo = [
+    k.overdue > 0 && can('invoices', 'write') ? { tone: 'danger', href: '#/dunning', title: at('dashboard.next.overdue'), value: money(k.overdue, cur) } : null,
+    count('draft') > 0 && can('invoices', 'write') ? { tone: 'neutral', href: '#/invoices', title: at('dashboard.next.drafts'), value: String(count('draft')) } : null,
+    count('sent') + count('partial') > 0 ? { tone: 'info', href: '#/invoices', title: at('dashboard.next.open'), value: String(count('sent') + count('partial')) } : null,
+    tut && tut.next ? { tone: 'tutorial', href: tut.mission ? '#/tutorial' : `#/tutorial?ch=${tut.next.chapter}`, title: at('dashboard.next.tutorial', { step: at(`tutorial.step.${tut.next.step}.title`) }), value: `${tut.percent} %` } : null,
+  ].filter(Boolean);
+  const nextCard = html`<div class="card card-pad next-card">
+    <div class="section-title"><h2>${at('dashboard.next.title')}</h2></div>
+    ${todo.length
+      ? html`<ul class="next-list">${todo.map((t) => html`<li><a class="next-item tone-${t.tone}" href="${t.href}"><span class="next-mark" aria-hidden="true"></span><span class="next-text">${t.title}</span><span class="next-value">${t.value}</span>${icon('arrow')}</a></li>`)}</ul>`
+      : html`<p class="muted">${at('dashboard.next.none')}</p>`}
+  </div>`;
+
+  // Ganz neue Firma (auch keine Zahlungen oder Ausgaben): nur der Startweg, keine leeren Kennzahlen und Tabellen
+  if (start && !d.recentPayments.length && !d.revenueByMonth.some((m) => m.expenses > 0)) {
+    container.innerHTML = start;
+    return;
+  }
 
   container.innerHTML = html`
     ${start}
@@ -87,37 +116,38 @@ export async function renderDashboard(container, ctx) {
       <div class="card kpi success"><div class="label">${at('dashboard.kpi.expenses_year')}</div><div class="value">${km(k.expensesYear)}</div><div class="sub">${at('dashboard.kpi.expenses_month', { amount: km(k.expensesMonth) })}</div></div>
     </div>
 
-    <div class="grid cols-2 mt-16">
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.chart.title')}</h2></div>
-        <div class="bars">${bars}</div>
-        <div class="bar-legend">
-          <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
-          <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
+    <div class="dash-grid mt-16">
+      <div class="dash-col dash-main">
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.chart.title')}</h2></div>
+          <div class="bars">${bars}</div>
+          <div class="bar-legend">
+            <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
+            <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
+          </div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.recent.title')}</h2>${can('invoices', 'write') ? html`<a href="#/invoices/new" class="btn primary sm">${icon('plus')} ${at('dashboard.recent.new')}</a>` : ''}</div>
+          <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
+          <tbody>${recent}</tbody></table></div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.payments.title')}</h2><a href="#/payments" class="btn sm">${at('dashboard.view_all')}</a></div>
+          <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
+          <tbody>${payments}</tbody></table></div>
         </div>
       </div>
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.status.title')}</h2><a href="#/invoices" class="btn sm">${at('dashboard.view_all')}</a></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('common.field.status')}</th><th class="num">${at('dashboard.status.th_count')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
-        <tbody>${statusRows}</tbody></table></div>
-        <div class="section-title mt-16"><h2>${at('dashboard.top_clients.title')}</h2></div>
-        ${topClients}
-      </div>
-    </div>
-
-    <div class="grid cols-2 mt-16">
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.recent.title')}</h2><a href="#/invoices/new" class="btn primary sm">${at('dashboard.recent.new')}</a></div>
-        <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
-        <tbody>${recent}</tbody></table></div>
-      </div>
-      <div class="card card-pad">
-        <div class="section-title"><h2>${at('dashboard.payments.title')}</h2><a href="#/payments" class="btn sm">${at('dashboard.view_all')}</a></div>
-        <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
-        <tbody>${payments}</tbody></table></div>
+      <div class="dash-col dash-side">
+        ${nextCard}
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.status.title')}</h2><a href="#/invoices" class="btn sm">${at('dashboard.view_all')}</a></div>
+          <div class="table-wrap"><table><thead><tr><th>${at('common.field.status')}</th><th class="num">${at('dashboard.status.th_count')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>
+          <tbody>${statusRows}</tbody></table></div>
+        </div>
+        <div class="card card-pad">
+          <div class="section-title"><h2>${at('dashboard.top_clients.title')}</h2></div>
+          ${topClients}
+        </div>
       </div>
     </div>`;
-
-  void STATUS_LABEL;
-  void $;
 }

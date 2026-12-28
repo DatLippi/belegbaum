@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:edf5ded6109d -->
+<!-- translated-from: README.md sha256:6548c3a70d46 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -215,6 +215,7 @@ O Belegbaum é software, não aconselhamento fiscal nem jurídico.
 
 | Arquivo | Conteúdo |
 |---|---|
+| [`docs/tutorial.md`](docs/tutorial.md) | Guia passo a passo em onze capítulos com capturas, o mesmo caminho do tutorial do aplicativo (em alemão) |
 | [`docs/architektur.md`](docs/architektur.md) | Estrutura, caminho das requisições, mecanismos, banco de dados, solução de problemas |
 | [`docs/api.md`](docs/api.md) | API REST: login, tokens, permissões, rotas, convenções |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Servidor próprio com `deploy/belegbaum-host`: configuração, instâncias, backup, atualização |
@@ -284,8 +285,10 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -423,6 +426,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -453,6 +457,7 @@ Em aberto: [`ROADMAP.md`](ROADMAP.md) e o rastreador de issues (lista dos manten
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js

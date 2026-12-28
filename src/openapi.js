@@ -1929,6 +1929,25 @@ paths['/api/onboard/status'] = {
     },
   },
 };
+paths['/api/onboard/progress'] = {
+  get: {
+    tags: ['Onboarding'],
+    summary: 'Fakten für den Tutorial-Fortschritt: Zahlen je Datenart der Firma, null ohne Leserecht auf das Modul',
+    responses: {
+      200: out('OK', {
+        type: 'object',
+        properties: {
+          facts: {
+            type: 'object',
+            description: 'company_profile, company_logo, lock_date (boolean); team_members und je Datenart eine Zahl (clients, products, invoices, invoices_issued, invoices_emailed, credit_notes, recurring_invoices, reminders, quotes, quotes_accepted, payments, bank_transactions, expenses, einvoices_received, vendors, projects, time_entries) oder null',
+            additionalProperties: { oneOf: [{ type: 'integer' }, { type: 'boolean' }], nullable: true },
+          },
+        },
+      }),
+      401: ERR('Nicht angemeldet'),
+    },
+  },
+};
 paths['/api/onboard/welcome'] = {
   post: {
     tags: ['Onboarding'],

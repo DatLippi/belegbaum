@@ -38,16 +38,16 @@ export async function renderTime(container, ctx) {
         <span class="chip">${at('time.list.unbilled')} <strong>${money(res.unbilled, cur)}</strong></span>
         <div style="flex:1"></div>
         <button class="btn" id="invoice-selected" disabled>${at('time.list.invoice_selected')} (<span id="sel-count">0</span>)</button>
-        <button class="btn primary" id="new-time">${at('time.list.new')}</button>
+        <button class="btn primary" id="new-time">${icon('plus')} ${at('time.list.new')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table>
+      <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th></th><th>${at('common.field.date')}</th><th>${at('time.list.col.project')}</th><th>${at('common.field.description')}</th><th class="num">${at('time.list.col.duration')}</th><th class="num">${at('time.list.col.rate')}</th><th class="num">${at('common.field.amount')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map((t) => {
           const billable = t.billable && !t.invoiced_invoice_id;
           return html`<tr>
             <td>${billable ? html`<label class="check-hit"><input type="checkbox" data-pick="${t.id}" style="width:auto" aria-label="${at('time.list.pick', { date: date(t.entry_date) })}"></label>` : ''}</td>
             <td>${date(t.entry_date)}</td>
-            <td>${t.project_name || '–'}</td>
+            <td class="stack-title">${t.project_name || '–'}</td>
             <td>${t.description}</td>
             <td class="num">${hours(t.minutes, 2)} h</td>
             <td class="num">${money(t.hourly_rate, cur)}</td>
@@ -60,8 +60,8 @@ export async function renderTime(container, ctx) {
       ${total > page.limit ? html`<div class="flex-between mt-16">
         <span class="muted">${at('time.list.range', { from: page.offset + 1, to: Math.min(page.offset + rows.length, total), total })}</span>
         <div class="btn-group">
-          <button class="btn" id="page-prev" ${page.offset <= 0 ? 'disabled' : ''}>← ${at('common.action.back')}</button>
-          <button class="btn" id="page-next" ${page.offset + page.limit >= total ? 'disabled' : ''}>${at('time.list.next')} →</button>
+          <button class="btn" id="page-prev" ${page.offset <= 0 ? 'disabled' : ''}>${icon('back')} ${at('common.action.back')}</button>
+          <button class="btn" id="page-next" ${page.offset + page.limit >= total ? 'disabled' : ''}>${at('time.list.next')} ${icon('arrow')}</button>
         </div>
       </div>` : ''}`;
     const prev = $('#page-prev', container);

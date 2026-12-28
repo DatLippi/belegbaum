@@ -159,6 +159,10 @@
     "test/utils.test.js": {
       "name": "Hilfsfunktions-Tests",
       "description": "Prüft allgemeine Hilfsfunktionen des Servers, die viele Bereiche nutzen."
+    },
+    "test/invoiceCheck.test.js": {
+      "name": "Tests: Pflichtangaben einer Rechnung",
+      "description": "Prüft, dass jede fehlende Angabe genannt wird und die vorbelegte Fälligkeit stimmt."
     }
   }
 }

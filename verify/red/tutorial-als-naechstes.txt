@@ -1,0 +1,41 @@
+# made by 100x verify mutate
+# command: node --test --test-name-pattern='Als Nächstes' test/tutorialProgress.test.js
+# defect: public/js/tutorial/progress.js:64 number: 0 becomes 1
+# exit: 1
+# digest: 59fe7938626f3819
+FAIL  tutorial-als-naechstes. a planted defect made the check fail at public/js/tutorial/progress.js:64: number: 0 becomes 1 (exit 1)
+✖ Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt; Zählung bleibt gleich (7.269242ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.912251
+
+✖ failing tests:
+
+test at test/tutorialProgress.test.js:161:1
+✖ Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt; Zählung bleibt gleich (7.269242ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   1,
+      0,
+      0,
+  -   0,
+      null
+    ]
+  
+      at TestContext.<anonymous> (<project>/test/tutorialProgress.test.js:171:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 1, 0, 0, null ],
+    expected: [ 0, 0, 0, null ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

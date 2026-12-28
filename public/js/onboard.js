@@ -87,21 +87,26 @@ export function initDemoButtons(onLoaded) {
   });
 }
 
-/** Zeigt den Willkommens-Screen (Modal). */
+/**
+ * Zeigt den Willkommens-Screen (Modal). `onDone(true)` nach „Tutorial starten“ (app.js öffnet dann das Tutorial),
+ * `onDone(false)` nach „Später erkunden“.
+ * @param {(started: boolean) => void} [onDone]
+ */
 export async function showWelcomeScreen(onDone) {
   const draw = (withDemo, demoAllowed) => {
     const modal = openModal({
-      title: '',
+      title: at('onboard.welcome.title'),
       bodyHtml: html`
         <div class="onboard-welcome">
-          <div class="onboard-brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
-          <h1>${at('onboard.welcome.title')}</h1>
           <p class="muted">${at('onboard.welcome.subtitle')}</p>
-          <ul class="onboard-steps">
+          <ol class="onboard-steps">
             <li>${at('onboard.welcome.step1')}</li>
             <li>${at('onboard.welcome.step2')}</li>
             <li>${at('onboard.welcome.step3')}</li>
-          </ul>
+            <li>${at('onboard.welcome.step4')}</li>
+            <li>${at('onboard.welcome.step5')}</li>
+          </ol>
+          <p class="muted">${at('onboard.welcome.after')}</p>
           ${demoAllowed
             ? html`<label class="onboard-demo">
                 <input type="checkbox" id="onboard-demo" ${withDemo ? 'checked' : ''}>
@@ -133,8 +138,8 @@ export async function showWelcomeScreen(onDone) {
         }
         mark('welcome');
         modal.close();
-        onDone?.();
-        toast(at('onboard.toast.welcome_done'), 'success');
+        // Weiter geht es im Tutorial (app.js); eine Erfolgsmeldung darüber würde nur die Kopfzeile verdecken
+        onDone?.(true);
       } catch (err) {
         toast(err.message, 'error');
         startBtn.disabled = false;
@@ -145,7 +150,7 @@ export async function showWelcomeScreen(onDone) {
       await api.post('/onboard/welcome');
       mark('welcome');
       modal.close();
-      onDone?.();
+      onDone?.(false);
     };
   };
 
@@ -255,7 +260,12 @@ export function registerTooltip(feature, options) {
   target.addEventListener('mouseenter', show);
   target.addEventListener('focus', show);
   target.addEventListener('mouseleave', scheduleHide);
-  target.addEventListener('blur', scheduleHide);
+  // Tastatur: Wandert der Fokus weiter (nicht in die Box), schließt die Box sofort statt verzögert
+  target.addEventListener('blur', (e) => {
+    const next = /** @type {Node | null} */ (e.relatedTarget);
+    if (next && tip && !tip.contains(next)) close();
+    else scheduleHide();
+  });
 }
 
 /** Positioniert die Infobox am Ziel (`position: fixed`, also Fensterkoordinaten ohne Scrollversatz). */
@@ -288,22 +298,166 @@ async function waitFor(selector, timeoutMs = 3000) {
   }
 }
 
+/** Erstes sichtbares Element zu einer Selektorliste (Komma = Alternativen, in der angegebenen Reihenfolge). */
+function firstVisible(selectorList) {
+  for (const sel of selectorList.split(',').map((s) => s.trim()).filter(Boolean)) {
+    for (const el of document.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return /** @type {HTMLElement} */ (el);
+    }
+  }
+  return null;
+}
+
+/** Erstes leeres Eingabefeld der Selektorliste, sonst das erste sichtbare; mit Beschriftung (umgebendes `.field`). */
+function firstField(selectorList) {
+  const all = [...document.querySelectorAll(selectorList)].filter((el) => el.getClientRects().length);
+  const empty = all.find((el) => el instanceof HTMLInputElement && !['checkbox', 'file'].includes(el.type) && !el.value.trim());
+  const el = empty || firstVisible(selectorList);
+  return /** @type {HTMLElement | null} */ (el?.closest('.field') || el);
+}
+
+/**
+ * Lädt driver.js 1.x aus `public/vendor/` (siehe dortige README) einmalig.
+ * @returns {Promise<any>} Fabrik `driver()` oder `null`, wenn das Skript nicht lädt
+ */
+async function ensureDriver() {
+  if (createDriver) return createDriver;
+  try {
+    loadStyle('/vendor/driver.css');
+    await loadScript('/vendor/driver.js.iife.js');
+  } catch (_) {
+    /* Netzfehler: unten als fehlgeschlagen gemeldet */
+  }
+  createDriver = /** @type {any} */ (window).driver?.js?.driver || null;
+  if (!createDriver) toast(at('onboard.toast.tour_failed'), 'error');
+  return createDriver;
+}
+
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select, textarea';
+
+/**
+ * Kein Platz neben dem Ziel (Handy quer, sehr hohes Ziel): Die Erklärung steht dann als schmaler Streifen unten, das Ziel
+ * rückt unter die Kopfzeile.
+ * @param {HTMLElement} el
+ */
+function dockSpot(el) {
+  return window.innerHeight <= 500 || (window.innerWidth <= 700 && el.getBoundingClientRect().height > window.innerHeight * 0.45);
+}
+
+/** So lange nach dem Zeichnen der Ansicht darf eine Liste noch laden, bevor das Ersatzziel gilt. */
+const LIST_GRACE_MS = 900;
+
+/**
+ * „Zeig es mir“ aus dem Tutorial: öffnet die Seite des Schritts, wartet, bis das Ziel sichtbar ist, und hebt es mit
+ * einer Erklärung hervor. Fehlt das Ziel (leere Liste, fehlendes Recht), erscheint die Erklärung mittig mit Hinweis.
+ * Der Knopf der Erklärung führt zurück ins Tutorial; × schließt nur.
+ * `fallback`: anderes Ziel, wenn die Liste keinen passenden Beleg hat (z. B. „Neue Rechnung“), mit eigenem Text.
+ * `then`: Öffnet der Benutzer danach einen Eintrag der Liste, geht die Hervorhebung dort auf den Knopf der Aufgabe über.
+ * `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste.
+ * @param {{ route: string, target?: string, field?: boolean, title: string, text: string, backHash: string,
+ *   fallback?: { target: string, text: string }, then?: { target: string, text: string }, quiet?: boolean }} spot
+ *   `quiet`: ohne Ziel nichts zeigen
+ * @returns {Promise<boolean>} ob das Ziel gefunden wurde
+ */
+export async function spotlight({ route, target, field = false, title, text, backHash, fallback, then, quiet = false }) {
+  const factory = await ensureDriver();
+  if (!factory) return false;
+  const wanted = '#' + route;
+  if (location.hash !== wanted) location.hash = wanted;
+  const path = route.split('?')[0];
+  let el = null;
+  let drawnAt = 0;
+  const until = Date.now() + 4000;
+  while (target && !el && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 80));
+    if (location.hash !== wanted) return false; // inzwischen woanders hingegangen
+    // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
+    if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
+    drawnAt = drawnAt || Date.now();
+    el = field ? firstField(target) : firstVisible(target);
+    // Die Liste lädt nach der Ansicht; erst danach steht fest, dass der passende Beleg fehlt
+    if (!el && fallback && Date.now() - drawnAt > LIST_GRACE_MS) {
+      el = firstVisible(fallback.target);
+      if (el) { text = fallback.text; then = undefined; }
+    }
+  }
+  if (!el && quiet) return false;
+  let dock = false;
+  if (el) {
+    // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
+    dock = dockSpot(el);
+    el.scrollIntoView({ block: dock ? 'start' : 'center', inline: 'nearest' });
+    // Zeile einer breiten Liste: am Anfang zeigen (Nummer), nicht seitlich verschoben
+    const wrap = el.matches('tr') ? el.closest('.table-wrap') : null;
+    if (wrap) wrap.scrollLeft = 0;
+    await new Promise((r) => setTimeout(r, 150));
+    if (location.hash !== wanted) return false;
+  }
+  const d = factory({
+    animate: true,
+    overlayOpacity: 0.55,
+    allowClose: true,
+    showButtons: ['next', 'close'],
+    doneBtnText: at('tutorial.back'),
+    closeBtnLabel: at('common.action.close'),
+    popoverClass: `bb-spotlight${dock ? ' bb-spotlight--dock' : ''}`,
+    steps: [{
+      ...(el ? { element: el } : {}),
+      popover: { title, description: el ? text : `${text} ${at('tutorial.not_found')}`, side: 'bottom', align: 'start' },
+    }],
+    onNextClick: (_el, _step, { driver }) => {
+      driver.destroy();
+      location.hash = backHash;
+    },
+    onDestroyStarted: (_el, _step, { driver }) => {
+      driver.destroy();
+      // Esc oder ×: Der Fokus geht auf das gezeigte Ziel, sonst stünde er wieder am Seitenanfang
+      const goal = /** @type {HTMLElement | null | undefined} */ (el?.matches(FOCUSABLE) ? el : el?.querySelector(FOCUSABLE));
+      setTimeout(() => goal?.isConnected && goal.focus({ preventScroll: true }), 0);
+    },
+    onDestroyed: () => {
+      window.removeEventListener('hashchange', leave);
+      el?.removeEventListener('click', handOver, true);
+      el?.removeEventListener('focusin', handOver, true);
+      dialogs.disconnect();
+    },
+  });
+  // Verlässt man die Seite (Zurück-Taste, Link), gehört die Hervorhebung nicht mehr dazu
+  function leave() { if (location.hash !== wanted) d.destroy(); }
+  window.addEventListener('hashchange', leave);
+  // Fasst der Benutzer das Ziel an oder geht ein Fenster auf, gibt die Hervorhebung die Seite frei: driver.js sperrt
+  // sonst alles außerhalb des Ziels, auch das eben geöffnete Formular
+  /** @param {Event} e */
+  function handOver(e) {
+    const touched = e.type === 'focusin' ? /** @type {HTMLElement} */ (e.target) : null;
+    d.destroy();
+    if (touched) setTimeout(() => touched.focus(), 0); // driver.js gibt den Fokus an die vorige Stelle zurück
+  }
+  const dialogs = new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length)) d.destroy(); });
+  el?.addEventListener('click', handOver, true);
+  el?.addEventListener('focusin', handOver, true);
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot) dialogs.observe(modalRoot, { childList: true });
+  if (then && el) {
+    const next = then;
+    window.addEventListener('hashchange', () => {
+      const opened = location.hash.slice(1);
+      if (opened.startsWith(`${path}/`) && /\/\d+$/.test(opened)) spotlight({ route: opened, ...next, title, backHash, quiet: true });
+    }, { once: true });
+  }
+  d.drive();
+  return !!el;
+}
+
 /**
  * Startet die geführte Tour (driver.js 1.x aus `public/vendor/`, siehe dortige README).
  * Die Tour läuft auf dem Dashboard, weil dort alle Schritte ein Ziel haben.
  */
 export async function startTour() {
-  if (!createDriver) {
-    loadStyle('/vendor/driver.css');
-    await loadScript('/vendor/driver.js.iife.js');
-    createDriver = /** @type {any} */ (window).driver?.js?.driver;
-    if (!createDriver) {
-      toast(at('onboard.toast.tour_failed'), 'error');
-      return;
-    }
-  }
+  if (!(await ensureDriver())) return;
   if (!location.hash.startsWith('#/dashboard')) location.hash = '#/dashboard';
-  await waitFor('.kpi');
+  await waitFor('#view .card');
   const tour = createDriver({
     animate: true,
     overlayOpacity: 0.55,

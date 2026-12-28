@@ -204,6 +204,7 @@ Belegbaum is software, not tax or legal advice.
 
 | File | Content |
 |---|---|
+| [`docs/tutorial.md`](docs/tutorial.md) | Step-by-step guide in eleven chapters with screenshots, the same path as the tutorial in the app |
 | [`docs/architektur.md`](docs/architektur.md) | Structure, request path, mechanisms, database, troubleshooting |
 | [`docs/api.md`](docs/api.md) | REST API: sign-in, tokens, rights, routes, conventions |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Own server with `deploy/belegbaum-host`: setup, instances, backup, update |
@@ -273,8 +274,10 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -412,6 +415,7 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -442,6 +446,7 @@ Open: [`ROADMAP.md`](ROADMAP.md) and the issue tracker (maintainers' list: `offe
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js

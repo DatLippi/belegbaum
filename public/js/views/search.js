@@ -40,10 +40,10 @@ export async function renderSearch(container, ctx, query = {}) {
     const body = rows
       .map(
         (r) => html`<tr class="row-link" data-href="${link(r)}">${headers
-          .map((h) => html`<td class="${h.num ? 'num' : ''}">${h.value(r)}</td>`)}</tr>`
+          .map((h, i) => html`<td class="${h.num ? 'num' : ''}${i ? '' : ' stack-title'}">${h.value(r)}</td>`)}</tr>`
       );
     return html`<div class="card mt-16"><div class="section-title" style="padding:14px 16px 0"><h2>${title} <span class="badge neutral">${rows.length}</span></h2></div>
-      <div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+      <div class="table-wrap"><table class="stack"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
   };
 
   const parts = [

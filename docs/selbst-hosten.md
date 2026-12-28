@@ -49,7 +49,7 @@ geschlossen; der Code gilt nur, solange es noch kein Konto gibt. Vergessen? `dep
 |---|---|---|
 | Registrierung | geschlossen | Nur die Ersteinrichtung mit Einrichtungscode; weitere Personen lädst du in der Oberfläche als Mitarbeitende ein. Der Link „Registrieren“ bleibt sichtbar und erklärt per Pop-up, dass es hier nicht geht. |
 | Offline-Betrieb | an | Belegbaum baut keine Verbindungen nach außen auf: kein Mailversand, kein Postfach-Abruf, keine Online-Zahlungen, keine Webhooks. Die Knöpfe dafür bleiben sichtbar und zeigen beim Klick ein Pop-up. Rechnungen, PDF, E-Rechnung, Exporte und Sicherungen arbeiten normal; Rechnungen verschickst du als PDF selbst. |
-| Feedback | intern | Oben in der Kopfleiste neben der Hilfe sitzt der Knopf „Feedback“ (auf Handy und Touch im Hilfe-Menü). Meldungen bleiben in der Instanz; lesen mit `belegbaum-host feedback`. |
+| Feedback | intern | Der Eintrag „Feedback“ steht im Hilfe-Menü (Fragezeichen oben rechts). Meldungen bleiben in der Instanz; lesen mit `belegbaum-host feedback`. |
 | Netz | intern | Die Instanz erreicht nur ihre Datenbank und den HTTPS-Eingang. Selbst ein Fehler im Programm kann nichts ins Internet schicken. |
 | Sicherung | täglich | Belegbaum sichert seine Datenbank selbst täglich und behält 14 Stände. |
 
@@ -100,7 +100,7 @@ deploy/belegbaum-host start <name>      # starten
 
 ### Feedback
 
-Der Knopf „Feedback“ unten rechts nimmt Fehler, Störendes und Ideen auf, samt der Seite, auf der die Person gerade war.
+Der Eintrag „Feedback“ im Hilfe-Menü nimmt Fehler, Störendes und Ideen auf, samt der Seite, auf der die Person gerade war.
 `BELEGBAUM_FEEDBACK` in `instanz.env` legt fest, wohin das geht: `intern` (Standard, bleibt in der Instanz),
 eine https-Adresse (z. B. die Issue-Seite des Projekts auf GitHub; der Knopf öffnet sie) oder `aus`.
 

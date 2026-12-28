@@ -66,7 +66,7 @@ export async function renderExpenses(container, ctx) {
         <span class="chip">${at('expenses.list.total')} <strong>${money(res.total, cur)}</strong></span>
         <button class="btn" id="import-einvoice" title="${at('expenses.list.import_title')}">${at('expenses.list.import')}</button>
         <input type="file" id="einvoice-file" accept=".xml,.pdf,application/xml,text/xml,application/pdf" hidden>
-        <button class="btn primary" id="new-exp">${at('expenses.list.new')}</button>
+        <button class="btn primary" id="new-exp">${icon('plus')} ${at('expenses.list.new')}</button>
       </div>
       <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.date')}</th><th>${at('common.field.vendor')}</th><th>${at('common.field.category')}</th><th>${at('common.field.client')}</th><th class="num">${at('expenses.list.col.tax')}</th><th class="num">${at('common.field.amount')}</th><th></th></tr></thead>
@@ -87,7 +87,7 @@ export async function renderExpenses(container, ctx) {
             </tr>`) : html`<tr><td colspan="7">${emptyState(at('expenses.list.empty'), {
             illustration: 'expense',
             valueProp: at('common.empty.value.expenses'),
-            actionHtml: html`<button class="btn primary" id="new-exp-empty">${at('expenses.list.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-exp-empty">${icon('plus')} ${at('expenses.list.new')}</button>`,
             secondaryAction: demoButton('expense'),
           })}</td></tr>`}
         </tbody>

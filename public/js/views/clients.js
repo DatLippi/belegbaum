@@ -60,6 +60,7 @@ export async function openClientModal(client, onSaved) {
         try {
           const res = isEdit ? await api.put(`/clients/${client.id}`, data) : await api.post('/clients', data);
           toast(isEdit ? at('clients.toast.updated') : at('clients.toast.created'), 'success');
+          if (!data.address1.trim() || !data.postal_code.trim() || !data.city.trim()) toast(at('clients.toast.no_address'), 'info');
           close();
           onSaved(res.data);
         } catch (e) {
@@ -183,7 +184,7 @@ export async function renderClients(container, ctx) {
           .map((g) => html`<option value="${g.id}" ${String(g.id) === query.group_id ? 'selected' : ''}>${g.name}</option>`)}</select>
         <button class="btn" id="manage-groups">${at('clients.list.groups')}</button>
         <div style="flex:1"></div>
-        <button class="btn primary" id="new-client">+ ${at('clients.modal.new')}</button>
+        <button class="btn primary" id="new-client">${icon('plus')} ${at('clients.modal.new')}</button>
       </div>
       <div class="card">
         <div class="table-wrap">
@@ -193,7 +194,7 @@ export async function renderClients(container, ctx) {
               ${rows.length ? rows.map(clientRow) : html`<tr><td colspan="6">${emptyState(at('clients.list.empty'), {
             illustration: 'client',
             valueProp: at('common.empty.value.clients'),
-            actionHtml: html`<button class="btn primary" id="new-client-empty">+ ${at('clients.modal.new')}</button>`,
+            actionHtml: html`<button class="btn primary" id="new-client-empty">${icon('plus')} ${at('clients.modal.new')}</button>`,
             secondaryAction: demoButton('client'),
           })}</td></tr>`}
             </tbody>
@@ -300,7 +301,7 @@ export async function renderClientDetail(container, ctx, id) {
   container.innerHTML = html`
     <div class="flex-between">
       <div>
-        <a href="#/clients" class="muted">← ${at('clients.detail.back')}</a>
+        <a href="#/clients" class="muted">${icon('back')} ${at('clients.detail.back')}</a>
         <h2 style="margin:8px 0 2px">${c.name}</h2>
         <div class="muted">${c.contact_name || ''} ${c.email ? '· ' + c.email : ''}</div>
       </div>
@@ -308,7 +309,7 @@ export async function renderClientDetail(container, ctx, id) {
         ${showInvoices && showPayments ? html`<button class="btn" id="stmt">${at('clients.detail.statement')}</button>` : ''}
         <button class="btn" id="portal-btn">${at('clients.detail.portal')}</button>
         <button class="btn" id="edit-client">${icon('edit')} ${at('common.action.edit')}</button>
-        ${ctx.can('invoices', 'write') ? html`<a class="btn primary" href="#/invoices/new?client=${c.id}">+ ${at('clients.detail.add_invoice')}</a>` : ''}
+        ${ctx.can('invoices', 'write') ? html`<a class="btn primary" href="#/invoices/new?client=${c.id}">${icon('plus')} ${at('clients.detail.add_invoice')}</a>` : ''}
       </div>
     </div>
 
@@ -321,12 +322,12 @@ export async function renderClientDetail(container, ctx, id) {
     <div class="grid cols-2 mt-16">
       ${showInvoices ? html`<div class="card card-pad">
         <div class="section-title"><h2>${at('clients.detail.invoices')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('clients.detail.col_total')}</th><th class="num">${at('clients.list.col_open')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('clients.detail.col_total')}</th><th class="num">${at('clients.list.col_open')}</th></tr></thead>
         <tbody>${invRows}</tbody></table></div>
       </div>` : ''}
       <div class="card card-pad">
         ${showPayments ? html`<div class="section-title"><h2>${at('clients.detail.payments')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('clients.detail.col_number')}</th><th>${at('common.field.date')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
         <tbody>${payRows}</tbody></table></div>` : ''}
         <div class="section-title ${showPayments ? 'mt-24' : ''}"><h2>${at('common.field.address')}</h2></div>
         <p class="muted">
