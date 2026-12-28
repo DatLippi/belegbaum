@@ -1,9 +1,10 @@
-// Lasttest ohne zusätzliche Abhängigkeiten: misst Durchsatz und Latenzen der wichtigsten Endpunkte.
-// Voraussetzung: laufender Server mit Demo-Daten, für aussagekräftige Werte mit `scripts/perf-seed.js` gefüllt
-// und hohen Rate-Limits (BELEGBAUM_RATELIMIT_MAX). Anleitung: docs/betrieb.md → „Last- und Performancetest“.
+// Load test without additional dependencies: measures throughput and latency of the most important endpoints.
+// Requirement: a running server with demo data, for meaningful values filled with `scripts/perf-seed.js`
+// and with high rate limits (BELEGBAUM_RATELIMIT_MAX). Guide: docs/betrieb.md → "Last- und Performancetest".
 //
-// Aufruf: node scripts/loadtest.mjs [--url http://localhost:3000] [--seconds 5] [--concurrency 10] [--only dashboard,search]
-// Ausgabe: Tabelle je Szenario (Anfragen/s, p50/p95/p99 in ms, Fehler); Exit-Code 1, wenn Anfragen scheitern.
+// Usage: node scripts/loadtest.mjs [--url http://localhost:3000] [--seconds 5] [--concurrency 10] [--only
+// dashboard,search]
+// Output: table per scenario (requests/s, p50/p95/p99 in ms, errors); exit code 1 if requests fail.
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);

@@ -38,7 +38,7 @@ const CLIENT_FORM = (c = {}, groups = []) => html`
     <div id="cf-slot"></div>
   </form>`;
 
-/** Kunden-Maske (neu oder bearbeiten); auch aus dem Beleg-Editor, wenn es noch keinen Kunden gibt. */
+/** Client form (new or edit); also from the document editor if there is no client yet. */
 export async function openClientModal(client, onSaved) {
   const isEdit = !!client;
   const [cf, groups] = await Promise.all([loadCustomFields('client'), api.get('/client-groups').then((r) => r.data)]);
@@ -72,7 +72,7 @@ export async function openClientModal(client, onSaved) {
   return m;
 }
 
-/** Kundengruppen verwalten: anlegen, Rabatt ändern, Gruppenpreise pflegen, löschen. */
+/** Manage client groups: create, change the discount, maintain group prices, delete. */
 async function openGroupsModal(onChanged) {
   const [groups, products] = await Promise.all([api.get('/client-groups').then((r) => r.data), api.get('/products?limit=500').then((r) => r.data)]);
   openModal({
@@ -274,7 +274,7 @@ export async function renderClientDetail(container, ctx, id) {
   const c = (await api.get(`/clients/${id}`)).data;
   const cur = ctx.company.currency;
 
-  // Belege und Summen liefert der Server nur mit Leserecht auf das jeweilige Modul
+  // The server delivers documents and totals only with a read right for the respective module
   const showInvoices = Array.isArray(c.invoices);
   const showPayments = Array.isArray(c.payments);
   const invRows = !showInvoices
@@ -408,7 +408,7 @@ export async function renderClientDetail(container, ctx, id) {
       },
     });
 
-  // Anhänge + Zusatzfelder
+  // Attachments + custom fields
   container.insertAdjacentHTML(
     'beforeend',
     html`<div class="card card-pad mt-16"><div class="section-title"><h2>${at('clients.detail.attachments')}</h2></div><div id="client-attachments"></div></div>

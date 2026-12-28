@@ -1,4 +1,4 @@
-// Wörterbuch der Zahlungsliste und des Erfassen-Dialogs (public/js/views/payments.js).
+// Dictionary of the payment list and the recording dialog (public/js/views/payments.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('payments', {

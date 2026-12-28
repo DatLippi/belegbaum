@@ -1,14 +1,16 @@
-// Zentraler API-Client für die Belegbaum-Weboberfläche.
+// Central API client for the Belegbaum web interface.
 import { at, getAdminLocale } from './i18n/admin.js';
 import { currentLocale } from './i18n.js';
 import './i18n/locales/common.js';
 const BASE = '/api';
 
-/** Angezeigte Sprache für Fehlermeldungen des Servers: Portal/öffentliche Links = Firmensprache, sonst Benutzersprache. */
+/**
+ * Displayed language for the server's error messages: portal/public links = company language, otherwise user language.
+ */
 const uiLocale = () => (/^#\/(portal|public)\b/.test(location.hash) ? currentLocale() : getAdminLocale());
 
 async function request(method, url, body, opts = {}) {
-  // Multipart (FormData): Content-Type samt Boundary setzt der Browser selbst.
+  // Multipart (FormData): the browser sets the content type including the boundary itself.
   const res = await fetch(BASE + url, {
     method,
     headers: { ...(body !== undefined && !opts.form ? { 'Content-Type': 'application/json' } : {}), 'X-UI-Locale': uiLocale() },
@@ -27,7 +29,7 @@ async function request(method, url, body, opts = {}) {
     const err = /** @type {any} */ (new Error(msg));
     err.status = res.status;
     err.data = data; // z. B. `totp_required` beim Login
-    // Gesperrte Funktion (Offline-/Beta-Betrieb): Pop-up statt Fehlermeldung; die leere Meldung unterdrückt den Toast
+    // Blocked function (offline/beta mode): pop-up instead of an error message; the empty message suppresses the toast
     if (data && data.offline) {
       window.dispatchEvent(new CustomEvent('belegbaum:blocked', { detail: data.error || '' }));
       err.message = '';
@@ -38,7 +40,7 @@ async function request(method, url, body, opts = {}) {
     }
     throw err;
   }
-  // Etwas wurde gespeichert: app.js frischt den Tutorial-Fortschritt auf
+  // Something was saved: app.js refreshes the tutorial progress
   if (method !== 'GET') window.dispatchEvent(new CustomEvent('belegbaum:changed'));
   return data;
 }
@@ -52,14 +54,14 @@ export const api = {
   upload: (url, formData) => request('POST', url, undefined, { form: formData }),
 };
 
-/** Lädt eine beliebige Datei herunter (gleicher Mechanismus wie bei PDFs). */
+/** Downloads any file (same mechanism as for PDFs). */
 export function downloadFile(url, filename) {
   return downloadPdf(url, filename || 'download');
 }
 
 /**
- * Lädt eine PDF vom Server und öffnet sie im Browser (oder speichert sie). `filename` darf eine Funktion sein, die den
- * Namen aus der geladenen Datei ableitet (z. B. Endung nach Inhaltstyp).
+ * Loads a PDF from the server and opens it in the browser (or saves it). `filename` may be a function that derives the
+ * name from the loaded file (e.g. extension by content type).
  * @param {string} url
  * @param {string | ((blob: Blob) => string)} [filename]
  */

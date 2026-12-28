@@ -1,4 +1,4 @@
-// Wörterbuch des Dashboards (public/js/views/dashboard.js).
+// Dictionary of the dashboard (public/js/views/dashboard.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('dashboard', {

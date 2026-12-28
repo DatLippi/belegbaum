@@ -1,25 +1,25 @@
-// Onboarding: Willkommens-Screen, Tooltips, Tour, Demo-Daten.
+// Onboarding: welcome screen, tooltips, tour, demo data.
 import { api } from './api.js';
 import { html, toast, openModal } from './ui.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/onboard.js';
 import './i18n/locales/common.js';
 
-/** Fabrik `driver()` aus driver.js, nach dem ersten Laden gesetzt. @type {any} */
+/** Factory `driver()` from driver.js, set after the first loading. @type {any} */
 let createDriver;
 
 /** @type {string | null} */
 let currentUserId = null;
 
-/** Zuletzt geladener Onboarding-Status (für die Beispieldaten-Knöpfe in leeren Ansichten). */
+/** Onboarding state loaded last (for the sample data buttons in empty views). */
 let lastStatus = { welcome_seen: false, demo_data_loaded: false, demo_allowed: false };
 
-/** Keys im LocalStorage: bb-onboard:{type}:v1:{userId} */
+/** Keys in LocalStorage: bb-onboard:{type}:v1:{userId} */
 function key(type) {
   return `bb-onboard:${type}:v1:${currentUserId}`;
 }
 
-/** Prüft, ob ein Flag gesetzt ist (ohne Speicherzugriff, z. B. privater Modus: nicht gesehen). */
+/** Checks whether a flag is set (without storage access, e.g. private mode: not seen). */
 function seen(type) {
   try {
     return localStorage.getItem(key(type)) === '1';
@@ -28,28 +28,28 @@ function seen(type) {
   }
 }
 
-/** Setzt ein Flag (ohne Speicherzugriff gilt es nur für diese Sitzung – der Server merkt sich den Welcome-Screen). */
+/** Sets a flag (without storage access it applies only to this session – the server remembers the welcome screen). */
 function mark(type) {
   try {
     localStorage.setItem(key(type), '1');
   } catch (_) {
-    /* privater Modus o. Ä. */
+    /* private mode or the like */
   }
 }
 
-/** Prüft, ob Welcome-Screen schon gesehen (localStorage + Server). */
+/** Checks whether the welcome screen has been seen (localStorage + server). */
 export function seenWelcome() {
   return seen('welcome');
 }
 
-/** Lädt Onboarding-Status vom Server. */
+/** Loads the onboarding state from the server. */
 export async function loadOnboardStatus(userId) {
   currentUserId = String(userId);
   try {
-    // Der Endpunkt antwortet ohne `data`-Hülle: { welcome_seen, demo_data_loaded, demo_allowed }
+    // The endpoint answers without a `data` envelope: { welcome_seen, demo_data_loaded, demo_allowed }
     const res = await api.get('/onboard/status');
     lastStatus = res;
-    // Schon auf einem anderen Gerät gesehen: hier nicht noch einmal zeigen
+    // Already seen on another device: do not show it here again
     if (res.welcome_seen) mark('welcome');
     return res;
   } catch {
@@ -58,8 +58,8 @@ export async function loadOnboardStatus(userId) {
 }
 
 /**
- * Knopf „Beispieldaten laden“ für leere Ansichten – nur für Eigentümer und Admins (wie der Server).
- * Nur dort einsetzen, wo die Beispieldaten etwas anlegen: Kunden, Produkte, Rechnungen, Ausgaben.
+ * Button "Beispieldaten laden" for empty views – only for owners and admins (as on the server).
+ * Use it only where the sample data creates something: clients, products, invoices, expenses.
  * @param {'client' | 'product' | 'invoice' | 'expense'} kind
  */
 export function demoButton(kind) {
@@ -67,7 +67,7 @@ export function demoButton(kind) {
 }
 
 /**
- * Klicks auf `[data-demo]` (siehe demoButton) laden die Beispieldaten; danach zeichnet `onLoaded` die Ansicht neu.
+ * Clicks on `[data-demo]` (see demoButton) load the sample data; then `onLoaded` redraws the view.
  * @param {() => void} onLoaded
  */
 export function initDemoButtons(onLoaded) {
@@ -88,8 +88,8 @@ export function initDemoButtons(onLoaded) {
 }
 
 /**
- * Zeigt den Willkommens-Screen (Modal). `onDone(true)` nach „Tutorial starten“ (app.js öffnet dann das Tutorial),
- * `onDone(false)` nach „Später erkunden“.
+ * Shows the welcome screen (modal). `onDone(true)` after "Tutorial starten" (app.js then opens the tutorial),
+ * `onDone(false)` after "Später erkunden".
  * @param {(started: boolean) => void} [onDone]
  */
 export async function showWelcomeScreen(onDone) {
@@ -131,14 +131,14 @@ export async function showWelcomeScreen(onDone) {
       try {
         // Server-Flag setzen
         await api.post('/onboard/welcome');
-        // Demo-Daten laden falls gewünscht
+        // load demo data if wanted
         if (demoCheck?.checked) {
           await api.post('/onboard/demo-data');
           toast(at('onboard.toast.demo_loaded'), 'success');
         }
         mark('welcome');
         modal.close();
-        // Weiter geht es im Tutorial (app.js); eine Erfolgsmeldung darüber würde nur die Kopfzeile verdecken
+        // It continues in the tutorial (app.js); a success message about it would only cover the header
         onDone?.(true);
       } catch (err) {
         toast(err.message, 'error');
@@ -154,32 +154,31 @@ export async function showWelcomeScreen(onDone) {
     };
   };
 
-  // Prüfen ob Demo-Daten schon geladen sind
+  // check whether demo data is already loaded
   const status = await loadOnboardStatus(currentUserId);
   draw(status.demo_data_loaded, status.demo_allowed);
 }
 
-/** Wartezeit, bevor eine Infobox nach dem Verlassen schließt: Zeit, um mit der Maus auf die Box (zum ×) zu wechseln. */
+/** Waiting time before an info box closes after leaving: time to move the mouse to the box (to the ×). */
 const TIP_HIDE_DELAY_MS = 200;
 
-/** Schließt die gerade offene Infobox; es ist immer höchstens eine offen. @type {(() => void) | null} */
+/** Closes the info box currently open; at most one is open at any time. @type {(() => void) | null} */
 let closeOpenTip = null;
 
 /**
- * Registriert einen Tooltip für ein Feature.
- * Die Infobox erscheint beim Überfahren oder Fokussieren des Ziels und schließt beim Verlassen (mit kurzer Gnadenfrist,
- * solange die Maus auf die Box wechselt), bei Klick außerhalb, Esc, Scrollen und Seitenwechsel. Das × blendet sie für
- * immer aus.
- * @param {string} feature Name des Features (Merker `tooltip:<feature>` im Browserspeicher)
+ * Registers a tooltip for a feature.
+ * The info box appears when hovering over or focusing the target and closes on leaving (with a short grace period while
+ * the mouse moves to the box), on a click outside, Esc, scrolling and page change. The × hides it for good.
+ * @param {string} feature name of the feature (marker `tooltip:<feature>` in the browser storage)
  * @param {{ selector: string, textKey: string, position?: 'top'|'bottom', offset?: number }} options
- *   `textKey` ist ein Wörterbuch-Schlüssel; der Text wird beim Anzeigen über `at()` aufgelöst.
+ *   `textKey` is a dictionary key; the text is resolved via `at()` when displayed.
  */
 export function registerTooltip(feature, options) {
   const { selector, textKey, position = 'top', offset = 8 } = options;
   if (seen(`tooltip:${feature}`)) return;
 
   const target = /** @type {HTMLElement | null} */ (document.querySelector(selector));
-  // Jede Ansicht ruft initCoreTooltips() erneut auf: ein Element nur einmal belegen
+  // Every view calls initCoreTooltips() again: attach to an element only once
   if (!target || target.dataset.onboardTip) return;
   target.dataset.onboardTip = feature;
 
@@ -187,7 +186,7 @@ export function registerTooltip(feature, options) {
   let tip = null;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let hideTimer;
-  /** Maus steht auf der Box: dann schließt weder das Verlassen des Ziels noch dessen Fokusverlust (Klick aufs ×). */
+  /** The mouse is on the box: then neither leaving the target nor its loss of focus (click on the ×) closes it. */
   let overTip = false;
 
   const cancelHide = () => clearTimeout(hideTimer);
@@ -252,7 +251,8 @@ export function registerTooltip(feature, options) {
     });
     setTimeout(() => tip === el && document.addEventListener('click', onClickOutside), 0);
     document.addEventListener('keydown', onEsc);
-    // Die Box steht fest im Fenster: Scrollen (auch in der Seitenleiste) und Seitenwechsel lassen sie sonst verrutscht stehen
+    // The box is fixed in the window: scrolling (also in the sidebar) and page changes would otherwise leave it
+    // misplaced
     window.addEventListener('scroll', close, true);
     window.addEventListener('hashchange', close);
   };
@@ -260,7 +260,7 @@ export function registerTooltip(feature, options) {
   target.addEventListener('mouseenter', show);
   target.addEventListener('focus', show);
   target.addEventListener('mouseleave', scheduleHide);
-  // Tastatur: Wandert der Fokus weiter (nicht in die Box), schließt die Box sofort statt verzögert
+  // Keyboard: if the focus moves on (not into the box), the box closes at once instead of with a delay
   target.addEventListener('blur', (e) => {
     const next = /** @type {Node | null} */ (e.relatedTarget);
     if (next && tip && !tip.contains(next)) close();
@@ -268,7 +268,7 @@ export function registerTooltip(feature, options) {
   });
 }
 
-/** Positioniert die Infobox am Ziel (`position: fixed`, also Fensterkoordinaten ohne Scrollversatz). */
+/** Positions the info box at the target (`position: fixed`, so window coordinates without a scroll offset). */
 function positionTooltip(tip, target, offset) {
   const rect = target.getBoundingClientRect();
   const tipRect = tip.getBoundingClientRect();
@@ -277,7 +277,7 @@ function positionTooltip(tip, target, offset) {
   let top = rect.top - tipRect.height - offset;
   let left = rect.left + rect.width / 2 - tipRect.width / 2;
 
-  // Viewport-Korrektur
+  // viewport correction
   if (left < 8) left = 8;
   if (left + tipRect.width > window.innerWidth - 8) left = window.innerWidth - tipRect.width - 8;
   if (top < 8) {
@@ -290,7 +290,7 @@ function positionTooltip(tip, target, offset) {
   tip.style.left = `${left}px`;
 }
 
-/** Wartet kurz, bis ein Element im DOM steht (z. B. nach dem Wechsel aufs Dashboard). */
+/** Waits briefly until an element is in the DOM (e.g. after switching to the dashboard). */
 async function waitFor(selector, timeoutMs = 3000) {
   const until = Date.now() + timeoutMs;
   while (!document.querySelector(selector) && Date.now() < until) {
@@ -298,7 +298,7 @@ async function waitFor(selector, timeoutMs = 3000) {
   }
 }
 
-/** Erstes sichtbares Element zu einer Selektorliste (Komma = Alternativen, in der angegebenen Reihenfolge). */
+/** First visible element for a selector list (comma = alternatives, in the given order). */
 function firstVisible(selectorList) {
   for (const sel of selectorList.split(',').map((s) => s.trim()).filter(Boolean)) {
     for (const el of document.querySelectorAll(sel)) {
@@ -309,7 +309,9 @@ function firstVisible(selectorList) {
   return null;
 }
 
-/** Erstes leeres Eingabefeld der Selektorliste, sonst das erste sichtbare; mit Beschriftung (umgebendes `.field`). */
+/**
+ * First empty input field of the selector list, otherwise the first visible one; with its label (enclosing `.field`).
+ */
 function firstField(selectorList) {
   const all = [...document.querySelectorAll(selectorList)].filter((el) => el.getClientRects().length);
   const empty = all.find((el) => el instanceof HTMLInputElement && !['checkbox', 'file'].includes(el.type) && !el.value.trim());
@@ -318,8 +320,8 @@ function firstField(selectorList) {
 }
 
 /**
- * Lädt driver.js 1.x aus `public/vendor/` (siehe dortige README) einmalig.
- * @returns {Promise<any>} Fabrik `driver()` oder `null`, wenn das Skript nicht lädt
+ * Loads driver.js 1.x from `public/vendor/` (see the README there) once.
+ * @returns {Promise<any>} factory `driver()` or `null` if the script does not load
  */
 async function ensureDriver() {
   if (createDriver) return createDriver;
@@ -327,7 +329,7 @@ async function ensureDriver() {
     loadStyle('/vendor/driver.css');
     await loadScript('/vendor/driver.js.iife.js');
   } catch (_) {
-    /* Netzfehler: unten als fehlgeschlagen gemeldet */
+    /* network error: reported as failed below */
   }
   createDriver = /** @type {any} */ (window).driver?.js?.driver || null;
   if (!createDriver) toast(at('onboard.toast.tour_failed'), 'error');
@@ -337,28 +339,28 @@ async function ensureDriver() {
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not([type="hidden"]):not(:disabled), select, textarea';
 
 /**
- * Kein Platz neben dem Ziel (Handy quer, sehr hohes Ziel): Die Erklärung steht dann als schmaler Streifen unten, das Ziel
- * rückt unter die Kopfzeile.
+ * No room beside the target (phone in landscape, very tall target): the explanation is then a narrow strip at the
+ * bottom, the target moves below the header.
  * @param {HTMLElement} el
  */
 function dockSpot(el) {
   return window.innerHeight <= 500 || (window.innerWidth <= 700 && el.getBoundingClientRect().height > window.innerHeight * 0.45);
 }
 
-/** So lange nach dem Zeichnen der Ansicht darf eine Liste noch laden, bevor das Ersatzziel gilt. */
+/** How long after the view is drawn a list may still be loading before the substitute target applies. */
 const LIST_GRACE_MS = 900;
 
 /**
- * „Zeig es mir“ aus dem Tutorial: öffnet die Seite des Schritts, wartet, bis das Ziel sichtbar ist, und hebt es mit
- * einer Erklärung hervor. Fehlt das Ziel (leere Liste, fehlendes Recht), erscheint die Erklärung mittig mit Hinweis.
- * Der Knopf der Erklärung führt zurück ins Tutorial; × schließt nur.
- * `fallback`: anderes Ziel, wenn die Liste keinen passenden Beleg hat (z. B. „Neue Rechnung“), mit eigenem Text.
- * `then`: Öffnet der Benutzer danach einen Eintrag der Liste, geht die Hervorhebung dort auf den Knopf der Aufgabe über.
- * `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste.
+ * "Zeig es mir" from the tutorial: opens the page of the step, waits until the target is visible and highlights it with
+ * an explanation. If the target is missing (empty list, missing right), the explanation appears centred with a note.
+ * The button of the explanation leads back to the tutorial; × only closes.
+ * `fallback`: another target if the list has no suitable document (e.g. "Neue Rechnung"), with its own text.
+ * `then`: if the user then opens an entry of the list, the highlight moves there to the button of the task.
+ * `field`: the target is an input field; the first empty one of the list is highlighted.
  * @param {{ route: string, target?: string, field?: boolean, title: string, text: string, backHash: string,
  *   fallback?: { target: string, text: string }, then?: { target: string, text: string }, quiet?: boolean }} spot
- *   `quiet`: ohne Ziel nichts zeigen
- * @returns {Promise<boolean>} ob das Ziel gefunden wurde
+ *   `quiet`: show nothing without a target
+ * @returns {Promise<boolean>} whether the target was found
  */
 export async function spotlight({ route, target, field = false, title, text, backHash, fallback, then, quiet = false }) {
   const factory = await ensureDriver();
@@ -372,11 +374,11 @@ export async function spotlight({ route, target, field = false, title, text, bac
   while (target && !el && Date.now() < until) {
     await new Promise((r) => setTimeout(r, 80));
     if (location.hash !== wanted) return false; // inzwischen woanders hingegangen
-    // Erst suchen, wenn die Ansicht der Route fertig gezeichnet ist (app.js setzt dann `data-path`)
+    // Search only once the view of the route has been drawn completely (app.js then sets `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
     drawnAt = drawnAt || Date.now();
     el = field ? firstField(target) : firstVisible(target);
-    // Die Liste lädt nach der Ansicht; erst danach steht fest, dass der passende Beleg fehlt
+    // The list loads after the view; only then is it certain that the suitable document is missing
     if (!el && fallback && Date.now() - drawnAt > LIST_GRACE_MS) {
       el = firstVisible(fallback.target);
       if (el) { text = fallback.text; then = undefined; }
@@ -385,10 +387,10 @@ export async function spotlight({ route, target, field = false, title, text, bac
   if (!el && quiet) return false;
   let dock = false;
   if (el) {
-    // Ziel in die Mitte holen, damit die Erklärung daneben Platz hat und nicht über die Seitenleiste ausweicht
+    // Bring the target to the middle, so that the explanation has room beside it and does not move over the sidebar
     dock = dockSpot(el);
     el.scrollIntoView({ block: dock ? 'start' : 'center', inline: 'nearest' });
-    // Zeile einer breiten Liste: am Anfang zeigen (Nummer), nicht seitlich verschoben
+    // Row of a wide list: show it at the start (number), not shifted sideways
     const wrap = el.matches('tr') ? el.closest('.table-wrap') : null;
     if (wrap) wrap.scrollLeft = 0;
     await new Promise((r) => setTimeout(r, 150));
@@ -412,7 +414,7 @@ export async function spotlight({ route, target, field = false, title, text, bac
     },
     onDestroyStarted: (_el, _step, { driver }) => {
       driver.destroy();
-      // Esc oder ×: Der Fokus geht auf das gezeigte Ziel, sonst stünde er wieder am Seitenanfang
+      // Esc or ×: the focus goes to the target shown, otherwise it would be back at the top of the page
       const goal = /** @type {HTMLElement | null | undefined} */ (el?.matches(FOCUSABLE) ? el : el?.querySelector(FOCUSABLE));
       setTimeout(() => goal?.isConnected && goal.focus({ preventScroll: true }), 0);
     },
@@ -423,16 +425,16 @@ export async function spotlight({ route, target, field = false, title, text, bac
       dialogs.disconnect();
     },
   });
-  // Verlässt man die Seite (Zurück-Taste, Link), gehört die Hervorhebung nicht mehr dazu
+  // When the user leaves the page (back button, link), the highlight no longer belongs there
   function leave() { if (location.hash !== wanted) d.destroy(); }
   window.addEventListener('hashchange', leave);
-  // Fasst der Benutzer das Ziel an oder geht ein Fenster auf, gibt die Hervorhebung die Seite frei: driver.js sperrt
-  // sonst alles außerhalb des Ziels, auch das eben geöffnete Formular
+  // If the user touches the target or a dialog opens, the highlight releases the page: otherwise driver.js blocks
+  // everything outside the target, including the form just opened
   /** @param {Event} e */
   function handOver(e) {
     const touched = e.type === 'focusin' ? /** @type {HTMLElement} */ (e.target) : null;
     d.destroy();
-    if (touched) setTimeout(() => touched.focus(), 0); // driver.js gibt den Fokus an die vorige Stelle zurück
+    if (touched) setTimeout(() => touched.focus(), 0); // driver.js returns the focus to the previous position
   }
   const dialogs = new MutationObserver((list) => { if (list.some((m) => m.addedNodes.length)) d.destroy(); });
   el?.addEventListener('click', handOver, true);
@@ -451,8 +453,8 @@ export async function spotlight({ route, target, field = false, title, text, bac
 }
 
 /**
- * Startet die geführte Tour (driver.js 1.x aus `public/vendor/`, siehe dortige README).
- * Die Tour läuft auf dem Dashboard, weil dort alle Schritte ein Ziel haben.
+ * Starts the guided tour (driver.js 1.x from `public/vendor/`, see the README there).
+ * The tour runs on the dashboard, because all steps have a target there.
  */
 export async function startTour() {
   if (!(await ensureDriver())) return;
@@ -475,7 +477,7 @@ export async function startTour() {
       { element: () => document.querySelector('.kpi')?.parentElement, popover: { title: at('onboard.tour.step4_title'), description: at('onboard.tour.step4_text'), side: 'bottom' } },
       { element: '.sidebar a[href="#/settings"]', popover: { title: at('onboard.tour.step5_title'), description: at('onboard.tour.step5_text'), side: 'right' } },
     ],
-    // Mit eigenem onDestroyStarted beendet driver.js die Tour erst nach destroy()
+    // With a custom onDestroyStarted driver.js ends the tour only after destroy()
     onDestroyStarted: (_el, _step, { driver }) => {
       mark('tour');
       driver.destroy();
@@ -485,7 +487,7 @@ export async function startTour() {
   tour.drive();
 }
 
-/** Lädt ein Stylesheet einmalig. */
+/** Loads a stylesheet once. */
 function loadStyle(href) {
   if (document.querySelector(`link[href="${href}"]`)) return;
   const link = document.createElement('link');
@@ -494,7 +496,7 @@ function loadStyle(href) {
   document.head.appendChild(link);
 }
 
-/** Lädt ein Script dynamisch. */
+/** Loads a script dynamically. */
 function loadScript(src) {
   /** @type {Promise<void>} */
   return new Promise((resolve, reject) => {
@@ -508,8 +510,8 @@ function loadScript(src) {
 }
 
 /**
- * Kern-Tooltips: Feature-Name (Merker im Browserspeicher, unverändert seit der ersten Fassung), Ziel-Selektor,
- * Wörterbuch-Schlüssel. Der Text wird erst beim Anzeigen über `at()` geholt, damit ein Sprachwechsel greift.
+ * Core tooltips: feature name (marker in the browser storage, unchanged since the first version), target selector,
+ * dictionary key. The text is fetched via `at()` only when displayed, so that a language change takes effect.
  * @type {ReadonlyArray<[string, string, string]>}
  */
 const CORE_TOOLTIPS = [
@@ -523,7 +525,7 @@ const CORE_TOOLTIPS = [
   ['reports', '[data-href="#/reports"], a[href="#/reports"]', 'onboard.tooltip.reports'],
 ];
 
-/** Initialisiert Tooltips für Kern-Features. */
+/** Initialises tooltips for core features. */
 export function initCoreTooltips() {
   for (const [feature, selector, textKey] of CORE_TOOLTIPS) {
     registerTooltip(feature, { selector, textKey });

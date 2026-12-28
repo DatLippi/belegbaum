@@ -1,11 +1,12 @@
 'use strict';
 
 /**
- * Großer Datenbestand für Last- und Performancetests (nur Wegwerf-Datenbanken!).
- * Ergänzt die Demo-Firma (erst `npm run seed`) um Tausende Kunden und Zehntausende Belege per SQL-generate_series.
+ * Large amount of data for load and performance tests (throwaway databases only!).
+ * Adds thousands of clients and tens of thousands of documents to the demo company (`npm run seed` first) via SQL
+ * generate_series.
  *
- * Aufruf: PGDATABASE=belegbaum_perf node scripts/perf-seed.js [--scale 1]
- * Schutz: läuft nur gegen Datenbanken, deren Name auf `_perf` endet.
+ * Usage: PGDATABASE=belegbaum_perf node scripts/perf-seed.js [--scale 1]
+ * Protection: runs only against databases whose name ends in `_perf`.
  */
 
 const db = require('../src/db');
@@ -36,7 +37,7 @@ async function main() {
   `);
   const clientIds = `(SELECT array_agg(id ORDER BY id) FROM clients WHERE company_id=${cid} AND name LIKE 'Perf-Kunde %')`;
 
-  // Rechnungen über drei Jahre, Statusmischung; je Rechnung zwei Positionen
+  // Invoices over three years, mixed statuses; two items per invoice
   await db.exec(`
     WITH cl AS (SELECT ${clientIds} AS ids)
     INSERT INTO invoices (company_id, client_id, number, invoice_date, due_date, status, subtotal, tax_total, total, amount_paid, balance, public_token, currency)

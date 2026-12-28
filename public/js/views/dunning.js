@@ -4,7 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/dunning.js';
 
 const HISTORY_STATUS = { sent: 'dunning.history.status.sent', simulated: 'dunning.history.status.simulated', failed: 'dunning.history.status.failed' };
-/** Bezeichnung des Versandstatus einer Mahnung (unbekannte Werte bleiben unverändert). */
+/** Label of the sending status of a reminder (unknown values stay unchanged). */
 const historyStatus = (s) => (HISTORY_STATUS[s] ? at(HISTORY_STATUS[s]) : s);
 
 export async function renderDunning(container, ctx) {
@@ -54,7 +54,7 @@ export async function renderDunning(container, ctx) {
       const runBtn = $('#run-dunning', container);
       if (runBtn)
         runBtn.onclick = async () => {
-          // Geht an alle Kunden auf einmal: Anzahl nennen und bestätigen lassen
+          // Goes to all clients at once: name the number and have it confirmed
           if (!(await confirmDialog(at('dunning.run.confirm', { n: preview.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run');
           toast(at('dunning.run.toast_processed', { count: res.data.count }), 'success');

@@ -1,12 +1,12 @@
-// Frontend-Smoke-Test: lädt die SPA-Module in jsdom und navigiert durch alle Seiten.
-// Voraussetzung: laufender Server (http://localhost:3000) mit Demo-Daten (`npm run seed`).
-// Aufruf: npm run test:ui   (Oberflächensprache Englisch: BELEGBAUM_UI_LOCALE=en npm run test:ui)
+// Frontend smoke test: loads the SPA modules in jsdom and navigates through all pages.
+// Requirement: a running server (http://localhost:3000) with demo data (`npm run seed`).
+// Usage: npm run test:ui   (interface language English: BELEGBAUM_UI_LOCALE=en npm run test:ui)
 import { JSDOM } from 'jsdom';
 
 const BASE = process.env.BELEGBAUM_URL || 'http://localhost:3000';
-// Oberflächensprache des Demo-Benutzers für diesen Lauf (am Ende wieder Deutsch)
+// Interface language of the demo user for this run (German again at the end)
 const UI_LOCALE = process.env.BELEGBAUM_UI_LOCALE || 'de';
-// Node-eigene Klassen für Datei-Uploads der Probe (die globalen werden unten durch die jsdom-Varianten ersetzt)
+// Node's own classes for the probe's file uploads (the global ones are replaced by the jsdom variants below)
 const NodeFormData = globalThis.FormData;
 const NodeBlob = globalThis.Blob;
 
@@ -26,13 +26,13 @@ const globals = {
   CustomEvent: dom.window.CustomEvent,
   Event: dom.window.Event,
   HTMLElement: dom.window.HTMLElement,
-  // Der delegierte Klick-Listener in app.js prüft `e.target instanceof Element` (Klicks mit `bubbles: true`)
+  // The delegated click listener in app.js checks `e.target instanceof Element` (clicks with `bubbles: true`)
   Element: dom.window.Element,
   FormData: dom.window.FormData,
   Blob: dom.window.Blob,
   URL: dom.window.URL,
   URLSearchParams: dom.window.URLSearchParams,
-  // app.js beschriftet Listen-Zellen für die Handy-Ansicht per MutationObserver (labelStackTables in ui.js)
+  // app.js labels list cells for the phone view via a MutationObserver (labelStackTables in ui.js)
   MutationObserver: dom.window.MutationObserver,
 };
 for (const [k, v] of Object.entries(globals)) {
@@ -42,7 +42,7 @@ for (const [k, v] of Object.entries(globals)) {
 const errors = [];
 process.on('unhandledRejection', (e) => errors.push('unhandledRejection: ' + (e?.message || e)));
 dom.window.addEventListener('error', (e) => errors.push('windowError: ' + (e.error?.message || e.message)));
-// Fehlende Wörterbuch-Schlüssel bzw. Übersetzungen meldet `at()` (i18n/admin.js) per console.warn – sie zählen als Fehler
+// `at()` (i18n/admin.js) reports missing dictionary keys or translations via console.warn – they count as errors
 const i18nWarnings = [];
 const realWarn = console.warn;
 console.warn = (...args) => {
@@ -72,8 +72,8 @@ try {
     fetch('/api/settings/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale }) });
   if (!(await setUiLocale(UI_LOCALE)).ok) throw new Error(`Oberflächensprache ${UI_LOCALE} ließ sich nicht setzen`);
 
-  // XSS-Probe: Datensätze, deren Textfelder HTML enthalten – im Text- wie im Attribut-Kontext.
-  // Nach jeder Seite darf kein Element mit `data-xss` im DOM stehen (sonst fehlt irgendwo esc()/html``).
+  // XSS probe: records whose text fields contain HTML – in text as well as attribute context.
+  // After every page there must be no element with `data-xss` in the DOM (otherwise esc()/html`` is missing somewhere).
   const XSS = '<b data-xss="1">XSS</b>" data-xss="2';
   const api = async (method, url, body) => {
     const res = await fetch('/api' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
@@ -91,9 +91,10 @@ try {
   probe.expense = await api('POST', '/expenses', { amount: 1, vendor: XSS, category: XSS, notes: XSS });
   probe.project = await api('POST', '/projects', { name: 'XSS-Projekt ' + XSS, description: XSS, client_id: probe.client.id });
   probe.task = await api('POST', '/tasks', { project_id: probe.project.id, description: XSS });
-  // Mit Rechnungsbezug: Ohne ihn verteilt die API nur auf offene Rechnungen – der Entwurf zählt nicht, es entstünde keine Zahlung
+  // With a reference to an invoice: without it the API distributes only to open invoices – the draft does not count,
+  // and no payment would be created
   probe.payment = await api('POST', '/payments', { client_id: probe.client.id, invoice_id: probe.invoice.id, amount: 1, notes: XSS, transaction_reference: XSS });
-  // Empfangene E-Rechnung: Lieferantenname, Rechnungsnummer und Position stammen aus fremden Dateien
+  // Received e-invoice: vendor name, invoice number and item come from foreign files
   const xmlEsc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const ubl = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
     xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -111,7 +112,7 @@ try {
   const imported = await fetch('/api/expenses/einvoice', { method: 'POST', body: upload }).then((r) => r.json());
   if (!imported.data) throw new Error(`XSS-Probe: E-Rechnung → ${JSON.stringify(imported)}`);
   probe.einvoice = imported.data.expense;
-  // Report-Builder: Name und Filterwert einer gespeicherten Auswertung landen in <option> bzw. value-Attributen
+  // Report builder: name and filter value of a saved report end up in <option> or value attributes
   probe.report = await api('POST', '/reports/saved', {
     name: 'XSS-Auswertung ' + XSS,
     definition: { entity: 'expenses', filters: [{ field: 'category', op: 'eq', value: XSS }], group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] },
@@ -125,17 +126,17 @@ try {
     '/quotes', '/quotes/new', '/quotes/1', '/clients', '/clients/1',
     '/products', '/payments', '/banks', '/expenses', '/reports', '/archive', '/search', '/settings',
     '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
-    // Einstellungs-Tabs mit eigener Datenladung (Instanz-Admin: Demo-Benutzer = erster Benutzer)
+    // Settings tabs that load data of their own (instance admin: demo user = first user)
     '/settings?tab=payments', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
-    // Detailseiten der XSS-Probe
+    // Detail pages of the XSS probe
     `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`,
     `/quotes/${probe.quote.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
-    // Seiten vor der Anmeldung (ersetzen die App-Shell, deshalb am Ende)
+    // Pages before the sign-in (they replace the app shell, hence at the end)
     '/password-forgot', '/password-reset/ungueltiger-token-fuer-den-smoke-test',
     '/portal',
   ];
 
-  // Pflichttexte: beweisen, dass der Tab-Inhalt (nicht nur die Tab-Leiste) geladen wurde
+  // Mandatory texts: prove that the tab content (not just the tab bar) was loaded
   const EXPECT = {
     '/settings?tab=payments': 'Zahlungsanbieter',
     '/settings?tab=inbox': 'E-Rechnungs-Postfach',
@@ -158,11 +159,11 @@ try {
     pass++;
   }
 
-  /** Aktuelle Ansicht prüfen: Fehlerkarte, Pflichttext, XSS und doppelte Maskierung. `missing` meldet fehlende Inhalte. */
+  /** Check the current view: error card, mandatory text, XSS and double escaping. `missing` reports missing content. */
   const judge = (route, missing = false) => {
     const view = document.querySelector('#view') || document.querySelector('#portal-view') || document.querySelector('#app');
     const text = (view?.textContent || '').replace(/\s+/g, ' ').trim();
-    // Fehlerkarte des Routers (app.js) erkennen – auch bei Meldungen ohne Statuscode
+    // Recognise the router's error card (app.js) – also for messages without a status code
     const errorCard = [...(view?.querySelectorAll('.card h2') || [])].some((h) => ['Fehler', 'Error'].includes(h.textContent.trim()));
     const bad =
       missing ||
@@ -171,11 +172,12 @@ try {
       (UI_LOCALE === 'de' && EXPECT[route] && !text.includes(EXPECT[route])) ||
       /Fehler \d|Error \d|konnte nicht geladen|could not be loaded|is not a function|is not defined|Cannot read properties|TypeError/i.test(text);
     const injected = document.querySelector('[data-xss]');
-    // Gegenprobe zur XSS-Probe: Markup oder Entities als sichtbarer Text heißen doppelt maskiert (z. B. ein
-    // String mit Markup in einem html``-Template). Die Nutzlast selbst (`<b …>`) ist ausgenommen.
-    // Im Attribut-Kontext zeigt sich doppelte Maskierung als Entity im Feldwert.
+    // Counter-check to the XSS probe: markup or entities as visible text mean double escaping (e.g. a
+    // string with markup in an html`` template). The payload itself (`<b …>`) is exempt.
+    // In attribute context double escaping shows up as an entity in the field value.
     const values = [...(view?.querySelectorAll('input, textarea') || [])].map((el) => el.value).join(' ');
-    // Maskierte Attribut-Fragmente (z. B. 'disabled title="…"' als String) zerfallen in Attribute wie `hinterlegt&quot;`.
+    // Escaped attribute fragments (e.g. 'disabled title="…"' as a string) fall apart into attributes such as
+    // `hinterlegt&quot;`.
     const brokenAttr = [...(view?.querySelectorAll('*') || [])]
       .flatMap((el) => [...el.attributes])
       .find((a) => /[&;"']/.test(a.name) || /^["']/.test(a.value));
@@ -201,7 +203,8 @@ try {
     }
   };
 
-  // Report-Builder (Tab ohne eigene Route, vor „/portal“, das die App-Shell ersetzt): gespeicherte XSS-Auswertung laden – das führt sie auch aus
+  // Report builder (tab without a route of its own, before "/portal", which replaces the app shell): load the saved XSS
+  // report – that also runs it
   dom.window.location.hash = '#/reports';
   dom.window.dispatchEvent(new dom.window.Event('hashchange'));
   await wait(650);
@@ -220,7 +223,7 @@ try {
     judge(route);
   }
 
-  // XSS-Probe aufräumen (ohne Einfluss auf das Ergebnis)
+  // Clean up the XSS probe (without influence on the result)
   for (const [url, id] of [
     ['/payments', probe.payment.payment_id], ['/invoices', probe.invoice.id], ['/quotes', probe.quote.id], ['/tasks', probe.task.id],
     ['/projects', probe.project.id], ['/expenses', probe.expense.id], ['/vendors', probe.vendor.id],

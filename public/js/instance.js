@@ -1,6 +1,8 @@
-// Angaben zur Installation (/api/instance): Hinweiszeile unten, Pop-up für gesperrte Funktionen, Feedback-Knopf.
-// Gesperrte Funktionen bleiben in der Oberfläche sichtbar; der Server antwortet mit `offline: true`, `api.js` meldet das
-// als Ereignis `belegbaum:blocked`, und hier öffnet sich das Pop-up (Text aus BELEGBAUM_SPERRHINWEIS).
+// Details about the installation (/api/instance): notice line at the bottom, pop-up for blocked functions, feedback
+// button.
+// Blocked functions stay visible in the interface; the server answers with `offline: true`, `api.js` reports that as
+// the
+// event `belegbaum:blocked`, and the pop-up opens here (text from BELEGBAUM_SPERRHINWEIS).
 import { api } from './api.js';
 import { html, icon, toast, openModal } from './ui.js';
 import { at } from './i18n/admin.js';
@@ -9,7 +11,7 @@ import './i18n/locales/instance.js';
 /** @type {Promise<any> | null} */
 let cached = null;
 
-/** Angaben zur Installation, einmal je Seitenaufruf geladen. */
+/** Details about the installation, loaded once per page view. */
 export function loadInstance() {
   if (!cached) {
     cached = fetch('/api/instance', { credentials: 'same-origin' })
@@ -19,7 +21,7 @@ export function loadInstance() {
   return cached;
 }
 
-/** Pop-up für eine gesperrte Funktion. */
+/** Pop-up for a blocked function. */
 export async function showBlocked(text = '') {
   const info = await loadInstance();
   const modal = openModal({
@@ -33,7 +35,7 @@ export async function showBlocked(text = '') {
 
 window.addEventListener('belegbaum:blocked', (e) => showBlocked(/** @type {CustomEvent} */ (e).detail || ''));
 
-/** Hinweiszeile unten (BELEGBAUM_HINWEIS), unabhängig von Anmeldung und Ansicht. */
+/** Notice line at the bottom (BELEGBAUM_HINWEIS), independent of sign-in and view. */
 export async function mountNotice() {
   const { notice } = await loadInstance();
   if (!notice || document.getElementById('instance-notice')) return;
@@ -46,7 +48,7 @@ export async function mountNotice() {
 }
 
 /**
- * Feedback als Eintrag im Hilfe-Menü, je nach Instanz als Formular oder Link; bei „aus“ fehlt er.
+ * Feedback as an entry in the help menu, as a form or link depending on the instance; missing with "aus".
  * @param {HTMLElement | null} menu
  */
 export async function mountFeedbackMenuItem(menu) {

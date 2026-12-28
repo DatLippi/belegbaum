@@ -3,7 +3,7 @@ import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, empt
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/banks.js';
 
-/** Bezeichnung des Umsatzstatus (`open`/`matched`/`ignored` sind API-Werte); Unbekanntes bleibt unverändert. */
+/** Label of the transaction status (`open`/`matched`/`ignored` are API values); unknown values stay unchanged. */
 function bankStatus(status) {
   if (status === 'open') return at('banks.status.open');
   if (status === 'matched') return at('banks.status.matched');

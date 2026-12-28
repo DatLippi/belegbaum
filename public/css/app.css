@@ -1,13 +1,13 @@
 /*
- * Belegbaum – Oberfläche der Verwaltung, des Portals und der öffentlichen Beleglinks.
+ * Belegbaum – interface of the administration, the portal and the public document links.
  *
- * Zwei Optiken, je Benutzer wählbar (`users.look`, gesetzt als `<html data-look="…">`):
- *  - „leitsystem“ (Standard, :root): jeder Bereich hat seine Farbe wie in einem Leitsystem; dunkelgrüne
- *    Seitenleiste, Kopfband in der Bereichsfarbe (`.layout[data-bereich]`), kantige Flächen, 1-px-Linien,
- *    Status als Quadratmarke plus Versaltext. Orange steht nur für „offen“ und „überfällig“.
- *  - „klassisch“ (:root[data-look="klassisch"]): der frühere Branchenstandard mit blauem Akzent und runden Karten.
- * Farben, Rundungen und Schatten stehen als Variablen oben; Ansichten verwenden nur diese Variablen.
- * Entwurfsvertrag: .impeccable/surfaces/public-index-html.md
+ * Two looks, selectable per user (`users.look`, set as `<html data-look="…">`):
+ *  - "leitsystem" (default, :root): every area has its colour as in a wayfinding system; dark green
+ *    sidebar, header band in the area colour (`.layout[data-bereich]`), square surfaces, 1 px lines,
+ *    status as a square mark plus capitals. Orange stands only for "open" and "overdue".
+ *  - "klassisch" (:root[data-look="klassisch"]): the earlier industry standard with a blue accent and round cards.
+ * Colours, radii and shadows are variables at the top; views use only these variables.
+ * Design contract: .impeccable/surfaces/public-index-html.md
  */
 
 @font-face {
@@ -27,7 +27,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ---------- Optik „Leitsystem“ (Standard) ---------- */
+/* ---------- Look "Leitsystem" (default) ---------- */
 :root {
   --bg: #f1efea;
   --panel: #ffffff;
@@ -66,7 +66,7 @@
   --auth-bg: var(--sidebar);
   --chart-a: #3f9b5a;
   --chart-b: #4aa3d8;
-  /* Bereichsfarben: dieselbe Farbe für die Marke in der Seitenleiste und das Kopfband (--modul) */
+  /* Area colours: the same colour for the mark in the sidebar and the header band (--modul) */
   --marke-uebersicht: #e6dfce;
   --marke-verkauf: #5cb874;
   --marke-finanzen: #4aa3d8;
@@ -75,7 +75,7 @@
   --modul: var(--marke-uebersicht);
   --modul-ink: #1e2a24;
   --font: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  /* Abstände für Onboarding, leere Ansichten und Tooltips (gelten für beide Optiken) */
+  /* Spacing for onboarding, empty views and tooltips (applies to both looks) */
   --spacing-xs: 4px;
   --spacing-sm: 8px;
   --spacing-md: 16px;
@@ -89,7 +89,7 @@
 .layout[data-bereich="arbeit"] { --modul: var(--marke-arbeit); }
 .layout[data-bereich="system"] { --modul: var(--marke-system); }
 
-/* ---------- Optik „Klassisch“ (Branchenstandard) ---------- */
+/* ---------- Look "Klassisch" (industry standard) ---------- */
 :root[data-look="klassisch"] {
   --bg: #f1f5f9;
   --panel-soft: #f8fafc;
@@ -145,7 +145,7 @@ a:hover { text-decoration: underline; }
 .boot { display: grid; place-content: center; justify-items: center; gap: 12px; height: 100vh; color: var(--muted); }
 .boot .boot-name { font-weight: 800; font-size: 22px; color: var(--text); letter-spacing: -0.01em; }
 .boot .logo { width: 48px; height: 48px; }
-/* Fokus auf der dunklen Seitenleiste: helle Kontur statt der dunklen Primärfarbe */
+/* Focus on the dark sidebar: light outline instead of the dark primary colour */
 .sidebar :focus-visible { outline: 2px solid var(--sidebar-text); outline-offset: -2px; }
 
 /* ---------- Layout ---------- */
@@ -223,7 +223,7 @@ a:hover { text-decoration: underline; }
 .section-title h2 { font-size: 16px; margin: 0; }
 h2, h3 { letter-spacing: -0.01em; }
 
-/* Kennzahlen: im Leitsystem eine zusammenhängende Leiste mit Trennlinien */
+/* Key figures: in the Leitsystem one connected bar with dividing lines */
 .kpi { padding: 16px 20px; }
 .kpi .label { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
 .kpi .value { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; margin-top: 6px; }
@@ -291,15 +291,16 @@ tfoot td { border-top: 1px solid var(--text); }
 .row-link { cursor: pointer; }
 .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
 
-/* Lange Wörter (Variablennamen, Adressen) brechen um, statt die Seite breiter zu machen */
+/* Long words (variable names, addresses) wrap instead of making the page wider */
 .card p { overflow-wrap: break-word; }
-/* Listen als Karten auf Handy und Tablet: Spaltennamen kommen aus data-label (labelStackTables in ui.js) */
+/* Lists as cards on phone and tablet: column names come from data-label (labelStackTables in ui.js) */
 @media (max-width: 900px) {
   table.stack thead { display: none; }
   table.stack, table.stack tbody, table.stack td { display: block; width: 100%; }
   table.stack tbody tr { display: flex; flex-direction: column; position: relative; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   table.stack tbody tr:last-child { border-bottom: 0; }
-  /* In Karten kompakt (Dashboard; `stack-full` behält die Beschriftungen): Titel und Betrag oben, der Rest ohne Beschriftung darunter */
+  /* Compact in cards (dashboard; `stack-full` keeps the labels): title and amount at the top, the rest below without
+     a label */
   .card-pad table.stack:not(.stack-full) tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-inline: 0; }
   .card-pad .table-wrap table.stack:not(.stack-full) td { display: block; padding: 0; text-align: start; }
   .card-pad table.stack:not(.stack-full) td::before { content: none; }
@@ -318,18 +319,18 @@ tfoot td { border-top: 1px solid var(--text); }
   table.stack tr:has(td.right:not(.stack-foot)) td.stack-title { padding-inline-end: 120px; }
   table.stack td.stack-check { position: absolute; top: 3px; inset-inline-end: 5px; width: auto; padding: 0; }
   table.stack td:empty, table.stack td[data-label=""]:not(:has(*)) { display: none; }
-  /* Knöpfe der Zeile (PDF, Bearbeiten) sitzen oben rechts in der Kopfzeile der Karte */
+  /* Buttons of the row (PDF, edit) sit at the top right in the header line of the card */
   .table-wrap table.stack td.right { position: absolute; top: 6px; inset-inline-end: 8px; width: auto; padding: 0; gap: 0; }
   table.stack tr:has(.stack-check) td.right { inset-inline-end: 52px; }
   table.stack td[colspan] { display: block; text-align: center; }
-  /* Knöpfe mit Text: eigene Zeile unten in der Karte */
+  /* Buttons with text: a line of their own at the bottom of the card */
   .table-wrap table.stack td.right.stack-foot { position: static; justify-content: flex-end; flex-wrap: wrap; width: 100%; gap: 6px; padding-top: 8px; }
   .card-pad table.stack-full tbody tr { padding-inline: 0; }
 }
-/* Schmale Karten: Tabellen darin mit weniger Innenabstand, damit keine Spalte abgeschnitten ist */
+/* Narrow cards: tables in them have less padding, so that no column is cut off */
 @media (min-width: 901px) and (max-width: 1100px) { .card-pad .table-wrap th, .card-pad .table-wrap td { padding-inline: 4px; } }
 @media (max-width: 380px) { .card-pad .table-wrap table:not(.stack) th, .card-pad .table-wrap table:not(.stack) td { padding-inline: 2px; letter-spacing: 0; font-size: 12px; } }
-/* Tablet: dieselben Karten, die Angaben in zwei Spalten */
+/* Tablet: the same cards, the details in two columns */
 @media (min-width: 601px) and (max-width: 900px) {
   table.stack:not(.stack-full) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   table.stack td.stack-title, table.stack td.stack-foot, table.stack td[colspan] { grid-column: 1 / -1; }
@@ -337,33 +338,35 @@ tfoot td { border-top: 1px solid var(--text); }
 @media (max-width: 600px) {
   .card-pad .table-wrap th, .card-pad .table-wrap td { padding-inline: 8px; }
   .card-pad .table-wrap td:not(.num), .card-pad .table-wrap td .badge { white-space: normal; }
-  /* Leerzustand in breiten Tabellen (Bankabgleich, Berichte): bleibt im sichtbaren Ausschnitt statt mitzuscrollen */
+  /* Empty state in wide tables (bank matching, reports): stays in the visible part instead of scrolling along */
   .table-wrap td[colspan] > .empty { position: sticky; inset-inline-start: 0; max-width: calc(100vw - 66px); white-space: normal; }
-  /* Meldungen oben: unten liegen die Knöpfe von Dialogen */
+  /* Messages at the top: the buttons of dialogs are at the bottom */
   :root #toast-root, :root body.has-instance-notice #toast-root {
     top: 12px; bottom: auto; inset-inline: 12px; align-items: flex-end;
   }
-  /* Kopfzeile bleibt eine Zeile: Titel kürzt, Sprache und Hilfe stehen rechts */
+  /* The header stays on one line: the title is shortened, language and help are on the right */
   .topbar .flex-between { flex-wrap: nowrap; gap: 4px; }
-  /* Lange Titel („Bank reconciliation“) brechen auf zwei Zeilen um statt abgeschnitten zu werden */
+  /* Long titles ("Bank reconciliation") wrap to two lines instead of being cut off */
   .topbar #page-title { min-width: 0; font-size: 18px; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
   .topbar .lang-switch { max-width: 104px; }
   .topbar .topbar-actions { gap: 0; }
   .topbar { gap: 6px; padding-block: 6px; }
 }
 @media (max-width: 380px) {
-  /* Sehr schmale Handys: Sprachwahl schmaler, damit der Titel Platz hat; Wörter werden nur getrennt, wenn eines
-     allein nicht in die Zeile passt */
+  /* Very narrow phones: narrower language selection, so that the title has room; words are only hyphenated if one
+     alone does not fit in the line */
   .topbar #page-title { font-size: 16px; hyphens: manual; overflow-wrap: break-word; }
   .topbar .lang-switch { max-width: 84px; padding-inline: 6px 2px; font-size: 12px; }
 }
 
-/* Schlüssel-Wert-Tabelle (z. B. eingelesene E-Rechnung) */
+/* Key-value table (e.g. an e-invoice that was read in) */
 table.kv th { width: 30%; text-align: left; vertical-align: top; text-transform: none; letter-spacing: 0; font-size: 12px; border-bottom-color: var(--line); }
 
-/* ---------- Status-Marken ----------
- * Leitsystem: Quadrat plus Versaltext; die Form trägt den Zustand mit (gefüllt = erledigt, hohl = offen,
- * gestrichelt = Entwurf, halb = teilweise, durchgestrichen = storniert/abgelaufen). Klassisch: farbige Pillen. */
+/*
+ * ---------- Status marks ----------
+ * Leitsystem: square plus capitals; the shape carries the state too (filled = done, hollow = open,
+ * dashed = draft, half = partial, struck through = cancelled/expired). Klassisch: coloured pills.
+ */
 button.badge { border: 0; cursor: pointer; background: none; font-family: inherit; }
 .badge {
   display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 11px; font-weight: 700;
@@ -395,7 +398,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 :root[data-look="klassisch"] .badge.converted { background: #ede9fe; color: #6d28d9; }
 :root[data-look="klassisch"] .badge.neutral { background: #f1f5f9; color: #475569; }
 
-/* Hinweise auf Flächen (z. B. Integritätsprüfung im Archiv) */
+/* Notes on surfaces (e.g. integrity check in the archive) */
 .status-card { border-color: var(--success-fill); background: var(--success-soft); }
 .status-card.bad { border-color: var(--danger); background: var(--danger-soft); }
 .text-warning { color: var(--warning); }
@@ -412,7 +415,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* ---------- Modal ---------- */
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(20, 32, 26, .55); display: grid; place-items: center;
-  grid-template-columns: minmax(0, 1fr); /* die Spalte wächst nie über den Bildschirm hinaus (langer Text, breite Knöpfe) */
+  grid-template-columns: minmax(0, 1fr); /* the column never grows beyond the screen (long text, wide buttons) */
   z-index: 100; padding: 20px; overflow-y: auto;
 }
 :root[data-look="klassisch"] .modal-overlay { background: rgba(15, 23, 42, .5); }
@@ -437,7 +440,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* ---------- Toast ---------- */
 #toast-root { position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 200; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #toast-root > * { pointer-events: auto; }
-/* Fehlende Pflichtangaben (aus der XRechnung-Prüfung) */
+/* Missing mandatory details (from the XRechnung check) */
 .need-note { background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin: 0 0 16px; font-weight: 600; }
 .field.need input, .field.need select { border-color: var(--warning-fill); box-shadow: 0 0 0 3px var(--warning-soft); }
 .field.need label::after { content: " •"; color: var(--warning-fill); }
@@ -451,11 +454,11 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* ---------- Document editor ---------- */
 .item-row { display: grid; grid-template-columns: 2.5fr .7fr .9fr .7fr .6fr 1fr 34px; gap: 8px; align-items: start; margin-bottom: 8px; }
 .item-row input, .item-row select { padding: 7px 9px; font-size: 12px; }
-/* Kurze Zeile ohne Rabatt und Betrag (wiederkehrende Rechnungen und Angebote) */
+/* Short row without discount and amount (recurring invoices and quotes) */
 .item-row.item-row-short { grid-template-columns: 3fr .7fr 1fr .7fr 34px; }
 .item-f { position: relative; display: block; min-width: 0; }
 .item-f input { width: 100%; }
-/* Beschriftung trägt am Rechner die Kopfzeile; Vorleser lesen sie immer */
+/* On the desktop the header row carries the label; screen readers always read it */
 .item-f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .item-row .line-total { padding: 8px 9px; text-align: end; font-variant-numeric: tabular-nums; background: var(--panel-soft); border-radius: var(--radius-sm); font-size: 12px; }
 .totals-box { margin-inline-start: auto; width: 320px; }
@@ -500,33 +503,33 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .mt-24 { margin-top: 24px; }
 .right { text-align: end; }
 .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-/* Sehr schmale Handys: zwei Kennzahlen nebeneinander, ohne dass lange Beträge die Seite verbreitern */
+/* Very narrow phones: two key figures side by side, without long amounts widening the page */
 @media (max-width: 420px) {
   .kpi, :root[data-look="klassisch"] .kpi { padding: 14px; }
   .kpi .value { font-size: 17px; }
 }
-/* Schmale Bildschirme: Titel und Knöpfe untereinander statt gequetscht nebeneinander */
+/* Narrow screens: title and buttons below each other instead of squeezed side by side */
 @media (max-width: 600px) { .flex-between { flex-wrap: wrap; } }
-/* Touch-Bedienung: Eingaben und Knöpfe mindestens 44 px hoch */
+/* Touch operation: inputs and buttons at least 44 px high */
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .btn { min-height: 44px; }
-  /* Fingergröße: Menüknopf, Filterreiter, Symbolknöpfe und Auswahlkästchen */
+  /* Finger size: menu button, filter tabs, icon buttons and checkboxes */
   .menu-toggle { min-width: 44px; min-height: 44px; }
   .pill-tabs button { min-height: 44px; }
   .btn.sm { min-width: 44px; }
   td input[type="checkbox"], th input[type="checkbox"] { width: 22px; height: 22px; }
-  /* Kontrollkästchen mit Beschriftung (Einstellungen) und Dateiauswahl: die ganze Zeile ist die Tippfläche */
+  /* Checkboxes with a label (settings) and file selection: the whole line is the tap area */
   label.inline { min-height: 44px; }
   label.inline input[type="checkbox"] { width: 22px; height: 22px; }
   input[type="file"] { min-height: 44px; }
-  /* Kleinste Schrift auf dem Handy 12 px */
+  /* Smallest font on the phone 12 px */
   .badge, .kpi .label, .bars .lbl, th { font-size: 12px; }
 }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel-soft); border-radius: var(--radius-pill); padding: 4px 10px; font-size: 12px; }
 .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- Aufgaben-Board (Kanban) ---------- */
+/* ---------- Task board (kanban) ---------- */
 .kb-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .kb-col { background: var(--panel-soft); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; transition: background .12s, border-color .12s; }
 .kb-col.kb-over { background: var(--primary-soft); border-color: var(--primary); }
@@ -540,7 +543,8 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .kb-card.kb-dragging { opacity: .45; cursor: grabbing; }
 .kb-card-head { display: flex; align-items: flex-start; gap: 6px; }
 .kb-card-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; word-break: break-word; }
-/* Griff zum Ziehen auf Touch-Geräten (Maus zieht die ganze Karte); touch-action: none, damit die Geste nicht scrollt */
+/* Handle for dragging on touch devices (the mouse drags the whole card); touch-action: none, so that the gesture
+   does not scroll */
 .kb-handle { display: none; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -8px -8px -8px 0;
   border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; border-radius: var(--radius-sm); cursor: grab;
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -552,7 +556,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .kb-empty { color: var(--muted); font-size: 12px; text-align: center; padding: 14px 0; pointer-events: none; }
 .kb-list:has(.kb-card) .kb-empty { display: none; }
 
-/* ---------- Symbole (gezeichnet, als Maske in der Textfarbe; ersetzen Emoji-Knöpfe) ---------- */
+/* ---------- Icons (drawn, as a mask in the text colour; replace emoji buttons) ---------- */
 .icon { display: inline-block; width: 16px; height: 16px; flex: none; vertical-align: -3px; background: currentColor;
   -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
 .icon-trash { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M2.5 4h11M6 4V2h4v2M4 4l.7 10h6.6L12 4M6.5 7v4.5M9.5 7v4.5'/%3E%3C/svg%3E"); }
@@ -565,7 +569,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .icon-check { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='square'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E"); }
 .icon-arrow { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M2.5 8h10M9 4.5L12.5 8 9 11.5'/%3E%3C/svg%3E"); }
 .icon-back { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M13.5 8h-10M7 4.5L3.5 8 7 11.5'/%3E%3C/svg%3E"); }
-/* Navigation (Optik „Klassisch“ zeigt sie vor den Einträgen; Leitsystem nutzt die Bereichsmarken) */
+/* Navigation (the look "Klassisch" shows them before the entries; Leitsystem uses the area marks) */
 .icon-dashboard { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z'/%3E%3C/svg%3E"); }
 .icon-invoice { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M3.5 1.5h9v13l-1.5-1-1.5 1-1.5-1-1.5 1-1.5-1-1.5 1zM6 5h4M6 8h4M6 11h2'/%3E%3C/svg%3E"); }
 .icon-quote { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M6 8h4M6 11h4'/%3E%3C/svg%3E"); }
@@ -591,13 +595,14 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .menu-toggle .icon { width: 22px; height: 22px; vertical-align: middle; }
 .sr-only { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* Unterschriftsfeld im Kundenportal */
+/* Signature field in the customer portal */
 .sig-canvas { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; touch-action: none; }
 
-/* Schublade statt fester Seitenleiste schon unter 1200 px: Tablets quer (1024–1180 px) behalten so die volle Breite
-   für Tabellen; die übrigen Umbrüche kommen erst unter 900 px */
+/* Drawer instead of a fixed sidebar already below 1200 px: tablets in landscape (1024–1180 px) thus keep the full
+   width
+   for tables; the other breaks only come below 900 px */
 @media (max-width: 1199px) {
-  /* Geschlossenes Menü ist auch für Tastatur und Screenreader weg (visibility), nicht nur aus dem Bild geschoben */
+  /* A closed menu is gone for keyboard and screen reader too (visibility), not only moved out of the picture */
   .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
   .sidebar.open { transform: translateX(0); visibility: visible; }
   .main { margin-inline-start: 0; }
@@ -606,7 +611,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 
 @media (max-width: 900px) {
   .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Rechte Kachel jeder Zeile ohne Überstand, sonst ragt sie 1 px über den Rand */
+  /* Right tile of every row without an overhang, otherwise it sticks out 1 px over the edge */
   .grid.cols-4 > .card.kpi:nth-child(2n), .grid.cols-3 > .card.kpi, .grid.cols-2 > .card.kpi { margin-inline-end: 0; }
   .grid.cols-3 { grid-template-columns: minmax(0, 1fr); }
   .grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
@@ -624,20 +629,20 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   .item-row > .line-total { align-self: end; }
   .item-f > span { position: static; width: auto; height: auto; clip-path: none; display: block; margin-bottom: 3px; font-size: 12px; color: var(--muted); }
   .item-row, .item-row.item-row-short { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; }
-  /* Entfernen neben der USt., eine Linie trennt die Positionen */
+  /* Remove next to the VAT, a line separates the items */
   .item-row-short > [data-del-row] { align-self: end; justify-self: end; min-width: 44px; min-height: 44px; }
   .item-row-short + .item-row-short { border-top: 1px solid var(--border); padding-top: 12px; }
   .totals-box { width: 100%; }
 }
 
-/* Sprachumschalter (Topbar, Anmeldeseite) und RTL-Feinheiten (nur Infrastruktur, siehe i18n/admin.js) */
+/* Language switcher (top bar, sign-in page) and RTL details (infrastructure only, see i18n/admin.js) */
 .lang-switch { width: auto; padding: 6px 8px; font-size: 13px; }
 @media (max-width: 1199px) {
   :root[dir="rtl"] .sidebar { transform: translateX(100%); }
   :root[dir="rtl"] .sidebar.open { transform: translateX(0); }
 }
 
-/* Hinweiszeile der Instanz (BELEGBAUM_HINWEIS), z. B. „Beta-Testlauf · keine Transaktionen möglich“ */
+/* Notice line of the instance (BELEGBAUM_HINWEIS), e.g. "Beta test run · no transactions possible" */
 #instance-notice {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
   padding: 6px 16px; text-align: center; font-size: 13px; line-height: 1.4;
@@ -764,7 +769,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 .onboard-tooltip-content {
   padding: var(--spacing-sm) var(--spacing-md);
-  padding-inline-end: 28px; /* Platz für den Schließen-Knopf, sonst läuft der Text unter das × */
+  padding-inline-end: 28px; /* Room for the close button, otherwise the text runs under the × */
 }
 .onboard-tooltip-dismiss {
   position: absolute;
@@ -791,7 +796,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   line-height: 1;
 }
 
-/* ---------- Onboarding: Tour (driver.js 1.x, Grundstil in /vendor/driver.css) ---------- */
+/* ---------- Onboarding: tour (driver.js 1.x, base style in /vendor/driver.css) ---------- */
 .driver-popover.driver-popover {
   font-family: var(--font);
   border-radius: var(--radius);
@@ -842,7 +847,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   color: var(--muted);
 }
 
-/* Klassisch-Optik Anpassungen für Onboarding */
+/* Adjustments of the look "Klassisch" for onboarding */
 :root[data-look="klassisch"] .onboard-tooltip {
   border-radius: 8px;
 }
@@ -906,18 +911,18 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   flex-shrink: 0;
 }
 
-/* Auswahlkästchen in Listen: das Kästchen bleibt klein, die Trefferfläche ist ein 44-px-Feld (Label um das Kästchen) */
+/* Checkboxes in lists: the box stays small, the hit area is a 44 px field (label around the box) */
 .check-hit { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 @media (pointer: coarse) { .check-hit { min-width: 44px; min-height: 44px; margin: -11px; } table.stack .check-hit { margin: 0; } }
 .xr-notes { background: var(--warning-soft); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin-top: 12px; border-radius: var(--radius-sm); }
 .xr-notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .xr-notes .btn.sm { min-height: 0; }
-/* Die ganze Seitenleiste scrollt als eine Spalte; der Fußbereich steht unten, solange Platz ist. Sonst verschwinden die
-   letzten Einträge (Berichte, Archiv, Einstellungen) unsichtbar hinter dem Fußbereich. */
+/* The whole sidebar scrolls as one column; the footer area is at the bottom as long as there is room. Otherwise the
+   last entries (reports, archive, settings) disappear unseen behind the footer area. */
 .sidebar { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sidebar-line) transparent; }
 .sidebar .nav { flex: none; overflow: visible; }
 .sidebar .foot { margin-top: auto; }
-/* Niedrige Fenster mit Maus (Laptop 1440×900 und kleiner): Navigation dichter; Touch behält 44-px-Zeilen */
+/* Low windows with a mouse (laptop 1440×900 and smaller): denser navigation; touch keeps 44 px rows */
 @media (max-height: 1000px) and (pointer: fine) {
   .nav a { padding-block: 5px; }
   .nav .group { padding-top: 12px; }
@@ -925,17 +930,17 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   :root[data-look="klassisch"] .nav .group { padding-top: 10px; }
 }
 .nowrap { white-space: nowrap; }
-/* Touch: Navigationszeilen mindestens 44 px hoch */
+/* Touch: navigation rows at least 44 px high */
 @media (pointer: coarse) {
   .nav a { min-height: 44px; }
   .nav .group, .sidebar .foot .who-sub, .item-head { font-size: 12px; }
-  /* Fußlinks der Seitenleiste (Kundenportal, API-Doku) als volle Tippziele */
+  /* Footer links of the sidebar (customer portal, API docs) as full tap targets */
   .sidebar .foot .foot-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; font-size: 12px; }
 }
-/* Sehr schmale Handys (iPhone SE, Fold): Kennzahlen untereinander, damit Beträge in die Karte passen */
+/* Very narrow phones (iPhone SE, Fold): key figures below each other, so that amounts fit in the card */
 @media (max-width: 340px) { .grid.cols-4 { grid-template-columns: 1fr; } }
-/* Rechnungspositionen auf dem Handy: Beschreibung und Betrag oben, Menge, Preis und USt. beschriftet darunter –
-   alle Spalten sichtbar, ohne seitliches Wischen */
+/* Invoice items on the phone: description and amount at the top, quantity, price and VAT with labels below –
+   all columns visible, without swiping sideways */
 @media (max-width: 600px) {
   .table-wrap table.items-stack { min-width: 0; }
   table.items-stack thead { display: none; }
@@ -949,29 +954,32 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   table.items-stack td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); }
   table.items-stack td[colspan] { grid-column: 1 / -1; }
 }
-/* 320-px-Handys: Kopfleiste rückt enger zusammen, damit Seitentitel wie „Zeiterfassung“ in eine Zeile passen */
+/* 320 px phones: the header moves closer together, so that page titles such as "Zeiterfassung" fit on one line */
 @media (max-width: 340px) {
   .topbar { padding-inline: 8px; gap: 4px; }
   .topbar .lang-switch { max-width: 80px; }
   .topbar #help-btn { padding-inline: 12px; min-width: 44px; flex: none; }
   .topbar #page-title { font-size: 15px; }
 }
-/* Faltgeräte unter 300 px: Sprachwahl schmaler, Titel kleiner, damit „Einstellungen“ und „Zeiterfassung“ ganz bleiben */
+/* Foldables below 300 px: narrower language selection, smaller title, so that "Einstellungen" and "Zeiterfassung"
+   stay whole */
 @media (max-width: 300px) {
   .topbar .lang-switch { max-width: 46px; padding-inline: 2px; }
   .topbar #page-title { font-size: 13px; overflow-wrap: normal; }
 }
 
-/* ---------- Kopfzeile: Benutzermenü, Hilfe, Aufklappmenüs (seit 2026-12-22) ----------
- * Kopfzeile = Titel, Suche, Hilfe, Benutzermenü. Sprache, Optik, Kundenportal, API-Dokumentation und Abmelden stehen
- * im Benutzermenü (public/js/app.js, renderShell). */
+/*
+ * ---------- Header: user menu, help, drop-down menus (since 2026-12-22) ----------
+ * Header = title, search, help, user menu. Language, look, customer portal, API documentation and signing out are
+ * in the user menu (public/js/app.js, renderShell).
+ */
 .icon-map { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M1.5 3.5l4-1.5 5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM5.5 2v10M10.5 4v10'/%3E%3C/svg%3E"); }
 .icon-more { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Crect x='2' y='7' width='2.4' height='2.4'/%3E%3Crect x='6.8' y='7' width='2.4' height='2.4'/%3E%3Crect x='11.6' y='7' width='2.4' height='2.4'/%3E%3C/svg%3E"); }
 .icon-logout { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M9.5 2.5h-7v11h7M6.5 8h8M11.5 5l3 3-3 3'/%3E%3C/svg%3E"); }
 .icon-chevron { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E"); }
 
 .topbar .search { flex: 0 1 260px; min-width: 120px; }
-/* Unter 900 px ersetzt das Such-Symbol das Suchfeld */
+/* Below 900 px the search icon replaces the search field */
 @media (min-width: 901px) { .topbar .search-link { display: none; } }
 .topbar .icon-btn { min-width: 40px; justify-content: center; color: inherit; }
 .topbar .icon-btn .icon { width: 18px; height: 18px; }
@@ -990,7 +998,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 :root[data-look="klassisch"] .avatar { border-radius: 999px; background: var(--primary); }
 .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-menu { min-width: 280px; color: var(--text); }
-/* Handy im Querformat: Das Menü scrollt, „Abmelden“ bleibt unten stehen */
+/* Phone in landscape: the menu scrolls, "Abmelden" stays at the bottom */
 .topbar .dropdown-menu { max-height: calc(100dvh - 72px); overflow-y: auto; }
 .user-menu.user-menu { padding-bottom: 0; }
 .user-menu #logout { position: sticky; bottom: 0; background: var(--panel); }
@@ -1005,7 +1013,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .seg button.active { background: var(--primary); color: #fff; }
 .seg button:not(.active):hover { background: var(--primary-soft); }
 
-/* Seitenleiste: Tutorial-Fortschritt am Menüpunkt */
+/* Sidebar: tutorial progress at the menu item */
 .nav a .nav-label { flex: 1; min-width: 0; }
 .nav-badge { font-size: 11px; font-weight: 700; padding: 1px 6px; background: var(--sidebar-line); color: #fff; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
 .nav-badge:empty { display: none; }
@@ -1015,7 +1023,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
   .user-btn { padding: 4px; background: transparent; }
 }
 
-/* ---------- Aktionsleiste mit „Weitere“ (Belegansicht) ---------- */
+/* ---------- Action bar with "Weitere" (document view) ---------- */
 .action-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .action-bar .dropdown-menu { min-width: 230px; }
 .dropdown-item.danger { color: var(--danger); }
@@ -1023,7 +1031,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .dropdown-sep { height: 1px; background: var(--line); margin: 4px 0; }
 .doc-head { align-items: flex-start; gap: 16px; }
 
-/* ---------- Einstellungen: gruppierte Navigation links, Sprungmarken im Reiter ---------- */
+/* ---------- Settings: grouped navigation on the left, jump marks in the tab ---------- */
 .settings-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { position: sticky; top: 100px; display: flex; flex-direction: column; gap: 2px; }
 .settings-nav .settings-group { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 14px 12px 4px; }
@@ -1100,7 +1108,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-step.locked h3 { margin: 0; color: var(--muted); font-weight: 600; }
 .tut-locked-note { display: flex; align-items: center; gap: 8px; margin-top: 10px !important; font-size: 13px; }
 .tut-locked-note .icon { flex: none; }
-/* Schritte als Titelzeile; ausgeklappt ist nur der nächste */
+/* Steps as a title line; only the next one is expanded */
 .tut-step-body > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; cursor: pointer; list-style: none; }
 .tut-step-body > summary::-webkit-details-marker { display: none; }
 .tut-step-body > summary h3 { margin: 0; }
@@ -1123,10 +1131,10 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .tut-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tut-tools .tut-reset { margin-inline-start: auto; color: var(--danger); }
 .driver-popover.bb-spotlight { max-width: 360px; }
-/* Zurück ist hier der Nebenweg: Die Aufgabe ist der hervorgehobene Knopf, nicht dieser */
+/* Going back is the secondary way here: the task is the highlighted button, not this one */
 .driver-popover.bb-spotlight .driver-popover-footer .driver-popover-next-btn { background: transparent; border-color: transparent; color: var(--primary); padding-inline: 0; }
 .driver-popover.bb-spotlight .driver-popover-footer .driver-popover-next-btn:hover { background: transparent; text-decoration: underline; }
-/* Ohne Platz neben dem Ziel: Streifen am unteren Rand (dockSpot in onboard.js) */
+/* Without room next to the target: strip at the bottom edge (dockSpot in onboard.js) */
 .driver-popover.bb-spotlight--dock { inset: auto 8px 8px 8px !important; width: auto; max-width: none; display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 10px 44px 10px 14px; }
 .bb-spotlight--dock .driver-popover-arrow { display: none; }
 .bb-spotlight--dock .driver-popover-title, .bb-spotlight--dock .driver-popover-description { grid-column: 1; margin: 0; }
@@ -1150,7 +1158,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .tut-bar > span { transition: none; } }
 
-/* ---------- Dashboard: breite linke Spalte, „Als Nächstes“ rechts ---------- */
+/* ---------- Dashboard: wide left column, "Als Nächstes" on the right ---------- */
 .dash-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .bars .bar-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; min-height: 0; }
 .bars .bar-pair .bar { width: 45%; max-width: 16px; }
@@ -1174,46 +1182,46 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 .help-context-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .dropdown-item[hidden] { display: none; }
 
-/* ---------- Touch: Tippziele mindestens 44 px ---------- */
+/* ---------- Touch: tap targets at least 44 px ---------- */
 @media (pointer: coarse) {
   .topbar .icon-btn, .user-btn { min-width: 44px; min-height: 44px; }
   .settings-nav button, .seg button { min-height: 44px; }
   .dropdown-item { min-height: 44px; }
 }
-/* Touch: Textlinks in Tabellen und Rücksprung bekommen eine größere Trefferfläche, ohne das Layout zu verschieben */
+/* Touch: text links in tables and the way back get a larger hit area without shifting the layout */
 @media (pointer: coarse) {
   td a:not(.btn), .doc-head > div > a.muted { display: inline-block; padding-block: 12px; margin-block: -12px; }
 }
 
-/* Handy: Belegaktionen linksbündig */
+/* Phone: document actions aligned to the left */
 @media (max-width: 700px) {
   .action-bar { justify-content: flex-start; }
   .tut-tools .tut-reset { margin-inline-start: 0; }
 }
 
-/* Dashboard: zwei Spalten, die unabhängig voneinander stapeln (keine Leerflächen) */
+/* Dashboard: two columns that stack independently of each other (no empty areas) */
 .dash-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 1100px) {
   .dash-col { display: contents; }
   .dash-grid .next-card { order: -1; }
 }
 
-/* Tutorial: neues Kapitel gleitet ein (gleiche Kurve wie Meldungen) */
+/* Tutorial: a new chapter glides in (same curve as messages) */
 .tut-chapter { animation: slideIn .2s cubic-bezier(.16, 1, .3, 1); }
 @media (prefers-reduced-motion: reduce) { .tut-chapter { animation: none; } }
 
-/* Belegansicht: lange Beschreibungen brechen um, damit der Betrag im Bild bleibt */
+/* Document view: long descriptions wrap, so that the amount stays in view */
 .table-wrap table.items-stack td:nth-child(2) { white-space: normal; }
 @media (max-width: 900px) { .doc-head { flex-direction: column; align-items: stretch; } .doc-head .action-bar { justify-content: flex-start; } }
 
-/* Belegansicht: Karten so hoch wie ihr Inhalt */
+/* Document view: cards as high as their content */
 .doc-body { align-items: start; }
 @media (min-width: 1101px) { .grid.doc-body { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); } }
 .doc-body .table-wrap :is(th, td), .dash-side .table-wrap :is(th, td) { padding-inline: 8px; }
 .dash-side .table-wrap :is(th, td) { padding-inline: 4px; white-space: nowrap; }
 .dash-side .table-wrap th { letter-spacing: .02em; }
 
-/* Dateifelder: Knopf im Stil der übrigen Knöpfe (Beschriftung kommt vom Browser in dessen Sprache) */
+/* File fields: button in the style of the other buttons (the label comes from the browser in its language) */
 input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); }
 input[type="file"]::file-selector-button {
   font: inherit; font-weight: 600; margin-inline-end: 10px; padding: 7px 12px; cursor: pointer;
@@ -1223,7 +1231,7 @@ input[type="file"]::file-selector-button {
 input[type="file"]::file-selector-button:hover { border-color: var(--primary); background: var(--primary-soft); }
 
 
-/* Tutorial-Moment: was seit dem letzten Besuch erledigt wurde, springt sichtbar um */
+/* Tutorial moment: what has been done since the last visit flips visibly */
 .tut-fresh {
   display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; padding: 10px 12px; font-size: 13px; font-weight: 600;
   background: var(--success-soft); color: var(--success); border-inline-start: 3px solid var(--success-fill); border-radius: var(--radius-sm);
@@ -1244,7 +1252,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
   .tut-bar > span { transition: none; }
 }
 
-/* Tutorial am Handy: statt der Kapitelleiste eine aufklappbare Liste mit Titeln */
+/* Tutorial on the phone: an expandable list with titles instead of the chapter bar */
 .tut-ch-pick, .settings-pick { display: none; }
 @media (max-width: 900px) { .settings-pick { display: block; } }
 .tut-ch-pick, .settings-pick { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); }
@@ -1260,7 +1268,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
   .tut-chapters--list .tut-ch { min-width: 0; }
 }
 
-/* Rückkehr-Leiste während einer Führung aus dem Tutorial */
+/* Return bar during a tour from the tutorial */
 .guide-pill {
   position: fixed; inset-inline-start: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90;
   display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 24px)); padding: 10px 10px 10px 16px;
@@ -1280,7 +1288,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 @media (pointer: coarse) { .guide-pill-close { min-width: 44px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .guide-pill { animation: none; } }
 
-/* Handy: Reiterleisten brechen um, damit kein Filter außer Sicht liegt; Berichtstabellen kompakter */
+/* Phone: tab bars wrap, so that no filter is out of sight; report tables more compact */
 @media (max-width: 700px) {
   .pill-tabs { flex-wrap: wrap; }
   #report-body .card-pad { padding-inline: 10px; }
@@ -1295,12 +1303,12 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
   .guide-pill-text strong { line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .guide-pill .btn { min-width: 44px; min-height: 44px; justify-content: center; }
 }
-/* Platz unter der Seite, damit die Leiste den letzten Knopf nicht verdeckt */
+/* Room below the page, so that the bar does not cover the last button */
 body:has(#guide-pill) #view { padding-bottom: 96px; }
-/* Solange die Hervorhebung offen ist, führt nur ihr Knopf zurück; die Leiste erscheint danach */
+/* As long as the highlight is open, only its button leads back; the bar appears after that */
 body.driver-active .guide-pill { display: none; }
 
-/* Tutorial-Einstieg „Deine erste Rechnung“: vier Schritte als eine kurze Strecke */
+/* Tutorial entry "Deine erste Rechnung": four steps as one short stretch */
 .tut-mission { border-top: 6px solid var(--primary); }
 .tut-mission header { padding: 24px 28px 4px; display: flex; flex-direction: column; gap: 6px; }
 .tut-mission h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
@@ -1329,11 +1337,11 @@ body.driver-active .guide-pill { display: none; }
   .tut-ch-foot .btn { flex: 1 1 100%; white-space: normal; justify-content: center; }
   .tut-ch-foot > span:empty { display: none; }
 }
-/* Kleine Bildschirme: die Einleitung weicht den Schritten */
+/* Small screens: the introduction gives way to the steps */
 @media (max-width: 700px), (max-height: 500px) { .tut-hero .tut-lead { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tut-track-step.just-done .tut-mark { animation: none; } }
 
-/* Abschluss der ersten Rechnung: der fertige Beleg und der nächste Schritt */
+/* Completion of the first invoice: the finished document and the next step */
 .tut-finish { border-top-color: var(--success-fill); }
 .tut-finish h2 { display: flex; align-items: flex-start; gap: 10px; }
 .tut-finish h2 .tut-mark { flex: none; animation: tut-pop .45s cubic-bezier(.16, 1, .3, 1) both .2s; }

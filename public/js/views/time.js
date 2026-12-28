@@ -3,7 +3,7 @@ import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, empt
 import { at, getAdminLocale } from '../i18n/admin.js';
 import '../i18n/locales/time.js';
 
-/** Stunden aus Minuten in der Zahlenschreibweise der Oberflächensprache (ohne feste Nachkommastellen). */
+/** Hours from minutes in the number notation of the interface language (without fixed decimal places). */
 const hours = (minutes, maxDigits) =>
   (minutes / 60).toLocaleString(getAdminLocale() === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: maxDigits });
 
@@ -11,7 +11,7 @@ export async function renderTime(container, ctx) {
   const cur = ctx.company.currency;
   const [projects, clients] = await Promise.all([api.get('/projects').then((r) => r.data), api.get('/clients').then((r) => r.data)]);
   const selected = new Set();
-  // Seitenweise laden (große Bestände); Summen liefert der Server über alle Einträge
+  // Load page by page (large amounts of data); the server delivers totals over all entries
   const page = { limit: 100, offset: 0 };
 
   const draw = async () => {
@@ -79,7 +79,7 @@ export async function renderTime(container, ctx) {
       };
       tick();
       const iv = setInterval(() => {
-        if (!clock.isConnected) return clearInterval(iv); // Ansicht wurde verlassen bzw. neu gezeichnet
+        if (!clock.isConnected) return clearInterval(iv); // the view was left or redrawn
         seconds += 1;
         tick();
       }, 1000);

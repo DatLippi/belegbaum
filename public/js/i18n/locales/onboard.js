@@ -1,4 +1,4 @@
-// Wörterbuch für Onboarding (Willkommens-Screen, Tour, Tooltips, Demo-Daten).
+// Dictionary for onboarding (welcome screen, tour, tooltips, demo data).
 import { registerMessages } from '../admin.js';
 
 registerMessages('onboard', {

@@ -1,24 +1,26 @@
-// Tutorial-Fortschritt als reine Funktionen: Eingaben sind die Fakten vom Server (`GET /api/onboard/progress`),
-// die von Hand abgehakten Schritte und die Rechte; kein DOM, kein Speicher. Geprüft in test/tutorialProgress.test.js.
+// Tutorial progress as pure functions: inputs are the facts from the server (`GET /api/onboard/progress`), the steps
+// ticked off by hand and the rights; no DOM, no storage. Checked in test/tutorialProgress.test.js.
 //
-// Regel: Ein Schritt mit Datenregel (`fact`) ist erledigt genau dann, wenn der Server die Zahl bzw. den Wert bestätigt;
-// von Hand abhaken lässt er sich nicht. Ein Schritt ohne Datenregel ist erledigt genau dann, wenn er von Hand abgehakt
-// ist. Fehlt das nötige Recht (Fakt `null` oder Modul ohne die Stufe `level`), ist der Schritt gesperrt: nie erledigt, nie gezählt.
+// Rule: a step with a data rule (`fact`) is done exactly when the server confirms the number or value; it cannot be
+// ticked off by hand. A step without a data rule is done exactly when it has been ticked off by hand. If the
+// necessary right is missing (fact `null`, or module without the level `level`), the step is locked: never done, never
+// counted.
 
 /**
  * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string,
- *   then?: string, fallback?: string, field?: boolean, onUse?: boolean, needs?: { fact: string, route: string, target: string } }} TutorialStep
+ *   then?: string, fallback?: string, field?: boolean, onUse?: boolean, needs?: { fact: string, route: string, target:
+ *   string } }} TutorialStep
  * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState
  */
 
 /**
- * Zustand eines Schritts.
+ * State of a step.
  * @param {TutorialStep} step
  * @param {Facts} facts
- * @param {ReadonlySet<string>} manual  von Hand abgehakte Schritt-IDs
- * @param {(module: string, level: string) => boolean} [can]  Recht je Modul und Stufe (Standard: alles erlaubt)
+ * @param {ReadonlySet<string>} manual  step IDs ticked off by hand
+ * @param {(module: string, level: string) => boolean} [can]  right per module and level (default: everything allowed)
  * @returns {StepState}
  */
 export function stepState(step, facts, manual, can = () => true) {
@@ -32,13 +34,13 @@ export function stepState(step, facts, manual, can = () => true) {
   return manual.has(step.id) ? 'done' : 'open';
 }
 
-/** Darf ein Schritt von Hand abgehakt werden? Nur ohne Datenregel. */
+/** May a step be ticked off by hand? Only without a data rule. */
 export function isManual(step) {
   return !step.fact;
 }
 
 /**
- * Fortschritt eines Kapitels: erledigte und zählbare (nicht gesperrte) Schritte.
+ * Progress of a chapter: steps done and steps that can be counted (not locked).
  * @param {TutorialChapter} chapter
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual
@@ -52,9 +54,9 @@ export function chapterProgress(chapter, facts, manual, can) {
 }
 
 /**
- * Gesamtfortschritt und der nächste offene Schritt: der erste offene Schritt im bevorzugten Kapitel (das, an dem
- * gerade gearbeitet wird), sonst der erste offene in Kapitelreihenfolge. So reißt der Faden nicht ab, wenn ein
- * früheres Kapitel noch Lücken hat.
+ * Overall progress and the next open step: the first open step in the preferred chapter (the one being worked on),
+ * otherwise the first open one in chapter order. This way the thread does not break when an
+ * earlier chapter still has gaps.
  * @param {TutorialChapter[]} chapters
  * @param {Facts} facts
  * @param {ReadonlySet<string>} manual
@@ -77,12 +79,12 @@ export function overallProgress(chapters, facts, manual, can, preferChapter = nu
 }
 
 /**
- * Der Einstieg „Deine erste Rechnung“: wenige Schritte aus verschiedenen Kapiteln als eine kurze Strecke. Ziel ist der
- * letzte Schritt mit Datenregel (die ausgestellte Rechnung). Solange es offen ist, gilt die Strecke; danach nur noch,
- * wenn sie begonnen wurde (`started`) und ausschließlich Schritte zum Abhaken fehlen. Wer schon Rechnungen
- * ausgestellt hat oder einen der Schritte nicht darf, bekommt sie nicht (`null`), ebenso bei unbekanntem Stand.
+ * The entry "Deine erste Rechnung": a few steps from different chapters as one short track. The goal is the last step
+ * with a data rule (the issued invoice). As long as it is open, the track applies; after that only if
+ * it was begun (`started`) and nothing but steps to tick off is missing. Whoever has already issued invoices
+ * or may not do one of the steps does not get it (`null`), nor does anyone while the state is unknown.
  * @param {TutorialChapter[]} chapters
- * @param {string[]} ids  Schritt-IDs in der Reihenfolge der Strecke
+ * @param {string[]} ids  step IDs in the order of the track
  * @param {Facts | null} facts
  * @param {ReadonlySet<string>} manual
  * @param {(module: string, level: string) => boolean} [can]
@@ -107,7 +109,7 @@ export function missionState(chapters, ids, facts, manual, can, started = false)
 }
 
 /**
- * Ist die begonnene Strecke geschafft (alle Schritte erledigt)? Dann zeigt das Tutorial einmal den Abschluss.
+ * Has the track that was begun been completed (all steps done)? Then the tutorial shows the completion once.
  * @param {TutorialChapter[]} chapters
  * @param {string[]} ids
  * @param {Facts | null} facts
@@ -122,9 +124,9 @@ export function missionComplete(chapters, ids, facts, manual, can, started = fal
 }
 
 /**
- * Wohin „Zeig es mir“ führt: Fehlt nachweislich die Voraussetzung (`needs`, z. B. eine ausgestellte Rechnung vor der
- * Zahlung), dorthin, wo sie entsteht, mit dem Text `missing`; sonst zum Schritt selbst. Ein unbekannter Stand hält
- * niemanden auf.
+ * Where "Zeig es mir" leads: if the precondition is provably missing (`needs`, e.g. an issued invoice before the
+ * payment), to where it is created, with the text `missing`; otherwise to the step itself. An unknown state holds
+ * nobody up.
  * @param {TutorialStep} step
  * @param {Facts | null} facts
  * @returns {{ route: string, target: string | undefined, text: 'show' | 'missing' }}
@@ -135,8 +137,8 @@ export function spotFor(step, facts) {
 }
 
 /**
- * Hat die laufende Führung ihr Ziel erreicht? War der Schritt beim Start offen, genügt „erledigt“. War er schon
- * erledigt (`before` = Zahl beim Start, z. B. mit Demo-Daten), zählt nur, was seitdem dazukam.
+ * Has the running tour reached its goal? If the step was open at the start, "done" is enough. If it was already
+ * done (`before` = number at the start, e.g. with demo data), only what has been added since counts.
  * @param {TutorialStep} step
  * @param {Facts | null} facts
  * @param {ReadonlySet<string>} manual
@@ -151,7 +153,7 @@ export function guideDone(step, facts, manual, can, { repeat = false, before = n
 }
 
 /**
- * IDs aller erledigten Schritte in Kapitelreihenfolge.
+ * IDs of all completed steps in chapter order.
  * @param {Array<{steps: TutorialStep[]}>} chapters
  * @param {Facts} facts
  * @param {Set<string>} manual
@@ -162,8 +164,9 @@ export function doneIds(chapters, facts, manual, can) {
 }
 
 /**
- * Schritte, die seit dem letzten Besuch erledigt wurden, in der Reihenfolge von `now`.
- * Ohne früheren Stand (erster Besuch, `prev` null) gilt nichts als neu: sonst würde alles Vorhandene gefeiert.
+ * Steps done since the last visit, in the order of `now`.
+ * Without an earlier state (first visit, `prev` null) nothing counts as new: otherwise everything present would be
+ * celebrated.
  * @param {string[] | null} prev
  * @param {string[]} now
  */
@@ -174,10 +177,11 @@ export function freshlyDone(prev, now) {
 }
 
 /**
- * Kapitel beim Öffnen des Tutorials. `prefer` ist das Kapitel, an dem gerade gearbeitet wird (es bestimmt auch
- * „Als Nächstes“): das der eben beendeten Führung, sonst das erste mit frisch Erledigtem, sonst das zuletzt benutzte.
- * `current` ist das Kapitel aus der Adresse, sonst `prefer`; `null` heißt: Kapitel des nächsten offenen Schritts.
- * Unbekannte Kapitel-IDs (alte Speicherstände, Tippfehler in der Adresse) zählen nicht.
+ * Chapter when the tutorial opens. `prefer` is the chapter being worked on (it also determines
+ * "Als Nächstes"): that of the tour just ended, otherwise the first with something freshly done, otherwise the one used
+ * last.
+ * `current` is the chapter from the address, otherwise `prefer`; `null` means: chapter of the next open step.
+ * Unknown chapter IDs (old stored states, typos in the address) do not count.
  * @param {TutorialChapter[]} chapters
  * @param {{ query?: string | null, guide?: string | null, fresh?: ReadonlySet<string>, last?: string | null }} hints
  * @returns {{ current: string | null, prefer: string | null }}

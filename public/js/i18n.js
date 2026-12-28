@@ -1,8 +1,8 @@
-// Leichtgewichtiges i18n für die kundenorientierten Oberflächen
-// (öffentliche Beleglinks & Kundenportal). Die Sprache kommt aus
-// `company.locale`, kann aber pro Ansicht überschrieben werden.
+// Lightweight i18n for the customer-facing interfaces
+// (public document links & customer portal). The language comes from
+// `company.locale` but can be overridden per view.
 
-/** Übersetzungen je Sprache (exportiert für den Vollständigkeitstest DE/EN). */
+/** Translations per language (exported for the DE/EN completeness test). */
 export const DICT = {
   de: {
     // Belegarten
@@ -15,7 +15,7 @@ export const DICT = {
     valid_until: 'Gültig bis',
     recipient: 'Empfänger',
     vat_id: 'USt-IdNr.',
-    // Tabelle
+    // Table
     description: 'Beschreibung',
     qty: 'Menge',
     price: 'Preis',
@@ -28,7 +28,7 @@ export const DICT = {
     total: 'Gesamt',
     amount_paid: 'Bereits bezahlt',
     balance: 'Offen',
-    // Blöcke
+    // Blocks
     notes: 'Hinweise',
     terms: 'Zahlungsbedingungen',
     bank_details: 'Bankverbindung',
@@ -119,7 +119,7 @@ export const DICT = {
     transfer_text: 'Bitte überweisen Sie den Betrag auf das unten angegebene Konto:',
     reference: 'Verwendungszweck',
     understood: 'Verstanden',
-    // Signatur
+    // signature
     your_name: 'Ihr Name',
     signature: 'Unterschrift (mit Maus/Finger zeichnen)',
     clear_signature: 'Unterschrift löschen',
@@ -129,7 +129,7 @@ export const DICT = {
     accept_now: 'Angebot annehmen',
     name_required: 'Bitte Namen eingeben',
     signature_required: 'Bitte unterschreiben',
-    // Zahlung
+    // Payment
     payment_success: 'Zahlung erfolgreich – vielen Dank!',
     payment_cancelled: 'Zahlung abgebrochen',
     payment_pending: 'Zahlung wird vom Anbieter verarbeitet – der Status erscheint hier, sobald sie bestätigt ist.',

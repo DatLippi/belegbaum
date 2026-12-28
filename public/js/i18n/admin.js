@@ -1,41 +1,41 @@
-// Admin-Übersetzung (P3 „D1"): Infrastruktur für die mehrsprachige Verwaltungsoberfläche.
+// Admin translation (P3 "D1"): infrastructure for the multilingual administration interface.
 //
-// Abgrenzung: `public/js/i18n.js` bleibt das Wörterbuch der KUNDEN-Oberflächen (Portal, öffentliche
-// Beleglinks; Sprache aus `companies.locale`). Dieses Modul gehört der ADMIN-Oberfläche; die Sprache
-// ist eine Eigenschaft des Benutzers (`users.locale`, `GET /api/auth/me`, `PUT /api/settings/profile`).
-// Unterstützt sind Deutsch (Standard) und Englisch. RTL-Sprachen (ar, he, fa, ur) sind nur als
-// Infrastruktur vorbereitet (`lang`/`dir` am <html>-Element, logische CSS-Eigenschaften) und werden im
-// Umschalter nicht angeboten.
+// Scope: `public/js/i18n.js` stays the dictionary of the CUSTOMER interfaces (portal, public document
+// links; language from `companies.locale`). This module belongs to the ADMIN interface; the language is
+// a property of the user (`users.locale`, `GET /api/auth/me`, `PUT /api/settings/profile`).
+// German (default) and English are supported. RTL languages (ar, he, fa, ur) are only prepared as
+// infrastructure (`lang`/`dir` on the <html> element, logical CSS properties) and are not offered in
+// the switch.
 //
-// ── Konventionen für die Extraktions-Scheiben ───────────────────────────────────────────────────
-//  1. Jede View bekommt ihr EIGENES Wörterbuch: `public/js/i18n/locales/<view>.js`. Namespace =
-//     Dateiname der View (`views/clients.js` → `clients`; die App-Shell heißt `app`). So schreiben
-//     parallel arbeitende Agenten nie in dieselbe Datei. Gemeinsame Texte (Speichern, Abbrechen …)
-//     gehören in `locales/common.js` (Namespace `common`) – nur ergänzen, nichts umbenennen.
-//  2. Schlüssel heißen `bereich.element` (z. B. `list.title`, `form.name`, `toast.saved`);
-//     vollständig also `clients.list.title`. Kleinschreibung, Punkte als Trenner.
-//  3. Keine Satzbausteine zusammensetzen (`at('a') + ' ' + at('b')`): Wortstellung ist sprachabhängig.
-//     Stattdessen ganze Sätze mit Platzhaltern `{name}` ablegen: 'Kunde „{name}" löschen?'.
-//  4. Plural: Varianten `key.one` / `key.other` (weitere Kategorien der Sprache sind möglich) und der
-//     Aufruf `at('key', { n: 3 })`. `{n}` steht im Text: one: '{n} Rechnung', other: '{n} Rechnungen'.
-//     Fehlt eine Variante, wird `key.other`, dann `key` verwendet.
-//  5. `at()` liefert reinen Text (nie Markup im Wörterbuch). Ins HTML kommt er über das Template-Tag
-//     `html` aus `ui.js`, das automatisch maskiert: `html`<h2>${at('clients.list.title')}</h2>``.
-//     Kein zusätzliches `esc()` (sonst doppelt maskiert), Platzhalterwerte mit Nutzerdaten nicht
-//     vorab maskieren. Links in Sätzen: Text und Linktext als eigene Schlüssel (siehe `auth.switch.*`).
-//  6. Zahlen, Daten, Beträge über `fmtNumber`/`fmtMoney`/`fmtDate` (bzw. die Helfer in `ui.js`).
-//  7. Serverseitige Fehlermeldungen (`err.message` der API) bleiben vorerst deutsch.
+// ── Conventions for the extraction slices ───────────────────────────────────────────────────────
+//  1. Every view gets its OWN dictionary: `public/js/i18n/locales/<view>.js`. Namespace =
+//     file name of the view (`views/clients.js` → `clients`; the app shell is called `app`). This way
+//     agents working in parallel never write to the same file. Shared texts (save, cancel …)
+//     belong in `locales/common.js` (namespace `common`) – only add, rename nothing.
+//  2. Keys are called `area.element` (e.g. `list.title`, `form.name`, `toast.saved`);
+//     so in full `clients.list.title`. Lower case, dots as separators.
+//  3. Do not assemble sentence fragments (`at('a') + ' ' + at('b')`): word order depends on the language.
+//     Store whole sentences with placeholders `{name}` instead: 'Kunde „{name}" löschen?'.
+//  4. Plural: variants `key.one` / `key.other` (further categories of the language are possible) and the
+//     call `at('key', { n: 3 })`. `{n}` is in the text: one: '{n} Rechnung', other: '{n} Rechnungen'.
+//     If a variant is missing, `key.other` is used, then `key`.
+//  5. `at()` returns plain text (never markup in the dictionary). It gets into the HTML via the template tag
+//     `html` from `ui.js`, which escapes automatically: `html`<h2>${at('clients.list.title')}</h2>``.
+//     No additional `esc()` (otherwise escaped twice), do not escape placeholder values with user data
+//     beforehand. Links in sentences: text and link text as keys of their own (see `auth.switch.*`).
+//  6. Numbers, dates, amounts via `fmtNumber`/`fmtMoney`/`fmtDate` (or the helpers in `ui.js`).
+//  7. Server-side error messages (`err.message` of the API) stay German for now.
 //
-// ── Vorgehen je View ────────────────────────────────────────────────────────────────────────────
-//  a) `locales/<view>.js` anlegen und alle sichtbaren Texte der View als `de` UND `en` eintragen.
-//  b) In der View `import { at } from '../i18n/admin.js'` und `import '../i18n/locales/<view>.js'`
-//     (der Import registriert das Wörterbuch), Literale durch `at('<view>.…')` ersetzen.
-//  c) Nach einem Sprachwechsel wird die Ansicht neu gezeichnet – Texte deshalb bei jedem Rendern
-//     über `at()` holen, nie beim Modulstart in Konstanten cachen (Ausnahme: Schlüssel speichern
-//     und beim Rendern auflösen, siehe `labelKey` in `NAV`).
-//  d) `node scripts/i18n-check.mjs` ausführen: DE/EN-Parität, gleiche Platzhalter, ungenutzte Schlüssel.
+// ── Procedure per view ──────────────────────────────────────────────────────────────────────────
+//  a) Create `locales/<view>.js` and enter all visible texts of the view as `de` AND `en`.
+//  b) In the view `import { at } from '../i18n/admin.js'` and `import '../i18n/locales/<view>.js'`
+//     (the import registers the dictionary), replace literals with `at('<view>.…')`.
+//  c) After a language change the view is redrawn – so get texts via `at()` on every rendering,
+//     never cache them in constants when the module starts (exception: store keys and
+//     resolve them when rendering, see `labelKey` in `NAV`).
+//  d) Run `node scripts/i18n-check.mjs`: DE/EN parity, same placeholders, unused keys.
 //
-// ── Beispiel ────────────────────────────────────────────────────────────────────────────────────
+// ── Example ─────────────────────────────────────────────────────────────────────────────────────
 //   // public/js/i18n/locales/clients.js
 //   import { registerMessages } from '../admin.js';
 //   registerMessages('clients', {
@@ -50,31 +50,31 @@
 //   import '../i18n/locales/clients.js';
 //   html`<h2>${at('clients.list.title')}</h2> <span>${at('clients.count', { n: rows.length })}</span>`
 //
-// Das Modul ist ohne DOM importierbar (Tests, Werkzeug `scripts/i18n-check.mjs`).
+// The module can be imported without a DOM (tests, tool `scripts/i18n-check.mjs`).
 
 export const DEFAULT_LOCALE = 'de';
-/** Sprachen, die im Umschalter angeboten werden (mit Anzeigename in der eigenen Sprache). */
+/** Languages offered in the switch (with their display name in the language itself). */
 export const SUPPORTED_LOCALES = ['de', 'en'];
 export const LOCALE_NAMES = { de: 'Deutsch', en: 'English' };
-/** Rechts-nach-links-Sprachen: nur `dir`-Infrastruktur, noch ohne Übersetzung. */
+/** Right-to-left languages: only `dir` infrastructure, no translation yet. */
 export const RTL_LOCALES = ['ar', 'he', 'fa', 'ur'];
 
-/** BCP-47-Tags für `Intl` je Oberflächensprache. */
+/** BCP 47 tags for `Intl` per interface language. */
 const INTL_TAG = { de: 'de-DE', en: 'en-GB' };
 
 let current = DEFAULT_LOCALE;
-/** @type {Record<string, Record<string, string>>} Sprache → vollständiger Schlüssel → Text */
+/** @type {Record<string, Record<string, string>>} language → complete key → text */
 const messages = { de: {}, en: {} };
 const warned = new Set();
 const listeners = new Set();
 
-/** Primärsprache normalisieren; Unbekanntes fällt auf Deutsch zurück. */
+/** Normalise the primary language; anything unknown falls back to German. */
 export function normalizeLocale(locale) {
   const primary = String(locale || '').toLowerCase().split(/[-_]/)[0];
   return SUPPORTED_LOCALES.includes(primary) || RTL_LOCALES.includes(primary) ? primary : DEFAULT_LOCALE;
 }
 
-/** Vorschlag aus der Browsersprache (nur unterstützte Sprachen, sonst Deutsch). */
+/** Suggestion from the browser language (only supported languages, otherwise German). */
 export function detectBrowserLocale(navLang) {
   const primary = String(navLang ?? (typeof navigator !== 'undefined' ? navigator.language : '') ?? '')
     .toLowerCase()
@@ -92,14 +92,14 @@ function applyDocument() {
   document.documentElement.dir = dirFor(current);
 }
 
-/** Setzt die Sprache und `lang`/`dir` am <html>-Element (falls ein DOM vorhanden ist). */
+/** Sets the language and `lang`/`dir` on the <html> element (if there is a DOM). */
 export function initAdminI18n(locale) {
   current = normalizeLocale(locale);
   applyDocument();
   return current;
 }
 
-/** Wie `initAdminI18n`, benachrichtigt zusätzlich Abonnenten (`onAdminLocaleChange`). */
+/** Like `initAdminI18n`, but also notifies subscribers (`onAdminLocaleChange`). */
 export function setAdminLocale(locale) {
   const before = current;
   initAdminI18n(locale);
@@ -113,8 +113,8 @@ export function onAdminLocaleChange(fn) {
 }
 
 /**
- * Wörterbuch eines Namespace registrieren (idempotent; ein erneuter Aufruf überschreibt).
- * @param {string} namespace  z. B. `dashboard`
+ * Register the dictionary of a namespace (idempotent; another call overwrites).
+ * @param {string} namespace  e.g. `dashboard`
  * @param {Record<string, Record<string, string>>} dicts  `{ de: {…}, en: {…} }`
  */
 export function registerMessages(namespace, dicts) {
@@ -124,7 +124,7 @@ export function registerMessages(namespace, dicts) {
   }
 }
 
-/** Kopie aller registrierten Texte (für Werkzeuge/Tests). */
+/** Copy of all registered texts (for tools/tests). */
 export function getRegisteredMessages() {
   return Object.fromEntries(Object.entries(messages).map(([l, d]) => [l, { ...d }]));
 }
@@ -138,7 +138,7 @@ function warnOnce(id, text) {
   warned.add(id);
   console.warn(`[i18n] ${text}`);
 }
-/** Nur für Tests: „bereits gewarnt"-Merker leeren. */
+/** For tests only: clear the "already warned" marker. */
 export function resetI18nWarnings() {
   warned.clear();
 }
@@ -150,15 +150,15 @@ function lookup(locale, key, n) {
     let cat = 'other';
     try {
       cat = new Intl.PluralRules(INTL_TAG[locale] || locale).select(n);
-    } catch (_) { /* unbekannte Locale: other */ }
+    } catch (_) { /* unknown locale: other */ }
     for (const k of [`${key}.${cat}`, `${key}.other`]) if (dict[k] != null) return dict[k];
   }
   return dict[key];
 }
 
 /**
- * Text zum Schlüssel: aktuelle Sprache → Deutsch → Schlüssel selbst. Platzhalter `{name}`;
- * bei numerischem `vars.n` werden Pluralvarianten `key.one`/`key.other` bevorzugt.
+ * Text for the key: current language → German → the key itself. Placeholders `{name}`;
+ * with a numeric `vars.n` the plural variants `key.one`/`key.other` are preferred.
  */
 export function at(key, vars) {
   const n = vars ? vars.n : undefined;
@@ -175,21 +175,21 @@ export function at(key, vars) {
   return text.replace(/\{(\w+)\}/g, (m, name) => (vars[name] != null ? String(vars[name]) : m));
 }
 
-/* ---- Formatierung mit der Benutzersprache ---- */
+/* ---- Formatting in the user's language ---- */
 
 const tag = () => INTL_TAG[current] || current;
 
-/** Zahl mit fester Nachkommastellenzahl (Standard 2). */
+/** Number with a fixed number of decimal places (default 2). */
 export function fmtNumber(n, digits = 2) {
   return (Number(n) || 0).toLocaleString(tag(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** Betrag mit nachgestelltem Währungskürzel, z. B. `1.234,50 EUR` bzw. `1,234.50 EUR`. */
+/** Amount followed by the currency code, e.g. `1.234,50 EUR` or `1,234.50 EUR`. */
 export function fmtMoney(n, currency = 'EUR') {
   return fmtNumber(n, 2) + ' ' + currency;
 }
 
-/** Datum `YYYY-MM-DD[…]` → lokales Kurzformat (de: `29.09.2026`, en: `29/09/2026`); leer → `–`. */
+/** Date `YYYY-MM-DD[…]` → local short format (de: `29.09.2026`, en: `29/09/2026`); empty → `–`. */
 export function fmtDate(iso) {
   if (!iso) return '–';
   const s = String(iso).slice(0, 10);
@@ -197,7 +197,7 @@ export function fmtDate(iso) {
   if (!m) return s;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const dt = new Date(Date.UTC(y, mo - 1, d));
-  // Ungültige Kalendertage (z. B. 31.02.) nicht umrechnen, sondern unverändert ausgeben
+  // Do not convert invalid calendar days (e.g. 31.02.), output them unchanged
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
     return `${m[3]}.${m[2]}.${m[1]}`;
   }

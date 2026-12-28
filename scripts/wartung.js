@@ -1,26 +1,28 @@
 'use strict';
 
 /**
- * Wartung der Datenbank und der GoBD-Nachweiskette – Befehle für Betreiber.
+ * Maintenance of the database and the GoBD chain of evidence – commands for operators.
  *
- *   node scripts/wartung.js pruefen   [--schnell] [--json]       lesende Prüfung (npm run db:pruefen)
- *   node scripts/wartung.js update    [--schnell] [--json] [--immer-sichern] [--trotz-verbindungen] [--kette-bekannt "<Begründung>"]
- *                                                                 Update-Prozedur (npm run db:update)
- *   node scripts/wartung.js zurueck <Sicherung> --ja              Rückweg ohne Server (ohne anschließende Migration)
- *   node scripts/wartung.js protokoll [--json]                    letzte Update-Läufe
- *   node scripts/wartung.js siegel    [--json]                    letzter Hash von Kette und Archiv je Firma
- *                                                                 (zum Aufbewahren außerhalb der Datenbank)
- *   node scripts/wartung.js siegel --vergleiche < siegel.json     früheres Siegel gegen den heutigen Stand prüfen
+ *   node scripts/wartung.js pruefen   [--schnell] [--json]       read-only check (npm run db:pruefen)
+ *   node scripts/wartung.js update    [--schnell] [--json] [--immer-sichern] [--trotz-verbindungen] [--kette-bekannt
+ *   "<reason>"]
+ *                                                                 update procedure (npm run db:update)
+ *   node scripts/wartung.js zurueck <backup> --ja                 way back without a server (without a migration
+ *   afterwards)
+ *   node scripts/wartung.js protokoll [--json]                    latest update runs
+ *   node scripts/wartung.js siegel    [--json]                    last hash of chain and archive per company
+ *                                                                 (for keeping outside the database)
+ *   node scripts/wartung.js siegel --vergleiche < siegel.json     check an earlier seal against today's state
  *
- * Exit-Codes: 0 in Ordnung · 1 Befund bzw. Abbruch, nichts verändert · 2 Abbruch, Datenbank verändert ·
- * 64 falscher Aufruf. `deploy/belegbaum-host` wertet 1 und 2 unterschiedlich aus (altes Image zurück bzw. angehalten).
+ * Exit codes: 0 in order · 1 finding or abort, nothing changed · 2 abort, database changed ·
+ * 64 wrong call. `deploy/belegbaum-host` treats 1 and 2 differently (back to the old image, or stopped).
  *
- * Logik: src/wartung.js. Anleitung: docs/betrieb.md („Updates“).
+ * Logic: src/wartung.js. Guide: docs/betrieb.md ("Updates").
  */
 
-// Eigene Verbindungen kennzeichnen, damit die Prüfung auf fremde Verbindungen (laufender Server) sie nicht mitzählt
+// Mark our own connections, so that the check for foreign connections (running server) does not count them
 process.env.PGAPPNAME = `belegbaum-wartung-${process.pid}`;
-// Fehler meldet das CLI selbst in Klartext (src/monitoring.js lässt die JSON-Zeile dann weg)
+// The CLI reports errors itself in plain text (src/monitoring.js then omits the JSON line)
 process.env.BELEGBAUM_CLI = '1';
 
 const db = require('../src/db');
@@ -75,7 +77,7 @@ function ziel() {
   return `${process.env.PGDATABASE || 'belegbaum'} @ ${process.env.PGHOST || '127.0.0.1'}${port}`;
 }
 
-// Farbe nur im Terminal und ohne NO_COLOR (https://no-color.org); in Logs und Pipes bleibt die Ausgabe schlicht
+// Colour only in the terminal and without NO_COLOR (https://no-color.org); in logs and pipes the output stays plain
 const FARBE = process.stdout.isTTY && !process.env.NO_COLOR;
 const farbe = (code, text) => (FARBE ? `\x1b[${code}m${text}\x1b[0m` : text);
 const ZEICHEN = { '✓': farbe('32', '✓'), '✗': farbe('31', '✗'), '·': farbe('2', '·') };
@@ -88,7 +90,7 @@ function ergebnis(ok, text) {
   console.log(`${farbe(ok ? '1;32' : '1;31', 'Ergebnis:')} ${text}`);
 }
 
-/** Was als Nächstes zu tun ist – je Befundart ein Satz. */
+/** What to do next – one sentence per kind of finding. */
 function weiter(r) {
   const tipps = [];
   if (r.schema.unvollstaendig) {
@@ -150,7 +152,7 @@ async function befehlUpdate(opts) {
   const code = r.ok ? 0 : r.veraendert ? 2 : 1;
   if (opts.json) {
     const ausgabe = { ...r, exit: code };
-    delete ausgabe.siegel; // Siegel und Fingerabdruck stehen im Protokoll, nicht in der Ausgabe
+    delete ausgabe.siegel; // Seal and fingerprint are in the log, not in the output
     delete ausgabe.fingerabdruck;
     if (ausgabe.bekannteStoerung) ausgabe.bekannteStoerung = { begruendung: ausgabe.bekannteStoerung.begruendung, befunde: ausgabe.bekannteStoerung.befunde };
     console.log(JSON.stringify(ausgabe, null, 2));
@@ -161,7 +163,7 @@ async function befehlUpdate(opts) {
     console.log('');
     const ohnePdf = opts.schnell ? ' (ohne PDF-Tiefenprüfung)' : '';
     if (r.bekannteStoerung) {
-      // Die bestätigte Störung ist nicht behoben: die Kette ist weiterhin nicht intakt, auch wenn das Update gelang
+      // The confirmed fault has not been fixed: the chain is still not intact, even if the update succeeded
       ergebnis(true, 'Update abgeschlossen; Nachweiskette weiterhin NICHT intakt (bestätigte Störung, nicht repariert)' + ohnePdf + '.');
     } else {
       ergebnis(true, (r.migrationen.length || r.fortsetzung ? 'Update abgeschlossen, Nachweiskette intakt' : 'Datenbank ist aktuell, Nachweiskette intakt') + ohnePdf + '.');
@@ -176,7 +178,8 @@ async function befehlUpdate(opts) {
   for (const d of r.details || []) console.log(`  ${' '.repeat(15)} · ${d}`);
   console.log('');
   if (!r.veraendert) {
-    // Nicht erreichbar: dieser Lauf hat nichts verändert, den Stand (auch eine stehende Marke) aber nicht gesehen
+    // Not reachable: this run changed nothing, but it did not see the state either (including a marker that may be
+    // there)
     ergebnis(false, r.art === 'unerreichbar'
       ? 'abgebrochen. Die Datenbank ist nicht erreichbar: dieser Lauf hat nichts verändert, ihren Stand (auch ein offenes Update) konnte er nicht prüfen.'
       : 'abgebrochen. Die Datenbank wurde nicht verändert; der bisherige Programmstand kann weiterlaufen.');
@@ -184,17 +187,18 @@ async function befehlUpdate(opts) {
     return 1;
   }
   ergebnis(false, 'abgebrochen, nachdem die Datenbank verändert wurde. Der Server startet so nicht (Marke „Update unvollständig“).');
-  // Fehlt nach dem Update Bestand (Benutzer, Firmen, Belege), meldet auch ein Fortsetzen denselben Befund: dann hilft nur der Rückweg
+  // If data (users, companies, documents) is missing after the update, resuming reports the same finding: then only the
+  // way back helps
   const fortsetzen = !['bestand', 'fingerabdruck', 'anker'].includes(r.art || '');
   const nr = (n) => `  ${fortsetzen ? n : 1}.`;
   const grundRueckweg = r.art === 'bestand' ? 'der Bestand fehlt' : r.art === 'anker' ? 'der Ausgangsstand des Updates fehlt im Protokoll' : 'Kette oder Archiv sind angefasst worden';
   console.log(fortsetzen ? 'Weiter, eins von beiden:' : `Weiter (Fortsetzen hilft hier nicht, ${grundRueckweg}): nur der Rückweg.`);
   if (process.env.INSTANZ) {
-    // Läuft unter belegbaum-host: nur dessen Befehle, die npm-Schritte gelten hier nicht
+    // Running under belegbaum-host: only its commands, the npm steps do not apply here
     if (fortsetzen) console.log('  1. Fortsetzen: Ursache beheben (Meldung oben), dann erneut deploy/belegbaum-host update.');
     console.log(`${nr(2)} Zurück auf den Stand vor dem Update: deploy/belegbaum-host zurueck ${process.env.INSTANZ}`);
   } else if (wartung.imContainer()) {
-    // Docker-Compose-Installation: die Befehle laufen auf dem Host, nicht im Container
+    // Docker Compose installation: the commands run on the host, not in the container
     const wege = wartung.composeWege(r.sicherung);
     if (fortsetzen) {
       console.log('  1. Fortsetzen: Ursache beheben (Meldung oben), dann auf dem Host erneut');
@@ -221,7 +225,7 @@ async function befehlUpdate(opts) {
   return 2;
 }
 
-/** Ein Satz je Fehlerart für Abbrüche ohne Änderung. */
+/** One sentence per kind of error for aborts without a change. */
 const WEITER = {
   verbindungen: 'Server und andere Programme auf dieser Datenbank anhalten (Namen in der Meldung), dann erneut. Nur wenn sicher kein Belegbaum-Prozess mehr läuft: --trotz-verbindungen.',
   sperre: 'Warten, bis das andere Update fertig ist (node scripts/wartung.js protokoll), dann erneut.',
@@ -236,8 +240,8 @@ const WEITER = {
 };
 
 /**
- * Rückweg ohne Server: spielt eine Sicherung (Update-Sicherung aus dem Sicherungsordner) zurück, ohne danach zu
- * migrieren. Danach den vorherigen Programmstand einsetzen. Ohne --ja zeigt der Befehl nur, was er täte.
+ * Way back without a server: restores a backup (update backup from the backup folder) without migrating afterwards.
+ * After that, put the previous program version in place. Without --ja the command only shows what it would do.
  */
 async function befehlZurueck(opts, datei) {
   const path = require('path');
@@ -270,10 +274,10 @@ async function befehlZurueck(opts, datei) {
   }
   console.log(`Das ersetzt die Datenbank ${ziel()} und die Anlagen vollständig durch ${path.basename(pfad)};`);
   console.log('vorher entsteht eine Sicherung des jetzigen Stands (Art „pre-restore“). Es wird danach nicht migriert.');
-  // Was nach der Sicherung entstanden ist, fehlt danach in der Datenbank: vorher nennen und bestätigen lassen
+  // Whatever was created after the backup is missing from the database afterwards: name it first and have it confirmed
   const verluste = await backup.verlusteGegen(await backup.readManifest(pfad));
-  // Die Sicherung des abgebrochenen Updates zurückspielen: was seit ihr geschrieben wurde, hat das Update selbst geschrieben
-  // (der Server läuft wegen der Marke nicht); das ist kein Verlust, der eine Bestätigung braucht
+  // Restore the backup of the aborted update: whatever has been written since then was written by the update itself
+  // (the server does not run because of the marker); that is not a loss that needs a confirmation
   const offenesUpdate = (await wartung.schemaStand()).unvollstaendig
     ? (await wartung.offenerLauf()).erster : null;
   const vomUpdate = !!(offenesUpdate && offenesUpdate.sicherung === path.basename(pfad));
@@ -315,7 +319,7 @@ async function befehlZurueck(opts, datei) {
   }
 }
 
-/** Vermerkt im Update-Protokoll, dass eine Sicherung außerhalb dieses Programms zurückgespielt wurde (belegbaum-host zurueck). */
+/** Records in the update log that a backup was restored outside this program (belegbaum-host zurueck). */
 async function befehlRueckwegVermerken(opts, datei) {
   if (!datei) {
     console.error('Welche Sicherung? node scripts/wartung.js rueckweg-vermerken <Name der Sicherung>');
@@ -338,7 +342,7 @@ async function befehlProtokoll(opts) {
   }
   for (let i = 0; i < eintraege.length; i += 1) {
     const e = eintraege[i];
-    // Der Anker „begonnen“ erscheint nur, wenn der Lauf nie zu Ende kam (kein Schlusseintrag mit derselben Sicherung folgt)
+    // The anchor "begonnen" appears only if the run never finished (no final entry with the same backup follows)
     const neuer = eintraege[i - 1];
     if (e.ereignis === 'begonnen' && neuer && !neuer.ereignis && neuer.sicherung === e.sicherung) continue;
     const was = e.ereignis === 'begonnen' ? 'Update begonnen (Ausgangsstand gesichert, noch nicht abgeschlossen)' : e.schritt === 'zurueck' ? 'Sicherung zurückgespielt' : e.ok ? (e.migrationen.length ? wartung.anzahl(e.migrationen.length, 'Migration', 'Migrationen') : 'nichts zu tun') : `abgebrochen bei ${SCHRITTE[e.schritt] || e.schritt}: ${e.fehler}`;
@@ -349,7 +353,7 @@ async function befehlProtokoll(opts) {
   return 0;
 }
 
-// Ausbau „Siegel“ (eigenständig; zum Entfernen: diese Funktion und den Eintrag in `befehle` löschen)
+// Extension "Siegel" (self-contained; to remove it: delete this function and the entry in `befehle`)
 async function befehlSiegel(opts) {
   if (opts.vergleiche) return siegelVergleichen(opts);
   const firmen = await wartung.firmenStand({ tief: false });
@@ -439,7 +443,7 @@ function leseArgumente(argv) {
 
 let befehlName = '';
 
-// Auch Fehler außerhalb der Promise-Kette (z. B. abgebrochene Datenbankverbindung) enden mit einem ehrlichen Exit-Code
+// Errors outside the promise chain (e.g. a broken database connection) also end with an honest exit code
 for (const ereignis of ['uncaughtException', 'unhandledRejection']) {
   process.on(ereignis, (e) => {
     console.error(`Fehler: ${(e && /** @type {Error} */ (e).message) || e}`);
@@ -473,13 +477,13 @@ main()
   })
   .catch(async (e) => {
     const verbindung = wartung.verbindungsFehler(e);
-    // Für Überwachung: unter --json bleibt auch der Fehler maschinenlesbar
+    // For monitoring: with --json the error stays machine-readable too
     if (process.argv.includes('--json') && befehlName === 'pruefen') {
       console.log(JSON.stringify({ ok: false, art: verbindung ? 'unerreichbar' : 'fehler', fehler: verbindung || e.message }));
     }
     console.error(`Fehler: ${verbindung || e.message}`);
     if (verbindung) console.error(`Weiter: ${/Zeitzone/.test(verbindung) ? 'BELEGBAUM_TIMEZONE korrigieren (z. B. Europe/Berlin), dann erneut.' : WEITER.unerreichbar}`);
     await db.pool.end().catch(() => {});
-    // Ein unerwarteter Abbruch während eines Updates gilt als „verändert“ – lieber angehalten als falsch gestartet
+    // An unexpected abort during an update counts as "changed" – better stopped than started wrongly
     process.exit(befehlName === 'update' ? 2 : 1);
   });

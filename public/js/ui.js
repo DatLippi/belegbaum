@@ -1,4 +1,4 @@
-// UI-Helfer: Formatierung, Badges, Toasts, Modals.
+// UI helpers: formatting, badges, toasts, modals.
 import { at, fmtDate, fmtMoney, fmtNumber } from './i18n/admin.js';
 import './i18n/locales/common.js';
 
@@ -15,7 +15,7 @@ export function esc(str) {
 }
 
 /**
- * Geprüftes HTML. Entsteht nur über `html` oder `raw()` und wird von `html` nicht erneut maskiert.
+ * Checked HTML. Created only via `html` or `raw()` and not escaped again by `html`.
  */
 export class SafeHtml {
   /** @param {string} value */
@@ -28,8 +28,8 @@ export class SafeHtml {
 }
 
 /**
- * Bereits geprüftes Markup unverändert einsetzen – nur für Markup, das selbst aus `html` stammt oder keine Fremddaten
- * enthält. `statusBadge()`, `emptyState()` und `customFieldsHtml()` liefern bereits `SafeHtml`.
+ * Insert markup that has already been checked unchanged – only for markup that itself comes from `html` or contains no
+ * foreign data. `statusBadge()`, `emptyState()` and `customFieldsHtml()` already return `SafeHtml`.
  */
 export const raw = (value) => new SafeHtml(String(value ?? ''));
 
@@ -41,9 +41,9 @@ const htmlPart = (v) => {
 };
 
 /**
- * Template-Tag, das alle eingesetzten Werte automatisch maskiert – ein vergessenes `esc()` kann so kein XSS mehr
- * auslösen. Arrays werden verbunden, `null`/`undefined`/`false` ergeben nichts, verschachtelte `html`-Ergebnisse und
- * `raw()` bleiben unverändert. Das Ergebnis kann direkt an `innerHTML` zugewiesen werden.
+ * Template tag that automatically escapes all inserted values – a forgotten `esc()` can thus no longer cause XSS.
+ * Arrays are joined, `null`/`undefined`/`false` yield nothing, nested `html` results and `raw()` stay
+ * unchanged. The result can be assigned directly to `innerHTML`.
  * @example el.innerHTML = html`<td>${client.name}</td>${rows.map((r) => html`<li>${r.title}</li>`)}`;
  * @param {TemplateStringsArray} strings
  * @param {...any} values
@@ -64,8 +64,8 @@ export function html(strings, ...values) {
  */
 
 /**
- * Gezeichnetes Symbol (SVG als CSS-Maske, Formen in public/css/app.css unter „Symbole“) statt Emoji.
- * Mit `label` bekommt ein reiner Symbolknopf einen für Screenreader lesbaren Namen.
+ * Drawn symbol (SVG as a CSS mask, shapes in public/css/app.css under "Symbols") instead of an emoji.
+ * With `label` a pure icon button gets a name that screen readers can read.
  * @param {IconName} name
  * @param {string} [label]
  */
@@ -73,7 +73,7 @@ export function icon(name, label) {
   return html`<span class="icon icon-${name}" aria-hidden="true"></span>${label ? html`<span class="sr-only">${label}</span>` : ''}`;
 }
 
-// Formatierung folgt der Benutzersprache (i18n/admin.js); auf Deutsch unverändert.
+// Formatting follows the user's language (i18n/admin.js); unchanged in German.
 export function money(n, currency = 'EUR') {
   return fmtMoney(n, currency);
 }
@@ -92,9 +92,9 @@ export function monthLabel(ym) {
 }
 
 /**
- * Bezeichnungen, die bei jedem Zugriff in der aktuellen Oberflächensprache aufgelöst werden (Getter statt fester
- * Texte – so bleiben `STATUS_LABEL[s]` und `Object.entries(METHOD_LABEL)` nach einem Sprachwechsel aktuell).
- * @param {string} prefix  Schlüsselpräfix, z. B. `common.status`
+ * Labels that are resolved in the current interface language on every access (getters instead of fixed texts –
+ * this way `STATUS_LABEL[s]` and `Object.entries(METHOD_LABEL)` stay current after a language change).
+ * @param {string} prefix  key prefix, e.g. `common.status`
  * @param {string[]} keys
  * @returns {Record<string, string>}
  */
@@ -109,8 +109,8 @@ export const STATUS_LABEL = localizedLabels('common.status', ['draft', 'sent', '
 export const METHOD_LABEL = localizedLabels('common.method', ['bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other']);
 
 /**
- * Heutiges Datum als 'YYYY-MM-DD' in der Ortszeit des Geräts – `toISOString()` liefert das UTC-Datum,
- * in Deutschland bis 1 bzw. 2 Uhr also noch den Vortag.
+ * Today's date as 'YYYY-MM-DD' in the local time of the device – `toISOString()` returns the UTC date,
+ * which in Germany is still the previous day until 1 or 2 am.
  */
 export function todayIso(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -118,8 +118,8 @@ export function todayIso(now = new Date()) {
 }
 
 /**
- * Kann der Kunde das Angebot noch annehmen? Gleiche Regel wie `quoteAcceptanceError()` im Backend:
- * nur Entwurf/versendet/angesehen, nicht umgewandelt, nicht abgelaufen.
+ * Can the client still accept the quote? Same rule as `quoteAcceptanceError()` in the backend:
+ * only draft/sent/viewed, not converted, not expired.
  */
 export function quoteAcceptable(q) {
   if (!q || q.converted_invoice_id || !['draft', 'sent', 'viewed'].includes(q.status)) return false;
@@ -127,17 +127,17 @@ export function quoteAcceptable(q) {
   return !until || until >= todayIso();
 }
 
-/** Status-Badge als `SafeHtml` (in `html`-Templates direkt einsetzbar, in Strings über `toString()`). */
+/** Status badge as `SafeHtml` (can be used directly in `html` templates, in strings via `toString()`). */
 export function statusBadge(status) {
   const s = status || 'draft';
   return html`<span class="badge ${s}">${STATUS_LABEL[s] || s}</span>`;
 }
 
-/** Höchstens so viele Meldungen gleichzeitig; auf dem Handy nur eine, sonst verdecken sie Dialoge. */
+/** At most this many messages at the same time; only one on phones, otherwise they cover dialogs. */
 const TOAST_MAX = 2;
 const TOAST_MAX_NARROW = 1;
 
-/** Ältere Meldungen entfernen, bis höchstens `keep` übrig sind. */
+/** Remove older messages until at most `keep` are left. */
 function trimToasts(keep) {
   const root = $('#toast-root');
   if (!root) return;
@@ -146,7 +146,7 @@ function trimToasts(keep) {
 }
 
 export function toast(message, type = 'info') {
-  if (!message) return; // z. B. gesperrte Funktion: das Pop-up hat schon informiert
+  if (!message) return; // e.g. blocked function: the pop-up has already informed the user
   const root = $('#toast-root');
   const narrow = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 600px)').matches;
   trimToasts((narrow ? TOAST_MAX_NARROW : TOAST_MAX) - 1);
@@ -162,17 +162,18 @@ export function toast(message, type = 'info') {
 }
 
 /**
- * Modal öffnen. `title` wird maskiert; `bodyHtml`/`footerHtml` sind Markup (am besten aus dem `html`-Tag).
+ * Open a modal. `title` is escaped; `bodyHtml`/`footerHtml` are markup (ideally from the `html` tag).
  * @param {{ title?: string, bodyHtml?: string | SafeHtml, footerHtml?: string | SafeHtml, wide?: boolean,
- *   onMount?: (modal: any) => void, onClose?: () => void }} opts  `onClose` läuft genau einmal, egal wie das Fenster schließt
+ *   onMount?: (modal: any) => void, onClose?: () => void }} opts  `onClose` runs exactly once, no matter how the dialog
+ *   closes
  */
 export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMount, onClose }) {
   const root = $('#modal-root');
-  // Ein neuer Dialog verdrängt Erfolgsmeldungen; Fehler bleiben stehen, bis sie verblassen
+  // A new dialog displaces success messages; errors stay until they fade
   [...($('#toast-root')?.children || [])].filter((el) => !el.classList.contains('error')).forEach((el) => el.remove());
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
-  // bodyHtml/footerHtml sind vom Aufrufer gebautes Markup (html-Tag); der Titel wird maskiert
+  // bodyHtml/footerHtml are markup built by the caller (html tag); the title is escaped
   overlay.innerHTML = String(html`
     <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
       <div class="modal-header">
@@ -186,7 +187,7 @@ export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMo
 
   let closed = false;
   const onEsc = (/** @type {KeyboardEvent} */ e) => {
-    // Liegt ein weiteres Fenster darüber (z. B. eine Rückfrage), gilt Esc nur diesem
+    // If another dialog lies on top (e.g. a question), Esc applies only to that one
     if (e.key === 'Escape' && overlay === root.lastElementChild) close();
   };
   function close() {
@@ -201,7 +202,7 @@ export function openModal({ title, bodyHtml, footerHtml = '', wide = false, onMo
   });
   overlay.querySelector('.modal-close').addEventListener('click', close);
   document.addEventListener('keydown', onEsc);
-  // app.js schließt das Fenster beim Seitenwechsel (`bb-close`) und fragt vorher nach, wenn Eingaben darin stehen
+  // app.js closes the dialog on a page change (`bb-close`) and asks first if there is input in it
   overlay.addEventListener('bb-close', close);
   overlay.addEventListener('input', () => { overlay.dataset.dirty = '1'; });
 
@@ -218,7 +219,7 @@ export function confirmDialog(message, { danger = true, okLabel = at('common.act
       footerHtml: html`
         <button class="btn" data-cancel>${at('common.action.cancel')}</button>
         <button class="btn ${danger ? 'danger' : 'primary'}" data-ok>${okLabel}</button>`,
-      onClose: () => resolve(false), // Abbrechen, ×, Esc, Klick daneben, Seitenwechsel
+      onClose: () => resolve(false), // cancel, ×, Esc, click outside, page change
       onMount({ el, close }) {
         el.querySelector('[data-cancel]').onclick = close;
         el.querySelector('[data-ok]').onclick = () => {
@@ -262,13 +263,13 @@ export function debounce(fn, ms = 300) {
 }
 
 /**
- * Leer-Zustand als `SafeHtml`.
- * @param {string} message - Haupttext
- * @param {object} [options] - Erweiterte Optionen (alle optional)
- * @param {string | SafeHtml} [options.actionHtml] - Primär-CTA (Button/Link aus `html`)
- * @param {string} [options.illustration] - SVG-Dateiname ohne Extension (z. B. 'invoice', 'client')
- * @param {string} [options.valueProp] - Wertversprechen-Text (kleiner, muted)
- * @param {string | SafeHtml} [options.secondaryAction] - Sekundär-CTA (Ghost-Button)
+ * Empty state as `SafeHtml`.
+ * @param {string} message - main text
+ * @param {object} [options] - extended options (all optional)
+ * @param {string | SafeHtml} [options.actionHtml] - primary CTA (button/link from `html`)
+ * @param {string} [options.illustration] - SVG file name without extension (e.g. 'invoice', 'client')
+ * @param {string} [options.valueProp] - value proposition text (smaller, muted)
+ * @param {string | SafeHtml} [options.secondaryAction] - secondary CTA (ghost button)
  */
 export function emptyState(message, options = {}) {
   const {
@@ -304,20 +305,20 @@ export function emptyState(message, options = {}) {
 }
 
 /**
- * Kanban-Drag&Drop ohne Build und Abhängigkeit: Maus per nativem HTML5-DnD, Touch/Stift per Pointer Events am
- * Griff (`[data-kb-handle]`, CSS `touch-action: none`) – HTML5-DnD gibt es auf Touch-Geräten nicht zuverlässig, und
- * nur der Griff fängt die Geste ab, sonst scrollt die Seite wie gewohnt.
+ * Kanban drag & drop without a build or dependency: mouse via native HTML5 DnD, touch/pen via pointer events on the
+ * handle (`[data-kb-handle]`, CSS `touch-action: none`) – HTML5 DnD is not reliably available on touch devices, and
+ * only the handle captures the gesture, otherwise the page scrolls as usual.
  *
- * Erwartete Struktur in `root`:
- *   [data-kb-col][data-status]  – Spalte (Drop-Ziel)
- *     [data-kb-list]            – Container der Karten
- *       [data-kb-card][data-id] – Karte (wird auf draggable gesetzt)
- *         [data-kb-handle]      – optional: Griff für Touch/Stift
+ * Expected structure in `root`:
+ *   [data-kb-col][data-status]  – column (drop target)
+ *     [data-kb-list]            – container of the cards
+ *       [data-kb-card][data-id] – card (is set to draggable)
+ *         [data-kb-handle]      – optional: handle for touch/pen
  *
- * Beim Ziehen wird die Karte live an die Einfügeposition verschoben. Beim Loslassen ruft der Helfer
- * `onDrop({ id, status, ids, fromStatus, fromIds })` auf (`ids`/`fromIds` = Karten-IDs der Ziel- bzw.
- * Quellspalte in Anzeigereihenfolge). Bricht der Nutzer ab (Esc, abgebrochene Geste, Loslassen außerhalb einer
- * Spalte), wird die Ausgangsposition wiederhergestellt. Am oberen/unteren Rand scrollt die Seite beim Ziehen mit.
+ * While dragging, the card is moved live to the insertion position. On release the helper calls
+ * `onDrop({ id, status, ids, fromStatus, fromIds })` (`ids`/`fromIds` = card IDs of the target and
+ * source column in display order). If the user aborts (Esc, aborted gesture, release outside a
+ * column), the initial position is restored. At the top/bottom edge the page scrolls along while dragging.
  *
  * @param {HTMLElement} root
  * @param {(info: { id: number, status: string, ids: number[], fromStatus: string, fromIds: number[] }) => void} onDrop
@@ -333,7 +334,7 @@ export function enableKanbanDnD(root, onDrop) {
   const idsOf = (col) => Array.from(col.querySelectorAll('[data-kb-card]')).map((c) => Number(/** @type {HTMLElement} */ (c).dataset.id));
   const clearOver = () => root.querySelectorAll('.kb-over').forEach((c) => c.classList.remove('kb-over'));
 
-  /** Karte, vor der eingefügt wird (anhand der Zeigerposition); null = ans Ende. */
+  /** Card before which to insert (based on the pointer position); null = at the end. */
   function insertBefore(/** @type {Element} */ list, /** @type {number} */ y) {
     const cards = Array.from(list.querySelectorAll('[data-kb-card]')).filter((c) => c !== dragged);
     return (
@@ -352,7 +353,7 @@ export function enableKanbanDnD(root, onDrop) {
     card.classList.add('kb-dragging');
   }
 
-  /** Karte in Spalte `col` an die Position `y` verschieben (Vorschau). */
+  /** Move the card to position `y` in column `col` (preview). */
   function over(/** @type {HTMLElement} */ col, /** @type {number} */ y) {
     if (!dragged) return;
     clearOver();
@@ -379,7 +380,7 @@ export function enableKanbanDnD(root, onDrop) {
     onDrop(info);
   }
 
-  /** Aufräumen; ohne Drop kehrt die Karte an ihre Ausgangsposition zurück. */
+  /** Clean up; without a drop the card returns to its initial position. */
   function end() {
     if (!dragged) return;
     dragged.classList.remove('kb-dragging');
@@ -417,18 +418,18 @@ export function enableKanbanDnD(root, onDrop) {
     });
   });
 
-  /** Spalte unter dem Zeiger (nur innerhalb von `root`). */
+  /** Column under the pointer (only within `root`). */
   const colAt = (/** @type {number} */ x, /** @type {number} */ y) => {
     const el = document.elementFromPoint(x, y);
     const col = el ? /** @type {HTMLElement | null} */ (el.closest('[data-kb-col]')) : null;
     return col && root.contains(col) ? col : null;
   };
-  const EDGE = 56; // px am oberen/unteren Rand, in denen beim Ziehen gescrollt wird
+  const EDGE = 56; // px at the top/bottom edge in which the page scrolls while dragging
 
   root.querySelectorAll('[data-kb-handle]').forEach((node) => {
     const handle = /** @type {HTMLElement} */ (node);
     handle.addEventListener('pointerdown', (e) => {
-      // Maus zieht die ganze Karte per HTML5-DnD; hier nur Touch/Stift mit dem Hauptkontakt
+      // The mouse drags the whole card via HTML5 DnD; here only touch/pen with the primary contact
       if (e.pointerType === 'mouse' || !e.isPrimary || dragged) return;
       const card = /** @type {HTMLElement | null} */ (handle.closest('[data-kb-card]'));
       if (!card) return;
@@ -441,7 +442,7 @@ export function enableKanbanDnD(root, onDrop) {
         const col = colAt(x, y);
         if (col) over(col, y);
       };
-      // Randscrollen läuft auch, wenn der Finger ruht (dann kommen keine pointermove-Ereignisse)
+      // Edge scrolling also runs while the finger rests (no pointermove events arrive then)
       const tick = () => {
         const dy = y < EDGE ? -12 : y > window.innerHeight - EDGE ? 12 : 0;
         if (dy) {
@@ -465,7 +466,7 @@ export function enableKanbanDnD(root, onDrop) {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
-        // Nur ein Loslassen über einer Spalte zählt; abgebrochene Gesten stellen die Ausgangslage wieder her
+        // Only a release over a column counts; aborted gestures restore the initial situation
         if (ev.type === 'pointerup') {
           const col = colAt(ev.clientX, ev.clientY);
           if (col) {
@@ -475,7 +476,7 @@ export function enableKanbanDnD(root, onDrop) {
         }
         end();
       };
-      // Am Fenster lauschen: Das Verschieben der Karte im DOM kann die Zeiger-Bindung an den Griff lösen
+      // Listen on the window: moving the card in the DOM can release the pointer capture on the handle
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', finish);
       window.addEventListener('pointercancel', finish);
@@ -484,9 +485,10 @@ export function enableKanbanDnD(root, onDrop) {
 }
 
 /**
- * Listen als Karten auf dem Handy (CSS `table.stack`, app.css): schreibt jeder Zelle die Spaltenüberschrift als
- * data-label, damit sie ohne Kopfzeile lesbar bleibt. Die erste Zelle mit <strong> wird zum Kartentitel, eine Zelle mit
- * Auswahlkästchen rückt in die Ecke. Zeilen mit colspan (leere Liste) bleiben, wie sie sind.
+ * Lists as cards on phones (CSS `table.stack`, app.css): writes the column heading to every cell as
+ * data-label, so that it stays readable without a header row. The first cell with <strong> becomes the card title, a
+ * cell
+ * with a checkbox moves to the corner. Rows with colspan (empty list) stay as they are.
  * @param {ParentNode} root
  */
 export function labelStackTables(root) {
@@ -503,13 +505,13 @@ export function labelStackTables(root) {
         else if (!titled && td.querySelector('strong')) { td.classList.add('stack-title'); titled = true; }
         else if (td.classList.contains('right')) {
           td.dataset.label = '';
-          // Beschriftete Knöpfe brauchen Platz: eigene Zeile unten statt neben dem Titel (dort nur Symbole)
+          // Labelled buttons need room: a row of their own at the bottom instead of beside the title (only icons there)
           const wordy = Array.from(td.querySelectorAll('.btn')).some((b) => Array.from(b.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
           if (wordy) td.classList.add('stack-foot');
         }
         else {
           td.dataset.label = heads[i] || '';
-          // Ein Block für den Wert, damit mehrteiliger Inhalt (Name<br>E-Mail) rechts zusammenbleibt
+          // One block for the value, so that multi-part content (name<br>email) stays together on the right
           const val = document.createElement('span');
           val.className = 'stack-val';
           val.append(...td.childNodes);

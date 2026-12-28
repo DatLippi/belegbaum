@@ -1,19 +1,19 @@
-// Laufende Führung aus dem Tutorial: Nach „Zeig es mir“ merkt sich der Tab den Schritt. Solange man unterwegs ist,
-// steht unten eine Leiste „Zurück zum Tutorial“; sobald der Server den Schritt als erledigt meldet, wird sie grün.
-// Das zuletzt benutzte Kapitel merkt sich der Browser je Benutzer, damit „Tutorial“ dort weitermacht.
+// Running tour from the tutorial: after "Zeig es mir" the tab remembers the step. While the user is on the way, a bar
+// "Zurück zum Tutorial" is at the bottom; as soon as the server reports the step as done, it turns green.
+// The browser remembers the chapter used last per user, so that "Tutorial" continues there.
 
 const guideKey = () => `bb-tutorial:guide:v1:${scopeId()}`;
 const lastKey = () => `bb-tutorial:last-chapter:v1:${scopeId()}`;
 
-/** Fortschritt gehört zu einer Firma: Benutzer und Firma im Schlüssel, damit Haken nicht in die nächste Firma wandern. */
+/** Progress belongs to a company: user and company in the key, so that ticks do not move on to the next company. */
 export function scopeId() {
   const { user, company } = window.__belegbaum || {};
   return `${user?.id ?? 'anon'}:${company?.id ?? 0}`;
 }
 
 /**
- * `repeat`: Der Schritt war beim Start schon erledigt; dann zählt erst ein weiterer Eintrag (`before` = Zahl beim Start).
- * `mission`: gestartet aus „Deine erste Rechnung“; zurück geht es dorthin statt ins Kapitel.
+ * `repeat`: the step was already done at the start; then only another entry counts (`before` = number at the start).
+ * `mission`: started from "Deine erste Rechnung"; the way back leads there instead of to the chapter.
  * @typedef {{ step: string, chapter: string, repeat?: boolean, before?: number | null, mission?: boolean }} Guide
  */
 
@@ -32,7 +32,7 @@ export function startGuide(guide) {
   try {
     sessionStorage.setItem(guideKey(), JSON.stringify(guide));
   } catch (_) {
-    /* ohne Speicher keine Rückkehr-Leiste */
+    /* no return bar without storage */
   }
   rememberChapter(guide.chapter);
 }
@@ -41,13 +41,13 @@ export function endGuide() {
   try {
     sessionStorage.removeItem(guideKey());
   } catch (_) {
-    /* nichts zu tun */
+    /* nothing to do */
   }
 }
 
 const missionKey = () => `bb-tutorial:mission:v1:${scopeId()}`;
 
-/** Läuft in diesem Browser die Strecke „Deine erste Rechnung“ (gezeigt, Abschluss noch nicht)? */
+/** Is the track "Deine erste Rechnung" running in this browser (shown, not completed yet)? */
 export function missionStarted() {
   try {
     return localStorage.getItem(missionKey()) === '1';
@@ -60,20 +60,20 @@ export function startMission() {
   try {
     localStorage.setItem(missionKey(), '1');
   } catch (_) {
-    /* privater Modus: die Strecke endet dann mit der ausgestellten Rechnung */
+    /* private mode: the track then ends with the issued invoice */
   }
 }
 
-/** Abschluss gezeigt: Ab jetzt öffnet das Tutorial normal mit den Kapiteln. */
+/** Completion shown: from now on the tutorial opens normally with the chapters. */
 export function endMission() {
   try {
     localStorage.setItem(missionKey(), 'done');
   } catch (_) {
-    /* privater Modus: nichts gemerkt, also auch kein Abschluss */
+    /* private mode: nothing remembered, so no completion either */
   }
 }
 
-/** Adresse zurück ins Tutorial: zur Strecke oder ins Kapitel. @param {Guide} guide */
+/** Address back to the tutorial: to the track or to the chapter. @param {Guide} guide */
 export const guideBack = (guide) => (guide.mission ? '#/tutorial' : `#/tutorial?ch=${guide.chapter}`);
 
 /** @param {string} id */
@@ -81,7 +81,7 @@ export function rememberChapter(id) {
   try {
     localStorage.setItem(lastKey(), id);
   } catch (_) {
-    /* privater Modus */
+    /* private mode */
   }
 }
 

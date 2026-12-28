@@ -1,4 +1,4 @@
-// Wörterbuch der Zeiterfassung (public/js/views/time.js): Timer, Zeiteinträge, Abrechnung.
+// Dictionary of time tracking (public/js/views/time.js): timer, time entries, billing.
 import { registerMessages } from '../admin.js';
 
 registerMessages('time', {

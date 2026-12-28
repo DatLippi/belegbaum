@@ -1,17 +1,17 @@
-// Optik der Oberfläche je Benutzer (`users.look`, `PUT /api/settings/profile`): „leitsystem“ (Standard) oder
-// „klassisch“. Gesetzt als `<html data-look="…">`; die Farben und Formen stehen in public/css/app.css.
-// Der Browser merkt sich die letzte Wahl, damit Anmeldeseite und Portal vor dem Login schon passen.
+// Look of the interface per user (`users.look`, `PUT /api/settings/profile`): "leitsystem" (default) or
+// "klassisch". Set as `<html data-look="…">`; colours and shapes are in public/css/app.css.
+// The browser remembers the last choice, so that sign-in page and portal already match before the login.
 
 export const LOOKS = ['leitsystem', 'klassisch'];
 export const DEFAULT_LOOK = 'leitsystem';
 const KEY = 'belegbaum.look';
 
-/** Gültige Optik oder der Standard. */
+/** Valid look or the default. */
 export function normalizeLook(value) {
   return LOOKS.includes(value) ? value : DEFAULT_LOOK;
 }
 
-/** Zuletzt in diesem Browser verwendete Optik (ohne Speicherzugriff: Standard). */
+/** Look last used in this browser (without storage access: default). */
 export function storedLook() {
   try {
     return normalizeLook(localStorage.getItem(KEY));
@@ -20,7 +20,7 @@ export function storedLook() {
   }
 }
 
-/** Optik anwenden und für den nächsten Start merken. */
+/** Apply the look and remember it for the next start. */
 export function applyLook(value) {
   const look = normalizeLook(value);
   if (look === DEFAULT_LOOK) delete document.documentElement.dataset.look;
@@ -28,7 +28,7 @@ export function applyLook(value) {
   try {
     localStorage.setItem(KEY, look);
   } catch (_) {
-    /* privater Modus o. Ä.: Optik gilt nur für diese Sitzung */
+    /* private mode or the like: the look applies only to this session */
   }
   return look;
 }

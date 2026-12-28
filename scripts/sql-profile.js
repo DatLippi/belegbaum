@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * SQL-Profil einzelner Endpunkte: startet die App auf einem freien Port, ruft jeden Pfad einmal zum Aufwärmen und
- * einmal gemessen auf und listet die fünf langsamsten SQL-Abfragen. Nur gegen Test-/Perf-Datenbanken verwenden.
- * Aufruf: PGDATABASE=belegbaum_perf node scripts/sql-profile.js /api/dashboard /api/projects …
+ * SQL profile of single endpoints: starts the app on a free port, calls every path once for warming up and once
+ * measured, and lists the five slowest SQL queries. Use only against test/perf databases.
+ * Usage: PGDATABASE=belegbaum_perf node scripts/sql-profile.js /api/dashboard /api/projects …
  */
 process.env.BELEGBAUM_SCHEDULER = '0';
 process.env.BELEGBAUM_RATELIMIT_MAX = '100000';
@@ -19,7 +19,7 @@ const { app } = require('../src/server');
   const { token } = await (await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'demo@example.org', password: 'demo1234' }) })).json();
   const h = { Authorization: 'Bearer ' + token };
   for (const path of process.argv.slice(2)) {
-    await fetch(base + path, { headers: h }); // Aufwärmen
+    await fetch(base + path, { headers: h }); // warm up
     times.length = 0;
     const t = performance.now();
     await (await fetch(base + path, { headers: h })).arrayBuffer();

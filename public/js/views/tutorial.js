@@ -1,8 +1,9 @@
-// Tutorial (#/tutorial?ch=<kapitel>): Kapitel mit Schritten, Fortschritt aus den echten Daten der Firma
-// (`GET /api/onboard/progress`) und „Zeig es mir“ (Seite öffnen, Ziel hervorheben). Kapitel und Regeln:
-// public/js/tutorial/chapters.js, Fortschritt als reine Funktion: public/js/tutorial/progress.js. Von Hand abgehakte
-// Schritte (nur Schritte ohne Datenregel) merkt sich der Browser je Benutzer. Neue Firmen sehen zuerst eine kurze Strecke
-// „Deine erste Rechnung“ (MISSION); die Kapitel liegen darunter eingeklappt.
+// Tutorial (#/tutorial?ch=<chapter>): chapters with steps, progress from the company's real data
+// (`GET /api/onboard/progress`) and "Zeig es mir" (open the page, highlight the target). Chapters and rules:
+// public/js/tutorial/chapters.js, progress as a pure function: public/js/tutorial/progress.js. The browser remembers
+// per
+// user the steps ticked off by hand (only steps without a data rule). New companies first see a short track
+// "Deine erste Rechnung" (MISSION); the chapters lie collapsed below it.
 import { api } from '../api.js';
 import { $, $$, html, icon, confirmDialog, money, date, statusBadge } from '../ui.js';
 import { at } from '../i18n/admin.js';
@@ -13,12 +14,12 @@ import { stepState, chapterProgress, overallProgress, isManual, doneIds, freshly
 import { spotlight, startTour, showWelcomeScreen } from '../onboard.js';
 import { currentGuide, startGuide, endGuide, rememberChapter, lastChapter, scopeId, missionStarted, startMission, endMission, guideBack } from '../tutorial/guide.js';
 
-/** Ausführliche Anleitung mit Bildern (docs/tutorial.md im öffentlichen Repository). */
+/** Detailed guide with pictures (docs/tutorial.md in the public repository). */
 export const GUIDE_URL = 'https://github.com/datlippi/belegbaum/blob/main/docs/tutorial.md';
 
 const hiddenKey = () => `bb-tutorial:sidebar-hidden:v1:${window.__belegbaum?.user?.id ?? 'anon'}`;
 
-/** Hat der Benutzer das Tutorial aus der Seitenleiste genommen? (Hilfe-Menü und Dashboard führen weiter hin) */
+/** Has the user removed the tutorial from the sidebar? (help menu and dashboard still lead there) */
 export function sidebarHidden() {
   try {
     return localStorage.getItem(hiddenKey()) === '1';
@@ -33,14 +34,14 @@ function setSidebarHidden(hidden) {
     if (hidden) localStorage.setItem(hiddenKey(), '1');
     else localStorage.removeItem(hiddenKey());
   } catch (_) {
-    /* privater Modus */
+    /* private mode */
   }
   document.dispatchEvent(new CustomEvent('bb-tutorial-sidebar'));
 }
 
 /**
- * Kapitel, das eine Seite erklärt (erstes Kapitel mit einem Schritt auf derselben Hauptroute), mit Nummer.
- * Für die Einstellungen zählt der Reiter aus der Adresse.
+ * Chapter that explains a page (first chapter with a step on the same main route), with its number.
+ * For the settings the tab from the address counts.
  * @param {string} path
  */
 export function chapterForPath(path) {
@@ -57,7 +58,7 @@ export function chapterForPath(path) {
 
 const manualKey = () => `bb-tutorial:manual:v1:${scopeId()}`;
 
-/** Von Hand abgehakte Schritte aus dem Browserspeicher (ohne Speicherzugriff: leer). @returns {Set<string>} */
+/** Steps ticked off by hand from the browser storage (without storage access: empty). @returns {Set<string>} */
 export function loadManual() {
   try {
     const list = JSON.parse(localStorage.getItem(manualKey()) || '[]');
@@ -72,13 +73,14 @@ function saveManual(set) {
   try {
     localStorage.setItem(manualKey(), JSON.stringify([...set]));
   } catch (_) {
-    /* privater Modus: Haken gelten nur bis zum Neuladen */
+    /* private mode: ticks last only until the page is reloaded */
   }
 }
 
 /**
- * Eine Seite meldet: Diese Aktion wurde gerade benutzt (z. B. PDF geöffnet). Gilt nur für Schritte mit `onUse`; der Haken
- * liegt wie die von Hand gesetzten im Browser. Läuft gerade die Führung zu diesem Schritt, ist sie damit am Ziel.
+ * A page reports: this action has just been used (e.g. PDF opened). Applies only to steps with `onUse`; the tick is
+ * kept
+ * in the browser like those set by hand. If the tour for this step is running, it has thus reached its goal.
  * @param {string} id
  */
 export function stepDone(id) {
@@ -89,18 +91,18 @@ export function stepDone(id) {
   document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
 }
 
-/** Zuletzt geladene Fakten; die Seitenleiste zeigt daraus den Gesamtfortschritt. */
+/** Facts loaded last; the sidebar shows the overall progress from them. */
 let lastFacts = null;
-/** Zählt jedes Verfallen mit, damit eine noch laufende Abfrage keinen alten Stand nachträgt. */
+/** Counts every expiry, so that a query still running does not add an old state afterwards. */
 let factsVersion = 0;
 
-/** Nach dem Speichern oder Abmelden: gemerkte Fakten gelten nicht mehr. */
+/** After saving or signing out: remembered facts no longer apply. */
 export function invalidateFacts() {
   factsVersion++;
   lastFacts = null;
 }
 
-/** Fakten vom Server; bei Fehler `null` (dann sind alle Datenschritte gesperrt, ein Hinweis erscheint). */
+/** Facts from the server; `null` on an error (then all data steps are locked and a note appears). */
 export async function loadFacts() {
   const version = factsVersion;
   /** @type {Record<string, number | boolean | null> | null} */
@@ -108,14 +110,14 @@ export async function loadFacts() {
   try {
     facts = (await api.get('/onboard/progress')).facts || {};
   } catch (_) {
-    /* Stand unbekannt */
+    /* state unknown */
   }
   if (version === factsVersion) lastFacts = facts;
   return facts;
 }
 
 /**
- * Einstieg „Deine erste Rechnung“ mit dem Stand dieses Browsers; `null`, wenn er nicht (mehr) gilt.
+ * Entry "Deine erste Rechnung" with the state of this browser; `null` if it does not apply (any more).
  * @param {Record<string, number | boolean | null> | null} facts
  * @param {Set<string>} manual
  * @param {(mod: string, level?: string) => boolean} can
@@ -123,7 +125,7 @@ export async function loadFacts() {
 const mission = (facts, manual, can) => missionState(CHAPTERS, MISSION, facts, manual, can, missionStarted());
 
 /**
- * Gesamtfortschritt für Seitenleiste und Dashboard; `null`, wenn der Stand gerade nicht bekannt ist.
+ * Overall progress for sidebar and dashboard; `null` if the state is not known at the moment.
  * @param {(mod: string, level?: string) => boolean} can
  */
 export async function tutorialSummary(can) {
@@ -137,7 +139,7 @@ export async function tutorialSummary(can) {
 
 const seenKey = () => `bb-tutorial:seen:v1:${scopeId()}`;
 
-/** Beim letzten Besuch erledigte Schritte (`null`: noch nie gesehen). @returns {string[] | null} */
+/** Steps done at the last visit (`null`: never seen yet). @returns {string[] | null} */
 function loadSeen() {
   try {
     const list = JSON.parse(localStorage.getItem(seenKey()) || 'null');
@@ -152,24 +154,24 @@ function saveSeen(ids) {
   try {
     localStorage.setItem(seenKey(), JSON.stringify(ids));
   } catch (_) {
-    /* privater Modus: dann gibt es keine „neu erledigt“-Meldung */
+    /* private mode: then there is no "newly done" message */
   }
 }
 
 /**
- * Kapitel, mit dem das Tutorial öffnet, und Kapitel für „Als Nächstes“. Dashboard und Tutorial rechnen beide hiermit,
- * damit sie denselben nächsten Schritt nennen.
+ * Chapter with which the tutorial opens, and chapter for "Als Nächstes". Dashboard and tutorial both calculate with
+ * this, so that they name the same next step.
  * @param {Record<string, number | boolean | null> | null} facts
  * @param {Set<string>} manual
  * @param {(mod: string, level?: string) => boolean} can
- * @param {string} [query] Kapitel aus der Adresse
+ * @param {string} [query] chapter from the address
  */
 function openingChapter(facts, manual, can, query) {
   const fresh = new Set(freshlyDone(loadSeen(), doneIds(CHAPTERS, facts || {}, manual, can)));
   return { ...startChapter(CHAPTERS, { query, guide: currentGuide()?.chapter, fresh, last: lastChapter() }), fresh };
 }
 
-/** Die zuletzt ausgestellte Rechnung für den Abschluss der Strecke; ohne Antwort bleibt der Beleg weg. */
+/** The invoice issued last for the completion of the track; without an answer the document is left out. */
 async function latestIssued() {
   try {
     return (await api.get('/invoices?limit=20')).data.find((i) => i.status !== 'draft' && Number(i.total) > 0) || null;
@@ -181,40 +183,40 @@ async function latestIssued() {
 const stepT = (id, part) => at(`tutorial.step.${id}.${part}`);
 const chT = (id, part) => at(`tutorial.ch.${id}.${part}`);
 
-/** Quadratischer Zustandsmarker eines Schritts (Leitsystem: gefüllt = erledigt). */
+/** Square state marker of a step (Leitsystem: filled = done). */
 function marker(state, n) {
   if (state === 'done') return html`<span class="tut-mark done" aria-label="${at('tutorial.state.done')}">${icon('check')}</span>`;
   if (state === 'locked') return html`<span class="tut-mark locked" aria-label="${at('tutorial.state.locked')}">${icon('lock')}</span>`;
   return html`<span class="tut-mark open" aria-label="${at('tutorial.state.open')}">${n}</span>`;
 }
 
-/** Fortschrittsbalken mit Anteil; `label` liest ein Screenreader vor. */
+/** Progress bar with its share; a screen reader reads out `label`. */
 function bar(done, total, label, from = done) {
   const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
   return html`<div class="tut-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="${label}"><span style="width:${pct(from)}%" data-to="${pct(done)}"></span></div>`;
 }
 
 export async function renderTutorial(container, ctx, query = {}) {
-  /** Recht je Modul und Stufe (ohne Rechteangabe: alles); der Server prüft ohnehin selbst. */
+  /** Right per module and level (without rights information: everything); the server checks itself anyway. */
   const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   let facts = await loadFacts();
   let manual = loadManual();
-  // Seit dem letzten Besuch erledigt: Haken springen sichtbar um, der Balken wächst vom alten Stand
+  // Done since the last visit: ticks flip visibly, the bar grows from the old state
   const seen = loadSeen();
   let barFrom = seen ? seen.length : null;
-  // Wieder im Tutorial: die Führung ist zu Ende. Ohne Kapitel in der Adresse geht es dort weiter, wo zuletzt etwas
-  // erledigt oder gezeigt wurde; das bestimmt auch „Als Nächstes“.
+  // Back in the tutorial: the tour is over. Without a chapter in the address it continues where something was last
+  // done or shown; that also determines "Als Nächstes".
   const start = openingChapter(facts, manual, can, query.ch);
   const { fresh } = start;
   endGuide();
   let prefer = start.prefer;
-  // Merken, damit das Dashboard danach denselben nächsten Schritt nennt
+  // Remember it, so that the dashboard then names the same next step
   if (prefer) rememberChapter(prefer);
   let current = start.current;
   let firstDraw = true;
-  // Einstieg „Deine erste Rechnung“: Die Kapitel liegen eingeklappt darunter, außer die Adresse nennt eines
+  // Entry "Deine erste Rechnung": the chapters lie collapsed below it, unless the address names one
   let allOpen = !!start.current && !!query.ch;
-  // Alle Schritte der Strecke geschafft: einmal den Abschluss mit der fertigen Rechnung zeigen
+  // All steps of the track done: show the completion with the finished invoice once
   let finished = missionComplete(CHAPTERS, MISSION, facts, manual, can, missionStarted());
   let receipt = finished ? await latestIssued() : null;
   if (finished) endMission();
@@ -313,11 +315,11 @@ export async function renderTutorial(container, ctx, query = {}) {
         </section>`;
     const states = chapter.steps.map((s) => {
       const state = stepState(s, facts || {}, manual, can);
-      // Fortschritt nicht geladen: Der Stand ist unbekannt, nicht gesperrt; „Zeig es mir“ geht trotzdem
+      // Progress not loaded: the state is unknown, not locked; "Zeig es mir" works all the same
       const unknown = !facts && state === 'locked' && (!s.module || can(s.module, s.level || 'read'));
       return { st: unknown ? 'open' : state, unknown };
     });
-    // Nur ein Schritt ist ausgeklappt: der nächste, sonst der erste offene des Kapitels
+    // Only one step is expanded: the next one, otherwise the first open one of the chapter
     const nextHere = chapter.steps.findIndex((s) => s.id === overall.next?.step);
     const unfolded = nextHere >= 0 ? nextHere : states.findIndex((x) => x.st === 'open');
     const chapters = () => html`
@@ -389,12 +391,12 @@ export async function renderTutorial(container, ctx, query = {}) {
     $$('[data-ch]', container).forEach((b) => {
       b.onclick = () => {
         current = b.dataset.ch;
-        prefer = current; // „Als Nächstes“ folgt dem gewählten Kapitel
+        prefer = current; // "Als Nächstes" follows the selected chapter
         rememberChapter(current);
         history.replaceState(null, '', `#/tutorial?ch=${current}`);
         draw();
         $('.tut-chapter', container)?.scrollIntoView({ block: 'nearest' });
-        // Neu gezeichnet: Tastatur und Vorleser machen beim gewählten Kapitel weiter
+        // Redrawn: keyboard and screen reader continue at the selected chapter
         $('#tut-ch-title', container)?.focus({ preventScroll: true });
       };
     });
@@ -466,19 +468,19 @@ export async function renderTutorial(container, ctx, query = {}) {
       draw();
       document.dispatchEvent(new CustomEvent('bb-tutorial-progress'));
     };
-    // Balken nach dem Zeichnen auf den neuen Stand fahren (CSS-Übergang), danach gilt der neue Stand als gesehen
+    // Move the bar to the new state after drawing (CSS transition), after that the new state counts as seen
     const grow = () => $$('.tut-bar > span[data-to]', container).forEach((el) => { el.style.width = `${el.dataset.to}%`; });
-    // Ohne Bildwechsel-Takt (ältere Umgebungen, jsdom) sofort auf den neuen Stand
+    // Without animation frames (older environments, jsdom) go to the new state at once
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(grow));
     else grow();
-    // Beim Zurückkommen zum ersten frisch erledigten Schritt scrollen, damit man den Haken umspringen sieht
+    // On return scroll to the first step freshly done, so that the tick can be seen flipping
     const justDone = firstDraw && !finished ? $(track && !allOpen ? '.tut-track-step.just-done' : '.tut-step.just-done', container) : null;
     if (justDone && typeof justDone.scrollIntoView === 'function') {
       const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       justDone.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     }
-    if (firstDraw && finished) window.scrollTo?.(0, 0); // Abschluss von oben zeigen, nicht an der alten Stelle
-    // Link auf ein Kapitel, während oben noch der Einstieg steht: das Kapitel in den Blick holen
+    if (firstDraw && finished) window.scrollTo?.(0, 0); // Show the completion from the top, not at the old position
+    // Link to a chapter while the entry is still at the top: bring the chapter into view
     if (firstDraw && track && allOpen && !justDone) $('.tut-chapter', container)?.scrollIntoView?.({ block: 'start' });
     firstDraw = false;
     barFrom = null;
@@ -488,10 +490,10 @@ export async function renderTutorial(container, ctx, query = {}) {
 }
 
 /**
- * Leiste unten während einer Führung aus dem Tutorial („Zeig es mir“): nennt den Schritt und führt zurück ins Tutorial.
- * Solange die Hervorhebung offen ist, bleibt sie verborgen (CSS): Es gibt immer nur einen Weg zurück.
- * Meldet der Server den Schritt als erledigt, wird sie grün. Im Tutorial selbst verschwindet sie.
- * @param {string} path aktuelle Route
+ * Bar at the bottom during a tour from the tutorial ("Zeig es mir"): names the step and leads back to the tutorial.
+ * While the highlight is open, it stays hidden (CSS): there is only ever one way back.
+ * When the server reports the step as done, it turns green. In the tutorial itself it disappears.
+ * @param {string} path current route
  * @param {(mod: string, level?: string) => boolean} can
  */
 export async function updateGuidePill(path, can) {
@@ -503,7 +505,7 @@ export async function updateGuidePill(path, can) {
     return;
   }
   const facts = await loadFacts();
-  if (currentGuide()?.step !== guide.step) return; // inzwischen beendet
+  if (currentGuide()?.step !== guide.step) return; // ended in the meantime
   const done = guideDone(found, facts, loadManual(), can, guide);
   if (!pill) {
     pill = document.createElement('div');
@@ -511,7 +513,7 @@ export async function updateGuidePill(path, can) {
     pill.setAttribute('role', 'status');
     document.body.appendChild(pill);
   }
-  // Nur bei Änderung neu schreiben: `role=status` würde sonst jedes Mal vorgelesen
+  // Rewrite only on a change: `role=status` would otherwise be read out every time
   const shown = `${guide.step}:${done}:${document.documentElement.lang}`;
   if (pill.dataset.shown === shown) return;
   pill.dataset.shown = shown;

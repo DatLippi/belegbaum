@@ -14,8 +14,9 @@ const KIND = {
 };
 
 /**
- * Belegartabhängige Texte (Rechnung/Angebot): je Art eigene Schlüssel statt zusammengesetzter Wörter, weil Genus und
- * Artikel sprachabhängig sind. Gespeichert werden Schlüssel, aufgelöst wird beim Rendern (`kt`).
+ * Texts that depend on the document type (invoice/quote): keys of their own per type instead of assembled words,
+ * because
+ * gender and article depend on the language. Keys are stored, and resolved when rendering (`kt`).
  */
 const KIND_KEYS = {
   invoice: {
@@ -41,7 +42,10 @@ const KIND_KEYS = {
 };
 const kt = (kind, field, vars) => at(KIND_KEYS[kind][field], vars);
 
-/** Sammelaktionen je Belegart: Wert = `action[:status]` für POST {base}/bulk; Text als Schlüssel (Auflösung beim Rendern). */
+/**
+ * Bulk actions per document type: value = `action[:status]` for POST {base}/bulk; text as a key (resolved when
+ * rendering).
+ */
 const BULK_OPTIONS = {
   invoice: [
     ['status:sent', 'documents.bulk.status_sent'],
@@ -61,7 +65,7 @@ const BULK_OPTIONS = {
   ],
 };
 
-/** Rückfrage vor folgenreichen Sammelaktionen; `null` = ohne Rückfrage ausführen. */
+/** Question before bulk actions with consequences; `null` = run without a question. */
 function bulkConfirm(action, n, kind) {
   if (action === 'delete') return confirmDialog(kt(kind, 'bulk_delete', { n }));
   if (action === 'mark_paid')
@@ -71,7 +75,7 @@ function bulkConfirm(action, n, kind) {
   return null;
 }
 
-/* ============================ LISTE ============================ */
+/* ============================ LIST ============================ */
 
 export async function renderDocuments(container, ctx, kind) {
   const meta = KIND[kind];
@@ -208,15 +212,15 @@ function docRow(d, kind, cur) {
 /* ============================ DETAIL ============================ */
 
 /**
- * ZUGFeRD: Fehlen Pflichtangaben, entsteht das PDF ohne eingebettete E-Rechnung – das hier sichtbar machen, bevor die
- * Rechnung verschickt wird.
+ * ZUGFeRD: if mandatory details are missing, the PDF is created without an embedded e-invoice – make that visible here
+ * before the invoice is sent.
  */
 async function showZugferdHint(el, id) {
   let check;
   try {
     check = (await api.get(`/invoices/${id}/xrechnung/check?format=zugferd`)).data;
   } catch (_) {
-    return; // Hinweis ist optional
+    return; // the note is optional
   }
   const errors = check.issues.filter((i) => i.level === 'error');
   if (!errors.length || !el.isConnected) return;
@@ -233,7 +237,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const cur = d.currency || ctx.company.currency;
 
   const eff = d.effective_status || d.status;
-  // Angerechnete Anzahlungsrechnungen sind gesperrt (Server antwortet sonst mit 409)
+  // Applied deposit invoices are locked (otherwise the server answers with 409)
   const depositLocked = kind === 'invoice' && !!d.is_deposit && !!d.deposit_applied_to;
 
   const items = d.items
@@ -254,17 +258,17 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     );
 
   const publicUrl = `${location.origin}/#/public/${kind}/${d.public_token}`;
-  // ZUGFeRD eingeschaltet: Das Rechnungs-PDF enthält die E-Rechnung (nicht bei Proforma-Rechnungen)
+  // ZUGFeRD switched on: the invoice PDF contains the e-invoice (not for pro forma invoices)
   const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma';
 
-  // Höchstens drei Aktionen sichtbar, genau eine davon hervorgehoben: Ausstellen (Entwurf), Zahlung bzw. Umwandeln, sonst PDF
+  // At most three actions visible, exactly one of them highlighted: issue (draft), payment or convert, otherwise PDF
   const canIssue = kind === 'invoice' && d.status === 'draft' && !depositLocked;
   const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
   const canConvert = kind === 'quote' && d.status !== 'converted';
   const pdfIsMain = !canIssue && !canPay && !canConvert;
   const editAttrs = depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : '';
 
-  // Seltener gebrauchte Aktionen stehen unter „Weitere“; IDs bleiben, die Handler unten finden sie wie bisher
+  // Actions used less often are under "Weitere"; IDs stay, the handlers below find them as before
   const moreActions = [
     canPay ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
     canIssue ? html`<button class="dropdown-item" role="menuitem" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : '',
@@ -368,9 +372,9 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       () => toast(publicUrl)
     );
   };
-  // Ausgestellt ist endgültig: ohne beschriebene Position weder ausstellen noch senden
+  // Issued is final: without an item with a description neither issue nor send
   const described = d.items.some((it) => String(it.description || '').trim());
-  // Fehlende Angaben nennen und zu ihnen führen, bevor die Rechnung ausgestellt ist
+  // Name missing details and lead to them before the invoice is issued
   const missing = canIssue && d.invoice_type === 'invoice' ? missingInvoiceDetails(d, ctx.company) : [];
   const editClient = async (focus = '') => {
     try {
@@ -381,7 +385,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       toast(e.message, 'error');
     }
   };
-  /** Rückfrage mit den fehlenden Angaben; `true` nur bei „Trotzdem …“. */
+  /** Question with the missing details; `true` only for "Trotzdem …". */
   const askIncomplete = (/** @type {any} */ question, /** @type {string} */ okLabel) => new Promise((resolve) => {
     const has = (/** @type {string} */ scope) => missing.some((m) => m.startsWith(scope));
     const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.tax') ? 'vat_number' : ''].filter(Boolean).join(',');
@@ -406,11 +410,11 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const sendBtn = $('#btn-send', container);
   if (sendBtn) {
     sendBtn.onclick = async () => {
-      // Geht wirklich an den Kunden: vorher Empfänger nennen; ohne E-Mail-Adresse erst zum Kunden
+      // Really goes to the client: name the recipient first; without an email address first go to the client
       if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
       const to = d.client?.email;
       if (!to && d.client_id && ctx.can('clients', 'write')) {
-        await editClient('email'); // erst der Dialog: er räumt vorhandene Hinweise weg
+        await editClient('email'); // first the dialog: it clears existing notes away
         return toast(at('documents.detail.send_needs_email'), 'info');
       }
       const question = at(canIssue ? 'documents.detail.send_confirm_draft' : 'documents.detail.send_confirm', { number: d.number, email: to });
@@ -435,7 +439,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         return false;
       }
     );
-    // Erst Pflichtangaben prüfen: eine unvollständige XRechnung lehnt der Empfänger ab
+    // Check mandatory details first: the recipient rejects an incomplete XRechnung
     xrBtn.onclick = async () => {
       let check;
       try {
@@ -446,9 +450,9 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       const errors = check.issues.filter((i) => i.level === 'error');
       const scopes = new Set(errors.map((i) => String(i.field || '').split('.')[0]));
       const companyNeeds = errors.filter((i) => String(i.field).startsWith('company.')).map((i) => i.field.slice(8)).join(',');
-      // Nur Hinweise (z. B. keine Leitweg-ID bei B2B): direkt herunterladen, Hinweis anzeigen
-      // Nur Hinweise (z. B. keine Leitweg-ID bei B2B): herunterladen, kurz bestätigen, die Hinweise stehen in einem
-      // schließbaren Kasten unter den Knöpfen statt in einer langen Meldung über ihnen
+      // Only notes (e.g. no Leitweg-ID for B2B): download directly, show the note
+      // Only notes (e.g. no Leitweg-ID for B2B): download, confirm briefly, the notes are in a box below the
+      // buttons that can be closed, instead of in a long message above them
       if (!errors.length) {
         if (!(await downloadXml())) return;
         showXrNotes($('#xr-notes', container), check.issues);
@@ -462,7 +466,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
             (i) => html`<li data-level="${i.level}" style="${i.level === 'error' ? 'color:var(--danger)' : ''}">${i.message}</li>`
           )}</ul>
           <p class="muted" style="font-size:12px">${at('documents.xr.hint')}</p>`,
-        // Für jede betroffene Stelle ein direkter Weg dorthin, statt die Pflichtangaben selbst suchen zu müssen
+        // A direct way to every place concerned, instead of having to look for the mandatory details oneself
         footerHtml: html`<button class="btn" data-ok>${at('documents.xr.download_anyway')}</button>
           ${scopes.has('invoice') ? html`<a class="btn" href="#${meta.base}/${d.id}/edit" data-close>${at('documents.xr.fix_invoice')}</a>` : ''}
           ${scopes.has('company') ? html`<a class="btn${scopes.has('client') ? '' : ' primary'}" href="#/settings?tab=company&need=${companyNeeds}&back=${encodeURIComponent(`#${meta.base}/${d.id}`)}" data-close>${at('documents.xr.fix_company')}</a>` : ''}
@@ -479,7 +483,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
               close();
               try {
                 const client = (await api.get(`/clients/${d.client_id}`)).data;
-                // Nach dem Speichern gleich erneut prüfen: fehlt nichts mehr, startet der Download
+                // After saving check again at once: if nothing is missing any more, the download starts
                 await openClientModal(client, () => xrBtn.click());
               } catch (e) {
                 toast(e.message, 'error');
@@ -517,7 +521,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   if (applyBtn) applyBtn.onclick = () => openApplyDepositsModal(d, cur, () => renderDocumentDetail(container, ctx, kind, id));
   const payBtn = $('#btn-pay', container);
   if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency }, () => renderDocumentDetail(container, ctx, kind, id));
-  // Statusaktionen: Ausstellen lässt sich nicht zurücknehmen (GoBD), deshalb mit Rückfrage
+  // Status actions: issuing cannot be undone (GoBD), hence with a question
   const statusAction = (selector, status, question, okLabel, done, ask = () => confirmDialog(question, { danger: false, okLabel })) => {
     const btn = $(selector, container);
     if (!btn) return;
@@ -532,7 +536,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       }
     };
   };
-  // Über 0 € nur mit deutlicher Rückfrage
+  // For €0 only with a clear question
   const issueQuestion = at(Number(d.total) > 0 ? 'documents.detail.issue_confirm' : 'documents.detail.issue_confirm_zero', { number: d.number });
   statusAction('#btn-issue', 'sent', issueQuestion, at('documents.detail.issue'), at('documents.toast.issued', { number: d.number }), missing.length ? () => askIncomplete(issueQuestion, at('documents.incomplete.issue_anyway')) : undefined);
   const issueBtn = $('#btn-issue', container);
@@ -552,9 +556,9 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   };
 }
 
-/* ======================= ANZAHLUNGEN ======================= */
+/* ======================= DEPOSITS ======================= */
 
-/** Hinweiszeile im Rechnungsdetail: Anzahlung (Quelle/Anrechnung) bzw. angerechnete Anzahlungen. */
+/** Note line in the invoice detail: deposit (source/application) or deposits applied. */
 function depositInfoHtml(d, cur) {
   const parts = [];
   if (d.is_deposit) {
@@ -602,7 +606,7 @@ function quoteDepositsCard(d, cur) {
   </div>`;
 }
 
-/** Modal: Anzahlungsrechnung zum Angebot anlegen (Prozent oder Nettobetrag). */
+/** Modal: create a deposit invoice for the quote (percentage or net amount). */
 function openDepositModal(quote, cur) {
   const existing = quote.deposits || [];
   openModal({
@@ -643,7 +647,7 @@ function openDepositModal(quote, cur) {
   });
 }
 
-/** Modal: offene (versendete) Anzahlungen in dieser Entwurfs-Schlussrechnung anrechnen. */
+/** Modal: apply open (sent) deposits in this draft final invoice. */
 function openApplyDepositsModal(inv, cur, onDone) {
   const list = inv.available_deposits || [];
   openModal({
@@ -681,7 +685,7 @@ function openApplyDepositsModal(inv, cur, onDone) {
   });
 }
 
-/** Zeigt den Öffnungsstatus der versendeten Rechnungs-Mail (nur wenn Tracking beim Versand aktiv war). */
+/** Shows the opening status of the invoice mail sent (only if tracking was active when it was sent). */
 async function loadMailStatus(el, invoiceId) {
   if (!el) return;
   try {
@@ -695,7 +699,7 @@ async function loadMailStatus(el, invoiceId) {
         : at('documents.mail.opened', { date: date(opened.opened_at) }))
       : detailField(at('common.field.email'), at('documents.mail.not_opened'));
   } catch (_) {
-    /* Hinweis ist optional */
+    /* the note is optional */
   }
 }
 
@@ -718,7 +722,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     if (pre) query.client_id = pre;
   }
 
-  // Anzahlungs-Abzugszeilen führt der Server; im Editor nur anzeigen und in die Vorschau einrechnen
+  // The server maintains deposit deduction lines; the editor only displays them and includes them in the preview
   const depositLines = existing ? existing.items.filter((it) => it.deposit_invoice_id) : [];
   const editable = existing ? existing.items.filter((it) => !it.deposit_invoice_id) : [];
   const items = editable.length
@@ -744,7 +748,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     .map((c) => html`<option value="${c.id}" ${String(c.id) === String(draft.client_id) ? 'selected' : ''}>${c.name}</option>`);
 
   let productData = products;
-  // Preissperre: Produktpositionen tragen den Preis für den Kunden; abweichen darf nur, wer „Verwaltung“ schreiben darf
+  // Price lock: product items carry the price for the client; only someone with the write right for "Verwaltung" may
+  // deviate
   const priceLocked = !!ctx.company.lock_prices && !ctx.can('admin', 'write');
 
   container.innerHTML = html`
@@ -836,7 +841,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   }
   renderDatalist();
 
-  /** Produktliste mit den Preisen für den Kunden (Kundenpreis → Gruppenpreis → Rabatt) laden. */
+  /** Load the product list with the prices for the client (client price → group price → discount). */
   async function loadProducts(cid) {
     productData = (await api.get(`/products${cid ? `?client_id=${cid}` : ''}`)).data;
     renderDatalist();
@@ -846,14 +851,14 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     return p ? (p.list_price != null ? p.list_price : p.price) : null;
   };
 
-  // Noch kein Kunde: direkt hier anlegen und den Editor mit ihm neu aufbauen, statt in eine leere Auswahl zu laufen
+  // No client yet: create one right here and rebuild the editor with it, instead of running into an empty selection
   const newClientBtn = $('#f-client-new', container);
   if (newClientBtn) {
     newClientBtn.onclick = () =>
       void openClientModal(null, (/** @type {any} */ saved) =>
         renderDocumentEditor(container, ctx, kind, id, { ...(query || {}), client_id: saved && saved.id }));
   }
-  // Neue Rechnung: Fälligkeit folgt dem Rechnungsdatum, bis jemand sie selbst ändert
+  // New invoice: the due date follows the invoice date until someone changes it themselves
   if (kind === 'invoice' && !existing) {
     const dateInput = /** @type {HTMLInputElement} */ ($('#f-date', container));
     const dueInput = /** @type {HTMLInputElement} */ ($('#f-due', container));
@@ -867,7 +872,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   $('#f-client', container).onchange = async (e) => {
     await loadProducts(e.target.value);
     if (priceLocked) {
-      // gesperrte Preise folgen dem neuen Kunden
+      // locked prices follow the new client
       $$('.item-row', itemsRoot).forEach((row) => {
         const price = row.dataset.productId ? productPrice(row.dataset.productId) : null;
         if (price != null) /** @type {any} */ (row.querySelector('[data-f=unit_price]')).value = price;
@@ -887,7 +892,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     }));
   }
 
-  /** Spiegelt calculateTotals (src/utils.js): Belegrabatt nur auf reguläre Positionen, nicht auf Anzahlungsabzüge. */
+  /** Mirrors calculateTotals (src/utils.js): document discount only on regular items, not on deposit deductions. */
   function calc(list) {
     const norm = list.concat(depositLines).map((it) => {
       const q = Number(it.quantity) || 0;
@@ -963,7 +968,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
           descInput.value = `${opt.value} – ${opt.dataset.desc}`;
         }
       } else if (row.dataset.productId) {
-        // Verknüpfung lösen, wenn der Text nicht mehr zum Produkt passt (freie Position)
+        // Release the link when the text no longer matches the product (free item)
         const linked = productData.find((x) => String(x.id) === row.dataset.productId);
         if (!linked || !descInput.value.startsWith(linked.name)) row.dataset.productId = '';
       }
@@ -973,7 +978,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   }
 
   items.forEach(addItem);
-  // Kundenpreise schon beim Öffnen (bisher erst nach einem Kundenwechsel); vorhandene Positionen bleiben unverändert
+  // Client prices already when opening (until now only after a change of client); existing items stay unchanged
   if (draft.client_id) loadProducts(draft.client_id).catch(() => {});
   ['#f-discount', '#f-disc-type', '#f-currency'].forEach((s) => {
     $(s, container).addEventListener('input', refresh);
@@ -1004,7 +1009,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       /** @type {HTMLElement | null} */ (itemsRoot.querySelector('[data-f=description]'))?.focus();
       return;
     }
-    // Als „Offen“ gespeichert ist die Rechnung ausgestellt: auch auf diesem Weg vorher sagen, was fehlt
+    // Saved as "Offen", the invoice is issued: on this way too, say beforehand what is missing
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
       const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, client }, ctx.company);
@@ -1012,7 +1017,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }
     try {
-      // Der Server ändert den Status bestehender Belege nur über die Statusaktion: erst Inhalt, dann Status
+      // The server changes the status of existing documents only via the status action: first content, then status
       const res = existing
         ? await api.put(`${meta.base}/${id}`, { ...payload, status: existing.status })
         : await api.post(meta.base, payload);
@@ -1069,7 +1074,7 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
 }
 
 function statusOptions(kind, current) {
-  // Ausgestellte Rechnungen können nicht zurück auf Entwurf (GoBD), deshalb steht er dann nicht zur Wahl
+  // Issued invoices cannot go back to draft (GoBD), so it is not offered then
   const base =
     kind === 'invoice'
       ? [...(!current || current === 'draft' ? [['draft', at('common.status.draft')]] : []), ['sent', at('common.status.sent')], ['cancelled', at('common.status.cancelled')]]
@@ -1081,7 +1086,7 @@ function statusOptions(kind, current) {
 }
 
 /**
- * Hinweise zur heruntergeladenen XRechnung als schließbarer Kasten (kein Fehler, nur zur Kenntnis).
+ * Notes on the downloaded XRechnung as a box that can be closed (not an error, for information only).
  * @param {HTMLElement | null} el
  * @param {{ message: string }[]} issues
  */

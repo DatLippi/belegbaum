@@ -1,19 +1,20 @@
-// Kapitel und Schritte des Tutorials (#/tutorial). Texte stehen in public/js/i18n/locales/tutorial.js unter
-// `tutorial.ch.<kapitel>.*` und `tutorial.step.<schritt>.*`.
+// Chapters and steps of the tutorial (#/tutorial). Texts are in public/js/i18n/locales/tutorial.js under
+// `tutorial.ch.<chapter>.*` and `tutorial.step.<step>.*`.
 //
-// Je Schritt: `fact` (+ `min`) = Datenregel aus `GET /api/onboard/progress` (erledigt, sobald der Server es bestätigt);
-// ohne `fact` hakt der Nutzer ab. `module` + `level` (Standard `read`) nennen das Recht, das der Schritt braucht;
-// ohne es ist er gesperrt. `route` und `target` braucht
-// „Zeig es mir“: Seite öffnen, Element hervorheben. Das Ziel ist eine Liste von Selektoren, der erste Treffer gilt.
-// Ändert sich ein Ziel in einer Ansicht, „Zeig es mir“ dieses Schritts im Browser prüfen (docs/tutorial.md, Pflege).
+// Per step: `fact` (+ `min`) = data rule from `GET /api/onboard/progress` (done as soon as the server confirms it);
+// without `fact` the user ticks it off. `module` + `level` (default `read`) name the right that the step needs;
+// without it the step is locked. `route` and `target` are needed for
+// "Zeig es mir": open the page, highlight the element. The target is a list of selectors, the first match counts.
+// If a target changes in a view, check "Zeig es mir" of this step in the browser (docs/tutorial.md, maintenance).
 
-// `then`: Knopf im geöffneten Eintrag, auf den die Hervorhebung danach übergeht (Text `step.<id>.then`); `fallback`:
-// Ziel, wenn die Liste keinen passenden Beleg hat (Text `step.<id>.missing`).
+// `then`: button in the opened entry to which the highlight then moves (text `step.<id>.then`); `fallback`:
+// target if the list has no suitable document (text `step.<id>.missing`).
 
-// `field`: Ziel ist ein Eingabefeld; hervorgehoben wird das erste leere der Liste samt Beschriftung. `needs`: Fakt, ohne
-// den der Schritt nicht geht (Zahl 0), und wo man ihn schafft (Text `step.<id>.missing`).
+// `field`: the target is an input field; the first empty one of the list is highlighted with its label. `needs`: fact
+// without which the step does not work (number 0), and where to create it (text `step.<id>.missing`).
 
-// `onUse`: ohne Datenregel, aber die Seite selbst hakt ab, sobald man die Aktion benutzt (stepDone in views/tutorial.js).
+// `onUse`: without a data rule, but the page itself ticks it off once the action is used (stepDone in
+// views/tutorial.js).
 
 const NEW_INVOICE = '#view a[href="#/invoices/new"]';
 const NEW_QUOTE = '#view a[href="#/quotes/new"]';
@@ -124,10 +125,10 @@ export const CHAPTERS = [
   },
 ];
 
-/** Der Einstieg für neue Firmen: „Deine erste Rechnung“ als kurze Strecke (Regel: missionState in progress.js). */
+/** The entry for new companies: "Deine erste Rechnung" as a short track (rule: missionState in progress.js). */
 export const MISSION = ['company_profile', 'client', 'invoice_draft', 'invoice_issue', 'invoice_pdf'];
 
-/** Alle Schritte mit ihrem Kapitel, in Reihenfolge. */
+/** All steps with their chapter, in order. */
 export function allSteps() {
   return CHAPTERS.flatMap((ch) => ch.steps.map((step) => ({ chapter: ch, step })));
 }

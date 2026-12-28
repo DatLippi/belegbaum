@@ -1,4 +1,4 @@
-/* API-Dokumentation (/docs) – ausgelagert, damit die Content-Security-Policy keine Inline-Styles braucht. */
+/* API documentation (/docs) – kept separately, so that the Content Security Policy needs no inline styles. */
 :root { --accent:#2563eb; --dark:#0f172a; --gray:#64748b; --line:#e2e8f0; --bg:#f8fafc; }
 * { box-sizing:border-box; }
 body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--dark); background:var(--bg); }

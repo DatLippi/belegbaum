@@ -4,7 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/vendors.js';
 
 const PO_STATUS = { draft: 'vendors.po.status.draft', sent: 'vendors.po.status.sent', invoiced: 'vendors.po.status.invoiced' };
-/** Bezeichnung des Bestellstatus (unbekannte Werte bleiben unverändert). */
+/** Label of the purchase order status (unknown values stay unchanged). */
 const poStatus = (s) => (PO_STATUS[s] ? at(PO_STATUS[s]) : s);
 
 export async function renderVendors(container, ctx) {

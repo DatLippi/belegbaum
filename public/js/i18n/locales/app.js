@@ -1,4 +1,4 @@
-// Wörterbuch der App-Shell (public/js/app.js): Navigation, Seitentitel, Topbar, Menü.
+// Dictionary of the app shell (public/js/app.js): navigation, page titles, top bar, menu.
 import { registerMessages } from '../admin.js';
 
 registerMessages('app', {

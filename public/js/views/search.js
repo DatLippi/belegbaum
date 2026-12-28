@@ -83,6 +83,6 @@ export async function renderSearch(container, ctx, query = {}) {
     ], results.products),
   ].filter(Boolean);
 
-  // emptyState() maskiert die Meldung selbst (vorher doppelt maskiert)
+  // emptyState() escapes the message itself (it was escaped twice before)
   box.innerHTML = html`${parts.length ? parts : html`<div class="card card-pad">${emptyState(at('search.empty', { q }))}</div>`}`;
 }

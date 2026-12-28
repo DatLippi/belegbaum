@@ -6,11 +6,11 @@ import '../i18n/locales/archive.js';
 const short = (h) => (h ? String(h).slice(0, 16) + '…' : '–');
 const ENTITY_LABEL = { invoice: 'archive.entity.invoice', quote: 'archive.entity.quote', expense: 'archive.entity.expense' };
 const entityLabel = (entity) => (ENTITY_LABEL[entity] ? at(ENTITY_LABEL[entity]) : entity);
-// Eingangsrechnungen liegen im Original vor (XML oder PDF), Rechnungen/Angebote als erzeugtes PDF
+// Incoming invoices are stored in the original (XML or PDF), invoices/quotes as a generated PDF
 const fileLabel = (entity) => (entity === 'expense' ? at('archive.file.original') : 'PDF');
-/** Bezeichnung des Belegstatus zum Archivierungszeitpunkt (unbekannte Werte bleiben unverändert). */
+/** Label of the document status at the time of archiving (unknown values stay unchanged). */
 const statusLabel = (s) => STATUS_LABEL[s] || s;
-/** Zeitstempel in der Schreibweise der Oberflächensprache. */
+/** Time stamp in the notation of the interface language. */
 const dateTime = (v) => new Date(v).toLocaleString(getAdminLocale() === 'en' ? 'en-GB' : 'de-DE');
 const downloadArchived = (key) =>
   downloadPdf(`/audit/archive/${key}/pdf`, (blob) => `${at('archive.file.download_name', { key: key.replace(/\//g, '-') })}.${/xml/.test(blob.type) ? 'xml' : 'pdf'}`).catch((e) => toast(e.message, 'error'));

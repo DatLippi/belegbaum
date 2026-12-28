@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Notfall: Zwei-Faktor-Anmeldung eines Benutzers zurücksetzen – z. B. wenn das Secret nach einem Wechsel von
- * BELEGBAUM_SECRET nicht mehr entschlüsselt werden kann oder das Gerät verloren ist.
- * Beendet zugleich alle Sitzungen des Benutzers und protokolliert den Vorgang in jeder seiner Firmen (GoBD-Kette).
+ * Emergency: reset a user's two-factor sign-in – e.g. if the secret can no longer be decrypted after a change of
+ * BELEGBAUM_SECRET, or the device is lost.
+ * Also ends all sessions of the user and logs the event in each of their companies (GoBD chain).
  *
  *   node scripts/reset-2fa.js <email>
  */
