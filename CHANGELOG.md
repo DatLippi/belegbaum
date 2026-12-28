@@ -109,6 +109,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   dependencies and was not affected.
 - `semver` raised to 7.8.6 (regular expression denial of service in range parsing, GHSA-rfgr-cjwv-66j6), pulled in by
   `jsonwebtoken`.
+- `GET /api/instance` and `GET /api/openapi.json` count towards `BELEGBAUM_RATELIMIT_MAX` like the rest of the API; a test
+  checks that every documented endpoint sits behind a rate limit.
 
 ### Fixed
 
