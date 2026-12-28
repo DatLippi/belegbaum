@@ -1,21 +1,21 @@
-## Was ändert sich?
+## What changes?
 
-<!-- Kurz: Zweck der Änderung, betroffene Bereiche (Backend/Frontend/DB/Doku). -->
+<!-- In short: purpose of the change, affected areas (backend/frontend/database/docs). -->
 
-## Checkliste
+## Checklist
 
-- [ ] `npm run check` (tsc + eslint) ohne Fehler und Warnungen
-- [ ] `npm test` grün; bei DB-/Routenänderungen auch `npm run test:integration`
-- [ ] Neue Abläufe/Berechtigungsregeln durch HTTP-E2E-Test abgesichert
-- [ ] Nach Backend-Änderungen `npm run smoke`, nach Frontend-Änderungen `npm run test:ui`
-- [ ] Referenzierte IDs aus dem Request mit `assertOwned()` geprüft, Queries per `company_id` begrenzt
-- [ ] Schemaänderungen nur als neue Migration in `src/migrations/` (Baseline unverändert)
-- [ ] Neue gemountete Router in `src/openapi.js` dokumentiert
-- [ ] Belegänderungen: `assertPeriodOpen()`, `log()` und `archive.archiveDocument()` aufgerufen
-- [ ] Kein `UPDATE`/`DELETE` auf `audit_chain`/`archive_documents`
-- [ ] Kundenorientierte Texte in DE + EN (`src/i18n.js` / `public/js/i18n.js`)
-- [ ] Doku aktualisiert (README, `AGENTS.md`, `docs/`, `ROADMAP.md`), falls nötig
+- [ ] `npm run check` without errors or warnings
+- [ ] `npm test` green; for database or route changes also `npm run test:integration`
+- [ ] New flows and permission rules covered by an HTTP end-to-end test
+- [ ] After backend changes `npm run smoke`, after frontend changes `npm run test:ui`
+- [ ] Referenced IDs from the request checked with `assertOwned()`, queries limited by `company_id`
+- [ ] Schema changes only as a new migration in `src/migrations/` (baseline unchanged)
+- [ ] Newly mounted routers documented in `src/openapi.js`
+- [ ] Document changes: `assertPeriodOpen()`, `log()` and `archive.archiveDocument()` called
+- [ ] No `UPDATE`/`DELETE` on `audit_chain`/`archive_documents`
+- [ ] Customer-facing texts in German and English (`src/i18n.js` / `public/js/i18n.js`)
+- [ ] Documentation updated (README, `AGENTS.md`, `docs/`, `ROADMAP.md`) where needed
 
-## Tests / Verifikation
+## Tests / verification
 
-<!-- Was wurde wie geprüft? -->
+<!-- What was checked, and how? -->
