@@ -153,6 +153,7 @@ Belegbaum is software, not tax or legal advice.
 | File | Content |
 |---|---|
 | [`docs/tutorial.md`](docs/tutorial.md) | User guide in eleven chapters with screenshots |
+| [`docs/anleitungen/`](docs/anleitungen/README.md) | Guides in German: e-invoices without a subscription, opening an XRechnung, small businesses |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md), [`docs/betrieb.md`](docs/betrieb.md) | Setting up a server; operation, settings, backup, updates, limits |
 | [`docs/api.md`](docs/api.md) | REST API |
 | [`docs/architektur.md`](docs/architektur.md), [`docs/adr/`](docs/adr/README.md) | Structure and architecture decisions |
