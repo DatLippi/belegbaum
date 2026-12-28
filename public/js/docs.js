@@ -20,7 +20,7 @@ function renderParams(op) {
   const body = op.requestBody;
   let html = '';
   if (params.length) {
-    html += '<h4>Parameter</h4><table><thead><tr><th>Name</th><th>In</th><th>Typ</th><th>Beschreibung</th></tr></thead><tbody>';
+    html += '<h4>Parameters</h4><table><thead><tr><th>Name</th><th>In</th><th>Type</th><th>Description</th></tr></thead><tbody>';
     html += params
       .map(
         (/** @type {any} */ p) =>
@@ -31,11 +31,11 @@ function renderParams(op) {
   }
   if (body) {
     const schema = body.content && body.content['application/json'] && body.content['application/json'].schema;
-    html += '<h4>Request-Body' + (body.required ? ' <span class="req">erforderlich</span>' : '') + '</h4>';
+    html += '<h4>Request body' + (body.required ? ' <span class="req">required</span>' : '') + '</h4>';
     html += `<pre>${esc(JSON.stringify(schema, null, 2))}</pre>`;
   }
   const responses = op.responses || {};
-  html += '<h4>Antworten</h4><table><thead><tr><th>Code</th><th>Beschreibung</th></tr></thead><tbody>';
+  html += '<h4>Responses</h4><table><thead><tr><th>Code</th><th>Description</th></tr></thead><tbody>';
   for (const [code, r] of Object.entries(responses)) {
     html += `<tr><td><code>${esc(code)}</code></td><td>${esc(/** @type {any} */ (r).description || '')}</td></tr>`;
   }
@@ -48,7 +48,7 @@ async function load() {
   const res = await fetch('/api/openapi.json', { credentials: 'same-origin' });
   // In production the specification is visible only to signed-in users (BELEGBAUM_PUBLIC_API_DOCS)
   if (res.status === 401) {
-    docs.innerHTML = '<div class="muted">Die API-Dokumentation ist nur für angemeldete Benutzer sichtbar. <a href="/">Zur Anmeldung</a></div>';
+    docs.innerHTML = '<div class="muted">The API documentation is only visible to signed-in users. <a href="/">Go to sign-in</a></div>';
     return;
   }
   const spec = await res.json();
@@ -58,7 +58,7 @@ async function load() {
   const groups = {};
   for (const [path, methods] of Object.entries(spec.paths)) {
     for (const [method, op] of Object.entries(/** @type {Record<string, any>} */ (methods))) {
-      const tag = (op.tags && op.tags[0]) || 'Allgemein';
+      const tag = (op.tags && op.tags[0]) || 'General';
       (groups[tag] = groups[tag] || []).push({ path, method, op });
     }
   }
@@ -89,7 +89,7 @@ async function load() {
             '</section>'
           );
         })
-        .join('') || '<div class="muted">Keine Treffer.</div>';
+        .join('') || '<div class="muted">No matches.</div>';
   };
   render();
   /** @type {HTMLInputElement} */ (document.getElementById('filter')).addEventListener('input', (e) =>
@@ -98,7 +98,7 @@ async function load() {
 }
 
 load().catch((e) => {
-  /** @type {HTMLElement} */ (document.getElementById('docs')).innerHTML = '<div class="muted">Fehler: ' + esc(e.message) + '</div>';
+  /** @type {HTMLElement} */ (document.getElementById('docs')).innerHTML = '<div class="muted">Error: ' + esc(e.message) + '</div>';
 });
 
 export {}; // treat as an ES module (a scope of its own)
