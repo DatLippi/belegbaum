@@ -73,7 +73,7 @@
 
 | Aktuell | Neu |
 |---------|-----|
-| „Noch keine Rechnungen.“ + [Neu] | **Illustration** (SVG, 120px, `marke-verkauf` auf `bg`) + **Wertversprechen** + **Primär-CTA** + **Sekundär: Vorlage laden** |
+| „Noch keine Rechnungen.“ + [Neu] | **Illustration** (SVG, 120px, `area-sales` auf `bg`) + **Wertversprechen** + **Primär-CTA** + **Sekundär: Vorlage laden** |
 
 **Struktur (5 Teile, nach `onboard.md`):**
 ```
@@ -189,7 +189,7 @@ src/migrations/00NN_onboarding.js  # users.onboarding_seen_at, Demo-Daten-Flag
 | Willkommens-Card | `panel` + `--shadow-lg` | weiß + Overlay-Schatten |
 | Primär-CTA | `primary` / `primary-dark` | Waldgrün |
 | Sekundär-CTA | `button-ghost` | transparent, Hover `primary-soft` |
-| Illustration | `marke-verkauf` / `marke-finanzen` / … | Bereichsfarbe als Quadrat (10px → 120px) |
+| Illustration | `area-sales` / `area-finance` / … | Bereichsfarbe als Quadrat (10px → 120px) |
 | Tooltip-Hintergrund | `panel` | weiß |
 | Tooltip-Pfeil | `border` | Haarlinie |
 | Tour-Highlight | `box-shadow: 0 0 0 3px var(--primary-soft)` | Fokushof (wie Input-Fokus) |
@@ -209,7 +209,7 @@ src/migrations/00NN_onboarding.js  # users.onboarding_seen_at, Demo-Daten-Flag
 - Illustration oben: `spacing.lg` (24px) Rand
 
 ### Illustrationen
-- **Stil:** Gezeichnete 16px-Strich-Icons (wie `icon()`), auf 120px skaliert, in Bereichsfarbe (`marke-*`) als gefülltes Quadrat mit weißem Icon
+- **Stil:** Gezeichnete 16px-Strich-Icons (wie `icon()`), auf 120px skaliert, in Bereichsfarbe (`area-*`) als gefülltes Quadrat mit weißem Icon
 - **Quelle:** `public/img/onboard/*.svg` (neu, 6 Stück: invoice, payment, client, project, expense, einvoice)
 - **Fallback:** Keine Illustration → Text-Only Empty State (bestehendes Verhalten)
 

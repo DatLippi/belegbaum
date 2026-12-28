@@ -10,7 +10,7 @@
  * @typedef {{ id: string, fact?: string, min?: number, module?: string, level?: string, route: string, target?: string,
  *   then?: string, fallback?: string, field?: boolean, onUse?: boolean, needs?: { fact: string, route: string, target:
  *   string } }} TutorialStep
- * @typedef {{ id: string, bereich: string, steps: TutorialStep[] }} TutorialChapter
+ * @typedef {{ id: string, area: string, steps: TutorialStep[] }} TutorialChapter
  * @typedef {Record<string, number | boolean | null | undefined>} Facts
  * @typedef {'done' | 'open' | 'locked'} StepState
  */

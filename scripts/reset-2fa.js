@@ -13,7 +13,7 @@ const { log, normalizeEmail } = require('../src/utils');
 async function main() {
   const email = normalizeEmail(process.argv[2] || '');
   if (!email) {
-    console.error('Aufruf: node scripts/reset-2fa.js <email>');
+    console.error('Usage: node scripts/reset-2fa.js <email>');
     return 2;
   }
   await db.init();
@@ -23,14 +23,14 @@ async function main() {
     email
   );
   if (!user) {
-    console.error(`Kein Benutzer mit der E-Mail-Adresse ${email}.`);
+    console.error(`No user with the email address ${email}.`);
     return 1;
   }
   const companies = await db.all('SELECT company_id FROM company_users WHERE user_id=?', user.id);
   for (const c of companies) {
     await log(c.company_id, null, 'user', user.id, '2fa_disabled', `Zwei-Faktor-Authentifizierung von ${user.email} durch den Betreiber zurückgesetzt`);
   }
-  console.log(`2FA für ${user.email} zurückgesetzt; alle Sitzungen beendet.`);
+  console.log(`2FA for ${user.email} reset; all sessions ended.`);
   return 0;
 }
 

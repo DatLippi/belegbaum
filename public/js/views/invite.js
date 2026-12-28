@@ -66,7 +66,7 @@ export async function renderInvite(container, token) {
   }
   let info;
   try {
-    if (!signedIn) throw Object.assign(new Error('Nicht angemeldet'), { status: 401 });
+    if (!signedIn) throw Object.assign(new Error('Not signed in'), { status: 401 });
     info = (await api.post('/auth/invite/info', { token })).data;
   } catch (e) {
     if (e.status === 401) {

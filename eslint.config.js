@@ -18,7 +18,7 @@ const baseRules = {
     'error',
     {
       selector: "CallExpression[callee.property.name='slice'][callee.object.callee.property.name='toISOString'][callee.object.callee.object.type='NewExpression'][callee.object.callee.object.arguments.length=0]",
-      message: 'UTC-Datum statt Geschäftsdatum: businessToday() aus src/utils.js bzw. todayIso() aus public/js/ui.js verwenden.',
+      message: 'UTC date instead of the business date: use businessToday() from src/utils.js or todayIso() from public/js/ui.js.',
     },
   ],
 };

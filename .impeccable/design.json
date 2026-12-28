@@ -452,7 +452,7 @@
           "#e0f1fe"
         ]
       },
-      "marke-uebersicht": {
+      "area-overview": {
         "role": "secondary",
         "displayName": "Kalkweiß (Übersicht)",
         "canonical": "#f4efe4",
@@ -468,7 +468,7 @@
           "#f1eee8"
         ]
       },
-      "marke-verkauf": {
+      "area-sales": {
         "role": "secondary",
         "displayName": "Verkaufsgrün",
         "canonical": "#5cb874",
@@ -484,7 +484,7 @@
           "#cafed4"
         ]
       },
-      "marke-finanzen": {
+      "area-finance": {
         "role": "secondary",
         "displayName": "Finanzblau",
         "canonical": "#4aa3d8",
@@ -500,7 +500,7 @@
           "#e0f1fe"
         ]
       },
-      "marke-arbeit": {
+      "area-work": {
         "role": "secondary",
         "displayName": "Arbeitsgelb",
         "canonical": "#f2c230",
@@ -516,7 +516,7 @@
           "#ffedc1"
         ]
       },
-      "marke-system": {
+      "area-system": {
         "role": "secondary",
         "displayName": "Silbergrau (System)",
         "canonical": "#c9ccc4",
@@ -532,7 +532,7 @@
           "#edefea"
         ]
       },
-      "modul-ink": {
+      "band-ink": {
         "role": "neutral",
         "displayName": "Bandtinte",
         "canonical": "#1e2a24",
@@ -548,7 +548,7 @@
           "#e8f1ec"
         ]
       },
-      "modul-ink-verkauf": {
+      "band-ink-sales": {
         "role": "neutral",
         "displayName": "Bandtinte Verkauf",
         "canonical": "#10241a",
@@ -564,7 +564,7 @@
           "#e4f3ea"
         ]
       },
-      "modul-ink-finanzen": {
+      "band-ink-finance": {
         "role": "neutral",
         "displayName": "Bandtinte Finanzen",
         "canonical": "#0d2233",
@@ -709,7 +709,7 @@
     {
       "name": "Kopfband",
       "kind": "custom",
-      "refersTo": "topbar-finanzen",
+      "refersTo": "topbar-finance",
       "description": "Kopfband in der Bereichsfarbe mit dunkler Bandtinte (hier Finanzen).",
       "html": "<header class=\"ds-band\"><h1>Ausgaben</h1><input class=\"ds-band-search\" placeholder=\"Suchen...\"></header>",
       "css": ".ds-band { min-height:76px; background:#4aa3d8; color:#0d2233; display:flex; align-items:center; gap:16px; padding:0 28px; font-family: var(--font, Archivo, sans-serif); } .ds-band h1 { font-size:26px; font-weight:800; letter-spacing:-0.02em; margin:0; flex:1; } .ds-band-search { max-width:240px; padding:9px 11px; border:1px solid transparent; border-radius:2px; font-size:13px; background:#fff; } .ds-band-search:focus-visible { outline:2px solid #0d2233; outline-offset:2px; }"
@@ -762,7 +762,7 @@
       },
       {
         "name": "The Dunkle-Tinte-im-Band Rule",
-        "body": "Text im Kopfband ist immer dunkel (`modul-ink` bzw. die Bereichsvariante), auf jeder Bereichsfarbe; Fokusringe im Band nehmen dieselbe Tinte.",
+        "body": "Text im Kopfband ist immer dunkel (`band-ink` bzw. die Bereichsvariante), auf jeder Bereichsfarbe; Fokusringe im Band nehmen dieselbe Tinte.",
         "section": "colors"
       },
       {
@@ -782,12 +782,12 @@
       }
     ],
     "dos": [
-      "**Do** jede neue Ansicht einer Navigationsgruppe zuordnen; Marke und Kopfband ergeben sich daraus (`data-bereich`).",
+      "**Do** jede neue Ansicht einer Navigationsgruppe zuordnen; Marke und Kopfband ergeben sich daraus (`data-area`).",
       "**Do** Farben, Rundungen und Schatten nur über die Variablen in `public/css/app.css` setzen, damit „Klassisch“ mitzieht.",
       "**Do** Beträge in `.num`-Spalten mit tabellarischen Ziffern setzen.",
       "**Do** Zustände über `.badge.<status>` zeigen, damit Form und Farbe zusammen tragen.",
       "**Do** Symbole über `icon()` als gezeichnete Masken einbinden.",
-      "**Do** Text im Kopfband dunkel halten (`modul-ink`), auch auf Finanzblau und Verkaufsgrün."
+      "**Do** Text im Kopfband dunkel halten (`band-ink`), auch auf Finanzblau und Verkaufsgrün."
     ],
     "donts": [
       "**Don't** Bereichsfarben auf Knöpfe, Karten, Diagramme oder Statusmarken legen.",

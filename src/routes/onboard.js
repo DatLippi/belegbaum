@@ -180,14 +180,14 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
     }
 
     // Invoices as drafts through the regular way (number range, totals)
-    const [beratung, lizenz] = out.products;
+    const [consulting, licence] = out.products;
     const drafts = [
       { client_id: out.clients[0].id, items: [
-        { product_id: beratung.id, description: 'Beratungstag', quantity: 1, unit_price: 800, tax_rate: 19 },
-        { product_id: lizenz.id, description: 'Software-Lizenz (Monat)', quantity: 3, unit_price: 49, tax_rate: 19 },
+        { product_id: consulting.id, description: 'Beratungstag', quantity: 1, unit_price: 800, tax_rate: 19 },
+        { product_id: licence.id, description: 'Software-Lizenz (Monat)', quantity: 3, unit_price: 49, tax_rate: 19 },
       ] },
       { client_id: out.clients[1].id, items: [
-        { product_id: beratung.id, description: 'Beratungstag', quantity: 1, unit_price: 800, tax_rate: 19 },
+        { product_id: consulting.id, description: 'Beratungstag', quantity: 1, unit_price: 800, tax_rate: 19 },
       ] },
     ];
     for (const d of drafts) {

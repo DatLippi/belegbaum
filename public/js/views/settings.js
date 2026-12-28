@@ -1424,29 +1424,29 @@ function confirmRestore(ctx, label, run, impactOf = '') {
       okBtn.disabled = true;
       const box = $('#rs-impact', el);
       if (impactOf) box.innerHTML = html`<p class="muted"><span class="spinner"></span> ${at('settings.restore.impact_loading')}</p>`;
-      const bestaetigen = (inhalt) => {
-        box.innerHTML = html`${inhalt}<label class="inline impact-confirm"><input type="checkbox" id="rs-impact-ok"> <span>${at('settings.restore.impact_confirm')}</span></label>`;
+      const askToConfirm = (content) => {
+        box.innerHTML = html`${content}<label class="inline impact-confirm"><input type="checkbox" id="rs-impact-ok"> <span>${at('settings.restore.impact_confirm')}</span></label>`;
         $('#rs-impact-ok', el).onchange = (e) => { okBtn.disabled = !e.target.checked; };
       };
       if (!impactOf) {
-        bestaetigen(html`<p class="muted">${at('settings.restore.impact_upload')}</p>`);
+        askToConfirm(html`<p class="muted">${at('settings.restore.impact_upload')}</p>`);
       } else {
         api.get(`/backups/${encodeURIComponent(impactOf)}/impact`).then((r) => {
           const lost = r.data.lost;
           if (lost && (lost.firmen.length || lost.benutzer.length)) {
-            bestaetigen(html`<p><span class="badge overdue">${at('settings.restore.impact_badge')}</span> ${at('settings.restore.impact_text')}</p>
+            askToConfirm(html`<p><span class="badge overdue">${at('settings.restore.impact_badge')}</span> ${at('settings.restore.impact_text')}</p>
               <ul>${lost.firmen.map((f) => html`<li>${at('settings.restore.impact_item', {
                 company: f.name,
                 parts: [f.chain_links ? at('settings.restore.impact_links', { n: f.chain_links }) : '', f.archive_versions ? at('settings.restore.impact_versions', { n: f.archive_versions }) : ''].filter(Boolean).join(', '),
               })}${f.abweichend ? ` ${at('settings.restore.impact_diverged')}` : ''}</li>`)}
               ${lost.benutzer.length ? html`<li>${at('settings.restore.impact_users', { n: lost.benutzer.length, names: lost.benutzer.slice(0, 5).map((u) => u.email).join(', ') })}</li>` : ''}</ul>`);
           } else if (lost === null) {
-            bestaetigen(html`<p class="muted">${at('settings.restore.impact_unknown')}</p>`);
+            askToConfirm(html`<p class="muted">${at('settings.restore.impact_unknown')}</p>`);
           } else {
             box.innerHTML = '';
             okBtn.disabled = false; // nothing is lost
           }
-        }).catch(() => bestaetigen(html`<p class="muted">${at('settings.restore.impact_error')}</p>`));
+        }).catch(() => askToConfirm(html`<p class="muted">${at('settings.restore.impact_error')}</p>`));
       }
       okBtn.onclick = async () => {
         const password = $('#rs-pw', el).value;
@@ -1474,8 +1474,8 @@ function confirmRestore(ctx, label, run, impactOf = '') {
             },
           });
         } catch (err) {
-          const haken = $('#rs-impact-ok', el);
-          okBtn.disabled = haken ? !haken.checked : false;
+          const checkbox = $('#rs-impact-ok', el);
+          okBtn.disabled = checkbox ? !checkbox.checked : false;
           $('#rs-status', el).textContent = '';
           toast(err.message, 'error');
         }

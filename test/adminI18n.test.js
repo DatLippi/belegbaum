@@ -115,10 +115,10 @@ test('Prüfwerkzeug: Parität, leere Werte, Platzhalter', async () => {
     de: { nur_de: 'a', leer: 'b', ph: 'Hallo {name}', ok: 'ok' },
     en: { nur_en: 'a', leer: '  ', ph: 'Hello {user}', ok: 'ok' },
   });
-  assert.ok(errs.some((e) => e === 'EN fehlt: nur_de'));
-  assert.ok(errs.some((e) => e === 'DE fehlt: nur_en'));
-  assert.ok(errs.some((e) => e.startsWith('Leerer Wert (en): leer')));
-  assert.ok(errs.some((e) => e.startsWith('Platzhalter verschieden: ph')));
+  assert.ok(errs.some((e) => e === 'EN missing: nur_de'));
+  assert.ok(errs.some((e) => e === 'DE missing: nur_en'));
+  assert.ok(errs.some((e) => e.startsWith('Empty value (en): leer')));
+  assert.ok(errs.some((e) => e.startsWith('Different placeholders: ph')));
   assert.equal(errs.length, 4);
 });
 

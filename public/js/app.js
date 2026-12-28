@@ -124,22 +124,22 @@ function ctx() {
 const isPortalPath = (path) => path === '/portal' || path.startsWith('/portal/');
 
 /** Area (Leitsystem colour) per group of the navigation and per first path segment. */
-const GROUP_BEREICH = {
-  'app.nav.group.overview': 'uebersicht',
-  'app.nav.group.sales': 'verkauf',
-  'app.nav.group.finance': 'finanzen',
-  'app.nav.group.work': 'arbeit',
+const GROUP_AREA = {
+  'app.nav.group.overview': 'overview',
+  'app.nav.group.sales': 'sales',
+  'app.nav.group.finance': 'finance',
+  'app.nav.group.work': 'work',
   'app.nav.group.system': 'system',
 };
-const BEREICH = {};
+const AREA = {};
 {
-  let current = 'uebersicht';
+  let current = 'overview';
   for (const item of NAV) {
-    if (item.groupKey) current = GROUP_BEREICH[item.groupKey] || 'uebersicht';
-    else BEREICH[item.path.split('/')[1]] = current;
+    if (item.groupKey) current = GROUP_AREA[item.groupKey] || 'overview';
+    else AREA[item.path.split('/')[1]] = current;
   }
 }
-const bereichOf = (path) => BEREICH[path.split('/')[1]] || 'uebersicht';
+const areaOf = (path) => AREA[path.split('/')[1]] || 'overview';
 
 function parseHash() {
   let raw;
@@ -226,7 +226,7 @@ async function route() {
 
   $('#page-title', app).textContent = at(matched.route.titleKey);
   setActiveNav(path);
-  $('.layout', app).dataset.bereich = bereichOf(path);
+  $('.layout', app).dataset.area = areaOf(path);
   $('#sidebar', app)?.classList.remove('open');
   view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   // `data-path` names the route that has been drawn completely (the tutorial waits for it before it highlights a
@@ -410,7 +410,7 @@ function renderShell() {
           ${visibleNav().map((item) =>
             item.groupKey
               ? html`<div class="group">${at(item.groupKey)}</div>`
-              : html`<a href="#${item.path}" data-bereich="${bereichOf(item.path)}" ${item.path === '/tutorial' && sidebarHidden() ? 'hidden' : ''}><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
+              : html`<a href="#${item.path}" data-area="${areaOf(item.path)}" ${item.path === '/tutorial' && sidebarHidden() ? 'hidden' : ''}><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
           )}
         </nav>
         <div class="foot">

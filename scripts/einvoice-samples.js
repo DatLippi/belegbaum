@@ -17,7 +17,7 @@ const { buildInvoicePdf } = require('../src/pdfService');
 
 const out = process.argv[2];
 if (!out) {
-  console.error('Aufruf: node scripts/einvoice-samples.js <zielverzeichnis>');
+  console.error('Usage: node scripts/einvoice-samples.js <target folder>');
   process.exit(2);
 }
 
@@ -138,7 +138,7 @@ const cases = {
     const pdf = await buildInvoicePdf({ ...c.invoice, ...sums, client: cl, items: c.items }, { ...co, zugferd: true });
     if (pdf.zugferd !== 'embedded') {
       failed++;
-      console.error(`✗ ${name}.pdf: keine E-Rechnung eingebettet (${pdf.issues.map((i) => i.message).join(' | ')})`);
+      console.error(`✗ ${name}.pdf: no e-invoice embedded (${pdf.issues.map((i) => i.message).join(' | ')})`);
       continue;
     }
     fs.writeFileSync(path.join(out, `${name}.pdf`), pdf.buffer);

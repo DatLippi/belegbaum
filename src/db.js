@@ -320,10 +320,10 @@ CREATE TABLE IF NOT EXISTS activity_log (
 );
 
 /* ============================================================
- * Erweiterungen (Milestone: Kommunikation, Compliance, Automatisierung)
+ * Extensions (milestone: communication, compliance, automation)
  * ============================================================ */
 
--- --- Firmen: E-Mail/SMTP, Mahnwesen, Nummernkreise, DATEV ---
+-- --- Companies: email/SMTP, dunning, number ranges, DATEV ---
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS mail_from TEXT NOT NULL DEFAULT '';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS mail_from_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS smtp_host TEXT NOT NULL DEFAULT '';
@@ -342,11 +342,11 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS datev_client_number TEXT NOT NULL
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS datev_account_revenue TEXT NOT NULL DEFAULT '8400';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS datev_account_debit TEXT NOT NULL DEFAULT '1200';
 
--- --- Benutzer: 2FA ---
+-- --- Users: 2FA ---
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT false;
 
--- --- Mandanten / Team ---
+-- --- Tenants / team ---
 CREATE TABLE IF NOT EXISTS company_users (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -355,12 +355,12 @@ CREATE TABLE IF NOT EXISTS company_users (
   created_at TIMESTAMP NOT NULL DEFAULT now(),
   UNIQUE(company_id, user_id)
 );
--- Bestandsfirmen: Eigentümer als Mitglied nachtragen (idempotent)
+-- Existing companies: add the owner as a member (idempotent)
 INSERT INTO company_users (company_id, user_id, role)
 SELECT c.id, c.user_id, 'owner' FROM companies c
 WHERE NOT EXISTS (SELECT 1 FROM company_users cu WHERE cu.company_id = c.id AND cu.user_id = c.user_id);
 
--- --- Belege: Typ, Währung, Custom-Felder ---
+-- --- Documents: type, currency, custom fields ---
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS invoice_type TEXT NOT NULL DEFAULT 'invoice';
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'EUR';
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(14,6) NOT NULL DEFAULT 1;
@@ -375,7 +375,7 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS custom JSONB NOT NULL DEFAULT '{}'
 ALTER TABLE expenses ADD COLUMN IF NOT EXISTS custom JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE expenses ADD COLUMN IF NOT EXISTS vendor_id INTEGER;
 
--- --- E-Mail Vorlagen + Protokoll ---
+-- --- Email templates + log ---
 CREATE TABLE IF NOT EXISTS email_templates (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -397,7 +397,7 @@ CREATE TABLE IF NOT EXISTS email_log (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- --- Mahnwesen ---
+-- --- Dunning ---
 CREATE TABLE IF NOT EXISTS reminder_levels (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -418,7 +418,7 @@ CREATE TABLE IF NOT EXISTS invoice_reminders (
   sent_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- --- Wiederkehrende Rechnungen ---
+-- --- Recurring invoices ---
 CREATE TABLE IF NOT EXISTS recurring_invoices (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -454,7 +454,7 @@ CREATE TABLE IF NOT EXISTS recurring_invoice_items (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
--- --- Projekte / Aufgaben / Zeiterfassung ---
+-- --- Projects / tasks / time tracking ---
 CREATE TABLE IF NOT EXISTS projects (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -494,7 +494,7 @@ CREATE TABLE IF NOT EXISTS time_entries (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- --- Lieferanten / Bestellungen ---
+-- --- Vendors / purchase orders ---
 CREATE TABLE IF NOT EXISTS vendors (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -536,7 +536,7 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
--- --- Anhänge ---
+-- --- Attachments ---
 CREATE TABLE IF NOT EXISTS attachments (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -549,7 +549,7 @@ CREATE TABLE IF NOT EXISTS attachments (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- --- Custom-Felder ---
+-- --- Custom fields ---
 CREATE TABLE IF NOT EXISTS custom_fields (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -561,7 +561,7 @@ CREATE TABLE IF NOT EXISTS custom_fields (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
--- --- API-Tokens / Webhooks ---
+-- --- API tokens / webhooks ---
 CREATE TABLE IF NOT EXISTS api_tokens (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -591,10 +591,10 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
 );
 
 /* ============================================================
- * Milestone 2: Portal, Zahlungen, Bank, E-Signatur, Inventar …
+ * Milestone 2: portal, payments, bank, e-signature, inventory …
  * ============================================================ */
 
--- Firmen: Nummern-Vorlagen, Bank, Zahlungsanbieter, Steuer
+-- Companies: number templates, bank, payment providers, tax
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS invoice_number_pattern TEXT NOT NULL DEFAULT '{prefix}{YYYY}-{0000}';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS quote_number_pattern TEXT NOT NULL DEFAULT '{prefix}{YYYY}-{0000}';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS credit_number_pattern TEXT NOT NULL DEFAULT '{prefix}{YYYY}-{0000}';
@@ -607,19 +607,19 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS stripe_publishable TEXT NOT NULL 
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS stripe_webhook_secret TEXT NOT NULL DEFAULT '';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS portal_welcome TEXT NOT NULL DEFAULT '';
 
--- Kunden: Steuermodus, Portal
+-- Clients: tax mode, portal
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS tax_mode TEXT NOT NULL DEFAULT 'standard';
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS portal_last_login TIMESTAMP;
 
--- Produkte: Inventar
+-- Products: inventory
 ALTER TABLE products ADD COLUMN IF NOT EXISTS track_stock BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_quantity NUMERIC(14,3) NOT NULL DEFAULT 0;
 
--- Belege: Steuermodus (Standard / Reverse-Charge / Innergemeinschaftlich / Export)
+-- Documents: tax mode (standard / reverse charge / intra-Community / export)
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS tax_mode TEXT NOT NULL DEFAULT 'standard';
 ALTER TABLE quotes ADD COLUMN IF NOT EXISTS tax_mode TEXT NOT NULL DEFAULT 'standard';
 
--- Banktransaktionen
+-- Bank transactions
 CREATE TABLE IF NOT EXISTS bank_transactions (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -634,7 +634,7 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- E-Signaturen (z.B. Angebotsannahme)
+-- E-signatures (e.g. acceptance of a quote)
 CREATE TABLE IF NOT EXISTS signatures (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
@@ -647,7 +647,7 @@ CREATE TABLE IF NOT EXISTS signatures (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- Wechselkurse
+-- Exchange rates
 CREATE TABLE IF NOT EXISTS exchange_rates (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -656,7 +656,7 @@ CREATE TABLE IF NOT EXISTS exchange_rates (
   rate_date DATE NOT NULL DEFAULT CURRENT_DATE
 );
 
--- Wiederkehrende Ausgaben
+-- Recurring expenses
 CREATE TABLE IF NOT EXISTS recurring_expenses (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -674,7 +674,7 @@ CREATE TABLE IF NOT EXISTS recurring_expenses (
   created_at TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- Kundenindividuelle Preise
+-- Customer-specific prices
 CREATE TABLE IF NOT EXISTS client_product_prices (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
@@ -685,20 +685,20 @@ CREATE TABLE IF NOT EXISTS client_product_prices (
 );
 
 /* ============================================================
- * Milestone 3: White-Label, Periodensperre (GoBD), Sprache
+ * Milestone 3: white label, period lock (GoBD), language
  * ============================================================ */
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS brand_color TEXT NOT NULL DEFAULT '#2563eb';
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS lock_date DATE;
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS lock_note TEXT NOT NULL DEFAULT '';
--- locale existiert bereits (Standard 'de'); hier nur sicherstellen:
+-- locale already exists (default 'de'); only make sure of it here:
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS locale TEXT NOT NULL DEFAULT 'de';
 
 /* ============================================================
- * Milestone 4: Manipulationssichere GoBD-Archivierung
- * (append-only Hash-Kette + WORM-Belegarchiv)
+ * Milestone 4: tamper-proof GoBD archiving
+ * (append-only hash chain + WORM document archive)
  * ============================================================ */
 
--- Append-only Audit-/Hash-Kette: jede Buchung/Änderung wird verlinkt.
+-- Append-only audit/hash chain: every posting/change is linked.
 CREATE TABLE IF NOT EXISTS audit_chain (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
@@ -719,7 +719,7 @@ CREATE TABLE IF NOT EXISTS audit_chain (
 CREATE INDEX IF NOT EXISTS idx_audit_chain_company ON audit_chain(company_id, seq);
 CREATE INDEX IF NOT EXISTS idx_audit_chain_entity ON audit_chain(company_id, entity, entity_id);
 
--- Unveränderliches Belegarchiv (versionierte Snapshots inkl. PDF).
+-- Immutable document archive (versioned snapshots incl. PDF).
 CREATE TABLE IF NOT EXISTS archive_documents (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
@@ -742,7 +742,7 @@ CREATE TABLE IF NOT EXISTS archive_documents (
 );
 CREATE INDEX IF NOT EXISTS idx_archive_documents_doc ON archive_documents(company_id, entity, entity_id);
 
--- WORM: UPDATE/DELETE/TRUNCATE auf Archiv und Kette verbieten.
+-- WORM: forbid UPDATE/DELETE/TRUNCATE on the archive and the chain.
 CREATE OR REPLACE FUNCTION belegbaum_block_mutation() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
