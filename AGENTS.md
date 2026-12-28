@@ -34,6 +34,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    portal) in DE **and** EN in `src/i18n.js` resp. `public/js/i18n.js`; the administration is switchable per user
    (ADR-0008, `users.locale`).
    *Reason:* the product is German-language; mixed languages are a visible error, and documents go to customers.
+1a. German texts of the administration address the user with **du**; texts for the customers of a company (PDF, email,
+   public links, customer portal) use **Sie**. Older administration texts with "Sie" are changed when touched.
+   *Reason:* the maintainers' decision of 2026-12-28; a mix of both reads as a mistake.
 2. The backend stays **CommonJS** (`'use strict';`, 2 spaces), the frontend **ES modules without build tools**; no new
    runtime dependencies without a good reason.
    *Reason:* `package.json` and `public/js/package.json` are set up that way; forgoing a bundler is a deliberate
@@ -163,9 +166,11 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 - Test files without `startApp()` close the pool with `test.after(() => db.pool.end())`, otherwise the process hangs.
 - Whoever tests in several working copies in parallel gives each one its own `BELEGBAUM_TEST_DB_NAME`.
-- The CI (`.github/workflows/ci.yml`) runs on pull requests (except those changing only Markdown) and on pushes to `main`: `npm audit --omit=dev
+- The CI (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`: `npm audit --omit=dev
   --audit-level=high`, `check`, migrations, unit and integration tests, seed, smoke and UI smoke. It validates
-  e-invoices when relevant files have changed.
+  e-invoices when relevant files have changed. `main` accepts changes only through a pull request whose jobs `test` and
+  `einvoice` are green on the current state of `main`; a workflow with a path filter must not become a required check,
+  because a skipped workflow stays pending forever.
 
 ## Known gaps
 
@@ -322,9 +327,8 @@ refresh it. Plans, decisions and reports in `docs/` stay German.
 
 The sections between `<!-- readme-ai:badges:start/end -->` and `<!-- readme-ai:struktur:start/end -->` in the README are
 maintained by the workflow `.github/workflows/readme-bereiche.yml` (proposed as a pull request); change nothing there by
-hand. Locally: `scripts/readme-bereiche .`. Its pull request changes only Markdown, so the CI skips it; a CI run
-started by `github-actions[bot]` would otherwise wait as `action_required` for manual approval
-(`gh api -X POST repos/<owner>/belegbaum/actions/runs/<id>/approve`).
+hand. Locally: `scripts/readme-bereiche .`. GitHub holds back CI runs of pull requests opened by
+`github-actions[bot]`, so the workflow starts the CI for its branch itself (`gh workflow run ci.yml`).
 
 ## README translations
 

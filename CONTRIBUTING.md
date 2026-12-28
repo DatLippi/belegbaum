@@ -6,7 +6,7 @@ Danke für das Interesse an Belegbaum. Beiträge sind als Issue oder Pull Reques
 
 Code-Kommentare, Doku, Commit-Nachrichten, Issues und Pull Requests sind auf Deutsch. Englisch geht auch; wer den
 Beitrag übernimmt, übersetzt dann bei Bedarf. Texte für Kunden (PDF, Mail, Portal) und die Oberfläche brauchen immer
-Deutsch und Englisch.
+Deutsch und Englisch. Auf Deutsch duzt die Verwaltung, Texte für Kunden siezen.
 
 ## Ablauf
 
@@ -15,7 +15,8 @@ Deutsch und Englisch.
 3. Die Regeln in [`AGENTS.md`](AGENTS.md) einhalten; sie gelten für Menschen und KI-Werkzeuge gleichermaßen.
 4. Tests ergänzen und lokal ausführen (siehe unten).
 5. Doku im selben Pull Request anpassen: `README.md`, `AGENTS.md`, `docs/` und bei neuen Endpunkten `src/openapi.js`.
-6. Pull Request gegen `main` stellen und die Vorlage ausfüllen. Die CI muss grün sein.
+6. Pull Request gegen `main` stellen und die Vorlage ausfüllen. `main` nimmt ihn erst an, wenn die CI für den
+   aktuellen Stand grün ist.
 
 Sicherheitslücken nicht als Issue melden, sondern wie in [`SECURITY.md`](SECURITY.md) beschrieben.
 

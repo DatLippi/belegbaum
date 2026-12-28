@@ -2,14 +2,13 @@ name: CI
 
 # Läuft bei Pushes auf main, bei Pull Requests (auch aus Forks) und manuell per workflow_dispatch.
 # Braucht weder Secrets noch eigene Runner: die Datenbank kommt als Service-Container, alle Werte stehen unten.
-# Pull Requests, die nur Markdown ändern, lösen keinen Lauf aus. Das betrifft vor allem den Bot-PR der
-# README-Bereiche (readme-bereiche.yml): Läufe, die github-actions[bot] auslöst, wartet GitHub sonst als
-# „action_required“ auf eine Freigabe von Hand.
+# Läuft bei jedem Pull Request, auch wenn er nur Markdown ändert: `test` und `einvoice` sind Pflichtprüfungen von main,
+# und ein übersprungener Workflow bliebe dort für immer „ausstehend“. Für den Bot-PR der README-Bereiche startet
+# readme-bereiche.yml die CI per workflow_dispatch, weil GitHub Läufe von github-actions[bot] sonst anhält.
 on:
   push:
     branches: [main]
   pull_request:
-    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 # Ein neuer Push auf dieselbe PR bricht den veralteten Lauf ab.
