@@ -74,11 +74,11 @@
     },
     "scripts/readme_sprachen.py": {
       "name": "README-Sprachen prüfen",
-      "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen; der Übersetzungs-Workflow ruft es auf."
+      "description": "Prüft, ob die deutsche, spanische und portugiesische README zur englischen passen, und stempelt sie nach dem Übersetzen; eine Prüfung im Pull Request ruft es auf."
     },
     "scripts/security-review/core.mjs": {
       "name": "Sicherheitsprüfung: Kern",
-      "description": "Stellt die Änderung und die Projektregeln zusammen, fragt ein kostenloses Modell und bereitet die Hinweise für den Kommentar auf."
+      "description": "Stellt die Änderung und die Projektregeln zusammen, fragt kostenlose Modelle, holt unbeantwortete Dateien nach und bereitet die Hinweise für den Kommentar auf."
     },
     "scripts/security-review/index.mjs": {
       "name": "Sicherheitsprüfung starten",

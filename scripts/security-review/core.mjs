@@ -19,6 +19,7 @@ const BATCH_LIMIT = 40_000;
 const MAX_BATCHES = 12;
 const PARALLEL = 3;
 const ANSWER_TOKENS = 32_000;
+const ROUNDS = 5; // the first with groups of files, the others for what is still open
 
 // Reviewed is what runs on a server or in a browser, plus what builds and operates it.
 const REVIEWED = /^(src\/|public\/js\/|scripts\/|deploy\/|\.github\/workflows\/|Dockerfile$|docker-compose\.yml$)/;
@@ -100,11 +101,12 @@ const describe = (u) => {
   ].join('\n');
 };
 
+const bySensitivity = (units) => [...units].sort((a, b) => priority(a.file) - priority(b.file) || a.file.localeCompare(b.file));
+
 /** Group files into requests. What does not fit any more is returned, not dropped silently. */
 export function batches(units, { limit = BATCH_LIMIT, max = MAX_BATCHES } = {}) {
-  const sorted = [...units].sort((a, b) => priority(a.file) - priority(b.file) || a.file.localeCompare(b.file));
   const out = [];
-  for (const u of sorted) {
+  for (const u of bySensitivity(units)) {
     const size = describe(u).length;
     const last = out.at(-1);
     if (last && last.size + size <= limit) {
@@ -167,14 +169,18 @@ export function splitFindings(findings, units, tolerance = 5) {
   return { inChange, elsewhere };
 }
 
-async function ask(model, prompt, { key, signal }) {
+export async function ask(model, prompt, { key, signal }) {
   const res = await fetch(API, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, max_tokens: ANSWER_TOKENS, messages: [{ role: 'user', content: prompt }] }),
     signal,
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => {
+    // The headers arrive at once, the wait is for the body: a timeout here must not look like an answer without content
+    if (signal?.aborted) throw signal.reason;
+    return {};
+  });
   const error = data.error || data.choices?.[0]?.error;
   if (!res.ok || error) throw Object.assign(new Error(`${error?.code || res.status}: ${error?.message || 'request failed'}`), { status: Number(error?.code) || res.status });
   const choice = data.choices?.[0];
@@ -187,6 +193,7 @@ const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 /** Ask one model, again after a pause if it is busy; throws with the reasons if it does not answer. */
 async function askWithRetry(model, prompt, { key, deadline, tries, perCall, pause, log, call }) {
   const reasons = [];
+  let refused = false;
   for (let i = 1; i <= tries; i++) {
     const left = deadline - Date.now();
     if (left < 5_000) {
@@ -202,17 +209,18 @@ async function askWithRetry(model, prompt, { key, deadline, tries, perCall, paus
       const reason = `${model}: ${e.name === 'TimeoutError' ? 'no answer in time' : e.message}`.slice(0, 200);
       log(reason);
       reasons.push(reason);
-      if (e.name === 'TimeoutError' || [401, 402, 403, 404].includes(e.status)) break; // trying again would not help
+      refused = [401, 402, 403, 404].includes(e.status);
+      if (refused || e.name === 'TimeoutError') break; // trying again at once would not help
       if (i < tries) await sleep(Math.min(pause, Math.max(deadline - Date.now(), 0)));
     }
   }
-  throw new Error(reasons.join('; '));
+  throw Object.assign(new Error(reasons.join('; ')), { refused });
 }
 
 /** Review one group of files with all models; it counts as reviewed as soon as one of them has answered. */
 export async function reviewBatch(units, { rules, models, key, deadline, tries = 3, perCall = 240_000, pause = 20_000, log = () => {}, onFindings = () => {}, call = ask }) {
   const prompt = buildPrompt(units, rules);
-  const result = { units, models: [], inChange: [], elsewhere: 0, errors: [] };
+  const result = { units, models: [], inChange: [], elsewhere: 0, errors: [], refused: 0 };
   await Promise.all(models.map(async (model) => {
     try {
       const findings = await askWithRetry(model, prompt, { key, deadline, tries, perCall, pause, log, call });
@@ -223,14 +231,14 @@ export async function reviewBatch(units, { rules, models, key, deadline, tries =
       result.elsewhere += split.elsewhere;
     } catch (e) {
       result.errors.push(e.message);
+      if (e.refused) result.refused += 1;
     }
   }));
   return result;
 }
 
-/** Review all files, a few requests at a time. */
-export async function review(units, options) {
-  const { batches: groups, skipped } = batches(units);
+/** Review groups of files, a few requests at a time. */
+async function reviewGroups(groups, options) {
   const results = new Array(groups.length);
   let next = 0;
   const worker = async () => {
@@ -240,7 +248,29 @@ export async function review(units, options) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALLEL, groups.length) }, worker));
-  return { results, skipped };
+  return results;
+}
+
+/**
+ * Review all files. Free models are often busy: files without an answer get further rounds until the time is up, one file
+ * per request (a smaller request is answered sooner) and the most sensitive ones first.
+ */
+export async function review(units, options) {
+  const { deadline, models, rounds = ROUNDS, roundPause = 60_000, log = () => {} } = options;
+  const { batches: groups, skipped } = batches(units);
+  let results = await reviewGroups(groups, options);
+  const done = results.filter((r) => r.models.length);
+  let open = units.filter((u) => skipped.includes(u.file) || results.some((r) => !r.models.length && r.units.includes(u)));
+  for (let round = 2; open.length && round <= rounds; round++) {
+    if (results.length && results.every((r) => r.refused === models.length)) break; // wrong key or no such model
+    if (deadline - Date.now() < roundPause + 5_000) break;
+    log(`Round ${round}: ${open.length} file(s) without an answer so far`);
+    await sleep(roundPause);
+    results = await reviewGroups(bySensitivity(open).map((u) => [u]), options);
+    done.push(...results.filter((r) => r.models.length));
+    open = results.filter((r) => !r.models.length).flatMap((r) => r.units);
+  }
+  return { results: done, skipped: bySensitivity(open).map((u) => u.file) };
 }
 
 export const MARKER = '<!-- belegbaum:security-review -->';
@@ -261,8 +291,11 @@ const shortName = (model) => model.replace(/^.*\//, '').replace(/:free$/, '');
 
 const ORDER = { high: 0, medium: 1, low: 2 };
 
-/** The comment on the pull request. */
-export function report({ results, skipped }, { head }) {
+/**
+ * The comment on the pull request. With `merged` the change is on main already: a finding would then publish a possible
+ * vulnerability of the current version, so only the number is shown (SECURITY.md).
+ */
+export function report({ results, skipped }, { head, base = '', merged = false }) {
   const done = results.filter((r) => r.models.length);
   const findings = done.flatMap((r) => r.inChange).sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
   const elsewhere = done.reduce((sum, r) => sum + r.elsewhere, 0);
@@ -276,8 +309,12 @@ export function report({ results, skipped }, { head }) {
 
   const out = [MARKER, `### Security review by a second model: ${title}`, ''];
   if (!done.length) out.push('No model was available. This does not block the pull request; the review runs again with the next push.');
-  for (const f of findings) out.push(`- **${f.severity}** \`${f.file.replace(/[`\n]/g, '')}:${f.line}\` ${plain(f.title, 160)} <sub>${shortName(f.model)}</sub><br>${plain(f.why)}`);
-  if (findings.length) {
+  if (merged && findings.length) {
+    out.push(`The pull request was merged before the review was finished, so the findings are not shown here (see \`SECURITY.md\`). Maintainers see them with \`npm run review:security -- --base ${base.slice(0, 7)} --head ${head.slice(0, 7)}\`.`);
+  } else {
+    for (const f of findings) out.push(`- **${f.severity}** \`${f.file.replace(/[`\n]/g, '')}:${f.line}\` ${plain(f.title, 160)} <sub>${shortName(f.model)}</sub><br>${plain(f.why)}`);
+  }
+  if (findings.length && !merged) {
     out.push('', 'These are hints from a model and can be wrong. Fix each **high** finding or answer here why it does not apply, before merging.');
   }
   if (elsewhere) out.push('', `${elsewhere} more hint(s) concern code outside this change. They are not shown here (see \`SECURITY.md\`); maintainers see them with \`npm run review:security -- --all\`.`);

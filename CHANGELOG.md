@@ -53,7 +53,9 @@ The first published version.
   a test keeps it that way.
 
 - Security review of every pull request by two free models that do not come from Anthropic, as one comment with hints
-  (`npm run review:security`, ADR-0014). CodeQL is switched on for the repository.
+  (`npm run review:security`, ADR-0014). Files without an answer are asked about again for up to 25 minutes. CodeQL is
+  switched on for the repository.
+- A check in pull requests reports README translations that are not up to date.
 
 ### Changed
 

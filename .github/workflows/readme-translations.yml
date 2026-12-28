@@ -1,0 +1,28 @@
+# Are the translations (README.de.md, README.es.md, README.pt-BR.md) up to date with README.md? Shown in the pull request
+# that changes a README. Whoever changes README.md translates and stamps in the same pull request (AGENTS.md). Not a
+# required check: it has a path filter, and contributors without these languages leave the translation to the maintainers.
+name: README translations
+
+on:
+  pull_request:
+    paths: ["README*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  translations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Compare the translations with README.md
+        run: |
+          if ! python3 scripts/readme_sprachen.py pruefen . --oeffentlich; then
+            echo "::error::Translate the change into README.de.md, README.es.md and README.pt-BR.md, then run: python3 scripts/readme_sprachen.py stempeln ."
+            exit 1
+          fi
