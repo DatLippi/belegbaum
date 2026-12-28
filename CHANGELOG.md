@@ -1,12 +1,24 @@
 # Changelog
 
-Notable changes to Belegbaum. There are no release lines yet; `main` is the current state. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Notable changes to Belegbaum. Every version has a tag and a
+[release on GitHub](https://github.com/DatLippi/belegbaum/releases); `main` may already contain more. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version 0.9.0 was never published as a release.
 
 ## Unreleased
 
+## 0.10.0 – beta (2026-12-28)
+
+The first published version.
+
 ### Added
 
+- Published container image for amd64 and arm64, `ghcr.io/datlippi/belegbaum`. `docker compose up -d` loads it instead of
+  building; `--build` still builds from the folder, `BELEGBAUM_IMAGE` pins a version. Every image is started on an empty
+  system and used before it is published.
+- The sign-in page says when signing in needs HTTPS. Over a plain http address in the network the browser drops the
+  session, so the page used to greet you and then ask for the password again.
+- A workflow installs Belegbaum on an empty system the way the README and `docs/selbst-hosten.md` describe it
+  (`.github/workflows/install.yml`, `scripts/install-check.mjs`).
 - Small business scheme under § 19 UStG (preview, not reviewed by a tax adviser, off by default): a switch per company with
   an optional period (`small_business`, `small_business_from`, `small_business_until`). New documents carry no VAT; the PDF,
   the public link, XRechnung and ZUGFeRD state the exemption (category E with a reason). The date of supply decides, so

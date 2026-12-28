@@ -9,6 +9,10 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '::1'];
 // Name the demo access only if the account exists (`npm run seed`) and the page runs locally
 const showDemoHint = (/** @type {any} */ info) => !!info.demo && LOCAL_HOSTS.includes(window.location.hostname);
 
+// The session cookie only survives HTTPS or this computer; over a plain network address the sign-in would succeed and
+// then show the sign-in page again. The form is locked instead and says why.
+const needsHttps = (/** @type {any} */ info) => !!info.https_required && !window.isSecureContext;
+
 // Registration and first setup come from /api/instance: if registration is closed, the link stays visible and opens the
 // blocked pop-up; if the instance is still empty (`setup`), the form starts with the first setup.
 export function renderAuth(container, onSuccess) {
@@ -22,6 +26,7 @@ export function renderAuth(container, onSuccess) {
         <div class="auth-card">
           <div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
           <p class="muted">${at(setup ? 'auth.setup.intro' : mode === 'login' ? 'auth.intro.login' : 'auth.intro.register')}</p>
+          ${needsHttps(info) ? html`<div class="need-note" role="alert"><strong>${at('auth.https.title')}</strong> ${at('auth.https.text')}</div>` : ''}
           <form id="auth-form">
             ${mode === 'register' ? html`
               <div class="field"><label>${at('auth.field.name')}</label><input name="name" placeholder="${at('auth.field.name_ph')}" required></div>
@@ -30,7 +35,7 @@ export function renderAuth(container, onSuccess) {
             <div class="field"><label>${at('auth.field.password')}</label><input type="password" name="password" placeholder="••••••••" required ${mode === 'register' ? html`minlength="8" autocomplete="new-password"` : html`autocomplete="current-password"`}></div>
             ${setup ? html`<div class="field"><label>${at('auth.setup.code')}</label><input name="setup_code" required autocomplete="off" spellcheck="false">
               <small class="muted">${at('auth.setup.code_hint')}</small></div>` : ''}
-            <button class="btn primary" style="width:100%;justify-content:center" type="submit">${at(mode === 'login' ? 'auth.submit.login' : 'auth.submit.register')}</button>
+            <button class="btn primary" style="width:100%;justify-content:center" type="submit" ${needsHttps(info) ? 'disabled' : ''}>${at(mode === 'login' ? 'auth.submit.login' : 'auth.submit.register')}</button>
           </form>
           ${setup ? '' : html`<div class="auth-switch">
             ${mode === 'login'
@@ -110,6 +115,7 @@ export function renderAuth(container, onSuccess) {
   draw();
   loadInstance().then((/** @type {any} */ d) => {
     info = d || {};
+    if (needsHttps(info)) return draw();
     // Empty instance: begin with the first setup right away, as long as nothing has been typed yet
     const form = container.querySelector('#auth-form');
     if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {

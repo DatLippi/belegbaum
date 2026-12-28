@@ -146,11 +146,6 @@ export const exceptions = [
     reason: 'German terms that an English message inserts',
   },
   {
-    files: ['README.md'],
-    words: ['struktur'],
-    reason: 'marker of the generated directory tree (see readme-bereiche above)',
-  },
-  {
     files: ['src/envAliases.js', 'src/feedback.js', 'public/js/instance.js'],
     words: ['aus', 'beim', 'hinweis', 'idee', 'mahnlauf', 'sekunden', 'sperrhinweis'],
     reason: 'former German names of settings, which keep working, the API value `aus` of `feedback.mode` and the stored kinds of feedback',

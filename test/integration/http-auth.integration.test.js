@@ -127,6 +127,13 @@ test('/api/instance names the demo account only if it exists', opts, async () =>
   assert.equal(before.data.blocked_text, 'Diese Funktion ist auf dieser Installation nicht verfügbar.');
   assert.equal(before.status, 200);
   assert.equal(before.data.demo, false, 'no demo hint without the seed');
+  assert.equal(before.data.https_required, false, 'outside production the session cookie works over http');
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.equal((await c.get('/api/instance')).data.https_required, true, 'the sign-in page explains the Secure cookie');
+  } finally {
+    delete process.env.NODE_ENV;
+  }
   const reg = await c.post('/api/auth/register', { email: 'demo@example.org', password: PASSWORD, name: 'Demo', company_name: 'Demo GmbH' });
   assert.equal(reg.status, 200, JSON.stringify(reg.data));
   assert.equal((await app.client().get('/api/instance')).data.demo, true);
