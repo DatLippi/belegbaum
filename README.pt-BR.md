@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:51389437cf10 -->
+<!-- translated-from: README.md sha256:04b89950a2a0 -->
 # Belegbaum
 
 <!-- languages:start -->
