@@ -24,9 +24,9 @@ function expectedVersion(req) {
   let raw = typeof req.get === 'function' ? req.get('if-match') : undefined;
   if (raw === undefined || raw === '') raw = req.body && typeof req.body === 'object' ? req.body.expected_updated_at : undefined;
   if (raw === undefined || raw === null || raw === '' || raw === '*') return null;
-  if (typeof raw !== 'string') throw badInput('expected_updated_at muss ein Text sein.');
+  if (typeof raw !== 'string') throw badInput('expected_updated_at must be a string.');
   const value = raw.trim().replace(/^W\//, '').replace(/^"(.*)"$/, '$1');
-  if (!value || value.length > MAX_VERSION_LENGTH || !/^[0-9T:. +\-Zz]+$/.test(value)) throw badInput('Ungültiger Stand (If-Match bzw. expected_updated_at).');
+  if (!value || value.length > MAX_VERSION_LENGTH || !/^[0-9T:. +\-Zz]+$/.test(value)) throw badInput('Invalid version (If-Match or expected_updated_at).');
   return value;
 }
 
@@ -35,7 +35,7 @@ const versionOf = (row) => String(row.updated_at);
 
 /** The conflict error: 409 with the current state of the record. */
 function conflict(current) {
-  return Object.assign(new Error('Der Datensatz wurde inzwischen geändert.'), { status: 409, details: { code: 'conflict', current } });
+  return Object.assign(new Error('The record has been changed in the meantime.'), { status: 409, details: { code: 'conflict', current } });
 }
 
 /**

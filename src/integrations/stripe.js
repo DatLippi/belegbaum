@@ -51,7 +51,7 @@ function sessionResult(session) {
   };
   if (session.payment_status === 'paid' || session.payment_status === 'no_payment_required') return { ...base, status: 'succeeded' };
   if (session.status === 'complete') return { ...base, status: 'pending' }; // SEPA: collection is running
-  if (session.status === 'expired') return { ...base, status: 'cancelled', reason: 'Checkout abgelaufen' };
+  if (session.status === 'expired') return { ...base, status: 'cancelled', reason: 'Checkout expired' };
   return { ...base, status: 'open' };
 }
 
@@ -128,8 +128,8 @@ module.exports = {
    * @param {{ cfg: any, headers: any, rawBody: any, testMode?: boolean }} ctx
    */
   async parseWebhook({ cfg, testMode = undefined, headers, rawBody }) {
-    if (!cfg.webhook_secret) throw httpError(400, 'Kein Webhook-Signing-Secret hinterlegt');
-    if (!verifySignature(rawBody, headers['stripe-signature'], cfg.webhook_secret)) throw httpError(400, 'Ungültige Signatur');
+    if (!cfg.webhook_secret) throw httpError(400, 'No webhook signing secret stored');
+    if (!verifySignature(rawBody, headers['stripe-signature'], cfg.webhook_secret)) throw httpError(400, 'Invalid signature');
     const event = JSON.parse(String(rawBody));
     // Do not book a live event on a test configuration (or the other way round)
     if (typeof event.livemode === 'boolean' && typeof testMode === 'boolean' && event.livemode === testMode) return [];
@@ -142,7 +142,7 @@ module.exports = {
       case 'checkout.session.async_payment_succeeded':
         return [{ ...sessionResult(session), status: 'succeeded' }];
       case 'checkout.session.async_payment_failed':
-        return [{ ...sessionResult(session), status: 'failed', reason: 'Lastschrift fehlgeschlagen' }];
+        return [{ ...sessionResult(session), status: 'failed', reason: 'Direct debit failed' }];
       default:
         return [];
     }
@@ -151,6 +151,6 @@ module.exports = {
   /** Check the credentials (reads the account balance, changes nothing). */
   async testConnection({ cfg }) {
     const balance = await stripeRequest(cfg, 'GET', '/balance');
-    return { ok: true, message: `Verbunden (${balance.livemode ? 'Live' : 'Test'}modus)` };
+    return { ok: true, message: balance.livemode ? 'Connected (live mode)' : 'Connected (test mode)' };
   },
 };

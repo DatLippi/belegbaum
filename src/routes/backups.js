@@ -43,7 +43,7 @@ const upload = multer({
 /** Upload with an understandable response for files that are too large. */
 function receiveArchive(req, res, next) {
   upload.single('file')(req, res, (err) => {
-    if (err && err.code === 'LIMIT_FILE_SIZE') return next(httpError(413, 'Die Backup-Datei ist zu groß.'));
+    if (err && err.code === 'LIMIT_FILE_SIZE') return next(httpError(413, 'The backup file is too large.'));
     next(err);
   });
 }
@@ -52,16 +52,16 @@ function receiveArchive(req, res, next) {
 async function confirmIdentity(req) {
   // Slow down failed attempts as with other account actions (otherwise guessing passwords via the restore confirmation)
   const key = accountKey(req);
-  if (throttle.isLocked(key)) throw httpError(429, 'Zu viele Fehlversuche. Bitte später erneut versuchen.');
+  if (throttle.isLocked(key)) throw httpError(429, 'Too many failed attempts. Please try again later.');
   const { password, totp } = req.body || {};
   const user = await db.get('SELECT * FROM users WHERE id=?', req.user.id);
   if (!user || !(await verifyPassword(String(password || ''), user.password_hash))) {
     throttle.fail(key);
-    throw httpError(403, 'Das Passwort ist falsch.');
+    throw httpError(403, 'The password is incorrect.');
   }
   if (user.totp_enabled && !(await consumeTotp(user, String(totp || '')))) {
     throttle.fail(key);
-    throw httpError(403, 'Der Zwei-Faktor-Code fehlt oder ist falsch.');
+    throw httpError(403, 'The two-factor code is missing or wrong.');
   }
   throttle.reset(key);
 }
@@ -82,7 +82,7 @@ router.get('/restores', async (req, res) => {
 
 router.post('/restore-upload', receiveArchive, async (req, res) => {
   const file = req.file;
-  if (!file) return res.status(400).json({ error: 'Keine Backup-Datei empfangen.' });
+  if (!file) return res.status(400).json({ error: 'No backup file received.' });
   try {
     await confirmIdentity(req);
     const label = `Upload ${path.basename(file.originalname || 'backup.tar.gz')}`;

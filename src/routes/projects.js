@@ -39,7 +39,7 @@ router.get('/projects', async (req, res) => {
 
 router.get('/projects/:id', async (req, res) => {
   const p = await db.get('SELECT * FROM projects WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Projekt nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Project not found' });
   p.client = clientWithoutSecrets(await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', p.client_id, req.company.id));
   p.tasks = await db.all(
     `SELECT ${TASK_COLS} FROM tasks t LEFT JOIN users u ON u.id=t.assigned_user_id WHERE t.project_id=? AND t.company_id=? ORDER BY t.sort_order, t.id`,
@@ -52,7 +52,7 @@ router.get('/projects/:id', async (req, res) => {
 
 router.post('/projects', async (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Projektname ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Project name is required' });
   await assertOwned(req.company.id, { client: b.client_id });
   const info = await db.run(
     `INSERT INTO projects (company_id, client_id, name, description, budget, hourly_rate, start_date, due_date, status)
@@ -72,7 +72,7 @@ router.post('/projects', async (req, res) => {
 
 router.put('/projects/:id', async (req, res) => {
   const p = await db.get('SELECT * FROM projects WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Projekt nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Project not found' });
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id });
   const map = {
@@ -96,7 +96,7 @@ router.put('/projects/:id', async (req, res) => {
       req.company.id,
       ...ver.params
     );
-    if (!result.changes) await resolveStaleUpdate(() => db.get('SELECT * FROM projects WHERE id=? AND company_id=?', p.id, req.company.id), 'Projekt nicht gefunden');
+    if (!result.changes) await resolveStaleUpdate(() => db.get('SELECT * FROM projects WHERE id=? AND company_id=?', p.id, req.company.id), 'Project not found');
   } else {
     assertVersion(req, p);
   }
@@ -105,7 +105,7 @@ router.put('/projects/:id', async (req, res) => {
 
 router.delete('/projects/:id', async (req, res) => {
   const p = await db.get('SELECT * FROM projects WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Projekt nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Project not found' });
   await db.run('DELETE FROM projects WHERE id=?', p.id);
   res.json({ ok: true });
 });
@@ -117,7 +117,7 @@ const TASK_STATUS = ['open', 'in_progress', 'done'];
 /** Checks the status; throws HTTP 400 for unknown values. */
 function assertTaskStatus(status) {
   if (!TASK_STATUS.includes(status)) {
-    throw Object.assign(new Error(`Ungültiger Status – erlaubt: ${TASK_STATUS.join(', ')}`), { status: 400 });
+    throw Object.assign(new Error(`Invalid status – allowed: ${TASK_STATUS.join(', ')}`), { status: 400 });
   }
   return status;
 }
@@ -153,7 +153,7 @@ router.get('/tasks', async (req, res) => {
   } else if (assigned === 'none') {
     where += ' AND t.assigned_user_id IS NULL';
   } else if (assigned !== undefined && assigned !== '') {
-    if (!Number.isInteger(Number(assigned)) || Number(assigned) <= 0) return res.status(400).json({ error: 'assigned: me, none oder eine Benutzer-ID' });
+    if (!Number.isInteger(Number(assigned)) || Number(assigned) <= 0) return res.status(400).json({ error: 'assigned: me, none or a user ID' });
     where += ' AND t.assigned_user_id=?';
     params.push(Number(assigned));
   }
@@ -203,13 +203,13 @@ router.put('/tasks/reorder', async (req, res) => {
   const b = req.body || {};
   const status = assertTaskStatus(b.status);
   if (!Number.isInteger(Number(b.project_id)) || Number(b.project_id) <= 0) {
-    return res.status(400).json({ error: 'project_id ist erforderlich' });
+    return res.status(400).json({ error: 'project_id is required' });
   }
-  if (!Array.isArray(b.ids)) return res.status(400).json({ error: 'ids muss eine Liste sein' });
+  if (!Array.isArray(b.ids)) return res.status(400).json({ error: 'ids must be a list' });
   const projectId = Number(b.project_id);
   const ids = b.ids.map(Number);
   if (ids.some((n) => !Number.isInteger(n) || n <= 0) || new Set(ids).size !== ids.length) {
-    return res.status(400).json({ error: 'ids enthält ungültige oder doppelte Aufgaben-IDs' });
+    return res.status(400).json({ error: 'ids contains invalid or duplicate task IDs' });
   }
   await assertOwned(req.company.id, { project: projectId, task: ids });
   const data = await db.tx(async (t) => {
@@ -223,7 +223,7 @@ router.put('/tasks/reorder', async (req, res) => {
         req.company.id,
         projectId
       );
-      if (!row) throw Object.assign(new Error('Aufgabe gehört nicht zum Projekt.'), { status: 400 });
+      if (!row) throw Object.assign(new Error('Task does not belong to the project.'), { status: 400 });
       out.push(row);
     }
     return out;
@@ -233,7 +233,7 @@ router.put('/tasks/reorder', async (req, res) => {
 
 router.put('/tasks/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM tasks WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Aufgabe nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Task not found' });
   const b = req.body || {};
   if (b.status !== undefined) assertTaskStatus(b.status);
   await assertOwned(req.company.id, { project: b.project_id, member: b.assigned_user_id });
@@ -260,7 +260,7 @@ router.put('/tasks/:id', async (req, res) => {
     // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
     const result = await db.run(`UPDATE tasks SET ${sets.join(',')} WHERE id=? AND company_id=?${ver.sql}`, ...values, t.id, req.company.id, ...ver.params);
-    if (!result.changes) await resolveStaleUpdate(() => taskById(t.id), 'Aufgabe nicht gefunden');
+    if (!result.changes) await resolveStaleUpdate(() => taskById(t.id), 'Task not found');
   } else {
     assertVersion(req, t, () => taskById(t.id));
   }
@@ -269,7 +269,7 @@ router.put('/tasks/:id', async (req, res) => {
 
 router.delete('/tasks/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM tasks WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Aufgabe nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Task not found' });
   await db.run('DELETE FROM tasks WHERE id=?', t.id);
   res.json({ ok: true });
 });
@@ -351,12 +351,12 @@ router.post('/time/timer/start', async (req, res) => {
   const b = req.body || {};
   await assertOwned(req.company.id, { project: b.project_id, task: b.task_id });
   if (await db.get('SELECT id FROM running_timers WHERE company_id=? AND user_id=?', req.company.id, req.user.id)) {
-    return res.status(409).json({ error: 'Es läuft bereits ein Timer – bitte zuerst stoppen.' });
+    return res.status(409).json({ error: 'A timer is already running – please stop it first.' });
   }
   const task = b.task_id ? await db.get('SELECT * FROM tasks WHERE id=? AND company_id=?', b.task_id, req.company.id) : null;
   // The task must belong to the selected project
   if (task && b.project_id && Number(task.project_id) !== Number(b.project_id)) {
-    return res.status(400).json({ error: 'Die Aufgabe gehört zu einem anderen Projekt.' });
+    return res.status(400).json({ error: 'The task belongs to a different project.' });
   }
   const projectId = b.project_id || (task && task.project_id) || null;
   const project = projectId ? await db.get('SELECT * FROM projects WHERE id=? AND company_id=?', projectId, req.company.id) : null;
@@ -399,7 +399,7 @@ router.post('/time/timer/stop', async (req, res) => {
     );
     return t.get('SELECT * FROM time_entries WHERE id=?', info.lastInsertRowid);
   });
-  if (!entry) return res.status(404).json({ error: 'Kein Timer aktiv' });
+  if (!entry) return res.status(404).json({ error: 'No timer running' });
   res.status(201).json({ data: entry });
 });
 
@@ -410,9 +410,9 @@ router.delete('/time/timer', async (req, res) => {
 
 router.put('/time/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM time_entries WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Entry not found' });
   // Billed times are the basis of an invoice → can no longer be changed (otherwise document and evidence differ)
-  if (t.invoiced_invoice_id) return res.status(409).json({ error: 'Der Eintrag ist bereits abgerechnet und kann nicht mehr geändert werden.' });
+  if (t.invoiced_invoice_id) return res.status(409).json({ error: 'The entry has already been invoiced and can no longer be changed.' });
   const b = req.body || {};
   await assertOwned(req.company.id, { project: b.project_id, task: b.task_id });
   const map = {
@@ -435,7 +435,7 @@ router.put('/time/:id', async (req, res) => {
       req.company.id,
       ...ver.params
     );
-    if (!result.changes) await resolveStaleUpdate(() => db.get('SELECT * FROM time_entries WHERE id=? AND company_id=?', t.id, req.company.id), 'Eintrag nicht gefunden');
+    if (!result.changes) await resolveStaleUpdate(() => db.get('SELECT * FROM time_entries WHERE id=? AND company_id=?', t.id, req.company.id), 'Entry not found');
   } else {
     assertVersion(req, t);
   }
@@ -444,8 +444,8 @@ router.put('/time/:id', async (req, res) => {
 
 router.delete('/time/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM time_entries WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Eintrag nicht gefunden' });
-  if (t.invoiced_invoice_id) return res.status(409).json({ error: 'Der Eintrag ist bereits abgerechnet und kann nicht mehr geändert werden.' });
+  if (!t) return res.status(404).json({ error: 'Entry not found' });
+  if (t.invoiced_invoice_id) return res.status(409).json({ error: 'The entry has already been invoiced and can no longer be changed.' });
   await db.run('DELETE FROM time_entries WHERE id=? AND company_id=?', t.id, req.company.id);
   res.json({ ok: true });
 });
@@ -456,7 +456,7 @@ router.post('/time/invoice', async (req, res) => {
   assertCan(req, 'invoices', 'write');
   const b = req.body || {};
   const ids = Array.isArray(b.entry_ids) ? b.entry_ids.map(Number).filter(Boolean) : [];
-  if (!ids.length) return res.status(400).json({ error: 'Keine Zeit-Einträge ausgewählt' });
+  if (!ids.length) return res.status(400).json({ error: 'No time entries selected' });
   const entries = await db.all(
     `SELECT t.*, p.name AS project_name, p.client_id AS project_client_id FROM time_entries t
      LEFT JOIN projects p ON p.id=t.project_id AND p.company_id=t.company_id
@@ -464,12 +464,12 @@ router.post('/time/invoice', async (req, res) => {
     req.company.id,
     ids
   );
-  if (!entries.length) return res.status(400).json({ error: 'Keine offenen Einträge gefunden' });
+  if (!entries.length) return res.status(400).json({ error: 'No open entries found' });
   await assertOwned(req.company.id, { client: b.client_id });
   const clientId = b.client_id || entries[0].project_client_id;
-  if (!clientId) return res.status(400).json({ error: 'Kein Kunde zuordenbar – bitte Kunde angeben.' });
+  if (!clientId) return res.status(400).json({ error: 'No client can be assigned – please specify a client.' });
   const taxRate = b.tax_rate != null && b.tax_rate !== '' ? Number(b.tax_rate) : 19;
-  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) return res.status(400).json({ error: 'Ungültiger Steuersatz' });
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) return res.status(400).json({ error: 'Invalid tax rate' });
 
   const items = entries.map((e) => {
     const hours = round(e.minutes / 60);
@@ -503,7 +503,7 @@ router.post('/time/invoice', async (req, res) => {
       entryIds
     );
     if (marked.changes !== entryIds.length) {
-      throw Object.assign(new Error('Zeit-Einträge wurden inzwischen abgerechnet – bitte neu laden.'), { status: 409 });
+      throw Object.assign(new Error('Time entries have been invoiced in the meantime – please reload.'), { status: 409 });
     }
     return inv;
   });

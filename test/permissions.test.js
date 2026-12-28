@@ -116,7 +116,7 @@ test('requireModule: GET braucht read, POST braucht write; 403 mit deutscher Mel
   const denied = run(mw, 'POST', readOnly);
   assert.equal(denied.passed, false);
   assert.equal(denied.status, 403);
-  assert.match(denied.body.error, /Schreibrecht für „Rechnungen“/);
+  assert.match(denied.body.error, /write access for “Invoices”/);
   assert.equal(run(mw, 'GET', { invoices: 'none' }).status, 403);
   assert.ok(run(mw, 'DELETE', { invoices: 'write' }).passed);
   assert.throws(() => requireModule('gibtsnicht'));

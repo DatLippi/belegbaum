@@ -31,6 +31,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- Server messages are English in the code; the German texts come from `src/locales/errors.de.js`. API responses keep
+  their texts and stay German without a language. English users now also get English for the messages that were always
+  German before: the pop-up of blocked functions and requests that are too large or have an unsupported encoding.
 - Draft invoices have an "Issue" button, quotes "Mark as accepted" under "More"; a status changed in the editor is now
   saved instead of being rejected. Leaving a dialog with unsaved input asks first, and switching the look keeps input.
 - The tour and the welcome screen moved from the Help menu to the bottom of the tutorial page. On narrow screens the

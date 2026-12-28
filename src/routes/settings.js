@@ -44,7 +44,7 @@ router.put('/company', adminWrite, async (req, res) => {
   // In sandbox mode store credentials only encrypted, via /api/gateways.
   if (require('../gatewayConfig').sandboxOnly() &&
       ['stripe_secret', 'stripe_publishable', 'stripe_webhook_secret'].some((field) => b[field] !== undefined && b[field] !== '')) {
-    return res.status(400).json({ error: 'Im Sandbox-Modus (BELEGBAUM_SANDBOX_ONLY) Stripe-Zugangsdaten nur unter Zahlungsanbieter eintragen.' });
+    return res.status(400).json({ error: 'In sandbox mode (BELEGBAUM_SANDBOX_ONLY), enter Stripe credentials only under payment providers.' });
   }
   // Number counters positive integers; patterns/prefixes short; DATEV accounts digits only; currency ISO code
   const isSet = (f) => b[f] !== undefined && b[f] !== null && b[f] !== '';
@@ -56,14 +56,14 @@ router.put('/company', adminWrite, async (req, res) => {
     ...['datev_consultant_number', 'datev_client_number', 'datev_account_revenue', 'datev_account_debit'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
     ...(isSet('currency') && !/^[A-Za-z]{3}$/.test(String(b.currency)) ? ['currency'] : []),
   ];
-  if (badField.length) return res.status(400).json({ error: `Ungültige Einstellung: ${badField[0]}` });
+  if (badField.length) return res.status(400).json({ error: `Invalid setting: ${badField[0]}` });
   if (b.pdf_design !== undefined && !isDesign(b.pdf_design)) {
-    return res.status(400).json({ error: 'Unbekanntes PDF-Design' });
+    return res.status(400).json({ error: 'Unknown PDF design' });
   }
   // Logo only as a PNG/JPEG data URL (no URLs/paths). Check only changed values: the form sends the
   // stored logo along – companies with an old logo (URL/path) should still be able to save.
   if (b.logo !== undefined && b.logo !== '' && b.logo !== req.company.logo && !isValidLogo(b.logo)) {
-    return res.status(400).json({ error: 'Das Logo muss ein PNG- oder JPEG-Bild sein (höchstens 1 MB und 3000 × 3000 Pixel, bitte in den Einstellungen hochladen).' });
+    return res.status(400).json({ error: 'The logo must be a PNG or JPEG image (at most 1 MB and 3000 × 3000 pixels, please upload it in the settings).' });
   }
   // Period lock only forwards (GoBD finalisation): check before any writing, so that nothing is half saved
   const lockPlan = b.lock_date === undefined
@@ -155,7 +155,7 @@ function previewRecord(company) {
 router.get('/pdf-preview', async (req, res) => {
   const design = req.query.design === undefined ? (isDesign(req.company.pdf_design) ? req.company.pdf_design : DEFAULT_DESIGN) : req.query.design;
   if (!isDesign(design)) {
-    return res.status(400).json({ error: 'Unbekanntes PDF-Design', designs: listDesigns().map((d) => d.id) });
+    return res.status(400).json({ error: 'Unknown PDF design', designs: listDesigns().map((d) => d.id) });
   }
   const buffer = await generatePdf(previewRecord(req.company), { ...req.company, pdf_design: design }, 'invoice');
   res.setHeader('Content-Type', 'application/pdf');
@@ -176,15 +176,15 @@ router.get('/pdf-designs', (req, res) => res.json({ data: listDesigns() }));
 router.put('/profile', denyApiToken, async (req, res) => {
   const { name, email, locale, look, current_password: currentPassword } = req.body || {};
   if (locale != null && !USER_LOCALES.includes(locale)) {
-    return res.status(400).json({ error: `Ungültige Sprache (erlaubt: ${USER_LOCALES.join(', ')})` });
+    return res.status(400).json({ error: `Invalid language (allowed: ${USER_LOCALES.join(', ')})` });
   }
   if (look != null && !USER_LOOKS.includes(look)) {
-    return res.status(400).json({ error: `Ungültige Optik (erlaubt: ${USER_LOOKS.join(', ')})` });
+    return res.status(400).json({ error: `Invalid interface style (allowed: ${USER_LOOKS.join(', ')})` });
   }
   let nextEmail = null;
   if (email !== undefined && email !== null) {
     const addr = normalizeEmail(email);
-    if (!/^[^\s@]+@[^\s@]+$/.test(addr)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+    if (!/^[^\s@]+@[^\s@]+$/.test(addr)) return res.status(400).json({ error: 'Invalid email address' });
     if (addr !== req.user.email) nextEmail = addr;
   }
   if (nextEmail) {
@@ -193,14 +193,14 @@ router.put('/profile', denyApiToken, async (req, res) => {
     const user = await db.get('SELECT password_hash FROM users WHERE id=?', req.user.id);
     if (!(await verifyPassword(String(currentPassword || ''), user.password_hash))) {
       throttle.fail(key);
-      return res.status(400).json({ error: 'Zum Ändern der E-Mail-Adresse bitte das aktuelle Passwort angeben.' });
+      return res.status(400).json({ error: 'Please enter the current password to change the email address.' });
     }
     throttle.reset(key);
     if (isAdminEmail(nextEmail)) {
-      return res.status(403).json({ error: 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert.' });
+      return res.status(403).json({ error: 'This email address is reserved for instance administration.' });
     }
     const exists = await db.get('SELECT id FROM users WHERE lower(email)=? AND id<>?', nextEmail, req.user.id);
-    if (exists) return res.status(400).json({ error: 'E-Mail ist bereits vergeben' });
+    if (exists) return res.status(400).json({ error: 'Email is already in use' });
   }
   // With mail confirmation a new address applies only after the link to this address (security audit 2026-12-09,
   // finding 4)
@@ -237,11 +237,11 @@ router.put('/password', denyApiToken, async (req, res) => {
   const user = await db.get('SELECT * FROM users WHERE id=?', req.user.id);
   if (!(await verifyPassword(String(current || ''), user.password_hash))) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Aktuelles Passwort ist falsch' });
+    return res.status(400).json({ error: 'Current password is incorrect' });
   }
   throttle.reset(key);
   if (!next || String(next).length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Neues Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben` });
+    return res.status(400).json({ error: `New password must have at least ${MIN_PASSWORD} characters` });
   }
   const weak = weakPassword(next, { email: req.user.email });
   if (weak) return res.status(400).json({ error: weak });

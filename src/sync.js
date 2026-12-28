@@ -37,7 +37,7 @@ function parseSince(value) {
   if (value === undefined || value === '') return null;
   const text = String(value);
   if (text.length > 40 || !ISO_TIMESTAMP.test(text)) {
-    throw badInput('Ungültiger Zeitpunkt (erwartet ISO 8601, z. B. 2026-10-07T09:00:00Z).');
+    throw badInput('Invalid point in time (expected ISO 8601, e.g. 2026-10-07T09:00:00Z).');
   }
   return text;
 }

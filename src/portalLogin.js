@@ -31,7 +31,7 @@ const newToken = () => crypto.randomBytes(32).toString('base64url');
 
 /** Issue a new token; older open tokens of the same kind are invalidated. Returns the plain text. */
 async function issueToken({ companyId, clientId, purpose }) {
-  if (!TTL_MINUTES[purpose]) throw new Error(`Unbekannter Token-Zweck: ${purpose}`);
+  if (!TTL_MINUTES[purpose]) throw new Error(`Unknown token purpose: ${purpose}`);
   const token = newToken();
   await db.tx(async (t) => {
     // Sign-in links (valid for a short time) stay valid side by side: requests by third parties for the same address
@@ -155,7 +155,7 @@ async function processMagicLinkRequest(email) {
         MAGIC_COOLDOWN_SECONDS
       );
       if (recent) return false;
-      if (!base) throw new Error('BELEGBAUM_PUBLIC_URL fehlt – Anmeldelinks für das Kundenportal können nicht versendet werden.');
+      if (!base) throw new Error('BELEGBAUM_PUBLIC_URL is missing – sign-in links for the customer portal cannot be sent.');
       const company = await db.get('SELECT * FROM companies WHERE id=?', client.company_id);
       const token = await issueToken({ companyId: company.id, clientId: client.id, purpose: 'magic' });
       const result = await sendPortalMail(company, client, 'portal_magic_link', `${base}/#/portal/magic/${token}`);

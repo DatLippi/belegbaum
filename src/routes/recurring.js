@@ -21,13 +21,13 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const rec = await recurring.getRecurring(req.company.id, req.params.id);
-  if (!rec) return res.status(404).json({ error: 'Vorlage nicht gefunden' });
+  if (!rec) return res.status(404).json({ error: 'Template not found' });
   res.json({ data: rec });
 });
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.client_id) return res.status(400).json({ error: 'Kunde ist erforderlich' });
+  if (!b.client_id) return res.status(400).json({ error: 'Client is required' });
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
   const rec = await recurring.createRecurring(req.company, b);
@@ -40,13 +40,13 @@ router.put('/:id', async (req, res) => {
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b, table: 'recurring_invoices', id: req.params.id });
   const rec = await recurring.updateRecurring(req.company, req.params.id, b);
-  if (!rec) return res.status(404).json({ error: 'Vorlage nicht gefunden' });
+  if (!rec) return res.status(404).json({ error: 'Template not found' });
   res.json({ data: rec });
 });
 
 router.delete('/:id', async (req, res) => {
   const rec = await db.get('SELECT * FROM recurring_invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!rec) return res.status(404).json({ error: 'Vorlage nicht gefunden' });
+  if (!rec) return res.status(404).json({ error: 'Template not found' });
   await db.run('DELETE FROM recurring_invoices WHERE id=?', rec.id);
   res.json({ ok: true });
 });

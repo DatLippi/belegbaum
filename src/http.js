@@ -98,7 +98,7 @@ function rateLimit({ windowMs = 60000, max = 60, prefix = '', keyFn = undefined 
     res.setHeader('X-RateLimit-Remaining', String(Math.max(0, result.remaining)));
     if (!result.allowed) {
       res.setHeader('Retry-After', String(result.retryAfter));
-      return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später erneut versuchen.' });
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
     }
     next();
   };

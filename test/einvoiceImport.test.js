@@ -114,11 +114,11 @@ test('parseEinvoice: andere Präfixe (UBL mit „ubl:“, CII mit „a:/b:“) w
 test('parseEinvoice: Hinweise – Rechenfehler, fremder Empfänger, Reverse-Charge, MINIMUM-Profil, Fremdwährung, IBAN', () => {
   const tampered = facturxXml(invoice, seller, buyer, items).replace('<ram:GrandTotalAmount>61.85<', '<ram:GrandTotalAmount>71.85<');
   const w1 = parseEinvoice(Buffer.from(tampered), own).warnings;
-  assert.ok(w1.some((w) => /Netto plus Steuer/.test(w)), w1.join(' | '));
+  assert.ok(w1.some((w) => /Net plus tax/.test(w)), w1.join(' | '));
 
   const other = parseEinvoice(Buffer.from(xrechnung(invoice, seller, buyer, items)), { name: 'Andere GmbH', vat_number: 'DE333333333', currency: 'CHF' }).warnings;
-  assert.ok(other.some((w) => /USt-IdNr\. DE222222222/.test(w)));
-  assert.ok(other.some((w) => /Rechnungswährung EUR \(Firmenwährung CHF\)/.test(w)));
+  assert.ok(other.some((w) => /VAT ID DE222222222/.test(w)));
+  assert.ok(other.some((w) => /Invoice currency EUR \(company currency CHF\)/.test(w)));
 
   const rc = parseEinvoice(Buffer.from(xrechnung({ ...invoice, tax_mode: 'reverse_charge' }, seller, buyer, items)), own).warnings;
   assert.ok(rc.some((w) => /§ 13b UStG/.test(w)));
@@ -129,19 +129,19 @@ test('parseEinvoice: Hinweise – Rechenfehler, fremder Empfänger, Reverse-Char
   assert.ok(m.warnings.some((w) => /MINIMUM\/BASIC WL/.test(w)));
 
   const badIban = facturxXml(invoice, seller, buyer, items).replace('DE89370400440532013000', 'DE00370400440532013000');
-  assert.ok(parseEinvoice(Buffer.from(badIban), own).warnings.some((w) => /Prüfziffer/.test(w)));
+  assert.ok(parseEinvoice(Buffer.from(badIban), own).warnings.some((w) => /check digits/.test(w)));
 });
 
 test('parseEinvoice: keine E-Rechnung → verständlicher Fehler (400)', async () => {
   const plain = await generatePdf({ number: 'X', invoice_date: '2026-09-01', items: [], client: {} }, { name: 'A' }, 'invoice');
   /** @type {Array<[Buffer, RegExp]>} */
   const cases = [
-    [plain, /enthält keine E-Rechnung/],
-    [Buffer.from('<Foo/>'), /Unbekanntes Format/],
+    [plain, /contains no e-invoice/],
+    [Buffer.from('<Foo/>'), /Unknown format/],
     [Buffer.from('<CrossIndustryDocument xmlns="urn:ferd:CrossIndustryDocument:invoice:1p0"/>'), /ZUGFeRD 1\.0/],
-    [Buffer.from('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"><ID>1</ID></Invoice>'), /es fehlt: Rechnungsdatum, Name des Verkäufers, Währung/],
-    [Buffer.from('%PDF-1.7\n1 0 obj << /Encrypt 2 0 R >> endobj'), /Verschlüsselte PDFs/],
-    [Buffer.alloc(0), /Leere Datei/],
+    [Buffer.from('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"><ID>1</ID></Invoice>'), /missing: invoice date, name of the seller, currency/],
+    [Buffer.from('%PDF-1.7\n1 0 obj << /Encrypt 2 0 R >> endobj'), /Encrypted PDFs/],
+    [Buffer.alloc(0), /Empty file/],
   ];
   for (const [buf, re] of cases) assert.throws(() => parseEinvoice(buf, own), (/** @type {any} */ e) => e.status === 400 && re.test(e.message), String(re));
 });

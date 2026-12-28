@@ -11,20 +11,20 @@
 const db = require('./db');
 
 const KINDS = {
-  client: { table: 'clients', label: 'Kunde' },
-  group: { table: 'client_groups', label: 'Kundengruppe' },
-  invoice: { table: 'invoices', label: 'Rechnung' },
-  quote: { table: 'quotes', label: 'Angebot' },
-  project: { table: 'projects', label: 'Projekt' },
-  task: { table: 'tasks', label: 'Aufgabe' },
-  vendor: { table: 'vendors', label: 'Lieferant' },
-  product: { table: 'products', label: 'Produkt' },
-  payment: { table: 'payments', label: 'Zahlung' },
-  expense: { table: 'expenses', label: 'Ausgabe' },
-  purchase_order: { table: 'purchase_orders', label: 'Bestellung' },
-  time: { table: 'time_entries', label: 'Zeiteintrag' },
+  client: { table: 'clients', label: 'Client' },
+  group: { table: 'client_groups', label: 'Client group' },
+  invoice: { table: 'invoices', label: 'Invoice' },
+  quote: { table: 'quotes', label: 'Quote' },
+  project: { table: 'projects', label: 'Project' },
+  task: { table: 'tasks', label: 'Task' },
+  vendor: { table: 'vendors', label: 'Vendor' },
+  product: { table: 'products', label: 'Product' },
+  payment: { table: 'payments', label: 'Payment' },
+  expense: { table: 'expenses', label: 'Expense' },
+  purchase_order: { table: 'purchase_orders', label: 'Purchase order' },
+  time: { table: 'time_entries', label: 'Time entry' },
   // user ID of a member of the company (e.g. person responsible for a task)
-  member: { table: 'company_users', label: 'Teammitglied', idCol: 'user_id' },
+  member: { table: 'company_users', label: 'Team member', idCol: 'user_id' },
 };
 
 const isEmpty = (v) => v === undefined || v === null || v === '' || v === 0;
@@ -39,15 +39,15 @@ const isEmpty = (v) => v === undefined || v === null || v === '' || v === 0;
 async function assertOwned(companyId, refs, q = db) {
   for (const [kind, value] of Object.entries(refs)) {
     const def = KINDS[kind];
-    if (!def) throw new Error(`Unbekannter Verweistyp: ${kind}`);
+    if (!def) throw new Error(`Unknown reference type: ${kind}`);
     const ids = [...new Set((Array.isArray(value) ? value : [value]).filter((v) => !isEmpty(v)).map(Number))];
     if (!ids.length) continue;
     if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
-      throw Object.assign(new Error(`${def.label} nicht gefunden.`), { status: 400 });
+      throw Object.assign(new Error(`${def.label} not found.`), { status: 400 });
     }
     const row = await q.get(`SELECT COUNT(*) AS n FROM ${def.table} WHERE company_id=? AND ${def.idCol || 'id'} = ANY(?)`, companyId, ids);
     if (!row || row.n !== ids.length) {
-      throw Object.assign(new Error(`${def.label} nicht gefunden.`), { status: 400 });
+      throw Object.assign(new Error(`${def.label} not found.`), { status: 400 });
     }
   }
 }

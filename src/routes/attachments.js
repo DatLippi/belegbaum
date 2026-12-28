@@ -102,7 +102,7 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', upload.single('file'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Keine Datei empfangen' });
+  if (!req.file) return res.status(400).json({ error: 'No file received' });
   const entity = req.body.entity || 'general';
   const entityId = req.body.entity_id ? Number(req.body.entity_id) : null;
   try {
@@ -137,7 +137,7 @@ router.post('/', upload.single('file'), async (req, res) => {
 
 router.get('/:id/download', async (req, res) => {
   const a = await db.get('SELECT * FROM attachments WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!a) return res.status(404).json({ error: 'Anhang nicht gefunden' });
+  if (!a) return res.status(404).json({ error: 'Attachment not found' });
   assertEntityAccess(req, a.entity, 'read');
   const filePath = path.join(UPLOAD_DIR, a.filename);
   // Catch errors of the read stream (file deleted in the meantime, EMFILE, EACCES …) – an unhandled 'error' would
@@ -146,19 +146,19 @@ router.get('/:id/download', async (req, res) => {
   try {
     handle = await fs.promises.open(filePath, 'r');
   } catch (_) {
-    return res.status(404).json({ error: 'Datei nicht gefunden' });
+    return res.status(404).json({ error: 'File not found' });
   }
   res.setHeader('Content-Type', downloadType(a.mime));
   res.setHeader('Content-Disposition', contentDisposition('attachment', a.original_name));
   // pipeline closes file and response even when the client aborts
   pipeline(handle.createReadStream(), res, (err) => {
-    if (err && !res.headersSent) res.status(500).json({ error: 'Datei konnte nicht gelesen werden' });
+    if (err && !res.headersSent) res.status(500).json({ error: 'File could not be read' });
   });
 });
 
 router.delete('/:id', async (req, res) => {
   const a = await db.get('SELECT * FROM attachments WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!a) return res.status(404).json({ error: 'Anhang nicht gefunden' });
+  if (!a) return res.status(404).json({ error: 'Attachment not found' });
   assertEntityAccess(req, a.entity, 'write');
   await assertDocumentOpen(req, a.entity, a.entity_id);
   const filePath = path.join(UPLOAD_DIR, a.filename);

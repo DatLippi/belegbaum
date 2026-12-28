@@ -48,6 +48,9 @@ const withBody = (parser) => (req, res, next) => parser(req, res, (err) => (err 
 const parseSmall = withBody(jsonSmall);
 const parseLarge = withBody(jsonLarge);
 const ANON_PREFIXES = ['/api/auth', '/api/portal', '/api/public'];
+// Error messages in the language of the interface: before parsers, guards and routes, so that every JSON response is
+// covered – including 413/415 of the parser below
+app.use('/api', require('./errorMessages').localizeErrors);
 app.use((req, res, next) => {
   const p = req.path.toLowerCase();
   return ANON_PREFIXES.some((x) => p === x || p.startsWith(`${x}/`)) ? parseSmall(req, res, next) : next();
@@ -62,9 +65,6 @@ app.use(requestId());
 app.use(requestLogger());
 app.use(monitoring.metricsMiddleware());
 // Maintenance mode (restore): 503 for the API, only /api/health stays reachable
-// Error messages in the language of the interface (before all routes and guards, so that every JSON response is
-// covered)
-app.use('/api', require('./errorMessages').localizeErrors);
 app.use('/api', maintenance.middleware());
 // CSRF protection: reject writing cookie requests from foreign websites
 app.use('/api', sameOriginGuard());
@@ -110,10 +110,10 @@ app.get('/api/ready', rateLimit({ windowMs: 60000, max: 120, prefix: 'ready' }),
 // Prometheus metrics: only with bearer BELEGBAUM_METRICS_TOKEN; disabled without a token (404)
 app.get('/api/metrics', (req, res) => {
   if (!process.env.BELEGBAUM_METRICS_TOKEN) {
-    return res.status(404).json({ error: 'Metriken sind deaktiviert (BELEGBAUM_METRICS_TOKEN nicht gesetzt).' });
+    return res.status(404).json({ error: 'Metrics are disabled (BELEGBAUM_METRICS_TOKEN not set).' });
   }
   if (!monitoring.checkMetricsToken(req.headers.authorization)) {
-    return res.status(401).json({ error: 'Ungültiges oder fehlendes Metrik-Token.' });
+    return res.status(401).json({ error: 'Invalid or missing metrics token.' });
   }
   res.type('text/plain; version=0.0.4; charset=utf-8').send(monitoring.renderPrometheus());
 });
@@ -200,8 +200,8 @@ api.use('/monitoring', require('./routes/monitoring'));
 const feedbackLimiter = new (require('./http').RateLimiter)({ windowMs: 60 * 60 * 1000, max: 20 });
 api.post('/feedback', async (req, res) => {
   const fb = require('./feedback');
-  if (fb.target().mode !== 'intern') return res.status(404).json({ error: 'Feedback geht auf dieser Installation nicht über die App.' });
-  if (!feedbackLimiter.check(`feedback:${req.user.id}`).allowed) return res.status(429).json({ error: 'Zu viele Rückmeldungen – bitte später erneut.' });
+  if (fb.target().mode !== 'intern') return res.status(404).json({ error: 'On this installation, feedback is not sent through the app.' });
+  if (!feedbackLimiter.check(`feedback:${req.user.id}`).allowed) return res.status(429).json({ error: 'Too much feedback – please try again later.' });
   const b = req.body || {};
   const row = await fb.save({
     companyId: req.company.id,

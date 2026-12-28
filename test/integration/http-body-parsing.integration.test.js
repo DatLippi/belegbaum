@@ -48,6 +48,10 @@ test('anonyme Bereiche: nur kleine, unkomprimierte Körper', opts, async () => {
   assert.equal(r.status, 415);
   const gross = await post('/api/auth/login', JSON.stringify({ email: 'a@b.de', password: 'p'.repeat(70 * 1024) }));
   assert.equal(gross.status, 413);
+  // the parser runs before all routes: its messages are translated all the same
+  assert.equal((await gross.json()).error, 'Anfrage zu groß.');
+  const en = await post('/api/auth/login', JSON.stringify({ email: 'a@b.de', password: 'p'.repeat(70 * 1024) }), { 'x-ui-locale': 'en' });
+  assert.equal((await en.json()).error, 'Request too large.');
 });
 
 test('Uploads: zu viele oder zu große Textfelder → 413 statt unbegrenzter Pufferung', opts, async () => {

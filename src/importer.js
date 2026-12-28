@@ -35,28 +35,28 @@ class DryRun extends Error {}
 const today = () => businessToday();
 
 /* ------------------------------------------------------------------ *
- * Field helpers (throw errors with a German message → row errors)
+ * Field helpers (throw errors with a message for the user → row errors)
  * ------------------------------------------------------------------ */
 
 /** Read a number: empty → `fallback`, invalid → error. */
 function readNumber(value, label, fallback = 0) {
   const n = numStrict(value);
   if (n === null) return fallback;
-  if (Number.isNaN(n)) throw new Error(`${label} „${value}“ ist keine gültige Zahl`);
+  if (Number.isNaN(n)) throw new Error(`${label} “${value}” is not a valid number`);
   return n;
 }
 
 /** Read a date: empty → `fallback`, invalid → error. */
 function readDate(value, label, fallback = null) {
   const d = parseDate(value);
-  if (d === null) throw new Error(`${label} „${value}“ ist kein gültiges Datum (erlaubt: JJJJ-MM-TT oder TT.MM.JJJJ)`);
+  if (d === null) throw new Error(`${label} “${value}” is not a valid date (allowed: YYYY-MM-DD or DD.MM.YYYY)`);
   return d || fallback;
 }
 
 /** Tax rate: empty → 19 %, otherwise 0–100 (0 is allowed). */
 function readTaxRate(value) {
-  const n = readNumber(value, 'Steuersatz', DEFAULT_TAX);
-  if (n < 0 || n > 100) throw new Error(`Steuersatz ${n} liegt außerhalb von 0–100`);
+  const n = readNumber(value, 'Tax rate', DEFAULT_TAX);
+  if (n < 0 || n > 100) throw new Error(`Tax rate ${n} is outside 0–100`);
   return n;
 }
 
@@ -66,8 +66,8 @@ async function findClient(ctx, name, email = '') {
   if (ctx.cache.has(key)) return ctx.cache.get(key);
   let rows = await ctx.q.all('SELECT id, email FROM clients WHERE company_id=? AND lower(name)=lower(?) ORDER BY id', ctx.company.id, name);
   if (email) rows = rows.filter((r) => String(r.email).toLowerCase() === email.toLowerCase());
-  if (!rows.length) throw new Error(`Kunde „${name}“ nicht gefunden`);
-  if (rows.length > 1) throw new Error(`Kunde „${name}“ ist nicht eindeutig (mehrere Treffer) – Spalte „Kunden-E-Mail“ ausfüllen`);
+  if (!rows.length) throw new Error(`Client “${name}” not found`);
+  if (rows.length > 1) throw new Error(`Client “${name}” is not unique (several matches) – fill in the column “Kunden-E-Mail”`);
   ctx.cache.set(key, rows[0].id);
   return rows[0].id;
 }
@@ -76,8 +76,8 @@ async function findProject(ctx, name) {
   const key = `project|${name.toLowerCase()}`;
   if (ctx.cache.has(key)) return ctx.cache.get(key);
   const rows = await ctx.q.all('SELECT id FROM projects WHERE company_id=? AND lower(name)=lower(?) ORDER BY id', ctx.company.id, name);
-  if (!rows.length) throw new Error(`Projekt „${name}“ nicht gefunden`);
-  if (rows.length > 1) throw new Error(`Projekt „${name}“ ist nicht eindeutig (mehrere Projekte mit diesem Namen)`);
+  if (!rows.length) throw new Error(`Project “${name}” not found`);
+  if (rows.length > 1) throw new Error(`Project “${name}” is not unique (several projects with this name)`);
   ctx.cache.set(key, rows[0].id);
   return rows[0].id;
 }
@@ -92,8 +92,8 @@ async function findTask(ctx, projectId, description) {
     projectId,
     description
   );
-  if (!rows.length) throw new Error(`Aufgabe „${description}“ im Projekt nicht gefunden`);
-  if (rows.length > 1) throw new Error(`Aufgabe „${description}“ ist im Projekt nicht eindeutig`);
+  if (!rows.length) throw new Error(`Task “${description}” not found in the project`);
+  if (rows.length > 1) throw new Error(`Task “${description}” is not unique in the project`);
   ctx.cache.set(key, rows[0].id);
   return rows[0].id;
 }
@@ -103,16 +103,16 @@ function readDuration(r) {
   const minutes = pick(r, 'minuten', 'minutes');
   let m;
   if (minutes !== '') {
-    m = readNumber(minutes, 'Minuten');
+    m = readNumber(minutes, 'Minutes');
   } else {
     const raw = String(pick(r, 'dauer', 'stunden', 'duration', 'hours')).trim();
-    if (!raw) throw new Error('Dauer fehlt (Spalte „Dauer“ in Stunden, z. B. 1,5 oder 1:30)');
+    if (!raw) throw new Error('Duration missing (column “Dauer” in hours, e.g. 1.5 or 1:30)');
     const hm = /^(\d+):([0-5]\d)$/.exec(raw);
-    m = hm ? Number(hm[1]) * 60 + Number(hm[2]) : readNumber(raw, 'Dauer') * 60;
+    m = hm ? Number(hm[1]) * 60 + Number(hm[2]) : readNumber(raw, 'Duration') * 60;
   }
   m = Math.round(m);
-  if (!(m > 0)) throw new Error('Dauer muss größer als 0 sein');
-  if (m > 24 * 60) throw new Error(`Dauer ${m} Minuten liegt über 24 Stunden – bitte je Tag einen Eintrag`);
+  if (!(m > 0)) throw new Error('Duration must be greater than 0');
+  if (m > 24 * 60) throw new Error(`Duration of ${m} minutes exceeds 24 hours – please use one entry per day`);
   return m;
 }
 
@@ -130,7 +130,7 @@ function readMethod(value) {
   if (byLabel) return byLabel;
   const alias = { überweisung: 'bank_transfer', ueberweisung: 'bank_transfer', bar: 'cash', kreditkarte: 'credit_card', lastschrift: 'sepa', scheck: 'check', sonstiges: 'other' };
   if (alias[v]) return alias[v];
-  throw new Error(`Zahlungsart „${value}“ unbekannt (erlaubt: ${METHODS.join(', ')})`);
+  throw new Error(`Payment method “${value}” unknown (allowed: ${METHODS.join(', ')})`);
 }
 
 /* ------------------------------------------------------------------ *
@@ -144,7 +144,7 @@ const simple = {
     label: 'Kunden',
     async prepare(r, ctx) {
       const name = pick(r, 'name', 'firma', 'kunde');
-      if (!name) throw new Error('Name fehlt');
+      if (!name) throw new Error('Name missing');
       const email = pick(r, 'email', 'e-mail');
       const dup = await ctx.q.get(
         'SELECT id FROM clients WHERE company_id=? AND lower(name)=lower(?) AND lower(email)=lower(?)',
@@ -152,7 +152,7 @@ const simple = {
         name,
         email
       );
-      if (dup) return { duplicate: `Kunde „${name}“${email ? ` (${email})` : ''} existiert bereits` };
+      if (dup) return { duplicate: email ? `Client “${name}” (${email}) already exists` : `Client “${name}” already exists` };
       return {
         name,
         contact_name: pick(r, 'ansprechpartner', 'contact', 'contact_name'),
@@ -184,13 +184,13 @@ const simple = {
     label: 'Produkte',
     async prepare(r, ctx) {
       const name = pick(r, 'bezeichnung', 'name', 'artikel', 'produkt');
-      if (!name) throw new Error('Bezeichnung fehlt');
+      if (!name) throw new Error('Label missing');
       const dup = await ctx.q.get('SELECT id FROM products WHERE company_id=? AND lower(name)=lower(?)', ctx.company.id, name);
-      if (dup) return { duplicate: `Produkt „${name}“ existiert bereits` };
+      if (dup) return { duplicate: `Product “${name}” already exists` };
       return {
         name,
         description: pick(r, 'beschreibung', 'description'),
-        price: readNumber(pick(r, 'preis', 'price', 'einzelpreis'), 'Preis'),
+        price: readNumber(pick(r, 'preis', 'price', 'einzelpreis'), 'Price'),
         unit: pick(r, 'einheit', 'unit') || 'Stk.',
         tax_rate: readTaxRate(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate')),
       };
@@ -211,20 +211,20 @@ const simple = {
     entity: 'expense',
     label: 'Ausgaben',
     async prepare(r, ctx) {
-      const amount = readNumber(pick(r, 'betrag', 'amount', 'brutto'), 'Betrag', null);
-      if (amount === null) throw new Error('Betrag fehlt');
-      if (amount === 0) throw new Error('Betrag darf nicht 0 sein');
-      const date = readDate(pick(r, 'datum', 'date', 'expense_date'), 'Datum', today());
+      const amount = readNumber(pick(r, 'betrag', 'amount', 'brutto'), 'Amount', null);
+      if (amount === null) throw new Error('Amount missing');
+      if (amount === 0) throw new Error('Amount must not be 0');
+      const date = readDate(pick(r, 'datum', 'date', 'expense_date'), 'Date', today());
       assertPeriodOpen(ctx.company, date);
       const c = clientRef(r);
       const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
-      if (billable === undefined) throw new Error('Abrechenbar: bitte „ja“ oder „nein“ angeben');
+      if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
       return {
         client_id: c.name ? await findClient(ctx, c.name, c.email) : null,
         vendor: pick(r, 'lieferant', 'vendor', 'händler', 'haendler'),
         category: pick(r, 'kategorie', 'category'),
         amount: round(amount),
-        tax_amount: round(readNumber(pick(r, 'steuerbetrag', 'steuer', 'mwst', 'tax_amount'), 'Steuerbetrag')),
+        tax_amount: round(readNumber(pick(r, 'steuerbetrag', 'steuer', 'mwst', 'tax_amount'), 'Tax amount')),
         expense_date: date,
         currency: pick(r, 'währung', 'waehrung', 'currency') || ctx.company.currency || 'EUR',
         notes: pick(r, 'notiz', 'notizen', 'notes'),
@@ -249,18 +249,18 @@ const simple = {
     label: 'Projekte',
     async prepare(r, ctx) {
       const name = pick(r, 'name', 'projekt', 'projektname');
-      if (!name) throw new Error('Projektname fehlt');
+      if (!name) throw new Error('Project name missing');
       const c = clientRef(r);
       const status = (pick(r, 'status') || 'active').toLowerCase();
-      if (!['active', 'completed', 'archived'].includes(status)) throw new Error(`Status „${status}“ unbekannt (active, completed, archived)`);
+      if (!['active', 'completed', 'archived'].includes(status)) throw new Error(`Status “${status}” unknown (active, completed, archived)`);
       return {
         client_id: c.name ? await findClient(ctx, c.name, c.email) : null,
         name,
         description: pick(r, 'beschreibung', 'description'),
         budget: round(readNumber(pick(r, 'budget'), 'Budget')),
-        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Stundensatz')),
+        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Hourly rate')),
         start_date: readDate(pick(r, 'start', 'startdatum', 'start_date'), 'Start'),
-        due_date: readDate(pick(r, 'fällig', 'faellig', 'ende', 'due_date'), 'Fällig'),
+        due_date: readDate(pick(r, 'fällig', 'faellig', 'ende', 'due_date'), 'Due'),
         status,
       };
     },
@@ -282,16 +282,16 @@ const simple = {
     label: 'Aufgaben',
     async prepare(r, ctx) {
       const project = pick(r, 'projekt', 'project', 'projektname');
-      if (!project) throw new Error('Projekt fehlt');
+      if (!project) throw new Error('Project missing');
       const description = pick(r, 'beschreibung', 'aufgabe', 'description', 'name');
-      if (!description) throw new Error('Beschreibung fehlt');
+      if (!description) throw new Error('Description missing');
       const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
-      if (billable === undefined) throw new Error('Abrechenbar: bitte „ja“ oder „nein“ angeben');
+      if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
       return {
         project_id: await findProject(ctx, project),
         description,
         billable: billable === null ? true : billable,
-        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Stundensatz')),
+        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Hourly rate')),
         status: pick(r, 'status') || 'open',
       };
     },
@@ -312,9 +312,9 @@ const simple = {
     label: 'Lieferanten',
     async prepare(r, ctx) {
       const name = pick(r, 'name', 'firma', 'lieferant');
-      if (!name) throw new Error('Name fehlt');
+      if (!name) throw new Error('Name missing');
       const dup = await ctx.q.get('SELECT id FROM vendors WHERE company_id=? AND lower(name)=lower(?)', ctx.company.id, name);
-      if (dup) return { duplicate: `Lieferant „${name}“ existiert bereits` };
+      if (dup) return { duplicate: `Vendor “${name}” already exists` };
       return {
         name,
         contact_name: pick(r, 'ansprechpartner', 'contact', 'contact_name'),
@@ -346,19 +346,19 @@ const simple = {
     entity: 'time_entry',
     label: 'Zeiteinträge',
     async prepare(r, ctx) {
-      const entry_date = readDate(pick(r, 'datum', 'date', 'entry_date'), 'Datum', today());
+      const entry_date = readDate(pick(r, 'datum', 'date', 'entry_date'), 'Date', today());
       const minutes = readDuration(r);
       const project = pick(r, 'projekt', 'project', 'projektname');
       const task = pick(r, 'aufgabe', 'task');
-      if (task && !project) throw new Error('Aufgabe angegeben, aber kein Projekt');
+      if (task && !project) throw new Error('Task given but no project');
       const project_id = project ? await findProject(ctx, project) : null;
       const task_id = task ? await findTask(ctx, project_id, task) : null;
       const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
-      if (billable === undefined) throw new Error('Abrechenbar: bitte „ja“ oder „nein“ angeben');
+      if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
       const rateRaw = pick(r, 'stundensatz', 'hourly_rate');
       let hourly_rate;
       if (rateRaw !== '') {
-        hourly_rate = round(readNumber(rateRaw, 'Stundensatz'));
+        hourly_rate = round(readNumber(rateRaw, 'Hourly rate'));
       } else {
         // as with the live timer: rate of the task, otherwise of the project
         const t = task_id ? await ctx.q.get('SELECT hourly_rate FROM tasks WHERE id=?', task_id) : null;
@@ -371,7 +371,7 @@ const simple = {
            AND project_id IS NOT DISTINCT FROM ?::int AND task_id IS NOT DISTINCT FROM ?::int`,
         ctx.company.id, ctx.user.id, entry_date, minutes, description, project_id, task_id
       );
-      if (dup) return { duplicate: `Zeiteintrag vom ${entry_date} (${minutes} min) existiert bereits` };
+      if (dup) return { duplicate: `Time entry of ${entry_date} (${minutes} min) already exists` };
       return { project_id, task_id, entry_date, minutes, description, billable: billable === null ? true : billable, hourly_rate };
     },
     async insert(rec, ctx) {
@@ -413,7 +413,7 @@ async function runSimple(def, rows, ctx) {
           await t.exec('ROLLBACK TO SAVEPOINT import_row');
           res.skipped++;
           // Do not deliver database errors (SQLSTATE in e.code) raw – table/column names, values
-          res.errors.push({ row: n, message: e.code && !e.status ? 'Zeile konnte nicht gespeichert werden (ungültige Werte).' : e.message });
+          res.errors.push({ row: n, message: e.code && !e.status ? 'Row could not be saved (invalid values).' : e.message });
         }
       }
       if (ctx.dryRun) throw new DryRun();
@@ -439,22 +439,22 @@ async function runPayments(rows, ctx) {
     const r = rows[i];
     try {
       const number = pick(r, 'rechnungsnummer', 'rechnung', 'invoice', 'invoice_number', 'belegnummer');
-      if (!number) throw new Error('Rechnungsnummer fehlt');
+      if (!number) throw new Error('Invoice number missing');
       const found = await db.all('SELECT * FROM invoices WHERE company_id=? AND number=? LIMIT 2', ctx.company.id, number);
-      if (!found.length) throw new Error(`Rechnung „${number}“ nicht gefunden`);
-      if (found.length > 1) throw new Error(`Rechnungsnummer „${number}“ ist nicht eindeutig`);
+      if (!found.length) throw new Error(`Invoice “${number}” not found`);
+      if (found.length > 1) throw new Error(`Invoice number “${number}” is not unique`);
       const inv = found[0];
-      if (inv.invoice_type === 'credit') throw new Error(`„${number}“ ist eine Gutschrift – darauf werden keine Zahlungen gebucht`);
+      if (inv.invoice_type === 'credit') throw new Error(`“${number}” is a credit note – no payments are posted to it`);
       if (['draft', 'cancelled'].includes(inv.status)) {
-        throw new Error(`Rechnung „${number}“ ist ${inv.status === 'draft' ? 'ein Entwurf' : 'storniert'} – Zahlungen nur auf versendete Rechnungen`);
+        throw new Error(`Invoice “${number}” is ${inv.status === 'draft' ? 'a draft' : 'cancelled'} – payments only on sent invoices`);
       }
-      const amount = round(readNumber(pick(r, 'betrag', 'amount'), 'Betrag', null));
-      if (!(amount > 0)) throw new Error(pick(r, 'betrag', 'amount') === '' ? 'Betrag fehlt' : 'Betrag muss größer als 0 sein');
-      const date = readDate(pick(r, 'datum', 'date', 'payment_date', 'zahldatum'), 'Datum', today());
+      const amount = round(readNumber(pick(r, 'betrag', 'amount'), 'Amount', null));
+      if (!(amount > 0)) throw new Error(pick(r, 'betrag', 'amount') === '' ? 'Amount missing' : 'Amount must be greater than 0');
+      const date = readDate(pick(r, 'datum', 'date', 'payment_date', 'zahldatum'), 'Date', today());
       assertPeriodOpen(ctx.company, date);
       const method = readMethod(pick(r, 'methode', 'zahlungsart', 'method'));
       const open = round(inv.total - inv.amount_paid - (pending.get(inv.id) || 0));
-      if (amount > open + 0.005) throw new Error(`Betrag ${amount} übersteigt den offenen Betrag ${open} der Rechnung „${number}“`);
+      if (amount > open + 0.005) throw new Error(`Amount ${amount} exceeds the open amount ${open} of invoice “${number}”`);
       if (ctx.dryRun) {
         pending.set(inv.id, round((pending.get(inv.id) || 0) + amount));
       } else {
@@ -522,15 +522,15 @@ const DOC_KINDS = {
 /** Check an item row → item for calculateTotals. */
 function readLine(r) {
   const description = pick(r, 'beschreibung', 'position', 'bezeichnung', 'description');
-  if (!description) throw new Error('Positionsbeschreibung fehlt');
-  const quantity = readNumber(pick(r, 'menge', 'anzahl', 'quantity'), 'Menge', 1);
-  if (quantity === 0) throw new Error('Menge darf nicht 0 sein');
-  const discount = readNumber(pick(r, 'rabatt', 'discount'), 'Rabatt');
-  if (discount < 0 || discount > 100) throw new Error(`Rabatt ${discount} liegt außerhalb von 0–100`);
+  if (!description) throw new Error('Line description missing');
+  const quantity = readNumber(pick(r, 'menge', 'anzahl', 'quantity'), 'Quantity', 1);
+  if (quantity === 0) throw new Error('Quantity must not be 0');
+  const discount = readNumber(pick(r, 'rabatt', 'discount'), 'Discount');
+  if (discount < 0 || discount > 100) throw new Error(`Discount ${discount} is outside 0–100`);
   return {
     description,
     quantity,
-    unit_price: readNumber(pick(r, 'einzelpreis', 'preis', 'price', 'unit_price'), 'Einzelpreis'),
+    unit_price: readNumber(pick(r, 'einzelpreis', 'preis', 'price', 'unit_price'), 'Unit price'),
     tax_rate: readTaxRate(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate')),
     discount,
   };
@@ -548,7 +548,7 @@ async function runDocuments(def, rows, ctx) {
     const key = pick(r, ...def.numberKeys);
     if (!key) {
       res.skipped++;
-      res.errors.push({ row: i + 1, message: 'Belegnummer/Referenz fehlt (gleiche Nummer = gleicher Beleg)' });
+      res.errors.push({ row: i + 1, message: 'Document number/reference missing (same number = same document)' });
       return;
     }
     if (!groups.has(key)) groups.set(key, []);
@@ -561,13 +561,13 @@ async function runDocuments(def, rows, ctx) {
     let header = null;
     try {
       const c = clientRef(head);
-      if (!c.name) throw new Error('Kunde fehlt');
-      const date = readDate(pick(head, ...def.dateKeys), 'Datum', today());
+      if (!c.name) throw new Error('Client missing');
+      const date = readDate(pick(head, ...def.dateKeys), 'Date', today());
       assertPeriodOpen(ctx.company, date);
       header = {
         client_id: await findClient(ctx, c.name, c.email),
         date,
-        due: readDate(pick(head, ...def.dueKeys), 'Fälligkeit/Gültigkeit'),
+        due: readDate(pick(head, ...def.dueKeys), 'Due date/validity'),
         notes: pick(head, 'notiz', 'notizen', 'notes'),
         currency: def.entity === 'invoice' ? pick(head, 'währung', 'waehrung', 'currency') : '',
       };
@@ -653,7 +653,7 @@ function templateCsv(kind) {
 async function runImport(kind, { csv, dryRun, company, user }) {
   const rows = parseCsv(csv);
   if (rows.length > MAX_ROWS) {
-    throw Object.assign(new Error(`Maximal ${MAX_ROWS} Zeilen pro Import erlaubt (gefunden: ${rows.length}). Bitte die Datei aufteilen.`), { status: 400 });
+    throw Object.assign(new Error(`At most ${MAX_ROWS} rows per import allowed (found: ${rows.length}). Please split the file.`), { status: 400 });
   }
   const ctx = { company, user, dryRun: !!dryRun, cache: new Map(), q: db };
   if (simple[kind]) return runSimple(simple[kind], rows, ctx);

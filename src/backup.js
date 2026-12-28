@@ -124,7 +124,7 @@ function restoreSqlArgs(file) {
   return ['--clean', '--if-exists', '--no-owner', '--no-privileges', '--file', '-', file];
 }
 
-const RESTORE_FEHLER = 'Das Zurückspielen ist fehlgeschlagen. Die Datenbank ist unverändert (die Wiederherstellung läuft in einer Transaktion). Einzelheiten stehen im Fehlerprotokoll der Instanz.';
+const RESTORE_FEHLER = 'Restoring failed. The database is unchanged (the restore runs in one transaction). Details are in the instance error log.';
 
 /**
  * pg_restore (SQL to stdout) → psql (empty the schema + apply the SQL) in one transaction.
@@ -152,16 +152,16 @@ async function restoreInOneTransaction(dumpFile, env) {
     ps.stdout.resume();
     rs.stdout.pipe(ps.stdin, { end: false });
     ps.stdin.on('error', () => {}); // psql aborts on an error: EPIPE is then the consequence, not the cause
-    rs.on('error', (e) => finish(new Error(`${restoreCmd} ist nicht ausführbar: ${e.message}`)));
-    ps.on('error', (e) => finish(new Error(`${psqlCmd} ist nicht ausführbar: ${e.message}`)));
+    rs.on('error', (e) => finish(new Error(`${restoreCmd} is not executable: ${e.message}`)));
+    ps.on('error', (e) => finish(new Error(`${psqlCmd} is not executable: ${e.message}`)));
     rs.on('close', (c) => {
       rsCode = c;
-      if (c !== 0) return finish(new Error(`pg_restore fehlgeschlagen (Code ${c}): ${rsErr.trim().slice(-800)}`));
+      if (c !== 0) return finish(new Error(`pg_restore failed (code ${c}): ${rsErr.trim().slice(-800)}`));
       ps.stdin.end(); // only now is the script complete
     });
     ps.on('close', (c) => {
-      if (c !== 0) return finish(new Error(`psql fehlgeschlagen (Code ${c}): ${psErr.trim().slice(-800)}`));
-      if (rsCode === null) return finish(new Error('psql endete, bevor pg_restore fertig war'));
+      if (c !== 0) return finish(new Error(`psql failed (code ${c}): ${psErr.trim().slice(-800)}`));
+      if (rsCode === null) return finish(new Error('psql ended before pg_restore had finished'));
       finish();
     });
   });
@@ -199,35 +199,35 @@ function isFlatName(n) {
  * files and directories (no symlinks/hard links/devices).
  */
 function validateListing(names, types) {
-  if (!names.length || names.length !== types.length) return { ok: false, reason: 'Archiv-Inhaltsverzeichnis ist unlesbar' };
+  if (!names.length || names.length !== types.length) return { ok: false, reason: 'The table of contents of the archive cannot be read' };
   let hasManifest = false;
   let hasDump = false;
   for (let i = 0; i < names.length; i += 1) {
     const name = names[i].replace(/^\.\//, '');
     const type = types[i];
-    if (type !== '-' && type !== 'd') return { ok: false, reason: `Unzulässiger Eintragstyp im Archiv: ${names[i]}` };
+    if (type !== '-' && type !== 'd') return { ok: false, reason: `Entry type not allowed in the archive: ${names[i]}` };
     if (name === 'manifest.json' && type === '-') hasManifest = true;
     else if (name === 'db.dump' && type === '-') hasDump = true;
     else if ((name === 'uploads' || name === 'uploads/') && type === 'd') continue;
     else if (name.startsWith('uploads/') && type === '-' && isFlatName(name.slice(8))) continue;
     else if (name === '' && type === 'd') continue;
-    else return { ok: false, reason: `Unzulässiger Eintrag im Archiv: ${names[i]}` };
+    else return { ok: false, reason: `Entry not allowed in the archive: ${names[i]}` };
   }
-  if (!hasManifest || !hasDump) return { ok: false, reason: 'Archiv enthält kein manifest.json oder db.dump' };
+  if (!hasManifest || !hasDump) return { ok: false, reason: 'The archive contains no manifest.json or db.dump' };
   return { ok: true };
 }
 
 /** Checks the manifest against the known migrations of this version. */
 function checkManifest(manifest, knownMigrations) {
-  if (!manifest || typeof manifest !== 'object') return { ok: false, status: 400, reason: 'Manifest fehlt oder ist ungültig' };
-  if (manifest.format !== FORMAT) return { ok: false, status: 400, reason: `Nicht unterstütztes Backup-Format (${manifest.format})` };
+  if (!manifest || typeof manifest !== 'object') return { ok: false, status: 400, reason: 'Manifest is missing or invalid' };
+  if (manifest.format !== FORMAT) return { ok: false, status: 400, reason: `Unsupported backup format (${manifest.format})` };
   if (!Array.isArray(manifest.migrations) || typeof manifest.db_sha256 !== 'string') {
-    return { ok: false, status: 400, reason: 'Manifest ist unvollständig' };
+    return { ok: false, status: 400, reason: 'Manifest is incomplete' };
   }
   // Markers such as "~update-unvollstaendig" (src/wartung.js) are not migrations
   const unknown = manifest.migrations.filter((id) => !String(id).startsWith('~') && !knownMigrations.includes(id));
   if (unknown.length) {
-    return { ok: false, status: 409, reason: `Backup stammt aus einer neueren Version (unbekannte Migrationen: ${unknown.join(', ')})` };
+    return { ok: false, status: 409, reason: `The backup comes from a newer version (unknown migrations: ${unknown.join(', ')})` };
   }
   return { ok: true };
 }
@@ -250,10 +250,10 @@ function runTool(cmd, args, { env = pgEnv() } = {}) {
     let stderr = '';
     child.stdout.on('data', (d) => (stdout += d));
     child.stderr.on('data', (d) => (stderr += d));
-    child.on('error', (e) => reject(httpError(500, `${cmd} ist nicht ausführbar: ${e.message}`)));
+    child.on('error', (e) => reject(httpError(500, `${cmd} is not executable: ${e.message}`)));
     child.on('close', (code) => {
       if (code === 0) return resolve({ stdout, stderr });
-      reject(httpError(500, `${path.basename(cmd)} fehlgeschlagen (Code ${code}): ${stderr.trim().slice(-800)}`));
+      reject(httpError(500, `${path.basename(cmd)} failed (code ${code}): ${stderr.trim().slice(-800)}`));
     });
   });
 }
@@ -295,7 +295,7 @@ function knownMigrationIds() {
 
 let busy = false;
 async function withLock(fn) {
-  if (busy) throw httpError(409, 'Es läuft bereits eine Sicherung oder Wiederherstellung.');
+  if (busy) throw httpError(409, 'A backup or restore is already running.');
   busy = true;
   try {
     return await fn();
@@ -387,7 +387,7 @@ async function createBackupRaw({ kind, userId }) {
 
 /** Creates a backup (`manual`, `auto` or `update` – the latter is created by `src/wartung.js` before migrations). */
 async function createBackup({ kind = 'manual', userId = null } = {}) {
-  if (!KINDS.includes(kind) || kind === 'pre-restore') throw httpError(400, 'Unbekannte Backup-Art.');
+  if (!KINDS.includes(kind) || kind === 'pre-restore') throw httpError(400, 'Unknown backup type.');
   return withLock(() => createBackupTracked({ kind, userId }));
 }
 
@@ -428,16 +428,16 @@ async function listBackups() {
 
 /** Absolute path of an existing backup (400 for an invalid name, 404 if it is not there). */
 function backupPath(name) {
-  if (!isValidName(name)) throw httpError(400, 'Ungültiger Backup-Name.');
+  if (!isValidName(name)) throw httpError(400, 'Invalid backup name.');
   const file = path.join(backupDir(), name);
-  if (!fs.existsSync(file)) throw httpError(404, 'Backup nicht gefunden.');
+  if (!fs.existsSync(file)) throw httpError(404, 'Backup not found.');
   return file;
 }
 
 async function deleteBackup(name) {
   const file = backupPath(name);
   if (kindOf(name) === 'pre-restore') {
-    throw httpError(409, 'Sicherheits-Backups vor einer Wiederherstellung können nicht gelöscht werden.');
+    throw httpError(409, 'Safety backups taken before a restore cannot be deleted.');
   }
   await fsp.rm(file, { force: true });
   await fsp.rm(path.join(backupDir(), sidecarName(name)), { force: true });
@@ -514,10 +514,10 @@ async function extractAndValidate(archivePath, staging) {
     // Limit unpacked size and count in advance (otherwise a decompression bomb fills the disk)
     const total = verbose.reduce((sum, l) => sum + (Number(l.trim().split(/\s+/)[2]) || 0), 0);
     const maxBytes = Number(process.env.BELEGBAUM_RESTORE_MAX_BYTES || 20 * 1024 ** 3);
-    if (verbose.length > 200000 || total > maxBytes) throw Object.assign(new Error('zu groß'), { tooLarge: true });
+    if (verbose.length > 200000 || total > maxBytes) throw Object.assign(new Error('too large'), { tooLarge: true });
   } catch (e) {
-    if (e && e.tooLarge) throw httpError(400, 'Das Backup ist entpackt zu groß oder enthält zu viele Dateien.');
-    throw httpError(400, 'Die Datei ist kein gültiges Belegbaum-Backup (tar.gz).');
+    if (e && e.tooLarge) throw httpError(400, 'The backup is too large when unpacked or contains too many files.');
+    throw httpError(400, 'The file is not a valid Belegbaum backup (tar.gz).');
   }
   const listing = validateListing(names, types);
   if (!listing.ok) throw httpError(400, listing.reason);
@@ -526,12 +526,12 @@ async function extractAndValidate(archivePath, staging) {
   try {
     manifest = JSON.parse(await fsp.readFile(path.join(staging, 'manifest.json'), 'utf8'));
   } catch {
-    throw httpError(400, 'Manifest ist nicht lesbar.');
+    throw httpError(400, 'Manifest is not readable.');
   }
   const check = checkManifest(manifest, knownMigrationIds());
   if (!check.ok) throw httpError(check.status, check.reason);
   if ((await sha256File(path.join(staging, 'db.dump'))) !== manifest.db_sha256) {
-    throw httpError(400, 'Prüfsumme des Datenbank-Dumps stimmt nicht – Backup ist beschädigt oder verändert.');
+    throw httpError(400, 'Checksum of the database dump does not match – backup is damaged or altered.');
   }
   return manifest;
 }
@@ -543,7 +543,7 @@ async function readManifest(archivePath) {
   try {
     return JSON.parse((await runTool('tar', ['-xzOf', archivePath, 'manifest.json'], { env: process.env })).stdout);
   } catch {
-    throw httpError(400, 'Manifest der Sicherung ist nicht lesbar.');
+    throw httpError(400, 'The backup manifest cannot be read.');
   }
 }
 

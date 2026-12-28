@@ -35,7 +35,7 @@ async function bookTransaction(req, txn, inv, amount, notes) {
       txn.id,
       req.company.id
     );
-    if (!upd.changes) throw httpError(409, 'Der Umsatz wurde bereits zugeordnet.');
+    if (!upd.changes) throw httpError(409, 'The transaction has already been matched.');
     return p;
   });
   await log(
@@ -124,9 +124,9 @@ router.get('/', async (req, res) => {
 router.post('/import', async (req, res) => {
   const rows = parseBankCsv((req.body || {}).csv);
   // Limits on quantity and value: an import is an account statement, not a mass file
-  if (rows.length > 5000) return res.status(400).json({ error: 'Höchstens 5000 Umsätze je Import' });
+  if (rows.length > 5000) return res.status(400).json({ error: 'At most 5000 transactions per import' });
   if (rows.some((r) => !/^\d{4}-\d{2}-\d{2}$/.test(String(r.booking_date)) || !Number.isFinite(Number(r.amount)))) {
-    return res.status(400).json({ error: 'Ungültige Umsätze (Datum JJJJ-MM-TT und Betrag erforderlich)' });
+    return res.status(400).json({ error: 'Invalid transactions (date YYYY-MM-DD and amount required)' });
   }
   let imported = 0;
   for (const r of rows) {
@@ -195,15 +195,15 @@ router.post('/auto-match', async (req, res) => {
 /** Manual matching to an invoice. */
 router.post('/:id/match', async (req, res) => {
   const t = await db.get('SELECT * FROM bank_transactions WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Umsatz nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Transaction not found' });
   const inv = await db.get('SELECT * FROM invoices WHERE id=? AND company_id=?', (req.body || {}).invoice_id, req.company.id);
-  if (!inv) return res.status(400).json({ error: 'Rechnung nicht gefunden' });
-  if (t.status === 'matched') return res.status(409).json({ error: 'Der Umsatz wurde bereits zugeordnet.' });
+  if (!inv) return res.status(400).json({ error: 'Invoice not found' });
+  if (t.status === 'matched') return res.status(409).json({ error: 'The transaction has already been matched.' });
   // Only incoming payments on issued, open invoices; no overpayment
-  if (!(Number(t.amount) > 0)) return res.status(400).json({ error: 'Nur Zahlungseingänge können Rechnungen zugeordnet werden.' });
-  if (['draft', 'cancelled', 'paid'].includes(inv.status)) return res.status(400).json({ error: 'Die Rechnung ist nicht offen.' });
+  if (!(Number(t.amount) > 0)) return res.status(400).json({ error: 'Only incoming payments can be matched to invoices.' });
+  if (['draft', 'cancelled', 'paid'].includes(inv.status)) return res.status(400).json({ error: 'The invoice is not open.' });
   const amount = round(t.amount);
-  if (amount > round(inv.balance) + 0.005) return res.status(400).json({ error: 'Der Betrag übersteigt den offenen Betrag der Rechnung.' });
+  if (amount > round(inv.balance) + 0.005) return res.status(400).json({ error: 'The amount exceeds the open amount of the invoice.' });
   const pay = await bookTransaction(req, t, inv, amount, 'Bankabgleich (manuell)');
   res.json({ ok: true, payment_id: pay.id });
 });
@@ -211,13 +211,13 @@ router.post('/:id/match', async (req, res) => {
 // Matched (booked) transactions stay unchanged – otherwise the same one could be matched again (double booking)
 router.post('/:id/ignore', async (req, res) => {
   const r = await db.run(`UPDATE bank_transactions SET status='ignored' WHERE id=? AND company_id=? AND status<>'matched'`, req.params.id, req.company.id);
-  if (!r.changes) return res.status(409).json({ error: 'Zugeordnete Umsätze können nicht ignoriert oder gelöscht werden.' });
+  if (!r.changes) return res.status(409).json({ error: 'Matched transactions cannot be ignored or deleted.' });
   res.json({ ok: true });
 });
 
 router.delete('/:id', async (req, res) => {
   const r = await db.run(`DELETE FROM bank_transactions WHERE id=? AND company_id=? AND status<>'matched'`, req.params.id, req.company.id);
-  if (!r.changes) return res.status(409).json({ error: 'Zugeordnete Umsätze können nicht ignoriert oder gelöscht werden.' });
+  if (!r.changes) return res.status(409).json({ error: 'Matched transactions cannot be ignored or deleted.' });
   res.json({ ok: true });
 });
 

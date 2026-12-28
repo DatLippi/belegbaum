@@ -345,31 +345,31 @@ function xrechnungIssues(invoice, company, client, items = [], opts = {}) {
   const isCredit = invoice.invoice_type === 'credit';
   const mode = invoice.tax_mode || 'standard';
 
-  if (xr && !has(company.email)) err('company.email', 'E-Mail-Adresse der Firma fehlt (elektronische Adresse und Kontakt des Verkäufers).');
-  if (xr && !has(company.phone)) err('company.phone', 'Telefonnummer der Firma fehlt (Kontakt des Verkäufers).');
-  else if (xr && (String(company.phone).match(/\d/g) || []).length < 3) warn('company.phone', 'Die Telefonnummer der Firma sollte mindestens drei Ziffern enthalten.');
-  if (!has(company.postal_code) || !has(company.city)) err('company.address', 'Postleitzahl und Ort der Firma fehlen.');
-  if (!countryCode(company.country_code || company.country)) err('company.country', `Land der Firma „${company.country}“ nicht erkannt – bitte als Ländername oder ISO-Code (z. B. DE) angeben.`);
-  if (!has(company.vat_number) && !has(company.tax_number)) err('company.vat_number', 'USt-IdNr. oder Steuernummer der Firma fehlt.');
-  else if (['intra_eu', 'export'].includes(mode) && !has(company.vat_number)) err('company.vat_number', 'Für innergemeinschaftliche Lieferungen und Ausfuhren ist die USt-IdNr. der Firma Pflicht.');
-  if (['reverse_charge', 'intra_eu'].includes(mode) && !has(client.vat_number)) err('client.vat_number', 'USt-IdNr. des Kunden fehlt (Pflicht bei Reverse-Charge und innergemeinschaftlicher Lieferung).');
+  if (xr && !has(company.email)) err('company.email', 'The company has no email address (electronic address and contact of the seller).');
+  if (xr && !has(company.phone)) err('company.phone', 'The company has no phone number (contact of the seller).');
+  else if (xr && (String(company.phone).match(/\d/g) || []).length < 3) warn('company.phone', 'The phone number of the company should contain at least three digits.');
+  if (!has(company.postal_code) || !has(company.city)) err('company.address', 'Postcode and town of the company are missing.');
+  if (!countryCode(company.country_code || company.country)) err('company.country', `Country of the company “${company.country}” not recognised – please enter a country name or ISO code (e.g. DE).`);
+  if (!has(company.vat_number) && !has(company.tax_number)) err('company.vat_number', 'VAT ID or tax number of the company is missing.');
+  else if (['intra_eu', 'export'].includes(mode) && !has(company.vat_number)) err('company.vat_number', 'The VAT ID of the company is mandatory for intra-community supplies and exports.');
+  if (['reverse_charge', 'intra_eu'].includes(mode) && !has(client.vat_number)) err('client.vat_number', 'VAT ID of the client is missing (mandatory for reverse charge and intra-community supplies).');
 
-  if (xr && !has(client.email)) err('client.email', 'E-Mail-Adresse des Kunden fehlt (elektronische Adresse des Käufers).');
-  if (!has(client.postal_code) || !has(client.city)) err('client.address', 'Postleitzahl und Ort des Kunden fehlen.');
-  if (!countryCode(client.country_code || client.country)) err('client.country', `Land des Kunden „${client.country}“ nicht erkannt – bitte als Ländername oder ISO-Code angeben.`);
+  if (xr && !has(client.email)) err('client.email', 'The client has no email address (electronic address of the buyer).');
+  if (!has(client.postal_code) || !has(client.city)) err('client.address', 'Postcode and town of the client are missing.');
+  if (!countryCode(client.country_code || client.country)) err('client.country', `Country of the client “${client.country}” not recognised – please enter a country name or ISO code.`);
   if (xr && !has(client.buyer_reference) && !(has(invoice.po_number) && !isCredit)) {
-    warn('client.buyer_reference', 'Keine Leitweg-ID/Käuferreferenz beim Kunden – bei öffentlichen Auftraggebern Pflicht; eingetragen wird „n/a“.');
+    warn('client.buyer_reference', 'The client has no Leitweg-ID/buyer reference – mandatory for public-sector clients; “n/a” is entered.');
   }
 
   const payable = xrechnungTotals(invoice, items).payable;
   if (!isCredit && payable > 0) {
     // Formally valid even without bank details (payment means "not specified"), but the recipient cannot transfer
     // automatically
-    if (!bankAccount(company.bank_details).iban) warn('company.bank_details', 'Keine gültige IBAN in der Bankverbindung der Firma (Einstellungen → Zahlungen & Bank) – die E-Rechnung enthält dann keine Überweisungsdaten.');
-    if (!invoice.due_date && !has(invoice.terms)) err('invoice.due_date', 'Fälligkeitsdatum oder Zahlungsbedingungen der Rechnung fehlen.');
+    if (!bankAccount(company.bank_details).iban) warn('company.bank_details', 'No valid IBAN in the bank details of the company (Settings → Payments & bank) – the e-invoice then contains no transfer details.');
+    if (!invoice.due_date && !has(invoice.terms)) err('invoice.due_date', 'Due date or payment terms of the invoice are missing.');
   } else if (isCredit && !xr && payable > 0 && !invoice.due_date && !has(invoice.terms)) {
     // In CII (ZUGFeRD) BR-CO-25 also applies to credit notes; the UBL CreditNote of the XRechnung does not check it
-    err('invoice.terms', 'Zahlungsbedingungen der Gutschrift fehlen (z. B. „Der Betrag wird Ihnen überwiesen.“).');
+    err('invoice.terms', 'Payment terms of the credit note are missing (e.g. “The amount will be transferred to you.”).');
   }
   return issues;
 }

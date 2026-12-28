@@ -75,7 +75,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Online-Zahlungen | `src/integrations/`, `src/onlinePayments.js`, `src/routes/pay.js` | Anbieter als Plugins, jeder Bezahlversuch in `payment_attempts`, idempotente Buchung bei Rückkehr und Webhook (ADR-0004). Experimentell, siehe [`zahlungen.md`](zahlungen.md). |
 | Konflikte und Abgleich | `src/concurrency.js`, `src/sync.js`, `src/routes/sync.js` | `If-Match` bzw. `expected_updated_at` → 409 bei fremder Änderung; `updated_since` für Deltas; Löschvermerke über `/api/sync/deleted` (ADR-0011). |
 | Push | `src/push.js`, `src/routes/devices.js` | FCM HTTP v1, nur mit `BELEGBAUM_FCM_CREDENTIALS`; Nachrichten ohne Geschäftsinhalt, Empfänger nach Sitzung, Mitgliedschaft und Leserecht (ADR-0012). |
-| Fehlermeldungen | `src/errorMessages.js` | Meldungen im Code auf Deutsch, Übersetzung zur Laufzeit. Jede neue Meldung braucht einen EN-Eintrag; `test/errorMessages.test.js` prüft das. |
+| Fehlermeldungen | `src/errorMessages.js` | Meldungen im Code auf Englisch, die deutsche Fassung steht in `src/locales/errors.de.js` und wird beim Antworten eingesetzt. Ohne Sprachangabe antwortet die API deutsch. Jede neue Meldung braucht einen Eintrag; `test/errorMessages.test.js` prüft das. |
 | Sprachen | `src/i18n.js`, `public/js/i18n.js`, `public/js/i18n/admin.js`, `public/js/i18n/locales/` | Belege, PDF, Mail und Portal nach Firmensprache (`companies.locale`), Verwaltung nach Benutzersprache (`users.locale`, ADR-0008). `node scripts/i18n-check.mjs` prüft die Wörterbücher. |
 | Tutorial | `public/js/tutorial/` (`chapters.js`, `progress.js`, `guide.js`), `public/js/views/tutorial.js`, `GET /api/onboard/progress` | Haken folgen aus den Daten der Firma (ohne Beispieldaten, Kunden nur mit Anschrift, Belege nur mit beschriebener Position und Betrag, „gesendet“ nur nach echtem Mailversand); jeder Schritt nennt Modul und Stufe, ohne dieses Recht ist er gesperrt. Eigene Haken und zuletzt benutztes Kapitel liegen im Browser, je Benutzer und Firma. Die Regeln sind reine Funktionen in `progress.js`, geprüft in `test/tutorialProgress.test.js`. Pflege: [`tutorial.md`](tutorial.md#für-mitwirkende-tutorial-pflegen). |
 | Fehlende Angaben vor dem Ausstellen | `public/js/invoiceCheck.js`, `public/js/views/documents.js` | Reine Funktion nennt fehlende Angaben (Anschriften, Steuernummer, Fälligkeit); die Oberfläche fragt nach, der Server lehnt nicht ab. Für das Leistungsdatum gibt es kein Feld. Geprüft in `test/invoiceCheck.test.js`. |
@@ -177,7 +177,7 @@ vorherigen Stand anlegen und `npm run db:update` ausführen.
 2. In `src/server.js` am geschützten Router einhängen, mit passendem `requireModule()`.
 3. Pfade in `src/openapi.js` beschreiben, sonst schlägt `test/openapi.test.js` fehl.
 4. IDs aus dem Körper mit `assertOwned()` prüfen; jede Abfrage filtert auf `company_id`.
-5. Neue Fehlermeldungen in `src/errorMessages.js` mit englischer Fassung eintragen.
+5. Fehlermeldungen im Code auf Englisch schreiben und die deutsche Fassung in `src/locales/errors.de.js` eintragen.
 6. Einen HTTP-Integrationstest in `test/integration/` und einen Block in `scripts/smoke.sh` ergänzen.
 
 ### Neue Seite in der Oberfläche

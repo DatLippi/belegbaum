@@ -37,7 +37,7 @@ async function accessToken(cfg, testMode) {
     body: 'grant_type=client_credentials',
   });
   const data = await res.json();
-  if (!res.ok) throw httpError(502, 'PayPal: Anmeldung fehlgeschlagen – ' + errorMessage(data, res.status));
+  if (!res.ok) throw httpError(502, 'PayPal: sign-in failed – ' + errorMessage(data, res.status));
   tokenCache.set(cacheKey, { token: data.access_token, expires: Date.now() + (Number(data.expires_in || 300) - 60) * 1000 });
   return data.access_token;
 }
@@ -119,7 +119,7 @@ module.exports = {
     const res = await paypalRequest(cfg, testMode, 'POST', '/v2/checkout/orders', order, { 'PayPal-Request-Id': attempt.token });
     if (!res.ok) throw httpError(502, 'PayPal: ' + errorMessage(res.data, res.status));
     const link = (res.data.links || []).find((l) => l.rel === 'payer-action' || l.rel === 'approve');
-    if (!link) throw httpError(502, 'PayPal: keine Freigabe-URL erhalten');
+    if (!link) throw httpError(502, 'PayPal: no approval URL received');
     return { redirectUrl: link.href, providerRef: res.data.id };
   },
 
@@ -144,12 +144,12 @@ module.exports = {
 
   /** Verify a webhook via the PayPal API (verify-webhook-signature) and translate it. */
   async parseWebhook({ cfg, testMode, headers, rawBody }) {
-    if (!cfg.webhook_id) throw httpError(400, 'Keine Webhook-ID hinterlegt');
+    if (!cfg.webhook_id) throw httpError(400, 'No webhook ID stored');
     let event;
     try {
       event = JSON.parse(String(rawBody));
     } catch (_) {
-      throw httpError(400, 'Ungültiger Webhook-Körper');
+      throw httpError(400, 'Invalid webhook body');
     }
     const check = await paypalRequest(cfg, testMode, 'POST', '/v1/notifications/verify-webhook-signature', {
       auth_algo: headers['paypal-auth-algo'],
@@ -160,7 +160,7 @@ module.exports = {
       webhook_id: cfg.webhook_id,
       webhook_event: event,
     });
-    if (!check.ok || check.data.verification_status !== 'SUCCESS') throw httpError(400, 'Ungültige Signatur');
+    if (!check.ok || check.data.verification_status !== 'SUCCESS') throw httpError(400, 'Invalid signature');
 
     const capture = event.resource || {};
     const related = (capture.supplementary_data && capture.supplementary_data.related_ids) || {};
@@ -187,6 +187,6 @@ module.exports = {
   /** Check the credentials (only fetches a token). */
   async testConnection({ cfg, testMode }) {
     await accessToken(cfg, testMode);
-    return { ok: true, message: `Verbunden (${testMode ? 'Sandbox' : 'Live'})` };
+    return { ok: true, message: testMode ? 'Connected (sandbox)' : 'Connected (live)' };
   },
 };

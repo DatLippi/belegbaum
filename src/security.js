@@ -28,7 +28,7 @@ async function loginThrottle(req, res, next) {
   const key = throttleKey(req);
   if (await throttle.isLockedShared(key)) {
     res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    return res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte später erneut versuchen.' });
+    return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
   }
   req.loginThrottleKey = key;
   next();
@@ -51,7 +51,7 @@ function accountThrottle(req, res) {
   const key = `account:${req.user.id}`;
   if (throttle.isLocked(key)) {
     res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte später erneut versuchen.' });
+    res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
     return null;
   }
   return key;

@@ -79,7 +79,7 @@ function isCrossSiteRequest(req, env = process.env) {
 function sameOriginGuard() {
   return (req, res, next) => {
     if (isCrossSiteRequest(req)) {
-      return res.status(403).json({ error: 'Anfrage von einer fremden Website abgelehnt (CSRF-Schutz).' });
+      return res.status(403).json({ error: 'Request from a foreign website rejected (CSRF protection).' });
     }
     next();
   };
@@ -100,7 +100,7 @@ function contentTypeGuard() {
     const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const hasBody = Number(req.headers['content-length'] || 0) > 0 || !!req.headers['transfer-encoding'];
     if (type ? BODY_TYPES.includes(type) : !hasBody) return next();
-    res.status(415).json({ error: 'Nicht unterstütztes Format – bitte JSON (application/json) oder multipart/form-data senden.' });
+    res.status(415).json({ error: 'Unsupported format – please send JSON (application/json) or multipart/form-data.' });
   };
 }
 

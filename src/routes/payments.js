@@ -19,10 +19,10 @@ const { httpError } = require('../errorHandler');
  */
 async function assertPayable(t, companyId, { invoiceId, clientId, amount, excludePaymentId = 0 }) {
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, companyId);
-  if (!inv) throw httpError(400, 'Rechnung nicht gefunden.');
-  if (Number(inv.client_id) !== Number(clientId)) throw httpError(400, 'Die Rechnung gehört zu einem anderen Kunden.');
+  if (!inv) throw httpError(400, 'Invoice not found.');
+  if (Number(inv.client_id) !== Number(clientId)) throw httpError(400, 'The invoice belongs to a different client.');
   if (inv.status === 'draft' || inv.status === 'cancelled') {
-    throw httpError(400, `Rechnung „${inv.number}“ ist ${inv.status === 'draft' ? 'ein Entwurf' : 'storniert'} – Zahlungen nur auf versendete Rechnungen`);
+    throw httpError(400, `Invoice “${inv.number}” is ${inv.status === 'draft' ? 'a draft' : 'cancelled'} – payments only on sent invoices`);
   }
   const other = await t.get(
     'SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id=? AND company_id=? AND id<>?',
@@ -31,7 +31,7 @@ async function assertPayable(t, companyId, { invoiceId, clientId, amount, exclud
     excludePaymentId
   );
   const open = round(inv.total - other.s);
-  if (amount > open + 0.005) throw httpError(400, `Betrag ${amount} übersteigt den offenen Betrag ${open} der Rechnung „${inv.number}“`);
+  if (amount > open + 0.005) throw httpError(400, `Amount ${amount} exceeds the open amount ${open} of invoice “${inv.number}”`);
 }
 
 /** After changes to payments a new archive version of the invoices concerned (state paid/open, GoBD). */
@@ -86,16 +86,16 @@ router.get('/:id', async (req, res) => {
     req.params.id,
     req.company.id
   );
-  if (!p) return res.status(404).json({ error: 'Zahlung nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Payment not found' });
   res.json({ data: p });
 });
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.client_id) return res.status(400).json({ error: 'Kunde ist erforderlich' });
+  if (!b.client_id) return res.status(400).json({ error: 'Client is required' });
   await assertOwned(req.company.id, { client: b.client_id, invoice: b.invoice_id });
   const amount = round(b.amount);
-  if (amount <= 0) return res.status(400).json({ error: 'Betrag muss größer als 0 sein' });
+  if (amount <= 0) return res.status(400).json({ error: 'Amount must be greater than 0' });
   const date = b.payment_date || businessToday();
   assertPeriodOpen(req.company, date);
   const method = METHODS.includes(b.method) ? b.method : 'bank_transfer';
@@ -153,7 +153,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const p = await db.get('SELECT * FROM payments WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Zahlung nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Payment not found' });
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id, invoice: b.invoice_id });
   assertPeriodOpen(req.company, p.payment_date);
@@ -165,8 +165,8 @@ router.put('/:id', async (req, res) => {
     invoice_id: b.invoice_id !== undefined ? b.invoice_id || null : p.invoice_id,
     client_id: b.client_id !== undefined ? b.client_id : p.client_id,
   };
-  if (!(next.amount > 0)) return res.status(400).json({ error: 'Betrag muss größer als 0 sein' });
-  if (!METHODS.includes(next.method)) return res.status(400).json({ error: 'Unbekannte Zahlungsart' });
+  if (!(next.amount > 0)) return res.status(400).json({ error: 'Amount must be greater than 0' });
+  if (!METHODS.includes(next.method)) return res.status(400).json({ error: 'Unknown payment method' });
   const cols = [];
   const vals = [];
   for (const f of ['payment_date', 'amount', 'method', 'transaction_reference', 'notes', 'invoice_id', 'client_id']) {
@@ -190,7 +190,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const p = await db.get('SELECT * FROM payments WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Zahlung nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Payment not found' });
   assertPeriodOpen(req.company, p.payment_date);
   await db.tx(async (t) => {
     await t.run('DELETE FROM payments WHERE id=?', p.id);

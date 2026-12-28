@@ -47,17 +47,17 @@ router.post('/register', loginThrottle, async (req, res) => {
     }
     if (!setupCodeMatches(setup_code)) {
       recordLoginFailure(req);
-      return res.status(403).json({ error: 'Einrichtungscode stimmt nicht.' });
+      return res.status(403).json({ error: 'The setup code is incorrect.' });
     }
   }
-  if (!email || !password) return res.status(400).json({ error: 'E-Mail und Passwort erforderlich' });
+  if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
   if (String(email).length > 254 || String(name || '').length > 200 || String(company_name || '').length > 200) {
-    return res.status(400).json({ error: 'Ungültige Angaben' });
+    return res.status(400).json({ error: 'Invalid input' });
   }
   const addr = normalizeEmail(email);
-  if (!EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+  if (!EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Invalid email address' });
   if (String(password).length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben` });
+    return res.status(400).json({ error: `Password must have at least ${MIN_PASSWORD} characters` });
   }
   const weak = weakPassword(password, { email: addr });
   if (weak) return res.status(400).json({ error: weak });
@@ -89,7 +89,7 @@ router.post('/register', loginThrottle, async (req, res) => {
       if (company_name) await db.run('UPDATE companies SET name=? WHERE user_id=?', company_name, user.id);
       await verify.sendVerification(user, base, mailLang);
     }
-    return res.json({ verify_required: true, message: 'Bitte bestätigen Sie Ihre E-Mail-Adresse – wir haben Ihnen einen Link gesendet.' });
+    return res.json({ verify_required: true, message: 'Please confirm your email address – we have sent you a link.' });
   }
   // Errors go through the central handler: "already registered" stays 400, database messages (e.g. the unique
   // index on simultaneous registration → 409) do not reach the client unfiltered.
@@ -103,14 +103,14 @@ router.post('/register', loginThrottle, async (req, res) => {
 /** Redeem the confirmation link and sign in; this needs the link **and** the password from the registration. */
 router.post('/verify', loginThrottle, async (req, res) => {
   const { token, password } = req.body || {};
-  if (!password) return res.status(400).json({ error: 'Bitte das Passwort aus der Registrierung eingeben.', password_required: true });
+  if (!password) return res.status(400).json({ error: 'Please enter the password you chose when registering.', password_required: true });
   const result = await require('../accountVerify').consumeVerification(token, String(password));
   if (result === 'password') {
     recordLoginFailure(req);
-    return res.status(400).json({ error: 'Das Passwort passt nicht zu dieser Registrierung.', password_required: true });
+    return res.status(400).json({ error: 'The password does not match this registration.', password_required: true });
   }
   const user = result;
-  if (!user) return res.status(400).json({ error: 'Der Bestätigungslink ist ungültig oder abgelaufen.' });
+  if (!user) return res.status(400).json({ error: 'The confirmation link is invalid or has expired.' });
   clearLoginFailure(req);
   setCookie(res, COOKIE, signToken(user), SESSION_MAX_AGE);
   res.json({ user: { id: user.id, email: user.email, name: user.name } });
@@ -131,7 +131,7 @@ router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => 
   const pr = require('../passwordReset');
   if (!pr.enabled()) return resetDisabled(res);
   const addr = normalizeEmail((req.body || {}).email);
-  if (!addr || addr.length > 254 || !EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+  if (!addr || addr.length > 254 || !EMAIL_RE.test(addr)) return res.status(400).json({ error: 'Invalid email address' });
   const base = require('../portalLogin').portalBaseUrl(req);
   const mailLang = require('../errorMessages').errorLocale(req);
   // Do not wait: otherwise the response time would reveal whether the account exists. Errors end up in the log, never
@@ -148,14 +148,14 @@ router.post('/password/reset', loginThrottle, async (req, res) => {
   const user = await pr.pendingReset(token);
   if (!user) {
     recordLoginFailure(req);
-    return res.status(400).json({ error: 'Der Link zum Zurücksetzen ist ungültig, abgelaufen oder schon benutzt.' });
+    return res.status(400).json({ error: 'The reset link is invalid, has expired or has already been used.' });
   }
   const pw = String(password || '');
-  if (pw.length < MIN_PASSWORD) return res.status(400).json({ error: `Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben` });
+  if (pw.length < MIN_PASSWORD) return res.status(400).json({ error: `Password must have at least ${MIN_PASSWORD} characters` });
   const weak = weakPassword(pw, { email: user.email });
   if (weak) return res.status(400).json({ error: weak });
   const updated = await pr.consumeReset(token, await hashPassword(pw));
-  if (!updated) return res.status(400).json({ error: 'Der Link zum Zurücksetzen ist ungültig, abgelaufen oder schon benutzt.' });
+  if (!updated) return res.status(400).json({ error: 'The reset link is invalid, has expired or has already been used.' });
   clearLoginFailure(req);
   await pr.logReset(updated);
   await pr.sendChangedNotice(updated, require('../portalLogin').portalBaseUrl(req));
@@ -175,8 +175,8 @@ async function checkCredentials(req, res) {
   // just
   // chosen at registration would reveal whether the address already existed (registration answers the same, after all).
   const failText = require('../accountVerify').verificationRequired()
-    ? 'E-Mail oder Passwort ist falsch – oder die E-Mail-Adresse ist noch nicht bestätigt (Link in der Mail).'
-    : 'E-Mail oder Passwort ist falsch';
+    ? 'Email or password is incorrect – or the email address has not been confirmed yet (link in the email).'
+    : 'Email or password is incorrect';
   const user = await db.get('SELECT * FROM users WHERE email = ?', normalizeEmail(email));
   if (!user) {
     await verifyPassword(String(password || ''), await timingDummy());
@@ -195,13 +195,13 @@ async function checkCredentials(req, res) {
   }
   if (user.totp_enabled) {
     if (!totp) {
-      res.status(401).json({ error: 'Zwei-Faktor-Code erforderlich', totp_required: true });
+      res.status(401).json({ error: 'Two-factor code required', totp_required: true });
       return null;
     }
     // Every code is valid only once (protection against codes intercepted or read by others)
     if (!(await consumeTotp(user, totp))) {
       recordLoginFailure(req);
-      res.status(401).json({ error: 'Ungültiger Zwei-Faktor-Code', totp_required: true });
+      res.status(401).json({ error: 'Invalid two-factor code', totp_required: true });
       return null;
     }
   }
@@ -247,7 +247,7 @@ router.get('/app/sessions', requireAuth, denyApiToken, async (req, res) => {
 router.delete('/app/sessions/:id', requireAuth, denyApiToken, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0 || !(await appSessions.revokeById(req.user.id, id))) {
-    return res.status(404).json({ error: 'Sitzung nicht gefunden' });
+    return res.status(404).json({ error: 'Session not found' });
   }
   await log(req.company.id, req.user.id, 'user', req.user.id, 'app_session_revoked', `App-Sitzung ${id} von ${req.user.email} beendet`);
   res.json({ ok: true });
@@ -316,8 +316,8 @@ router.post('/invite/register', loginThrottle, async (req, res) => {
  */
 router.post('/email/confirm', requireSession, async (req, res) => {
   const result = await require('../accountVerify').consumeEmailChange(req.user.id, (req.body || {}).token);
-  if (result === 'taken') return res.status(409).json({ error: 'Diese E-Mail-Adresse ist inzwischen vergeben.' });
-  if (!result) return res.status(400).json({ error: 'Der Bestätigungslink ist ungültig, abgelaufen oder gehört zu einem anderen Konto.' });
+  if (result === 'taken') return res.status(409).json({ error: 'This email address has been taken in the meantime.' });
+  if (!result) return res.status(400).json({ error: 'The confirmation link is invalid, has expired or belongs to another account.' });
   setCookie(res, COOKIE, signToken(result), SESSION_MAX_AGE);
   if (req.company) {
     await log(req.company.id, req.user.id, 'user', req.user.id, 'email_changed', `E-Mail-Adresse von ${req.user.email} auf ${result.email} geändert (bestätigt)`);

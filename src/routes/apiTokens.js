@@ -27,11 +27,11 @@ router.post('/', denyApiToken, async (req, res) => {
   const user = await db.get('SELECT * FROM users WHERE id=?', req.user.id);
   if (!(await verifyPassword(String(b.password || ''), user.password_hash))) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Bitte zur Bestätigung Ihr Passwort eingeben.' });
+    return res.status(400).json({ error: 'Please enter your password to confirm.' });
   }
   if (user.totp_enabled && !(await consumeTotp(user, String(b.code || '')))) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Ungültiger Zwei-Faktor-Code', totp_required: true });
+    return res.status(400).json({ error: 'Invalid two-factor code', totp_required: true });
   }
   throttle.reset(key);
   const name = String(b.name || '').trim().slice(0, 100) || 'API-Token';
@@ -48,13 +48,13 @@ router.post('/', denyApiToken, async (req, res) => {
   );
   res.status(201).json({
     data: { id: info.lastInsertRowid, name, scopes: scopes.value, token },
-    message: 'Token wird nur einmal angezeigt – bitte jetzt kopieren.',
+    message: 'The token is only shown once – please copy it now.',
   });
 });
 
 router.delete('/:id', denyApiToken, async (req, res) => {
   const t = await db.get('SELECT * FROM api_tokens WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Token nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Token not found' });
   await db.run('DELETE FROM api_tokens WHERE id=?', t.id);
   res.json({ ok: true });
 });

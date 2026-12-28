@@ -11,7 +11,7 @@ const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
 /** Marker for an outdated state (`expectedVersion`); the route turns it into 409 with the current document. */
-const staleVersion = () => Object.assign(new Error('Der Datensatz wurde inzwischen geändert.'), { status: 409, stale: true });
+const staleVersion = () => Object.assign(new Error('The record has been changed in the meantime.'), { status: 409, stale: true });
 
 async function loadItems(q, table, fk, id) {
   return q.all(`SELECT * FROM ${table} WHERE ${fk} = ? ORDER BY sort_order, id`, id);
@@ -152,21 +152,21 @@ const inRange = (v, min, max) => v === undefined || v === null || v === '' || (N
  * negative, exchange rate > 0. Negative quantities/prices stay allowed (correction lines).
  */
 function assertDocumentInput(data) {
-  if (Array.isArray(data.items) && data.items.length > 1000) throw badInput('Höchstens 1000 Positionen je Beleg');
+  if (Array.isArray(data.items) && data.items.length > 1000) throw badInput('At most 1000 line items per document');
   for (const it of Array.isArray(data.items) ? data.items : []) {
-    if (!it || typeof it !== 'object') throw badInput('Ungültige Position');
-    if (!finiteOrMissing(it.quantity) || !finiteOrMissing(it.unit_price)) throw badInput('Menge und Preis müssen Zahlen sein.');
-    if (!inRange(it.discount, 0, 100)) throw badInput('Der Positionsrabatt muss zwischen 0 und 100 % liegen.');
-    if (!inRange(it.tax_rate, 0, 100)) throw badInput('Ungültiger Steuersatz');
+    if (!it || typeof it !== 'object') throw badInput('Invalid line item');
+    if (!finiteOrMissing(it.quantity) || !finiteOrMissing(it.unit_price)) throw badInput('Quantity and price must be numbers.');
+    if (!inRange(it.discount, 0, 100)) throw badInput('The line discount must be between 0 and 100 %.');
+    if (!inRange(it.tax_rate, 0, 100)) throw badInput('Invalid tax rate');
   }
   if (data.is_amount_discount ? !inRange(data.discount, 0, Number.MAX_SAFE_INTEGER) : !inRange(data.discount, 0, 100)) {
-    throw badInput('Ungültiger Belegrabatt');
+    throw badInput('Invalid document discount');
   }
   if (data.currency !== undefined && data.currency !== null && data.currency !== '' && !/^[A-Za-z]{3}$/.test(String(data.currency))) {
-    throw badInput('Ungültige Währung');
+    throw badInput('Invalid currency');
   }
   if (data.exchange_rate !== undefined && data.exchange_rate !== null && data.exchange_rate !== '' && !(Number(data.exchange_rate) > 0 && Number.isFinite(Number(data.exchange_rate)))) {
-    throw badInput('Der Wechselkurs muss größer als 0 sein.');
+    throw badInput('The exchange rate must be greater than 0.');
   }
 }
 
@@ -230,8 +230,8 @@ async function assertDepositNotApplied(companyId, inv, q = db) {
   const final = await q.get('SELECT number FROM invoices WHERE id=? AND company_id=?', inv.deposit_applied_to, companyId);
   throw httpError(
     409,
-    `Die Anzahlungsrechnung ${inv.number} ist in der Schlussrechnung ${final ? final.number : '#' + inv.deposit_applied_to} ` +
-      'angerechnet und kann nicht mehr geändert, storniert oder gelöscht werden.'
+    `Deposit invoice ${inv.number} is applied in final invoice ${final ? final.number : '#' + inv.deposit_applied_to} ` +
+      'and can no longer be changed, cancelled or deleted.'
   );
 }
 
@@ -253,7 +253,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     await assertDepositNotApplied(company.id, existing, t);
     // The number of an issued invoice is fixed (GoBD: without gaps, unique)
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
-      throw badInput('Die Nummer einer ausgestellten Rechnung kann nicht geändert werden.');
+      throw badInput('The number of an issued invoice cannot be changed.');
     }
     const oldItems = await loadItems(t, 'invoice_items', 'invoice_id', id);
     const taxMode = data.tax_mode || existing.tax_mode || (await resolveTaxMode(t, company, data));
@@ -263,7 +263,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       deductions.length &&
       ((data.client_id && Number(data.client_id) !== Number(existing.client_id)) || (data.currency && data.currency !== existing.currency))
     ) {
-      throw httpError(400, 'Kunde und Währung einer Schlussrechnung mit angerechneten Anzahlungen können nicht geändert werden.');
+      throw httpError(400, 'Client and currency of a final invoice with applied deposits cannot be changed.');
     }
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, stripDepositLines(data.items))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
@@ -411,10 +411,10 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     assertPeriodOpen(company, existing.quote_date);
     // Accepted or converted quotes are the basis of a contract → can no longer be changed
     if (existing.status === 'approved' || existing.status === 'converted' || existing.converted_invoice_id) {
-      throw badInput('Angenommene oder umgewandelte Angebote können nicht mehr geändert werden.');
+      throw badInput('Accepted or converted quotes can no longer be changed.');
     }
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
-      throw badInput('Die Nummer eines versendeten Angebots kann nicht geändert werden.');
+      throw badInput('The number of a sent quote cannot be changed.');
     }
     // With deposit invoices: client, currency and tax mode stay, and the quote total (net) must not fall below
     // the deposits already invoiced (otherwise a negative final invoice)
@@ -422,11 +422,11 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     if (deposits.length) {
       const changed = (a, b) => b !== undefined && b !== null && b !== '' && String(a) !== String(b);
       if (changed(existing.client_id, data.client_id) || changed(existing.currency, data.currency) || changed(existing.tax_mode, data.tax_mode)) {
-        throw badInput('Zum Angebot gibt es Anzahlungsrechnungen – Kunde, Währung und Steuermodus sind nicht mehr änderbar.');
+        throw badInput('The quote has deposit invoices – client, currency and tax mode can no longer be changed.');
       }
       const depositNet = deposits.reduce((sum, d) => sum + (Number(d.subtotal) - Number(d.discount_total)), 0);
       if (round(calc.subtotal - calc.discount_total) < round(depositNet) - 0.005) {
-        throw badInput('Die Angebotssumme darf nicht unter die bereits abgerechneten Anzahlungen fallen.');
+        throw badInput('The quote total must not fall below the deposits already invoiced.');
       }
     }
     // New recipient → new public link: whoever has the old link does not see the new client's document
@@ -499,34 +499,34 @@ async function listQuoteDeposits(companyId, quoteId, q = db) {
 async function createDepositInvoice(company, quoteId, body = {}) {
   const hasPercent = body.percent !== undefined && body.percent !== null && body.percent !== '';
   const hasAmount = body.amount !== undefined && body.amount !== null && body.amount !== '';
-  if (hasPercent === hasAmount) throw httpError(400, 'Bitte genau eines angeben: Prozentsatz (percent) oder Nettobetrag (amount).');
+  if (hasPercent === hasAmount) throw httpError(400, 'Please give exactly one: percentage (percent) or net amount (amount).');
   const value = Number(hasPercent ? body.percent : body.amount);
-  if (!Number.isFinite(value) || value <= 0) throw httpError(400, 'Der Anzahlungswert muss größer als 0 sein.');
-  if (hasPercent && value > 100) throw httpError(400, 'Der Prozentsatz darf höchstens 100 % betragen.');
+  if (!Number.isFinite(value) || value <= 0) throw httpError(400, 'The deposit value must be greater than 0.');
+  if (hasPercent && value > 100) throw httpError(400, 'The percentage must not exceed 100 %.');
   const invoiceDate = businessToday();
   assertPeriodOpen(company, invoiceDate);
 
   return db.tx(async (t) => {
     // Lock the quote so that parallel deposits do not exceed the upper limit together
     const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=? FOR UPDATE', quoteId, company.id);
-    if (!quote) throw httpError(404, 'Angebot nicht gefunden');
+    if (!quote) throw httpError(404, 'Quote not found');
     if (quote.status === 'converted' || quote.converted_invoice_id) {
-      throw httpError(400, 'Das Angebot wurde bereits in eine Rechnung umgewandelt.');
+      throw httpError(400, 'The quote has already been converted into an invoice.');
     }
     const items = await loadItems(t, 'quote_items', 'quote_id', quote.id);
     const calc = calculateTotals(items, quote.discount, quote.is_amount_discount);
     const quoteNet = round(calc.subtotal - calc.discount_total);
-    if (quoteNet <= 0) throw httpError(400, 'Das Angebot hat keinen positiven Nettobetrag.');
+    if (quoteNet <= 0) throw httpError(400, 'The quote has no positive net amount.');
 
     const existing = (await listQuoteDeposits(company.id, quote.id, t)).filter((d) => d.status !== 'cancelled');
     const already = round(existing.reduce((sum, d) => sum + netOf(d), 0));
     const remaining = round(quoteNet - already);
     const net = hasPercent ? round((quoteNet * value) / 100) : round(value);
-    if (net <= 0) throw httpError(400, 'Der Anzahlungsbetrag ist zu klein.');
+    if (net <= 0) throw httpError(400, 'The deposit amount is too small.');
     if (net > remaining + 0.005) {
       throw httpError(
         400,
-        `Die Anzahlung (${fmtNum(company, net)}) übersteigt den offenen Angebotsbetrag abzüglich bestehender Anzahlungen (${fmtNum(company, Math.max(0, remaining))}).`
+        `The deposit (${fmtNum(company, net)}) exceeds the open quote amount less existing deposits (${fmtNum(company, Math.max(0, remaining))}).`
       );
     }
 
@@ -588,12 +588,12 @@ async function depositDeductionLines(t, company, deposit) {
 
 /** Checks whether a (locked) deposit invoice may be applied; returns the error message or null. */
 function depositApplyError(deposit, final) {
-  if (!deposit.is_deposit) return `${deposit.number} ist keine Anzahlungsrechnung.`;
-  if (deposit.deposit_applied_to) return `Die Anzahlung ${deposit.number} wurde bereits angerechnet.`;
-  if (deposit.status === 'draft') return `Die Anzahlung ${deposit.number} ist noch ein Entwurf und kann nicht angerechnet werden.`;
-  if (deposit.status === 'cancelled') return `Die Anzahlung ${deposit.number} ist storniert.`;
-  if (Number(deposit.client_id) !== Number(final.client_id)) return `Die Anzahlung ${deposit.number} gehört zu einem anderen Kunden.`;
-  if ((deposit.currency || 'EUR') !== (final.currency || 'EUR')) return `Die Anzahlung ${deposit.number} hat eine andere Währung.`;
+  if (!deposit.is_deposit) return `${deposit.number} is not a deposit invoice.`;
+  if (deposit.deposit_applied_to) return `Deposit ${deposit.number} has already been applied.`;
+  if (deposit.status === 'draft') return `Deposit ${deposit.number} is still a draft and cannot be applied.`;
+  if (deposit.status === 'cancelled') return `Deposit ${deposit.number} is cancelled.`;
+  if (Number(deposit.client_id) !== Number(final.client_id)) return `Deposit ${deposit.number} belongs to a different client.`;
+  if ((deposit.currency || 'EUR') !== (final.currency || 'EUR')) return `Deposit ${deposit.number} has a different currency.`;
   return null;
 }
 
@@ -604,7 +604,7 @@ async function convertQuoteToInvoice(company, quoteId) {
   return db.tx(async (t) => {
     const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=? FOR UPDATE', quoteId, company.id);
     if (!quote) return null;
-    if (quote.converted_invoice_id) throw httpError(400, 'Angebot wurde bereits umgewandelt');
+    if (quote.converted_invoice_id) throw httpError(400, 'Quote has already been converted');
     const q = await getQuote(company.id, quoteId, t);
     const deposits = await t.all(
       `SELECT * FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit
@@ -662,19 +662,19 @@ async function applyDeposits(company, invoiceId, depositIds) {
   const ids = Array.isArray(depositIds)
     ? [...new Set(depositIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
     : [];
-  if (!ids.length) throw httpError(400, 'Keine Anzahlungsrechnungen ausgewählt (deposit_ids).');
+  if (!ids.length) throw httpError(400, 'No deposit invoices selected (deposit_ids).');
   return db.tx(async (t) => {
     const final = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, company.id);
-    if (!final) throw httpError(404, 'Rechnung nicht gefunden');
+    if (!final) throw httpError(404, 'Invoice not found');
     assertPeriodOpen(company, final.invoice_date);
     if (final.invoice_type !== 'invoice' || final.is_deposit) {
-      throw httpError(400, 'Anzahlungen können nur in einer regulären Rechnung (Schlussrechnung) angerechnet werden.');
+      throw httpError(400, 'Deposits can only be applied to a regular (final) invoice.');
     }
-    if (final.status !== 'draft') throw httpError(400, 'Anzahlungen können nur in einem Rechnungsentwurf angerechnet werden.');
+    if (final.status !== 'draft') throw httpError(400, 'Deposits can only be applied to a draft invoice.');
     const deductions = [];
     for (const id of ids) {
       const d = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
-      if (!d) throw httpError(400, 'Anzahlungsrechnung nicht gefunden.');
+      if (!d) throw httpError(400, 'Deposit invoice not found.');
       const err = depositApplyError(d, final);
       if (err) throw httpError(400, err);
       deductions.push(...(await depositDeductionLines(t, company, d)));
@@ -723,7 +723,7 @@ async function assertDepositStatusChange(companyId, inv, status) {
     if (has) {
       throw httpError(
         409,
-        'Eine stornierte Schlussrechnung mit Anzahlungsabzügen kann nicht reaktiviert werden – bitte eine neue Schlussrechnung erstellen.'
+        'A cancelled final invoice with deposit deductions cannot be reactivated – please create a new final invoice.'
       );
     }
   }
@@ -768,11 +768,11 @@ const ACCEPTABLE_QUOTE_STATUS = ['draft', 'sent', 'viewed'];
  * @param {string} [today] YYYY-MM-DD
  */
 function quoteAcceptanceError(quote, today = businessToday()) {
-  if (quote.converted_invoice_id || quote.status === 'converted') return 'Das Angebot wurde bereits in eine Rechnung umgewandelt.';
-  if (quote.status === 'approved') return 'Das Angebot wurde bereits angenommen.';
-  if (!ACCEPTABLE_QUOTE_STATUS.includes(quote.status)) return 'Das Angebot kann nicht mehr angenommen werden.';
+  if (quote.converted_invoice_id || quote.status === 'converted') return 'The quote has already been converted into an invoice.';
+  if (quote.status === 'approved') return 'The quote has already been accepted.';
+  if (!ACCEPTABLE_QUOTE_STATUS.includes(quote.status)) return 'The quote can no longer be accepted.';
   const until = quote.valid_until ? String(quote.valid_until).slice(0, 10) : '';
-  if (until && until < today) return 'Das Angebot ist abgelaufen.';
+  if (until && until < today) return 'The quote has expired.';
   return null;
 }
 
@@ -823,7 +823,7 @@ async function acceptQuote(
     }
     return true;
   });
-  if (!accepted) throw httpError(400, 'Das Angebot kann nicht mehr angenommen werden.');
+  if (!accepted) throw httpError(400, 'The quote can no longer be accepted.');
   await log(company.id, recordedByUserId, 'quote', quote.id, action, message);
   const fresh = await getQuote(company.id, quote.id);
   await archive.archiveDocument(company, 'quote', fresh, recordedByUserId).catch((e) => console.error('GoBD-Archivierung:', e.message));

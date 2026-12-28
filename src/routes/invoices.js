@@ -27,13 +27,13 @@ const { expectedVersion, conflict } = require('../concurrency');
 async function markInvoicePaid(company, invoiceId, { date, method }) {
   return db.tx(async (t) => {
     const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, company.id);
-    if (!inv) throw new Error('nicht gefunden');
-    if (inv.invoice_type === 'credit') throw new Error('Gutschriften können nicht als bezahlt markiert werden');
+    if (!inv) throw new Error('not found');
+    if (inv.invoice_type === 'credit') throw new Error('Credit notes cannot be marked as paid');
     if (inv.status === 'draft' || inv.status === 'cancelled') {
-      throw new Error('Entwürfe und stornierte Rechnungen können nicht als bezahlt markiert werden');
+      throw new Error('Drafts and cancelled invoices cannot be marked as paid');
     }
     const amount = round(inv.total - inv.amount_paid);
-    if (amount <= 0) throw new Error('Kein offener Betrag');
+    if (amount <= 0) throw new Error('No open amount');
     const number = await nextNumber(company, 'payment', t);
     const info = await t.run(
       `INSERT INTO payments (company_id, client_id, invoice_id, number, payment_date, amount, method, transaction_reference, notes)
@@ -76,7 +76,7 @@ const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number
 async function emailInvoice(company, inv, user, opts = {}) {
   const client = inv.client || {};
   const to = opts.to || client.email;
-  if (!to) return { ok: false, status: 400, error: 'Für diesen Kunden ist keine E-Mail-Adresse hinterlegt.' };
+  if (!to) return { ok: false, status: 400, error: 'No email address is stored for this client.' };
   // Sending issues a draft → like every change only in an open period (GoBD)
   if (inv.status === 'draft') assertPeriodOpen(company, inv.invoice_date);
   const tpl = await getTemplate(company.id, 'invoice', company.locale);
@@ -169,7 +169,7 @@ router.get('/', async (req, res) => {
  */
 function assertStatusChange(inv, status) {
   if (status === 'draft' && inv.status !== 'draft') {
-    throw Object.assign(new Error('Ausgestellte Rechnungen können nicht zurück auf Entwurf gesetzt werden – bitte stornieren (GoBD).'), { status: 409 });
+    throw Object.assign(new Error('Issued invoices cannot be set back to draft – please cancel them instead (GoBD).'), { status: 409 });
   }
 }
 
@@ -183,16 +183,16 @@ router.post('/bulk', async (req, res) => {
   const ids = Array.isArray(b.ids)
     ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
     : [];
-  if (!ids.length) return res.status(400).json({ error: 'Keine Belege ausgewählt' });
-  if (ids.length > 500) return res.status(400).json({ error: 'Höchstens 500 Belege je Sammelaktion' });
-  if (!BULK_ACTIONS.includes(action)) return res.status(400).json({ error: 'Unbekannte Aktion' });
+  if (!ids.length) return res.status(400).json({ error: 'No documents selected' });
+  if (ids.length > 500) return res.status(400).json({ error: 'At most 500 documents per bulk action' });
+  if (!BULK_ACTIONS.includes(action)) return res.status(400).json({ error: 'Unknown action' });
   if (action === 'email') require('../offline').assertOnline();
-  if (action === 'status' && !ALLOWED_BULK_STATUS.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (action === 'status' && !ALLOWED_BULK_STATUS.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   const payment = { date: b.payment_date || businessToday(), method: METHODS.includes(b.method) ? b.method : 'bank_transfer' };
   if (action === 'mark_paid') {
     // "mark as paid" books payments → additionally the write right for payments
     assertCan(req, 'payments', 'write');
-    if (!isIsoDate(payment.date)) return res.status(400).json({ error: 'Ungültiges Zahlungsdatum' });
+    if (!isIsoDate(payment.date)) return res.status(400).json({ error: 'Invalid payment date' });
     // As with POST /api/payments the payment date decides about the period lock (→ 423)
     assertPeriodOpen(req.company, payment.date);
   }
@@ -202,7 +202,7 @@ router.post('/bulk', async (req, res) => {
     let inv;
     try {
       inv = await docs.getInvoice(req.company.id, id);
-      if (!inv) throw new Error('nicht gefunden');
+      if (!inv) throw new Error('not found');
       if (action !== 'mark_paid') assertPeriodOpen(req.company, inv.invoice_date);
       if (action === 'status') {
         assertStatusChange(inv, status);
@@ -236,7 +236,7 @@ router.post('/bulk', async (req, res) => {
         const r = await emailInvoice(req.company, inv, req.user, {});
         if (!r.ok) throw new Error(r.error);
       } else {
-        if (inv.status !== 'draft') throw Object.assign(new Error('Ausgestellte Rechnungen können nicht gelöscht werden – bitte stornieren (GoBD).'), { status: 409 });
+        if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
         const released = await releaseDepositsFor(req.company, inv, { deleting: true });
         // Do not delete without a deletion note in the archive (GoBD) – errors abort
         await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
@@ -256,7 +256,7 @@ router.post('/bulk', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   inv.effective_status = deriveInvoiceStatus(inv);
   // Payments belong to the module "payments": include them only with its read right (as in the client detail)
   if (req.can('payments', 'read')) {
@@ -269,9 +269,9 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   // Only POST /:id/credit sets the reference to an original invoice (otherwise an unchecked foreign reference)
   const { credit_for_invoice_id: _credit, ...b } = req.body || {};
-  if (!b.client_id) return res.status(400).json({ error: 'Kunde ist erforderlich' });
+  if (!b.client_id) return res.status(400).json({ error: 'Client is required' });
   // Create only as draft or sent; paid/cancelled result from payments or the status action
-  if (b.status !== undefined && !['draft', 'sent'].includes(b.status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (b.status !== undefined && !['draft', 'sent'].includes(b.status)) return res.status(400).json({ error: 'Invalid status' });
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
   const inv = await docs.createInvoice(req.company, b);
@@ -288,7 +288,7 @@ router.put('/:id', async (req, res) => {
   // Status change only via POST /:id/status (deposits, log, archive)
   if (b.status !== undefined) {
     const cur = await db.get('SELECT status FROM invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
-    if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Den Status bitte über die Statusaktion ändern.' });
+    if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Please change the status via the status action.' });
   }
   let inv;
   try {
@@ -298,7 +298,7 @@ router.put('/:id', async (req, res) => {
     if (e && e.stale) throw conflict(await docs.getInvoice(req.company.id, req.params.id));
     throw e;
   }
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'updated', `Rechnung ${inv.number} aktualisiert`);
   await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
   res.json({ data: inv });
@@ -306,9 +306,9 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // Delete only drafts; issued invoices are cancelled (GoBD: documents are kept)
-  if (inv.status !== 'draft') return res.status(409).json({ error: 'Ausgestellte Rechnungen können nicht gelöscht werden – bitte stornieren (GoBD).' });
+  if (inv.status !== 'draft') return res.status(409).json({ error: 'Issued invoices cannot be deleted – please cancel them (GoBD).' });
   assertPeriodOpen(req.company, inv.invoice_date);
   const released = await releaseDepositsFor(req.company, inv, { deleting: true });
   // Do not delete without a deletion note in the archive (GoBD) – errors abort
@@ -321,11 +321,11 @@ router.delete('/:id', async (req, res) => {
 
 router.post('/:id/status', async (req, res) => {
   const inv = await db.get('SELECT * FROM invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   assertPeriodOpen(req.company, inv.invoice_date);
   const status = (req.body || {}).status;
   const allowed = ['draft', 'sent', 'viewed', 'cancelled', 'overdue'];
-  if (!allowed.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   assertStatusChange(inv, status);
   const released = await releaseDepositsFor(req.company, inv, { status });
   await db.run(
@@ -346,19 +346,19 @@ router.post('/:id/status', async (req, res) => {
 router.post('/:id/email', async (req, res) => {
   require('../offline').assertOnline();
   const inv = await docs.getInvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const b = req.body || {};
   // Exactly one recipient; one other than the client address only with the administration right (otherwise arbitrary
   // texts could be sent to arbitrary addresses via the company's SMTP server)
   if (b.to !== undefined && b.to !== '') {
     const to = String(b.to).trim();
-    if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+    if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) return res.status(400).json({ error: 'Invalid email address' });
     const own = String((inv.client && inv.client.email) || '').trim().toLowerCase();
     if (to.toLowerCase() !== own && !req.can('admin', 'write')) {
-      return res.status(403).json({ error: 'Andere Empfänger als die Kundenadresse nur mit Verwaltungsrecht.' });
+      return res.status(403).json({ error: 'Recipients other than the client address require administration rights.' });
     }
   }
-  if (typeof b.subject === 'string' && /[\r\n]/.test(b.subject)) return res.status(400).json({ error: 'Ungültiger Betreff' });
+  if (typeof b.subject === 'string' && /[\r\n]/.test(b.subject)) return res.status(400).json({ error: 'Invalid subject' });
   const r = await emailInvoice(req.company, inv, req.user, b);
   if (!r.ok) return res.status(r.status).json({ error: r.error });
   res.json({
@@ -366,7 +366,7 @@ router.post('/:id/email', async (req, res) => {
     status: r.status,
     error: r.error,
     message:
-      r.status !== 'simulated' ? `E-Mail an ${r.to} gesendet.` : 'E-Mail simuliert (kein SMTP konfiguriert).',
+      r.status !== 'simulated' ? `Email sent to ${r.to}.` : 'Email simulated (no SMTP configured).',
   });
 });
 
@@ -377,7 +377,7 @@ router.post('/:id/email', async (req, res) => {
  */
 router.get('/:id/xrechnung/check', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const profile = req.query.format === 'zugferd' ? 'en16931' : 'xrechnung';
   const issues = xrechnungIssues(inv, req.company, inv.client || {}, inv.items, { profile });
   res.json({ data: { valid: !issues.some((i) => i.level === 'error'), issues } });
@@ -390,7 +390,7 @@ router.get('/:id/xrechnung/check', async (req, res) => {
  */
 router.get('/:id/xrechnung', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const xml = xrechnung(inv, req.company, inv.client || {}, inv.items);
   const valid = !xrechnungIssues(inv, req.company, inv.client || {}, inv.items).some((i) => i.level === 'error');
   res.setHeader('X-Einvoice-Valid', String(valid));
@@ -402,17 +402,17 @@ router.get('/:id/xrechnung', async (req, res) => {
 /** Create a credit note for an invoice. */
 router.post('/:id/credit', async (req, res) => {
   const inv = await docs.getInvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // Credit note only for an issued invoice (no credit note/pro forma, no draft/cancellation) and only once
   if ((inv.invoice_type || 'invoice') !== 'invoice' || ['draft', 'cancelled'].includes(inv.status)) {
-    return res.status(400).json({ error: 'Eine Gutschrift ist nur zu einer ausgestellten Rechnung möglich.' });
+    return res.status(400).json({ error: 'A credit note is only possible for an issued invoice.' });
   }
   const prior = await db.get(
     "SELECT number FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled' LIMIT 1",
     req.company.id,
     inv.id
   );
-  if (prior) return res.status(409).json({ error: `Zu dieser Rechnung gibt es bereits die Gutschrift ${prior.number}.` });
+  if (prior) return res.status(409).json({ error: `Credit note ${prior.number} already exists for this invoice.` });
   await docs.assertDepositNotApplied(req.company.id, inv);
   const credit = await docs.createInvoice(req.company, {
     client_id: inv.client_id,
@@ -460,7 +460,7 @@ router.post('/:id/apply-deposits', async (req, res) => {
 
 router.get('/:id/pdf', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // Errors go to the central error handler (monitoring, no internals in the response).
   // With ZUGFeRD switched on, a PDF/A-3 with an embedded e-invoice (if the mandatory details are complete).
   const buffer = await generateInvoicePdf(inv, req.company, { einvoice: true });

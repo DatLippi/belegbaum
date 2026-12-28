@@ -47,9 +47,9 @@ const MAIL_BUDGET = {
  * only for one company (manual run from the settings; company admins never start runs of other tenants).
  */
 async function runAllJobs({ logger = console, companyId = null } = {}) {
-  if (running) return { skipped: true, reason: 'Ein Scheduler-Lauf ist bereits aktiv' };
-  if (companyId && companyRuns.has(Number(companyId))) return { skipped: true, reason: 'Ein Scheduler-Lauf ist bereits aktiv' };
-  if (maintenance.active()) return { skipped: true, reason: 'Wartungsmodus aktiv' };
+  if (running) return { skipped: true, reason: 'A scheduler run is already active' };
+  if (companyId && companyRuns.has(Number(companyId))) return { skipped: true, reason: 'A scheduler run is already active' };
+  if (maintenance.active()) return { skipped: true, reason: 'Maintenance mode is active' };
   // A manual run locks only its own company; the complete run skips it in the meantime.
   if (companyId) companyRuns.add(Number(companyId));
   else running = true;

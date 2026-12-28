@@ -50,3 +50,10 @@ die die Firma mit ihren Kunden vereinbart hat.
   Begriffe mitübersetzt. `test/errorMessages.test.js` liest alle Meldungen aus dem Quellcode und erzwingt die Übersetzung.
   Nachteil gegenüber Fehlercodes: die deutsche Meldung ist der Schlüssel – Umformulieren heißt, den Katalogeintrag
   mitzuändern (der Test meldet es).
+
+## Nachtrag 28.12.2026
+
+- **Fehlermeldungen des Servers:** Der Katalog ist umgedreht. Der Code wirft englische Meldungen, die deutsche Fassung
+  steht in `src/locales/errors.de.js`. Nutzer sehen dieselben Texte wie vorher, und ohne Sprachangabe antwortet die API
+  weiter deutsch. Schlüssel ist jetzt die englische Meldung; wer sie umformuliert, ändert den Katalogeintrag mit.
+  Protokoll und Hash-Kette speichern ihre Texte weiter auf Deutsch.

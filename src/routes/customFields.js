@@ -16,7 +16,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Feldname ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Field name is required' });
   const info = await db.run(
     `INSERT INTO custom_fields (company_id, entity, name, label, field_type, options, sort_order) VALUES (?,?,?,?,?,?,?)`,
     req.company.id,
@@ -32,7 +32,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const f = await db.get('SELECT * FROM custom_fields WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!f) return res.status(404).json({ error: 'Feld nicht gefunden' });
+  if (!f) return res.status(404).json({ error: 'Field not found' });
   const b = req.body || {};
   const cols = ['name', 'label', 'field_type', 'options', 'entity', 'sort_order'].filter((k) => b[k] !== undefined);
   if (cols.length) await db.run(`UPDATE custom_fields SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => b[c]), f.id);
@@ -41,7 +41,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const f = await db.get('SELECT * FROM custom_fields WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!f) return res.status(404).json({ error: 'Feld nicht gefunden' });
+  if (!f) return res.status(404).json({ error: 'Field not found' });
   await db.run('DELETE FROM custom_fields WHERE id=?', f.id);
   res.json({ ok: true });
 });

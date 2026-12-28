@@ -14,8 +14,8 @@ const FIELDS = ['name', 'description', 'price', 'unit', 'tax_rate', 'track_stock
 /** Price ≥ 0, tax rate 0–100 (negative list prices would falsify every document with this product). */
 function assertProductValues(b) {
   const bad = (v, min, max) => v !== undefined && v !== null && v !== '' && !(Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max);
-  if (bad(b.price, 0, 1e12)) throw Object.assign(new Error('Der Preis muss eine Zahl ab 0 sein.'), { status: 400 });
-  if (bad(b.tax_rate, 0, 100)) throw Object.assign(new Error('Ungültiger Steuersatz'), { status: 400 });
+  if (bad(b.price, 0, 1e12)) throw Object.assign(new Error('The price must be a number of at least 0.'), { status: 400 });
+  if (bad(b.tax_rate, 0, 100)) throw Object.assign(new Error('Invalid tax rate'), { status: 400 });
 }
 
 router.get('/', async (req, res) => {
@@ -50,7 +50,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Bezeichnung ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Label is required' });
   assertProductValues(b);
   const cols = FIELDS.filter((f) => b[f] !== undefined);
   if (!cols.length) cols.push('name');
@@ -64,7 +64,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM products WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!existing) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  if (!existing) return res.status(404).json({ error: 'Product not found' });
   const b = req.body || {};
   assertProductValues(b);
   assertPriceChangeAllowed(req, ['price', 'tax_rate'].some((f) => b[f] !== undefined && Number(b[f]) !== Number(existing[f])));
@@ -80,7 +80,7 @@ router.put('/:id', async (req, res) => {
       ...ver.params
     );
     if (!result.changes) {
-      await resolveStaleUpdate(() => db.get('SELECT * FROM products WHERE id=? AND company_id=?', existing.id, req.company.id), 'Produkt nicht gefunden');
+      await resolveStaleUpdate(() => db.get('SELECT * FROM products WHERE id=? AND company_id=?', existing.id, req.company.id), 'Product not found');
     }
     await log(req.company.id, req.user.id, 'product', existing.id, 'updated', `Produkt ${existing.name} geändert (${cols.join(', ')})`);
   } else {
@@ -91,7 +91,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM products WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!existing) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  if (!existing) return res.status(404).json({ error: 'Product not found' });
   await db.run('DELETE FROM products WHERE id=? AND company_id=?', existing.id, req.company.id);
   await log(req.company.id, req.user.id, 'product', existing.id, 'deleted', `Produkt ${existing.name} gelöscht`);
   res.json({ ok: true });
@@ -100,7 +100,7 @@ router.delete('/:id', async (req, res) => {
 /** Adjust the stock (additions/removals). */
 router.post('/:id/stock', async (req, res) => {
   const p = await db.get('SELECT * FROM products WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!p) return res.status(404).json({ error: 'Produkt nicht gefunden' });
+  if (!p) return res.status(404).json({ error: 'Product not found' });
   const delta = Number((req.body || {}).delta) || 0;
   await db.run('UPDATE products SET stock_quantity = stock_quantity + ?, track_stock=true WHERE id=?', delta, p.id);
   res.json({ data: await db.get('SELECT * FROM products WHERE id=?', p.id) });

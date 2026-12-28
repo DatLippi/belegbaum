@@ -78,7 +78,7 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const client = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!client) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!client) return res.status(404).json({ error: 'Client not found' });
   // Documents and totals only per read right of the respective module (the client module alone shows no documents)
   if (req.can('invoices', 'read')) {
     client.invoices = await db.all(
@@ -112,7 +112,7 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Name ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Name is required' });
   await assertOwned(req.company.id, { group: b.group_id });
   assertPriceChangeAllowed(req, !!b.group_id);
   const cols = FIELDS.filter((f) => b[f] !== undefined);
@@ -128,7 +128,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!existing) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!existing) return res.status(404).json({ error: 'Client not found' });
   const b = req.body || {};
   await assertOwned(req.company.id, { group: b.group_id });
   const norm = (e) => String(e || '').trim().toLowerCase();
@@ -156,7 +156,7 @@ router.put('/:id', async (req, res) => {
       req.company.id,
       ...ver.params
     );
-    if (!result.changes) await resolveStaleUpdate(currentClient, 'Kunde nicht gefunden');
+    if (!result.changes) await resolveStaleUpdate(currentClient, 'Client not found');
   } else {
     assertVersion(req, existing, () => clientWithoutSecrets(existing));
   }
@@ -170,7 +170,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const existing = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!existing) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!existing) return res.status(404).json({ error: 'Client not found' });
   // Never delete documents (GoBD) along with the client – clients with documents are archived
   const used = await db.get(
     `SELECT EXISTS (SELECT 1 FROM invoices WHERE client_id=? AND company_id=?)
@@ -179,7 +179,7 @@ router.delete('/:id', async (req, res) => {
     ...[1, 2, 3].flatMap(() => [existing.id, req.company.id])
   );
   if (used.used) {
-    return res.status(409).json({ error: 'Der Kunde hat Belege und kann nicht gelöscht werden – bitte stattdessen archivieren.' });
+    return res.status(409).json({ error: 'The client has documents and cannot be deleted – please archive it instead.' });
   }
   await db.run('DELETE FROM clients WHERE id=? AND company_id=?', existing.id, req.company.id);
   await log(req.company.id, req.user.id, 'client', existing.id, 'deleted', `Kunde ${existing.name} gelöscht`);
@@ -196,16 +196,16 @@ router.post('/:id/portal', async (req, res) => {
     if (b.password && req.viaApiToken) return denyApiToken(req, res, () => {});
   }
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!c) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   const enabled = b.enabled !== false;
   if (b.password && String(b.password).length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Das Portal-Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+    return res.status(400).json({ error: `The portal password must have at least ${MIN_PASSWORD} characters.` });
   }
   const weak = b.password ? weakPassword(b.password, { email: c.email }) : null;
   if (weak) return res.status(400).json({ error: weak });
   const hash = b.password ? await hashPassword(String(b.password)) : c.portal_password_hash;
   // Without a password only if access is already active (by invitation) – sign-in then by invitation/sign-in link.
-  if (enabled && !hash && !c.portal_enabled) return res.status(400).json({ error: 'Für den Portalzugang ist ein Passwort nötig – oder senden Sie eine Einladung.' });
+  if (enabled && !hash && !c.portal_enabled) return res.status(400).json({ error: 'Portal access requires a password – or send an invitation.' });
   // A new password or disabling ends all running portal sessions (token version)
   const revoke = !enabled || !!b.password;
   await db.run(
@@ -227,9 +227,9 @@ router.post('/:id/portal', async (req, res) => {
 router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
   assertPortalAdmin(req);
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!c) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   if (!c.email || !/^[^\s@]+@[^\s@]+$/.test(String(c.email).trim())) {
-    return res.status(400).json({ error: 'Für die Einladung braucht der Kunde eine gültige E-Mail-Adresse.' });
+    return res.status(400).json({ error: 'The client needs a valid email address for the invitation.' });
   }
   const mail = await portalLogin.sendInvite(req, req.company, { ...c, email: String(c.email).trim() });
   if (!c.portal_enabled) await db.run('UPDATE clients SET portal_enabled=true WHERE id=?', c.id);
@@ -241,7 +241,7 @@ router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
 router.post('/:id/portal-2fa-reset', denyApiToken, async (req, res) => {
   assertPortalAdmin(req);
   const c = await db.get('SELECT id, name FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!c) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   await db.run(
     'UPDATE clients SET portal_totp_enabled=false, portal_totp_secret=NULL, portal_token_version=portal_token_version+1 WHERE id=? AND company_id=?',
     c.id,
@@ -257,7 +257,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
   assertCan(req, 'invoices', 'read');
   assertCan(req, 'payments', 'read');
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!c) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (!c) return res.status(404).json({ error: 'Client not found' });
   const invoices = await db.all(
     `SELECT number, invoice_date, invoice_type, total, balance, currency FROM invoices
      WHERE client_id=? AND company_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date`,
@@ -291,8 +291,8 @@ router.get('/:id/prices', async (req, res) => {
 router.post('/:id/prices', async (req, res) => {
   assertPriceChangeAllowed(req);
   const b = req.body || {};
-  if (!b.product_id) return res.status(400).json({ error: 'Produkt ist erforderlich' });
-  if (!(Number.isFinite(Number(b.price)) && Number(b.price) >= 0)) return res.status(400).json({ error: 'Der Preis muss eine Zahl ab 0 sein.' });
+  if (!b.product_id) return res.status(400).json({ error: 'Product is required' });
+  if (!(Number.isFinite(Number(b.price)) && Number(b.price) >= 0)) return res.status(400).json({ error: 'The price must be a number of at least 0.' });
   await assertOwned(req.company.id, { client: req.params.id, product: b.product_id });
   await db.run(
     `INSERT INTO client_product_prices (company_id, client_id, product_id, price) VALUES (?,?,?,?)

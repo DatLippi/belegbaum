@@ -153,7 +153,7 @@ async function nextNumber(companyOrId, kind, q = db) {
      RETURNING ${nextCol} - 1 AS seq, ${prefixCol} AS prefix, ${patternCol} AS pattern`,
     companyId
   );
-  if (!row) throw new Error('Firma nicht gefunden');
+  if (!row) throw new Error('Company not found');
   return formatNumber(row.pattern, row.prefix || '', row.seq);
 }
 
@@ -217,7 +217,7 @@ function periodDate(dateStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(s);
   const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null;
   if (!d || d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) {
-    throw Object.assign(new Error('Ungültiges Datum.'), { status: 400 });
+    throw Object.assign(new Error('Invalid date.'), { status: 400 });
   }
   return `${m[1]}-${m[2]}-${m[3]}`;
 }
@@ -233,8 +233,8 @@ function periodLocked(company, dateStr) {
 function assertPeriodOpen(company, dateStr) {
   if (periodLocked(company, dateStr)) {
     throw new PeriodLockedError(
-      `Die Periode bis einschließlich ${String(company.lock_date).slice(0, 10)} ist gesperrt (GoBD). ` +
-        'Buchungen in diesem Zeitraum sind nicht erlaubt.'
+      `The period up to and including ${String(company.lock_date).slice(0, 10)} is locked (GoBD). ` +
+        'Postings in this period are not allowed.'
     );
   }
 }
@@ -263,13 +263,13 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
   const current = isoDay(company.lock_date);
   const next = isoDay(requested);
   if (next && !(/^\d{4}-\d{2}-\d{2}$/.test(next) && new Date(`${next}T00:00:00Z`).toISOString().slice(0, 10) === next)) {
-    throw lockError(400, 'Ungültiges Datum.');
+    throw lockError(400, 'Invalid date.');
   }
   if (next === current) return { changed: false };
   // Only past periods are finalised; a lock in the future would irrevocably block all bookings
   // until then after 24 h.
   if (next && next > businessToday(now)) {
-    throw lockError(400, 'Die Periodensperre darf höchstens bis heute reichen.');
+    throw lockError(400, 'The period lock may extend at most to today.');
   }
 
   const setAt = company.lock_date_set_at ? new Date(company.lock_date_set_at) : null;
@@ -288,20 +288,20 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
     };
   }
   if (!isOwner || viaApiToken) {
-    throw lockError(403, 'Eine Periodensperre vorverlegen oder aufheben darf nur der Eigentümer (nicht per API-Token).');
+    throw lockError(403, 'Only the owner may move a period lock back or lift it (not via API token).');
   }
   if (!windowOpen) {
     throw lockError(
       423,
-      `Die Periodensperre bis ${current} ist festgeschrieben (GoBD) und lässt sich nur noch vorwärts verschieben. ` +
-        'Korrekturen sind nur binnen 24 Stunden nach dem Setzen möglich.'
+      `The period lock until ${current} is final (GoBD) and can only be moved forward. ` +
+        'Corrections are only possible within 24 hours after setting it.'
     );
   }
   if (prev && (next === null || next < prev)) {
-    throw lockError(423, `Die Sperre bis ${prev} ist bereits festgeschrieben – eine Korrektur darf nicht davor zurückgehen.`);
+    throw lockError(423, `The lock until ${prev} is already final – a correction must not go back beyond it.`);
   }
   if (!String(reason || '').trim()) {
-    throw lockError(400, 'Bitte einen Grund für die Korrektur der Periodensperre angeben.');
+    throw lockError(400, 'Please give a reason for correcting the period lock.');
   }
   return { changed: true, correction: true, lock_date: next, lock_date_set_at: setAt, lock_date_prev: prev };
 }
@@ -329,12 +329,12 @@ const DEV_SECRETS = ['belegbaum-dev-secret-change-me', 'bitte-aendern'];
 function assertProductionSecret(env = process.env) {
   if (env.NODE_ENV !== 'production') return;
   const secret = env.BELEGBAUM_SECRET;
-  if (!secret) throw new Error('BELEGBAUM_SECRET ist nicht gesetzt – in Produktion erforderlich.');
+  if (!secret) throw new Error('BELEGBAUM_SECRET is not set – required in production.');
   if (DEV_SECRETS.includes(String(secret))) {
-    throw new Error('BELEGBAUM_SECRET ist ein dokumentierter Beispielwert – bitte einen langen Zufallswert setzen.');
+    throw new Error('BELEGBAUM_SECRET is a documented example value – please set a long random value.');
   }
   if (String(secret).length < 32) {
-    throw new Error('BELEGBAUM_SECRET ist zu kurz – mindestens 32 Zeichen (langer Zufallswert) verwenden.');
+    throw new Error('BELEGBAUM_SECRET is too short – use at least 32 characters (long random value).');
   }
 }
 

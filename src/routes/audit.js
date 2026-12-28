@@ -7,6 +7,7 @@ const path = require('path');
 const db = require('../db');
 const archive = require('../archive');
 const { forbidden } = require('../permissions');
+const { translateError } = require('../errorMessages');
 const router = express.Router();
 
 /**
@@ -61,7 +62,7 @@ router.get('/verfahrensdokumentation', async (req, res) => {
   try {
     md = fs.readFileSync(file, 'utf8');
   } catch (_) {
-    return res.status(500).json({ error: 'Vorlage der Verfahrensdokumentation nicht gefunden' });
+    return res.status(500).json({ error: 'Procedure documentation template not found' });
   }
   const [stats, verification] = await Promise.all([archive.stats(req.company.id), archive.verify(req.company.id, { deep: false })]);
   const c = req.company;
@@ -83,7 +84,7 @@ router.get('/verfahrensdokumentation', async (req, res) => {
     '{{ACTIVITY_COUNT}}': String(stats.activity_count),
     '{{VERIFY_STATUS}}': verification.ok
       ? 'Bestanden (Kette und Archiv konsistent)'
-      : `FEHLERHAFT – ${verification.chain && !verification.chain.ok ? 'Kette: ' + verification.chain.reason : ''}${verification.archive && !verification.archive.ok ? ' Archiv: ' + verification.archive.reason : ''}`,
+      : `FEHLERHAFT – ${verification.chain && !verification.chain.ok ? 'Kette: ' + translateError(verification.chain.reason, 'de') : ''}${verification.archive && !verification.archive.ok ? ' Archiv: ' + translateError(verification.archive.reason, 'de') : ''}`,
   };
   for (const [key, value] of Object.entries(replacements)) md = md.split(key).join(String(value));
   const safeName = String(c.name || 'Firma').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'Firma';
@@ -112,6 +113,8 @@ router.get('/export', async (req, res) => {
     readable
   );
   const verification = await archive.verify(req.company.id, { deep: false });
+  // The export goes to German tax auditors: findings in German, whatever the language of the interface
+  for (const part of [verification.chain, verification.archive]) if (part.reason) part.reason = String(translateError(part.reason, 'de'));
   const payload = {
     format: 'belegbaum-gobd-audit',
     version: 1,
@@ -159,7 +162,7 @@ router.get('/archive/:entity/:id', async (req, res) => {
     req.params.entity,
     req.params.id
   );
-  if (!rows.length) return res.status(404).json({ error: 'Keine Archivversion gefunden' });
+  if (!rows.length) return res.status(404).json({ error: 'No archive version found' });
   res.json({ data: rows });
 });
 
@@ -174,7 +177,7 @@ router.get('/archive/:entity/:id/:version', async (req, res) => {
     req.params.id,
     req.params.version
   );
-  if (!row) return res.status(404).json({ error: 'Archivversion nicht gefunden' });
+  if (!row) return res.status(404).json({ error: 'Archive version not found' });
   res.json({ data: row });
 });
 
@@ -188,8 +191,8 @@ router.get('/archive/:entity/:id/:version/pdf', async (req, res) => {
     req.params.id,
     req.params.version
   );
-  if (!row) return res.status(404).json({ error: 'Archivversion nicht gefunden' });
-  if (!row.pdf) return res.status(404).json({ error: 'Für diese Version ist kein PDF archiviert' });
+  if (!row) return res.status(404).json({ error: 'Archive version not found' });
+  if (!row.pdf) return res.status(404).json({ error: 'No PDF is archived for this version' });
   // Incoming invoices are stored in the original – as XML (XRechnung) or PDF (ZUGFeRD)
   const isPdf = row.pdf.subarray(0, 1024).toString('latin1').includes('%PDF-');
   res.setHeader('Content-Type', isPdf ? 'application/pdf' : 'application/xml; charset=utf-8');

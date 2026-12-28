@@ -116,7 +116,7 @@ const configProblem = (env = process.env) => readCredentials(env).problem;
  */
 async function httpTransport({ url, method = 'POST', headers = {}, body }) {
   const target = new URL(url);
-  if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname)) throw new Error(`Push: Ziel ${target.hostname} nicht erlaubt`);
+  if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname)) throw new Error(`Push: target ${target.hostname} not allowed`);
   const res = await fetch(target, { method, headers, body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), redirect: 'error' });
   const text = await res.text();
   let json;
@@ -164,7 +164,7 @@ async function fetchAccessToken() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${signature}` }).toString(),
   });
-  if (res.status !== 200 || !res.json || typeof res.json.access_token !== 'string') throw new Error(`Push: Zugriffs-Token nicht erhalten (HTTP ${res.status})`);
+  if (res.status !== 200 || !res.json || typeof res.json.access_token !== 'string') throw new Error(`Push: no access token received (HTTP ${res.status})`);
   cachedToken = { token: res.json.access_token, expiresAt: now + (Number(res.json.expires_in) || 3600) * 1000 };
   return cachedToken.token;
 }
@@ -206,7 +206,7 @@ async function sendToToken(token, message) {
   }
   if (res.status >= 200 && res.status < 300) return 'ok';
   if (isDeadToken(res.status, res.json)) return 'dead';
-  throw new Error(`Push: FCM antwortete mit HTTP ${res.status}`);
+  throw new Error(`Push: FCM answered with HTTP ${res.status}`);
 }
 
 /* ------------------------------------------------------------------ Recipients and sending */

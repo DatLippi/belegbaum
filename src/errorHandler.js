@@ -15,33 +15,33 @@ function classifyError(err) {
   const msg = String(err.message || '');
   if (err.code === '23505' || msg.includes('duplicate key value')) {
     const message = msg.includes('number')
-      ? 'Diese Belegnummer ist bereits vergeben. Bitte eine andere Nummer wählen.'
-      : 'Ein Datensatz mit diesen Werten existiert bereits.';
+      ? 'This document number is already taken. Please choose a different number.'
+      : 'A record with these values already exists.';
     return { status: 409, message, report: false };
   }
   if (err.code === '23503' || msg.includes('foreign key constraint')) {
-    return { status: 409, message: 'Der Datensatz wird noch verwendet und kann nicht gelöscht werden.', report: false };
+    return { status: 409, message: 'The record is still in use and cannot be deleted.', report: false };
   }
-  if (err.code === '22P02' || err.code === '23502') return { status: 400, message: 'Ungültige Eingabewerte.', report: false };
+  if (err.code === '22P02' || err.code === '23502') return { status: 400, message: 'Invalid input values.', report: false };
   // An invalid date (22007/22008) or a number out of range (22003) is an input error
-  if (err.code === '22007' || err.code === '22008') return { status: 400, message: 'Ungültiges Datum.', report: false };
-  if (err.code === '22003') return { status: 400, message: 'Zahl außerhalb des zulässigen Bereichs.', report: false };
+  if (err.code === '22007' || err.code === '22008') return { status: 400, message: 'Invalid date.', report: false };
+  if (err.code === '22003') return { status: 400, message: 'Number out of the permitted range.', report: false };
   // body-parser: do not deliver internal parser messages
-  if (err.type === 'entity.parse.failed') return { status: 400, message: 'Ungültiger JSON-Körper.', report: false };
-  if (err.type === 'entity.too.large') return { status: 413, message: 'Anfrage zu groß.', report: false };
+  if (err.type === 'entity.parse.failed') return { status: 400, message: 'Invalid JSON body.', report: false };
+  if (err.type === 'entity.too.large') return { status: 413, message: 'Request too large.', report: false };
   // multer: limits (file size, number and size of the fields) as 413, otherwise an input error
   if (err.name === 'MulterError') {
     return String(err.code || '').startsWith('LIMIT_')
-      ? { status: 413, message: 'Anfrage zu groß.', report: false }
-      : { status: 400, message: 'Ungültige Eingabewerte.', report: false };
+      ? { status: 413, message: 'Request too large.', report: false }
+      : { status: 400, message: 'Invalid input values.', report: false };
   }
   if (err.status && Number.isInteger(err.status) && err.status < 500) {
-    return { status: err.status, message: err.message || 'Anfrage nicht erlaubt.', report: false };
+    return { status: err.status, message: err.message || 'Request not allowed.', report: false };
   }
   const explicit = !!err.status && Number.isInteger(err.status);
   return {
     status: explicit ? err.status : 500,
-    message: explicit && err.message ? err.message : 'Interner Serverfehler',
+    message: explicit && err.message ? err.message : 'Internal server error',
     report: true,
   };
 }
@@ -84,7 +84,7 @@ function createErrorHandler({ capture = (err) => console.error(err) } = {}) {
  * @param {{ req?: any, capture?: (err: any, ctx: any) => any }} [opts]
  */
 function itemError(err, { req = null, capture = undefined } = {}) {
-  if (!err || !err.code || (Number.isInteger(err.status) && err.status < 500)) return String((err && err.message) || 'Fehler');
+  if (!err || !err.code || (Number.isInteger(err.status) && err.status < 500)) return String((err && err.message) || 'Error');
   const { status, message, report } = classifyError(err);
   if (report) {
     const send = capture || require('./monitoring').captureError;

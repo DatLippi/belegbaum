@@ -77,12 +77,12 @@ async function assertLockedPrices(q, companyId, clientId, items) {
     const expected = effectivePrice(ctx, p).price;
     if (!missing(it.unit_price) && Math.abs(Number(it.unit_price) - expected) > 0.005) {
       throw Object.assign(
-        new Error(`Preise sind gesperrt: „${p.name}“ kostet für diesen Kunden ${expected.toFixed(2)} (angegeben ${Number(it.unit_price).toFixed(2)}). Abweichen dürfen nur Eigentümer und Administratoren.`),
+        new Error(`Prices are locked: “${p.name}” costs ${expected.toFixed(2)} for this client (given ${Number(it.unit_price).toFixed(2)}). Only owners and administrators may deviate.`),
         { status: 400 }
       );
     }
     if (Number(it.discount) > 0) {
-      throw Object.assign(new Error(`Preise sind gesperrt: kein Positionsrabatt auf „${p.name}“. Abweichen dürfen nur Eigentümer und Administratoren.`), { status: 400 });
+      throw Object.assign(new Error(`Prices are locked: no line discount on “${p.name}”. Only owners and administrators may deviate.`), { status: 400 });
     }
   }
 }
@@ -106,12 +106,12 @@ async function enforceLockedPrices(req, { items, clientId, table, id, body = nul
   if (!req.company.lock_prices || req.can('admin', 'write')) return;
   // Even without items: a document discount or foreign currency would undercut the locked price just as well
   if (body && Number(body.discount) > 0) {
-    throw Object.assign(new Error('Preise sind gesperrt: kein Belegrabatt. Abweichen dürfen nur Eigentümer und Administratoren.'), { status: 400 });
+    throw Object.assign(new Error('Prices are locked: no document discount. Only owners and administrators may deviate.'), { status: 400 });
   }
   const companyCurrency = req.company.currency || 'EUR';
   if (body && body.currency && String(body.currency).toUpperCase() !== companyCurrency) {
     throw Object.assign(
-      new Error(`Preise sind gesperrt: Belege nur in der Firmenwährung ${companyCurrency}. Abweichen dürfen nur Eigentümer und Administratoren.`),
+      new Error(`Prices are locked: documents only in the company currency ${companyCurrency}. Only owners and administrators may deviate.`),
       { status: 400 }
     );
   }
@@ -140,7 +140,7 @@ async function enforceLockedPrices(req, { items, clientId, table, id, body = nul
  */
 function assertPriceChangeAllowed(req, touchesPrice = true) {
   if (!touchesPrice || !req.company.lock_prices || req.can('admin', 'write')) return;
-  throw Object.assign(new Error('Preise sind gesperrt: Preise und Rabatte ändern nur Eigentümer und Administratoren.'), { status: 403 });
+  throw Object.assign(new Error('Prices are locked: only owners and administrators can change prices and discounts.'), { status: 403 });
 }
 
 module.exports = { priceContext, effectivePrice, fillProductDefaults, assertLockedPrices, enforceLockedPrices, assertPriceChangeAllowed };

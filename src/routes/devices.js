@@ -23,7 +23,7 @@ const { httpError } = require('../errorHandler');
 
 /** Only calls from an app session (access JWT with `sid`) may manage devices. */
 function requireAppSession(req, res, next) {
-  if (req.appSessionId == null) return next(httpError(403, 'Push-Benachrichtigungen gibt es nur in der App-Sitzung.'));
+  if (req.appSessionId == null) return next(httpError(403, 'Push notifications are only available in an app session.'));
   next();
 }
 router.use(denyApiToken, requireAppSession);
@@ -31,15 +31,15 @@ router.use(denyApiToken, requireAppSession);
 /** Events switched on: list of known events; if it is missing, all apply. */
 function parseEvents(value) {
   if (value === undefined || value === null) return EVENT_IDS;
-  if (!Array.isArray(value) || value.some((e) => typeof e !== 'string')) throw httpError(400, 'Ereignisse müssen eine Liste von Namen sein.');
+  if (!Array.isArray(value) || value.some((e) => typeof e !== 'string')) throw httpError(400, 'Events must be a list of names.');
   const unknown = value.filter((e) => !EVENT_IDS.includes(e));
-  if (unknown.length) throw httpError(400, 'Unbekanntes Ereignis');
+  if (unknown.length) throw httpError(400, 'Unknown event');
   return [...new Set(value)];
 }
 
 function parseLocale(value, fallback) {
   if (value === undefined || value === null) return fallback;
-  if (!LOCALES.includes(value)) throw httpError(400, 'Unbekannte Sprache.');
+  if (!LOCALES.includes(value)) throw httpError(400, 'Unknown language.');
   return value;
 }
 
@@ -55,9 +55,9 @@ router.get('/', async (req, res) => {
  */
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (typeof b.fcm_token !== 'string' || !TOKEN_RE.test(b.fcm_token)) throw httpError(400, 'Ungültiges Gerätetoken.');
+  if (typeof b.fcm_token !== 'string' || !TOKEN_RE.test(b.fcm_token)) throw httpError(400, 'Invalid device token.');
   const platform = b.platform === undefined ? 'android' : b.platform;
-  if (!PLATFORMS.includes(platform)) throw httpError(400, 'Unbekannte Plattform.');
+  if (!PLATFORMS.includes(platform)) throw httpError(400, 'Unknown platform.');
   const events = parseEvents(b.events);
   const locale = parseLocale(b.locale, req.user.locale === 'en' ? 'en' : 'de');
 
@@ -94,7 +94,7 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const b = req.body || {};
   const cur = await db.get('SELECT id, locale, events FROM push_devices WHERE id=? AND user_id=? AND app_session_id=?', req.params.id, req.user.id, req.appSessionId);
-  if (!cur) throw httpError(404, 'Gerät nicht gefunden');
+  if (!cur) throw httpError(404, 'Device not found');
   const events = b.events === undefined ? cur.events : parseEvents(b.events);
   const locale = parseLocale(b.locale, cur.locale);
   const row = await db.get(
@@ -111,7 +111,7 @@ router.put('/:id', async (req, res) => {
 /** Unregister a device (e.g. when the user switches notifications off). */
 router.delete('/:id', async (req, res) => {
   const r = await db.run('DELETE FROM push_devices WHERE id=? AND user_id=? AND app_session_id=?', req.params.id, req.user.id, req.appSessionId);
-  if (!r.changes) throw httpError(404, 'Gerät nicht gefunden');
+  if (!r.changes) throw httpError(404, 'Device not found');
   res.json({ ok: true });
 });
 

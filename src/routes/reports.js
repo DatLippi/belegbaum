@@ -82,11 +82,11 @@ const SAVED_COLS = 'id, name, definition, user_id, created_at, updated_at';
 
 function parseName(body) {
   const name = String((body && body.name) || '').trim();
-  if (!name) throw Object.assign(new Error('Bitte einen Namen für die Auswertung angeben.'), { status: 400 });
-  if (name.length > 100) throw Object.assign(new Error('Der Name ist zu lang (max. 100 Zeichen).'), { status: 400 });
+  if (!name) throw Object.assign(new Error('Please enter a name for the report.'), { status: 400 });
+  if (name.length > 100) throw Object.assign(new Error('The name is too long (max. 100 characters).'), { status: 400 });
   return name;
 }
-const savedConflict = () => Object.assign(new Error('Eine Auswertung mit diesem Namen existiert bereits.'), { status: 409 });
+const savedConflict = () => Object.assign(new Error('A report with this name already exists.'), { status: 409 });
 
 async function findSaved(req) {
   const id = parseInt(req.params.id, 10);
@@ -105,7 +105,7 @@ router.post('/saved', async (req, res) => {
   assertEntityReadable(req, definition);
   if (await db.get('SELECT id FROM saved_reports WHERE company_id=? AND name=?', req.company.id, name)) throw savedConflict();
   const count = await db.get('SELECT COUNT(*)::int AS n FROM saved_reports WHERE company_id=?', req.company.id);
-  if (count.n >= 200) throw Object.assign(new Error('Höchstens 200 gespeicherte Auswertungen je Firma'), { status: 400 });
+  if (count.n >= 200) throw Object.assign(new Error('At most 200 saved reports per company'), { status: 400 });
   const r = await db.run(
     'INSERT INTO saved_reports (company_id, user_id, name, definition) VALUES (?,?,?,?::jsonb)',
     req.company.id,
@@ -119,7 +119,7 @@ router.post('/saved', async (req, res) => {
 
 router.put('/saved/:id', async (req, res) => {
   const cur = await findSaved(req);
-  if (!cur) return res.status(404).json({ error: 'Auswertung nicht gefunden' });
+  if (!cur) return res.status(404).json({ error: 'Report not found' });
   const b = req.body || {};
   const name = b.name !== undefined ? parseName(b) : cur.name;
   const definition = b.definition !== undefined ? builder.normalizeDefinition(b.definition) : cur.definition;
@@ -138,7 +138,7 @@ router.put('/saved/:id', async (req, res) => {
 
 router.delete('/saved/:id', async (req, res) => {
   const cur = await findSaved(req);
-  if (!cur) return res.status(404).json({ error: 'Auswertung nicht gefunden' });
+  if (!cur) return res.status(404).json({ error: 'Report not found' });
   await db.run('DELETE FROM saved_reports WHERE id=? AND company_id=?', cur.id, req.company.id);
   await log(req.company.id, req.user.id, 'report', cur.id, 'deleted', `Auswertung „${cur.name}“ gelöscht`);
   res.json({ ok: true });
@@ -147,7 +147,7 @@ router.delete('/saved/:id', async (req, res) => {
 /** Run a saved report (the read right is enough). */
 router.post('/saved/:id/run', async (req, res) => {
   const cur = await findSaved(req);
-  if (!cur) return res.status(404).json({ error: 'Auswertung nicht gefunden' });
+  if (!cur) return res.status(404).json({ error: 'Report not found' });
   assertEntityReadable(req, cur.definition);
   const result = await builder.runReport(req.company.id, cur.definition, { locale: uiLocale(req) });
   sendResult(req, res, result, cur.name);

@@ -41,7 +41,7 @@ router.get('/status', (req, res) => {
  */
 router.post('/setup', async (req, res) => {
   const user = await currentUser(req);
-  if (user.totp_enabled && !(await confirmCode(req, res, user, 'Die Zwei-Faktor-Anmeldung ist aktiv – zum Neu-Einrichten bitte den aktuellen Code angeben.'))) {
+  if (user.totp_enabled && !(await confirmCode(req, res, user, 'Two-factor sign-in is active – to set it up again, please enter the current code.'))) {
     return;
   }
   const secret = totp.generateSecret();
@@ -58,15 +58,15 @@ router.post('/setup', async (req, res) => {
 
 router.post('/enable', async (req, res) => {
   const user = await currentUser(req);
-  if (!user.totp_secret) return res.status(400).json({ error: 'Bitte zuerst die Einrichtung starten.' });
+  if (!user.totp_secret) return res.status(400).json({ error: 'Please start the setup first.' });
   // Confirm the password: otherwise a hijacked session locks the account holder out with its own second factor
   if (!(await verifyPassword(String((req.body || {}).password || ''), user.password_hash))) {
     const key = accountThrottle(req, res);
     if (!key) return;
     throttle.fail(key);
-    return res.status(400).json({ error: 'Bitte zur Bestätigung Ihr Passwort eingeben.' });
+    return res.status(400).json({ error: 'Please enter your password to confirm.' });
   }
-  if (!(await confirmCode(req, res, user, 'Der Code ist ungültig.'))) return;
+  if (!(await confirmCode(req, res, user, 'The code is invalid.'))) return;
   await db.run('UPDATE users SET totp_enabled=true WHERE id=?', req.user.id);
   // Other sessions end; the own one continues with a new cookie
   renewSession(res, await bumpTokenVersion(req.user.id));
@@ -76,7 +76,7 @@ router.post('/enable', async (req, res) => {
 
 router.post('/disable', async (req, res) => {
   const user = await currentUser(req);
-  if (user.totp_enabled && !(await confirmCode(req, res, user, 'Der Code ist ungültig.'))) return;
+  if (user.totp_enabled && !(await confirmCode(req, res, user, 'The code is invalid.'))) return;
   await db.run('UPDATE users SET totp_enabled=false, totp_secret=NULL, totp_last_step=NULL WHERE id=?', req.user.id);
   if (user.totp_enabled) {
     renewSession(res, await bumpTokenVersion(req.user.id));

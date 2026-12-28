@@ -113,8 +113,8 @@ async function openInvite(token) {
           sha256(token)
         )
       : null;
-  if (!inv || inv.accepted_at) throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
-  if (new Date(inv.expires_at) < new Date()) throw httpError(410, 'Die Einladung ist abgelaufen – bitte eine neue anfordern.');
+  if (!inv || inv.accepted_at) throw httpError(404, 'Invitation not found or already accepted');
+  if (new Date(inv.expires_at) < new Date()) throw httpError(410, 'The invitation has expired – please request a new one.');
   return inv;
 }
 
@@ -145,19 +145,19 @@ async function invitePreview(token) {
 async function registerViaInvite(token, { password, name, locale }) {
   const inv = await openInvite(token);
   if (isAdminEmail(inv.email)) {
-    throw httpError(403, 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert und kann hier nicht angelegt werden.');
+    throw httpError(403, 'This email address is reserved for instance administration and cannot be created here.');
   }
   const pw = String(password || '');
-  if (pw.length < MIN_PASSWORD) throw httpError(400, `Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben`);
+  if (pw.length < MIN_PASSWORD) throw httpError(400, `Password must have at least ${MIN_PASSWORD} characters`);
   const weak = weakPassword(pw, { email: inv.email });
   if (weak) throw httpError(400, weak);
   const displayName = String(name || '').trim().slice(0, 200);
   const passwordHash = await hashPassword(pw);
   const user = await db.tx(async (t) => {
     const exists = await t.get('SELECT id FROM users WHERE lower(email)=?', inv.email);
-    if (exists) throw httpError(409, 'Für diese Adresse gibt es schon ein Konto. Bitte anmelden und die Einladung annehmen.');
+    if (exists) throw httpError(409, 'An account already exists for this address. Please sign in and accept the invitation.');
     const claimed = await t.run('UPDATE company_invites SET accepted_at=now() WHERE id=? AND accepted_at IS NULL', inv.id);
-    if (!claimed.changes) throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
+    if (!claimed.changes) throw httpError(404, 'Invitation not found or already accepted');
     const info = await t.run(
       'INSERT INTO users (email, password_hash, name, locale, email_verified_at) VALUES (?,?,?,?,now())',
       inv.email,
@@ -187,7 +187,7 @@ async function registerViaInvite(token, { password, name, locale }) {
 async function inviteFor(user, token) {
   const inv = await openInvite(token);
   if (normalizeEmail(user.email) !== inv.email) {
-    throw httpError(403, 'Diese Einladung gilt für eine andere E-Mail-Adresse. Bitte mit dem eingeladenen Konto anmelden.');
+    throw httpError(403, 'This invitation is for a different email address. Please sign in with the invited account.');
   }
   return inv;
 }
@@ -209,7 +209,7 @@ async function acceptInvite(user, token) {
   const inv = await inviteFor(user, token);
   await db.tx(async (t) => {
     const claimed = await t.run('UPDATE company_invites SET accepted_at=now(), accepted_by=? WHERE id=? AND accepted_at IS NULL', user.id, inv.id);
-    if (!claimed.changes) throw httpError(404, 'Einladung nicht gefunden oder bereits angenommen');
+    if (!claimed.changes) throw httpError(404, 'Invitation not found or already accepted');
     await t.run(
       `INSERT INTO company_users (company_id, user_id, role, permissions) VALUES (?,?,?,?)
        ON CONFLICT (company_id, user_id) DO NOTHING`,
