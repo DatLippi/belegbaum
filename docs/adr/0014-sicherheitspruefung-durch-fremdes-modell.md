@@ -51,4 +51,8 @@ Zeile; bei großen Änderungen ist mit schlechteren Werten zu rechnen.
 - Fällt ein Modell weg, mit `npm run review:security:eval -- <modell:free>` ein neues messen und in `DEFAULT_MODELS`
   eintragen.
 - Ändert sich Code, den ein Messfall benutzt, schlägt `npm test` fehl, bis der Fall angepasst ist.
+- GitHub sperrt `pull_request_target` in öffentlichen Repos von sich aus; der Lauf endet dann sofort mit
+  „startup failure“. Freigegeben ist er durch die Actions-Policy `security-review` (Settings → Actions → Policies, seit
+  2026-12-28). Sie gilt nur für `security-review.yml` und erlaubt nur `pull_request_target` und `workflow_dispatch`. Wer
+  die Datei umbenennt, passt den Pfad in der Policy an; ein Fork braucht eine eigene.
 - Der Schlüssel liegt als Secret `OPENROUTER_API_KEY` im Repo; höchstens 20 Anfragen pro Minute und 1.000 pro Tag.
