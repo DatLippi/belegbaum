@@ -192,6 +192,14 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - CodeQL (GitHub default setup, no file in the repository) checks pull requests and `main` for known patterns; its results
   are under Security → Code scanning. Never publish findings about code that is already on `main` (`SECURITY.md`).
 
+## Releases
+
+1. In a pull request: raise `version` (`npm version <x.y.z> --no-git-tag-version`), move the entries under "Unreleased" in
+   `CHANGELOG.md` to a heading with version and date, adjust the version in the README and its translations.
+2. After the merge: `gh release create v<x.y.z> --target main --notes-file <file>`. The tag starts
+   `.github/workflows/image.yml`, which tries the image on an empty system and publishes it.
+3. Load the published image without signing in and start it.
+
 ## Known gaps
 
 - Stripe and PayPal are experimental and not accepted with real accounts; the tax treatment of down-payment invoices is
@@ -347,7 +355,7 @@ refresh it. The code is English (rule 1); `docs/` stays German.
 
 ## README sections
 
-The sections between `<!-- readme-ai:badges:start/end -->` and `<!-- readme-ai:struktur:start/end -->` in the README are
+The section between `<!-- readme-ai:badges:start/end -->` in the README is
 maintained by the workflow `.github/workflows/readme-bereiche.yml` (proposed as a pull request); change nothing there by
 hand. Locally: `scripts/readme-bereiche .`. GitHub holds back CI runs of pull requests opened by
 `github-actions[bot]` (`action_required`). Approve the held run, then merge once it is green:

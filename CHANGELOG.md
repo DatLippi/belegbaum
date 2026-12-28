@@ -1,9 +1,14 @@
 # Changelog
 
-Notable changes to Belegbaum. There are no release lines yet; `main` is the current state. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Notable changes to Belegbaum. Every version has a tag and a
+[release on GitHub](https://github.com/DatLippi/belegbaum/releases); `main` may already contain more. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version 0.9.0 was never published as a release.
 
 ## Unreleased
+
+## 0.10.0 – beta (2026-12-28)
+
+The first published version.
 
 ### Added
 

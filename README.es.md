@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:04b89950a2a0 -->
+<!-- translated-from: README.md sha256:08b35c0980cc -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -19,63 +19,43 @@
 <img src="https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=Docker&logoColor=white" alt="Docker">
 <!-- readme-ai:badges:end -->
 
-Belegbaum es una aplicación de facturación autoalojada para pequeñas empresas en Alemania. Cubre presupuestos,
-facturas, pagos, gastos, reclamación de impagos, un portal de clientes, una API REST y varias empresas (inquilinos) por
-instancia, y envía y recibe facturas electrónicas (XRechnung, ZUGFeRD/Factur-X). Cada cambio en un documento se archiva
-en un archivo de escritura única con una cadena de hashes en PostgreSQL. Belegbaum **no** es un sistema de contabilidad
-completo y no ofrece garantías legales ni fiscales. La documentación de `docs/` está escrita en alemán. Licencia: MIT.
+Belegbaum es un programa de facturación autoalojado para pequeñas empresas en Alemania. Crea presupuestos y facturas, envía
+y recibe facturas electrónicas (XRechnung, ZUGFeRD/Factur-X), concilia pagos y envía recordatorios. Cada cambio en un
+documento queda en un archivo de escritura única con una cadena de hashes. Funciona con Node.js y PostgreSQL, licencia MIT.
 
----
+**Beta (versión 0.10).** Belegbaum no se ha probado en uso productivo continuado. **No** es un sistema de contabilidad completo y
+no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés; la documentación de `docs/`, en alemán.
 
-Belegbaum es un **programa de facturación** autoalojado para pequeñas empresas en Alemania: Node.js y Express en el
-backend, PostgreSQL como base de datos y una interfaz web sin paso de compilación.
+<p align="center">
+  <img src="docs/media/dashboard.png" alt="Panel con ingresos, facturas abiertas y próximos pasos" width="49%">
+  <img src="docs/media/invoice.png" alt="Factura con líneas, IVA y estado del pago" width="49%">
+</p>
 
 ## Qué puede hacer Belegbaum
 
-- **Presupuestos y facturas**: líneas, descuentos, modos de impuestos, notas de crédito, facturas proforma, facturas de
-  anticipo y finales, documentos recurrentes, aceptación en línea de presupuestos con firma, salida en PDF.
-- **Pagos**: manuales, pagos parciales, movimientos bancarios (importación CSV con conciliación) y en línea mediante
-  Stripe o PayPal (**experimental**, véase [Estado del proyecto](#estado-del-proyecto)).
-- **Gastos**, incluidos los gastos recurrentes y los proveedores.
-- **Reclamación de impagos** con niveles, cargos e intereses de demora calculados.
-- **Proyectos, tareas y registro de tiempo**, facturables en las facturas.
-- **Facturas electrónicas**:
-  - salientes en XRechnung 3.0 (UBL) y, bajo petición, ZUGFeRD/Factur-X como PDF/A-3b en el perfil EN 16931,
-  - entrantes por subida de archivo o desde un buzón IMAP; el archivo original se archiva sin cambios.
-- **Pequeñas empresas (§ 19 UStG)**: un ajuste por empresa para documentos sin IVA, con la nota de exención en el PDF y en
-  la factura electrónica (versión preliminar, no revisada por un asesor fiscal).
-- **Herramientas GoBD**: cadena de hashes sobre todas las operaciones registradas, archivo de documentos WORM con un
-  PDF por versión, bloqueo de períodos, comprobación de integridad, exportación de auditoría y una plantilla para la
-  documentación del procedimiento.
-- **Exportaciones**: lote de asientos DATEV, CSV, informes con un generador de informes.
-- **Portal de clientes** con inicio de sesión propio (2FA opcional) y enlaces públicos a los documentos.
-- **Varias empresas por instancia** con equipo, roles y permisos por módulo.
-- **API REST** con especificación OpenAPI (`/api/openapi.json`, visible en `/docs`), tokens de API con permisos
-  restringidos y webhooks.
-- **Operación**: copias de seguridad con restauración desde la interfaz, registro de errores, métricas de Prometheus.
-- Interfaz, documentos y portal en **alemán e inglés**; dos aspectos por usuario: **Leitsystem** (el predeterminado,
-  cada área con su propio color) y **Klassisch** (clásico).
+- **Presupuestos y facturas**: descuentos, modos de impuestos, notas de crédito, facturas de anticipo y finales, documentos
+  recurrentes, aceptación en línea de presupuestos con firma, PDF.
+- **Facturas electrónicas**: salientes en XRechnung 3.0 y ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), entrantes por subida de
+  archivo o desde un buzón IMAP. El archivo original se archiva sin cambios.
+- **Pagos**: manuales, parciales, a partir de movimientos bancarios (importación CSV con conciliación) y en línea mediante
+  Stripe o PayPal (**experimental**).
+- **Reclamación de impagos** con niveles, cargos e intereses de demora.
+- **Gastos y proveedores**, también recurrentes. **Proyectos, tareas y registro de tiempo**, facturables.
+- **Herramientas GoBD**: cadena de hashes, archivo de documentos de escritura única, bloqueo de períodos, comprobación de
+  integridad, exportación de auditoría y una plantilla para la documentación del procedimiento.
+- **Pequeñas empresas (§ 19 UStG)** y **exportación DATEV** (ambas en versión preliminar, no revisadas por un asesor fiscal),
+  CSV, generador de informes.
+- **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional.
+- **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.
+- **Operación**: copia de seguridad y restauración desde la interfaz, registro de errores, métricas de Prometheus.
 
 ## Qué no es Belegbaum
 
-- **No es contabilidad financiera.** No hay contabilidad por partida doble, ni plan de cuentas, ni EÜR (cuenta de
-  resultados por criterio de caja), ni declaración previa del IVA, ni cuentas anuales. Ese trabajo lo hace un programa
-  de contabilidad o la asesoría fiscal, por ejemplo con la exportación DATEV.
+- **No es contabilidad financiera.** No hay contabilidad por partida doble, ni EÜR (cuenta de resultados por criterio de
+  caja), ni declaración previa del IVA, ni cuentas anuales. Ese trabajo lo hace un programa de contabilidad o la asesoría
+  fiscal.
 - **Sin PEPPOL**: las facturas electrónicas circulan por archivo, correo o buzón.
 - **Ningún procedimiento certificado ni auditado**, véase [Aviso legal](#aviso-legal).
-
-## En tu propio servidor
-
-Para operar en internet con una dirección propia y HTTPS, un solo comando lo configura todo: el programa, una entrada
-HTTPS (Caddy) y una instancia vacía. Después creas la primera cuenta en el navegador con el código de configuración que
-se muestra.
-
-```bash
-deploy/belegbaum-host setup rechnungen.example.org admin@example.org
-```
-
-Varias instancias separadas en un servidor, copia de seguridad, actualización y resolución de problemas:
-[`docs/selbst-hosten.md`](docs/selbst-hosten.md).
 
 ## Inicio rápido con Docker
 
@@ -93,112 +73,72 @@ PGPASSWORD_APP=$(openssl rand -hex 24)
 BELEGBAUM_SANDBOX_ONLY=1
 EOF
 
-docker compose up -d --build
+docker compose up -d
 ```
 
-Después, Belegbaum está disponible en <http://127.0.0.1:3000>. La primera cuenta registrada pasa a ser la
-administradora de la instancia.
+Abre <http://127.0.0.1:3000> en el mismo equipo. La primera cuenta registrada pasa a ser la administradora de la instancia.
 
-- La base de datos (`postgres:16-alpine`) no tiene ningún puerto hacia el exterior; la aplicación solo escucha en
-  `127.0.0.1`. Si el puerto 3000 está ocupado, escribe `BELEGBAUM_HOST_PORT=3001` en el `.env`.
-- Los adjuntos y las copias de seguridad están en el volumen `<proyecto>_belegbaum-data`, la base de datos en
-  `<proyecto>_belegbaum-pgdata`. `<proyecto>` es el nombre del proyecto de Compose, por defecto el nombre de la carpeta
-  (aquí `belegbaum`).
-- La aplicación se conecta a la base de datos con un rol propio, `belegbaum_app`, sin derechos de superusuario. Se crea
-  en el primer arranque (`PGPASSWORD_APP`); `PGPASSWORD` queda en manos de quien administra la base de datos. Una
-  instalación anterior a 2026-12 se migra como se describe en [`docs/betrieb.md`](docs/betrieb.md#datenbank).
-- Para operar en internet hace falta delante un proxy inverso con TLS. Lista de comprobación:
-  [`docs/betrieb.md`](docs/betrieb.md).
+- **Desde otros dispositivos, iniciar sesión requiere HTTPS**: pon delante un proxy inverso con TLS o usa la configuración
+  para un servidor que se describe más abajo.
+- Si el puerto 3000 está ocupado, escribe `BELEGBAUM_HOST_PORT=3001` en el `.env`.
+- `docker compose up -d --build` construye la imagen desde la carpeta en lugar de descargar la publicada.
 
-## Inicio rápido sin Docker
+## En tu propio servidor
+
+Un solo comando configura el programa, HTTPS (Caddy) y una instancia vacía con tu propia dirección. Después creas la primera
+cuenta en el navegador con el código de configuración que se muestra.
+
+```bash
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org
+```
+
+Requisitos, varias instancias y resolución de problemas: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
+
+## Sin Docker
 
 Requisitos: Node.js 22 o superior, PostgreSQL 14 o superior.
 
 ```bash
 npm install
-cp .env.example .env          # rellena PGPASSWORD y BELEGBAUM_SECRET
-# como administrador de PostgreSQL (p. ej. sudo -u postgres): crea el rol (pide la contraseña de PGPASSWORD) y la base de datos
+cp .env.example .env          # rellena PGPASSWORD y BELEGBAUM_SECRET (openssl rand -hex 32)
+# como administrador de PostgreSQL (p. ej. sudo -u postgres): crea el rol (pide el valor de PGPASSWORD) y la base de datos
 createuser -P belegbaum && createdb -O belegbaum belegbaum
-npm run seed                  # opcional: datos de demostración (--force restablece una base solo con la demo)
+npm run seed                  # opcional: datos de demostración, acceso demo@example.org / demo1234
 npm start                     # http://localhost:3000
 ```
 
-Al arrancar, Belegbaum crea el esquema. Las migraciones pendientes de una base de datos existente se aplican al
-arrancar mediante el procedimiento de actualización (comprobación, copia de seguridad, prueba de la cadena, véase más
-abajo). Con datos de demostración, el acceso es `demo@example.org` / `demo1234`; esta cuenta solo está pensada para
-probar en local, y `npm run seed` se niega a ejecutarse con `NODE_ENV=production`.
+La cuenta de demostración solo sirve para probar en local.
 
-`BELEGBAUM_SECRET` está vacío en `.env.example`; establece un valor propio (`openssl rand -hex 32`). Con
-`NODE_ENV=production`, el servidor solo arranca con un valor aleatorio de al menos 32 caracteres.
+## Configuración, copias de seguridad, actualizaciones
 
-## Configuración
+Todos los ajustes son variables de entorno: [`.env.example`](.env.example) es la plantilla y la lista completa está en
+[`docs/betrieb.md`](docs/betrieb.md#umgebungsvariablen). No cambies `BELEGBAUM_SECRET` después: cifra los datos de acceso
+guardados. Establece `BELEGBAUM_REGISTRATION=closed` cuando ya existan todas las cuentas.
 
-Todos los ajustes provienen de variables de entorno. [`.env.example`](.env.example) es la plantilla comentada; la lista
-completa con los valores predeterminados está en [`docs/betrieb.md`](docs/betrieb.md#umgebungsvariablen). Importantes
-para la operación:
-
-| Variable | Finalidad |
-|---|---|
-| `BELEGBAUM_SECRET` | Firma las sesiones y cifra los datos de acceso guardados. Valor aleatorio largo; no lo cambies después |
-| `NODE_ENV=production` | Exige el secreto, cookies seguras y HSTS (ya establecido en la imagen de Docker) |
-| `BELEGBAUM_PUBLIC_URL` | Dirección HTTPS pública para los enlaces en correos y para los proveedores de pago |
-| `BELEGBAUM_TRUST_PROXY=1` | Establécelo solo detrás de un proxy inverso |
-| `BELEGBAUM_REGISTRATION=closed` | Cierra el autorregistro cuando ya se hayan creado todas las cuentas |
-| `BELEGBAUM_ADMIN_EMAILS` | Quién puede gestionar las copias de seguridad y la supervisión. Incluye tu propia dirección; si no, la primera cuenta pierde sus derechos de administración |
-| `BELEGBAUM_SMTP_HOST` y `_PORT`, `_USER`, `_PASS`, `_FROM` | Servidor de correo de la instancia para los correos del sistema: confirmación de la dirección de correo, invitaciones al equipo que el correo de la empresa no pudo entregar, contraseña olvidada. Funciona también con `BELEGBAUM_OFFLINE=1`; sin él, la contraseña olvidada está desactivada |
-| `BELEGBAUM_SANDBOX_ONLY=1` | Permite solo accesos de prueba en Stripe y PayPal |
-| `BELEGBAUM_BIND`, `BELEGBAUM_HOST_PORT` | Solo Docker Compose: dirección y puerto en el host (por defecto `127.0.0.1:3000`) |
-
-## Pruebas
+Las copias de seguridad se hacen de forma automática en Compose (cada 24 horas) o en *Settings → Backups*. Guarda una copia
+cifrada en otro lugar.
 
 ```bash
-npm run check                 # comprobación de TypeScript (checkJs), ESLint y control de idioma
-npm test                      # pruebas unitarias
-npm run test:integration      # con PostgreSQL local: pruebas de base de datos y HTTP
-npm run smoke                 # prueba rápida de la API contra un servidor en marcha con datos de demostración
-npm run test:ui               # prueba rápida de la interfaz en jsdom
-npm run validate:einvoice     # facturas electrónicas contra XSD, Schematron, PDF/A-3 (Java 11+)
+git pull && docker compose pull belegbaum && docker compose up -d     # Docker Compose
+git pull && deploy/belegbaum-host update                              # servidor propio
+git pull && npm ci --omit=dev && npm run db:update                    # sin Docker: detén antes el servidor y arráncalo después
 ```
 
-Más información en [`AGENTS.md`](AGENTS.md) y [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
-## Copias de seguridad y actualizaciones
-
-- Las **copias de seguridad** se crean en *Settings → Backups* o de forma automática
-  (`BELEGBAUM_BACKUP_INTERVAL_H`, cada 24 horas en Compose). Una copia de seguridad es un `tar.gz` formado por
-  `pg_dump`, adjuntos y un manifiesto. Contiene todas las empresas de la instancia y conviene guardarla además cifrada
-  en otro lugar.
-- La **restauración** siempre reemplaza toda la instancia y crea antes una copia de seguridad de seguridad.
-- **Actualización**: un solo comando. En el propio servidor: `git pull && deploy/belegbaum-host update`. Con Docker
-  Compose: `git pull && BELEGBAUM_BUILD=$(git rev-parse --short HEAD) docker compose up -d --build` (el procedimiento se
-  ejecuta al arrancar; salida con `docker compose logs belegbaum`; el identificador de compilación registra la versión
-  del programa en el registro de actualizaciones). En otro caso: detén el servidor,
-  `git pull && npm ci --omit=dev && npm run db:update` y arráncalo. El procedimiento comprueba la cadena y el archivo de
-  documentos de cada empresa, crea una copia de seguridad, migra, demuestra que todos los eslabones anteriores de la
-  cadena no han cambiado y registra la actualización en la cadena. Demuestra que se conservan usuarios, empresas y
-  documentos («Bestand erhalten: 3 Benutzer, 1 Firma, …», salida propia del programa). Si falla la comprobación previa,
-  la base de datos queda sin cambios.
-- **Mantenimiento**: `npm run db:check` o `deploy/belegbaum-host check` comprueba la base de datos, la protección
-  contra escritura y la cadena de pruebas sin cambiar nada; `seal` registra el último hash de la cadena de cada
-  empresa para guardarlo externamente.
-
-Detalles: [`docs/betrieb.md`](docs/betrieb.md).
+Una actualización comprueba la cadena, crea una copia de seguridad, migra y demuestra que todos los eslabones anteriores no
+han cambiado. Si falla la comprobación previa, la base de datos queda como estaba. Detalles y vuelta atrás:
+[`docs/betrieb.md`](docs/betrieb.md#updates).
 
 ## Estado del proyecto
 
-- **Versión 0.9 (beta):** el abanico de funciones es amplio, pero aún falta la prueba en la práctica. Se agradecen los
-  comentarios del uso real.
-- Belegbaum lo desarrolla una sola persona con ayuda de herramientas de IA.
-- Las pruebas unitarias, de base de datos, HTTP y de interfaz se ejecutan en CI; allí las facturas electrónicas se
-  validan con las reglas oficiales.
-- Belegbaum **no se ha probado en uso productivo continuado**.
-- La conexión con **Stripe y PayPal es experimental**: está probada con respuestas simuladas de los proveedores, pero no
-  validada con cuentas reales. Antes de probarla, lee [`docs/zahlungen.md`](docs/zahlungen.md) y mantén establecido
-  `BELEGBAUM_SANDBOX_ONLY=1`.
+- Belegbaum lo desarrolla una sola persona con ayuda de herramientas de IA. Se agradecen los comentarios del uso real:
+  [abre una incidencia](https://github.com/DatLippi/belegbaum/issues).
+- Las pruebas unitarias, de base de datos, HTTP y de interfaz se ejecutan en CI. Allí las facturas electrónicas se validan con
+  las reglas oficiales y la instalación se prueba en un sistema vacío.
+- **Stripe y PayPal son experimentales**: probados con respuestas simuladas de los proveedores, no validados con cuentas
+  reales. Lee antes [`docs/zahlungen.md`](docs/zahlungen.md) y mantén `BELEGBAUM_SANDBOX_ONLY=1`.
 - El tratamiento fiscal de las facturas de anticipo no ha sido aprobado por una asesoría fiscal.
 
-Puntos abiertos: [`ROADMAP.md`](ROADMAP.md). Una aplicación complementaria para dispositivos móviles está en
-desarrollo; no forma parte de este repositorio.
+Cambios: [`CHANGELOG.md`](CHANGELOG.md). Puntos abiertos: [`ROADMAP.md`](ROADMAP.md).
 
 ## Aviso legal
 
@@ -220,262 +160,13 @@ Belegbaum es software, no asesoramiento fiscal ni jurídico.
 
 | Archivo | Contenido |
 |---|---|
-| [`docs/tutorial.md`](docs/tutorial.md) | Guía paso a paso en once capítulos con capturas, el mismo recorrido que el tutorial de la aplicación (en alemán) |
-| [`docs/architektur.md`](docs/architektur.md) | Estructura, ruta de las solicitudes, mecanismos, base de datos, resolución de problemas |
-| [`docs/api.md`](docs/api.md) | API REST: inicio de sesión, tokens, permisos, rutas, convenciones |
-| [`docs/selbst-hosten.md`](docs/selbst-hosten.md) | Servidor propio con `deploy/belegbaum-host`: configuración, instancias, copia de seguridad, actualización |
-| [`docs/betrieb.md`](docs/betrieb.md) | Operación productiva: lista de comprobación, proxy, rol de base de datos, secreto, copia de seguridad, actualizaciones, límites |
-| [`docs/zahlungen.md`](docs/zahlungen.md) | Stripe y PayPal en modo de prueba (experimental) |
-| [`docs/GoBD-Verfahrensdokumentation.md`](docs/GoBD-Verfahrensdokumentation.md) | Plantilla de la documentación del procedimiento |
-| [`docs/adr/`](docs/adr/README.md) | Decisiones de arquitectura |
-| [`ROADMAP.md`](ROADMAP.md) | Puntos abiertos |
-| [`CHANGELOG.md`](CHANGELOG.md) | Cambios relevantes |
-| [`AGENTS.md`](AGENTS.md) | Reglas para colaboradores y agentes de IA |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribuir: proceso, pruebas, estilo |
+| [`docs/tutorial.md`](docs/tutorial.md) | Guía de uso en once capítulos con capturas |
+| [`docs/selbst-hosten.md`](docs/selbst-hosten.md), [`docs/betrieb.md`](docs/betrieb.md) | Configurar un servidor; operación, ajustes, copias de seguridad, actualizaciones, límites |
+| [`docs/api.md`](docs/api.md) | API REST |
+| [`docs/architektur.md`](docs/architektur.md), [`docs/adr/`](docs/adr/README.md) | Estructura y decisiones de arquitectura |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md) | Contribuir: proceso, pruebas, reglas |
 | [`SECURITY.md`](SECURITY.md) | Notificar vulnerabilidades de seguridad |
-
-## Estado
-
-Estado: 2026-12-09 · activo (versión 0.9, beta)
-
-Ejecutar: `docker compose up -d --build` (antes, configura el `.env` como en el [inicio rápido](#inicio-rápido-con-docker))
-
-Comprobado: 2026-12-09 – `npm run check && npm test`
-
-Cambios: [`CHANGELOG.md`](CHANGELOG.md).
-
-Abierto: [`ROADMAP.md`](ROADMAP.md) y el gestor de incidencias (lista de los mantenedores: `offen liste --projekt belegbaum`)
 
 ## Licencia
 
-[MIT](LICENSE), © The Belegbaum Authors. Notas sobre los componentes de terceros incluidos:
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
-
-## Estructura del proyecto
-
-<!-- readme-ai:struktur:start -->
-<details><summary>Estructura del proyecto</summary>
-
-```sh
-└── belegbaum/
-    ├── .github
-    │   ├── ISSUE_TEMPLATE
-    │   ├── PULL_REQUEST_TEMPLATE.md
-    │   ├── dependabot.yml
-    │   └── workflows
-    ├── AGENTS.md
-    ├── CHANGELOG.md
-    ├── CONTRIBUTING.md
-    ├── DESIGN.md
-    ├── Dockerfile
-    ├── LICENSE
-    ├── PRODUCT.md
-    ├── README.de.md
-    ├── README.es.md
-    ├── README.md
-    ├── README.pt-BR.md
-    ├── ROADMAP.md
-    ├── SECURITY.md
-    ├── THIRD_PARTY_NOTICES.md
-    ├── deploy
-    │   ├── belegbaum-host
-    │   ├── instanz.compose.yml
-    │   ├── instanz.mail.compose.yml
-    │   └── proxy.compose.yml
-    ├── docker-compose.yml
-    ├── docs
-    │   ├── GoBD-Verfahrensdokumentation.md
-    │   ├── adr
-    │   ├── api.md
-    │   ├── architektur.md
-    │   ├── berichte
-    │   ├── betrieb.md
-    │   ├── media
-    │   ├── onboarding-konzept.md
-    │   ├── selbst-hosten.md
-    │   ├── tutorial.md
-    │   └── zahlungen.md
-    ├── eslint.config.js
-    ├── floorplan
-    │   ├── .gitignore
-    │   ├── architecture.json
-    │   ├── descriptions
-    │   ├── graph.json
-    │   ├── index.html
-    │   ├── page-safety.mjs
-    │   ├── query.mjs
-    │   ├── recent-work.json
-    │   └── serve.mjs
-    ├── package-lock.json
-    ├── package.json
-    ├── public
-    │   ├── css
-    │   ├── docs.html
-    │   ├── fonts
-    │   ├── img
-    │   ├── index.html
-    │   ├── js
-    │   └── vendor
-    ├── scripts
-    │   ├── db-app-role.sql
-    │   ├── docker-db-init.sh
-    │   ├── docker-start.sh
-    │   ├── einvoice-samples.js
-    │   ├── i18n-check.mjs
-    │   ├── karte-saeubern.mjs
-    │   ├── konto-anlegen.js
-    │   ├── loadtest.mjs
-    │   ├── perf-seed.js
-    │   ├── readme-bereiche
-    │   ├── readme_bereiche.py
-    │   ├── readme_sprachen.py
-    │   ├── reset-2fa.js
-    │   ├── restart.sh
-    │   ├── smoke.sh
-    │   ├── sql-profile.js
-    │   ├── test-db.sh
-    │   ├── ui-smoke.mjs
-    │   ├── validate-einvoice.sh
-    │   └── wartung.js
-    ├── src
-    │   ├── accountVerify.js
-    │   ├── appSessions.js
-    │   ├── archive.js
-    │   ├── auth.js
-    │   ├── backup.js
-    │   ├── commonPasswords.js
-    │   ├── concurrency.js
-    │   ├── csv.js
-    │   ├── db.js
-    │   ├── documents.js
-    │   ├── dunning.js
-    │   ├── einvoiceImport.js
-    │   ├── einvoiceInbox.js
-    │   ├── errorHandler.js
-    │   ├── errorMessages.js
-    │   ├── expenseEinvoice.js
-    │   ├── exports.js
-    │   ├── feedback.js
-    │   ├── fonts
-    │   ├── gatewayConfig.js
-    │   ├── http.js
-    │   ├── i18n.js
-    │   ├── importer.js
-    │   ├── integrations
-    │   ├── mailer.js
-    │   ├── maintenance.js
-    │   ├── migrations
-    │   ├── migrations.js
-    │   ├── monitoring.js
-    │   ├── netGuard.js
-    │   ├── offline.js
-    │   ├── onlinePayments.js
-    │   ├── openapi.js
-    │   ├── ownership.js
-    │   ├── pagination.js
-    │   ├── passwordReset.js
-    │   ├── payments.js
-    │   ├── pdf.js
-    │   ├── pdfService.js
-    │   ├── permissions.js
-    │   ├── portalAuth.js
-    │   ├── portalLogin.js
-    │   ├── pricing.js
-    │   ├── push.js
-    │   ├── recurring.js
-    │   ├── recurringExpenses.js
-    │   ├── recurringQuotes.js
-    │   ├── redact.js
-    │   ├── reportBuilder.js
-    │   ├── routes
-    │   ├── scheduler.js
-    │   ├── secretBox.js
-    │   ├── security.js
-    │   ├── securityChecks.js
-    │   ├── securityHeaders.js
-    │   ├── seed.js
-    │   ├── sentry.js
-    │   ├── server.js
-    │   ├── sessionCookies.js
-    │   ├── sessions.js
-    │   ├── signature.js
-    │   ├── statements.js
-    │   ├── sync.js
-    │   ├── teamInvites.js
-    │   ├── throttleStore.js
-    │   ├── totp.js
-    │   ├── utils.js
-    │   ├── wartung.js
-    │   ├── webhooks.js
-    │   ├── xml.js
-    │   └── zugferd.js
-    ├── test
-    │   ├── adminI18n.test.js
-    │   ├── archive.test.js
-    │   ├── auditFixes.test.js
-    │   ├── auth.test.js
-    │   ├── backup.test.js
-    │   ├── csv.test.js
-    │   ├── dockerScripts.test.js
-    │   ├── dunning.test.js
-    │   ├── einvoiceImport.test.js
-    │   ├── einvoiceInbox.test.js
-    │   ├── errorHandler.test.js
-    │   ├── errorMessages.test.js
-    │   ├── exports.test.js
-    │   ├── feedback.test.js
-    │   ├── fixtures
-    │   ├── floorplanPrivacy.test.js
-    │   ├── helpers
-    │   ├── http.test.js
-    │   ├── i18n.test.js
-    │   ├── integration
-    │   ├── integrations.test.js
-    │   ├── invoiceCheck.test.js
-    │   ├── linkBase.test.js
-    │   ├── mailer.test.js
-    │   ├── maintenance.test.js
-    │   ├── migrations.test.js
-    │   ├── monitoring.test.js
-    │   ├── netGuard.test.js
-    │   ├── offline.test.js
-    │   ├── onboardTooltip.test.js
-    │   ├── onlinePayments.test.js
-    │   ├── openapi.test.js
-    │   ├── pagination.test.js
-    │   ├── pdf.test.js
-    │   ├── pdfService.test.js
-    │   ├── permissions.test.js
-    │   ├── portalAuth.test.js
-    │   ├── pricing.test.js
-    │   ├── push.test.js
-    │   ├── recurring.test.js
-    │   ├── recurringUi.test.js
-    │   ├── reportBuilder.test.js
-    │   ├── scheduler.test.js
-    │   ├── seed.test.js
-    │   ├── sentry.test.js
-    │   ├── server-start.test.js
-    │   ├── sessionCookies.test.js
-    │   ├── signature.test.js
-    │   ├── statements.test.js
-    │   ├── stripe.test.js
-    │   ├── sync.test.js
-    │   ├── systemMail.test.js
-    │   ├── totp.test.js
-    │   ├── tutorialProgress.test.js
-    │   ├── ui.test.js
-    │   ├── utils.test.js
-    │   ├── wartung-bestand.test.js
-    │   ├── xml.test.js
-    │   └── zugferd.test.js
-    ├── tsconfig.json
-    └── verify
-        ├── history.tsv
-        ├── ledger.tsv
-        ├── mutation
-        └── red
-```
-
-</details>
-<!-- readme-ai:struktur:end -->
+[MIT](LICENSE), © The Belegbaum Authors. Componentes de terceros incluidos: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
