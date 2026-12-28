@@ -72,8 +72,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    `src/db.js`. No schema prefixes (`public.`) in SQL.
    *Reason:* migrations run exactly once and are recorded in `schema_migrations`; Belegbaum should run in any schema that
    its role's `search_path` specifies (ADR-0009).
-7a. Existing databases are migrated only through the update procedure (`src/wartung.js`: `npm run db:update`,
-   `belegbaum-host update`, server start). Check changes to it with `test/integration/wartung.integration.test.js`; every
+7a. Existing databases are migrated only through the update procedure (`src/updateProcedure.js`: `npm run db:update`,
+   `belegbaum-host update`, server start). Check changes to it with `test/integration/updateProcedure.integration.test.js`; every
    abort before the migrations leaves database, backups and chain unchanged.
    *Reason:* only this way is every update backed up beforehand and afterwards shown to leave the chain unchanged
    (ADR-0013).
@@ -109,7 +109,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
     running into a timeout.
 12b. Blocked functions stay visible. An endpoint that sends outward (mail, payment, retrieval) calls `offline.assertOnline()`
     at the start; the error carries `offline: true`, and `public/js/api.js` then opens the pop-up
-    (`public/js/instance.js`, text from `BELEGBAUM_SPERRHINWEIS`). Do not hide buttons.
+    (`public/js/instance.js`, text from `BELEGBAUM_BLOCKED_TEXT`). Do not hide buttons.
     *Reason:* beta instances should look like the later product (maintainers' decision, 2026-11-30).
 
 ### API and HTTP
@@ -210,18 +210,18 @@ Complete list: [`docs/betrieb.md`](docs/betrieb.md#grenzen).
 
 ```bash
 npm run check                 # tsc (checkJs, noEmit) + eslint
-npm test                      # Unit-Tests; Integrationstests werden übersprungen
-node --test test/utils.test.js                    # eine Testdatei
-node --test --test-name-pattern="calculateTotals" # nach Testnamen filtern
-npm run test:integration      # Test-Datenbank + 4 Kopien über scripts/test-db.sh, dann alle Tests parallel
-npm run smoke / npm run test:ui   # brauchen einen laufenden Server mit Demo-Daten
-npm run perf:seed && npm run loadtest   # Massendaten (Datenbankname endet auf _perf) und Lasttest, siehe docs/betrieb.md
-npm run validate:einvoice     # E-Rechnungs-Beispiele gegen XSD, Schematron, PDF/A-3 (Java)
-npm run db:pruefen            # Datenbank, Schreibschutz und Kette prüfen (liest nur); Exit 0 nur ohne Befund
-npm run db:update             # Update-Prozedur: Vorprüfung → Sicherung → Migrationen → Nachprüfung → Nachweis
-node scripts/wartung.js siegel [--json] [--vergleiche < siegel.json]   # Ketten-Siegel ausgeben bzw. vergleichen
-node scripts/wartung.js zurueck <sicherung> --ja [--verluste-ok]   # Rückweg ohne Server: Sicherung einspielen, nicht migrieren; nennt vorher die Verluste
-npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigter, unverändert bleibender Kettenstörung
+npm test                      # unit tests; the integration tests are skipped
+node --test test/utils.test.js                    # one test file
+node --test --test-name-pattern="calculateTotals" # filter by test name
+npm run test:integration      # test database + 4 copies via scripts/test-db.sh, then all tests in parallel
+npm run smoke / npm run test:ui   # need a running server with demo data
+npm run perf:seed && npm run loadtest   # bulk data (database name ends in _perf) and load test, see docs/betrieb.md
+npm run validate:einvoice     # e-invoice samples against XSD, Schematron, PDF/A-3 (Java)
+npm run db:check              # check database, write protection and chain (read-only); exit 0 only without a finding
+npm run db:update             # update procedure: pre-check → backup → migrations → post-check → record
+node scripts/maintenance.js seal [--json] [--compare < seal.json]   # print or compare chain seals
+node scripts/maintenance.js rollback <backup> --yes [--accept-losses]   # way back without a server: restore a backup, no migration; names the losses first
+npm run db:update -- --known-chain-fault "<reason>"   # update despite a confirmed chain fault that stays unchanged
 ```
 
 - Integration tests run only with `BELEGBAUM_TEST_DB=1`. `test/helpers/testDb.js` sets `PGDATABASE` before `src/db.js`
@@ -318,7 +318,7 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
 
 `floorplan/index.html` is an interactive map of the modules and routes (open it in a browser). After larger changes to
 files or structure it is updated; `floorplan/.cache/` stays out of Git. After every refresh run
-`node scripts/karte-saeubern.mjs .`: it removes local paths, branch, commit and the recent-work notes from the map
+`node scripts/clean-map.mjs .`: it removes local paths, branch, commit and the recent-work notes from the map
 (`test/floorplanPrivacy.test.js` fails otherwise).
 
 ## Languages

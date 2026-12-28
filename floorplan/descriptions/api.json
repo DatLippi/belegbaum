@@ -8,7 +8,7 @@
       "name": "Feedback",
       "description": "Entscheidet, wohin der Feedback-Knopf führt (in die eigene Datenbank, auf eine Webseite oder nirgends) und speichert Meldungen."
     },
-    "src/wartung.js": {
+    "src/updateProcedure.js": {
       "name": "Update-Ablauf",
       "description": "Prüft Datenbank und Nachweiskette jeder Firma und spielt Updates in festen Schritten ein: Vorprüfung, Sicherung, Datenbank-Umbau, Nachprüfung, Vermerk in der Kette und im Update-Protokoll; bricht beim ersten Fehler ab und repariert nie."
     },

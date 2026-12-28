@@ -309,7 +309,7 @@ Empfohlenes Sicherungskonzept (an die eigenen Erfordernisse anzupassen):
 > Datenbank-Administrator Trigger technisch entfernen könnte, sind ergänzend die
 > **DB-Benutzerrechte einzuschränken**, Sicherungen unveränderbar aufzubewahren und
 > periodisch Prüfsummen (z. B. den letzten Ketten-Hash) extern zu sichern
-> (`node scripts/wartung.js siegel --json`; Vergleich später mit `siegel --vergleiche`). Siehe
+> (`node scripts/maintenance.js seal --json`; Vergleich später mit `seal --compare`). Siehe
 > Abschnitt 12.
 
 **Programm-Updates.** Neue Programmstände werden über eine feste Update-Prozedur eingespielt
@@ -336,9 +336,9 @@ behoben und das Update fortgesetzt (ohne neue Sicherung, aber mit Vergleich gege
 abgebrochenen Update (vor jeder Änderung festgehalten, auch gegen einen harten Abbruch des Prozesses), Nachprüfung und Nachweis wie oben; der Eintrag nennt die Fortsetzung und alle
 Migrationen), oder die Sicherung aus Schritt 2 wird eingespielt; das ist eine
 Wiederherstellung im Sinne dieses Abschnitts. Die Prüfung aus Schritt 1 lässt sich jederzeit
-ohne Update ausführen (`npm run db:pruefen`) und eignet sich für die regelmäßige Kontrolle im IKS
+ohne Update ausführen (`npm run db:check`) und eignet sich für die regelmäßige Kontrolle im IKS
 (Abschnitt 11). Wer trotz einer bereits dokumentierten Kettenstörung aktualisieren muss, bestätigt sie mit
-Begründung (`--kette-bekannt`); die Begründung steht im Protokoll und in der Kette, die Störung wird nicht
+Begründung (`--known-chain-fault`); die Begründung steht im Protokoll und in der Kette, die Störung wird nicht
 repariert. Ein Fingerabdruck über den ganzen Inhalt von Kette und Belegarchiv vor und nach dem Update belegt, dass
 bis zum Stand von vor dem Update nichts weiter verändert wurde; die Prozedur meldet in diesem Fall ausdrücklich,
 dass die Nachweiskette weiterhin nicht intakt ist. Wird beim Zurückspielen einer Sicherung

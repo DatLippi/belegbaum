@@ -67,7 +67,7 @@ function scanMessages() {
   for (const file of files(SRC)) {
     const rel = path.relative(path.join(SRC, '..'), file);
     // API description, command line and database set-up have no messages for users of the interface
-    if (['openapi.js', 'wartung.js', 'seed.js', 'securityChecks.js'].includes(path.basename(file))) continue;
+    if (['openapi.js', 'updateProcedure.js', 'seed.js', 'securityChecks.js'].includes(path.basename(file))) continue;
     const ast = espree.parse(fs.readFileSync(file, 'utf8'), { ecmaVersion: 'latest', loc: true });
     const add = (node, list) => {
       for (const s of list) if (isText(s)) found.set(s, [...(found.get(s) || []), `${rel}:${node.loc.start.line}`]);

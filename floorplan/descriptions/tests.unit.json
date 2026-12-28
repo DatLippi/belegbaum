@@ -16,7 +16,7 @@
       "name": "Test: Hintergrundjobs",
       "description": "Prüft, dass ein manueller Lauf einer Firma die automatischen Läufe der anderen Firmen nicht aufhält und der Mahnlauf ein Zeit- und Mengenbudget bekommt."
     },
-    "test/wartung-bestand.test.js": {
+    "test/updateProcedure.test.js": {
       "name": "Test: Bestand beim Update",
       "description": "Prüft den Vergleich vor und nach einem Update: Kein Benutzer, keine Firma und keine Zeile der wichtigen Tabellen darf verloren gehen."
     },

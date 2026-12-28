@@ -106,7 +106,7 @@ router.get('/:name/download', (req, res) => {
  */
 router.get('/:name/impact', async (req, res) => {
   const file = backup.backupPath(req.params.name);
-  res.json({ data: { lost: await backup.verlusteGegen(await backup.readManifest(file)) } });
+  res.json({ data: { lost: await backup.lossesAgainst(await backup.readManifest(file)) } });
 });
 
 router.post('/:name/restore', async (req, res) => {

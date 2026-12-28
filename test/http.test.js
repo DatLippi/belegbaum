@@ -186,8 +186,8 @@ test('logIp: Anfrage-Protokoll kürzt IP-Adressen standardmäßig (BELEGBAUM_LOG
   assert.equal(logIp({ ip: '::ffff:198.51.100.9' }, {}), '198.51.100.0/24');
   assert.equal(logIp(v6, {}), '2001:db8:abcd::/48');
   assert.equal(logIp({ ip: '::1' }, {}), '0:0:0::/48');
-  assert.equal(logIp(v4, { BELEGBAUM_LOG_IP: 'voll' }), '203.0.113.57');
-  assert.equal(logIp(v4, { BELEGBAUM_LOG_IP: 'aus' }), undefined);
+  assert.equal(logIp(v4, { BELEGBAUM_LOG_IP: 'full' }), '203.0.113.57');
+  assert.equal(logIp(v4, { BELEGBAUM_LOG_IP: 'off' }), undefined);
 });
 
 test('requestLogger: schreibt standardmäßig keine vollständige IP-Adresse', (t) => {

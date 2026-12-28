@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('path');
-// The server's connections carry a name: the update procedure uses it to see that it is still running (src/wartung.js)
+// The server's connections carry a name: the update procedure uses it to see that it is still running (src/updateProcedure.js)
 if (!process.env.PGAPPNAME) process.env.PGAPPNAME = 'belegbaum-server';
 // Offline mode (BELEGBAUM_OFFLINE): block outgoing calls before a module can use them
 require('./offline').install();
@@ -77,7 +77,7 @@ app.get('/api/health', (req, res) =>
   res.json({ status: 'ok', now: new Date().toISOString() })
 );
 // Public: notice line, offline mode and open registration for the interface
-// (BELEGBAUM_HINWEIS, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: demo account from `npm
+// (BELEGBAUM_NOTICE, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: demo account from `npm
 // run seed` exists
 app.get('/api/instance', async (req, res, next) => {
   try {
@@ -231,7 +231,7 @@ app.use(createErrorHandler({ capture: monitoring.captureError }));
 async function start() {
   assertProductionSecret();
   // Pending migrations only via the checked update procedure (pre-check, backup, proof), otherwise no start
-  await require('./wartung').beimStart();
+  await require('./updateProcedure').onStart();
   await db.init();
   // Load login locks from the database (they survive restarts and crash loops)
   await require('./security').throttle.restore();

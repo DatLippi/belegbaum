@@ -80,7 +80,7 @@ services:
       - BELEGBAUM_METRICS_TOKEN=${BELEGBAUM_METRICS_TOKEN:-}
       # Offline mode (1 = no outgoing connections) and notice line at the bottom of the interface
       - BELEGBAUM_OFFLINE=${BELEGBAUM_OFFLINE:-}
-      - BELEGBAUM_HINWEIS=${BELEGBAUM_HINWEIS:-}
+      - BELEGBAUM_NOTICE=${BELEGBAUM_NOTICE:-${BELEGBAUM_HINWEIS:-}}
       - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       # Attachments + backups survive rebuilds (also keep copies of the backups elsewhere!)

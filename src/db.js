@@ -782,7 +782,7 @@ const api = {
   exec,
   tx,
   init,
-  /** Runs pending migrations again (without the init memo), e.g. after a restore or in src/wartung.js. */
+  /** Runs pending migrations again (without the init memo), e.g. after a restore or in src/updateProcedure.js. */
   migrate: (opts) => require('./migrations').runMigrations(SCHEMA, opts),
   convert,
 };

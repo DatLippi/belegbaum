@@ -43,13 +43,13 @@ test('offline: netGuard lehnt im Offline-Betrieb jedes Ziel ab', async () => {
 
 test('offline: Hinweiszeile wird gekürzt und einzeilig', () => {
   assert.equal(offline.notice({}), '');
-  assert.equal(offline.notice({ BELEGBAUM_HINWEIS: '  Beta-Testlauf\n· keine Transaktionen  ' }), 'Beta-Testlauf · keine Transaktionen');
-  assert.equal(offline.notice({ BELEGBAUM_HINWEIS: 'x'.repeat(300) }).length, 200);
+  assert.equal(offline.notice({ BELEGBAUM_NOTICE: '  Beta-Testlauf\n· keine Transaktionen  ' }), 'Beta-Testlauf · keine Transaktionen');
+  assert.equal(offline.notice({ BELEGBAUM_NOTICE: 'x'.repeat(300) }).length, 200);
 });
 
 test('offline: Sperrhinweis mit Standardtext', () => {
   assert.equal(offline.blockedText({}), offline.DEFAULT_BLOCKED);
-  assert.equal(offline.blockedText({ BELEGBAUM_SPERRHINWEIS: ' Beta:\n nicht möglich ' }), 'Beta: nicht möglich');
+  assert.equal(offline.blockedText({ BELEGBAUM_BLOCKED_TEXT: ' Beta:\n nicht möglich ' }), 'Beta: nicht möglich');
 });
 
 test('offline: gesperrte Anfrage trägt die Kennung für das Pop-up', () => {
@@ -59,7 +59,7 @@ test('offline: gesperrte Anfrage trägt die Kennung für das Pop-up', () => {
 test('feedback: Ziel aus BELEGBAUM_FEEDBACK', () => {
   const { target } = require('../src/feedback');
   assert.deepEqual(target({}), { mode: 'intern' });
-  assert.deepEqual(target({ BELEGBAUM_FEEDBACK: 'aus' }), { mode: 'aus' });
+  assert.deepEqual(target({ BELEGBAUM_FEEDBACK: 'off' }), { mode: 'aus' });
   assert.deepEqual(target({ BELEGBAUM_FEEDBACK: 'https://github.com/x/y/issues/new' }), { mode: 'link', url: 'https://github.com/x/y/issues/new' });
   assert.deepEqual(target({ BELEGBAUM_FEEDBACK: 'javascript:alert(1)' }), { mode: 'intern' });
 });

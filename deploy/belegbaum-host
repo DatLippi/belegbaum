@@ -536,7 +536,7 @@ case "$befehl" in
   bauen) cmd_bauen ;;
   proxy) cmd_proxy "$@" ;;
   neu) cmd_neu "$@" ;;
-  konto) cmd_konto "$@" ;;
+  account|konto) cmd_konto "$@" ;;
   einrichtungscode) cmd_einrichtungscode "$@" ;;
   feedback) cmd_feedback "$@" ;;
   liste) cmd_liste ;;
@@ -545,10 +545,10 @@ case "$befehl" in
   logs) pruefe_name "${1:-}"; instanz_compose "$1" logs --tail 200 -f app ;;
   sicherung) cmd_sicherung "$@" ;;
   update) cmd_update ;;
-  pruefen) cmd_pruefen "$@" ;;
+  check|pruefen) cmd_pruefen "$@" ;;
   update-protokoll) pruefe_name "${1:-}"; instanz_wartung "$1" protokoll ;;
   siegel) pruefe_name "${1:-}"; instanz_wartung "$1" siegel "${@:2}" ;;
-  zurueck) cmd_zurueck "$@" ;;
+  rollback|zurueck) cmd_zurueck "$@" ;;
   loeschen) cmd_loeschen "$@" ;;
   hilfe|-h|--help) hilfe ;;
   *) hilfe; exit 2 ;;

@@ -10,7 +10,7 @@
  * Controlled by environment variables:
  *  - BELEGBAUM_SCHEDULER=0            switch the scheduler off
  *  - BELEGBAUM_SCHEDULER_INTERVAL_MIN interval in minutes (default 30)
- *  - BELEGBAUM_MAHNLAUF_MAX / BELEGBAUM_MAHNLAUF_SEKUNDEN  mail budget per company and run (default 50 / 120 s)
+ *  - BELEGBAUM_DUNNING_MAX / BELEGBAUM_DUNNING_SECONDS  mail budget per company and run (default 50 / 120 s)
  *
  * The complete run holds a global lock; a manual run of a company locks only this company.
  *  - BELEGBAUM_BACKUP_INTERVAL_H      automatic backups every N hours (default 0 = off)
@@ -26,6 +26,7 @@ const maintenance = require('./maintenance');
 const monitoring = require('./monitoring');
 const sync = require('./sync');
 const push = require('./push');
+const { readEnv } = require('./envAliases');
 
 let timer = null;
 let backupTimer = null;
@@ -38,8 +39,8 @@ const companyRuns = new Set();
  * hold up the run of the other companies; whatever is left over comes in the next run.
  */
 const MAIL_BUDGET = {
-  maxPerRun: Number(process.env.BELEGBAUM_MAHNLAUF_MAX || 50),
-  deadlineMs: Number(process.env.BELEGBAUM_MAHNLAUF_SEKUNDEN || 120) * 1000,
+  maxPerRun: Number(readEnv('BELEGBAUM_DUNNING_MAX') || 50),
+  deadlineMs: Number(readEnv('BELEGBAUM_DUNNING_SECONDS') || 120) * 1000,
 };
 
 /**
@@ -195,4 +196,4 @@ function isRunning() {
   return running || companyRuns.size > 0;
 }
 
-module.exports = { runAllJobs, runAutoBackup, start, stop, isRunning };
+module.exports = { MAIL_BUDGET, runAllJobs, runAutoBackup, start, stop, isRunning };

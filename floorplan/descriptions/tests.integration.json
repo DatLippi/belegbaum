@@ -48,7 +48,7 @@
       "name": "Team-Einladungs-Tests",
       "description": "Prüft Team-Einladungen: bestehende Konten werden eingeladen statt eingetragen; Annahme nur einmal, befristet und widerrufbar."
     },
-    "test/integration/wartung.integration.test.js": {
+    "test/integration/updateProcedure.integration.test.js": {
       "name": "Tests zum Update-Ablauf",
       "description": "Prüft mit echter Datenbank, dass Prüfung und Update-Ablauf Sicherung, Kettenvermerk und Protokoll richtig schreiben und bei Fehlern abbrechen."
     },
