@@ -168,7 +168,7 @@ und – nur bei Entwürfen – Löschen.
 1. **Fällige Mahnungen ansehen.** Finanzen → Mahnwesen zeigt jede überfällige Rechnung mit Tagen über Fälligkeit, offenem
    Betrag und nächster Stufe. Vorher prüfen, ob nicht schon gezahlt wurde (Bankabgleich).
 2. **Mahnstufen festlegen.** Reiter „Mahnstufen“: nach wie vielen Tagen erinnert oder gemahnt wird, Gebühr, Text und
-   Verzugszinsen.
+   Verzugszinsen. Die Gebühr kommt in voller Höhe auf die Rechnung; ein Rabatt auf die ganze Rechnung mindert sie nicht.
 3. **Mahnlauf starten.** „Mahnlauf starten“ nennt die Anzahl, verschickt nach deinem Ja alle fälligen Mahnungen auf
    einmal und vermerkt sie in der Historie. Ist in den Einstellungen der automatische Mahnlauf an, läuft er täglich von selbst.
 

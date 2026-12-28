@@ -52,6 +52,11 @@ test('the deposit deduction of a final invoice is not discounted', () => {
   assert.deepEqual(report(doc), [{ tax_rate: 19, net: 450, tax: 85.5 }]);
 });
 
+test('a dunning fee is not discounted', () => {
+  const doc = stored([line(1000, 19), { ...line(5, 0), discount_exempt: true }], { discount: 100, isAmount: true });
+  assert.deepEqual(report(doc), [{ tax_rate: 0, net: 5, tax: 0 }, { tax_rate: 19, net: 900, tax: 171 }]);
+});
+
 test('a credit note with a discount cancels its invoice, foreign currency uses the exchange rate', () => {
   const items = [line(1000, 19)];
   const invoice = stored(items, { discount: 10 });

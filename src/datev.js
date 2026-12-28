@@ -63,7 +63,7 @@ const quoted = (s) => `"${s}"`;
 // eslint-disable-next-line no-control-regex
 const text = (v, max) => quoted(datevText(String(v ?? '').replace(/[\x00-\x1f\x7f]+/g, ' ')).replace(/ {2,}/g, ' ').trim().slice(0, max));
 /** Document number: DATEV allows only letters without umlauts, digits and $ & % * + - / (at most 36). */
-const documentField = (v) => quoted(String(v ?? '').trim().replace(/[^\w$&%*+\-/]+/g, '-').slice(0, 36));
+const documentField = (v) => quoted(String(v ?? '').trim().replace(/[^A-Za-z0-9$&%*+\-/]+/g, '-').slice(0, 36));
 const amount = (n) => Math.abs(n).toFixed(2).replace('.', ',');
 const compact = (iso) => iso.replace(/-/g, '');
 
@@ -236,7 +236,7 @@ async function collect(company, query) {
   const rows = await db.all(
     `SELECT i.id, i.number, i.invoice_date, i.invoice_type, i.exchange_rate, i.discount_total, i.total, i.tax_mode, i.currency,
             c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
-            ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id
+            ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
      FROM invoices i JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
      LEFT JOIN invoice_items ii ON ii.invoice_id=i.id
      WHERE i.company_id=? AND i.status NOT IN ('cancelled','draft') AND COALESCE(i.invoice_type,'invoice') <> 'proforma'

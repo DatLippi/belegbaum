@@ -18,6 +18,9 @@ function emptyToNull(v) {
 /** true if the item is a deposit deduction line of a final invoice. */
 const isDepositDeduction = (it) => !!(it && it.deposit_invoice_id);
 
+/** true if the document discount leaves the item alone: deposit deductions and dunning fees (`discount_exempt`). */
+const isDiscountExempt = (it) => isDepositDeduction(it) || !!(it && it.discount_exempt === true);
+
 const DEFAULT_TIMEZONE = 'Europe/Berlin';
 
 /** Valid IANA time zone or `null` (e.g. for a typo in BELEGBAUM_TIMEZONE). */
@@ -73,8 +76,8 @@ function lastMonths(month, count) {
  * Deposit deduction lines (`deposit_invoice_id` set, negative quantity) are net amounts
  * already invoiced and are neither discounted nor included in the discount base –
  * otherwise a 10 % discount, for example, would also apply to the deduction, and the
- * final invoice would not come to "quote − deposits". Without deduction lines the
- * result is identical to the previous calculation (discount base = subtotal).
+ * final invoice would not come to "quote − deposits". The same applies to lines with
+ * `discount_exempt` (dunning fees). Without such lines the discount base is the subtotal.
  *
  * `tax_breakdown` returns the (discounted) taxable amount and the tax per tax rate.
  */
@@ -90,8 +93,8 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   });
 
   const subtotal = round(normItems.reduce((s, it) => s + it.line_total, 0));
-  // Discount base: only regular items (without deposit deductions)
-  const base = round(normItems.reduce((s, it) => s + (isDepositDeduction(it) ? 0 : it.line_total), 0));
+  // Discount base: only regular items (without deposit deductions and dunning fees)
+  const base = round(normItems.reduce((s, it) => s + (isDiscountExempt(it) ? 0 : it.line_total), 0));
 
   let discountTotal = 0;
   if (base > 0) {
@@ -105,7 +108,7 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   let taxTotal = 0;
   const groups = new Map();
   for (const it of normItems) {
-    const taxable = isDepositDeduction(it) ? it.line_total : it.line_total * factor;
+    const taxable = isDiscountExempt(it) ? it.line_total : it.line_total * factor;
     const tax = taxable * (it.tax_rate / 100);
     taxTotal += tax;
     const g = groups.get(it.tax_rate) || { rate: it.tax_rate, net: 0, tax: 0 };
@@ -344,6 +347,7 @@ module.exports = {
   emptyToNull,
   calculateTotals,
   isDepositDeduction,
+  isDiscountExempt,
   BUSINESS_TZ,
   DEFAULT_TIMEZONE,
   validTimeZone,

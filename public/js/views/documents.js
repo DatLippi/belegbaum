@@ -889,10 +889,13 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       unit_price: Number(row.querySelector('[data-f=unit_price]').value) || 0,
       tax_rate: Number(row.querySelector('[data-f=tax_rate]').value) || 0,
       discount: Number(row.querySelector('[data-f=discount]').value) || 0,
+      // Dunning fee: stays without the document discount until the line is renamed
+      discount_exempt: row.dataset.exemptDescription !== undefined && row.dataset.exemptDescription === row.querySelector('[data-f=description]').value,
     }));
   }
 
-  /** Mirrors calculateTotals (src/utils.js): document discount only on regular items, not on deposit deductions. */
+  const isExempt = (it) => !!it.deposit_invoice_id || it.discount_exempt === true;
+  /** Mirrors calculateTotals (src/utils.js): document discount only on regular items, not on deposit deductions or dunning fees. */
   function calc(list) {
     const norm = list.concat(depositLines).map((it) => {
       const q = Number(it.quantity) || 0;
@@ -901,13 +904,13 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       return { ...it, tax_rate: Number(it.tax_rate) || 0, line_total: Math.round(net * 100) / 100 };
     });
     const subtotal = norm.reduce((s, it) => s + it.line_total, 0);
-    const base = Math.round(norm.reduce((s, it) => s + (it.deposit_invoice_id ? 0 : it.line_total), 0) * 100) / 100;
+    const base = Math.round(norm.reduce((s, it) => s + (isExempt(it) ? 0 : it.line_total), 0) * 100) / 100;
     const isAmount = Number($('#f-disc-type', container).value) === 1;
     const disc = Number($('#f-discount', container).value) || 0;
     const discount_total =
       base > 0 ? Math.round((isAmount ? Math.max(0, Math.min(disc, base)) : base * (disc / 100)) * 100) / 100 : 0;
     const factor = base > 0 ? (base - discount_total) / base : 1;
-    const tax_total = norm.reduce((s, it) => s + it.line_total * (it.deposit_invoice_id ? 1 : factor) * (it.tax_rate / 100), 0);
+    const tax_total = norm.reduce((s, it) => s + it.line_total * (isExempt(it) ? 1 : factor) * (it.tax_rate / 100), 0);
     return {
       items: norm,
       subtotal: Math.round(subtotal * 100) / 100,
@@ -940,6 +943,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       <div class="line-total">–</div>
       <button class="btn ghost sm" title="${at('common.action.remove')}">✕</button>`);
     row.dataset.productId = it.product_id ? String(it.product_id) : '';
+    if (it.discount_exempt) row.dataset.exemptDescription = it.description;
     itemsRoot.appendChild(row);
     const priceInput = /** @type {HTMLInputElement} */ (row.querySelector('[data-f=unit_price]'));
     const discountInput = /** @type {HTMLInputElement} */ (row.querySelector('[data-f=discount]'));

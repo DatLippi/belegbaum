@@ -70,6 +70,11 @@ const cases = {
       line('abzgl. Anzahlung RE-1003 vom 01.08.2026, USt 19 %', -1, 900, 19, { deposit_invoice_id: 3 }),
     ],
   },
+  'mahngebuehr-rabatt': {
+    // The document discount of 100 applies to the service only, not to the dunning fee
+    invoice: { ...base, number: 'RE-1015', discount_total: 100 },
+    items: [line('Beratung', 1, 1000, 19), line('Mahngebühr (15.10.2026)', 1, 5, 0, { discount_exempt: true })],
+  },
   gutschrift: {
     invoice: { ...base, number: 'GS-1001', invoice_type: 'credit', po_number: 'RE-1001', due_date: null, credit_for: { number: 'RE-1001', invoice_date: '2026-09-01' } },
     items: [line('Gutschrift Beratung (2 Stunden)', 2, 120, 19)],

@@ -436,6 +436,7 @@ router.post('/:id/credit', async (req, res) => {
       discount: it.discount,
       // Deduction lines of a final invoice are kept as such (discount base as in the original)
       deposit_invoice_id: it.deposit_invoice_id || null,
+      discount_exempt: it.discount_exempt,
     })),
   }, { keepDepositLines: true });
   await log(req.company.id, req.user.id, 'invoice', credit.id, 'created', `Gutschrift ${credit.number} zu ${inv.number}`);

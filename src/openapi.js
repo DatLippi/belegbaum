@@ -209,6 +209,10 @@ const schemas = {
       },
       tax_rate: { type: 'number', example: 19, description: 'If missing and product_id is set: tax rate of the product' },
       discount: { type: 'number', description: 'Discount in percent', example: 0 },
+      discount_exempt: {
+        type: 'boolean',
+        description: 'Invoices only: the document discount does not apply to this line. Set for dunning fees. If it is missing in an update, the stored line with the same description keeps its value',
+      },
     },
   },
   DocumentItem: {
