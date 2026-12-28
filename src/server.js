@@ -76,10 +76,13 @@ app.get('/api/health', (req, res) =>
   // Public: no version/uptime (would make targeted attacks easier); details under /api/metrics
   res.json({ status: 'ok', now: new Date().toISOString() })
 );
+const RL_WINDOW = Number(process.env.BELEGBAUM_RATELIMIT_WINDOW_MS || 60000);
+const RL_MAX = Number(process.env.BELEGBAUM_RATELIMIT_MAX || 600);
+
 // Public: notice line, offline mode and open registration for the interface
 // (BELEGBAUM_NOTICE, BELEGBAUM_OFFLINE, BELEGBAUM_REGISTRATION, BELEGBAUM_SMTP_HOST); `demo`: demo account from `npm
 // run seed` exists
-app.get('/api/instance', async (req, res, next) => {
+app.get('/api/instance', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'instance' }), async (req, res, next) => {
   try {
     const offline = require('./offline');
     const auth = require('./auth');
@@ -119,8 +122,6 @@ app.get('/api/metrics', (req, res) => {
 });
 
 // --- Public API (with a stricter rate limit) ---
-const RL_WINDOW = Number(process.env.BELEGBAUM_RATELIMIT_WINDOW_MS || 60000);
-const RL_MAX = Number(process.env.BELEGBAUM_RATELIMIT_MAX || 600);
 const AUTH_MAX = Number(process.env.BELEGBAUM_RATELIMIT_AUTH_MAX || 30);
 const PUBLIC_MAX = Number(process.env.BELEGBAUM_RATELIMIT_PUBLIC_MAX || 120);
 
@@ -144,6 +145,7 @@ app.use('/api/pay', parseLarge, require('./routes/pay'));
 // --- API documentation (public) ---
 // In production the specification is only for signed-in users (BELEGBAUM_PUBLIC_API_DOCS); the viewer /docs stays
 // reachable
+app.use('/api/openapi.json', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'openapi' }));
 app.get('/api/openapi.json', (req, res, next) => (apiDocsPublic() ? next() : requireAuth(req, res, next)), (req, res) =>
   res.json(require('./openapi'))
 );
