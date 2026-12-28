@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:409d630b22e0 -->
+<!-- translated-from: README.md sha256:51389437cf10 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -144,7 +144,7 @@ Betrieb:
 ## Tests
 
 ```bash
-npm run check                 # TypeScript-Prüfung (checkJs) und ESLint
+npm run check                 # TypeScript-Prüfung (checkJs), ESLint und Sprachprüfung
 npm test                      # Unit-Tests
 npm run test:integration      # mit lokaler PostgreSQL: Datenbank- und HTTP-Tests
 npm run smoke                 # API-Smoke gegen einen laufenden Server mit Demo-Daten

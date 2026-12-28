@@ -691,7 +691,7 @@ async function update({ report = () => {}, ignoreConnections = false, ignoreTool
         : 'Skipped: the backup of the aborted run is decisive (node scripts/maintenance.js log).');
     } else {
       // The backup is the way back: if it cannot be restored with the pg tools available, there is none.
-      // Then nothing is migrated (except explicitly with --trotz-werkzeug).
+      // Then nothing is migrated (except explicitly with --ignore-tools).
       const tools = await backup.toolsInfo().catch(() => null);
       if (tools && !tools.compatible && !ignoreTools) {
         throw new UpdateError(

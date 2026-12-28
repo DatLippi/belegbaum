@@ -24,7 +24,7 @@ Do not report security vulnerabilities as an issue; follow [`SECURITY.md`](SECUR
 ## Tests
 
 ```bash
-npm run check                 # TypeScript check and ESLint, without warnings
+npm run check                 # TypeScript check, ESLint and language check, without warnings
 npm test                      # unit tests
 npm run test:integration      # with a local PostgreSQL: database and HTTP tests
 ```

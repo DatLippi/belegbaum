@@ -142,7 +142,7 @@ list with default values is in [`docs/betrieb.md`](docs/betrieb.md#umgebungsvari
 ## Tests
 
 ```bash
-npm run check                 # TypeScript check (checkJs) and ESLint
+npm run check                 # TypeScript check (checkJs), ESLint and language check
 npm test                      # unit tests
 npm run test:integration      # with local PostgreSQL: database and HTTP tests
 npm run smoke                 # API smoke test against a running server with demo data

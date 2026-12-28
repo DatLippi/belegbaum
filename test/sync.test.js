@@ -79,7 +79,7 @@ test('versionClause: empty without a state, a comparison as a parameter with one
 test('assertVersion: same state ok, another state throws 409 with the current record', () => {
   const row = { id: 7, updated_at: '2026-10-07 09:00:00.5+00' };
   assert.doesNotThrow(() => assertVersion(request({ header: '"2026-10-07 09:00:00.5+00"' }), row));
-  assert.doesNotThrow(() => assertVersion(request(), row), 'ohne Angabe: letzter Schreiber gewinnt');
+  assert.doesNotThrow(() => assertVersion(request(), row), 'nothing given: the last writer wins');
   assert.throws(
     () => assertVersion(request({ header: '"2026-10-07 08:00:00+00"' }), row),
     (/** @type {any} */ e) => e.status === 409 && e.details.code === 'conflict' && e.details.current === row

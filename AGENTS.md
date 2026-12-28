@@ -36,7 +36,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    `src/i18n.js` resp. `public/js/i18n.js`, server messages in German from `src/locales/errors.de.js`; the administration
    is switchable per user (ADR-0008, `users.locale`). `docs/` stays German.
    *Reason:* the maintainers' decision of 2026-12-28; the project is public, and a German/English mix in the code shuts
-   out contributors. The older German parts are being converted.
+   out contributors. `npm run check:language` (part of `npm run check`) reports German in comments, names, output and
+   tests. What may stay German is in `scripts/language-check/exceptions.mjs`, each entry with its reason: stored values,
+   texts for the hash chain, former command names, official terms. Extend the list only for such a reason, not to avoid
+   translating.
 1a. German texts of the administration address the user with **du**; texts for the customers of a company (PDF, email,
    public links, customer portal) use **Sie**. Older administration texts with "Sie" are changed when touched.
    *Reason:* the maintainers' decision of 2026-12-28; a mix of both reads as a mistake.
@@ -162,7 +165,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 | Command | Covers | Requirement |
 |---|---|---|
-| `npm run check` | TypeScript (`checkJs`, `noEmit`) and ESLint, warning-free | none; before every commit, the CI enforces it |
+| `npm run check` | TypeScript (`checkJs`, `noEmit`), ESLint and the language check (rule 1), warning-free | none; before every commit, the CI enforces it |
 | `npm test` | unit tests; integration tests are skipped without a test database | none |
 | `npm run test:integration` | creates `belegbaum_test` and 4 copies and runs all tests in parallel, including database and HTTP tests | PostgreSQL and a `psql` with admin rights (`BELEGBAUM_ADMIN_PSQL`, default `sudo -u postgres psql`) |
 | `npm run smoke` | API smoke test with security checks against a running server | `npm run db:migrate`, `npm run seed`, `npm start` |
@@ -209,7 +212,7 @@ Complete list: [`docs/betrieb.md`](docs/betrieb.md#grenzen).
 ## Commands
 
 ```bash
-npm run check                 # tsc (checkJs, noEmit) + eslint
+npm run check                 # tsc (checkJs, noEmit) + eslint + language check
 npm test                      # unit tests; the integration tests are skipped
 node --test test/utils.test.js                    # one test file
 node --test --test-name-pattern="calculateTotals" # filter by test name
