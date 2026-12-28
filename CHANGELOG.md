@@ -6,6 +6,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
+  opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.
+
 ### Changed
 
 - The German interface, its error messages and the mails to accounts and team members now say "du" throughout. Documents,

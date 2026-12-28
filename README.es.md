@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:08b35c0980cc -->
+<!-- translated-from: README.md sha256:3738287cdd6b -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -161,6 +161,7 @@ Belegbaum es software, no asesoramiento fiscal ni jurídico.
 | Archivo | Contenido |
 |---|---|
 | [`docs/tutorial.md`](docs/tutorial.md) | Guía de uso en once capítulos con capturas |
+| [`docs/anleitungen/`](docs/anleitungen/README.md) | Guías en alemán: factura electrónica sin suscripción, abrir una XRechnung, pequeñas empresas (§ 19 UStG) |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md), [`docs/betrieb.md`](docs/betrieb.md) | Configurar un servidor; operación, ajustes, copias de seguridad, actualizaciones, límites |
 | [`docs/api.md`](docs/api.md) | API REST |
 | [`docs/architektur.md`](docs/architektur.md), [`docs/adr/`](docs/adr/README.md) | Estructura y decisiones de arquitectura |

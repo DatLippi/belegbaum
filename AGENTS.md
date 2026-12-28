@@ -17,6 +17,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `PRODUCT.md`, `DESIGN.md` | product picture and design rules of the interface (looks "Leitsystem" and "Klassisch") |
 | `CONTRIBUTING.md` | workflow for contributions, tests, style |
 | `docs/tutorial.md` | user guide in eleven chapters, same steps as the tutorial in the app; last section: how to maintain both |
+| `docs/anleitungen/` | guides for questions people search for (e-invoices), each with official sources and the date they were read |
 | `docs/architektur.md` | structure, request path, mechanisms, modules, database, typical changes, troubleshooting |
 | `docs/api.md` | REST API: sign-in, rights, resources, conventions |
 | `docs/selbst-hosten.md` | server operation with `deploy/belegbaum-host` (Caddy, one instance per company, internal networks) |
