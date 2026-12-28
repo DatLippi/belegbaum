@@ -117,6 +117,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Security
 
+- `nodemailer` raised to 11.2.0: a mail server entered by a company could block the whole instance with a single reply
+  during sign-in (GHSA-6jq5-7362-344c). Malformed addresses that used to be repaired are now refused, and the mail counts
+  as failed. `imapflow` raised to 2.15.2.
 - `npm run seed` refuses to run with `NODE_ENV=production`, so the demo account with its publicly known password
   never appears on a production instance. `node src/seed.js --force` only resets a database that holds nothing but
   the demo account; before, it emptied every company together with the hash chain and the WORM archive.
