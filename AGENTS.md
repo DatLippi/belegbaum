@@ -201,7 +201,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    `CHANGELOG.md` to a heading with version and date, adjust the version in the README and its translations.
 2. After the merge: `gh release create v<x.y.z> --target main --notes-file <file>`. The tag starts
    `.github/workflows/image.yml`, which tries the image on an empty system and publishes it.
-3. Load the published image without signing in and start it.
+3. Wait for `.github/workflows/published-image.yml`: it loads the published image without signing in and uses it on amd64
+   and arm64.
 
 ## Known gaps
 
