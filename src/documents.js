@@ -138,6 +138,15 @@ function applyTaxMode(items, taxMode) {
 const stripDepositLines = (items) =>
   (items || []).filter((it) => !isDepositDeduction(it)).map((it) => ({ ...it, deposit_invoice_id: null }));
 
+/**
+ * Clients that do not know `discount_exempt` leave it out: the dunning fee with the same description keeps it.
+ * An explicit `false` removes it.
+ */
+const keepExemption = (items, oldItems) => {
+  const exempt = new Set(oldItems.filter((it) => it.discount_exempt).map((it) => it.description));
+  return items.map((it) => ({ ...it, discount_exempt: it.discount_exempt ?? exempt.has(it.description) }));
+};
+
 /** Quote items do not store `discount_exempt`; a value from the body would only change the total. */
 const withoutExemption = (items) => (items || []).map((it) => ({ ...it, discount_exempt: false }));
 
@@ -268,7 +277,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     ) {
       throw httpError(400, 'Client and currency of a final invoice with applied deposits cannot be changed.');
     }
-    const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, stripDepositLines(data.items))).concat(deductions);
+    const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
     // Book back the stock of the old items
     if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);

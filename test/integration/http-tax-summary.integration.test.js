@@ -118,6 +118,16 @@ test('dunning fee: not discounted, also after editing and in the credit note; re
   const edited = await a.put(`/api/invoices/${inv.id}`, { discount: 100, is_amount_discount: true, items: charged.items });
   assert.equal(edited.status, 200, JSON.stringify(edited.data));
   assert.deepEqual(amounts(edited.data.data), [100, 171, 1076]);
+  // A client that does not know the field keeps the fee; false or another description removes the exemption
+  const put = async (change) => amounts((await a.put(`/api/invoices/${inv.id}`, {
+    discount: 100, is_amount_discount: true,
+    items: charged.items.map(({ discount_exempt, ...it }) => (discount_exempt ? { ...it, ...change } : it)),
+  })).data.data);
+  assert.deepEqual(await put({}), [100, 171, 1076]);
+  assert.equal((await put({ description: 'Beratung' }))[1], 171.09, 'spread over 1,005');
+  assert.deepEqual(await put({ discount_exempt: true }), [100, 171, 1076]);
+  assert.equal((await put({ discount_exempt: false }))[1], 171.09);
+  assert.deepEqual(await put({ discount_exempt: true }), [100, 171, 1076]);
   await addFee(inv.id, 10);
   assert.deepEqual(amounts((await a.get(`/api/invoices/${inv.id}`)).data.data), [100, 171, 1086], 'a second fee');
   assert.deepEqual(amounts((await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data), [100, 171, 1086]);

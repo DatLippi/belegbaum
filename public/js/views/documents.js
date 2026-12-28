@@ -889,8 +889,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       unit_price: Number(row.querySelector('[data-f=unit_price]').value) || 0,
       tax_rate: Number(row.querySelector('[data-f=tax_rate]').value) || 0,
       discount: Number(row.querySelector('[data-f=discount]').value) || 0,
-      // Dunning fee: no field for it, but the server needs it back
-      ...(row.dataset.discountExempt ? { discount_exempt: true } : {}),
+      // Dunning fee: stays without the document discount until the line is renamed
+      discount_exempt: row.dataset.exemptDescription !== undefined && row.dataset.exemptDescription === row.querySelector('[data-f=description]').value,
     }));
   }
 
@@ -943,7 +943,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       <div class="line-total">–</div>
       <button class="btn ghost sm" title="${at('common.action.remove')}">✕</button>`);
     row.dataset.productId = it.product_id ? String(it.product_id) : '';
-    if (it.discount_exempt) row.dataset.discountExempt = '1';
+    if (it.discount_exempt) row.dataset.exemptDescription = it.description;
     itemsRoot.appendChild(row);
     const priceInput = /** @type {HTMLInputElement} */ (row.querySelector('[data-f=unit_price]'));
     const discountInput = /** @type {HTMLInputElement} */ (row.querySelector('[data-f=discount]'));
@@ -966,7 +966,6 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       const opt = Array.from($('#products-list', container).options).find((o) => o.value === descInput.value);
       if (opt) {
         row.dataset.productId = opt.dataset.id || '';
-        delete row.dataset.discountExempt;
         priceInput.value = opt.dataset.price;
         /** @type {any} */ (row.querySelector('[data-f=tax_rate]')).value = opt.dataset.tax;
         if (!descInput.value.includes(' – ') && opt.dataset.desc) {

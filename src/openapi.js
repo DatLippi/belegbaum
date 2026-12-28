@@ -211,7 +211,7 @@ const schemas = {
       discount: { type: 'number', description: 'Discount in percent', example: 0 },
       discount_exempt: {
         type: 'boolean',
-        description: 'Invoices only: the document discount does not apply to this line. Set for dunning fees; send it back unchanged when you update an invoice, otherwise the fee is discounted',
+        description: 'Invoices only: the document discount does not apply to this line. Set for dunning fees. If it is missing in an update, the stored line with the same description keeps its value',
       },
     },
   },

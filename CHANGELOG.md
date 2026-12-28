@@ -137,7 +137,6 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
   invoice total.
 - **Dunning fees are no longer discounted.** On an invoice with a discount on the whole invoice, a fee of 5 € counted as
   4.50 € with 10 %; with a fixed discount the VAT of the invoice changed slightly too. Earlier invoices keep their amounts.
-  API clients that update an invoice send `discount_exempt` of each line back unchanged.
 - Recurring invoices and quotes: on phones the line items wrap like in the document editor; quantity, unit price and
   VAT are labelled, full-width and easy to tap instead of 27 to 52 px wide. The desktop layout is unchanged.
 - The hint for the bank import matches the menu entry it belongs to, and the empty task board no longer says the same
