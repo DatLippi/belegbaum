@@ -2,7 +2,7 @@
 // button.
 // Blocked functions stay visible in the interface; the server answers with `offline: true`, `api.js` reports that as
 // the
-// event `belegbaum:blocked`, and the pop-up opens here (text from BELEGBAUM_SPERRHINWEIS).
+// event `belegbaum:blocked`, and the pop-up opens here (text from BELEGBAUM_BLOCKED_TEXT).
 import { api, uiLocale } from './api.js';
 import { html, icon, toast, openModal } from './ui.js';
 import { at } from './i18n/admin.js';
@@ -38,7 +38,7 @@ export async function showBlocked(text = '') {
 
 window.addEventListener('belegbaum:blocked', (e) => showBlocked(/** @type {CustomEvent} */ (e).detail || ''));
 
-/** Notice line at the bottom (BELEGBAUM_HINWEIS), independent of sign-in and view. */
+/** Notice line at the bottom (BELEGBAUM_NOTICE), independent of sign-in and view. */
 export async function mountNotice() {
   const { notice } = await loadInstance();
   if (!notice || document.getElementById('instance-notice')) return;

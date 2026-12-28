@@ -70,7 +70,7 @@ test.before(async () => {
   smtp = await smtpServer();
   const { startApp, seedUser } = require('../helpers/httpApp');
   app = await startApp({
-    BELEGBAUM_FEEDBACK: 'intern',
+    BELEGBAUM_FEEDBACK: 'internal',
     BELEGBAUM_FEEDBACK_MAIL: 'bugs@example.org, kein-mail-format',
     BELEGBAUM_SMTP_HOST: '127.0.0.1',
     BELEGBAUM_SMTP_PORT: String(smtp.port),

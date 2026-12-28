@@ -3,7 +3,7 @@
 /**
  * The project map floorplan/ is published too. It must not carry any details of the computer on which it was created:
  * no absolute path, no branch or commit, no notes on recent work. After every refresh of the map
- * `node scripts/karte-saeubern.mjs .` cleans that up; this test fails if it was forgotten.
+ * `node scripts/clean-map.mjs .` cleans that up; this test fails if it was forgotten.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -10,13 +10,14 @@
  * In Docker operation with `deploy/` the network blocks as well (`internal: true`); the switch makes sure that the
  * interface then shows an understandable message instead of a timeout.
  *
- * `BELEGBAUM_HINWEIS="…"` shows a line at the bottom of the interface, e.g. "Beta test run · no transactions possible".
- * `BELEGBAUM_SPERRHINWEIS="…"` is the text in the pop-up when someone clicks a blocked function (sending,
+ * `BELEGBAUM_NOTICE="…"` shows a line at the bottom of the interface, e.g. "Beta test run · no transactions possible".
+ * `BELEGBAUM_BLOCKED_TEXT="…"` is the text in the pop-up when someone clicks a blocked function (sending,
  * registration).
  * Blocked functions stay visible; the response carries `offline: true`, and the interface then shows the pop-up.
  */
 
 const { httpError } = require('./errorHandler');
+const { readEnv } = require('./envAliases');
 
 const OFFLINE_MESSAGE =
   'This installation makes no outbound connections. Sending mail, fetching mailboxes, online payments, push and webhooks are switched off.';
@@ -46,14 +47,14 @@ function install(env = process.env) {
 
 /** Notice line (at most 200 characters, without line breaks). @param {NodeJS.ProcessEnv} [env] */
 function notice(env = process.env) {
-  return String(env.BELEGBAUM_HINWEIS || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return readEnv('BELEGBAUM_NOTICE', env).replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 const DEFAULT_BLOCKED = 'This feature is not available on this installation.';
 
 /** Text of the pop-up for blocked functions (at most 300 characters). @param {NodeJS.ProcessEnv} [env] */
 function blockedText(env = process.env) {
-  return String(env.BELEGBAUM_SPERRHINWEIS || '').replace(/\s+/g, ' ').trim().slice(0, 300) || DEFAULT_BLOCKED;
+  return readEnv('BELEGBAUM_BLOCKED_TEXT', env).replace(/\s+/g, ' ').trim().slice(0, 300) || DEFAULT_BLOCKED;
 }
 
 module.exports = { isOffline, assertOnline, install, notice, blockedText, OFFLINE_MESSAGE, DEFAULT_BLOCKED };

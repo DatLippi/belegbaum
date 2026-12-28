@@ -64,8 +64,8 @@ async function pgTool(name, envName) {
   if (process.env[envName]) return process.env[envName];
   const major = await serverMajorVersion().catch(() => null);
   if (major) {
-    const pfad = `/usr/lib/postgresql/${major}/bin/${name}`;
-    if (fs.existsSync(pfad)) return pfad;
+    const fullPath = `/usr/lib/postgresql/${major}/bin/${name}`;
+    if (fs.existsSync(fullPath)) return fullPath;
   }
   return name;
 }
@@ -93,8 +93,8 @@ function dumpArgs(file) {
  * before
  * the dump (WORM triggers only block UPDATE/DELETE/TRUNCATE, not DROP).
  */
-const SCHEMA_LEEREN_SQL = `SET client_min_messages = warning; -- keine NOTICE-Zeilen (CASCADE) im Fehlertext
-DO $leeren$
+const EMPTY_SCHEMA_SQL = `SET client_min_messages = warning; -- no NOTICE lines (CASCADE) in the error text
+DO $empty$
 DECLARE r record;
 BEGIN
   FOR r IN SELECT format('%I.%I', schemaname, matviewname) AS n FROM pg_matviews WHERE schemaname = current_schema() LOOP
@@ -110,13 +110,13 @@ BEGIN
     EXECUTE 'DROP SEQUENCE IF EXISTS ' || r.n || ' CASCADE';
   END LOOP;
 END
-$leeren$;`;
+$empty$;`;
 
 /**
  * psql: empties the schema and applies the dump in ONE transaction (pg_restore generates the SQL, psql executes it).
  */
 function psqlArgs() {
-  return ['--no-psqlrc', '--quiet', '--single-transaction', '-v', 'ON_ERROR_STOP=1', '--command', SCHEMA_LEEREN_SQL, '--file', '-'];
+  return ['--no-psqlrc', '--quiet', '--single-transaction', '-v', 'ON_ERROR_STOP=1', '--command', EMPTY_SCHEMA_SQL, '--file', '-'];
 }
 
 /** Have the SQL of the dump printed (no --single-transaction/--dbname: psql takes care of that). */
@@ -124,7 +124,7 @@ function restoreSqlArgs(file) {
   return ['--clean', '--if-exists', '--no-owner', '--no-privileges', '--file', '-', file];
 }
 
-const RESTORE_FEHLER = 'Restoring failed. The database is unchanged (the restore runs in one transaction). Details are in the instance error log.';
+const RESTORE_ERROR = 'Restoring failed. The database is unchanged (the restore runs in one transaction). Details are in the instance error log.';
 
 /**
  * pg_restore (SQL to stdout) → psql (empty the schema + apply the SQL) in one transaction.
@@ -224,7 +224,7 @@ function checkManifest(manifest, knownMigrations) {
   if (!Array.isArray(manifest.migrations) || typeof manifest.db_sha256 !== 'string') {
     return { ok: false, status: 400, reason: 'Manifest is incomplete' };
   }
-  // Markers such as "~update-unvollstaendig" (src/wartung.js) are not migrations
+  // Markers such as "~update-unvollstaendig" (src/updateProcedure.js) are not migrations
   const unknown = manifest.migrations.filter((id) => !String(id).startsWith('~') && !knownMigrations.includes(id));
   if (unknown.length) {
     return { ok: false, status: 409, reason: `The backup comes from a newer version (unknown migrations: ${unknown.join(', ')})` };
@@ -320,17 +320,17 @@ async function createBackupRaw({ kind, userId }) {
     const dumpFile = path.join(staging, 'db.dump');
     // Chain state and dump from the same snapshot: this way the state in the manifest matches the dump exactly
     // (the restore uses it to measure how many chain links would be missing afterwards)
-    const stand = await db.pool.connect();
+    const state = await db.pool.connect();
     let chain = [];
     let userIds = [];
     try {
-      await stand.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      await state.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       // The connection only holds the snapshot and rests while pg_dump runs; with large databases that takes longer
       // than the
       // idle limit of the pool (60 s) – otherwise the backup aborts with "idle-in-transaction timeout"
-      await stand.query('SET LOCAL idle_in_transaction_session_timeout = 0');
-      const snap = (await stand.query('SELECT pg_export_snapshot() AS id')).rows[0].id;
-      chain = (await stand.query(
+      await state.query('SET LOCAL idle_in_transaction_session_timeout = 0');
+      const snap = (await state.query('SELECT pg_export_snapshot() AS id')).rows[0].id;
+      chain = (await state.query(
         `SELECT c.id AS company_id,
                 (SELECT COUNT(*) FROM audit_chain a WHERE a.company_id = c.id)::int AS chain_links,
                 (SELECT a.hash FROM audit_chain a WHERE a.company_id = c.id ORDER BY a.seq DESC LIMIT 1) AS chain_last_hash,
@@ -338,14 +338,14 @@ async function createBackupRaw({ kind, userId }) {
                 (SELECT d.hash FROM archive_documents d WHERE d.company_id = c.id ORDER BY d.id DESC LIMIT 1) AS archive_last_hash
            FROM companies c ORDER BY c.id`
       )).rows;
-      userIds = (await stand.query('SELECT id FROM users ORDER BY id')).rows.map((r) => r.id);
+      userIds = (await state.query('SELECT id FROM users ORDER BY id')).rows.map((r) => r.id);
       await runTool(await pgTool('pg_dump', 'BELEGBAUM_PG_DUMP'), [...dumpArgs(dumpFile), `--snapshot=${snap}`], { env });
-      await stand.query('COMMIT');
+      await state.query('COMMIT');
     } catch (e) {
-      await stand.query('ROLLBACK').catch(() => {});
+      await state.query('ROLLBACK').catch(() => {});
       throw e;
     } finally {
-      stand.release();
+      state.release();
     }
     const uploadsCount = await copyFlatFiles(uploadDir(), path.join(staging, 'uploads'));
     const [version, migrations, companies] = await Promise.all([
@@ -385,7 +385,7 @@ async function createBackupRaw({ kind, userId }) {
   }
 }
 
-/** Creates a backup (`manual`, `auto` or `update` – the latter is created by `src/wartung.js` before migrations). */
+/** Creates a backup (`manual`, `auto` or `update` – the latter is created by `src/updateProcedure.js` before migrations). */
 async function createBackup({ kind = 'manual', userId = null } = {}) {
   if (!KINDS.includes(kind) || kind === 'pre-restore') throw httpError(400, 'Unknown backup type.');
   return withLock(() => createBackupTracked({ kind, userId }));
@@ -458,12 +458,12 @@ async function pruneAutoBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEEP 
  * @returns {Promise<string[]>} names of the deleted backups
  */
 async function pruneUpdateBackups(keep = Number(process.env.BELEGBAUM_BACKUP_KEEP_UPDATE || 5)) {
-  const marke = await db.get("SELECT 1 AS da FROM schema_migrations WHERE id LIKE '~%'").catch(() => null);
-  if (marke) return [];
-  const alle = (await listBackups()).filter((b) => b.kind === 'update');
-  const weg = alle.slice(Math.max(1, keep));
-  for (const b of weg) await deleteBackup(b.name);
-  return weg.map((b) => b.name);
+  const marker = await db.get("SELECT 1 AS da FROM schema_migrations WHERE id LIKE '~%'").catch(() => null);
+  if (marker) return [];
+  const all = (await listBackups()).filter((b) => b.kind === 'update');
+  const removed = all.slice(Math.max(1, keep));
+  for (const b of removed) await deleteBackup(b.name);
+  return removed.map((b) => b.name);
 }
 
 /** Versions of pg_dump and server – the major versions must match (see pgTool). */
@@ -556,61 +556,79 @@ async function readManifest(archivePath) {
  * @returns {Promise<{ firmen: { company_id: number, name: string, chain_links: number, archive_versions: number,
  *   abweichend: boolean }[], benutzer: { id: number, email: string }[] } | null>}
  */
-async function verlusteGegen(manifest) {
+async function lossesAgainst(manifest) {
   if (!manifest || !Array.isArray(manifest.chain)) return null;
-  const alt = new Map(manifest.chain.map((c) => [Number(c.company_id), c]));
-  const jetzt = await db.all(
+  const old = new Map(manifest.chain.map((c) => [Number(c.company_id), c]));
+  const now = await db.all(
     `SELECT c.id AS company_id, c.name,
             (SELECT COUNT(*) FROM audit_chain a WHERE a.company_id = c.id)::int AS chain_links,
             (SELECT COUNT(*) FROM archive_documents d WHERE d.company_id = c.id)::int AS archive_versions
        FROM companies c ORDER BY c.id`
   );
   /** Loss of one series (chain or archive): the count and, if known, check the hash of the last entry of the backup. */
-  const reihe = async (tabelle, ordnung, firma, aktuell, vorher, hashVorher) => {
-    if (!vorher) return { weg: aktuell, abweichend: false };
+  const series = async (table, order, company, current, before, hashBefore) => {
+    if (!before) return { removed: current, abweichend: false };
     // Shorter than the backup: the present chain is not its continuation (for instance after an earlier way back); how
     // much
     // of it is in the backup cannot be said without its list of hashes → upper limit
-    if (aktuell < vorher) return { weg: aktuell, abweichend: true };
-    if (hashVorher) {
-      const g = await db.get(`SELECT hash FROM ${tabelle} WHERE company_id=? ORDER BY ${ordnung} OFFSET ? LIMIT 1`, firma, vorher - 1);
-      if (!g || g.hash !== hashVorher) return { weg: aktuell, abweichend: true };
+    if (current < before) return { removed: current, abweichend: true };
+    if (hashBefore) {
+      const g = await db.get(`SELECT hash FROM ${table} WHERE company_id=? ORDER BY ${order} OFFSET ? LIMIT 1`, company, before - 1);
+      if (!g || g.hash !== hashBefore) return { removed: current, abweichend: true };
     }
-    return { weg: Math.max(0, aktuell - vorher), abweichend: false };
+    return { removed: Math.max(0, current - before), abweichend: false };
   };
-  const firmen = [];
-  for (const f of jetzt) {
-    const a = alt.get(Number(f.company_id));
-    const k = await reihe('audit_chain', 'seq', f.company_id, f.chain_links, a ? Number(a.chain_links) : 0, a && a.chain_last_hash);
-    const v = await reihe('archive_documents', 'id', f.company_id, f.archive_versions, a ? Number(a.archive_versions) : 0, a && a.archive_last_hash);
-    if (k.weg > 0 || v.weg > 0) firmen.push({ company_id: f.company_id, name: f.name, chain_links: k.weg, archive_versions: v.weg, abweichend: k.abweichend || v.abweichend });
+  const companies = [];
+  for (const f of now) {
+    const a = old.get(Number(f.company_id));
+    const k = await series('audit_chain', 'seq', f.company_id, f.chain_links, a ? Number(a.chain_links) : 0, a && a.chain_last_hash);
+    const v = await series('archive_documents', 'id', f.company_id, f.archive_versions, a ? Number(a.archive_versions) : 0, a && a.archive_last_hash);
+    if (k.removed > 0 || v.removed > 0) companies.push({ company_id: f.company_id, name: f.name, chain_links: k.removed, archive_versions: v.removed, abweichend: k.abweichend || v.abweichend });
   }
-  let benutzer = [];
+  let users = [];
   if (Array.isArray(manifest.user_ids)) {
-    const bekannt = new Set(manifest.user_ids.map(Number));
-    benutzer = (await db.all('SELECT id, email FROM users ORDER BY id')).filter((u) => !bekannt.has(Number(u.id)));
+    const known = new Set(manifest.user_ids.map(Number));
+    users = (await db.all('SELECT id, email FROM users ORDER BY id')).filter((u) => !known.has(Number(u.id)));
   }
-  return { firmen, benutzer };
+  return { firmen: companies, benutzer: users };
 }
 
 /** Is nothing lost? (`null` = unknown does not count as "nothing".) */
-function verlusteLeer(v) {
+function noLosses(v) {
   return !!v && v.firmen.length === 0 && v.benutzer.length === 0;
 }
 
-/** Losses as sentences for output and chain link. */
-function verlusteText(v) {
-  const zeilen = v.firmen.map((f) => {
-    const teile = [];
-    if (f.chain_links) teile.push(`${f.chain_links} Kettenglied${f.chain_links === 1 ? '' : 'er'}`);
-    if (f.archive_versions) teile.push(`${f.archive_versions} Archivversion${f.archive_versions === 1 ? '' : 'en'}`);
-    return `Firma ${f.company_id} (${f.name}): ${teile.join(' und ')}${f.abweichend ? ' (die Kette weicht von der Sicherung ab; die Zahl ist eine Obergrenze)' : ''}`;
+const LOSS_TEXTS = {
+  en: {
+    links: (n) => `${n} chain link${n === 1 ? '' : 's'}`,
+    versions: (n) => `${n} archive version${n === 1 ? '' : 's'}`,
+    company: (id, name, parts) => `Company ${id} (${name}): ${parts.join(' and ')}`,
+    differs: ' (the chain differs from the backup; the number is an upper limit)',
+    users: (n, names) => `${n} user${n === 1 ? '' : 's'} created after the backup (${names})`,
+  },
+  de: {
+    links: (n) => `${n} Kettenglied${n === 1 ? '' : 'er'}`,
+    versions: (n) => `${n} Archivversion${n === 1 ? '' : 'en'}`,
+    company: (id, name, parts) => `Firma ${id} (${name}): ${parts.join(' und ')}`,
+    differs: ' (die Kette weicht von der Sicherung ab; die Zahl ist eine Obergrenze)',
+    users: (n, names) => `${n} Benutzer, die nach der Sicherung angelegt wurden (${names})`,
+  },
+};
+
+/** Losses as sentences: English for the output, German for the chain link (chain texts are German). */
+function lossText(v, language = 'en') {
+  const t = LOSS_TEXTS[language];
+  const rows = v.firmen.map((f) => {
+    const parts = [];
+    if (f.chain_links) parts.push(t.links(f.chain_links));
+    if (f.archive_versions) parts.push(t.versions(f.archive_versions));
+    return t.company(f.company_id, f.name, parts) + (f.abweichend ? t.differs : '');
   });
   if (v.benutzer.length) {
-    const namen = v.benutzer.slice(0, 5).map((u) => u.email).join(', ') + (v.benutzer.length > 5 ? ' …' : '');
-    zeilen.push(`${v.benutzer.length} Benutzer, die nach der Sicherung angelegt wurden (${namen})`);
+    const names = v.benutzer.slice(0, 5).map((u) => u.email).join(', ') + (v.benutzer.length > 5 ? ' …' : '');
+    rows.push(t.users(v.benutzer.length, names));
   }
-  return zeilen;
+  return rows;
 }
 
 async function waitForScheduler(timeoutMs = 60000) {
@@ -642,7 +660,7 @@ async function readRestoreLog(limit = 50) {
 
 /**
  * Restores the entire instance from an archive.
- * `migrate: false` (only `scripts/wartung.js zurueck`): leave the state of the backup as it is – the way back to the
+ * `migrate: false` (only `scripts/maintenance.js rollback`): leave the state of the backup as it is – the way back to the
  * previous program version must not migrate to the new state again.
  * @param {{ archivePath: string, label: string, userId?: number|null, migrate?: boolean }} opts
  */
@@ -656,7 +674,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
     const staging = await fsp.mkdtemp(path.join(dir, '.restore-'));
     let entered = false;
     let preName = null;
-    let eingespielt = false; // from here on the database has changed; before that an abort has no consequences (one transaction)
+    let applied = false; // from here on the database has changed; before that an abort has no consequences (one transaction)
     try {
       const manifest = await extractAndValidate(archivePath, staging);
       // First switch to maintenance mode, then count losses and back up the present state: this way the backup and the
@@ -666,7 +684,7 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
       entered = true;
       await maintenance.waitForIdle({ exclude: 1 });
       await waitForScheduler();
-      const verluste = await verlusteGegen(manifest);
+      const losses = await lossesAgainst(manifest);
       const pre = await createBackupTracked({ kind: 'pre-restore', userId });
       entry.pre_restore_backup = pre.name;
       preName = pre.name;
@@ -676,10 +694,10 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
         await restoreInOneTransaction(path.join(staging, 'db.dump'), env);
       } catch (e) {
         // Raw text (pg_restore/psql) only to the error log; interface and API get a sentence people can understand
-        throw Object.assign(httpError(500, RESTORE_FEHLER), { roh: e.message });
+        throw Object.assign(httpError(500, RESTORE_ERROR), { raw: e.message });
       }
-      eingespielt = true;
-      const migriert = migrate ? ((await db.migrate()) || {}).applied || [] : [];
+      applied = true;
+      const migrated = migrate ? ((await db.migrate()) || {}).applied || [] : [];
       // A restore resets rows and deletion notes without creating any itself: apps must load everything again.
       await require('./sync').markReset(`backup_restored:${label}`);
       // After the restore, sessions that were valid at the time of the backup are valid again (passwords, removed
@@ -692,8 +710,8 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
       // Document the restore itself in the GoBD chain of every company and verify the chain.
       const actor = userId ? await db.get('SELECT id FROM users WHERE id=?', userId) : null;
       const message = `Datensicherung ${label} (Stand ${manifest.created_at}) wiederhergestellt; vorheriger Zustand gesichert in ${pre.name}` +
-        (migriert.length ? `; danach migriert: ${migriert.join(', ')}` : '') +
-        (verluste && !verlusteLeer(verluste) ? `; nicht in der Sicherung, nur in ${pre.name}: ${verlusteText(verluste).join('; ')}` : '');
+        (migrated.length ? `; danach migriert: ${migrated.join(', ')}` : '') +
+        (losses && !noLosses(losses) ? `; nicht in der Sicherung, nur in ${pre.name}: ${lossText(losses, 'de').join('; ')}` : '');
       const verify = [];
       for (const c of await db.all('SELECT id FROM companies ORDER BY id')) {
         await log(c.id, actor ? actor.id : null, 'system', null, 'backup_restored', message);
@@ -701,28 +719,28 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
         verify.push({ company_id: c.id, ok: v.ok });
       }
       // The log of the update runs records that this state was restored (ends an open update)
-      await require('./wartung').protokolliereRueckweg({ sicherung: label, quelle: migrate ? 'wiederherstellen' : 'zurueck' })
+      await require('./updateProcedure').recordRollback({ sicherung: label, quelle: migrate ? 'wiederherstellen' : 'zurueck' })
         .catch((e) => console.error(`Note: the update log could not be written (${e.message}).`));
       Object.assign(entry, { ok: true, backup_created_at: manifest.created_at, uploads_restored: uploads, verify });
       return {
         restored: label,
         backup_created_at: manifest.created_at,
         pre_restore_backup: pre.name,
-        migrated: migriert,
-        lost: verluste,
+        migrated: migrated,
+        lost: losses,
         verify,
         relogin: true,
       };
     } catch (e) {
       entry.error = e.message;
-      e.veraendert = eingespielt;
+      e.veraendert = applied;
       // Nothing was applied (one transaction, rolled back): the backup of the unchanged state is superfluous
-      if (!eingespielt && preName) {
+      if (!applied && preName) {
         await fsp.rm(path.join(dir, preName), { force: true }).catch(() => {});
         await fsp.rm(path.join(dir, sidecarName(preName)), { force: true }).catch(() => {});
         entry.pre_restore_backup = null;
       }
-      if (!e.status || e.status >= 500) monitoring.captureError(e.roh ? Object.assign(new Error(e.roh), { status: e.status }) : e, { source: 'restore' });
+      if (!e.status || e.status >= 500) monitoring.captureError(e.raw ? Object.assign(new Error(e.raw), { status: e.status }) : e, { source: 'restore' });
       throw e;
     } finally {
       if (entered) maintenance.leave();
@@ -743,9 +761,9 @@ module.exports = {
   restoreBackup,
   pruneUpdateBackups,
   readManifest,
-  verlusteGegen,
-  verlusteText,
-  verlusteLeer,
+  lossesAgainst,
+  lossText,
+  noLosses,
   readRestoreLog,
   toolsInfo,
   backupDir,

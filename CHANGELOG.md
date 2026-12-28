@@ -31,6 +31,11 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- The maintenance commands are English: `npm run db:check`, `node scripts/maintenance.js check|update|rollback|log|seal`
+  with English options and output, `scripts/create-account.js`, and the settings `BELEGBAUM_NOTICE`,
+  `BELEGBAUM_BLOCKED_TEXT`, `BELEGBAUM_DUNNING_MAX`, `BELEGBAUM_DUNNING_SECONDS` and `BELEGBAUM_UPDATE_ON_START`. All
+  former German names keep working (list in `docs/betrieb.md`). Exit codes, the fields of the `--json` output, the update
+  log and seals are unchanged; if you search the output for German text, adjust the search.
 - The API specification (`GET /api/openapi.json`) and its page `/docs` are English, including the names of the groups
   (tags). Paths, fields and status codes are unchanged.
 - The files an operator works with are English: `.env.example`, Docker and Compose files, workflows, shell scripts, the

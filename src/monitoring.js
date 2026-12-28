@@ -95,7 +95,7 @@ async function captureError(value, ctx = {}) {
   errorCounts.set(source, (errorCounts.get(source) || 0) + 1);
   try {
     const fp = fingerprint(err, source);
-    // The maintenance CLI (scripts/wartung.js) reports errors itself in plain text; the JSON line would be unreadable
+    // The maintenance CLI (scripts/maintenance.js) reports errors itself in plain text; the JSON line would be unreadable
     // there
     if (!process.env.BELEGBAUM_CLI) console.error(
       JSON.stringify({

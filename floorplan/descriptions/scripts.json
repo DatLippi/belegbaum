@@ -56,15 +56,15 @@
       "name": "E-Rechnungen prüfen",
       "description": "Prüft E-Rechnungen gegen die offiziellen Regeln: XML gegen Schema und Regelwerk, PDF gegen das Archivformat."
     },
-    "scripts/karte-saeubern.mjs": {
+    "scripts/clean-map.mjs": {
       "name": "Projektkarte säubern",
       "description": "Entfernt lokale Angaben wie Ordnerpfade, Server-Adresse und letzte Arbeiten aus der Projektkarte, bevor das Projekt veröffentlicht wird."
     },
-    "scripts/konto-anlegen.js": {
+    "scripts/create-account.js": {
       "name": "Konto von Hand anlegen",
       "description": "Legt auf dem Server ein neues Konto mit eigener Firma an und gibt ein Zufallspasswort aus, wenn die Selbstregistrierung zu ist."
     },
-    "scripts/wartung.js": {
+    "scripts/maintenance.js": {
       "name": "Wartungsbefehle",
       "description": "Befehle für Betreiber: Datenbank und Nachweiskette prüfen, ein Update einspielen oder die letzten Update-Läufe anzeigen; meldet am Rückgabewert, ob etwas verändert wurde."
     },

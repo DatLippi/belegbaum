@@ -642,7 +642,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   :root[dir="rtl"] .sidebar.open { transform: translateX(0); }
 }
 
-/* Notice line of the instance (BELEGBAUM_HINWEIS), e.g. "Beta test run · no transactions possible" */
+/* Notice line of the instance (BELEGBAUM_NOTICE), e.g. "Beta test run · no transactions possible" */
 #instance-notice {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
   padding: 6px 16px; text-align: center; font-size: 13px; line-height: 1.4;

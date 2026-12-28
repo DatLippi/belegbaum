@@ -4,10 +4,11 @@
  * Feedback button of the interface.
  *
  * `BELEGBAUM_FEEDBACK` determines where feedback goes:
- * - empty or `intern` (default): into the table `feedback` of this instance; the operator reads it with
+ * - empty or `internal` (default): into the table `feedback` of this instance; the operator reads it with
  *   `deploy/belegbaum-host feedback`. Also works in offline mode.
  * - an https address (e.g. the issue page of the repo on GitHub): the button opens this page.
- * - `aus`: no button.
+ * - `off`: no button.
+ * The API keeps the values `intern` and `aus` in `mode`; clients rely on them.
  *
  * `BELEGBAUM_FEEDBACK_MAIL` (comma-separated list): with internal feedback, a notification also goes to these
  * addresses,
@@ -17,14 +18,15 @@
  */
 
 const db = require('./db');
+const { readEnv } = require('./envAliases');
 
 const KINDS = ['bug', 'stoert', 'idee'];
 
 /** `{ mode: 'intern' }`, `{ mode: 'link', url }` or `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
 function target(env = process.env) {
-  const v = String(env.BELEGBAUM_FEEDBACK || '').trim();
-  if (!v || v.toLowerCase() === 'intern') return { mode: 'intern' };
-  if (['aus', 'off', '0', 'false'].includes(v.toLowerCase())) return { mode: 'aus' };
+  const v = readEnv('BELEGBAUM_FEEDBACK', env).trim();
+  if (!v || v.toLowerCase() === 'internal') return { mode: 'intern' };
+  if (['off', '0', 'false'].includes(v.toLowerCase())) return { mode: 'aus' };
   if (/^https:\/\/[^\s"'<>]+$/i.test(v)) return { mode: 'link', url: v };
   return { mode: 'intern' };
 }

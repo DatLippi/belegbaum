@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { readEnv } = require('./envAliases');
 
 /**
  * Determines the client IP.
@@ -33,18 +34,18 @@ function ipv6Groups(ip) {
 
 /**
  * IP address for the request log, controlled by `BELEGBAUM_LOG_IP`:
- * `gekuerzt` (default) shortens IPv4 to /24 (last part 0) and IPv6 to /48, so that the log contains no complete IP
- * address (data protection) and network and clustering remain recognisable; `voll` writes the whole address,
- * `aus` omits the field (returns `undefined`). Rate limits and the login lock still use the full address, but only in
+ * `short` (default) shortens IPv4 to /24 (last part 0) and IPv6 to /48, so that the log contains no complete IP
+ * address (data protection) and network and clustering remain recognisable; `full` writes the whole address,
+ * `off` omits the field (returns `undefined`). Rate limits and the login lock still use the full address, but only in
  * memory or as a hash.
  * @param {import('express').Request} req
  * @param {NodeJS.ProcessEnv} [env]
  */
 function logIp(req, env = process.env) {
-  const mode = String(env.BELEGBAUM_LOG_IP || 'gekuerzt').trim().toLowerCase();
-  if (mode === 'aus' || mode === 'off' || mode === '0') return undefined;
+  const mode = (readEnv('BELEGBAUM_LOG_IP', env) || 'short').trim().toLowerCase();
+  if (mode === 'off' || mode === '0') return undefined;
   const ip = clientIp(req);
-  if (mode === 'voll' || mode === 'full') return ip;
+  if (mode === 'full') return ip;
   if (ip.includes(':')) {
     return `${ipv6Groups(ip).slice(0, 3).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/48`;
   }
