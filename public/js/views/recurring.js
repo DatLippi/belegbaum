@@ -34,11 +34,10 @@ export function itemRows(items = []) {
 }
 
 /** kind: 'invoice' (invoices) or 'quote' (quotes, endpoint /recurring-quotes). */
-async function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
+function openRecurringModal(rec, { clients, snippets }, onSaved, kind = 'invoice') {
   const isEdit = !!rec;
   const isQuote = kind === 'quote';
   const base = isQuote ? '/recurring-quotes' : '/recurring';
-  const snippets = await loadSnippets();
   openModal({
     title: at(isEdit ? 'recurring.modal.title_edit' : isQuote ? 'recurring.modal.title_quote' : 'recurring.modal.title_invoice'),
     wide: true,
@@ -115,12 +114,14 @@ export async function renderRecurring(container, ctx) {
   const cur = ctx.company.currency;
   const draw = async () => {
     container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
-    const [rows, recQuotes, clients, recExp] = await Promise.all([
+    const [rows, recQuotes, clients, recExp, snippets] = await Promise.all([
       api.get('/recurring').then((r) => r.data),
       api.get('/recurring-quotes').then((r) => r.data),
       api.get('/clients').then((r) => r.data),
       api.get('/recurring-expenses').then((r) => r.data).catch(() => []),
+      loadSnippets(),
     ]);
+    const choices = { clients, snippets };
     container.innerHTML = html`
       <div class="toolbar">
         <div style="flex:1"></div>
@@ -193,8 +194,8 @@ export async function renderRecurring(container, ctx) {
         })
       );
     $$('[data-delrexp]', container).forEach((b) => (b.onclick = async () => { await api.del(`/recurring-expenses/${b.dataset.delrexp}`); draw(); }));
-    $('#new-rec', container).onclick = () => openRecurringModal(null, clients, draw);
-    $('#new-recq', container).onclick = () => openRecurringModal(null, clients, draw, 'quote');
+    $('#new-rec', container).onclick = () => openRecurringModal(null, choices, draw);
+    $('#new-recq', container).onclick = () => openRecurringModal(null, choices, draw, 'quote');
     $('#run-recq', container).onclick = async () => {
       const res = await api.post('/recurring-quotes/run');
       toast(
@@ -206,7 +207,7 @@ export async function renderRecurring(container, ctx) {
       draw();
     };
     $$('[data-edit-q]', container).forEach((b) => {
-      b.onclick = async () => openRecurringModal((await api.get(`/recurring-quotes/${b.dataset.editQ}`)).data, clients, draw, 'quote');
+      b.onclick = async () => openRecurringModal((await api.get(`/recurring-quotes/${b.dataset.editQ}`)).data, choices, draw, 'quote');
     });
     $$('[data-del-q]', container).forEach((b) => {
       b.onclick = async () => {
@@ -224,7 +225,7 @@ export async function renderRecurring(container, ctx) {
     $$('[data-edit]', container).forEach((b) => {
       b.onclick = async () => {
         const rec = (await api.get(`/recurring/${b.dataset.edit}`)).data;
-        openRecurringModal(rec, clients, draw);
+        openRecurringModal(rec, choices, draw);
       };
     });
     $$('[data-del]', container).forEach((b) => {

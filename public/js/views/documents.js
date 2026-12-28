@@ -424,7 +424,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       if (missing.length && !(await askIncomplete(at('documents.mail.issues_draft'), at('documents.incomplete.write_anyway')))) return;
       sendBtn.disabled = true;
       try {
-        await openMailDialog(d, { issues: canIssue, onSent: () => renderDocumentDetail(container, ctx, kind, id) });
+        await openMailDialog(d, { issues: canIssue, busy: (on) => { sendBtn.disabled = on; }, onSent: () => { if (sendBtn.isConnected) renderDocumentDetail(container, ctx, kind, id); } });
       } catch (e) {
         toast(e.message, 'error');
       } finally {
@@ -694,9 +694,10 @@ function openApplyDepositsModal(inv, cur, onDone) {
 /**
  * Mail with an invoice: choose a template, adjust subject and message, send. The recipient is the client's address.
  * @param {any} d invoice
- * @param {{ issues: boolean, onSent: () => void }} o `issues`: sending issues the draft
+ * @param {{ issues: boolean, busy: (on: boolean) => void, onSent: () => void }} o `issues`: sending issues the draft;
+ *   `busy`: a mail is on its way, even if the dialog has been closed meanwhile
  */
-async function openMailDialog(d, { issues, onSent }) {
+async function openMailDialog(d, { issues, busy, onSent }) {
   const load = async (/** @type {string} */ template) => (await api.get(`/invoices/${d.id}/email${qs({ template_id: template })}`)).data;
   const [mail, snippets] = await Promise.all([load(''), loadSnippets()]);
   openModal({
@@ -746,12 +747,14 @@ async function openMailDialog(d, { issues, onSent }) {
           (subject.value.trim() ? text : subject).focus();
           return toast(at('documents.mail.empty'), 'error');
         }
-        send.disabled = true;
+        // Nothing may start a second mail while this one is on its way
+        const lock = (/** @type {boolean} */ on) => { busy(on); send.disabled = on; if (select) select.disabled = on; };
+        lock(true);
         try {
           const res = await api.post(`/invoices/${d.id}/email`, { subject: subject.value, body: text.value });
           // Not delivered: the dialog stays open, so that the text is not lost
           if (res.status === 'failed') {
-            send.disabled = false;
+            lock(false);
             return toast(res.error ? at('documents.mail.failed', { error: res.error }) : res.message, 'error');
           }
           toast(res.message || at('documents.toast.email_processed'), 'success');
@@ -759,7 +762,7 @@ async function openMailDialog(d, { issues, onSent }) {
           onSent();
         } catch (err) {
           toast(err.message, 'error');
-          send.disabled = false;
+          lock(false);
         }
       };
     },

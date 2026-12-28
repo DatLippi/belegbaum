@@ -20,6 +20,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 - With several mail templates of the same type, Belegbaum always used the oldest. One of them is now marked “Used
   automatically”; for existing companies that is still the oldest until you pick another. After deleting it, the built-in
   text applies.
+- An invoice mail no longer goes out without its PDF when the PDF cannot be created. The draft then stays a draft.
 - Invoices could not be sent from the interface when the client had more than one email address.
 
 ### Changed

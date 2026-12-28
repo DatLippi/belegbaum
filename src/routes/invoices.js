@@ -94,12 +94,9 @@ async function emailInvoice(company, inv, user, opts = {}) {
   const body = opts.body || mailText.body;
   let attachments = [];
   if (opts.attach_pdf !== false) {
-    try {
-      await docs.attachCreditFor(company.id, inv);
-      attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
-    } catch (_) {
-      /* the PDF is optional */
-    }
+    // Without its PDF the mail must not go out: an error here ends the sending, and a draft stays a draft
+    await docs.attachCreditFor(company.id, inv);
+    attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
   }
   const mail = await sendMail(company, { to, subject, text: body, attachments, entity: 'invoice', entityId: inv.id });
   // Only a delivered sending (or a simulated one without SMTP) issues the draft – conditionally, so that parallel

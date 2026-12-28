@@ -17,6 +17,14 @@ mailer.sendMail = async (company, msg) => {
   return originalSendMail(company, msg);
 };
 
+const pdfService = require('../../src/pdfService');
+const originalPdf = pdfService.generateInvoicePdf;
+let pdfFails = false;
+pdfService.generateInvoicePdf = async (...args) => {
+  if (pdfFails) throw new Error('no PDF');
+  return originalPdf(...args);
+};
+
 const { startApp, seedUser } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
@@ -60,6 +68,7 @@ test.beforeEach(async () => {
 
 test.after(async () => {
   mailer.sendMail = originalSendMail;
+  pdfService.generateInvoicePdf = originalPdf;
   if (app) await app.close();
 });
 
@@ -148,6 +157,19 @@ test('mail preview: filled in, with the chosen template; sending takes over temp
   assert.equal(sent.length, 0);
   assert.equal((await as.viewer.get(url)).status, 403);
   assert.equal((await as.other.get(url)).status, 404);
+});
+
+test('without its PDF an invoice mail does not go out and the draft stays a draft', opts, async () => {
+  const inv = await draft();
+  pdfFails = true;
+  try {
+    assert.equal((await as.owner.post(`/api/invoices/${inv.id}/email`, {})).status, 500);
+  } finally {
+    pdfFails = false;
+  }
+  assert.equal(sent.length, 0);
+  assert.equal((await as.owner.get(`/api/invoices/${inv.id}`)).data.data.status, 'draft');
+  assert.equal((await as.owner.post(`/api/invoices/${inv.id}/email`, {})).status, 200);
 });
 
 test('migration: the oldest template of each kind stays the one in use', opts, async () => {

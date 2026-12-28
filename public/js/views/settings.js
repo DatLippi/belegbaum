@@ -699,7 +699,10 @@ function tplModal(t, all, onSaved) {
       suggest();
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
-        const data = { ...formToObject(body.querySelector('form')), is_default: isDefault.checked };
+        const data = formToObject(body.querySelector('form'));
+        delete data.is_default;
+        // Only a changed tick counts, so that an old view does not take the mark back from another template
+        if (!isEdit || isDefault.checked !== t.is_default) data.is_default = isDefault.checked;
         isEdit ? await api.put(`/email/templates/${t.id}`, data) : await api.post('/email/templates', data);
         toast(at('settings.email.tpl.toast.saved'), 'success');
         close();

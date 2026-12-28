@@ -13,6 +13,7 @@ test('insertSnippet: at the end on its own line, at the cursor, or instead of th
   assert.deepEqual(insertSnippet('', 'New'), { value: 'New', cursor: 3 });
   assert.deepEqual(insertSnippet('Old', 'New'), { value: 'Old\nNew', cursor: 7 });
   assert.deepEqual(insertSnippet('Old\n', 'New'), { value: 'Old\nNew', cursor: 7 });
+  assert.deepEqual(insertSnippet('Old', 'New', 3, 3), { value: 'Old\nNew', cursor: 7 }, 'two snippets one after the other');
   assert.deepEqual(insertSnippet('ab', 'X', 1, 1), { value: 'aXb', cursor: 2 });
   assert.deepEqual(insertSnippet('ab', 'X', 0, 2), { value: 'X', cursor: 1 });
   assert.deepEqual(insertSnippet('ab', '$&', 0, 0), { value: '$&ab', cursor: 2 }, 'no replacement patterns');

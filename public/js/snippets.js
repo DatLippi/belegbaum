@@ -16,15 +16,15 @@ export const SNIPPET_FIELDS = ['', 'notes', 'terms', 'footer', 'mail'];
 export const loadSnippets = () => api.get('/text-snippets').then((r) => r.data, () => []);
 
 /**
- * Text and cursor position after inserting. Without a cursor (`start` null) the snippet goes to the end, on a line of its
- * own; a selection is replaced.
+ * Text and cursor position after inserting. At the end, or without a cursor (`start` null), the snippet starts on a line of
+ * its own; a selection is replaced.
  * @param {string} value
  * @param {string} snippet
  * @param {number|null} start
  * @param {number|null} end
  */
 export function insertSnippet(value, snippet, start = null, end = start) {
-  if (start === null) {
+  if (start === null || start === value.length) {
     const gap = value && !value.endsWith('\n') ? '\n' : '';
     return { value: value + gap + snippet, cursor: value.length + gap.length + snippet.length };
   }
