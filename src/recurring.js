@@ -4,6 +4,7 @@ const db = require('./db');
 const docs = require('./documents');
 const { clientWithoutSecrets } = require('./redact');
 const archive = require('./archive');
+const { readServicePeriod, recurringServiceDates } = require('./serviceDate');
 const { log, businessToday, addDays, assertPeriodOpen } = require('./utils');
 
 const FREQUENCIES = { daily: 'Täglich', weekly: 'Wöchentlich', monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich' };
@@ -48,8 +49,9 @@ async function createRecurring(company, data) {
   return db.tx(async (t) => {
     const info = await t.run(
       `INSERT INTO recurring_invoices (company_id, client_id, number, frequency, interval_count, start_date, next_run_date,
-        end_date, remaining_cycles, auto_send, status, notes, terms, footer, discount, is_amount_discount, currency, due_days)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        end_date, remaining_cycles, auto_send, status, notes, terms, footer, discount, is_amount_discount, currency, due_days,
+        service_period)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       company.id,
       data.client_id,
       data.number || '',
@@ -67,7 +69,8 @@ async function createRecurring(company, data) {
       Number(data.discount) || 0,
       !!data.is_amount_discount,
       data.currency || company.currency || 'EUR',
-      Number(data.due_days) || company.payment_terms_days || 14
+      Number(data.due_days) || company.payment_terms_days || 14,
+      readServicePeriod(data.service_period)
     );
     const id = info.lastInsertRowid;
     let order = 0;
@@ -96,7 +99,7 @@ async function updateRecurring(company, id, data) {
     await t.run(
       `UPDATE recurring_invoices SET client_id=?, number=?, frequency=?, interval_count=?, next_run_date=?,
         end_date=?, remaining_cycles=?, auto_send=?, status=?, notes=?, terms=?, footer=?, discount=?,
-        is_amount_discount=?, currency=?, due_days=? WHERE id=?`,
+        is_amount_discount=?, currency=?, due_days=?, service_period=? WHERE id=?`,
       data.client_id ?? existing.client_id,
       data.number ?? existing.number,
       data.frequency || existing.frequency,
@@ -114,6 +117,7 @@ async function updateRecurring(company, id, data) {
       data.is_amount_discount !== undefined ? !!data.is_amount_discount : existing.is_amount_discount,
       data.currency || existing.currency,
       Number(data.due_days) || existing.due_days,
+      readServicePeriod(data.service_period, existing.service_period),
       id
     );
     if (data.items) {
@@ -159,7 +163,7 @@ async function runDue(company) {
         const nextRun = computeNextRun(rec.next_run_date, rec.frequency, rec.interval_count);
         const exhausted = (rec.remaining_cycles > 0 && remaining === 0) || (rec.end_date && nextRun > rec.end_date);
         const claimed = await t.run(
-          `UPDATE recurring_invoices SET next_run_date=?, remaining_cycles=?, generated_count=generated_count+1, status=?
+          `UPDATE recurring_invoices SET next_run_date=?, last_run_date=next_run_date, remaining_cycles=?, generated_count=generated_count+1, status=?
            WHERE id=? AND company_id=? AND status='active' AND next_run_date=?`,
           nextRun,
           remaining,
@@ -171,11 +175,19 @@ async function runDue(company) {
         if (!claimed.changes) return null; // already created by another run
         assertPeriodOpen(company, rec.next_run_date);
         const items = await t.all('SELECT * FROM recurring_invoice_items WHERE recurring_invoice_id=? ORDER BY sort_order', rec.id);
+        // Without gaps also after a run on the 31st, whose next run overflows into the following month
+        const follows = rec.last_run_date && computeNextRun(rec.last_run_date, rec.frequency, rec.interval_count) === rec.next_run_date;
+        const service = recurringServiceDates(rec.service_period, {
+          date: rec.next_run_date, next: nextRun, last: follows ? rec.last_run_date : null, frequency: rec.frequency, count: rec.interval_count,
+        });
+        // An intra-Community invoice without a date of supply has no valid e-invoice: leave it as a draft to complete
+        const incomplete = !service.service_from && (await docs.resolveTaxMode(t, company, rec)) === 'intra_eu';
         return docs.createInvoiceTx(t, company, {
           client_id: rec.client_id,
           invoice_date: rec.next_run_date,
           due_date: addDays(rec.next_run_date, rec.due_days || 14),
-          status: rec.auto_send ? 'sent' : 'draft',
+          ...service,
+          status: rec.auto_send && !incomplete ? 'sent' : 'draft',
           notes: rec.notes,
           terms: rec.terms,
           footer: rec.footer,

@@ -2,6 +2,7 @@
 
 const db = require('./db');
 const { isDiscountExempt } = require('./utils');
+const { serviceDates } = require('./serviceDate');
 
 /*
  * Formula injection: Excel/LibreOffice evaluate cells that start with = + - @ tab or CR as a formula (=HYPERLINK(…),
@@ -309,6 +310,13 @@ function xrechnungIssues(invoice, company, client, items = [], opts = {}) {
     warn('client.buyer_reference', 'The client has no Leitweg-ID/buyer reference – mandatory for public-sector clients; “n/a” is entered.');
   }
 
+  // The date of supply is mandatory on an invoice (§ 14 Abs. 4 Nr. 6 UStG); EN 16931 requires it only for
+  // intra-Community supplies (BR-IC-11). A deposit invoice is issued before the supply.
+  if (!serviceDates(invoice)) {
+    if (mode === 'intra_eu') err('invoice.service_date', 'The date of supply is missing (mandatory for intra-community supplies).');
+    else if (!isCredit && !invoice.is_deposit && !invoice.service_date_legacy) warn('invoice.service_date', 'The date of supply of the invoice is missing.');
+  }
+
   const payable = xrechnungTotals(invoice, items).payable;
   if (!isCredit && payable > 0) {
     // Formally valid even without bank details (payment means "not specified"), but the recipient cannot transfer
@@ -472,13 +480,21 @@ function xrechnung(invoice, company, client, items) {
       : `<cac:PaymentMeans><cbc:PaymentMeansCode>1</cbc:PaymentMeansCode></cac:PaymentMeans>`;
   const paymentTerms = has(invoice.terms) ? `<cac:PaymentTerms><cbc:Note>${xmlEscape(invoice.terms)}</cbc:Note></cac:PaymentTerms>` : '';
 
-  // Intra-community supply: delivery date and destination country are mandatory (BR-IC-11/12)
-  const delivery =
-    mode === 'intra_eu'
-      ? `<cac:Delivery><cbc:ActualDeliveryDate>${dateStr(invoice.invoice_date)}</cbc:ActualDeliveryDate><cac:DeliveryLocation>${address(client)
-          .replace('<cac:PostalAddress>', '<cac:Address>')
-          .replace('</cac:PostalAddress>', '</cac:Address>')}</cac:DeliveryLocation></cac:Delivery>`
+  // Date of supply: a single day as the delivery date (BT-72), a period as the invoicing period (BG-14)
+  const service = serviceDates(invoice);
+  const invoicePeriod =
+    service && service.period
+      ? `<cac:InvoicePeriod><cbc:StartDate>${service.from}</cbc:StartDate><cbc:EndDate>${service.to}</cbc:EndDate></cac:InvoicePeriod>`
       : '';
+  const deliveryDate = service && !service.period ? `<cbc:ActualDeliveryDate>${service.from}</cbc:ActualDeliveryDate>` : '';
+  // Intra-community supply: one of the two and the destination country are mandatory (BR-IC-11/12)
+  const deliveryLocation =
+    mode === 'intra_eu'
+      ? `<cac:DeliveryLocation>${address(client)
+          .replace('<cac:PostalAddress>', '<cac:Address>')
+          .replace('</cac:PostalAddress>', '</cac:Address>')}</cac:DeliveryLocation>`
+      : '';
+  const delivery = deliveryDate || deliveryLocation ? `<cac:Delivery>${deliveryDate}${deliveryLocation}</cac:Delivery>` : '';
 
   const ns = isCredit ? 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2' : 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
   // Header: for invoices the due date (BT-9) before the type code; the UBL CreditNote has no DueDate at document level
@@ -498,6 +514,7 @@ function xrechnung(invoice, company, client, items) {
   ${has(invoice.notes) ? `<cbc:Note>${xmlEscape(invoice.notes)}</cbc:Note>` : ''}
   <cbc:DocumentCurrencyCode>${currency}</cbc:DocumentCurrencyCode>
   <cbc:BuyerReference>${xmlEscape(buyerReference)}</cbc:BuyerReference>
+  ${invoicePeriod}
   ${orderRef}
   ${billingRefs}
   <cac:AccountingSupplierParty>${supplier}</cac:AccountingSupplierParty>

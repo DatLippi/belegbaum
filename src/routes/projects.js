@@ -482,10 +482,14 @@ router.post('/time/invoice', async (req, res) => {
       discount: 0,
     };
   });
+  const days = entries.map((e) => String(e.entry_date).slice(0, 10)).sort();
   const data = {
     client_id: clientId,
     invoice_date: b.invoice_date || businessToday(),
     due_date: b.due_date || '',
+    // The period worked, unless the caller states another one
+    service_from: b.service_from || b.service_to || days[0],
+    service_to: b.service_to || b.service_from || days[days.length - 1],
     status: 'draft',
     currency: b.currency || req.company.currency,
     items,

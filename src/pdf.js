@@ -208,6 +208,13 @@ function drawHeader(ctx) {
     align: 'right',
   });
   let metaY = m.y + 2 * m.step;
+  // Date of supply (§ 14 Abs. 4 Nr. 6 UStG)
+  if (doc.service) {
+    const { from, to, period } = doc.service;
+    const text = period ? `${tr('service_period')}: ${dfmt(from)} – ${dfmt(to)}` : `${tr('service_date')}: ${dfmt(from)}`;
+    pdf.text(text, 300, metaY, { width: 245, align: 'right' });
+    metaY += m.step;
+  }
   if (!isQuote && doc.due_date) {
     pdf.text(`${tr('due_date')}: ${dfmt(doc.due_date)}`, 300, metaY, { width: 245, align: 'right' });
     metaY += m.step;

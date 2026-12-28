@@ -190,25 +190,26 @@ test('vendors and time entries: duplicates, formats of the duration, default hou
 
 test('invoices: draft with a new number, line items, note, archive + audit chain', opts, async () => {
   const csv = [
-    'Rechnungsnummer;Kunde;Datum;Fällig;Beschreibung;Menge;Einzelpreis;Steuersatz;Rabatt;Notiz',
-    'ALT-1001;Alpha GmbH;15.01.2025;29.01.2025;Webentwicklung;10;100;19;;Aus Altsystem',
-    'ALT-1001;;;;Hosting;1;50;0;;',
-    'ALT-1002;Unbekannter Kunde;2025-02-01;;Leistung;1;10;19;;',
-    'ALT-1003;Alpha GmbH;2025-02-01;;;1;10;19;;',
-    ';Alpha GmbH;2025-02-01;;Ohne Nummer;1;10;19;;',
-    'ALT-1004;Alpha GmbH;2025-02-02;;Leistung;1;200;19;;',
+    'Rechnungsnummer;Kunde;Datum;Fällig;Leistung von;Leistung bis;Beschreibung;Menge;Einzelpreis;Steuersatz;Rabatt;Notiz',
+    'ALT-1001;Alpha GmbH;15.01.2025;29.01.2025;02.01.2025;14.01.2025;Webentwicklung;10;100;19;;Aus Altsystem',
+    'ALT-1001;;;;;;Hosting;1;50;0;;',
+    'ALT-1002;Unbekannter Kunde;2025-02-01;;;;Leistung;1;10;19;;',
+    'ALT-1003;Alpha GmbH;2025-02-01;;;;;1;10;19;;',
+    ';Alpha GmbH;2025-02-01;;;;Ohne Nummer;1;10;19;;',
+    'ALT-1004;Alpha GmbH;2025-02-02;;;;Leistung;1;200;19;;',
+    'ALT-1005;Alpha GmbH;2025-02-02;;2025-02-02;2025-02-01;Leistung;1;200;19;;',
   ].join('\n');
   const dry = await imp(a, 'invoices', csv, '?dry_run=1');
   assert.equal(dry.data.data.created, 2);
-  assert.equal(dry.data.data.errors.length, 3);
+  assert.equal(dry.data.data.errors.length, 4);
   assert.equal(await count('invoices'), 0, 'a dry run creates nothing');
 
   const auditBefore = (await a.get('/api/audit/stats')).data;
   const res = await imp(a, 'invoices', csv);
   const d = res.data.data;
   assert.equal(d.created, 2);
-  assert.equal(d.skipped, 3);
-  assert.deepEqual(d.errors.map((e) => e.row), [3, 4, 5]);
+  assert.equal(d.skipped, 4);
+  assert.deepEqual(d.errors.map((e) => e.row), [3, 4, 5, 7], 'row 7: the service period ends before it starts');
   assert.equal(d.documents.length, 2);
   assert.equal(d.documents[0].source, 'ALT-1001');
   assert.notEqual(d.documents[0].number, 'ALT-1001', 'new number from the number range');
@@ -221,6 +222,9 @@ test('invoices: draft with a new number, line items, note, archive + audit chain
   assert.match(inv.notes, /Aus Altsystem/);
   assert.match(inv.notes, /Import: ALT-1001/);
   assert.equal(String(inv.invoice_date).slice(0, 10), '2025-01-15');
+  assert.deepEqual([inv.service_from, inv.service_to], ['2025-01-02', '2025-01-14']);
+  const other = (await a.get(`/api/invoices/${d.documents[1].id}`)).data.data;
+  assert.equal(other.service_from, null, 'nothing is invented when the column is empty');
 
   const archived = await db.get("SELECT COUNT(*)::int AS n FROM archive_documents WHERE company_id=? AND entity='invoice' AND entity_id=?", companyA.id, inv.id);
   assert.ok(archived.n >= 1, 'document archived');

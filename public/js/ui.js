@@ -86,6 +86,11 @@ export function date(iso) {
   return fmtDate(iso);
 }
 
+/** A day or a period: “from – to”, a single date if both are equal. */
+export function dateRange(from, to) {
+  return to && to !== from ? `${date(from)} – ${date(to)}` : date(from);
+}
+
 export function monthLabel(ym) {
   const [y, m] = ym.split('-');
   return `${at(`common.month.short.${Number(m)}`)} ${String(y).slice(2)}`;

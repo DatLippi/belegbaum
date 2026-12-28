@@ -151,7 +151,7 @@ const xrCompany = {
 };
 const xrClient = { name: 'Kunde AG', email: 'einkauf@kunde.de', city: 'Hamburg', postal_code: '20095', country: 'DE', vat_number: 'DE987654321' };
 const xrItems = [{ description: 'Beratung', quantity: 2, unit_price: 100, tax_rate: 19, line_total: 200 }];
-const xrInvoice = { number: 'RE-10', invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar in 14 Tagen.' };
+const xrInvoice = { number: 'RE-10', invoice_date: '2026-09-01', service_from: '2026-08-28', service_to: '2026-08-28', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar in 14 Tagen.' };
 
 test('countryCode / validIban / bankAccount', () => {
   assert.equal(countryCode('Deutschland'), 'DE');
@@ -194,8 +194,29 @@ test('xrechnung: tax modes – reverse charge (AE), intra-Community (K), export 
   assert.match(rc, /<cbc:PayableAmount currencyID="EUR">1000\.00</);
   const ic = xrechnung({ ...xrInvoice, tax_mode: 'intra_eu' }, xrCompany, { ...xrClient, country: 'Frankreich', city: 'Paris', postal_code: '75001', vat_number: 'FR12345678901' }, zero);
   assert.match(ic, /<cbc:ID>K<\/cbc:ID>/);
-  assert.match(ic, /<cac:Delivery><cbc:ActualDeliveryDate>2026-09-01<\/cbc:ActualDeliveryDate><cac:DeliveryLocation>[\s\S]*<cbc:IdentificationCode>FR</);
+  assert.match(ic, /<cac:Delivery><cbc:ActualDeliveryDate>2026-08-28<\/cbc:ActualDeliveryDate><cac:DeliveryLocation>[\s\S]*<cbc:IdentificationCode>FR</);
   assert.match(xrechnung({ ...xrInvoice, tax_mode: 'export' }, xrCompany, { ...xrClient, country: 'USA' }, zero), /<cbc:TaxExemptionReasonCode>VATEX-EU-G</);
+});
+
+test('xrechnung: date of supply as delivery date (BT-72) or invoicing period (BG-14), never invented', () => {
+  const none = { ...xrInvoice, service_from: null, service_to: null };
+  const period = { ...xrInvoice, service_from: '2026-08-01', service_to: '2026-08-31' };
+  assert.match(xrechnung(xrInvoice, xrCompany, xrClient, xrItems), /<cac:Delivery><cbc:ActualDeliveryDate>2026-08-28<\/cbc:ActualDeliveryDate><\/cac:Delivery>/);
+  const xml = xrechnung({ ...period, po_number: 'PO-7' }, xrCompany, xrClient, xrItems);
+  // Order of the UBL schema: BuyerReference, InvoicePeriod, OrderReference
+  assert.match(xml, /<\/cbc:BuyerReference>\s*<cac:InvoicePeriod><cbc:StartDate>2026-08-01<\/cbc:StartDate><cbc:EndDate>2026-08-31<\/cbc:EndDate><\/cac:InvoicePeriod>\s*<cac:OrderReference>/);
+  assert.doesNotMatch(xml, /<cac:Delivery>/);
+  assert.doesNotMatch(xrechnung(none, xrCompany, xrClient, xrItems), /<cac:Delivery>|InvoicePeriod/);
+
+  const field = (invoice) => xrechnungIssues(invoice, xrCompany, xrClient, xrItems).filter((i) => i.field === 'invoice.service_date').map((i) => i.level);
+  assert.deepEqual(field(none), ['warning']);
+  assert.deepEqual(field({ ...none, is_deposit: true }), [], 'a deposit invoice comes before the supply');
+  assert.deepEqual(field({ ...none, tax_mode: 'intra_eu' }), ['error']);
+  assert.doesNotMatch(xrechnung({ ...none, tax_mode: 'intra_eu' }, xrCompany, xrClient, xrItems), /ActualDeliveryDate/);
+  // Issued before the field existed: the e-invoice stays as it was
+  const legacy = { ...none, tax_mode: 'intra_eu', service_date_legacy: true };
+  assert.deepEqual(field(legacy), []);
+  assert.match(xrechnung(legacy, xrCompany, xrClient, xrItems), /<cbc:ActualDeliveryDate>2026-09-01</);
 });
 
 test('xrechnung: credit note as UBL CreditNote 381 with a reference to the original invoice', () => {

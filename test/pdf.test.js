@@ -95,6 +95,15 @@ test('designs: all three create a valid PDF with the text of the document', asyn
   }
 });
 
+test('date of supply: a single day, a period or nothing (DE + EN)', async () => {
+  const text = async (service, locale = 'de') => pdfText(await raw({ ...sampleDoc(), service }, { company: { ...opts.company, locale } }));
+  assert.match(await text({ from: '2026-01-03', to: '2026-01-03', period: false }), /Leistungsdatum: 03\.01\.2026/);
+  const period = { from: '2025-12-01', to: '2025-12-31', period: true };
+  assert.match(await text(period), /Leistungszeitraum: 01\.12\.2025 . 31\.12\.2025/);
+  assert.match(await text(period, 'en'), /Service period: 12\/01\/2025 . 12\/31\/2025/);
+  assert.doesNotMatch(await text(null), /Leistungs(datum|zeitraum)/);
+});
+
 test('designs: classic is the default, unknown values fall back to it', async () => {
   const base = stable(await raw(sampleDoc()));
   assert.equal(stable(await raw(sampleDoc(), { design: 'classic' })), base);

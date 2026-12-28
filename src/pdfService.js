@@ -2,6 +2,7 @@
 
 const { buildPdfBuffer, isHexColor, isDesign, DEFAULT_DESIGN } = require('./pdf');
 const { calculateTotals } = require('./utils');
+const { serviceDates } = require('./serviceDate');
 const { facturxXml, facturxIssues, facturxXmp, zugferdApplies, FACTURX_FILENAME } = require('./zugferd');
 
 function dataUrlToBuffer(dataUrl) {
@@ -83,6 +84,7 @@ function toDocShape(record, kind) {
     status: record.status,
     document_date: isQuote ? record.quote_date : record.invoice_date,
     due_date: record.due_date,
+    service: !isQuote && record.service_from ? serviceDates(record) : null,
     valid_until: record.valid_until,
     po_number: record.po_number,
     tax_mode: record.tax_mode,

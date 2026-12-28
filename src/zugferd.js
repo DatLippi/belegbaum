@@ -9,6 +9,7 @@
  * Mustang validator (XSD, EN16931 Schematron for CII, PDF/A-3 via veraPDF) – `npm run validate:einvoice`.
  */
 const { xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory } = require('./exports');
+const { serviceDates } = require('./serviceDate');
 
 /** Identifier of the profile EN 16931 (BT-24) and name of the embedded file according to Factur-X 1.0 / ZUGFeRD 2.3. */
 const FACTURX_GUIDELINE = 'urn:cen.eu:en16931:2017';
@@ -165,13 +166,17 @@ function facturxXml(invoice, company, client, items) {
   const buyerReference = has(client.buyer_reference) ? client.buyer_reference : !isCredit && has(invoice.po_number) ? invoice.po_number : '';
   const orderRef = !isCredit && has(invoice.po_number) ? `<ram:BuyerOrderReferencedDocument><ram:IssuerAssignedID>${xmlEscape(invoice.po_number)}</ram:IssuerAssignedID></ram:BuyerOrderReferencedDocument>` : '';
 
-  // Intra-community supply: delivery date and destination country are mandatory (BR-IC-11/12)
-  const delivery =
-    mode === 'intra_eu'
-      ? `<ram:ShipToTradeParty><ram:Name>${xmlEscape(client.name)}</ram:Name>${address(client)}</ram:ShipToTradeParty><ram:ActualDeliverySupplyChainEvent>${dateTime(
-          'OccurrenceDateTime',
-          invoice.invoice_date
-        )}</ram:ActualDeliverySupplyChainEvent>`
+  // Date of supply: a single day as the delivery date (BT-72), a period as the invoicing period (BG-14);
+  // intra-community supplies need one of the two and the destination country (BR-IC-11/12)
+  const service = serviceDates(invoice);
+  const shipTo =
+    mode === 'intra_eu' ? `<ram:ShipToTradeParty><ram:Name>${xmlEscape(client.name)}</ram:Name>${address(client)}</ram:ShipToTradeParty>` : '';
+  const deliveryDate =
+    service && !service.period ? `<ram:ActualDeliverySupplyChainEvent>${dateTime('OccurrenceDateTime', service.from)}</ram:ActualDeliverySupplyChainEvent>` : '';
+  const billingPeriod =
+    service && service.period
+      ? `
+      <ram:BillingSpecifiedPeriod>${dateTime('StartDateTime', service.from)}${dateTime('EndDateTime', service.to)}</ram:BillingSpecifiedPeriod>`
       : '';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -192,9 +197,9 @@ function facturxXml(invoice, company, client, items) {
       ${seller}
       ${buyer}${orderRef ? `\n      ${orderRef}` : ''}
     </ram:ApplicableHeaderTradeAgreement>
-    <ram:ApplicableHeaderTradeDelivery>${delivery}</ram:ApplicableHeaderTradeDelivery>
+    <ram:ApplicableHeaderTradeDelivery>${shipTo}${deliveryDate}</ram:ApplicableHeaderTradeDelivery>
     <ram:ApplicableHeaderTradeSettlement>${payment ? `\n      <ram:PaymentReference>${xmlEscape(invoice.number)}</ram:PaymentReference>` : ''}
-      <ram:InvoiceCurrencyCode>${currency}</ram:InvoiceCurrencyCode>${payment}${tradeTaxes.join('')}${allowances.join('')}${terms}
+      <ram:InvoiceCurrencyCode>${currency}</ram:InvoiceCurrencyCode>${payment}${tradeTaxes.join('')}${billingPeriod}${allowances.join('')}${terms}
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${amt(totals.lineSum)}</ram:LineTotalAmount>${
           totals.allowanceSum > 0 ? `\n        <ram:AllowanceTotalAmount>${amt(totals.allowanceSum)}</ram:AllowanceTotalAmount>` : ''

@@ -191,7 +191,7 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
       ] },
     ];
     for (const d of drafts) {
-      const inv = await docs.createInvoiceTx(t, company, { ...d, status: 'draft', invoice_date: today, due_date: addDays(today, 14) });
+      const inv = await docs.createInvoiceTx(t, company, { ...d, status: 'draft', invoice_date: today, due_date: addDays(today, 14), service_from: today });
       out.invoices.push(inv);
       await remember('invoice', inv.id);
     }

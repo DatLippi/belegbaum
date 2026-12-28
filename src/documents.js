@@ -7,6 +7,7 @@ const push = require('./push');
 const { fillProductDefaults } = require('./pricing');
 const { clientWithoutSecrets } = require('./redact');
 const { translator } = require('./i18n');
+const { readServiceDates } = require('./serviceDate');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
@@ -184,6 +185,7 @@ function assertDocumentInput(data) {
 
 async function createInvoiceTx(t, company, data, opts = {}) {
   assertDocumentInput(data);
+  const service = readServiceDates(data);
   const type = data.invoice_type || 'invoice';
   const kind = type === 'credit' ? 'credit' : type === 'proforma' ? 'proforma' : 'invoice';
   const taxMode = await resolveTaxMode(t, company, data);
@@ -195,8 +197,8 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     `INSERT INTO invoices (company_id, client_id, number, po_number, invoice_date, due_date, status,
       notes, terms, footer, discount, is_amount_discount, subtotal, discount_total, tax_total, total,
       amount_paid, balance, public_token, invoice_type, currency, exchange_rate, custom, credit_for_invoice_id, tax_mode,
-      is_deposit, deposit_quote_id)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      is_deposit, deposit_quote_id, service_from, service_to)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     data.client_id,
     number,
@@ -223,7 +225,9 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     data.credit_for_invoice_id || null,
     taxMode,
     !!opts.depositQuoteId,
-    opts.depositQuoteId || null
+    opts.depositQuoteId || null,
+    service.from,
+    service.to
   );
   await saveItems(t, 'invoice_items', 'invoice_id', info.lastInsertRowid, calc.items);
   if (kind === 'invoice') await stockMove(t, calc.items, -1, company.id);
@@ -263,6 +267,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     assertPeriodOpen(company, existing.invoice_date);
     assertPeriodOpen(company, data.invoice_date);
     await assertDepositNotApplied(company.id, existing, t);
+    const service = readServiceDates(data, existing);
     // The number of an issued invoice is fixed (GoBD: without gaps, unique)
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
       throw badInput('The number of an issued invoice cannot be changed.');
@@ -289,7 +294,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     await t.run(
       `UPDATE invoices SET client_id=?, number=?, po_number=?, invoice_date=?, due_date=?, status=?,
         notes=?, terms=?, footer=?, discount=?, is_amount_discount=?, subtotal=?, discount_total=?,
-        tax_total=?, total=?, balance=?, currency=?, exchange_rate=?, custom=?, tax_mode=?, updated_at=now()
+        tax_total=?, total=?, balance=?, currency=?, exchange_rate=?, custom=?, tax_mode=?, service_from=?,
+        service_to=?, updated_at=now()
         WHERE id=? AND company_id=?`,
       data.client_id ?? existing.client_id,
       data.number || existing.number,
@@ -311,6 +317,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       Number(data.exchange_rate) || existing.exchange_rate || 1,
       JSON.stringify(data.custom || existing.custom || {}),
       taxMode,
+      service.from,
+      service.to,
       id,
       company.id
     );
@@ -844,6 +852,7 @@ async function acceptQuote(
 }
 
 module.exports = {
+  resolveTaxMode,
   getInvoice,
   getInvoiceForEinvoice,
   attachCreditFor,

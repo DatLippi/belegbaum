@@ -15,7 +15,7 @@ const company = {
 };
 const client = { name: 'Kunde AG', email: 'ap@kunde.example', address1: 'Hafenweg 2', city: 'Hamburg', postal_code: '20095', country: 'DE', vat_number: 'DE987654321' };
 const items = [{ description: 'Beratung', quantity: 8, unit_price: 120, tax_rate: 19, line_total: 960 }];
-const invoice = { number: 'RE-1', invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', tax_mode: 'standard', terms: 'Zahlbar in 14 Tagen', subtotal: 960, tax_total: 182.4, total: 1142.4, amount_paid: 0 };
+const invoice = { number: 'RE-1', invoice_date: '2026-09-01', service_from: '2026-08-28', service_to: '2026-08-28', due_date: '2026-09-15', currency: 'EUR', tax_mode: 'standard', terms: 'Zahlbar in 14 Tagen', subtotal: 960, tax_total: 182.4, total: 1142.4, amount_paid: 0 };
 
 /** Read the embedded file from a pdfkit PDF (stream of the EmbeddedFile object, compressed with zlib). */
 function embeddedFile(buf) {
@@ -73,6 +73,22 @@ test('facturxXml: credit note 381 with a reference, exemptions grouped by catego
   assert.ok(ic.includes('<ram:CategoryCode>K</ram:CategoryCode>'));
   assert.ok(ic.includes('<ram:ShipToTradeParty>'), 'delivery address for an intra-Community supply');
   assert.ok(ic.includes('<ram:CountryID>FR</ram:CountryID>'));
+});
+
+test('facturxXml: date of supply as delivery date (BT-72) or billing period (BG-14)', () => {
+  const date = (d) => `<udt:DateTimeString format="102">${d}</udt:DateTimeString>`;
+  const single = facturxXml(invoice, company, client, items);
+  assert.ok(single.includes(`<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${date('20260828')}</ram:OccurrenceDateTime>`));
+  assert.ok(!single.includes('BillingSpecifiedPeriod'));
+
+  const period = facturxXml({ ...invoice, service_from: '2026-08-01', service_to: '2026-08-31', discount_total: 10 }, company, client, items);
+  // Order of the CII schema: tax, period, allowances
+  assert.match(period, /<\/ram:ApplicableTradeTax>\s*<ram:BillingSpecifiedPeriod><ram:StartDateTime>.*20260801.*<ram:EndDateTime>.*20260831.*<\/ram:BillingSpecifiedPeriod>\s*<ram:SpecifiedTradeAllowanceCharge>/);
+  assert.ok(!period.includes('ActualDeliverySupplyChainEvent'));
+
+  const none = { ...invoice, service_from: null, service_to: null, tax_mode: 'intra_eu' };
+  assert.ok(!facturxXml(none, company, client, items).includes('ActualDeliverySupplyChainEvent'), 'no invented date');
+  assert.ok(facturxXml({ ...none, service_date_legacy: true }, company, client, items).includes(`<ram:OccurrenceDateTime>${date('20260901')}`), 'issued before the field existed');
 });
 
 test('facturxIssues: without the details that only XRechnung requires', () => {

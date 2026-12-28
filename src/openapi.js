@@ -242,6 +242,8 @@ const schemas = {
       number: { type: 'string', description: 'Empty = automatic number' },
       po_number: { type: 'string' },
       invoice_date: { type: 'string', format: 'date' },
+      service_from: { type: 'string', format: 'date', nullable: true, description: 'Date of supply or start of the service period; one of the two fields alone means a single day' },
+      service_to: { type: 'string', format: 'date', nullable: true, description: 'End of the service period (equal to service_from for a single day)' },
       due_date: { type: 'string', format: 'date', nullable: true },
       status: { type: 'string', enum: ['draft', 'sent', 'viewed', 'partial', 'paid', 'overdue', 'cancelled'] },
       invoice_type: { type: 'string', enum: ['invoice', 'credit', 'proforma'] },
