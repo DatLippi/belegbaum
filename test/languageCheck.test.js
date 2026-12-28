@@ -41,8 +41,8 @@ test('language check: in tests only titles and messages count, not the data', as
 
 test('language check: test data in comparisons and regular expressions is not a message', async () => {
   const { inFile } = await load();
-  const source = "assert.ok(name === 'Kunde'); assert.ok(/^R/.test('Rechnung 1')); assert.ok(a, 'nicht da');";
-  assert.deepEqual(inFile('test/x.test.js', source).map((f) => f.text), ['nicht da']);
+  const source = "assert.ok(name === 'Kunde'); assert.ok(/^R/.test('Rechnung 1')); assert.ok(a, 'nicht da'); assert.doesNotThrow(f, 'kein Fehler');";
+  assert.deepEqual(inFile('test/x.test.js', source).map((f) => f.text), ['nicht da', 'kein Fehler']);
 });
 
 test('language check: error helpers count as output, escape sequences do not hide a word', async () => {
@@ -78,10 +78,12 @@ test('language check: an exception covers its files, kinds and words; an unused 
   assert.deepEqual(run([other]).unused, [other]);
 });
 
-test('language check: every exception has a reason, and the repository has no other German', async () => {
+test('language check: every exception has a reason, and the repository has no other German', async (t) => {
   const { check, repositoryFiles } = await load();
   const { exceptions } = await load('exceptions.mjs');
   for (const e of exceptions) assert.ok(e.reason && e.reason.length > 10, `reason for ${e.files.join(', ')}`);
+  // The list of files comes from Git; a downloaded archive has none
+  if (!fs.existsSync(path.join(root, '.git'))) return t.skip('not a Git checkout');
   const { open, unused } = check(repositoryFiles(root), (f) => fs.readFileSync(path.join(root, f), 'utf8'));
   assert.deepEqual(open.map((f) => `${f.file}:${f.line} ${f.words.join(', ')}`), []);
   assert.deepEqual(unused, []);

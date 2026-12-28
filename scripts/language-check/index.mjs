@@ -57,6 +57,9 @@ function inText(text, kind, firstLine = 1) {
 
 const ASSERTIONS = /^(assert|ok|equal|deepEqual|strictEqual|notEqual|notDeepEqual|match|doesNotMatch|rejects|doesNotReject|throws|doesNotThrow|fail)$/;
 
+/** Position of the message among the arguments of an assertion. For `throws` and `rejects` a string can already be second. */
+const messageIndex = (name) => (name === 'fail' ? 0 : /^(ok|assert|throws|rejects|doesNotThrow|doesNotReject)$/.test(name) ? 1 : 2);
+
 const calledName = (call) => (call.callee.type === 'MemberExpression' ? call.callee.property.name : call.callee.name);
 
 /** `log(…)` and `appendAuditEntry(…)` write into the log and the hash chain; `console.log(…)` does not. */
@@ -97,7 +100,11 @@ export function inJavaScript(source, { test = false, module = false } = {}) {
     if (test && node.type === 'CallExpression') {
       const name = calledName(node);
       if (isTest(node) && node.arguments[0]) string(node.arguments[0]);
-      if (ASSERTIONS.test(name) && node.arguments.length > (name === 'fail' ? 0 : /^(ok|assert)$/.test(name) ? 1 : 2)) string(node.arguments.at(-1));
+      if (ASSERTIONS.test(name) && node.arguments.length > messageIndex(name)) {
+        const message = node.arguments.at(-1);
+        // `rejects(p, /…/)`: the pattern is what the test expects, not a message
+        if (!message.regex) string(message);
+      }
     }
     if (!test && node.type !== 'BinaryExpression') string(node, kind);
     if (node.type === 'CallExpression' && isLogEntry(node)) kind = 'log entry';

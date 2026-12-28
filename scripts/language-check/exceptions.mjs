@@ -200,11 +200,6 @@ export const exceptions = [
     reason: 'published example secret that production must reject',
   },
   {
-    files: ['src/fonts/LICENSE', 'THIRD_PARTY_NOTICES.md'],
-    words: ['hat'],
-    reason: 'the company Red Hat',
-  },
-  {
     files: ['package.json'],
     words: ['buchhaltung', 'rechnung'],
     reason: 'search terms for German users',
