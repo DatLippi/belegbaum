@@ -110,7 +110,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | `integrations/`, `onlinePayments.js`, `gatewayConfig.js`, `payments.js` | Zahlungsanbieter, Bezahlablauf, Anbieterkonfiguration, Zahlungsarten |
 | `exports.js`, `zugferd.js`, `einvoiceImport.js`, `expenseEinvoice.js`, `einvoiceInbox.js`, `xml.js` | Exporte und E-Rechnung |
 | `pdf.js`, `pdfService.js`, `mailer.js`, `i18n.js` | PDF, Mail, Übersetzungen |
-| `reportBuilder.js`, `taxReport.js`, `pricing.js`, `pagination.js`, `errorMessages.js`, `openapi.js` | Auswertungen, Preise, Listen, Meldungen, API-Spezifikation |
+| `reportBuilder.js`, `taxReport.js`, `datev.js`, `pricing.js`, `pagination.js`, `errorMessages.js`, `openapi.js` | Auswertungen, Preise, Listen, Meldungen, API-Spezifikation |
 | `appSessions.js`, `concurrency.js`, `sync.js`, `push.js` | App-Anmeldung, Konfliktprüfung, Abgleich, Push |
 | `routes/` | je Ressource ein Router, Übersicht in [`api.md`](api.md) |
 

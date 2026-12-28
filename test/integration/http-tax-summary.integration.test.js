@@ -52,8 +52,9 @@ test('percent discount: report, DATEV export and report builder agree with the i
   assert.deepEqual(d.totals, { net: 900, tax: 171 });
 
   const datev = (await a.get('/api/exports/datev.csv?from=2026-01-01&to=2026-01-31')).data;
-  const amounts = datev.split('\r\n').filter((l) => l.includes(inv.number)).map((l) => l.split(';')[5]);
-  assert.deepEqual(amounts, ['900.00', '171.00']);
+  // One gross amount on the automatic account for 19 %: 900 + 171
+  const amounts = datev.split('\r\n').filter((l) => l.includes(inv.number)).map((l) => l.split(';')).map((f) => [f[0], f[1], f[7]]);
+  assert.deepEqual(amounts, [['1071,00', '"S"', '8400']]);
 
   const built = await a.post('/api/reports/builder/run', {
     definition: { entity: 'invoice_items', group_by: ['tax_rate'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'tax' }], from: '2026-01-01', to: '2026-01-31' },

@@ -3,6 +3,7 @@
 const express = require('express');
 const { contentDisposition, exclusive } = require('../http');
 const exports_ = require('../exports');
+const datev = require('../datev');
 const { requireModule } = require('../permissions');
 const router = express.Router();
 
@@ -31,8 +32,13 @@ router.get('/payments.csv', ...needs('payments'), async (req, res) =>
 );
 router.get('/clients.csv', ...needs('clients'), async (req, res) => send(res, 'kunden.csv', await exports_.clientList(req.company)));
 router.get('/products.csv', ...needs('products'), async (req, res) => send(res, 'produkte.csv', await exports_.productList(req.company)));
-router.get('/datev.csv', ...needs('invoices', 'expenses'), async (req, res) =>
-  send(res, 'datev-buchungsstapel.csv', await exports_.datevExtf(req.company, { from: req.query.from, to: req.query.to }))
+router.get('/datev.csv', ...needs('invoices', 'expenses'), async (req, res) => {
+  const { filename, content } = await datev.bookingBatch(req.company, { from: req.query.from, to: req.query.to });
+  send(res, filename, content);
+});
+/** Before the download: number of bookings and the documents that the batch cannot contain. */
+router.get('/datev/check', ...needs('invoices', 'expenses'), async (req, res) =>
+  res.json({ data: await datev.checkBatch(req.company, { from: req.query.from, to: req.query.to }) })
 );
 
 module.exports = router;

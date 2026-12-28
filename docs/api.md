@@ -84,7 +84,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/settings` | `company`, `pdf-designs`, `pdf-preview`, `profile`, `password` |
 | `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
 | `/api/email` | Versandeinstellungen, Vorlagen, Protokoll `log`, `test` |
-| `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv` |
+| `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv`, `datev/check` |
 | `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen; Vorlagen `templates/:kind` |
 | `/api/attachments` | Hochladen, Liste, `/:id/download`, Löschen |
 | `/api/custom-fields`, `/api/exchange-rates` | Zusatzfelder, Wechselkurse |

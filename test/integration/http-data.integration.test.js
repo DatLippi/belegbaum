@@ -45,9 +45,9 @@ test('2.7: exports defuse formulas, DATEV lines stay intact', opts, async () => 
   assert.ok(clients.includes('+49 30 1234-5') && !clients.includes("'+49"), 'phone number unchanged');
 
   const datev = (await owner.get('/api/exports/datev.csv')).data;
-  const line = datev.split('\r\n').find((l) => l.includes(inv.number) && !l.includes('USt.'));
+  const line = datev.split('\r\n').find((l) => l.includes(inv.number));
   assert.ok(line, 'posting line present');
-  assert.equal(line.split(';').length, 11, 'a semicolon in the name does not split the line');
+  assert.equal(line.split(';').length, 125, 'a semicolon in the name does not split the line');
   assert.ok(line.includes("'=HYPERLINK("), 'formula in the posting text defused');
 });
 

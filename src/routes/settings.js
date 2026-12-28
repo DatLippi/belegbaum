@@ -11,6 +11,7 @@ const { sealText } = require('../secretBox');
 const { isDesign, listDesigns, DEFAULT_DESIGN } = require('../pdf');
 const { generatePdf, isValidLogo } = require('../pdfService');
 const { requireModule } = require('../permissions');
+const { ACCOUNTS: DATEV_ACCOUNTS, CHARTS: DATEV_CHARTS, isAccount: isDatevAccount } = require('../datev');
 const router = express.Router();
 // Changing company data and starting background jobs belongs to the administration (owner/admin);
 // reading the company data and one's own profile/password stay open to every user.
@@ -27,7 +28,7 @@ const COMPANY_FIELDS = [
   'quote_prefix', 'quote_next_number', 'payment_prefix', 'payment_next_number', 'invoice_terms',
   'invoice_footer', 'payment_terms_days', 'tax_label', 'credit_prefix', 'credit_next_number',
   'proforma_prefix', 'proforma_next_number', 'datev_consultant_number', 'datev_client_number',
-  'datev_account_revenue', 'datev_account_debit', 'invoice_number_pattern', 'quote_number_pattern',
+  'datev_chart', ...Object.keys(DATEV_ACCOUNTS), 'invoice_number_pattern', 'quote_number_pattern',
   'credit_number_pattern', 'proforma_number_pattern', 'payment_number_pattern', 'bank_details',
   'default_tax_mode', 'stripe_secret', 'stripe_publishable', 'stripe_webhook_secret', 'portal_welcome',
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
@@ -53,7 +54,9 @@ router.put('/company', adminWrite, async (req, res) => {
       .filter((f) => isSet(f) && !(Number.isInteger(Number(b[f])) && Number(b[f]) >= 1 && Number(b[f]) < 1e9)),
     ...['invoice_prefix', 'quote_prefix', 'payment_prefix', 'credit_prefix', 'proforma_prefix', 'invoice_number_pattern', 'quote_number_pattern']
       .filter((f) => isSet(f) && String(b[f]).length > 50),
-    ...['datev_consultant_number', 'datev_client_number', 'datev_account_revenue', 'datev_account_debit'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
+    ...['datev_consultant_number', 'datev_client_number'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
+    ...Object.keys(DATEV_ACCOUNTS).filter((f) => isSet(f) && !isDatevAccount(f, b[f])),
+    ...(b.datev_chart !== undefined && !DATEV_CHARTS.includes(b.datev_chart) ? ['datev_chart'] : []),
     ...(isSet('currency') && !/^[A-Za-z]{3}$/.test(String(b.currency)) ? ['currency'] : []),
   ];
   if (badField.length) return res.status(400).json({ error: `Invalid setting: ${badField[0]}` });
