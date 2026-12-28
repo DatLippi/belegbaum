@@ -276,8 +276,10 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── architektur.md
     │   ├── berichte
     │   ├── betrieb.md
+    │   ├── media
     │   ├── onboarding-konzept.md
     │   ├── selbst-hosten.md
+    │   ├── tutorial.md
     │   └── zahlungen.md
     ├── eslint.config.js
     ├── floorplan
@@ -415,6 +417,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── i18n.test.js
     │   ├── integration
     │   ├── integrations.test.js
+    │   ├── invoiceCheck.test.js
     │   ├── linkBase.test.js
     │   ├── mailer.test.js
     │   ├── maintenance.test.js
@@ -445,6 +448,7 @@ Offen: [`ROADMAP.md`](ROADMAP.md) und der Issue-Tracker (Liste der Maintainer: `
     │   ├── sync.test.js
     │   ├── systemMail.test.js
     │   ├── totp.test.js
+    │   ├── tutorialProgress.test.js
     │   ├── ui.test.js
     │   ├── utils.test.js
     │   ├── wartung-bestand.test.js
