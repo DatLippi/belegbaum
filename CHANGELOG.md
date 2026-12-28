@@ -16,7 +16,7 @@ Notable changes to Belegbaum. Every version has a tag and a
   form Anlage EÜR 2025 and 2026, with a CSV of the individual amounts. Preview, not reviewed by a tax adviser, off by default
   (Settings → Company & numbering; `GET /api/reports/cash-basis`).
 - Expenses have a payment date or are marked as unpaid, also in the CSV import and export. For existing expenses the document
-  date counts until you enter another one. An invoice from a locked period can still be marked as paid later.
+  date counts until you enter another one. An unpaid expense from a locked period can still be marked as paid later.
 - Five more expense categories: subcontractors, advertising, insurance/fees, tax and legal advice, VAT to the tax office.
 - Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
   opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.

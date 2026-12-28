@@ -10,7 +10,7 @@ const { contentDisposition } = require('../http');
 const archive = require('../archive');
 const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
-const { CATEGORIES, paymentColumns } = require('../expensePayment');
+const { CATEGORIES, paymentColumns, paidOn } = require('../expensePayment');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
@@ -167,13 +167,14 @@ router.put('/:id', async (req, res) => {
     document_number: () => String(b.document_number ?? '').trim(),
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
-  // Paying an old document is a posting of its own, like a payment on an invoice: only the days of payment must be open
+  // Paying an open document is a posting of its own, like a payment on an invoice: only the day of payment must be open
   if (cols.length || !payment) {
     assertPeriodOpen(req.company, e.expense_date);
     assertPeriodOpen(req.company, b.expense_date);
   }
-  // Not stated so far: naming the day adds something missing, it does not move a recorded payment
-  if (e.payment_date) assertPeriodOpen(req.company, e.payment_date);
+  // The day that counts so far, without a statement the document date: a payment never leaves the locked period
+  const paidBefore = paidOn(e);
+  if (paidBefore) assertPeriodOpen(req.company, paidBefore);
   if (payment) {
     if (payment.payment_date) assertPeriodOpen(req.company, payment.payment_date);
     map.payment_date = () => payment.payment_date;

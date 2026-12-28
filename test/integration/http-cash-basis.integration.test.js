@@ -108,8 +108,9 @@ test('period lock: an old invoice can be paid later, but no payment lands in or 
   assert.equal(await put(open, { payment_date: '2024-01-05' }), 200);
   assert.equal(await put(paid, { payment_date: '2024-01-05' }), 423);
   assert.equal(await put(unknown, { payment_date: '2023-12-20' }), 423);
-  assert.equal(await put(unknown, { payment_date: '2024-01-08' }), 200);
-  assert.equal(await put(unknown, { payment_date: '2024-01-09' }), 200);
+  // Not stated: the document date counts, so a later day or "unpaid" would change the locked year
+  assert.equal(await put(unknown, { payment_date: '2024-01-08' }), 423);
+  assert.equal(await put(unknown, { payment_date: null }), 423);
   assert.equal(await put(later, { payment_date: '2023-12-31' }), 423);
   assert.equal((await a.post('/api/expenses', { amount: 1, expense_date: '2024-01-02', payment_date: '2023-12-30' })).status, 423);
   assert.equal((await a.get('/api/audit/verify?deep=1')).data.data?.ok ?? (await a.get('/api/audit/verify?deep=1')).data.ok, true);

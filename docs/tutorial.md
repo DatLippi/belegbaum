@@ -319,7 +319,8 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
 - **Es zählt der Tag der Zahlung.** Eine Rechnung vom November, die der Kunde im Januar bezahlt, gehört ins neue Jahr. Bei
   Teilzahlungen zählt jeder Teil in seinem Jahr. „Gewinn & Verlust“ rechnet anders: brutto und nach Belegdatum.
 - **Zahlungsdatum der Ausgaben:** Bei Ausgaben ohne Angabe nimmt die Übersicht das Belegdatum und nennt ihre Anzahl. Prüf
-  vor allem Belege rund um den Jahreswechsel. Offene Ausgaben zählen nicht mit.
+  vor allem Belege rund um den Jahreswechsel, und zwar bevor du das Jahr sperrst: Danach bleibt es beim Belegdatum. Offene
+  Ausgaben zählen nicht mit. Du kannst sie auch nach der Sperre als bezahlt eintragen, mit einem Datum nach dem Sperrdatum.
 - **Mit Umsatzsteuer:** Einnahmen und Ausgaben stehen netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer haben eigene Zeilen.
 - **Zahlungen ans Finanzamt:** Trag deine Umsatzsteuer-Vorauszahlungen als Ausgabe mit der Kategorie „Umsatzsteuer ans
   Finanzamt“ ein, Erstattungen mit Minus. Was zwischen dem 1. und 10. Januar fließt, rechnet Belegbaum zum alten Jahr. Richtig
