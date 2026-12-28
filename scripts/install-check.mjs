@@ -51,7 +51,7 @@ await ready();
 done('server and database');
 if (mode === 'first') {
   const email = 'owner@example.org';
-  const password = `Install-${Math.random().toString(36).slice(2)}-Check`;
+  const password = `Install-${crypto.randomUUID()}`;
   const account = { email, password, name: 'Owner', company_name: 'Example GmbH', ...(extra ? { setup_code: extra } : {}) };
   if (extra) await call('POST', '/auth/register', { body: { ...account, setup_code: 'wrong' }, status: 403 });
   token = (await call('POST', '/auth/register', { body: account })).token;
