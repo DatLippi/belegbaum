@@ -45,3 +45,9 @@ it.
   severity.
 
 Guide to secure operation (German): [`docs/betrieb.md`](docs/betrieb.md).
+
+## Automatic checks
+
+CodeQL checks pull requests and `main`. In addition, two free AI models review the change of every pull request and
+comment on it; for that, the public change goes to OpenRouter. Hints about code outside the change are not published
+there, only counted. Neither replaces a report.
