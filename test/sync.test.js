@@ -20,7 +20,7 @@ const withStatus = (/** @type {number} */ code) => (/** @type {any} */ e) => e.s
  */
 const request = ({ header, body } = {}) => ({ get: (name) => (name.toLowerCase() === 'if-match' ? header : undefined), body });
 
-test('parseSince: ISO-Zeitpunkte in den Formen von JavaScript und PostgreSQL', () => {
+test('parseSince: ISO points in time in the forms of JavaScript and PostgreSQL', () => {
   for (const value of [
     '2026-10-07',
     '2026-10-07T09:00:00Z',
@@ -34,7 +34,7 @@ test('parseSince: ISO-Zeitpunkte in den Formen von JavaScript und PostgreSQL', (
   }
 });
 
-test('parseSince: leer ist „nicht angegeben“, Ungültiges und Einschleusungsversuche ergeben 400', () => {
+test('parseSince: empty means "not given", invalid values and injection attempts give 400', () => {
   assert.equal(parseSince(undefined), null);
   assert.equal(parseSince(''), null);
   for (const value of ['abc', '2026-13-01', '2026-10-32', '2026-10-07T25:00:00Z', '2026-10-07; DROP TABLE clients', '2026-10-07 09:00:00 00', "2026-10-07'--", 'x'.repeat(100)]) {
@@ -42,26 +42,26 @@ test('parseSince: leer ist „nicht angegeben“, Ungültiges und Einschleusungs
   }
 });
 
-test('serverTimeField: nur mit updated_since', () => {
+test('serverTimeField: only with updated_since', () => {
   assert.deepEqual(serverTimeField({ serverTime: '2026-10-07T09:00:00.000001Z' }), { server_time: '2026-10-07T09:00:00.000001Z' });
   assert.deepEqual(serverTimeField({ serverTime: null }), {});
   assert.deepEqual(serverTimeField(undefined), {});
 });
 
-test('expectedVersion: If-Match mit und ohne Anführungszeichen, schwaches Etikett, Körperfeld, kein Stand', () => {
+test('expectedVersion: If-Match with and without quotation marks, weak tag, body field, no state', () => {
   const v = '2026-10-07 09:00:00.123456+00';
   assert.equal(expectedVersion(request({ header: `"${v}"` })), v);
   assert.equal(expectedVersion(request({ header: v })), v);
   assert.equal(expectedVersion(request({ header: `W/"${v}"` })), v);
   assert.equal(expectedVersion(request({ body: { expected_updated_at: v } })), v);
-  assert.equal(expectedVersion(request({ header: `"${v}"`, body: { expected_updated_at: '2000-01-01' } })), v, 'Der Header geht vor');
+  assert.equal(expectedVersion(request({ header: `"${v}"`, body: { expected_updated_at: '2000-01-01' } })), v, 'the header takes precedence');
   assert.equal(expectedVersion(request()), null);
   assert.equal(expectedVersion(request({ body: {} })), null);
-  assert.equal(expectedVersion(request({ header: '*' })), null, '„*“ heißt: jeder Stand');
+  assert.equal(expectedVersion(request({ header: '*' })), null, '"*" means: any state');
   assert.equal(expectedVersion(request({ header: '' })), null);
 });
 
-test('expectedVersion: Ungültiges ergibt 400, nichts davon gelangt in SQL', () => {
+test('expectedVersion: invalid values give 400, none of it reaches SQL', () => {
   for (const header of ['x', "2026-10-07'; DROP TABLE x;--", 'a'.repeat(100), '"; --"']) {
     assert.throws(() => expectedVersion(request({ header })), withStatus(400), header);
   }
@@ -69,14 +69,14 @@ test('expectedVersion: Ungültiges ergibt 400, nichts davon gelangt in SQL', () 
   assert.throws(() => expectedVersion(request({ body: { expected_updated_at: { $ne: 1 } } })), withStatus(400));
 });
 
-test('versionClause: ohne Stand leer, mit Stand ein Vergleich als Parameter', () => {
+test('versionClause: empty without a state, a comparison as a parameter with one', () => {
   assert.deepEqual(versionClause(request()), { sql: '', params: [] });
   const clause = versionClause(request({ header: '"2026-10-07 09:00:00+00"' }), 'e.updated_at');
   assert.equal(clause.sql, ' AND e.updated_at::text = ?');
   assert.deepEqual(clause.params, ['2026-10-07 09:00:00+00']);
 });
 
-test('assertVersion: gleicher Stand ok, anderer Stand wirft 409 mit dem aktuellen Datensatz', () => {
+test('assertVersion: same state ok, another state throws 409 with the current record', () => {
   const row = { id: 7, updated_at: '2026-10-07 09:00:00.5+00' };
   assert.doesNotThrow(() => assertVersion(request({ header: '"2026-10-07 09:00:00.5+00"' }), row));
   assert.doesNotThrow(() => assertVersion(request(), row), 'ohne Angabe: letzter Schreiber gewinnt');
@@ -87,12 +87,12 @@ test('assertVersion: gleicher Stand ok, anderer Stand wirft 409 mit dem aktuelle
   assert.equal(versionOf(row), '2026-10-07 09:00:00.5+00');
 });
 
-test('resolveStaleUpdate: fehlender Datensatz ist 404, vorhandener 409', async () => {
+test('resolveStaleUpdate: a missing record is 404, an existing one 409', async () => {
   await assert.rejects(resolveStaleUpdate(async () => null, 'Client not found'), (/** @type {any} */ e) => e.status === 404 && e.message === 'Client not found');
   await assert.rejects(resolveStaleUpdate(async () => ({ id: 1 }), 'x'), (/** @type {any} */ e) => e.status === 409 && e.details.current.id === 1);
 });
 
-test('Fehlerhandler liefert bei 409 `code` und `current`, bei anderen Fehlern nie Zusatzfelder', () => {
+test('the error handler returns `code` and `current` on 409, never extra fields with other errors', () => {
   const handler = createErrorHandler();
   const respond = (err) => {
     let sent;

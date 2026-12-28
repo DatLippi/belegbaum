@@ -66,7 +66,7 @@ class HttpClient {
   /** Signs in; throws on failure, so that tests abort clearly. */
   async login(email, password = PASSWORD, extra = {}) {
     const res = await this.post('/api/auth/login', { email, password, ...extra });
-    if (res.status !== 200) throw new Error(`Login ${email} fehlgeschlagen: ${res.status} ${JSON.stringify(res.data)}`);
+    if (res.status !== 200) throw new Error(`Sign-in of ${email} failed: ${res.status} ${JSON.stringify(res.data)}`);
     return res;
   }
 }

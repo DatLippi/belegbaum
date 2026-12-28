@@ -24,7 +24,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('ohne Anmeldung: optional=1 liefert 200 mit user null, ohne optional 401', opts, async () => {
+test('without signing in: optional=1 returns 200 with user null, 401 without optional', opts, async () => {
   const anon = app.client();
   const soft = await anon.get('/api/auth/me?optional=1');
   assert.equal(soft.status, 200);
@@ -33,7 +33,7 @@ test('ohne Anmeldung: optional=1 liefert 200 mit user null, ohne optional 401', 
   assert.equal((await anon.get('/api/auth/me?optional=0')).status, 401);
 });
 
-test('ungültige Anmeldedaten: optional=1 verrät nichts', opts, async () => {
+test('invalid credentials: optional=1 reveals nothing', opts, async () => {
   const bad = app.client();
   bad.cookies.set('belegbaum_token', 'kaputt');
   assert.deepEqual((await bad.get('/api/auth/me?optional=1')).data, { user: null });
@@ -42,7 +42,7 @@ test('ungültige Anmeldedaten: optional=1 verrät nichts', opts, async () => {
   assert.deepEqual(token.data, { user: null });
 });
 
-test('angemeldet: optional=1 liefert dieselben Daten wie ohne', opts, async () => {
+test('signed in: optional=1 returns the same data as without', opts, async () => {
   const owner = app.client();
   await owner.login('chef@optional.de');
   const soft = await owner.get('/api/auth/me?optional=1');

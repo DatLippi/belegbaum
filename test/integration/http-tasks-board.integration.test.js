@@ -50,7 +50,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Status: ungültiger Wert wird abgelehnt, Standard ist open', opts, async () => {
+test('status: an invalid value is rejected, the default is open', opts, async () => {
   assert.equal((await a.post('/api/tasks', { project_id: projectA.id, description: 'X', status: 'blocked' })).status, 400);
   const t = await mk('Standardstatus');
   assert.equal(t.status, 'open');
@@ -60,20 +60,20 @@ test('Status: ungültiger Wert wird abgelehnt, Standard ist open', opts, async (
   await a.del(`/api/tasks/${t.id}`);
 });
 
-test('Anlegen: neue Aufgaben landen am Ende ihrer Spalte', opts, async () => {
+test('creating: new tasks end up at the end of their column', opts, async () => {
   const t1 = await mk('Erste', 'open');
   const t2 = await mk('Zweite', 'open');
   const t3 = await mk('Dritte', 'open');
   const w1 = await mk('Arbeit 1', 'in_progress');
   assert.deepEqual([t1.sort_order, t2.sort_order, t3.sort_order, w1.sort_order], [0, 1, 2, 0]);
   const other = await mk('Anderes Projekt', 'open', projectA2);
-  assert.equal(other.sort_order, 0, 'Sortierung gilt je Projekt');
+  assert.equal(other.sort_order, 0, 'the order applies per project');
   assert.deepEqual(names(await board(), 'open'), ['Erste', 'Zweite', 'Dritte']);
   const list = (await a.get(`/api/tasks?project_id=${projectA.id}`)).data.data;
   assert.deepEqual(names(list, 'open'), ['Erste', 'Zweite', 'Dritte']);
 });
 
-test('Reorder: Reihenfolge innerhalb einer Spalte', opts, async () => {
+test('reorder: order within a column', opts, async () => {
   const open = (await board()).filter((t) => t.status === 'open');
   const [t1, t2, t3] = open;
   const res = await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'open', ids: [t3.id, t1.id, t2.id] });
@@ -83,7 +83,7 @@ test('Reorder: Reihenfolge innerhalb einer Spalte', opts, async () => {
   assert.deepEqual(names(await board(), 'open'), ['Dritte', 'Erste', 'Zweite']);
 });
 
-test('Reorder: Spaltenwechsel ändert Status und Reihenfolge in beiden Spalten', opts, async () => {
+test('reorder: a change of column changes status and order in both columns', opts, async () => {
   const tasks = await board();
   const byName = (n) => tasks.find((t) => t.description === n);
   // "Erste" moves between "Arbeit 1" and the end of the column "In Arbeit"
@@ -102,7 +102,7 @@ test('Reorder: Spaltenwechsel ändert Status und Reihenfolge in beiden Spalten',
   assert.deepEqual(names(await board(), 'done'), ['Arbeit 1']);
 });
 
-test('Reorder: ungültige Eingaben ergeben 400 und ändern nichts', opts, async () => {
+test('reorder: invalid input gives 400 and changes nothing', opts, async () => {
   const before = await board();
   const [t] = before;
   const bad = [
@@ -120,16 +120,16 @@ test('Reorder: ungültige Eingaben ergeben 400 und ändern nichts', opts, async 
   assert.deepEqual(await board(), before);
 });
 
-test('Reorder: Aufgabe aus anderem Projekt derselben Firma wird abgelehnt (atomar)', opts, async () => {
+test('reorder: a task from another project of the same company is rejected (atomic)', opts, async () => {
   const before = await board();
   const foreignProject = (await a.get(`/api/projects/${projectA2.id}`)).data.data.tasks[0];
   const res = await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'done', ids: [before[0].id, foreignProject.id] });
   assert.equal(res.status, 400);
-  assert.deepEqual(await board(), before, 'Transaktion wurde zurückgerollt');
+  assert.deepEqual(await board(), before, 'the transaction was rolled back');
   assert.equal((await a.get(`/api/projects/${projectA2.id}`)).data.data.tasks[0].status, 'open');
 });
 
-test('Mandantentrennung: fremde Aufgabe/Projekt im Reorder ergibt 400 ohne Änderung an Firma B', opts, async () => {
+test('tenant separation: a task/project of another company in the reorder gives 400 without a change at company B', opts, async () => {
   const beforeB = (await b.get(`/api/projects/${projectB.id}`)).data.data.tasks;
   const own = (await board())[0];
   // A foreign task in one's own project
@@ -148,12 +148,12 @@ test('Mandantentrennung: fremde Aufgabe/Projekt im Reorder ergibt 400 ohne Ände
   assert.equal((await a.post('/api/tasks', { project_id: projectB.id, description: 'Nein' })).status, 400);
 });
 
-test('PUT /tasks/:id: sort_order aus dem Body wird ignoriert, Spaltenwechsel hängt ans Ende', opts, async () => {
+test('PUT /tasks/:id: sort_order from the body is ignored, a change of column appends at the end', opts, async () => {
   const tasks = await board();
   const t = tasks.find((x) => x.description === 'Zweite');
   const ignored = await a.put(`/api/tasks/${t.id}`, { description: 'Zweite (neu)', sort_order: 99 });
   assert.equal(ignored.status, 200);
-  assert.equal(ignored.data.data.sort_order, t.sort_order, 'sort_order bleibt');
+  assert.equal(ignored.data.data.sort_order, t.sort_order, 'sort_order stays');
   assert.equal(ignored.data.data.description, 'Zweite (neu)');
   // Status change by editing: to the end of the target column
   const doneBefore = names(await board(), 'done');
@@ -162,7 +162,7 @@ test('PUT /tasks/:id: sort_order aus dem Body wird ignoriert, Spaltenwechsel hä
   assert.deepEqual(names(await board(), 'done'), [...doneBefore, 'Zweite (neu)']);
 });
 
-test('Viewer: darf das Board lesen, aber nicht ändern', opts, async () => {
+test('viewer: may read the board but not change it', opts, async () => {
   const tasks = await board();
   assert.equal((await viewer.get(`/api/projects/${projectA.id}`)).status, 200);
   assert.equal((await viewer.put('/api/tasks/reorder', { project_id: projectA.id, status: 'done', ids: [tasks[0].id] })).status, 403);

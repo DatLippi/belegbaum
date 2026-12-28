@@ -26,7 +26,7 @@ function withEnv(values, fn) {
   }
 }
 
-test('Zahlungs-URLs erfordern in Produktion eine feste öffentliche HTTPS-URL', () => {
+test('payment URLs require a fixed public HTTPS URL in production', () => {
   withEnv({ NODE_ENV: 'production', BELEGBAUM_PUBLIC_URL: undefined }, () => {
     assert.throws(() => baseUrl(req), /BELEGBAUM_PUBLIC_URL/);
   });
@@ -38,7 +38,7 @@ test('Zahlungs-URLs erfordern in Produktion eine feste öffentliche HTTPS-URL', 
   });
 });
 
-test('Entwicklung: leere öffentliche URL nutzt nur lokale Hosts, nie Origin oder fremde Host-Header', () => {
+test('development: an empty public URL only uses local hosts, never Origin or foreign Host headers', () => {
   withEnv({ NODE_ENV: 'development', BELEGBAUM_PUBLIC_URL: undefined, PORT: '3456' }, () => {
     // foreign (forgeable) host → local default address instead of links to a foreign domain
     assert.equal(baseUrl(req), 'http://localhost:3456');

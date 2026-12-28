@@ -38,23 +38,23 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Timer: ohne laufenden Timer ist data null, Stop liefert 404', opts, async () => {
+test('timer: data is null without a running timer, stop returns 404', opts, async () => {
   const res = await a.get('/api/time/timer');
   assert.equal(res.status, 200);
   assert.equal(res.data.data, null);
   assert.equal((await a.post('/api/time/timer/stop', {})).status, 404);
 });
 
-test('Timer: fremdes Projekt/Aufgabe wird abgelehnt', opts, async () => {
+test('timer: project/task of another company is rejected', opts, async () => {
   assert.equal((await a.post('/api/time/timer/start', { project_id: projectB.id })).status, 400);
   assert.equal((await b.post('/api/time/timer/start', { task_id: taskA.id })).status, 400);
   assert.equal((await a.get('/api/time/timer')).data.data, null);
 });
 
-test('Timer: Start übernimmt Satz der Aufgabe, zweiter Start ergibt 409', opts, async () => {
+test('timer: the start takes over the rate of the task, a second start gives 409', opts, async () => {
   const start = await a.post('/api/time/timer/start', { task_id: taskA.id, description: 'Arbeit' });
   assert.equal(start.status, 201);
-  assert.equal(start.data.data.project_id, projectA.id, 'Projekt kommt aus der Aufgabe');
+  assert.equal(start.data.data.project_id, projectA.id, 'the project comes from the task');
   assert.equal(start.data.data.hourly_rate, 120);
   assert.equal((await a.post('/api/time/timer/start', { project_id: projectA.id })).status, 409);
   const cur = await a.get('/api/time/timer');
@@ -62,7 +62,7 @@ test('Timer: Start übernimmt Satz der Aufgabe, zweiter Start ergibt 409', opts,
   assert.ok(cur.data.data.elapsed_seconds >= 0);
 });
 
-test('Timer: gehört dem Benutzer – Kollege hat einen eigenen, Firma B sieht nichts', opts, async () => {
+test('timer: belongs to the user – a colleague has one of their own, company B sees nothing', opts, async () => {
   const member = app.client();
   await member.login('timer-member@test.de');
   assert.equal((await member.get('/api/time/timer')).data.data, null);
@@ -71,7 +71,7 @@ test('Timer: gehört dem Benutzer – Kollege hat einen eigenen, Firma B sieht n
   assert.equal((await b.get('/api/time/timer')).data.data, null);
 });
 
-test('Timer: Stop bucht mindestens eine Minute und entfernt den Timer', opts, async () => {
+test('timer: stop books at least one minute and removes the timer', opts, async () => {
   const stop = await a.post('/api/time/timer/stop', {});
   assert.equal(stop.status, 201);
   const entry = stop.data.data;
@@ -84,7 +84,7 @@ test('Timer: Stop bucht mindestens eine Minute und entfernt den Timer', opts, as
   assert.ok(list.data.data.some((t) => t.id === entry.id));
 });
 
-test('Timer: Verwerfen erzeugt keinen Zeiteintrag', opts, async () => {
+test('timer: discarding creates no time entry', opts, async () => {
   const before = (await a.get('/api/time')).data.data.length;
   assert.equal((await a.post('/api/time/timer/start', { project_id: projectA.id })).status, 201);
   assert.equal((await a.del('/api/time/timer')).status, 200);
@@ -92,7 +92,7 @@ test('Timer: Verwerfen erzeugt keinen Zeiteintrag', opts, async () => {
   assert.equal((await a.get('/api/time')).data.data.length, before);
 });
 
-test('Timer: viewer darf nicht starten', opts, async () => {
+test('timer: the viewer may not start one', opts, async () => {
   const v = app.client();
   await v.login('timer-viewer@test.de');
   assert.equal((await v.get('/api/time/timer')).status, 200);

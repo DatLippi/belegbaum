@@ -52,7 +52,7 @@ function repack(archive, mutate, tarArgs = ['manifest.json', 'db.dump', 'uploads
   return fs.readFileSync(out);
 }
 
-test('Backups sind nur für Instanz-Admins sichtbar', opts, async () => {
+test('backups are only visible to instance admins', opts, async () => {
   assert.equal((await owner.get('/api/backups')).status, 403);
   assert.equal((await owner.post('/api/backups')).status, 403);
   assert.equal((await owner.get('/api/auth/me')).data.user.instance_admin, false);
@@ -61,10 +61,10 @@ test('Backups sind nur für Instanz-Admins sichtbar', opts, async () => {
   const res = await admin.get('/api/backups');
   assert.equal(res.status, 200);
   assert.deepEqual(res.data.data, []);
-  assert.equal(res.data.tools.compatible, true, `pg_dump passt nicht zum Server: ${JSON.stringify(res.data.tools)}`);
+  assert.equal(res.data.tools.compatible, true, `pg_dump does not match the server: ${JSON.stringify(res.data.tools)}`);
 });
 
-test('Backup erstellen, auflisten und herunterladen', opts, async () => {
+test('create, list and download a backup', opts, async () => {
   const created = await admin.post('/api/backups');
   assert.equal(created.status, 201, JSON.stringify(created.data));
   const info = created.data.data;
@@ -90,14 +90,14 @@ test('Backup erstellen, auflisten und herunterladen', opts, async () => {
   assert.equal(dl.data[1], 0x8b); // gzip
 });
 
-test('Ungültige oder unbekannte Backup-Namen', opts, async () => {
+test('invalid or unknown backup names', opts, async () => {
   assert.equal((await admin.get('/api/backups/..%2F..%2Fetc%2Fpasswd/download')).status, 400);
   assert.equal((await admin.get('/api/backups/belegbaum-x.tar.gz/download')).status, 400);
   assert.equal((await admin.get('/api/backups/belegbaum-20000101-000000-manual.tar.gz/download')).status, 404);
   assert.equal((await admin.post('/api/backups/belegbaum-20000101-000000-manual.tar.gz/restore', { password: PASSWORD })).status, 404);
 });
 
-test('Restore stellt den gesicherten Stand wieder her und protokolliert ihn', opts, async () => {
+test('a restore brings back the saved state and logs it', opts, async () => {
   const [{ name }] = (await admin.get('/api/backups')).data.data;
   const client = await admin.post('/api/clients', { name: 'Nach dem Backup AG' });
   assert.ok(client.status < 300, JSON.stringify(client.data));
@@ -129,7 +129,7 @@ test('Restore stellt den gesicherten Stand wieder her und protokolliert ihn', op
   // The safety backup is listed and cannot be deleted; the history contains the restore.
   const list = (await admin.get('/api/backups')).data.data;
   const pre = list.find((b) => b.name === data.pre_restore_backup);
-  assert.ok(pre, 'Pre-Restore-Backup fehlt in der Liste');
+  assert.ok(pre, 'the pre-restore backup is missing from the list');
   assert.equal(pre.deletable, false);
   assert.equal((await admin.del(`/api/backups/${pre.name}`)).status, 409);
   const restores = (await admin.get('/api/backups/restores')).data.data;
@@ -138,7 +138,7 @@ test('Restore stellt den gesicherten Stand wieder her und protokolliert ihn', op
   assert.equal(restores[0].pre_restore_backup, pre.name);
 });
 
-test('Restore-Upload: gültiges Archiv wird eingespielt', opts, async () => {
+test('restore upload: a valid archive is restored', opts, async () => {
   const [{ name }] = (await admin.get('/api/backups')).data.data.filter((b) => b.kind === 'manual');
   const buf = fs.readFileSync(path.join(process.env.BELEGBAUM_BACKUP_DIR, name));
   const res = await uploadRestore(admin, buf);
@@ -147,7 +147,7 @@ test('Restore-Upload: gültiges Archiv wird eingespielt', opts, async () => {
   assert.equal((await uploadRestore(admin, buf, 'falsch')).status, 403);
 });
 
-test('Restore-Upload: manipulierte oder fremde Archive werden abgewiesen', opts, async () => {
+test('restore upload: tampered or foreign archives are rejected', opts, async () => {
   const [{ name }] = (await admin.get('/api/backups')).data.data.filter((b) => b.kind === 'manual');
   const archive = path.join(process.env.BELEGBAUM_BACKUP_DIR, name);
 
@@ -186,7 +186,7 @@ test('Restore-Upload: manipulierte oder fremde Archive werden abgewiesen', opts,
   assert.equal((await admin.get('/api/clients')).status, 200);
 });
 
-test('Manuelle Backups sind löschbar', opts, async () => {
+test('manual backups can be deleted', opts, async () => {
   const created = (await admin.post('/api/backups')).data.data;
   assert.equal((await admin.del(`/api/backups/${created.name}`)).status, 200);
   assert.ok(!(await admin.get('/api/backups')).data.data.some((b) => b.name === created.name));

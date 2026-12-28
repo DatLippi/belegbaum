@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { smtpServer } = require('./helpers/smtpServer');
 
-test('sendSystemMail stellt im Offline-Betrieb zu, auch mit gesperrtem fetch', async () => {
+test('sendSystemMail delivers in offline mode, also with blocked fetch', async () => {
   const smtp = await smtpServer();
   const offline = require('../src/offline');
   const verify = require('../src/accountVerify');
@@ -24,7 +24,7 @@ test('sendSystemMail stellt im Offline-Betrieb zu, auch mit gesperrtem fetch', a
   });
   try {
     offline.install();
-    assert.throws(() => offline.assertOnline(), (/** @type {any} */ err) => err.offline === true, 'Offline-Betrieb ist aktiv');
+    assert.throws(() => offline.assertOnline(), (/** @type {any} */ err) => err.offline === true, 'offline mode is active');
     assert.equal(verify.systemMailConfigured(), true);
     const res = await verify.sendSystemMail({ to: 'kunde@example.org', subject: 'Test', text: 'Hallo' });
     assert.equal(res.status, 'sent');
@@ -41,7 +41,7 @@ test('sendSystemMail stellt im Offline-Betrieb zu, auch mit gesperrtem fetch', a
   }
 });
 
-test('systemMailConfigured: nur mit BELEGBAUM_SMTP_HOST', () => {
+test('systemMailConfigured: only with BELEGBAUM_SMTP_HOST', () => {
   const { systemMailConfigured } = require('../src/accountVerify');
   assert.equal(systemMailConfigured({}), false);
   assert.equal(systemMailConfigured({ BELEGBAUM_SMTP_HOST: '  ' }), false);

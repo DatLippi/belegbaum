@@ -15,11 +15,11 @@ const fails = (input, pattern) =>
     (/** @type {any} */ e) => e.status === 400 && pattern.test(e.message)
   );
 
-test('validateSignature: gültige Eingabe, Name wird getrimmt', () => {
+test('validateSignature: valid input, the name is trimmed', () => {
   assert.deepEqual(validateSignature({ signerName: '  Erika Muster ', signatureData: VALID }), { signerName: 'Erika Muster', signatureData: VALID });
 });
 
-test('validateSignature: Name Pflicht, nur Text, begrenzte Länge', () => {
+test('validateSignature: name is mandatory, only text, limited length', () => {
   fails({ signerName: '', signatureData: VALID }, /Signer name is required/);
   fails({ signerName: '   ', signatureData: VALID }, /Signer name is required/);
   fails({ signerName: undefined, signatureData: VALID }, /Signer name is required/);
@@ -28,7 +28,7 @@ test('validateSignature: Name Pflicht, nur Text, begrenzte Länge', () => {
   fails({ signerName: 'x'.repeat(MAX_SIGNER_NAME + 1), signatureData: VALID }, /too long/);
 });
 
-test('validateSignature: Unterschrift Pflicht und nur PNG-Data-URL', () => {
+test('validateSignature: signature is mandatory and only a PNG data URL', () => {
   fails({ signerName: 'A', signatureData: '' }, /Signature is required/);
   fails({ signerName: 'A' }, /Signature is required/);
   fails({ signerName: 'A', signatureData: 42 }, /Signature is required/);
@@ -40,7 +40,7 @@ test('validateSignature: Unterschrift Pflicht und nur PNG-Data-URL', () => {
   fails({ signerName: 'A', signatureData: `data:image/png;base64,${Buffer.from('GIF89a-kein-png').toString('base64')}` }, /PNG image/);
 });
 
-test('validateSignature: höchstens 200 KB', () => {
+test('validateSignature: at most 200 KB', () => {
   const head = 'data:image/png;base64,iVBORw0KGgo';
   const pad = (n) => head + 'A'.repeat(n - head.length);
   const atLimit = pad(MAX_SIGNATURE_LENGTH);

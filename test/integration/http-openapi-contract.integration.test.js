@@ -19,7 +19,7 @@ const ids = {};
 /** Check a response against the spec; `strict` allows `null` only where the spec allows it. */
 function conforms(res, specPath, method, { status = res.status, strict = false } = {}) {
   const errors = checkResponse(specPath, method, status, res.data, { nullTolerant: !strict });
-  assert.deepEqual(errors, [], `${method.toUpperCase()} ${specPath} (${status}) weicht von der Spec ab:\n${errors.join('\n')}`);
+  assert.deepEqual(errors, [], `${method.toUpperCase()} ${specPath} (${status}) differs from the spec:\n${errors.join('\n')}`);
 }
 
 test.before(async () => {
@@ -43,7 +43,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
+test('standard resources: list and single object', opts, async () => {
   // [path, ID, has a single GET]: expenses and tasks have only the list
   const cases = [
     ['/api/clients', ids.client, true],
@@ -57,7 +57,7 @@ test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
     const list = await c.get(`${base}?limit=10`);
     assert.equal(list.status, 200, base);
     conforms(list, base, 'get');
-    assert.ok(list.data.data.length >= 1, `${base}: Testdatensatz fehlt in der Liste`);
+    assert.ok(list.data.data.length >= 1, `${base}: test record is missing from the list`);
     if (!hasGetOne) continue;
     const one = await c.get(`${base}/${id}`);
     assert.equal(one.status, 200, `${base}/${id}`);
@@ -82,7 +82,7 @@ test('Standardressourcen: Liste und Einzelobjekt', opts, async () => {
   assert.equal(exp.count, 1);
 });
 
-test('Zahlungen, Produkte, Zeiten', opts, async () => {
+test('payments, products, times', opts, async () => {
   const pay = await c.post('/api/payments', { client_id: ids.client, invoice_id: ids.invoice, amount: 10 });
   assert.equal(pay.status, 201, JSON.stringify(pay.data));
   conforms(pay, '/api/payments', 'post');
@@ -105,7 +105,7 @@ test('Zahlungen, Produkte, Zeiten', opts, async () => {
   assert.equal(typeof times.data.unbilled, 'number');
 });
 
-test('Timer: ohne Timer data null, laufend mit Sekunden, Stopp als Zeiteintrag', opts, async () => {
+test('timer: data null without a timer, with seconds while running, stop as a time entry', opts, async () => {
   const none = await c.get('/api/time/timer');
   assert.equal(none.data.data, null);
   conforms(none, '/api/time/timer', 'get', { strict: true });
@@ -123,7 +123,7 @@ test('Timer: ohne Timer data null, laufend mit Sekunden, Stopp als Zeiteintrag',
   conforms(await c.del('/api/time/timer'), '/api/time/timer', 'delete', { strict: true });
 });
 
-test('Dashboard, Firmenliste, App-Anmeldung, Geräteliste', opts, async () => {
+test('dashboard, company list, app sign-in, device list', opts, async () => {
   const dash = await c.get('/api/dashboard');
   assert.equal(dash.status, 200);
   conforms(dash, '/api/dashboard', 'get', { strict: true });
@@ -142,7 +142,7 @@ test('Dashboard, Firmenliste, App-Anmeldung, Geräteliste', opts, async () => {
   conforms(sessions, '/api/auth/app/sessions', 'get', { strict: true });
 });
 
-test('Anhänge, Sammelaktionen, Mailversand, Status, Umwandeln', opts, async () => {
+test('attachments, bulk actions, sending mail, status, converting', opts, async () => {
   const form = new FormData();
   form.append('file', new Blob(['%PDF-1.4 vertrag'], { type: 'application/pdf' }), 'beleg.pdf');
   form.append('entity', 'expense');

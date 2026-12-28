@@ -23,11 +23,11 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Registrierung legt Benutzer + Firma an, Sitzung per Cookie, Logout beendet sie', opts, async () => {
+test('registration creates user + company, session by cookie, logout ends it', opts, async () => {
   const c = app.client();
   const reg = await c.post('/api/auth/register', { email: 'Neu@Test.de', password: PASSWORD, name: 'Neu', company_name: 'Neu GmbH' });
   assert.equal(reg.status, 200, JSON.stringify(reg.data));
-  assert.equal(reg.data.user.email, 'neu@test.de', 'E-Mail wird normalisiert');
+  assert.equal(reg.data.user.email, 'neu@test.de', 'the email address is normalised');
   assert.ok(reg.data.token);
 
   const me = await c.get('/api/auth/me');
@@ -45,15 +45,15 @@ test('Registrierung legt Benutzer + Firma an, Sitzung per Cookie, Logout beendet
   assert.equal(short.status, 400);
 });
 
-test('Login: falsches Passwort 401, nach 5 Fehlversuchen gesperrt (429 + Retry-After)', opts, async () => {
+test('sign-in: wrong password 401, locked after 5 failed attempts (429 + Retry-After)', opts, async () => {
   await seedUser({ email: 'sperre@test.de' });
   const c = app.client();
   for (let i = 0; i < 5; i += 1) {
     const res = await c.post('/api/auth/login', { email: 'sperre@test.de', password: 'falsch' });
-    assert.equal(res.status, 401, `Versuch ${i + 1}`);
+    assert.equal(res.status, 401, `attempt ${i + 1}`);
   }
   const locked = await c.post('/api/auth/login', { email: 'sperre@test.de', password: PASSWORD });
-  assert.equal(locked.status, 429, 'auch mit richtigem Passwort gesperrt');
+  assert.equal(locked.status, 429, 'locked even with the correct password');
   assert.ok(Number(locked.headers.get('retry-after')) > 0);
 
   // The lock applies per email + IP – other accounts stay usable
@@ -61,7 +61,7 @@ test('Login: falsches Passwort 401, nach 5 Fehlversuchen gesperrt (429 + Retry-A
   assert.equal((await c.post('/api/auth/login', { email: 'frei@test.de', password: PASSWORD })).status, 200);
 });
 
-test('Zwei-Faktor: einrichten, danach Login nur mit gültigem Code', opts, async () => {
+test('two-factor: set up, afterwards sign-in only with a valid code', opts, async () => {
   const totp = require('../../src/totp');
   await seedUser({ email: '2fa@test.de' });
   const c = app.client();
@@ -85,13 +85,13 @@ test('Zwei-Faktor: einrichten, danach Login nur mit gültigem Code', opts, async
   assert.equal(wrongCode.status, 401);
   // Every code is valid only once: the activation code is used up, the code of the next time step is valid.
   const replay = await fresh.post('/api/auth/login', { email: '2fa@test.de', password: PASSWORD, totp: enableCode });
-  assert.equal(replay.status, 401, 'bereits verwendeter Code wird abgelehnt');
+  assert.equal(replay.status, 401, 'a code already used is rejected');
   const ok = await fresh.post('/api/auth/login', { email: '2fa@test.de', password: PASSWORD, totp: totp.totp(secret, Date.now() + 30000) });
   assert.equal(ok.status, 200);
   assert.equal((await fresh.get('/api/clients')).status, 200);
 });
 
-test('API-Token: anlegen, per Bearer/X-Api-Token nutzen, widerrufen', opts, async () => {
+test('API token: create, use by Bearer/X-Api-Token, revoke', opts, async () => {
   await seedUser({ email: 'api@test.de', companyName: 'API GmbH' });
   const c = app.client();
   await c.login('api@test.de');
@@ -111,8 +111,8 @@ test('API-Token: anlegen, per Bearer/X-Api-Token nutzen, widerrufen', opts, asyn
   assert.equal((await bearer.get('/api/backups')).status, 403);
 
   const list = (await c.get('/api/api-tokens')).data.data;
-  assert.ok(list.some((t) => t.id === id && t.last_used_at), 'Nutzung wird vermerkt');
-  assert.ok(!JSON.stringify(list).includes(token), 'Token wird nie wieder ausgeliefert');
+  assert.ok(list.some((t) => t.id === id && t.last_used_at), 'the use is noted');
+  assert.ok(!JSON.stringify(list).includes(token), 'the token is never delivered again');
 
   assert.equal((await c.del(`/api/api-tokens/${id}`)).status, 200);
   assert.equal((await bearer.get('/api/clients')).status, 401);
@@ -121,18 +121,18 @@ test('API-Token: anlegen, per Bearer/X-Api-Token nutzen, widerrufen', opts, asyn
   assert.equal((await bogus.get('/api/clients')).status, 401);
 });
 
-test('/api/instance nennt das Demo-Konto nur, wenn es existiert', opts, async () => {
+test('/api/instance names the demo account only if it exists', opts, async () => {
   const c = app.client();
-  const vorher = await c.get('/api/instance');
-  assert.equal(vorher.data.blocked_text, 'Diese Funktion ist auf dieser Installation nicht verfügbar.');
-  assert.equal(vorher.status, 200);
-  assert.equal(vorher.data.demo, false, 'ohne Seed kein Demo-Hinweis');
+  const before = await c.get('/api/instance');
+  assert.equal(before.data.blocked_text, 'Diese Funktion ist auf dieser Installation nicht verfügbar.');
+  assert.equal(before.status, 200);
+  assert.equal(before.data.demo, false, 'no demo hint without the seed');
   const reg = await c.post('/api/auth/register', { email: 'demo@example.org', password: PASSWORD, name: 'Demo', company_name: 'Demo GmbH' });
   assert.equal(reg.status, 200, JSON.stringify(reg.data));
   assert.equal((await app.client().get('/api/instance')).data.demo, true);
 });
 
-test('Login nennt die Sprache des Kontos, damit schon die Begrüßung passt', opts, async () => {
+test('the sign-in names the language of the account, so that even the greeting matches', opts, async () => {
   const c = app.client();
   const reg = await c.post('/api/auth/register', { email: 'sprache@example.org', password: PASSWORD, name: 'S', company_name: 'S GmbH' });
   assert.equal(reg.status, 200, JSON.stringify(reg.data));

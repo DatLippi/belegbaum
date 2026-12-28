@@ -49,7 +49,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, Lieferant per USt-IdNr.', opts, async () => {
+test('importing an e-invoice: preview, recording, duplicate, original in the archive, vendor by VAT ID', opts, async () => {
   const { xrechnung } = require('../../src/exports');
   const { buildInvoicePdf } = require('../../src/pdfService');
   const xml = Buffer.from(xrechnung(base, seller, buyer, items));
@@ -88,7 +88,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   const original = await owner.get(`/api/expenses/${e.id}/einvoice`, { raw: true });
   assert.equal(original.status, 200);
   assert.match(original.headers.get('content-type'), /application\/xml/);
-  assert.ok(original.data.equals(xml), 'bitgleich');
+  assert.ok(original.data.equals(xml), 'bit-identical');
   const versions = (await owner.get(`/api/audit/archive/expense/${e.id}`)).data.data;
   assert.equal(versions.length, 1);
   assert.equal(versions[0].number, 'WN-5001');
@@ -110,7 +110,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.equal(second.status, 201);
   assert.equal(second.data.data.vendor.created, false);
   assert.equal(second.data.data.expense.vendor_id, e.vendor_id);
-  assert.equal(second.data.data.expense.vendor, 'Werkzeug Nord GmbH', 'Name aus dem Lieferantenstamm');
+  assert.equal(second.data.data.expense.vendor, 'Werkzeug Nord GmbH', 'name from the vendor master data');
   const pdfOriginal = await owner.get(`/api/expenses/${second.data.data.expense.id}/einvoice`, { raw: true });
   assert.match(pdfOriginal.headers.get('content-type'), /application\/pdf/);
   assert.ok(pdfOriginal.data.equals(pdf2));
@@ -120,7 +120,7 @@ test('E-Rechnung importieren: Vorschau, Erfassen, Dublette, Original im Archiv, 
   assert.equal(verify.ok, true, JSON.stringify(verify));
 });
 
-test('E-Rechnung importieren: Gutschrift negativ, fremder Erzeuger, Fehler, Periodensperre', opts, async () => {
+test('importing an e-invoice: credit note negative, other generator, errors, period lock', opts, async () => {
   const { facturxXml } = require('../../src/zugferd');
   const credit = Buffer.from(facturxXml({ ...base, number: 'WN-G1', invoice_type: 'credit', credit_for: { number: 'WN-5001' } }, seller, buyer, items));
   const res = await upload(owner, '/api/expenses/einvoice', credit, 'gutschrift.xml');
@@ -133,7 +133,7 @@ test('E-Rechnung importieren: Gutschrift negativ, fremder Erzeuger, Fehler, Peri
   const fixture = await upload(owner, '/api/expenses/einvoice?dry_run=1', fs.readFileSync(path.join(FIXTURES, 'zugferd-pdfbox.pdf')), 'fremd.pdf');
   assert.equal(fixture.status, 200);
   assert.equal(fixture.data.data.invoice.number, 'RE-1001');
-  assert.ok(fixture.data.data.invoice.warnings.some((w) => /Rechnungsempfänger/.test(w)), 'an eine andere Firma gerichtet');
+  assert.ok(fixture.data.data.invoice.warnings.some((w) => /Rechnungsempfänger/.test(w)), 'addressed to another company');
 
   assert.equal((await upload(owner, '/api/expenses/einvoice', Buffer.from('<x/>'), 'x.xml')).status, 400);
   assert.equal((await owner.request('POST', '/api/expenses/einvoice', { form: new FormData() })).status, 400);
@@ -146,11 +146,11 @@ test('E-Rechnung importieren: Gutschrift negativ, fremder Erzeuger, Fehler, Peri
   assert.equal((await owner.put('/api/settings/company', { lock_date: '2026-09-30' })).status, 200);
   const locked = Buffer.from(facturxXml({ ...base, number: 'WN-5003' }, seller, buyer, items));
   assert.equal((await upload(owner, '/api/expenses/einvoice', locked, 'l.xml')).status, 423);
-  assert.equal((await upload(owner, '/api/expenses/einvoice?dry_run=1', locked, 'l.xml')).status, 200, 'Vorschau bleibt möglich');
+  assert.equal((await upload(owner, '/api/expenses/einvoice?dry_run=1', locked, 'l.xml')).status, 200, 'the preview stays possible');
   await db.run('UPDATE companies SET lock_date=NULL, lock_date_set_at=NULL, lock_date_prev=NULL WHERE id=?', company.id);
 });
 
-test('E-Rechnung importieren: Rechte, Mandantentrennung, Löschen archiviert (Original bleibt)', opts, async () => {
+test('importing an e-invoice: rights, tenant separation, deleting is archived (the original stays)', opts, async () => {
   const { xrechnung } = require('../../src/exports');
   const xml = Buffer.from(xrechnung({ ...base, number: 'WN-7000' }, seller, buyer, items));
 
@@ -160,7 +160,7 @@ test('E-Rechnung importieren: Rechte, Mandantentrennung, Löschen archiviert (Or
   assert.equal((await upload(viewer, '/api/expenses/einvoice', xml, 'v.xml')).status, 403);
 
   const created = (await upload(owner, '/api/expenses/einvoice', xml, 'wn-7000.xml')).data.data.expense;
-  assert.equal((await viewer.get(`/api/expenses/${created.id}/einvoice`, { raw: true })).status, 200, 'Lesen darf der Betrachter');
+  assert.equal((await viewer.get(`/api/expenses/${created.id}/einvoice`, { raw: true })).status, 200, 'the viewer may read');
 
   await seedUser({ email: 'fremd-import@test.de', companyName: 'Fremd GmbH' });
   const other = app.client();
@@ -177,6 +177,6 @@ test('E-Rechnung importieren: Rechte, Mandantentrennung, Löschen archiviert (Or
   const versions = (await owner.get(`/api/audit/archive/expense/${created.id}`)).data.data;
   assert.deepEqual(versions.map((v) => [v.version, v.status, !!v.pdf_hash]), [[2, 'deleted', false], [1, '', true]]);
   const kept = await owner.get(`/api/audit/archive/expense/${created.id}/1/pdf`, { raw: true });
-  assert.ok(kept.data.equals(xml), 'Original bleibt nach dem Löschen im Archiv');
+  assert.ok(kept.data.equals(xml), 'the original stays in the archive after deleting');
   assert.equal((await owner.get('/api/audit/verify?deep=1')).data.data.ok, true);
 });

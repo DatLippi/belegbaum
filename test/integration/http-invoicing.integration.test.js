@@ -30,7 +30,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Rechnung: anlegen → PDF → versenden → Teilzahlung → bezahlt → Gutschrift', opts, async () => {
+test('invoice: create → PDF → send → partial payment → paid → credit note', opts, async () => {
   const created = await c.post('/api/invoices', { client_id: client.id, items: [item()] });
   assert.equal(created.status, 201);
   const inv = created.data.data;
@@ -73,7 +73,7 @@ test('Rechnung: anlegen → PDF → versenden → Teilzahlung → bezahlt → Gu
   assert.equal(credit.data.data.total, 238);
 });
 
-test('Zahlung ohne Rechnung wird auf offene Rechnungen verteilt', opts, async () => {
+test('a payment without an invoice is distributed to open invoices', opts, async () => {
   const k = (await c.post('/api/clients', { name: 'Verteil KG' })).data.data;
   const i1 = (await c.post('/api/invoices', { client_id: k.id, invoice_date: '2026-01-01', items: [item(100, 1)] })).data.data;
   const i2 = (await c.post('/api/invoices', { client_id: k.id, invoice_date: '2026-02-01', items: [item(100, 1)] })).data.data;
@@ -81,11 +81,11 @@ test('Zahlung ohne Rechnung wird auf offene Rechnungen verteilt', opts, async ()
   const res = await c.post('/api/payments', { client_id: k.id, amount: 150 });
   assert.equal(res.status, 201);
   assert.equal(res.data.data.applied.length, 2);
-  assert.equal((await c.get(`/api/invoices/${i1.id}`)).data.data.status, 'paid', 'älteste zuerst');
+  assert.equal((await c.get(`/api/invoices/${i1.id}`)).data.data.status, 'paid', 'oldest first');
   assert.equal((await c.get(`/api/invoices/${i2.id}`)).data.data.amount_paid, 31);
 });
 
-test('Sammelaktion: Status für mehrere Rechnungen, leere Auswahl abgewiesen', opts, async () => {
+test('bulk action: status for several invoices, empty selection rejected', opts, async () => {
   const ids = [];
   for (let i = 0; i < 3; i += 1) ids.push((await c.post('/api/invoices', { client_id: client.id, items: [item(10, 1)] })).data.data.id);
   const res = await c.post('/api/invoices/bulk', { action: 'status', status: 'sent', ids: [...ids, 999999] });
@@ -97,7 +97,7 @@ test('Sammelaktion: Status für mehrere Rechnungen, leere Auswahl abgewiesen', o
   assert.equal((await c.post('/api/invoices/bulk', { action: 'löschen', ids })).status, 400);
 });
 
-test('Sammelaktion „als bezahlt markieren“: bucht offenen Betrag, überspringt Entwürfe/Gutschriften', opts, async () => {
+test('bulk action "mark as paid": books the open amount, skips drafts/credit notes', opts, async () => {
   const k = (await c.post('/api/clients', { name: 'Zahler GmbH' })).data.data;
   const open = (await c.post('/api/invoices', { client_id: k.id, items: [item(100, 1)] })).data.data;
   const partial = (await c.post('/api/invoices', { client_id: k.id, items: [item(100, 1)] })).data.data;
@@ -130,7 +130,7 @@ test('Sammelaktion „als bezahlt markieren“: bucht offenen Betrag, übersprin
   assert.equal(String(o.payments[0].payment_date).slice(0, 10), '2026-03-15');
   const p = (await c.get(`/api/invoices/${partial.id}`)).data.data;
   assert.equal(p.status, 'paid');
-  assert.deepEqual(p.payments.map((x) => x.amount).sort((a, b) => a - b), [19, 100], 'nur der Restbetrag wird gebucht');
+  assert.deepEqual(p.payments.map((x) => x.amount).sort((a, b) => a - b), [19, 100], 'only the remaining amount is booked');
   assert.equal((await c.get(`/api/invoices/${draft.id}`)).data.data.amount_paid, 0);
 
   // Second run: nothing open any more, no double booking
@@ -142,7 +142,7 @@ test('Sammelaktion „als bezahlt markieren“: bucht offenen Betrag, übersprin
   assert.equal((await c.post('/api/invoices/bulk', { action: 'mark_paid', payment_date: '2026-02-31', ids: [open.id] })).status, 400);
 });
 
-test('Sammelaktion Angebote: Status, Umwandeln (einmalig), Löschen', opts, async () => {
+test('bulk action for quotes: status, convert (once), delete', opts, async () => {
   const ids = [];
   for (let i = 0; i < 3; i += 1) ids.push((await c.post('/api/quotes', { client_id: client.id, items: [item(50, 1)] })).data.data.id);
   const [q1, q2, q3] = ids;
@@ -163,9 +163,9 @@ test('Sammelaktion Angebote: Status, Umwandeln (einmalig), Löschen', opts, asyn
   }
   assert.equal((await c.get(`/api/quotes/${q1}`)).data.data.status, 'converted');
   const twice = await c.post('/api/quotes/bulk', { action: 'convert', ids: [q1] });
-  assert.equal(twice.data.data.failed, 1, 'kein zweites Umwandeln');
+  assert.equal(twice.data.data.failed, 1, 'no second conversion');
   const back = await c.post('/api/quotes/bulk', { action: 'status', status: 'draft', ids: [q1] });
-  assert.equal(back.data.data.failed, 1, 'umgewandelte Angebote behalten ihren Status');
+  assert.equal(back.data.data.failed, 1, 'converted quotes keep their status');
 
   const del = await c.post('/api/quotes/bulk', { action: 'delete', ids: [q3] });
   assert.equal(del.data.data.succeeded, 1);
@@ -176,7 +176,7 @@ test('Sammelaktion Angebote: Status, Umwandeln (einmalig), Löschen', opts, asyn
   assert.equal((await c.post('/api/quotes/bulk', { action: 'email', ids })).status, 400);
 });
 
-test('Sammelaktionen sind mandantengetrennt', opts, async () => {
+test('bulk actions are separated by tenant', opts, async () => {
   const inv = (await c.post('/api/invoices', { client_id: client.id, items: [item()] })).data.data;
   await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' });
   const quote = (await c.post('/api/quotes', { client_id: client.id, items: [item()] })).data.data;
@@ -192,7 +192,7 @@ test('Sammelaktionen sind mandantengetrennt', opts, async () => {
   assert.equal((await c.get(`/api/quotes/${quote.id}`)).status, 200);
 });
 
-test('Öffentlicher Link: ohne Login lesbar, markiert als angesehen', opts, async () => {
+test('public link: readable without signing in, marked as viewed', opts, async () => {
   const inv = (await c.post('/api/invoices', { client_id: client.id, items: [item()] })).data.data;
   await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' });
   assert.ok(inv.public_token);
@@ -208,17 +208,17 @@ test('Öffentlicher Link: ohne Login lesbar, markiert als angesehen', opts, asyn
   assert.equal((await c.get(`/api/invoices/${inv.id}`)).data.data.status, 'viewed');
   // Repeated requests come from the cache, a payment generates the PDF again at once
   const again = await anon.get(`/api/public/invoice/${inv.public_token}/pdf`, { raw: true });
-  assert.ok(again.data.equals(pdf.data), 'identisches PDF aus dem Cache');
+  assert.ok(again.data.equals(pdf.data), 'identical PDF from the cache');
   await new Promise((r) => setTimeout(r, 1100)); // PDFKit writes the creation date with a resolution of one second
   assert.equal((await c.post('/api/payments', { client_id: client.id, invoice_id: inv.id, amount: 10 })).status, 201);
   const paid = await anon.get(`/api/public/invoice/${inv.public_token}/pdf`, { raw: true });
   assert.equal(paid.status, 200);
-  assert.ok(!paid.data.equals(pdf.data), 'nach der Zahlung neu erzeugt');
+  assert.ok(!paid.data.equals(pdf.data), 'generated anew after the payment');
   assert.equal((await anon.get('/api/public/invoice/gibt-es-nicht')).status, 404);
-  assert.equal((await anon.get(`/api/invoices/${inv.id}`)).status, 401, 'interne API bleibt geschützt');
+  assert.equal((await anon.get(`/api/invoices/${inv.id}`)).status, 401, 'the internal API stays protected');
 });
 
-test('Periodensperre (GoBD): Buchungen im gesperrten Zeitraum ⇒ 423', opts, async () => {
+test('period lock (GoBD): bookings in the locked period ⇒ 423', opts, async () => {
   const old = (await c.post('/api/invoices', { client_id: client.id, invoice_date: '2020-06-30', items: [item()] })).data.data;
   assert.equal((await c.put('/api/settings/company', { lock_date: '2020-12-31', lock_note: 'Jahresabschluss 2020' })).status, 200);
   try {
@@ -233,20 +233,20 @@ test('Periodensperre (GoBD): Buchungen im gesperrten Zeitraum ⇒ 423', opts, as
     // After the lock everything stays possible
     assert.equal((await c.post('/api/invoices', { client_id: client.id, invoice_date: '2021-01-01', items: [item()] })).status, 201);
     assert.equal((await c.post('/api/expenses', { amount: 10, expense_date: '2021-01-01' })).status, 201);
-    assert.equal((await c.get(`/api/invoices/${old.id}`)).data.data.total, 238, 'gesperrter Beleg unverändert');
+    assert.equal((await c.get(`/api/invoices/${old.id}`)).data.data.total, 238, 'locked document unchanged');
   } finally {
     await c.put('/api/settings/company', { lock_date: '', lock_note: '', lock_reason: 'Testende' });
   }
 });
 
-test('GoBD: Löschen wird archiviert, Hash-Kette und Archiv bleiben gültig', opts, async () => {
+test('GoBD: deleting is archived, hash chain and archive stay valid', opts, async () => {
   const inv = (await c.post('/api/invoices', { client_id: client.id, items: [item()] })).data.data;
   assert.equal((await c.del(`/api/invoices/${inv.id}`)).status, 200);
   assert.equal((await c.get(`/api/invoices/${inv.id}`)).status, 404);
 
   const versions = await c.get(`/api/audit/archive/invoice/${inv.id}`);
   assert.equal(versions.status, 200);
-  assert.ok(JSON.stringify(versions.data).includes(inv.number), 'gelöschte Rechnung bleibt im Archiv');
+  assert.ok(JSON.stringify(versions.data).includes(inv.number), 'a deleted invoice stays in the archive');
 
   const verify = await c.get('/api/audit/verify?deep=1');
   assert.equal(verify.status, 200);
@@ -255,7 +255,7 @@ test('GoBD: Löschen wird archiviert, Hash-Kette und Archiv bleiben gültig', op
   assert.ok(verify.data.data.archive.count > 5);
 });
 
-test('XRechnung: Pflichtangaben prüfen, Gutschrift als CreditNote 381, fremde Firma 404', opts, async () => {
+test('XRechnung: check mandatory details, credit note as CreditNote 381, other company 404', opts, async () => {
   // Invalid without a due date/payment terms (BR-CO-25)
   const noDue = (await c.post('/api/invoices', { client_id: client.id, items: [item()] })).data.data;
   const noDueCheck = (await c.get(`/api/invoices/${noDue.id}/xrechnung/check`)).data.data;
@@ -314,9 +314,9 @@ function embeddedXml(buf) {
   return require('zlib').inflateSync(buf.subarray(start, s.indexOf('endstream', start))).toString('utf8');
 }
 
-test('ZUGFeRD: PDF/A-3 mit factur-x.xml bei Download, Portal und öffentlichem Link; sonst normales PDF', opts, async () => {
-  const kunde = (await c.post('/api/clients', { name: 'ZUGFeRD Kunde GmbH', email: 'zf@kunde.de', postal_code: '20095', city: 'Hamburg', vat_number: 'DE987654321' })).data.data;
-  const inv = (await c.post('/api/invoices', { client_id: kunde.id, due_date: '2026-12-31', terms: 'Zahlbar bis zum Fälligkeitsdatum.', items: [item()] })).data.data;
+test('ZUGFeRD: PDF/A-3 with factur-x.xml for download, portal and public link; otherwise a normal PDF', opts, async () => {
+  const client = (await c.post('/api/clients', { name: 'ZUGFeRD Kunde GmbH', email: 'zf@kunde.de', postal_code: '20095', city: 'Hamburg', vat_number: 'DE987654321' })).data.data;
+  const inv = (await c.post('/api/invoices', { client_id: client.id, due_date: '2026-12-31', terms: 'Zahlbar bis zum Fälligkeitsdatum.', items: [item()] })).data.data;
   // Company without a phone number: incomplete for the XRechnung, not for ZUGFeRD (EN 16931)
   assert.equal((await c.put('/api/settings/company', {
     email: 'rechnung@test.de', phone: '', postal_code: '10115', city: 'Berlin', vat_number: 'DE123456789',
@@ -346,7 +346,7 @@ test('ZUGFeRD: PDF/A-3 mit factur-x.xml bei Download, Portal und öffentlichem L
   xml = embeddedXml((await c.get(`/api/invoices/${credit.id}/pdf`, { raw: true })).data);
   assert.match(xml, /<ram:TypeCode>381<\/ram:TypeCode>/);
   assert.match(xml, new RegExp(`<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>${inv.number}</ram:IssuerAssignedID>`));
-  assert.equal((await c.get(`/api/invoices/${credit.id}`)).data.data.credit_for, undefined, 'Verweis landet nicht im Datensatz');
+  assert.equal((await c.get(`/api/invoices/${credit.id}`)).data.data.credit_for, undefined, 'the reference does not end up in the record');
 
   // GoBD archive: the new version contains the PDF as it goes to customers – with the embedded e-invoice
   assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'sent' })).status, 200);
@@ -357,14 +357,14 @@ test('ZUGFeRD: PDF/A-3 mit factur-x.xml bei Download, Portal und öffentlichem L
   assert.equal(verify.ok, true, JSON.stringify(verify));
 
   // Credit note without payment terms (the invoice had only a due date): invalid in CII → normal PDF + note
-  const nurFaellig = (await c.post('/api/invoices', { client_id: kunde.id, due_date: '2026-12-31', items: [item()] })).data.data;
-  await c.post(`/api/invoices/${nurFaellig.id}/status`, { status: 'sent' });
-  const credit2 = (await c.post(`/api/invoices/${nurFaellig.id}/credit`, {})).data.data;
+  const onlyDue = (await c.post('/api/invoices', { client_id: client.id, due_date: '2026-12-31', items: [item()] })).data.data;
+  await c.post(`/api/invoices/${onlyDue.id}/status`, { status: 'sent' });
+  const credit2 = (await c.post(`/api/invoices/${onlyDue.id}/credit`, {})).data.data;
   assert.deepEqual((await c.get(`/api/invoices/${credit2.id}/xrechnung/check?format=zugferd`)).data.data.issues.map((i) => i.field), ['invoice.terms']);
   assert.equal(embeddedXml((await c.get(`/api/invoices/${credit2.id}/pdf`, { raw: true })).data), null);
 
   // Pro forma stays a normal PDF
-  const proforma = (await c.post('/api/invoices', { client_id: kunde.id, invoice_type: 'proforma', due_date: '2026-12-31', items: [item()] })).data.data;
+  const proforma = (await c.post('/api/invoices', { client_id: client.id, invoice_type: 'proforma', due_date: '2026-12-31', items: [item()] })).data.data;
   assert.equal(proforma.invoice_type, 'proforma');
   assert.equal(embeddedXml((await c.get(`/api/invoices/${proforma.id}/pdf`, { raw: true })).data), null);
 
@@ -372,14 +372,14 @@ test('ZUGFeRD: PDF/A-3 mit factur-x.xml bei Download, Portal und öffentlichem L
   await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' });
   const anon = app.client();
   assert.match(embeddedXml((await anon.get(`/api/public/invoice/${inv.public_token}/pdf`, { raw: true })).data), /<rsm:CrossIndustryInvoice /);
-  assert.equal((await c.post(`/api/clients/${kunde.id}/portal`, { enabled: true, password: 'portal-geheim-1' })).status, 200);
+  assert.equal((await c.post(`/api/clients/${client.id}/portal`, { enabled: true, password: 'portal-geheim-1' })).status, 200);
   const portal = app.client();
   assert.equal((await portal.post('/api/portal/login', { email: 'zf@kunde.de', password: 'portal-geheim-1' })).status, 200);
   assert.match(embeddedXml((await portal.get(`/api/portal/invoices/${inv.id}/pdf`, { raw: true })).data), new RegExp(`<ram:ID>${inv.number}</ram:ID>`));
 
   // If mandatory details are missing, the normal PDF is delivered; the check names the reason
-  const ohneOrt = (await c.post('/api/clients', { name: 'Ohne Ort', email: 'oo@kunde.de' })).data.data;
-  const inv2 = (await c.post('/api/invoices', { client_id: ohneOrt.id, due_date: '2026-12-31', items: [item()] })).data.data;
+  const withoutCity = (await c.post('/api/clients', { name: 'Ohne Ort', email: 'oo@kunde.de' })).data.data;
+  const inv2 = (await c.post('/api/invoices', { client_id: withoutCity.id, due_date: '2026-12-31', items: [item()] })).data.data;
   assert.equal(embeddedXml((await c.get(`/api/invoices/${inv2.id}/pdf`, { raw: true })).data), null);
   const check = (await c.get(`/api/invoices/${inv2.id}/xrechnung/check?format=zugferd`)).data.data;
   assert.equal(check.valid, false);

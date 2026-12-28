@@ -35,16 +35,16 @@ function runInit(env) {
   return { ...result, called, psql };
 }
 
-test('docker-db-init: ohne PGPASSWORD_APP bleibt die Datenbank unberührt', () => {
+test('docker-db-init: without PGPASSWORD_APP the database stays untouched', () => {
   const r = runInit({ PGPASSWORD_APP: '' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.called, false);
   assert.match(r.stdout, /superuser/);
 });
 
-for (const rolle of ['Belegbaum', '1rolle', 'a;drop', 'a b', 'rolle-x', "a'b"]) {
-  test(`docker-db-init: ungültige Rolle „${rolle}“ bricht ab, bevor psql läuft`, () => {
-    const r = runInit({ PGPASSWORD_APP: 'abc123', PGUSER_APP: rolle });
+for (const role of ['Belegbaum', '1rolle', 'a;drop', 'a b', 'rolle-x', "a'b"]) {
+  test(`docker-db-init: the invalid role "${role}" aborts before psql runs`, () => {
+    const r = runInit({ PGPASSWORD_APP: 'abc123', PGUSER_APP: role });
     assert.equal(r.status, 1);
     assert.equal(r.called, false);
     assert.match(r.stderr, /PGUSER_APP/);
@@ -52,7 +52,7 @@ for (const rolle of ['Belegbaum', '1rolle', 'a;drop', 'a b', 'rolle-x', "a'b"]) 
 }
 
 for (const pw of ["ab'c", 'a b', 'a\\b', 'a;b', 'x\ny']) {
-  test(`docker-db-init: Passwort mit Sonderzeichen ${JSON.stringify(pw)} bricht ab, bevor psql läuft`, () => {
+  test(`docker-db-init: a password with the special character ${JSON.stringify(pw)} aborts before psql runs`, () => {
     const r = runInit({ PGPASSWORD_APP: pw });
     assert.equal(r.status, 1);
     assert.equal(r.called, false);
@@ -60,7 +60,7 @@ for (const pw of ["ab'c", 'a b', 'a\\b', 'a;b', 'x\ny']) {
   });
 }
 
-test('docker-db-init: gültige Eingaben gehen über stdin an psql, das Passwort nie als Argument', () => {
+test('docker-db-init: valid input goes to psql through stdin, the password never as an argument', () => {
   const r = runInit({ PGPASSWORD_APP: 'Abc123def', PGUSER_APP: 'bb_app2' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.called, true);
@@ -72,7 +72,7 @@ test('docker-db-init: gültige Eingaben gehen über stdin an psql, das Passwort 
   assert.ok(stdin.join('\n').includes(fs.readFileSync(roleSql, 'utf8').trim()));
 });
 
-test('docker-db-init: Standardrolle belegbaum_app', () => {
+test('docker-db-init: default role belegbaum_app', () => {
   const r = runInit({ PGPASSWORD_APP: 'abc123' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.psql, /^\\set app_role belegbaum_app$/m);
@@ -88,7 +88,7 @@ function runStart(env) {
   return { ...r, vars };
 }
 
-test('docker-start: mit PGPASSWORD_APP verbindet sich die Anwendung als eingeschränkte Rolle', { skip: process.getuid?.() === 0 }, () => {
+test('docker-start: with PGPASSWORD_APP the application connects as the restricted role', { skip: process.getuid?.() === 0 }, () => {
   const r = runStart({ PGUSER: 'belegbaum', PGPASSWORD: 'verwalter', PGPASSWORD_APP: 'apppw' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.vars.PGUSER, 'belegbaum_app');
@@ -96,12 +96,12 @@ test('docker-start: mit PGPASSWORD_APP verbindet sich die Anwendung als eingesch
   assert.equal('PGPASSWORD_APP' in r.vars, false);
 });
 
-test('docker-start: eigener PGUSER_APP wird übernommen', { skip: process.getuid?.() === 0 }, () => {
+test('docker-start: an own PGUSER_APP is used', { skip: process.getuid?.() === 0 }, () => {
   const r = runStart({ PGUSER: 'belegbaum', PGPASSWORD: 'verwalter', PGPASSWORD_APP: 'apppw', PGUSER_APP: 'bb_app2' });
   assert.equal(r.vars.PGUSER, 'bb_app2');
 });
 
-test('docker-start: ohne PGPASSWORD_APP bleibt die Verwalter-Verbindung', { skip: process.getuid?.() === 0 }, () => {
+test('docker-start: without PGPASSWORD_APP the administrator connection stays', { skip: process.getuid?.() === 0 }, () => {
   const r = runStart({ PGUSER: 'belegbaum', PGPASSWORD: 'verwalter', PGPASSWORD_APP: '' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.vars.PGUSER, 'belegbaum');

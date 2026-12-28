@@ -39,13 +39,13 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Gruppen: anlegen, Namen eindeutig, Rabatt begrenzt', opts, async () => {
+test('groups: create, names unique, discount limited', opts, async () => {
   const res = await a.post('/api/client-groups', { name: 'Großkunden', discount: 10 });
   assert.equal(res.status, 201);
   groupA = res.data.data;
   assert.equal(groupA.discount, 10);
-  assert.equal((await a.post('/api/client-groups', { name: 'Großkunden' })).status, 400, 'doppelter Name');
-  assert.equal((await a.post('/api/client-groups', { name: '' })).status, 400, 'Name Pflicht');
+  assert.equal((await a.post('/api/client-groups', { name: 'Großkunden' })).status, 400, 'duplicate name');
+  assert.equal((await a.post('/api/client-groups', { name: '' })).status, 400, 'name is mandatory');
   const capped = (await a.post('/api/client-groups', { name: 'Zu viel', discount: 250 })).data.data;
   assert.equal(capped.discount, 100);
   const list = await a.get('/api/client-groups');
@@ -53,13 +53,13 @@ test('Gruppen: anlegen, Namen eindeutig, Rabatt begrenzt', opts, async () => {
   assert.ok(list.data.data.every((g) => g.client_count === 0));
 });
 
-test('Kunde: Gruppe zuordnen, Fremdgruppe abgelehnt, Filter', opts, async () => {
+test('client: assign a group, group of another company rejected, filter', opts, async () => {
   assert.equal((await a.post('/api/clients', { name: 'Fremdes Ziel', group_id: groupB.id })).status, 400);
   clientA = (await a.post('/api/clients', { name: 'Kunde A', group_id: groupA.id })).data.data;
   assert.equal(clientA.group_id, groupA.id);
   const other = (await a.post('/api/clients', { name: 'Ohne Gruppe' })).data.data;
   assert.equal(other.group_id, null);
-  assert.equal((await a.put(`/api/clients/${other.id}`, { group_id: groupB.id })).status, 400, 'PUT mit Fremdgruppe');
+  assert.equal((await a.put(`/api/clients/${other.id}`, { group_id: groupB.id })).status, 400, 'PUT with a group of another company');
 
   const inGroup = await a.get(`/api/clients?group_id=${groupA.id}`);
   assert.deepEqual(inGroup.data.data.map((c) => c.name), ['Kunde A']);
@@ -72,21 +72,21 @@ test('Kunde: Gruppe zuordnen, Fremdgruppe abgelehnt, Filter', opts, async () => 
   assert.equal(cleared.data.data.group_id, null);
 });
 
-test('Preis: Listenpreis abzgl. Gruppenrabatt, Gruppenpreis, Kundenpreis (in dieser Reihenfolge)', opts, async () => {
+test('price: list price less group discount, group price, client price (in this order)', opts, async () => {
   const price = async () => (await a.get(`/api/products?client_id=${clientA.id}`)).data.data.find((p) => p.id === productA.id);
 
   let p = await price();
-  assert.equal(p.list_price, 90, '100 € − 10 % Gruppenrabatt');
+  assert.equal(p.list_price, 90, '100 € − 10 % group discount');
   assert.equal(p.price_source, 'group');
 
   assert.equal((await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productA.id, price: 80 })).status, 201);
   p = await price();
-  assert.equal(p.list_price, 80, 'Gruppenpreis vor Rabatt');
+  assert.equal(p.list_price, 80, 'group price before the discount');
   assert.equal(p.price_source, 'group');
 
   assert.equal((await a.post(`/api/clients/${clientA.id}/prices`, { product_id: productA.id, price: 70 })).status, 201);
   p = await price();
-  assert.equal(p.list_price, 70, 'Kundenpreis gewinnt');
+  assert.equal(p.list_price, 70, 'the client price wins');
   assert.equal(p.price_source, 'client');
   assert.equal(p.client_price, true);
 
@@ -96,12 +96,12 @@ test('Preis: Listenpreis abzgl. Gruppenrabatt, Gruppenpreis, Kundenpreis (in die
   assert.equal(Number(plain.price), 100);
 });
 
-test('Gruppenpreise: verwalten, fremdes Produkt/Gruppe abgelehnt', opts, async () => {
+test('group prices: manage, product/group of another company rejected', opts, async () => {
   const prices = await a.get(`/api/client-groups/${groupA.id}/prices`);
   assert.equal(prices.data.data.length, 1);
   assert.equal(prices.data.data[0].standard_price, 100);
-  assert.equal((await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productB.id, price: 1 })).status, 400, 'fremdes Produkt');
-  assert.equal((await a.post(`/api/client-groups/${groupB.id}/prices`, { product_id: productA.id, price: 1 })).status, 404, 'fremde Gruppe');
+  assert.equal((await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productB.id, price: 1 })).status, 400, 'product of another company');
+  assert.equal((await a.post(`/api/client-groups/${groupB.id}/prices`, { product_id: productA.id, price: 1 })).status, 404, 'group of another company');
   assert.equal((await a.get(`/api/client-groups/${groupB.id}/prices`)).status, 404);
   // upsert instead of a duplicate
   await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productA.id, price: 85 });
@@ -112,14 +112,14 @@ test('Gruppenpreise: verwalten, fremdes Produkt/Gruppe abgelehnt', opts, async (
   assert.equal((await a.get(`/api/client-groups/${groupA.id}/prices`)).data.data.length, 0);
 });
 
-test('Belege: fehlender Preis bei Produktposition = Preis für den Kunden; angegebene Werte bleiben', opts, async () => {
+test('documents: a missing price of a product line = price for the client; given values stay', opts, async () => {
   const clientG = (await a.post('/api/clients', { name: 'Gruppenkunde', group_id: groupA.id })).data.data;
 
   const created = await a.post('/api/invoices', { client_id: clientG.id, items: [{ product_id: productA.id, quantity: 2 }] });
   assert.equal(created.status, 201);
   const [line] = created.data.data.items;
-  assert.equal(Number(line.unit_price), 90, '100 € − 10 % Gruppenrabatt');
-  assert.equal(Number(line.tax_rate), 19, 'Steuersatz vom Produkt');
+  assert.equal(Number(line.unit_price), 90, '100 € − 10 % group discount');
+  assert.equal(Number(line.tax_rate), 19, 'tax rate of the product');
   assert.equal(line.description, 'Beratung');
   assert.equal(Number(created.data.data.total), 214.2);
 
@@ -133,7 +133,7 @@ test('Belege: fehlender Preis bei Produktposition = Preis für den Kunden; angeg
   assert.deepEqual(
     explicit.data.data.items.map((i) => [Number(i.unit_price), Number(i.tax_rate), i.description]),
     [[123, 7, 'Frei verhandelt'], [0, 0, 'Kulanz']],
-    'eingegebene Werte (auch 0) werden nicht überschrieben'
+    'entered values (also 0) are not overwritten'
   );
 
   // The client price (70 €) wins – in the quote and when changing an invoice without client_id in the body
@@ -148,20 +148,20 @@ test('Belege: fehlender Preis bei Produktposition = Preis für den Kunden; angeg
   assert.equal((await a.post('/api/invoices', { client_id: clientG.id, items: [{ product_id: productB.id, quantity: 1 }] })).status, 400);
 });
 
-test('Mandantentrennung: fremde Gruppe nicht les-/änderbar', opts, async () => {
+test('tenant separation: a group of another company can be neither read nor changed', opts, async () => {
   assert.equal((await a.put(`/api/client-groups/${groupB.id}`, { name: 'Gekapert' })).status, 404);
   assert.equal((await a.del(`/api/client-groups/${groupB.id}`)).status, 404);
   assert.deepEqual((await b.get('/api/client-groups')).data.data.map((g) => g.name), ['Fremdgruppe']);
 });
 
-test('Löschen: Kunden bleiben erhalten und verlieren nur die Zuordnung', opts, async () => {
+test('deleting: clients stay and only lose the assignment', opts, async () => {
   assert.equal((await a.del(`/api/client-groups/${groupA.id}`)).status, 200);
   const c = await a.get(`/api/clients/${clientA.id}`);
   assert.equal(c.status, 200);
   assert.equal(c.data.data.group_id, null);
 });
 
-test('viewer: darf Gruppen lesen, aber nicht ändern', opts, async () => {
+test('viewer: may read groups but not change them', opts, async () => {
   const v = app.client();
   await v.login('grp-viewer@test.de');
   assert.equal((await v.get('/api/client-groups')).status, 200);

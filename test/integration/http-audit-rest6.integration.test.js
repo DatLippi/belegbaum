@@ -36,18 +36,18 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Admins ändern/entfernen keine anderen Admins – nur der Eigentümer', opts, async () => {
+test('admins do not change/remove other admins – only the owner does', opts, async () => {
   const a = app.client();
   await a.login('admin-a@rest6.de');
   assert.equal((await a.put(`/api/companies/users/${adminB.id}`, { role: 'viewer' })).status, 403);
   assert.equal((await a.del(`/api/companies/users/${adminB.id}`)).status, 403);
   const member = await db.get("SELECT id FROM users WHERE email='mitglied@rest6.de'");
-  assert.equal((await a.put(`/api/companies/users/${member.id}`, { role: 'viewer' })).status, 200, 'Nicht-Admins weiter änderbar');
-  assert.equal((await owner.put(`/api/companies/users/${adminB.id}`, { role: 'member' })).status, 200, 'Eigentümer darf');
-  assert.equal((await a.put(`/api/companies/users/${adminA.id}`, { role: 'admin' })).status, 200, 'sich selbst');
+  assert.equal((await a.put(`/api/companies/users/${member.id}`, { role: 'viewer' })).status, 200, 'non-admins can still be changed');
+  assert.equal((await owner.put(`/api/companies/users/${adminB.id}`, { role: 'member' })).status, 200, 'the owner may');
+  assert.equal((await a.put(`/api/companies/users/${adminA.id}`, { role: 'admin' })).status, 200, 'oneself');
 });
 
-test('Öffentlicher Link und Portal liefern keine internen Belegspalten', opts, async () => {
+test('public link and portal deliver no internal document columns', opts, async () => {
   const client = (await owner.post('/api/clients', { name: 'Kunde', email: 'kunde@rest6.de' })).data.data;
   const inv = (await owner.post('/api/invoices', { client_id: client.id, items: [item] })).data.data;
   assert.equal((await owner.post(`/api/invoices/${inv.id}/status`, { status: 'sent' })).status, 200);
@@ -64,11 +64,11 @@ test('Öffentlicher Link und Portal liefern keine internen Belegspalten', opts, 
   assert.ok(rows.length >= 1);
   for (const r of rows) {
     const content = typeof r.content === 'string' ? JSON.parse(r.content) : r.content;
-    assert.ok(!('public_token' in content), 'kein Link-Token im WORM-Archiv');
+    assert.ok(!('public_token' in content), 'no link token in the WORM archive');
   }
 });
 
-test('Webhook-Schlüssel erneuern: alte URL sofort ungültig', opts, async () => {
+test('renewing the webhook key: the old URL is invalid at once', opts, async () => {
   const put = await owner.put('/api/gateways/stripe', { enabled: false, test_mode: true, config: { secret_key: 'sk_test_rest6', webhook_secret: 'whsec_rest6' } });
   assert.equal(put.status, 200, JSON.stringify(put.data));
   const oldUrl = put.data.data.webhook_url;
@@ -78,8 +78,8 @@ test('Webhook-Schlüssel erneuern: alte URL sofort ungültig', opts, async () =>
   assert.ok(rot.data.data.webhook_url && rot.data.data.webhook_url !== oldUrl);
   const oldPath = new URL(oldUrl).pathname;
   const res = await app.client().post(oldPath, { type: 'ping' });
-  assert.notEqual(res.status, 200, 'alte Webhook-URL abgelehnt');
-  assert.equal((await owner.post('/api/gateways/paypal/rotate-webhook-key')).status, 404, 'nicht eingerichtet');
+  assert.notEqual(res.status, 200, 'the old webhook URL is rejected');
+  assert.equal((await owner.post('/api/gateways/paypal/rotate-webhook-key')).status, 404, 'not set up');
   const viewer = await seedUser({ email: 'leser@rest6.de', companyId: company.id, role: 'viewer' });
   assert.ok(viewer);
   const v = app.client();
@@ -87,7 +87,7 @@ test('Webhook-Schlüssel erneuern: alte URL sofort ungültig', opts, async () =>
   assert.equal((await v.post('/api/gateways/stripe/rotate-webhook-key')).status, 403);
 });
 
-test('Anmeldung: großer JSON-Körper wird vor der Verarbeitung abgelehnt (413)', opts, async () => {
+test('sign-in: a large JSON body is rejected before processing (413)', opts, async () => {
   const big = 'x'.repeat(100 * 1024);
   const res = await app.client().post('/api/auth/login', { email: 'a@b.de', password: big });
   assert.equal(res.status, 413);

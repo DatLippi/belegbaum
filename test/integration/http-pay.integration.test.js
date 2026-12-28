@@ -82,35 +82,35 @@ async function createSentInvoice() {
   return inv;
 }
 
-test('Gateways: nur angemeldet, Secrets werden nie zurückgegeben', opts, async () => {
+test('gateways: only signed in, secrets are never returned', opts, async () => {
   assert.equal((await app.client().get('/api/gateways')).status, 401);
 
   const put = await owner.put('/api/gateways/fakegw', { enabled: true, config: { api_key: 'fake-key-123' } });
   assert.equal(put.status, 200);
   assert.equal(put.data.data.configured, true);
   assert.equal(put.data.data.secrets.api_key.set, true);
-  assert.ok(!JSON.stringify(put.data).includes('fake-key-123'), 'API-Key im PUT-Ergebnis sichtbar');
+  assert.ok(!JSON.stringify(put.data).includes('fake-key-123'), 'API key visible in the PUT result');
 
   const list = (await owner.get('/api/gateways')).data.data;
   const fake = list.find((g) => g.gateway === 'fakegw');
-  assert.ok(fake, 'Fake-Anbieter in der Liste');
-  assert.ok(fake.webhook_url && fake.webhook_url.includes('/api/pay/webhook/'), 'Webhook-URL fehlt');
-  assert.ok(!JSON.stringify(list).includes('fake-key-123'), 'API-Key in der Liste sichtbar');
+  assert.ok(fake, 'fake provider in the list');
+  assert.ok(fake.webhook_url && fake.webhook_url.includes('/api/pay/webhook/'), 'webhook URL is missing');
+  assert.ok(!JSON.stringify(list).includes('fake-key-123'), 'API key visible in the list');
 
   // Payment providers belong to the module "Verwaltung": a viewer does not even see the list any more
-  assert.equal((await viewer.get('/api/gateways')).status, 403, 'Viewer darf Anbieter-Konfiguration nicht lesen');
+  assert.equal((await viewer.get('/api/gateways')).status, 403, 'the viewer may not read the provider configuration');
   assert.equal((await viewer.put('/api/gateways/fakegw', { enabled: false })).status, 403);
   const token = (await owner.post('/api/api-tokens', { password: 'geheim123',  name: 'Gateway-Test' })).data.data.token;
   const api = app.client();
   api.headers.Authorization = `Bearer ${token}`;
   const apiList = (await api.get('/api/gateways')).data.data;
-  assert.equal(apiList.find((g) => g.gateway === 'fakegw').webhook_url, null, 'API-Token darf Webhook-Schlüssel nicht sehen');
+  assert.equal(apiList.find((g) => g.gateway === 'fakegw').webhook_url, null, 'an API token may not see the webhook key');
   const tokenUpdate = await api.put('/api/gateways/fakegw', { enabled: true });
   assert.equal(tokenUpdate.status, 200);
-  assert.equal(tokenUpdate.data.data.webhook_url, null, 'Webhook-Schlüssel nicht in API-Token-Schreibantwort');
+  assert.equal(tokenUpdate.data.data.webhook_url, null, 'webhook key not in the response to writes by API token');
 });
 
-test('Online-Zahlung per Webhook: gebucht, idempotent, Signatur geprüft', opts, async () => {
+test('online payment by webhook: booked, idempotent, signature checked', opts, async () => {
   invoices[0] = await createSentInvoice();
 
   // Start the checkout → redirect to the (fake) provider
@@ -146,10 +146,10 @@ test('Online-Zahlung per Webhook: gebucht, idempotent, Signatur geprüft', opts,
   assert.equal(inv.status, 'paid');
   assert.equal(inv.amount_paid, 100);
   const payments = (await owner.get(`/api/payments?invoice_id=${invoices[0].id}`)).data;
-  assert.equal(payments.total, 1, 'Zahlung wurde doppelt gebucht');
+  assert.equal(payments.total, 1, 'the payment was booked twice');
 });
 
-test('Rückkehr vom Anbieter: Status wird beim Anbieter abgefragt und übernommen', opts, async () => {
+test('return from the provider: the status is requested from the provider and applied', opts, async () => {
   invoices[1] = await createSentInvoice();
   const pay = await portal.post(`/api/portal/invoices/${invoices[1].id}/pay`, { method: 'fake' });
   assert.equal(pay.status, 200);
@@ -166,7 +166,7 @@ test('Rückkehr vom Anbieter: Status wird beim Anbieter abgefragt und übernomme
   assert.equal((await owner.get(`/api/payments?invoice_id=${invoices[1].id}`)).data.total, 1);
 });
 
-test('Abbruch beim Anbieter: Vorgang wird beendet, Rechnung bleibt offen', opts, async () => {
+test('abort at the provider: the attempt ends, the invoice stays open', opts, async () => {
   invoices[2] = await createSentInvoice();
   const pay = await portal.post(`/api/portal/invoices/${invoices[2].id}/pay`, { method: 'fake' });
   assert.equal(pay.status, 200);
@@ -184,7 +184,7 @@ test('Abbruch beim Anbieter: Vorgang wird beendet, Rechnung bleibt offen', opts,
   assert.equal(again.status, 200);
 });
 
-test('Sandbox-only: Stripe-Live-Keys und PayPal-Livemodus werden abgewiesen', opts, async () => {
+test('sandbox only: Stripe live keys and PayPal live mode are rejected', opts, async () => {
   const before = process.env.BELEGBAUM_SANDBOX_ONLY;
   process.env.BELEGBAUM_SANDBOX_ONLY = '1';
   try {
@@ -230,7 +230,7 @@ test('Sandbox-only: Stripe-Live-Keys und PayPal-Livemodus werden abgewiesen', op
   }
 });
 
-test('Gateway-Test und Fehlerfälle', opts, async () => {
+test('gateway test and error cases', opts, async () => {
   const t = await owner.post('/api/gateways/fakegw/test');
   assert.equal(t.status, 200);
   assert.equal(t.data.data.ok, true);
@@ -240,9 +240,9 @@ test('Gateway-Test und Fehlerfälle', opts, async () => {
   assert.equal((await portal.get('/api/pay/return/ungueltig')).status, 404);
 });
 
-test('BELEGBAUM_GATEWAYS: nicht angebotene Anbieter fehlen in Einstellungen, Portal und Webhook', opts, async (t) => {
-  const vorher = process.env.BELEGBAUM_GATEWAYS;
-  t.after(() => { if (vorher === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = vorher; });
+test('BELEGBAUM_GATEWAYS: providers that are not offered are missing from settings, portal and webhook', opts, async (t) => {
+  const before = process.env.BELEGBAUM_GATEWAYS;
+  t.after(() => { if (before === undefined) delete process.env.BELEGBAUM_GATEWAYS; else process.env.BELEGBAUM_GATEWAYS = before; });
   // fakegw is set up and active from the first test
   const fake = (await owner.get('/api/gateways')).data.data.find((g) => g.gateway === 'fakegw');
   const webhookPath = fake.webhook_url.slice(app.base.length);
@@ -252,11 +252,11 @@ test('BELEGBAUM_GATEWAYS: nicht angebotene Anbieter fehlen in Einstellungen, Por
   assert.deepEqual((await owner.get('/api/gateways')).data.data.map((g) => g.gateway), ['bank_transfer']);
   assert.equal((await owner.put('/api/gateways/fakegw', { enabled: true })).status, 404);
   assert.equal((await owner.post('/api/gateways/fakegw/test')).status, 404);
-  const angebot = (await portal.post(`/api/portal/invoices/${inv.id}/pay`, {})).data.data;
-  assert.deepEqual(angebot.methods.map((m) => m.method), ['bank_transfer']);
+  const quote = (await portal.post(`/api/portal/invoices/${inv.id}/pay`, {})).data.data;
+  assert.deepEqual(quote.methods.map((m) => m.method), ['bank_transfer']);
   assert.equal((await portal.post(`/api/portal/invoices/${inv.id}/pay`, { method: 'fake' })).status, 400);
   assert.equal((await app.client().post(webhookPath, { status: 'succeeded' }, { headers: { 'x-fake-signature': 'sig-ok' } })).status, 404);
 
   delete process.env.BELEGBAUM_GATEWAYS;
-  assert.ok((await owner.get('/api/gateways')).data.data.some((g) => g.gateway === 'fakegw'), 'ohne Schalter wieder alle');
+  assert.ok((await owner.get('/api/gateways')).data.data.some((g) => g.gateway === 'fakegw'), 'all again without the switch');
 });

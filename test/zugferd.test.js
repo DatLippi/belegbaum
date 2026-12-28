@@ -27,13 +27,13 @@ function embeddedFile(buf) {
   return zlib.inflateSync(buf.subarray(start, end)).toString('utf8');
 }
 
-test('facturxXml: CII im Profil EN 16931 mit Verkäufer, Käufer, Positionen, Steuer, Überweisung und Summen', () => {
+test('facturxXml: CII in the profile EN 16931 with seller, buyer, line items, tax, bank transfer and totals', () => {
   const xml = facturxXml(invoice, company, client, items);
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<rsm:CrossIndustryInvoice /);
   assert.ok(xml.includes(`<ram:ID>${FACTURX_GUIDELINE}</ram:ID>`));
   assert.ok(xml.includes('<ram:TypeCode>380</ram:TypeCode>'));
   assert.ok(xml.includes('<udt:DateTimeString format="102">20260901</udt:DateTimeString>'));
-  assert.ok(xml.includes('<ram:Name>Muster &amp; Co GmbH</ram:Name>'), 'Firmenname maskiert');
+  assert.ok(xml.includes('<ram:Name>Muster &amp; Co GmbH</ram:Name>'), 'company name escaped');
   assert.ok(xml.includes('<ram:ID schemeID="VA">DE123456789</ram:ID>'));
   assert.ok(xml.includes('<ram:ID schemeID="FC">30/123/45678</ram:ID>'));
   assert.ok(xml.includes('<ram:CountryID>DE</ram:CountryID>'));
@@ -50,12 +50,12 @@ test('facturxXml: CII im Profil EN 16931 mit Verkäufer, Käufer, Positionen, St
   assert.ok(!xml.includes('<ram:BuyerReference>'));
 });
 
-test('facturxXml: Gutschrift 381 mit Verweis, Befreiungen je Kategorie zusammengefasst, Belegrabatt', () => {
+test('facturxXml: credit note 381 with a reference, exemptions grouped by category, document discount', () => {
   const credit = facturxXml({ ...invoice, number: 'GS-1', invoice_type: 'credit', credit_for: { number: 'RE-1', invoice_date: '2026-08-01' } }, company, client, items);
   assert.ok(credit.includes('<ram:TypeCode>381</ram:TypeCode>'));
   assert.ok(credit.includes('<ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-1</ram:IssuerAssignedID>'));
   assert.ok(credit.includes('<qdt:DateTimeString format="102">20260801</qdt:DateTimeString>'));
-  assert.ok(!credit.includes('<ram:SpecifiedTradeSettlementPaymentMeans>'), 'Gutschrift ohne Zahlungsanweisung');
+  assert.ok(!credit.includes('<ram:SpecifiedTradeSettlementPaymentMeans>'), 'credit note without payment instructions');
 
   // Reverse charge with stored rates of 19 % and 7 %: one category AE (0 %), tax 0
   const rcItems = [
@@ -63,7 +63,7 @@ test('facturxXml: Gutschrift 381 mit Verweis, Befreiungen je Kategorie zusammeng
     { description: 'B', quantity: 1, unit_price: 50, tax_rate: 7, line_total: 50 },
   ];
   const rc = facturxXml({ ...invoice, tax_mode: 'reverse_charge', discount_total: 15 }, company, client, rcItems);
-  assert.equal((rc.match(/<ram:CategoryCode>AE<\/ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE/g) || []).length, 1, 'eine Aufschlüsselung für AE');
+  assert.equal((rc.match(/<ram:CategoryCode>AE<\/ram:CategoryCode><ram:ExemptionReasonCode>VATEX-EU-AE/g) || []).length, 1, 'one breakdown for AE');
   assert.ok(rc.includes('<ram:BasisAmount>135.00</ram:BasisAmount>'));
   assert.ok(rc.includes('<ram:TaxTotalAmount currencyID="EUR">0.00</ram:TaxTotalAmount>'));
   assert.ok(rc.includes('<ram:AllowanceTotalAmount>15.00</ram:AllowanceTotalAmount>'));
@@ -71,16 +71,16 @@ test('facturxXml: Gutschrift 381 mit Verweis, Befreiungen je Kategorie zusammeng
 
   const ic = facturxXml({ ...invoice, tax_mode: 'intra_eu' }, company, { ...client, country: 'Frankreich' }, items);
   assert.ok(ic.includes('<ram:CategoryCode>K</ram:CategoryCode>'));
-  assert.ok(ic.includes('<ram:ShipToTradeParty>'), 'Lieferanschrift bei innergemeinschaftlicher Lieferung');
+  assert.ok(ic.includes('<ram:ShipToTradeParty>'), 'delivery address for an intra-Community supply');
   assert.ok(ic.includes('<ram:CountryID>FR</ram:CountryID>'));
 });
 
-test('facturxIssues: ohne die nur in der XRechnung geforderten Angaben', () => {
+test('facturxIssues: without the details that only XRechnung requires', () => {
   const noContact = { ...company, email: '', phone: '' };
   const noMail = { ...client, email: '' };
   const xr = xrechnungIssues(invoice, noContact, noMail, items).filter((i) => i.level === 'error').map((i) => i.field);
   assert.deepEqual(xr.sort(), ['client.email', 'company.email', 'company.phone']);
-  assert.deepEqual(facturxIssues(invoice, noContact, noMail, items), [], 'für ZUGFeRD vollständig (auch ohne Leitweg-ID-Hinweis)');
+  assert.deepEqual(facturxIssues(invoice, noContact, noMail, items), [], 'complete for ZUGFeRD (also without the Leitweg-ID note)');
   // Credit note without a due date and payment terms: invalid in CII (BR-CO-25), not in the UBL CreditNote
   const credit = { ...invoice, invoice_type: 'credit', due_date: null, terms: '' };
   assert.deepEqual(facturxIssues(credit, company, client, items).map((i) => i.field), ['invoice.terms']);
@@ -90,14 +90,14 @@ test('facturxIssues: ohne die nur in der XRechnung geforderten Angaben', () => {
   assert.deepEqual(errs.sort(), ['company.address', 'company.vat_number', 'invoice.due_date']);
 });
 
-test('zugferdApplies: nur bei eingeschaltetem ZUGFeRD und nicht für Proforma-Rechnungen', () => {
+test('zugferdApplies: only with ZUGFeRD switched on and not for pro forma invoices', () => {
   assert.equal(zugferdApplies(company, invoice), true);
   assert.equal(zugferdApplies({ ...company, zugferd: false }, invoice), false);
   assert.equal(zugferdApplies(company, { ...invoice, invoice_type: 'proforma' }), false);
   assert.equal(zugferdApplies(company, { ...invoice, invoice_type: 'credit' }), true);
 });
 
-test('buildInvoicePdf: PDF/A-3b mit factur-x.xml, Factur-X-XMP und eingebetteter Schrift', async () => {
+test('buildInvoicePdf: PDF/A-3b with factur-x.xml, Factur-X XMP and embedded font', async () => {
   const { buffer, zugferd, issues } = await buildInvoicePdf({ ...invoice, client, items }, company);
   assert.equal(zugferd, 'embedded');
   assert.deepEqual(issues, []);
@@ -106,20 +106,20 @@ test('buildInvoicePdf: PDF/A-3b mit factur-x.xml, Factur-X-XMP und eingebetteter
   assert.ok(s.includes('/AFRelationship /Alternative'));
   assert.ok(s.includes('/F (factur-x.xml)') && s.includes('/UF (factur-x.xml)'));
   assert.ok(s.includes('/Subtype /text#2Fxml'));
-  assert.ok(s.includes('/OutputIntents'), 'sRGB-Ausgabebedingung');
+  assert.ok(s.includes('/OutputIntents'), 'sRGB output intent');
   assert.ok(s.includes('<pdfaid:part>3</pdfaid:part>') && s.includes('<pdfaid:conformance>B</pdfaid:conformance>'));
   assert.ok(s.includes('<fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>') && s.includes('<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>'));
-  assert.ok(s.includes('/FontFile2'), 'Schrift eingebettet');
-  assert.ok(!/\/BaseFont \/Helvetica/.test(s), 'keine nicht eingebettete Standardschrift');
+  assert.ok(s.includes('/FontFile2'), 'font embedded');
+  assert.ok(!/\/BaseFont \/Helvetica/.test(s), 'no standard font that is not embedded');
   const xml = embeddedFile(buffer);
-  assert.ok(xml && xml.includes('<ram:ID>RE-1</ram:ID>'), 'eingebettetes XML ist die Rechnung');
+  assert.ok(xml && xml.includes('<ram:ID>RE-1</ram:ID>'), 'the embedded XML is the invoice');
 });
 
-test('buildInvoicePdf: ohne ZUGFeRD, bei Proforma oder fehlenden Angaben das normale PDF', async () => {
+test('buildInvoicePdf: without ZUGFeRD, for pro forma or with missing details the normal PDF', async () => {
   const plain = await buildInvoicePdf({ ...invoice, client, items }, { ...company, zugferd: false });
   assert.equal(plain.zugferd, null);
   assert.ok(!plain.buffer.toString('latin1').includes('factur-x.xml'));
-  assert.ok(plain.buffer.toString('latin1').startsWith('%PDF-1.3'), 'bisheriges PDF unverändert');
+  assert.ok(plain.buffer.toString('latin1').startsWith('%PDF-1.3'), 'previous PDF unchanged');
 
   const proforma = await buildInvoicePdf({ ...invoice, invoice_type: 'proforma', client, items }, company);
   assert.equal(proforma.zugferd, null);
@@ -134,7 +134,7 @@ test('buildInvoicePdf: ohne ZUGFeRD, bei Proforma oder fehlenden Angaben das nor
   assert.ok((await generateInvoicePdf({ ...invoice, client, items }, company, { einvoice: true })).toString('latin1').includes('factur-x.xml'));
 });
 
-test('PDF/A: Zeichen ohne Glyph in der Schrift werden „?“, Steuerzeichen Leerzeichen (kein .notdef)', async () => {
+test('PDF/A: characters without a glyph in the font become "?", control characters a space (no .notdef)', async () => {
   const doc = {
     kind: 'invoice', invoice_type: 'invoice', number: 'RE-2', document_date: '2026-09-01', subtotal: 1, tax_total: 0, total: 1, amount_paid: 0, balance: 1,
     notes: 'Łódź „Nord“ ✓\tEnde', items: [{ description: 'Rakete 🚀', quantity: 1, unit_price: 1, tax_rate: 0, line_total: 1 }], tax_breakdown: [],
@@ -145,5 +145,5 @@ test('PDF/A: Zeichen ohne Glyph in der Schrift werden „?“, Steuerzeichen Lee
   // The text consists of glyph IDs – the check is that only glyphs of the font are used (no ID 0 = .notdef)
   const hexRuns = [...s.matchAll(/\[([^\]]*)\] TJ/g)].flatMap((m) => [...m[1].matchAll(/<([0-9a-f]+)>/g)].map((h) => h[1]));
   assert.ok(hexRuns.length > 0);
-  for (const run of hexRuns) for (let i = 0; i < run.length; i += 4) assert.notEqual(run.slice(i, i + 4), '0000', '.notdef im Text');
+  for (const run of hexRuns) for (let i = 0; i < run.length; i += 4) assert.notEqual(run.slice(i, i + 4), '0000', '.notdef in the text');
 });

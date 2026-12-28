@@ -109,12 +109,12 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('GET/PUT nur mit Verwaltungsrecht (Modul admin)', opts, async () => {
+test('GET/PUT only with the administration right (module admin)', opts, async () => {
   assert.equal((await viewer.get('/api/einvoice-inbox')).status, 403);
   assert.equal((await viewer.put('/api/einvoice-inbox', { host: 'example.com' })).status, 403);
 });
 
-test('GET ohne Konfiguration liefert Standardwerte ohne Passwort', opts, async () => {
+test('GET without a configuration returns default values without a password', opts, async () => {
   const res = await owner.get('/api/einvoice-inbox');
   assert.equal(res.status, 200);
   assert.equal(res.data.data.enabled, false);
@@ -123,20 +123,20 @@ test('GET ohne Konfiguration liefert Standardwerte ohne Passwort', opts, async (
   assert.deepEqual(res.data.data.recent_failures, []);
 });
 
-test('PUT: Validierung (Port, Pflichtfelder beim Aktivieren)', opts, async () => {
+test('PUT: validation (port, mandatory fields when activating)', opts, async () => {
   assert.equal((await owner.put('/api/einvoice-inbox', { port: 0 })).status, 400);
   assert.equal((await owner.put('/api/einvoice-inbox', { port: 99999 })).status, 400);
   assert.equal((await owner.put('/api/einvoice-inbox', { enabled: true, host: '', username: '', password: '' })).status, 400);
 });
 
-test('PUT: Konfiguration speichern', opts, async () => {
+test('PUT: save the configuration', opts, async () => {
   const save = await owner.put('/api/einvoice-inbox', { enabled: true, host: 'example.com', port: 993, username: 'buchhaltung@postfach.example', password: 'geheim-123' });
   assert.equal(save.status, 200);
   assert.equal(save.data.data.password_set, true);
-  assert.equal(save.data.data.password, undefined, 'Passwort steht nie in der Antwort');
+  assert.equal(save.data.data.password, undefined, 'the password is never in the response');
 });
 
-test('PUT: Passwort bleibt bei leerem Feld erhalten, Secret verschlüsselt und nie in der Antwort', opts, async () => {
+test('PUT: the password stays with an empty field, the secret is encrypted and never in the response', opts, async () => {
   const { openText } = require('../../src/secretBox');
   const before = await db.get('SELECT password FROM einvoice_inboxes WHERE company_id=?', company.id);
   assert.equal(openText(before.password), 'geheim-123');
@@ -148,7 +148,7 @@ test('PUT: Passwort bleibt bei leerem Feld erhalten, Secret verschlüsselt und n
   assert.equal(after.folder, 'Rechnungen');
 });
 
-test('SSRF: interne Ziele werden beim Verbindungstest abgelehnt (wie SMTP)', opts, async () => {
+test('SSRF: internal targets are rejected in the connection test (as with SMTP)', opts, async () => {
   for (const host of ['127.0.0.1', 'localhost', '169.254.169.254']) {
     await owner.put('/api/einvoice-inbox', { host });
     const res = await owner.post('/api/einvoice-inbox/test');
@@ -159,13 +159,13 @@ test('SSRF: interne Ziele werden beim Verbindungstest abgelehnt (wie SMTP)', opt
   await owner.put('/api/einvoice-inbox', { host: 'example.com' });
 });
 
-test('POST /run ohne aktiviertes Postfach -> 400', opts, async () => {
+test('POST /run without an activated mailbox -> 400', opts, async () => {
   await owner.put('/api/einvoice-inbox', { enabled: false });
   assert.equal((await owner.post('/api/einvoice-inbox/run')).status, 400);
   await owner.put('/api/einvoice-inbox', { enabled: true });
 });
 
-test('POST /run: Anhang wird erkannt, als Ausgabe erfasst; Mail ohne Anhang wird übersprungen', opts, async () => {
+test('POST /run: an attachment is recognised and recorded as an expense; mail without an attachment is skipped', opts, async () => {
   const xml = xrechnung({ number: 'BB-2026-500', invoice_date: '2026-09-20', due_date: '2026-10-04', currency: 'EUR', tax_mode: 'standard' }, seller, buyer, items);
   const restore = stubImap([xmlAttachmentMessage(1, xml), plainMessage(2)]);
   try {
@@ -178,14 +178,14 @@ test('POST /run: Anhang wird erkannt, als Ausgabe erfasst; Mail ohne Anhang wird
     restore();
   }
   const expense = await db.get(`SELECT * FROM expenses WHERE company_id=? AND document_number='BB-2026-500'`, company.id);
-  assert.ok(expense, 'Ausgabe wurde angelegt');
+  assert.ok(expense, 'the expense was created');
   assert.equal(expense.einvoice.source, 'email');
   const cfg = (await owner.get('/api/einvoice-inbox')).data.data;
   assert.equal(cfg.imported_count, 1);
   assert.ok(cfg.last_checked_at);
 });
 
-test('POST /run: dieselbe Mail erneut (Postfach-Cursor + Dublettenschutz) bucht nicht doppelt', opts, async () => {
+test('POST /run: the same mail again (mailbox cursor + protection against duplicates) does not book twice', opts, async () => {
   const xml = xrechnung({ number: 'BB-2026-500', invoice_date: '2026-09-20', due_date: '2026-10-04', currency: 'EUR', tax_mode: 'standard' }, seller, buyer, items);
   // The same cursor (last_uid) does not even skip UID 1 on the server – as with a real mailbox that offers the
   // same message again because UIDVALIDITY has changed: the cursor is reset.
@@ -199,10 +199,10 @@ test('POST /run: dieselbe Mail erneut (Postfach-Cursor + Dublettenschutz) bucht 
     restore();
   }
   const count = await db.get(`SELECT count(*)::int AS n FROM expenses WHERE company_id=? AND document_number='BB-2026-500'`, company.id);
-  assert.equal(count.n, 1, 'keine zweite Ausgabe');
+  assert.equal(count.n, 1, 'no second expense');
 });
 
-test('POST /run: Mail mit Anhang, der sich nicht einlesen lässt, zählt als Fehlschlag (recent_failures)', opts, async () => {
+test('POST /run: mail with an attachment that cannot be read counts as a failure (recent_failures)', opts, async () => {
   const bad = { uid: 1, envelope: { subject: 'Kaputte Rechnung', from: [{ address: 'x@example.com' }], date: new Date() }, bodyStructure: { type: 'multipart/mixed', childNodes: [{ part: '1', type: 'application/xml', disposition: 'attachment', dispositionParameters: { filename: 'kaputt.xml' } }] }, attachments: { 1: Buffer.from('<nicht-xrechnung/>') } };
   const restore = stubImap([bad], { uidValidity: 3 });
   try {
@@ -218,7 +218,7 @@ test('POST /run: Mail mit Anhang, der sich nicht einlesen lässt, zählt als Feh
   assert.ok(cfg.recent_failures[0].error);
 });
 
-test('POST /run: Verbindungsfehler wird gemeldet und im Status gespeichert, Cursor bleibt unverändert', opts, async () => {
+test('POST /run: a connection error is reported and stored in the status, the cursor stays unchanged', opts, async () => {
   const { ImapFlow } = require('imapflow');
   const original = ImapFlow.prototype.connect;
   ImapFlow.prototype.connect = async function () {
@@ -234,7 +234,7 @@ test('POST /run: Verbindungsfehler wird gemeldet und im Status gespeichert, Curs
   assert.match(cfg.last_error, /simuliert/);
 });
 
-test('Mandantentrennung: eigenes Postfach ist firmengebunden', opts, async () => {
+test('tenant separation: the mailbox belongs to its company', opts, async () => {
   const other = await seedUser({ email: 'inbox-other@test.de', companyName: 'Andere Firma GmbH' });
   const otherClient = app.client();
   await otherClient.login('inbox-other@test.de');

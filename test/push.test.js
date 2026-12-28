@@ -31,7 +31,7 @@ function withPush(t, env, transport) {
   });
 }
 
-test('Zugangsdaten: leer = Push aus ohne Problem, kaputte Angaben = Push aus mit Hinweis', () => {
+test('credentials: empty = push off without a problem, broken details = push off with a notice', () => {
   assert.deepEqual(push.readCredentials({}), { credentials: null, problem: null });
   assert.deepEqual(push.readCredentials({ BELEGBAUM_FCM_CREDENTIALS: '   ' }), { credentials: null, problem: null });
   for (const raw of ['{kaputt', '{}', credentialsJson({ private_key: '' }), credentialsJson({ project_id: 'Gross Und Leer' }), '/gibt/es/nicht.json']) {
@@ -41,7 +41,7 @@ test('Zugangsdaten: leer = Push aus ohne Problem, kaputte Angaben = Push aus mit
   }
 });
 
-test('Zugangsdaten: JSON-Text oder Dateipfad; die token_uri der Datei wird nicht übernommen', () => {
+test('credentials: JSON text or file path; the token_uri of the file is not used', () => {
   const inline = push.readCredentials({ BELEGBAUM_FCM_CREDENTIALS: credentialsJson() });
   assert.equal(inline.problem, null);
   assert.deepEqual(Object.keys(inline.credentials).sort(), ['client_email', 'private_key', 'project_id']);
@@ -52,7 +52,7 @@ test('Zugangsdaten: JSON-Text oder Dateipfad; die token_uri der Datei wird nicht
   fs.rmSync(path.dirname(file), { recursive: true });
 });
 
-test('isEnabled / configProblem folgen der Umgebung', (t) => {
+test('isEnabled / configProblem follow the environment', (t) => {
   withPush(t, undefined);
   assert.equal(push.isEnabled(), false);
   assert.equal(push.configProblem({}), null);
@@ -63,7 +63,7 @@ test('isEnabled / configProblem folgen der Umgebung', (t) => {
   assert.ok(push.configProblem({ BELEGBAUM_FCM_CREDENTIALS: '{kaputt' }));
 });
 
-test('Versand: signiertes Konto-JWT holt ein Zugriffs-Token, die Nachricht geht mit Bearer an das feste FCM-Ziel', async (t) => {
+test('sending: a signed account JWT fetches an access token, the message goes with Bearer to the fixed FCM target', async (t) => {
   const calls = [];
   withPush(t, credentialsJson(), async (req) => {
     calls.push(req);
@@ -96,7 +96,7 @@ test('Versand: signiertes Konto-JWT holt ein Zugriffs-Token, die Nachricht geht 
   assert.deepEqual(body.message.data, { event: 'payment_received' });
 });
 
-test('Zugriffs-Token wird wiederverwendet; bei 401 einmal erneuert und wiederholt', async (t) => {
+test('the access token is reused; on 401 it is renewed once and the call repeated', async (t) => {
   let tokenRequests = 0;
   let rejectOnce = false;
   withPush(t, credentialsJson(), async (req) => {
@@ -113,14 +113,14 @@ test('Zugriffs-Token wird wiederverwendet; bei 401 einmal erneuert und wiederhol
   const message = { title: 'a', body: 'b', data: {} };
   await push.sendToToken('A'.repeat(30), message);
   await push.sendToToken('B'.repeat(30), message);
-  assert.equal(tokenRequests, 1, 'zweiter Versand nutzt das gemerkte Token');
+  assert.equal(tokenRequests, 1, 'the second dispatch uses the remembered token');
 
   rejectOnce = true;
   assert.equal(await push.sendToToken('C'.repeat(30), message), 'ok');
-  assert.equal(tokenRequests, 2, 'nach 401 neues Token geholt');
+  assert.equal(tokenRequests, 2, 'new token fetched after 401');
 });
 
-test('Gleichzeitige Sendungen holen nur ein Zugriffs-Token (single-flight)', async (t) => {
+test('simultaneous dispatches fetch only one access token (single flight)', async (t) => {
   let tokenRequests = 0;
   withPush(t, credentialsJson(), async (req) => {
     if (req.url.endsWith('/token')) {
@@ -136,7 +136,7 @@ test('Gleichzeitige Sendungen holen nur ein Zugriffs-Token (single-flight)', asy
   assert.equal(tokenRequests, 1);
 });
 
-test('Fehlerfälle: totes Token wird gemeldet, sonstige Fehler werfen, fehlgeschlagene Anmeldung ebenso', async (t) => {
+test('error cases: a dead token is reported, other errors throw, a failed sign-in does too', async (t) => {
   /** @type {{ status: number, json: any }} */
   let fcm = { status: 404, json: { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } } };
   withPush(t, credentialsJson(), async (req) => (req.url.endsWith('/token') ? { status: 200, json: { access_token: 'x', expires_in: 3600 } } : fcm));
@@ -152,9 +152,9 @@ test('Fehlerfälle: totes Token wird gemeldet, sonstige Fehler werfen, fehlgesch
   await assert.rejects(push.sendToToken('A'.repeat(30), message), /no access token received/);
 });
 
-test('isDeadToken: nur abgemeldete/ungültige Registrierungstoken, nicht jeder 400er', () => {
+test('isDeadToken: only unregistered/invalid registration tokens, not every 400', () => {
   assert.equal(push.isDeadToken(404, { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }), true);
-  assert.equal(push.isDeadToken(404, null), false, 'ein 404 ohne UNREGISTERED (falsches Projekt, Proxy) löscht nichts');
+  assert.equal(push.isDeadToken(404, null), false, 'a 404 without UNREGISTERED (wrong project, proxy) deletes nothing');
   assert.equal(push.isDeadToken(404, { error: { status: 'NOT_FOUND', message: 'Requested entity was not found.' } }), false);
   assert.equal(push.isDeadToken(200, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }), true);
   assert.equal(push.isDeadToken(400, { error: { status: 'INVALID_ARGUMENT', message: 'The registration token is not a valid FCM registration token' } }), true);
@@ -163,13 +163,13 @@ test('isDeadToken: nur abgemeldete/ungültige Registrierungstoken, nicht jeder 4
   assert.equal(push.isDeadToken(403, null), false);
 });
 
-test('Nachricht: nur Ereignis, Firma und ID; Texte in der Sprache des Geräts, ohne Beträge oder Namen', () => {
+test('message: only event, company and ID; texts in the language of the device, without amounts or names', () => {
   const de = push.buildMessage('payment_received', 7, { entity: 'invoice', id: 42 }, 'de');
   assert.deepEqual(de.data, { event: 'payment_received', company_id: '7', entity: 'invoice', id: '42' });
   assert.equal(de.title, 'Zahlung eingegangen');
   const en = push.buildMessage('quote_accepted', 7, { entity: 'quote', id: 3 }, 'en');
   assert.equal(en.title, 'Quote accepted');
-  assert.equal(push.buildMessage('quote_accepted', 7, undefined, 'fr').title, 'Angebot angenommen', 'unbekannte Sprache: Deutsch');
+  assert.equal(push.buildMessage('quote_accepted', 7, undefined, 'fr').title, 'Angebot angenommen', 'unknown language: German');
 
   // An unknown entity or a non-integer ID does not get into the message
   assert.deepEqual(push.buildMessage('payment_received', 7, { entity: 'client; DROP', id: 1 }, 'de').data, { event: 'payment_received', company_id: '7' });
@@ -177,13 +177,13 @@ test('Nachricht: nur Ereignis, Firma und ID; Texte in der Sprache des Geräts, o
   for (const id of push.EVENT_IDS) {
     for (const locale of ['de', 'en']) {
       const m = push.buildMessage(id, 1, { entity: 'invoice', id: 1 }, locale);
-      assert.doesNotMatch(`${m.title} ${m.body}`, /\d|€|EUR/, `${id}/${locale}: keine Zahlen oder Beträge im Text`);
-      assert.ok(Object.values(m.data).every((v) => typeof v === 'string'), 'FCM verlangt Zeichenketten in data');
+      assert.doesNotMatch(`${m.title} ${m.body}`, /\d|€|EUR/, `${id}/${locale}: no numbers or amounts in the text`);
+      assert.ok(Object.values(m.data).every((v) => typeof v === 'string'), 'FCM requires strings in data');
     }
   }
 });
 
-test('Ohne Zugangsdaten sind notify und notifyAsync stille No-ops', async (t) => {
+test('without credentials notify and notifyAsync are silent no-ops', async (t) => {
   let called = false;
   withPush(t, undefined, async () => {
     called = true;
@@ -196,7 +196,7 @@ test('Ohne Zugangsdaten sind notify und notifyAsync stille No-ops', async (t) =>
   assert.equal(called, false);
 });
 
-test('Die echte Übertragung spricht nur die festen Google-Hosts an und folgt keinen Weiterleitungen', async (t) => {
+test('the real transfer only talks to the fixed Google hosts and follows no redirects', async (t) => {
   const seen = [];
   const original = global.fetch;
   global.fetch = /** @type {any} */ (async (/** @type {any} */ url, /** @type {any} */ init) => {

@@ -65,7 +65,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Rechnungsmail einer englischen Firma: englischer Text, Betrag und Datum wie im englischen PDF', opts, async () => {
+test('invoice mail of an English company: English text, amount and date as in the English PDF', opts, async () => {
   const inv = await invoiceFor(en);
   const res = await en.post(`/api/invoices/${inv.id}/email`, {});
   assert.equal(res.status, 200);
@@ -78,7 +78,7 @@ test('Rechnungsmail einer englischen Firma: englischer Text, Betrag und Datum wi
   assert.doesNotMatch(mail.text, /Guten Tag|Mit freundlichen|fällig/);
 });
 
-test('Rechnungsmail einer deutschen Firma bleibt Deutsch', opts, async () => {
+test('invoice mail of a German company stays German', opts, async () => {
   const inv = await invoiceFor(de);
   assert.equal((await de.post(`/api/invoices/${inv.id}/email`, {})).status, 200);
   const mail = lastMail();
@@ -87,7 +87,7 @@ test('Rechnungsmail einer deutschen Firma bleibt Deutsch', opts, async () => {
   assert.match(mail.text, /über 1\.234,50 EUR \(fällig am 15\.01\.2026\)/);
 });
 
-test('Mahnung einer englischen Firma: englischer Text, Zinssatz und Mahngebühr-Position', opts, async () => {
+test('reminder of an English company: English text, interest rate and line for the dunning fee', opts, async () => {
   const dunning = require('../../src/dunning');
   await db.run('UPDATE companies SET dunning_interest_rate=9.125 WHERE id=?', companyEn.id);
   const inv = await invoiceFor(en);
@@ -106,7 +106,7 @@ test('Mahnung einer englischen Firma: englischer Text, Zinssatz und Mahngebühr-
   assert.match(items[items.length - 1].description, /^Dunning fee \(\d\d\/\d\d\/\d{4}\)$/);
 });
 
-test('Erinnerung vor Fälligkeit einer englischen Firma ist Englisch', opts, async () => {
+test('reminder before the due date of an English company is English', opts, async () => {
   const dunning = require('../../src/dunning');
   const inv = await invoiceFor(en);
   const company = await db.get('SELECT * FROM companies WHERE id=?', companyEn.id);
@@ -117,7 +117,7 @@ test('Erinnerung vor Fälligkeit einer englischen Firma ist Englisch', opts, asy
   assert.match(mail.text, /this is a friendly reminder/);
 });
 
-test('Vorlagen-Ansicht zeigt die Standardvorlagen in der Firmensprache', opts, async () => {
+test('the template view shows the default templates in the language of the company', opts, async () => {
   const enDefaults = (await en.get('/api/email/templates')).data.defaults;
   const deDefaults = (await de.get('/api/email/templates')).data.defaults;
   assert.equal(enDefaults.find((t) => t.kind === 'invoice').subject, 'Invoice {{invoice.number}} from {{company.name}}');
@@ -125,7 +125,7 @@ test('Vorlagen-Ansicht zeigt die Standardvorlagen in der Firmensprache', opts, a
   assert.equal(enDefaults.length, deDefaults.length);
 });
 
-test('Mahnung einer englischen Firma ohne Zinssatz: kein Zinssatz im Text', opts, async () => {
+test('reminder of an English company without an interest rate: no interest rate in the text', opts, async () => {
   const dunning = require('../../src/dunning');
   await db.run('UPDATE companies SET dunning_interest_rate=0 WHERE id=?', companyEn.id);
   const inv = await invoiceFor(en);
@@ -137,7 +137,7 @@ test('Mahnung einer englischen Firma ohne Zinssatz: kein Zinssatz im Text', opts
   assert.match(mail.text, /is still unpaid\. Please pay by/);
 });
 
-test('Mahnung einer deutschen Firma: deutscher Zinssatz und Datum', opts, async () => {
+test('reminder of a German company: German interest rate and date', opts, async () => {
   const dunning = require('../../src/dunning');
   await db.run('UPDATE companies SET dunning_interest_rate=8.125 WHERE id=?', companyDe.id);
   const inv = await invoiceFor(de);

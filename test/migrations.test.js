@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadMigrations } = require('../src/migrations');
 
-test('loadMigrations: Baseline zuerst, dann nummerierte Migrationen', () => {
+test('loadMigrations: baseline first, then the numbered migrations', () => {
   const list = loadMigrations('SELECT 1');
   assert.ok(list.length >= 2);
   assert.equal(list[0].id, '0001_baseline');
@@ -12,16 +12,16 @@ test('loadMigrations: Baseline zuerst, dann nummerierte Migrationen', () => {
   assert.equal(list[1].id, '0002_performance_indexes');
 });
 
-test('loadMigrations: jede Migration hat id und up', () => {
+test('loadMigrations: every migration has id and up', () => {
   for (const m of loadMigrations('SELECT 1')) {
-    assert.ok(m.id, 'id fehlt');
-    assert.equal(typeof m.up, 'function', `${m.id}: up fehlt`);
+    assert.ok(m.id, 'id is missing');
+    assert.equal(typeof m.up, 'function', `${m.id}: up is missing`);
   }
 });
 
-test('loadMigrations: ids sind eindeutig und aufsteigend sortiert', () => {
+test('loadMigrations: the ids are unique and in ascending order', () => {
   const ids = loadMigrations('SELECT 1').map((m) => m.id);
-  assert.equal(new Set(ids).size, ids.length, 'doppelte ids');
+  assert.equal(new Set(ids).size, ids.length, 'duplicate ids');
   const sorted = [...ids].sort();
-  assert.deepEqual(ids, sorted, 'nicht sortiert');
+  assert.deepEqual(ids, sorted, 'not sorted');
 });

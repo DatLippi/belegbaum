@@ -5,14 +5,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 
-test('throttleKey: führende Leerzeichen ergeben keinen neuen Sperrschlüssel', () => {
+test('throttleKey: leading spaces do not give a new lock key', () => {
   const { throttleKey } = require('../src/security');
   const req = (email) => /** @type {any} */ ({ body: { email }, headers: {}, ip: '203.0.113.5', socket: { remoteAddress: '203.0.113.5' } });
   const plain = throttleKey(req('chef@firma.de'));
   for (const pad of [1, 300, 400, 5000]) assert.equal(throttleKey(req(' '.repeat(pad) + 'Chef@Firma.de')), plain, `pad ${pad}`);
 });
 
-test('Webhook-Versand an ein IP-Literal beachtet BELEGBAUM_OFFLINE', async () => {
+test('webhook delivery to an IP literal respects BELEGBAUM_OFFLINE', async () => {
   const { postJson } = require('../src/webhooks');
   let hits = 0;
   const server = http.createServer((q, r) => {

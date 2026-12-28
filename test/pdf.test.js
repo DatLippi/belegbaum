@@ -27,25 +27,25 @@ const opts = {
   items: sampleDoc().items,
 };
 
-test('buildPdfBuffer: erzeugt ein gültiges PDF', async () => {
+test('buildPdfBuffer: creates a valid PDF', async () => {
   const buf = await buildPdfBuffer(sampleDoc(), opts);
   assert.ok(Buffer.isBuffer(buf));
   assert.equal(buf.slice(0, 5).toString(), '%PDF-');
-  assert.ok(buf.length > 1000, `zu klein: ${buf.length}`);
+  assert.ok(buf.length > 1000, `too small: ${buf.length}`);
 });
 
-test('buildPdfBuffer: englische Lokalisierung', async () => {
+test('buildPdfBuffer: English localisation', async () => {
   const buf = await buildPdfBuffer(sampleDoc(), { ...opts, company: { ...opts.company, locale: 'en', currency: 'USD' } });
   assert.equal(buf.slice(0, 5).toString(), '%PDF-');
 });
 
-test('buildPdfBuffer: Angebot ohne Zahlungsfelder', async () => {
+test('buildPdfBuffer: quote without payment fields', async () => {
   const doc = { ...sampleDoc(), kind: 'quote', status: 'sent', valid_until: '2026-02-01' };
   const buf = await buildPdfBuffer(doc, opts);
   assert.equal(buf.slice(0, 5).toString(), '%PDF-');
 });
 
-test('isHexColor: gültige und ungültige Werte', () => {
+test('isHexColor: valid and invalid values', () => {
   assert.equal(isHexColor('#fff'), true);
   assert.equal(isHexColor('#2563eb'), true);
   assert.equal(isHexColor('#2563ebff'), true);
@@ -73,7 +73,7 @@ function manyItems(n) {
   }));
 }
 
-test('Designs: Allow-List und Liste', () => {
+test('designs: allow list and list', () => {
   assert.deepEqual(DESIGN_IDS, ['classic', 'modern', 'compact']);
   assert.equal(isDesign('modern'), true);
   assert.equal(isDesign('neon'), false);
@@ -83,26 +83,26 @@ test('Designs: Allow-List und Liste', () => {
   assert.ok(listDesigns().every((d) => d.label && d.description));
 });
 
-test('Designs: alle drei erzeugen ein gültiges PDF mit dem Belegtext', async () => {
+test('designs: all three create a valid PDF with the text of the document', async () => {
   for (const design of DESIGN_IDS) {
     const buf = await raw(sampleDoc(), { design });
     assert.equal(buf.slice(0, 5).toString(), '%PDF-', design);
     const text = pdfText(buf);
     for (const needle of ['Rechnung', 'RE-1', 'Testleistung', 'Muster GmbH', 'Kunde AG', 'Seite 1 von 1']) {
-      assert.ok(text.includes(needle), `${design}: "${needle}" fehlt`);
+      assert.ok(text.includes(needle), `${design}: "${needle}" is missing`);
     }
     assert.equal(pageCount(buf), 1, design);
   }
 });
 
-test('Designs: classic ist der Standard, unbekannte Werte fallen darauf zurück', async () => {
+test('designs: classic is the default, unknown values fall back to it', async () => {
   const base = stable(await raw(sampleDoc()));
   assert.equal(stable(await raw(sampleDoc(), { design: 'classic' })), base);
   assert.equal(stable(await raw(sampleDoc(), { design: 'gibt-es-nicht' })), base);
   assert.equal(stable(await raw(sampleDoc(), { design: null })), base);
 });
 
-test('Designs: modern und compact sehen anders aus als classic', async () => {
+test('designs: modern and compact look different from classic', async () => {
   const classic = stable(await raw(sampleDoc(), { design: 'classic' }));
   const modern = stable(await raw(sampleDoc(), { design: 'modern' }));
   const compact = stable(await raw(sampleDoc(), { design: 'compact' }));
@@ -111,22 +111,22 @@ test('Designs: modern und compact sehen anders aus als classic', async () => {
   assert.notEqual(modern, compact);
 });
 
-test('Designs: Mehrseitigkeit und Fußzeile mit Seitenzahl in allen Designs', async () => {
+test('designs: several pages and a footer with the page number in all designs', async () => {
   const pages = {};
   for (const design of DESIGN_IDS) {
     const items = manyItems(70);
     const buf = await raw({ ...sampleDoc(), items }, { design, items });
     const n = pageCount(buf);
     pages[design] = n;
-    assert.ok(n >= 2, `${design}: erwartet mehrere Seiten, war ${n}`);
+    assert.ok(n >= 2, `${design}: expected several pages, got ${n}`);
     const text = pdfText(buf);
-    for (let i = 1; i <= n; i++) assert.ok(text.includes(`Seite ${i} von ${n}`), `${design}: Fußzeile Seite ${i}`);
-    assert.ok(text.includes('Position 70'), `${design}: letzte Position fehlt`);
+    for (let i = 1; i <= n; i++) assert.ok(text.includes(`Seite ${i} von ${n}`), `${design}: footer page ${i}`);
+    assert.ok(text.includes('Position 70'), `${design}: the last line item is missing`);
   }
-  assert.ok(pages.compact < pages.classic, `compact (${pages.compact}) soll weniger Seiten brauchen als classic (${pages.classic})`);
+  assert.ok(pages.compact < pages.classic, `compact (${pages.compact}) should need fewer pages than classic (${pages.classic})`);
 });
 
-test('Belegtitel: Gutschrift, Proforma, Angebot, Rechnung (DE + EN)', async () => {
+test('document title: credit note, pro forma, quote, invoice (DE + EN)', async () => {
   const titleOf = async (doc, locale = 'de') => {
     const text = pdfText(await raw(doc, { company: { ...opts.company, locale } }));
     return text.split('\n')[1]; // 0 = company name, 1 = title
@@ -140,7 +140,7 @@ test('Belegtitel: Gutschrift, Proforma, Angebot, Rechnung (DE + EN)', async () =
   assert.equal(await titleOf({ ...sampleDoc(), invoice_type: 'proforma' }, 'en'), 'Proforma invoice');
 });
 
-test('Belegtitel: Anzahlungsrechnung (DE + EN), Steueraufschlüsselung nur bei mehreren Sätzen', async () => {
+test('document title: deposit invoice (DE + EN), tax breakdown only with several rates', async () => {
   const titleOf = async (doc, locale = 'de') => pdfText(await raw(doc, { company: { ...opts.company, locale } })).split('\n')[1];
   assert.equal(await titleOf({ ...sampleDoc(), is_deposit: true }), 'Anzahlungsrechnung');
   assert.equal(await titleOf({ ...sampleDoc(), is_deposit: true }, 'en'), 'Deposit invoice');
@@ -160,9 +160,9 @@ test('Belegtitel: Anzahlungsrechnung (DE + EN), Steueraufschlüsselung nur bei m
   assert.ok(single.includes('MwSt.') && !single.includes('MwSt. 19 %'));
 });
 
-test('Währung: Beträge in der Belegwährung, sonst in der Firmenwährung', async () => {
+test('currency: amounts in the currency of the document, otherwise in the company currency', async () => {
   const usd = pdfText(await raw({ ...sampleDoc(), currency: 'USD' }));
-  assert.ok(usd.includes('119,00 USD'), 'Gesamtbetrag in USD');
-  assert.ok(!usd.includes('EUR'), 'keine Firmenwährung bei Fremdwährungsbeleg');
-  assert.ok(pdfText(await raw(sampleDoc())).includes('119,00 EUR'), 'ohne Belegwährung: Firmenwährung');
+  assert.ok(usd.includes('119,00 USD'), 'total amount in USD');
+  assert.ok(!usd.includes('EUR'), 'no company currency on a document in a foreign currency');
+  assert.ok(pdfText(await raw(sampleDoc())).includes('119,00 EUR'), 'without a document currency: company currency');
 });

@@ -60,7 +60,7 @@ test.after(async () => {
 const dispatch = (event = 'client.created') => require('../../src/webhooks').dispatch(company.id, event, { test: true });
 const lastDelivery = (hookId) => db.get('SELECT status, error FROM webhook_deliveries WHERE webhook_id=? ORDER BY id DESC LIMIT 1', hookId);
 
-test('1.8: Webhooks – interne Ziele werden beim Anlegen und Ändern abgelehnt', opts, async () => {
+test('1.8: webhooks – internal targets are rejected when creating and changing', opts, async () => {
   for (const url of [
     `http://127.0.0.1:${port}/h`, 'http://localhost/h', 'http://[::1]/h', 'http://169.254.169.254/latest/meta-data',
     'http://10.0.0.1/h', 'https://nutzer:pw@example.com/h', 'ftp://example.com/h',
@@ -70,12 +70,12 @@ test('1.8: Webhooks – interne Ziele werden beim Anlegen und Ändern abgelehnt'
   const ok = await owner.post('/api/webhooks', { url: 'https://example.com/hook', event: '*', active: false });
   assert.equal(ok.status, 201);
   const put = await owner.put(`/api/webhooks/${ok.data.data.id}`, { url: 'http://192.168.0.10/intern' });
-  assert.equal(put.status, 400, 'auch beim Ändern (vorher ungeprüft)');
+  assert.equal(put.status, 400, 'also when changing (not checked before)');
   assert.equal((await db.get('SELECT url FROM webhooks WHERE id=?', ok.data.data.id)).url, 'https://example.com/hook');
   assert.equal((await owner.del(`/api/webhooks/${ok.data.data.id}`)).status, 200);
 });
 
-test('1.8: Alt-Webhook auf internes Ziel wird bei der Zustellung blockiert (auch über Hostnamen)', opts, async () => {
+test('1.8: an old webhook to an internal target is blocked on delivery (also through host names)', opts, async () => {
   const legacy = await db.run(
     "INSERT INTO webhooks (company_id, url, event, secret, active) VALUES (?,?,'*','geheim',true)",
     company.id,
@@ -86,13 +86,13 @@ test('1.8: Alt-Webhook auf internes Ziel wird bei der Zustellung blockiert (auch
   const delivery = await lastDelivery(legacy.lastInsertRowid);
   assert.equal(delivery.status, null);
   assert.match(delivery.error, /internal address/);
-  assert.equal(received.length, before, 'der interne Dienst hat nichts erhalten');
+  assert.equal(received.length, before, 'the internal service received nothing');
   const { startupWarnings } = require('../../src/securityChecks');
-  assert.ok((await startupWarnings()).some((w) => w.includes(`#${legacy.lastInsertRowid}`) && w.includes('Webhooks')), 'Startwarnung');
+  assert.ok((await startupWarnings()).some((w) => w.includes(`#${legacy.lastInsertRowid}`) && w.includes('Webhooks')), 'start warning');
   await db.run('UPDATE webhooks SET active=false WHERE id=?', legacy.lastInsertRowid);
 });
 
-test('1.8: Freigegebenes internes Ziel funktioniert, Weiterleitungen werden nicht verfolgt', opts, async () => {
+test('1.8: an allowed internal target works, redirects are not followed', opts, async () => {
   process.env.BELEGBAUM_OUTBOUND_ALLOW = '127.0.0.1';
   try {
     const hook = await owner.post('/api/webhooks', { url: `http://127.0.0.1:${port}/ok`, event: '*' });
@@ -102,57 +102,57 @@ test('1.8: Freigegebenes internes Ziel funktioniert, Weiterleitungen werden nich
     await dispatch();
     const ok = received.filter((r) => r.path === '/ok');
     assert.equal(ok.length, 1);
-    assert.match(ok[0].signature, /^[0-9a-f]{64}$/, 'HMAC-Signatur mitgeschickt');
+    assert.match(ok[0].signature, /^[0-9a-f]{64}$/, 'HMAC signature sent along');
     assert.equal((await lastDelivery(hook.data.data.id)).status, 200);
-    assert.equal((await lastDelivery(redirect.data.data.id)).status, 302, 'Weiterleitung wird nur protokolliert');
-    assert.equal(received.filter((r) => r.path === '/nach-redirect').length, 0, 'und nicht verfolgt');
+    assert.equal((await lastDelivery(redirect.data.data.id)).status, 302, 'a redirect is only logged');
+    assert.equal(received.filter((r) => r.path === '/nach-redirect').length, 0, 'and not followed');
     await db.run('UPDATE webhooks SET active=false WHERE company_id=?', company.id);
   } finally {
     delete process.env.BELEGBAUM_OUTBOUND_ALLOW;
   }
 });
 
-test('1.8: SMTP – interner Server wird ohne Freigabe nicht kontaktiert', opts, async () => {
+test('1.8: SMTP – an internal server is not contacted without permission', opts, async () => {
   const smtpPort = await closedPort();
   assert.equal((await owner.put('/api/email/settings', { smtp_host: '127.0.0.1', smtp_port: smtpPort })).status, 200);
   const blocked = await owner.post('/api/email/test', { to: 'empfaenger@example.com' });
   assert.equal(blocked.data.data.status, 'failed');
   assert.match(blocked.data.data.error, /interne Adresse/);
   const { startupWarnings } = require('../../src/securityChecks');
-  assert.ok((await startupWarnings()).some((w) => w.startsWith('SMTP servers') && w.includes(`#${company.id}`)), 'Startwarnung');
+  assert.ok((await startupWarnings()).some((w) => w.startsWith('SMTP servers') && w.includes(`#${company.id}`)), 'start warning');
 
   process.env.BELEGBAUM_OUTBOUND_ALLOW = '127.0.0.1';
   try {
     const allowed = await owner.post('/api/email/test', { to: 'empfaenger@example.com' });
-    assert.equal(allowed.data.data.status, 'failed', 'Port ist geschlossen');
-    assert.doesNotMatch(allowed.data.data.error, /interne Adresse/, 'mit Freigabe wird tatsächlich verbunden');
+    assert.equal(allowed.data.data.status, 'failed', 'the port is closed');
+    assert.doesNotMatch(allowed.data.data.error, /interne Adresse/, 'with permission a connection is really made');
   } finally {
     delete process.env.BELEGBAUM_OUTBOUND_ALLOW;
   }
   await owner.put('/api/email/settings', { smtp_host: '' });
 });
 
-test('1.7: Firmenlogo – nur Bild-Data-URLs; Alt-Werte blockieren weder Speichern noch PDF', opts, async () => {
+test('1.7: company logo – only image data URLs; old values block neither saving nor the PDF', opts, async () => {
   for (const logo of [`http://127.0.0.1:${port}/logo.png`, '/etc/passwd', '/dev/zero', 'data:image/svg+xml;base64,PHN2Zz4=']) {
     assert.equal((await owner.put('/api/settings/company', { logo })).status, 400, logo);
   }
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   assert.equal((await owner.put('/api/settings/company', { logo: png })).status, 200);
-  assert.equal((await owner.put('/api/settings/company', { logo: '' })).status, 200, 'Logo entfernen');
+  assert.equal((await owner.put('/api/settings/company', { logo: '' })).status, 200, 'remove the logo');
 
   // Older data: a path from the time before the fix – saving other fields works, the PDF ignores the logo
   await db.run("UPDATE companies SET logo='/dev/zero' WHERE id=?", company.id);
   const saved = await owner.put('/api/settings/company', { name: 'SSRF GmbH & Co. KG', logo: '/dev/zero' });
-  assert.equal(saved.status, 200, 'unveränderter Alt-Wert blockiert das Formular nicht');
+  assert.equal(saved.status, 200, 'an unchanged old value does not block the form');
   const before = received.length;
   const pdf = await owner.request('GET', '/api/settings/pdf-preview', { raw: true });
   assert.equal(pdf.status, 200);
   assert.equal(pdf.data.subarray(0, 4).toString(), '%PDF');
   const { startupWarnings } = require('../../src/securityChecks');
-  assert.ok((await startupWarnings()).some((w) => w.includes(`#${company.id}`) && w.includes('logo')), 'Startwarnung');
+  assert.ok((await startupWarnings()).some((w) => w.includes(`#${company.id}`) && w.includes('logo')), 'start warning');
 
   await db.run('UPDATE companies SET logo=? WHERE id=?', `http://127.0.0.1:${port}/logo.png`, company.id);
   assert.equal((await owner.request('GET', '/api/settings/pdf-preview', { raw: true })).status, 200);
-  assert.equal(received.length, before, 'kein Abruf der Logo-URL durch den Server');
+  assert.equal(received.length, before, 'the server does not fetch the logo URL');
   await db.run("UPDATE companies SET logo='' WHERE id=?", company.id);
 });

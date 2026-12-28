@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { findAttachmentParts, buildClient } = require('../src/einvoiceInbox');
 
-test('findAttachmentParts: XML-Anhang per Dateiname erkannt', () => {
+test('findAttachmentParts: XML attachment recognised by its file name', () => {
   const node = {
     type: 'multipart/mixed',
     childNodes: [
@@ -19,7 +19,7 @@ test('findAttachmentParts: XML-Anhang per Dateiname erkannt', () => {
   assert.equal(parts[0].isPdf, false);
 });
 
-test('findAttachmentParts: PDF-Anhang per Content-Type erkannt (Dateiname im parameters.name)', () => {
+test('findAttachmentParts: PDF attachment recognised by its content type (file name in parameters.name)', () => {
   const node = {
     type: 'multipart/mixed',
     childNodes: [
@@ -33,7 +33,7 @@ test('findAttachmentParts: PDF-Anhang per Content-Type erkannt (Dateiname im par
   assert.equal(parts[0].isPdf, true);
 });
 
-test('findAttachmentParts: verschachtelte Multipart-Struktur (Text/HTML-Alternative + Anhang)', () => {
+test('findAttachmentParts: nested multipart structure (text/HTML alternative + attachment)', () => {
   const node = {
     type: 'multipart/mixed',
     childNodes: [
@@ -53,12 +53,12 @@ test('findAttachmentParts: verschachtelte Multipart-Struktur (Text/HTML-Alternat
   assert.equal(parts[1].filename, 'anhang.xml'); // no file name → generic fallback
 });
 
-test('findAttachmentParts: keine Anhänge (reine Text-Mail) → leere Liste', () => {
+test('findAttachmentParts: no attachments (plain text mail) → empty list', () => {
   const node = { type: 'text/plain', part: '1' };
   assert.deepEqual(findAttachmentParts(node), []);
 });
 
-test('findAttachmentParts: sonstige Anhänge (z. B. JPEG) werden nicht erfasst', () => {
+test('findAttachmentParts: other attachments (e.g. JPEG) are not picked up', () => {
   const node = {
     type: 'multipart/mixed',
     childNodes: [
@@ -69,20 +69,20 @@ test('findAttachmentParts: sonstige Anhänge (z. B. JPEG) werden nicht erfasst',
   assert.deepEqual(findAttachmentParts(node), []);
 });
 
-test('findAttachmentParts: ohne bodyStructure liefert eine leere Liste', () => {
+test('findAttachmentParts: returns an empty list without bodyStructure', () => {
   assert.deepEqual(findAttachmentParts(null), []);
   assert.deepEqual(findAttachmentParts(undefined), []);
 });
 
-test('buildClient: ein error-Ereignis des IMAP-Clients beendet den Prozess nicht', async () => {
+test('buildClient: an error event of the IMAP client does not end the process', async () => {
   const prev = process.env.BELEGBAUM_OUTBOUND_ALLOW;
   process.env.BELEGBAUM_OUTBOUND_ALLOW = '127.0.0.1';
   try {
     const client = await buildClient({ host: '127.0.0.1', port: 1, secure: false, username: 'x', password: 'y' });
     assert.ok(client.listenerCount('error') >= 1);
-    const fehler = new Error('Socket-Timeout');
-    assert.doesNotThrow(() => client.emit('error', fehler));
-    assert.equal(/** @type {any} */ (client).lastError, fehler);
+    const errors = new Error('Socket-Timeout');
+    assert.doesNotThrow(() => client.emit('error', errors));
+    assert.equal(/** @type {any} */ (client).lastError, errors);
   } finally {
     if (prev === undefined) delete process.env.BELEGBAUM_OUTBOUND_ALLOW;
     else process.env.BELEGBAUM_OUTBOUND_ALLOW = prev;

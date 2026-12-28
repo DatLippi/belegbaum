@@ -20,9 +20,9 @@ const LEAKS = ['smtp-geheim', 'sk_test_geheim', 'whsec_geheim'];
 
 function assertClean(label, body) {
   const json = JSON.stringify(body);
-  for (const s of LEAKS) assert.ok(!json.includes(s), `${label}: enthält ${s}`);
-  for (const f of SECRETS) assert.ok(!new RegExp(`"${f}"`).test(json), `${label}: Feld ${f} vorhanden`);
-  assert.ok(!/\$2[aby]\$/.test(json), `${label}: enthält bcrypt-Hash`);
+  for (const s of LEAKS) assert.ok(!json.includes(s), `${label}: contains ${s}`);
+  for (const f of SECRETS) assert.ok(!new RegExp(`"${f}"`).test(json), `${label}: field ${f} present`);
+  assert.ok(!/\$2[aby]\$/.test(json), `${label}: contains a bcrypt hash`);
 }
 
 test.before(async () => {
@@ -44,7 +44,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Firma: keine Secrets für Owner, viewer und API-Token', opts, async () => {
+test('company: no secrets for owner, viewer and API token', opts, async () => {
   const me = (await owner.get('/api/auth/me')).data;
   assertClean('/api/auth/me', me);
   assert.equal(me.company.smtp_pass_set, true);
@@ -62,19 +62,19 @@ test('Firma: keine Secrets für Owner, viewer und API-Token', opts, async () => 
   assertClean('API-Token /api/auth/me', (await api.get('/api/auth/me')).data);
 });
 
-test('Leere Secret-Felder überschreiben gespeicherte Werte nicht', opts, async () => {
+test('empty secret fields do not overwrite stored values', opts, async () => {
   assert.equal((await owner.put('/api/settings/company', { name: 'Geheim GmbH', stripe_secret: '', stripe_webhook_secret: '' })).status, 200);
   const { db } = require('../helpers/testDb');
   const row = await db.get('SELECT stripe_secret, stripe_webhook_secret, smtp_pass FROM companies WHERE id=?', company.id);
   // Stored only encrypted
   const { openText, isSealed } = require('../../src/secretBox');
-  for (const f of ['stripe_secret', 'stripe_webhook_secret', 'smtp_pass']) assert.ok(isSealed(row[f]), `${f} verschlüsselt`);
+  for (const f of ['stripe_secret', 'stripe_webhook_secret', 'smtp_pass']) assert.ok(isSealed(row[f]), `${f} encrypted`);
   assert.equal(openText(row.stripe_secret), 'sk_test_geheim');
   assert.equal(openText(row.stripe_webhook_secret), 'whsec_geheim');
   assert.equal(openText(row.smtp_pass), 'smtp-geheim');
 });
 
-test('Kunde und öffentlicher Beleglink: kein Portal-Passwort-Hash, keine Firmen-Secrets', opts, async () => {
+test('client and public document link: no portal password hash, no company secrets', opts, async () => {
   const k = (await owner.post('/api/clients', { name: 'Portal-Kunde', email: 'kunde@geheim.de' })).data.data;
   assert.equal((await owner.post(`/api/clients/${k.id}/portal`, { enabled: true, password: 'portal-pw' })).status, 200);
   const detail = (await owner.get(`/api/clients/${k.id}`)).data;
@@ -87,8 +87,8 @@ test('Kunde und öffentlicher Beleglink: kein Portal-Passwort-Hash, keine Firmen
 
   const pub = await app.client().get(`/api/public/invoice/${inv.public_token}`);
   assert.equal(pub.status, 200);
-  assertClean('öffentlicher Link', pub.data);
+  assertClean('public link', pub.data);
   assert.equal(pub.data.data.company.name, 'Geheim GmbH');
   assert.equal(pub.data.data.client.name, 'Portal-Kunde');
-  assert.equal(pub.data.data.company.smtp_host, undefined, 'nur Whitelist-Felder');
+  assert.equal(pub.data.data.company.smtp_host, undefined, 'only whitelisted fields');
 });

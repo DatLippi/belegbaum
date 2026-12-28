@@ -23,34 +23,34 @@ function decodeBody(raw) {
 function smtpServer() {
   const mails = [];
   const server = net.createServer((sock) => {
-    let daten = false;
-    let puffer = '';
+    let data = false;
+    let buffer = '';
     let mail = { to: [], data: '', text: '' };
     sock.write('220 test ESMTP\r\n');
     sock.on('data', (chunk) => {
-      puffer += chunk.toString('latin1');
+      buffer += chunk.toString('latin1');
       let i;
-      while ((i = daten ? puffer.indexOf('\r\n.\r\n') : puffer.indexOf('\r\n')) >= 0) {
-        if (daten) {
-          mail.data = puffer.slice(0, i);
+      while ((i = data ? buffer.indexOf('\r\n.\r\n') : buffer.indexOf('\r\n')) >= 0) {
+        if (data) {
+          mail.data = buffer.slice(0, i);
           mail.text = decodeBody(mail.data);
-          puffer = puffer.slice(i + 5);
-          daten = false;
+          buffer = buffer.slice(i + 5);
+          data = false;
           mails.push(mail);
           mail = { to: [], data: '', text: '' };
           sock.write('250 OK\r\n');
           continue;
         }
-        const zeile = puffer.slice(0, i);
-        puffer = puffer.slice(i + 2);
-        const cmd = zeile.slice(0, 4).toUpperCase();
+        const line = buffer.slice(0, i);
+        buffer = buffer.slice(i + 2);
+        const cmd = line.slice(0, 4).toUpperCase();
         if (cmd === 'EHLO' || cmd === 'HELO') sock.write('250 test\r\n');
         else if (cmd === 'RCPT') {
-          mail.to.push(zeile.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1'));
+          mail.to.push(line.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1'));
           sock.write('250 OK\r\n');
         } else if (cmd === 'DATA') {
-          daten = true;
-          sock.write('354 weiter\r\n');
+          data = true;
+          sock.write('354 go ahead\r\n');
         } else if (cmd === 'QUIT') sock.end('221 tschuess\r\n');
         else sock.write('250 OK\r\n');
       }
@@ -62,13 +62,13 @@ function smtpServer() {
 }
 
 /** Waits until the condition holds (mails run in the background). */
-async function warten(fn, ms = 5000) {
-  const ende = Date.now() + ms;
-  while (Date.now() < ende) {
+async function waitFor(fn, ms = 5000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
     if (fn()) return true;
     await new Promise((r) => setTimeout(r, 50));
   }
   return false;
 }
 
-module.exports = { smtpServer, warten, decodeBody };
+module.exports = { smtpServer, waitFor, decodeBody };

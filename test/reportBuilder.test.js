@@ -6,7 +6,7 @@ const rb = require('../src/reportBuilder');
 
 const rejects = (def, re) => assert.throws(() => rb.normalizeDefinition(def), (e) => e instanceof rb.ReportDefinitionError && e.status === 400 && re.test(e.message));
 
-test('lehnt unbekannte Datenquellen, Schlüssel und Felder ab', () => {
+test('rejects unknown data sources, keys and fields', () => {
   rejects({ entity: 'users' }, /data source/);
   rejects({}, /data source/);
   rejects(null, /object/);
@@ -21,7 +21,7 @@ test('lehnt unbekannte Datenquellen, Schlüssel und Felder ab', () => {
   rejects({ entity: 'invoices', date_field: 'total' }, /not a date field/);
 });
 
-test('lehnt unbekannte oder unpassende Operatoren und Funktionen ab', () => {
+test('rejects unknown or unsuitable operators and functions', () => {
   rejects({ entity: 'invoices', filters: [{ field: 'total', op: "eq' OR '1'='1", value: 1 }] }, /unknown operator/);
   rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'gt', value: 'a' }] }, /is not allowed for the field/);
   rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'contains', value: '1' }] }, /is not allowed for the field/);
@@ -33,7 +33,7 @@ test('lehnt unbekannte oder unpassende Operatoren und Funktionen ab', () => {
   rejects({ entity: 'invoices', group_by: [{ field: 'invoice_date', period: 'decade' }] }, /unknown period/);
 });
 
-test('prüft Werte nach Feldtyp', () => {
+test('checks values by field type', () => {
   rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'gt', value: 'abc' }] }, /invalid number/);
   rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: '2026-02-30' }] }, /date/);
   rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: "2026-01-01' OR 1=1" }] }, /date/);
@@ -44,7 +44,7 @@ test('prüft Werte nach Feldtyp', () => {
   rejects({ entity: 'invoices', from: '2026-03-01', to: '2026-01-01' }, /is after/);
 });
 
-test('erzwingt Limits', () => {
+test('enforces limits', () => {
   rejects({ entity: 'invoices', limit: 5001 }, /between 1 and 5000/);
   rejects({ entity: 'invoices', limit: 0 }, /between 1 and 5000/);
   rejects({ entity: 'invoices', limit: '10; DROP' }, /between 1 and 5000/);
@@ -56,14 +56,14 @@ test('erzwingt Limits', () => {
   assert.equal(rb.normalizeDefinition({ entity: 'invoices' }).limit, 1000);
 });
 
-test('Sortierung nur nach Ausgabespalten', () => {
+test('sorting only by output columns', () => {
   rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'total', dir: 'asc' } }, /unknown column/);
   rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'status', dir: 'asc; DROP' } }, /direction/);
   const d = rb.normalizeDefinition({ entity: 'invoices', group_by: ['status'], metrics: [{ fn: 'sum', field: 'total' }], sort: '-sum_total' });
   assert.deepEqual(d.sort, { field: 'sum_total', dir: 'desc' });
 });
 
-test('Parameterbindung: Nutzerwerte stehen nie im SQL-Text', () => {
+test('parameter binding: user values never appear in the SQL text', () => {
   const evil = "x'; DROP TABLE invoices; --";
   const q = rb.buildQuery(7, {
     entity: 'invoices',
@@ -86,12 +86,12 @@ test('Parameterbindung: Nutzerwerte stehen nie im SQL-Text', () => {
   assert.equal(q.params[0], 7);
   assert.ok(q.params.includes(evil));
   assert.ok(q.params.includes('%50\\%\\_' + evil + '%'));
-  assert.equal(q.params.filter((p) => p === evil).length, 2, 'Wert einmal als eq, einmal in der IN-Liste');
-  assert.equal((q.sql.match(/\?/g) || []).length, q.params.length, 'Platzhalter und Parameter stimmen überein');
-  assert.equal(q.params[q.params.length - 1], 1001, 'Limit + 1 als Parameter');
+  assert.equal(q.params.filter((p) => p === evil).length, 2, 'value once as eq, once in the IN list');
+  assert.equal((q.sql.match(/\?/g) || []).length, q.params.length, 'placeholders and parameters match');
+  assert.equal(q.params[q.params.length - 1], 1001, 'limit + 1 as a parameter');
 });
 
-test('erzwingt company_id in jeder Datenquelle, auch in den Summen', () => {
+test('enforces company_id in every data source, also in the totals', () => {
   for (const entity of ['invoices', 'quotes', 'payments', 'expenses', 'time_entries']) {
     const q = rb.buildQuery(42, { entity, metrics: [{ fn: 'count' }] });
     assert.match(q.sql, /company_id = \?/, entity);
@@ -103,7 +103,7 @@ test('erzwingt company_id in jeder Datenquelle, auch in den Summen', () => {
   }
 });
 
-test('Zeitraum-Gruppierung: Jahr, Quartal, Monat', () => {
+test('grouping by period: year, quarter, month', () => {
   const sqlFor = (period) => rb.buildQuery(1, { entity: 'invoices', group_by: [{ field: 'invoice_date', period }], metrics: [{ fn: 'sum', field: 'total' }] });
   assert.match(sqlFor('year').sql, /to_char\(i\.invoice_date, 'YYYY'\) AS "invoice_date_year"/);
   assert.match(sqlFor('quarter').sql, /to_char\(i\.invoice_date, 'YYYY-"Q"Q'\)/);
@@ -114,7 +114,7 @@ test('Zeitraum-Gruppierung: Jahr, Quartal, Monat', () => {
   assert.deepEqual(d.group_by, [{ field: 'invoice_date', period: 'quarter' }]);
 });
 
-test('Gutschriften negativ, Entwürfe standardmäßig ausgeschlossen', () => {
+test('credit notes negative, drafts excluded by default', () => {
   const q = rb.buildQuery(1, { entity: 'invoices', metrics: [{ fn: 'sum', field: 'total' }] });
   assert.match(q.sql, /invoice_type='credit' THEN -1/);
   assert.match(q.sql, /status NOT IN \('draft','cancelled'\)/);
@@ -123,7 +123,7 @@ test('Gutschriften negativ, Entwürfe standardmäßig ausgeschlossen', () => {
   rejects({ entity: 'invoices', exclude_drafts: 'no' }, /true or false/);
 });
 
-test('Einzelansicht und Ausgabespalten', () => {
+test('single view and output columns', () => {
   const q = rb.buildQuery(1, { entity: 'expenses' });
   assert.equal(q.mode, 'detail');
   assert.deepEqual(q.columns.map((c) => c.key), ['expense_date', 'vendor', 'category', 'amount']);
@@ -131,7 +131,7 @@ test('Einzelansicht und Ausgabespalten', () => {
   assert.deepEqual(g.columns.map((c) => c.key), ['category', 'count']);
 });
 
-test('Metadaten enthalten nur erlaubte Operatoren je Feldtyp', () => {
+test('the metadata contains only allowed operators per field type', () => {
   const meta = rb.describe();
   assert.deepEqual(Object.keys(meta.entities).sort(), ['expenses', 'invoice_items', 'invoices', 'payments', 'quotes', 'time_entries']);
   const total = meta.entities.invoices.fields.find((f) => f.key === 'total');
@@ -139,38 +139,38 @@ test('Metadaten enthalten nur erlaubte Operatoren je Feldtyp', () => {
   assert.equal(meta.limits.max_rows, 5000);
   for (const [key, ent] of Object.entries(meta.entities)) {
     const m = ent.fields.find((f) => f.key === ent.default_metric);
-    assert.ok(m && m.type === 'number', `${key}: Standard-Kennzahl ${ent.default_metric} ist ein Zahlenfeld`);
-    for (const c of ent.default_columns) assert.ok(ent.fields.some((f) => f.key === c), `${key}: Standardspalte ${c}`);
+    assert.ok(m && m.type === 'number', `${key}: default key figure ${ent.default_metric} is a number field`);
+    for (const c of ent.default_columns) assert.ok(ent.fields.some((f) => f.key === c), `${key}: default column ${c}`);
   }
 });
 
-test('Rechnungspositionen: Produkt/Steuersatz gruppierbar, Belegrabatt anteilig, company_id erzwungen', () => {
+test('invoice lines: can be grouped by product/tax rate, document discount pro rata, company_id enforced', () => {
   const meta = rb.describe();
   const items = meta.entities.invoice_items;
   assert.ok(items.fields.find((f) => f.key === 'product_name').groupable);
-  assert.ok(items.fields.find((f) => f.key === 'tax_rate').groupable, 'Steuersatz als Text gruppierbar');
+  assert.ok(items.fields.find((f) => f.key === 'tax_rate').groupable, 'tax rate can be grouped as text');
   const q = rb.buildQuery(7, { entity: 'invoice_items', group_by: ['product_name', 'tax_rate'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'quantity' }] });
   assert.match(q.sql, /FROM invoice_items ii JOIN invoices i ON i\.id=ii\.invoice_id/);
   assert.match(q.sql, /WHERE i\.company_id = \?/);
-  assert.match(q.sql, /x\.deposit_invoice_id IS NULL/, 'Rabattbasis ohne Anzahlungsabzüge');
-  assert.match(q.sql, /i\.invoice_type='credit' THEN -1/, 'Gutschriften negativ');
-  assert.match(q.sql, /i\.status NOT IN \('draft','cancelled'\)/, 'Entwürfe/Stornos ausgeschlossen');
+  assert.match(q.sql, /x\.deposit_invoice_id IS NULL/, 'discount base without deposit deductions');
+  assert.match(q.sql, /i\.invoice_type='credit' THEN -1/, 'credit notes negative');
+  assert.match(q.sql, /i\.status NOT IN \('draft','cancelled'\)/, 'drafts/cancelled ones excluded');
   assert.equal(q.params[0], 7);
   assert.match(q.totalsSql, /WHERE i\.company_id = \?/);
   assert.deepEqual(q.columns.map((c) => c.key), ['product_name', 'tax_rate', 'sum_net', 'sum_quantity']);
   assert.throws(() => rb.buildQuery(1, { entity: 'invoice_items', group_by: ['net'] }), /cannot group by number field “Net”/);
 });
 
-test('Beschriftungen: Englisch vollständig für Benutzer mit locale en, sonst Deutsch', () => {
+test('labels: complete in English for users with locale en, otherwise German', () => {
   const de = rb.describe();
   const en = rb.describe('en');
   assert.equal(de.entities.invoices.label, 'Rechnungen');
   assert.equal(en.entities.invoices.label, 'Invoices');
   for (const [key, ent] of Object.entries(en.entities)) {
-    assert.ok(ent.label && ent.notes && ent.notes !== de.entities[key].notes, `${key}: Bezeichnung/Hinweis auf Englisch`);
+    assert.ok(ent.label && ent.notes && ent.notes !== de.entities[key].notes, `${key}: label/note in English`);
     for (const f of ent.fields) {
       const deLabel = de.entities[key].fields.find((x) => x.key === f.key).label;
-      assert.ok(f.label && (f.label !== deLabel || f.label === 'Status'), `${key}.${f.key}: englische Bezeichnung fehlt`);
+      assert.ok(f.label && (f.label !== deLabel || f.label === 'Status'), `${key}.${f.key}: English label is missing`);
     }
   }
   assert.ok(en.operators.every((o, i) => o.label && o.label !== de.operators[i].label));

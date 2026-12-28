@@ -32,19 +32,19 @@ async function setup({ enabledBefore = true } = {}) {
   return { company: fresh, client, invoiceId: inv.lastInsertRowid };
 }
 
-test('previewBeforeDue: findet demnächst fällige Rechnung', { skip: !enabled }, async () => {
+test('previewBeforeDue: finds an invoice due soon', { skip: !enabled }, async () => {
   const { company } = await setup();
   const list = await dunning.previewBeforeDue(company);
   assert.equal(list.length, 1);
   assert.equal(list[0].days_until_due, 2);
 });
 
-test('previewBeforeDue: deaktiviert → leer', { skip: !enabled }, async () => {
+test('previewBeforeDue: deactivated → empty', { skip: !enabled }, async () => {
   const { company } = await setup({ enabledBefore: false });
   assert.deepEqual(await dunning.previewBeforeDue(company), []);
 });
 
-test('runBeforeDue: versendet genau einmal (idempotent)', { skip: !enabled }, async () => {
+test('runBeforeDue: sends exactly once (idempotent)', { skip: !enabled }, async () => {
   const { company, invoiceId } = await setup();
   const first = await dunning.runBeforeDue(company);
   assert.equal(first.count, 1);
@@ -78,10 +78,10 @@ async function setupOverdue(rate) {
   return { company: fresh, invoiceId: inv.lastInsertRowid, creditId: credit.lastInsertRowid };
 }
 
-test('Mahnlauf: Verzugszinsen werden berechnet, gespeichert und nicht in die Rechnung gebucht', { skip: !enabled }, async () => {
+test('dunning run: default interest is calculated, stored and not booked to the invoice', { skip: !enabled }, async () => {
   const { company, invoiceId } = await setupOverdue(9);
   const list = await dunning.preview(company);
-  assert.equal(list.length, 1, 'Gutschrift wird nicht gemahnt');
+  assert.equal(list.length, 1, 'no reminder for a credit note');
   const expected = dunning.computeInterest(1000, 9, dunning.daysOverdue(list[0].invoice));
   assert.ok(expected > 0);
   assert.equal(list[0].interest, expected);
@@ -96,7 +96,7 @@ test('Mahnlauf: Verzugszinsen werden berechnet, gespeichert und nicht in die Rec
   assert.equal(inv.total, 1000 + row.fee);
 });
 
-test('Mahnlauf: Satz 0 → keine Zinsen', { skip: !enabled }, async () => {
+test('dunning run: rate 0 → no interest', { skip: !enabled }, async () => {
   const { company, invoiceId } = await setupOverdue(0);
   const list = await dunning.preview(company);
   assert.equal(list[0].interest, 0);
@@ -104,7 +104,7 @@ test('Mahnlauf: Satz 0 → keine Zinsen', { skip: !enabled }, async () => {
   assert.equal((await db.get('SELECT interest FROM invoice_reminders WHERE invoice_id=?', invoiceId)).interest, 0);
 });
 
-test('daysUntil: Tage bis Fälligkeit', { skip: !enabled }, () => {
+test('daysUntil: days until the due date', { skip: !enabled }, () => {
   assert.equal(dunning.daysUntil(dunning.businessToday()), 0);
   assert.equal(dunning.daysUntil(null), 0);
 });

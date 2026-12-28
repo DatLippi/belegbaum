@@ -16,7 +16,7 @@ test.after(async () => {
   if (enabled) await db.pool.end();
 });
 
-test('Hash-Kette: Anhängen und Verifikation', { skip: !enabled }, async () => {
+test('hash chain: append and verify', { skip: !enabled }, async () => {
   await reset();
   const { company } = await seedCompany();
   await archive.appendAuditEntry(company.id, { entity: 'test', action: 'one', message: 'eins', payload: { a: 1 } });
@@ -29,7 +29,7 @@ test('Hash-Kette: Anhängen und Verifikation', { skip: !enabled }, async () => {
   assert.ok(v.last_hash && v.last_hash.length === 64);
 });
 
-test('Hash-Kette: Manipulation wird erkannt', { skip: !enabled }, async () => {
+test('hash chain: tampering is recognised', { skip: !enabled }, async () => {
   await reset();
   const { company } = await seedCompany();
   await archive.appendAuditEntry(company.id, { entity: 'test', action: 'one', message: 'eins', payload: { a: 1 } });
@@ -46,7 +46,7 @@ test('Hash-Kette: Manipulation wird erkannt', { skip: !enabled }, async () => {
   assert.ok(String(v.reason).length > 0);
 });
 
-test('WORM: UPDATE/DELETE auf der Kette sind verboten', { skip: !enabled }, async () => {
+test('WORM: UPDATE/DELETE on the chain are forbidden', { skip: !enabled }, async () => {
   await reset();
   const { company } = await seedCompany();
   await archive.appendAuditEntry(company.id, { entity: 'test', action: 'one', message: 'eins', payload: {} });
@@ -54,7 +54,7 @@ test('WORM: UPDATE/DELETE auf der Kette sind verboten', { skip: !enabled }, asyn
   await assert.rejects(() => db.run('DELETE FROM audit_chain WHERE company_id=?', company.id), /WORM|nicht erlaubt/);
 });
 
-test('Belegarchiv: Versionierung und Verifikation', { skip: !enabled }, async () => {
+test('document archive: versioning and verification', { skip: !enabled }, async () => {
   await reset();
   const { company, client } = await seedCompany();
   const inv = await docs.createInvoice(company, {
@@ -77,7 +77,7 @@ test('Belegarchiv: Versionierung und Verifikation', { skip: !enabled }, async ()
   assert.equal(check.count, 2);
 });
 
-test('Belegarchiv: verändertes PDF/Inhalt wird bei Tiefenprüfung erkannt', { skip: !enabled }, async () => {
+test('document archive: a changed PDF/content is recognised in the deep check', { skip: !enabled }, async () => {
   await reset();
   const { company, client } = await seedCompany();
   const inv = await docs.createInvoice(company, {

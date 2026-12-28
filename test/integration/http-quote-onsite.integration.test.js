@@ -59,7 +59,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Annahme vor Ort: Status angenommen, Unterschrift mit Erfasser, Protokoll, Archiv, Kette ok', opts, async () => {
+test('acceptance on site: status accepted, signature with the person who recorded it, log, archive, chain ok', opts, async () => {
   const quote = await newQuote();
   const versionsBefore = (await owner.get(`/api/audit/archive/quote/${quote.id}`)).data.data.length;
 
@@ -78,18 +78,18 @@ test('Annahme vor Ort: Status angenommen, Unterschrift mit Erfasser, Protokoll, 
   assert.equal(sigs[0].recorded_by_user_id, ownerUser.id);
 
   const logRow = await db.get("SELECT * FROM activity_log WHERE entity='quote' AND entity_id=? AND action='signed_onsite'", quote.id);
-  assert.ok(logRow, 'Protokolleintrag vorhanden');
-  assert.equal(logRow.user_id, ownerUser.id, 'Mitarbeiter im Protokoll');
+  assert.ok(logRow, 'log entry present');
+  assert.equal(logRow.user_id, ownerUser.id, 'employee in the log');
   assert.match(logRow.message, /vor Ort angenommen von Erika Muster \(erfasst von Olga Owner\)/);
 
   const versionsAfter = (await owner.get(`/api/audit/archive/quote/${quote.id}`)).data.data.length;
-  assert.equal(versionsAfter, versionsBefore + 1, 'neue GoBD-Archivversion');
+  assert.equal(versionsAfter, versionsBefore + 1, 'new GoBD archive version');
 
   const verify = (await owner.get('/api/audit/verify?deep=1')).data.data;
   assert.equal(verify.ok, true, JSON.stringify(verify));
 });
 
-test('Entwurf und versendetes Angebot sind annehmbar, Name wird getrimmt', opts, async () => {
+test('a draft and a sent quote can be accepted, the name is trimmed', opts, async () => {
   const sent = await newQuote();
   await owner.post(`/api/quotes/${sent.id}/status`, { status: 'sent' });
   assert.equal((await accept(owner, sent, sign('  Max Kunde  '))).status, 200);
@@ -97,7 +97,7 @@ test('Entwurf und versendetes Angebot sind annehmbar, Name wird getrimmt', opts,
   assert.equal(sig.signer_name, 'Max Kunde');
 });
 
-test('Doppelte Annahme: zweiter Aufruf scheitert, keine zweite Unterschrift', opts, async () => {
+test('double acceptance: the second call fails, no second signature', opts, async () => {
   const quote = await newQuote();
   assert.equal((await accept(owner, quote)).status, 200);
   const again = await accept(owner, quote);
@@ -107,7 +107,7 @@ test('Doppelte Annahme: zweiter Aufruf scheitert, keine zweite Unterschrift', op
   assert.equal(n.n, 1);
 });
 
-test('Abgelaufenes, umgewandeltes und als abgelaufen markiertes Angebot lässt sich nicht annehmen', opts, async () => {
+test('an expired, converted or marked-as-expired quote cannot be accepted', opts, async () => {
   const expired = await newQuote({ valid_until: '2020-01-01' });
   const r1 = await accept(owner, expired);
   assert.equal(r1.status, 400);
@@ -129,10 +129,10 @@ test('Abgelaufenes, umgewandeltes und als abgelaufen markiertes Angebot lässt s
     converted.id,
     marked.id
   );
-  assert.equal(n.n, 0, 'keine Unterschrift gespeichert');
+  assert.equal(n.n, 0, 'no signature stored');
 });
 
-test('Periodensperre: Angebotsdatum im gesperrten Zeitraum → 423', opts, async () => {
+test('period lock: quote date in the locked period → 423', opts, async () => {
   const quote = await newQuote();
   await db.run("UPDATE companies SET lock_date='2999-12-31' WHERE id=?", company.id);
   try {
@@ -143,23 +143,23 @@ test('Periodensperre: Angebotsdatum im gesperrten Zeitraum → 423', opts, async
   assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft');
 });
 
-test('Fremde Firma und unbekannte ID: 404', opts, async () => {
+test('other company and unknown ID: 404', opts, async () => {
   const quote = await newQuote();
   assert.equal((await accept(other, quote)).status, 404);
   assert.equal((await owner.post('/api/quotes/999999999/accept-onsite', sign())).status, 404);
   assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft');
 });
 
-test('Rechte: nur mit Schreibrecht auf Angebote (Rolle viewer, Token nur lesend → 403)', opts, async () => {
+test('rights: only with the write right for quotes (role viewer, read-only token → 403)', opts, async () => {
   const quote = await newQuote();
   assert.equal((await accept(viewer, quote)).status, 403, 'viewer');
-  assert.equal((await accept(await tokenClient('read'), quote)).status, 403, 'Token „read“');
-  assert.equal((await accept(await tokenClient({ quotes: 'read', invoices: 'write' }), quote)).status, 403, 'Token nur Lesen auf Angebote');
-  assert.equal((await accept(app.client(), quote)).status, 401, 'ohne Anmeldung');
-  assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft', 'nichts geändert');
+  assert.equal((await accept(await tokenClient('read'), quote)).status, 403, 'token "read"');
+  assert.equal((await accept(await tokenClient({ quotes: 'read', invoices: 'write' }), quote)).status, 403, 'token with only the read right for quotes');
+  assert.equal((await accept(app.client(), quote)).status, 401, 'without signing in');
+  assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft', 'nothing changed');
 });
 
-test('Bearer-Token mit Schreibrecht auf Angebote darf, Erfasser ist der Token-Ersteller', opts, async () => {
+test('a bearer token with the write right for quotes may; it is recorded under the creator of the token', opts, async () => {
   const quote = await newQuote();
   const res = await accept(await tokenClient({ quotes: 'write' }), quote);
   assert.equal(res.status, 200, JSON.stringify(res.data));
@@ -169,7 +169,7 @@ test('Bearer-Token mit Schreibrecht auf Angebote darf, Erfasser ist der Token-Er
   assert.equal(sig.source, 'onsite');
 });
 
-test('Eingabe: Name und PNG-Unterschrift Pflicht, Größe begrenzt → 400, Angebot bleibt offen', opts, async () => {
+test('input: name and PNG signature are mandatory, size limited → 400, the quote stays open', opts, async () => {
   const quote = await newQuote();
   /** @type {Array<[any, RegExp]>} */
   const bad = [
@@ -190,7 +190,7 @@ test('Eingabe: Name und PNG-Unterschrift Pflicht, Größe begrenzt → 400, Ange
     assert.equal(res.status, 400, JSON.stringify(body).slice(0, 80));
     assert.match(res.data.error, pattern);
   }
-  assert.equal((await owner.post(`/api/quotes/${quote.id}/accept-onsite`, {})).status, 400, 'leerer Body');
+  assert.equal((await owner.post(`/api/quotes/${quote.id}/accept-onsite`, {})).status, 400, 'empty body');
   assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft');
   const n = await db.get("SELECT COUNT(*)::int AS n FROM signatures WHERE entity='quote' AND entity_id=?", quote.id);
   assert.equal(n.n, 0);
@@ -198,7 +198,7 @@ test('Eingabe: Name und PNG-Unterschrift Pflicht, Größe begrenzt → 400, Ange
   assert.equal((await accept(owner, quote)).status, 200);
 });
 
-test('Link und Portal laufen unverändert weiter (Quelle „online“, kein Erfasser)', opts, async () => {
+test('link and portal keep working unchanged (source "online", nobody who recorded it)', opts, async () => {
   const quote = await newQuote();
   await owner.post(`/api/quotes/${quote.id}/status`, { status: 'sent' });
   const token = (await owner.get(`/api/quotes/${quote.id}`)).data.data.public_token;

@@ -32,7 +32,7 @@ function pass(path) {
   return { res, nexted };
 }
 
-test('maintenance: inaktiv ⇒ Requests laufen durch und werden gezählt', () => {
+test('maintenance: inactive ⇒ requests pass through and are counted', () => {
   maintenance.leave();
   const { res, nexted } = pass('/invoices');
   assert.equal(nexted, true);
@@ -42,7 +42,7 @@ test('maintenance: inaktiv ⇒ Requests laufen durch und werden gezählt', () =>
   assert.equal(maintenance.status().inflight, 0);
 });
 
-test('maintenance: aktiv ⇒ 503, Health/Metriken bleiben erreichbar, Ready meldet Wartung', () => {
+test('maintenance: active ⇒ 503, health/metrics stay reachable, ready reports maintenance', () => {
   maintenance.enter('restore');
   try {
     const blocked = pass('/invoices');
@@ -68,7 +68,7 @@ test('maintenance: aktiv ⇒ 503, Health/Metriken bleiben erreichbar, Ready meld
   assert.equal(maintenance.active(), false);
 });
 
-test('maintenance: waitForIdle wartet auf laufende Requests (eigener ausgenommen)', async () => {
+test('maintenance: waitForIdle waits for running requests (except its own)', async () => {
   maintenance.leave();
   const self = pass('/backups/x/restore');
   const other = pass('/invoices');

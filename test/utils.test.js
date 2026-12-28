@@ -6,7 +6,7 @@ const utils = require('../src/utils');
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
-test('calculateTotals: Positionen, Rabatt in Prozent', () => {
+test('calculateTotals: line items, discount in per cent', () => {
   const r = utils.calculateTotals([{ quantity: 2, unit_price: 100, tax_rate: 19 }], 10, false);
   assert.equal(r.subtotal, 200);
   assert.equal(r.discount_total, 20);
@@ -15,7 +15,7 @@ test('calculateTotals: Positionen, Rabatt in Prozent', () => {
   assert.equal(r.items[0].line_total, 200);
 });
 
-test('calculateTotals: Rabatt als Betrag, begrenzt auf Zwischensumme', () => {
+test('calculateTotals: discount as an amount, limited to the subtotal', () => {
   const r = utils.calculateTotals([{ quantity: 1, unit_price: 150, tax_rate: 19 }], 999, true);
   assert.equal(r.subtotal, 150);
   assert.equal(r.discount_total, 150);
@@ -23,7 +23,7 @@ test('calculateTotals: Rabatt als Betrag, begrenzt auf Zwischensumme', () => {
   assert.equal(r.total, 0);
 });
 
-test('calculateTotals: negative Mengen und mehrere Steuersätze (ohne Belegrabatt)', () => {
+test('calculateTotals: negative quantities and several tax rates (without a document discount)', () => {
   const r = utils.calculateTotals(
     [
       { quantity: 1, unit_price: 1000, tax_rate: 19 },
@@ -45,7 +45,7 @@ test('calculateTotals: negative Mengen und mehrere Steuersätze (ohne Belegrabat
   ]);
 });
 
-test('calculateTotals: Belegrabatt wirkt nicht auf Anzahlungs-Abzugszeilen', () => {
+test('calculateTotals: the document discount does not affect deposit deduction lines', () => {
   const items = [
     { quantity: 1, unit_price: 1000, tax_rate: 19 },
     { quantity: -1, unit_price: 450, tax_rate: 19, deposit_invoice_id: 7 },
@@ -66,7 +66,7 @@ test('calculateTotals: Belegrabatt wirkt nicht auf Anzahlungs-Abzugszeilen', () 
   assert.equal(plain.total, round2((550 - 55) * 1.19));
 });
 
-test('calculateTotals: gemischte Sätze mit Belegrabatt und Abzügen je Satz', () => {
+test('calculateTotals: mixed rates with a document discount and deductions per rate', () => {
   const r = utils.calculateTotals(
     [
       { quantity: 1, unit_price: 1000, tax_rate: 19 },
@@ -85,26 +85,26 @@ test('calculateTotals: gemischte Sätze mit Belegrabatt und Abzügen je Satz', (
   assert.equal(r.total, round2(1200 - 120 - 540 + 85.5 + 6.3));
 });
 
-test('calculateTotals: kein (negativer) Rabatt bei Summe ≤ 0', () => {
+test('calculateTotals: no (negative) discount with a total ≤ 0', () => {
   const r = utils.calculateTotals([{ quantity: -1, unit_price: 100, tax_rate: 19 }], 50, true);
   assert.equal(r.discount_total, 0);
   assert.equal(r.total, -119);
 });
 
-test('calculateTotals: Positionsrabatt wird berücksichtigt', () => {
+test('calculateTotals: the line discount is taken into account', () => {
   const r = utils.calculateTotals([{ quantity: 1, unit_price: 100, tax_rate: 0, discount: 25 }], 0, false);
   assert.equal(r.subtotal, 75);
   assert.equal(r.total, 75);
 });
 
-test('round: kaufmännisch auf 2 Nachkommastellen', () => {
+test('round: commercially to 2 decimal places', () => {
   assert.equal(utils.round(2.3456), 2.35);
   assert.equal(utils.round('1.239'), 1.24);
   assert.equal(utils.round(null), 0);
   assert.equal(utils.round(undefined), 0);
 });
 
-test('emptyToNull: leere Strings werden NULL', () => {
+test('emptyToNull: empty strings become NULL', () => {
   assert.equal(utils.emptyToNull(''), null);
   assert.equal(utils.emptyToNull('   '), null);
   assert.equal(utils.emptyToNull(null), null);
@@ -113,29 +113,29 @@ test('emptyToNull: leere Strings werden NULL', () => {
   assert.equal(utils.emptyToNull(0), 0);
 });
 
-test('formatNumber: Vorlage mit Präfix, Jahr und Padding', () => {
+test('formatNumber: template with prefix, year and padding', () => {
   const year = utils.businessToday().slice(0, 4);
   assert.equal(utils.formatNumber('{prefix}{YYYY}-{0000}', 'RE-', 5), `RE-${year}-0005`);
   assert.equal(utils.formatNumber('{prefix}{YY}/{SEQ}', 'A', 7), `A${year.slice(-2)}/7`);
 });
 
-test('formatNumber: Jahr und Monat nach Geschäftsdatum, nicht UTC (Silvester 00:30 MEZ)', () => {
+test('formatNumber: year and month by business date, not UTC (New Year\'s Eve 00:30 CET)', () => {
   const newYear = new Date('2026-12-31T23:30:00Z'); // 01.01.2027, 00:30 in Berlin
   assert.equal(utils.formatNumber('{prefix}{YYYY}-{MM}-{0000}', 'RE-', 7, newYear), 'RE-2027-01-0007');
   assert.equal(utils.formatNumber('{YY}{MM}', '', 1, new Date('2026-12-31T22:59:00Z')), '2612');
 });
 
-test('businessToday/businessClock: Kalenderdatum in der Geschäftszeitzone (Europe/Berlin)', () => {
+test('businessToday/businessClock: calendar date in the business time zone (Europe/Berlin)', () => {
   assert.equal(utils.BUSINESS_TZ, 'Europe/Berlin');
-  assert.equal(utils.businessToday(new Date('2026-12-31T23:30:00Z')), '2027-01-01', 'Winterzeit: UTC+1');
-  assert.equal(utils.businessToday(new Date('2026-06-30T22:30:00Z')), '2026-07-01', 'Sommerzeit: UTC+2');
+  assert.equal(utils.businessToday(new Date('2026-12-31T23:30:00Z')), '2027-01-01', 'winter time: UTC+1');
+  assert.equal(utils.businessToday(new Date('2026-06-30T22:30:00Z')), '2026-07-01', 'summer time: UTC+2');
   assert.equal(utils.businessToday(new Date('2026-06-30T21:30:00Z')), '2026-06-30');
-  assert.equal(utils.businessToday(new Date('2026-06-30T22:30:00Z'), 'UTC'), '2026-06-30', 'andere Zeitzone');
+  assert.equal(utils.businessToday(new Date('2026-06-30T22:30:00Z'), 'UTC'), '2026-06-30', 'other time zone');
   const c = utils.businessClock(new Date('2026-06-30T22:05:09Z'));
-  assert.deepEqual(c, { year: '2026', month: '07', day: '01', hour: '00', minute: '05', second: '09' }, 'Mitternacht als 00, nicht 24');
+  assert.deepEqual(c, { year: '2026', month: '07', day: '01', hour: '00', minute: '05', second: '09' }, 'midnight as 00, not 24');
 });
 
-test('validTimeZone: nur gültige IANA-Namen, sonst null', () => {
+test('validTimeZone: only valid IANA names, otherwise null', () => {
   assert.equal(utils.validTimeZone('America/New_York'), 'America/New_York');
   assert.equal(utils.validTimeZone(' Europe/Vienna '), 'Europe/Vienna');
   assert.equal(utils.validTimeZone('Mars/Olympus_Mons'), null);
@@ -143,16 +143,16 @@ test('validTimeZone: nur gültige IANA-Namen, sonst null', () => {
   assert.equal(utils.validTimeZone(undefined), null);
 });
 
-test('addDays: reine Kalenderrechnung (Monatsende, Schaltjahr, Zeitumstellung, negativ)', () => {
-  assert.equal(utils.addDays('2026-10-25', 1), '2026-10-26', 'Tag der Zeitumstellung');
+test('addDays: pure calendar arithmetic (end of month, leap year, clock change, negative)', () => {
+  assert.equal(utils.addDays('2026-10-25', 1), '2026-10-26', 'day of the clock change');
   assert.equal(utils.addDays('2026-03-29', 1), '2026-03-30');
   assert.equal(utils.addDays('2028-02-28', 1), '2028-02-29');
   assert.equal(utils.addDays('2026-12-25', 14), '2027-01-08');
   assert.equal(utils.addDays('2026-03-01', -1), '2026-02-28');
-  assert.equal(utils.addDays('2026-05-05T00:00:00.000Z', 0), '2026-05-05', 'Zeitanteil wird ignoriert');
+  assert.equal(utils.addDays('2026-05-05T00:00:00.000Z', 0), '2026-05-05', 'the time part is ignored');
 });
 
-test('lastMonths (Dashboard): 12 Monate bis einschließlich des aktuellen, über den Jahreswechsel', () => {
+test('lastMonths (dashboard): 12 months up to and including the current one, across the turn of the year', () => {
   assert.deepEqual(utils.lastMonths('2026-01', 3), ['2025-11', '2025-12', '2026-01']);
   const year = utils.lastMonths('2026-09', 12);
   assert.equal(year.length, 12);
@@ -160,7 +160,7 @@ test('lastMonths (Dashboard): 12 Monate bis einschließlich des aktuellen, über
   assert.equal(year[11], '2026-09');
 });
 
-test('Periodensperre: Tage bis einschließlich lock_date sind gesperrt', () => {
+test('period lock: days up to and including lock_date are locked', () => {
   const company = { lock_date: '2025-12-31' };
   assert.equal(utils.periodLocked(company, '2025-06-01'), true);
   assert.equal(utils.periodLocked(company, '2025-12-31'), true);
@@ -168,13 +168,13 @@ test('Periodensperre: Tage bis einschließlich lock_date sind gesperrt', () => {
   assert.equal(utils.periodLocked({ lock_date: null }, '2020-01-01'), false);
 });
 
-test('assertPeriodOpen: wirft mit Status 423 in gesperrter Periode', () => {
+test('assertPeriodOpen: throws with status 423 in a locked period', () => {
   const company = { lock_date: '2025-12-31' };
   assert.throws(() => utils.assertPeriodOpen(company, '2025-01-01'), (/** @type {any} */ e) => e.status === 423);
   assert.doesNotThrow(() => utils.assertPeriodOpen(company, '2026-01-01'));
 });
 
-test('planLockChange: Periodensperre nur vorwärts, Korrektur nur Eigentümer binnen 24 h mit Grund', () => {
+test('planLockChange: period lock only forwards, correction only by the owner within 24 h with a reason', () => {
   const now = new Date('2026-09-29T12:00:00Z');
   const hoursAgo = (h) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
   const status = (fn) => {
@@ -196,15 +196,15 @@ test('planLockChange: Periodensperre nur vorwärts, Korrektur nur Eigentümer bi
   assert.equal(utils.planLockChange({ lock_date: null }, '2026-09-29', { now }).changed, true);
   const final = { lock_date: '2024-12-31', lock_date_set_at: hoursAgo(100), lock_date_prev: null };
   assert.equal(utils.planLockChange(final, '2025-12-31', { now }).lock_date_prev, '2024-12-31');
-  assert.equal(utils.planLockChange(final, '2024-12-31', { now }).changed, false, 'unverändert');
+  assert.equal(utils.planLockChange(final, '2024-12-31', { now }).changed, false, 'unchanged');
   // Older data without a point in time and an expired window: final
   assert.equal(status(() => utils.planLockChange({ lock_date: '2024-12-31' }, '', { ...owner, reason: 'x' })), 423);
   assert.equal(status(() => utils.planLockChange(final, '2024-06-30', { ...owner, reason: 'x' })), 423);
   // within 24 h: only the owner, not via an API token, only with a reason
   const fresh = { lock_date: '2025-12-31', lock_date_set_at: hoursAgo(2), lock_date_prev: null };
-  assert.equal(status(() => utils.planLockChange(fresh, '', { now, reason: 'x' })), 403, 'Administrator');
+  assert.equal(status(() => utils.planLockChange(fresh, '', { now, reason: 'x' })), 403, 'administrator');
   assert.equal(status(() => utils.planLockChange(fresh, '', { ...owner, viaApiToken: true, reason: 'x' })), 403);
-  assert.equal(status(() => utils.planLockChange(fresh, '', owner)), 400, 'ohne Grund');
+  assert.equal(status(() => utils.planLockChange(fresh, '', owner)), 400, 'without a reason');
   const undo = utils.planLockChange(fresh, '', { ...owner, reason: 'Tippfehler' });
   assert.deepEqual([undo.correction, undo.lock_date, undo.lock_date_prev], [true, null, null]);
   assert.equal(status(() => utils.planLockChange({ ...fresh, lock_date_set_at: hoursAgo(25) }, '', { ...owner, reason: 'x' })), 423);
@@ -214,13 +214,13 @@ test('planLockChange: Periodensperre nur vorwärts, Korrektur nur Eigentümer bi
   assert.equal(utils.planLockChange(moved, '2024-12-31', { ...owner, reason: 'x' }).lock_date, '2024-12-31');
   assert.equal(status(() => utils.planLockChange(moved, '2024-06-30', { ...owner, reason: 'x' })), 423);
   assert.equal(status(() => utils.planLockChange(moved, '', { ...owner, reason: 'x' })), 423);
-  assert.equal(utils.planLockChange(moved, '2026-03-31', { now }).lock_date_prev, '2024-12-31', 'Fenster offen: alte Grenze bleibt');
+  assert.equal(utils.planLockChange(moved, '2026-03-31', { now }).lock_date_prev, '2024-12-31', 'window open: the old limit stays');
   // invalid data
   assert.equal(status(() => utils.planLockChange(final, 'abc', { now })), 400);
   assert.equal(status(() => utils.planLockChange(final, '2026-02-31', { now })), 400);
 });
 
-test('Produktionsstart: ohne oder mit bekanntem Demo-Secret blockiert', () => {
+test('production start: blocked without a secret or with a known demo secret', () => {
   for (const secret of [undefined, '', ...utils.DEV_SECRETS, 'kurz']) {
     assert.throws(
       () => utils.assertProductionSecret({ NODE_ENV: 'production', BELEGBAUM_SECRET: secret }),
@@ -229,19 +229,19 @@ test('Produktionsstart: ohne oder mit bekanntem Demo-Secret blockiert', () => {
   }
 });
 
-test('Produktionsstart: ausreichend langer Zufallswert wird akzeptiert', () => {
+test('production start: a sufficiently long random value is accepted', () => {
   assert.doesNotThrow(() => utils.assertProductionSecret({
     NODE_ENV: 'production', BELEGBAUM_SECRET: 'eb4e28479dce48c89698786f142de45b',
   }));
 });
 
-test('Entwicklungs- und Testmodus brauchen kein produktives Secret', () => {
+test('development and test mode need no production secret', () => {
   for (const mode of ['development', 'test', undefined]) {
     assert.doesNotThrow(() => utils.assertProductionSecret({ NODE_ENV: mode, BELEGBAUM_SECRET: undefined }));
   }
 });
 
-test('deriveInvoiceStatus: leitet Status aus Zahlungen/Fälligkeit ab', () => {
+test('deriveInvoiceStatus: derives the status from payments/due date', () => {
   assert.equal(utils.deriveInvoiceStatus({ status: 'draft', total: 100, amount_paid: 0 }), 'draft');
   assert.equal(utils.deriveInvoiceStatus({ status: 'sent', total: 100, amount_paid: 100 }), 'paid');
   assert.equal(utils.deriveInvoiceStatus({ status: 'sent', total: 100, amount_paid: 40 }), 'partial');
@@ -249,11 +249,11 @@ test('deriveInvoiceStatus: leitet Status aus Zahlungen/Fälligkeit ab', () => {
   assert.equal(utils.deriveInvoiceStatus({ status: 'cancelled', total: 100, amount_paid: 0 }), 'cancelled');
 });
 
-test('planLockChange: Vorschieben verlängert das Korrekturfenster nicht', () => {
+test('planLockChange: moving forwards does not extend the correction window', () => {
   const setAt = new Date('2026-01-01T10:00:00Z');
   const later = new Date('2026-01-01T20:00:00Z');
   const plan = utils.planLockChange({ lock_date: '2025-06-30', lock_date_set_at: setAt, lock_date_prev: null }, '2025-07-31', { now: later });
-  assert.equal(plan.lock_date_set_at.toISOString(), setAt.toISOString(), 'Fenster läuft ab dem ersten Setzen');
+  assert.equal(plan.lock_date_set_at.toISOString(), setAt.toISOString(), 'the window runs from the first time it was set');
   const afterWindow = new Date('2026-01-02T11:00:00Z');
   assert.throws(
     () => utils.planLockChange({ lock_date: '2025-07-31', lock_date_set_at: plan.lock_date_set_at, lock_date_prev: null }, null, { isOwner: true, reason: 'x', now: afterWindow }),

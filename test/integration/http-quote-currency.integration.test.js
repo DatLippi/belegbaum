@@ -34,20 +34,20 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Angebot: Steuermodus vom Kunden, Währung Standard = Firmenwährung, Umwandlung übernimmt beides', opts, async () => {
+test('quote: tax mode from the client, currency default = company currency, the conversion takes over both', opts, async () => {
   const quote = (await a.post('/api/quotes', { client_id: euClient.id, items })).data.data;
   assert.equal(quote.tax_mode, 'reverse_charge');
   assert.equal(quote.currency, 'EUR');
-  assert.equal(Number(quote.tax_total), 0, 'keine USt im Angebot bei Reverse Charge');
+  assert.equal(Number(quote.tax_total), 0, 'no VAT in the quote with reverse charge');
   assert.equal(Number(quote.total), 100);
 
   const inv = (await a.post(`/api/quotes/${quote.id}/convert`, {})).data.data;
   assert.equal(inv.tax_mode, 'reverse_charge');
   assert.equal(inv.currency, 'EUR');
-  assert.equal(Number(inv.total), Number(quote.total), 'Rechnung = Angebot');
+  assert.equal(Number(inv.total), Number(quote.total), 'invoice = quote');
 });
 
-test('Angebot in Fremdwährung: Anzahlung und Schlussrechnung in derselben Währung', opts, async () => {
+test('quote in a foreign currency: deposit and final invoice in the same currency', opts, async () => {
   const quote = (await a.post('/api/quotes', { client_id: deClient.id, currency: 'USD', items })).data.data;
   assert.equal(quote.currency, 'USD');
   assert.equal(quote.tax_mode, 'standard');
@@ -60,7 +60,7 @@ test('Angebot in Fremdwährung: Anzahlung und Schlussrechnung in derselben Währ
 
   const inv = (await a.post(`/api/quotes/${quote.id}/convert`, {})).data.data;
   assert.equal(inv.currency, 'USD');
-  assert.ok(inv.items.some((it) => it.deposit_invoice_id === dep.data.data.id), 'Anzahlung wird angerechnet (gleiche Währung)');
+  assert.ok(inv.items.some((it) => it.deposit_invoice_id === dep.data.data.id), 'the deposit is deducted (same currency)');
 
   // Change: the currency is kept if not given, but can be switched
   const other = (await a.post('/api/quotes', { client_id: deClient.id, currency: 'CHF', items })).data.data;
@@ -68,9 +68,9 @@ test('Angebot in Fremdwährung: Anzahlung und Schlussrechnung in derselben Währ
   assert.equal((await a.put(`/api/quotes/${other.id}`, { currency: 'GBP', items })).data.data.currency, 'GBP');
 });
 
-test('Altbestand ohne Steuermodus: Umwandlung nutzt wie bisher den Modus des Kunden, Speichern setzt ihn', opts, async () => {
+test('old data without a tax mode: the conversion uses the mode of the client as before, saving sets it', opts, async () => {
   const legacy = (await a.post('/api/quotes', { client_id: euClient.id, tax_mode: 'standard', items })).data.data;
-  assert.equal(Number(legacy.total), 119, 'mit USt wie früher gespeicherte Angebote');
+  assert.equal(Number(legacy.total), 119, 'quotes stored with VAT as before');
   await db.run('UPDATE quotes SET tax_mode=NULL WHERE id=?', legacy.id);
 
   const inv = (await a.post(`/api/quotes/${legacy.id}/convert`, {})).data.data;
@@ -84,13 +84,13 @@ test('Altbestand ohne Steuermodus: Umwandlung nutzt wie bisher den Modus des Kun
   assert.equal(Number(saved.tax_total), 0);
 });
 
-test('Wiederkehrende Angebote: Währung aus der Vorlage, Steuermodus vom Kunden', opts, async () => {
+test('recurring quotes: currency from the template, tax mode from the client', opts, async () => {
   const start = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const rec = (await a.post('/api/recurring-quotes', { client_id: euClient.id, currency: 'CHF', start_date: start, items })).data.data;
   assert.equal(rec.currency, 'CHF');
   const run = await a.post('/api/recurring-quotes/run', {});
   const made = run.data.data.created.find((c) => c.recurring_id === rec.id);
-  assert.ok(made, 'Angebot erzeugt');
+  assert.ok(made, 'quote created');
   const quote = (await a.get(`/api/quotes/${made.quote_id}`)).data.data;
   assert.equal(quote.currency, 'CHF');
   assert.equal(quote.tax_mode, 'reverse_charge');

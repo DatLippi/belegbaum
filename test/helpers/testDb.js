@@ -46,7 +46,7 @@ function claimSlot() {
       return `${BASE_DB}_${i}`;
     }
   }
-  throw new Error(`Keine freie Test-DB (${SLOTS} Kopien) – --test-concurrency darf BELEGBAUM_TEST_DB_SLOTS nicht übersteigen.`);
+  throw new Error(`No free test database (${SLOTS} copies) – --test-concurrency must not exceed BELEGBAUM_TEST_DB_SLOTS.`);
 }
 
 process.env.PGDATABASE = SLOTS > 0 ? claimSlot() : BASE_DB;

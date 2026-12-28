@@ -28,21 +28,21 @@ test.after(async () => {
 const post = (path, body, headers = {}) =>
   fetch(app.base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
 
-test('anonyme Anfrage an die geschützte API: 401 ohne den Körper zu lesen', opts, async () => {
+test('anonymous request to the protected API: 401 without reading the body', opts, async () => {
   // Broken JSON: if it were parsed, the answer would be 400 instead of 401
   const r = await post('/api/clients', '{"name": ' + 'x'.repeat(1024 * 1024));
   assert.equal(r.status, 401);
 });
 
-test('angemeldet: Körper bis 2 MB werden geparst und bereinigt', opts, async () => {
+test('signed in: bodies up to 2 MB are parsed and cleaned', opts, async () => {
   const c = app.client();
   await c.login('koerper@test.de');
   const r = await c.post('/api/clients', { name: 'Groß\u0000 GmbH', notes: 'n'.repeat(200 * 1024) });
   assert.equal(r.status, 201, JSON.stringify(r.data).slice(0, 200));
-  assert.equal((r.data.data || r.data).name, 'Groß GmbH', 'NUL entfernt');
+  assert.equal((r.data.data || r.data).name, 'Groß GmbH', 'NUL removed');
 });
 
-test('anonyme Bereiche: nur kleine, unkomprimierte Körper', opts, async () => {
+test('anonymous areas: only small, uncompressed bodies', opts, async () => {
   const gz = zlib.gzipSync(JSON.stringify({ email: 'a@b.de', password: 'x' }));
   const r = await post('/api/auth/login', gz, { 'content-encoding': 'gzip' });
   assert.equal(r.status, 415);
@@ -54,7 +54,7 @@ test('anonyme Bereiche: nur kleine, unkomprimierte Körper', opts, async () => {
   assert.equal((await en.json()).error, 'Request too large.');
 });
 
-test('Uploads: zu viele oder zu große Textfelder → 413 statt unbegrenzter Pufferung', opts, async () => {
+test('uploads: too many or too large text fields → 413 instead of unlimited buffering', opts, async () => {
   const c = app.client();
   await c.login('koerper@test.de');
   const cookie = [...c.cookies].map(([k, v]) => `${k}=${v}`).join('; ');

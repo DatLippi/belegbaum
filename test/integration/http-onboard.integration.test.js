@@ -30,7 +30,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Beispieldaten: Leser, Mitglieder und API-Tokens dürfen weder anlegen noch löschen', opts, async () => {
+test('sample data: readers, members and API tokens may neither create nor delete it', opts, async () => {
   for (const email of ['viewer@demo.test', 'member@demo.test']) {
     const c = app.client();
     await c.login(email);
@@ -43,10 +43,10 @@ test('Beispieldaten: Leser, Mitglieder und API-Tokens dürfen weder anlegen noch
   api.headers['X-Api-Token'] = token;
   assert.equal((await api.post('/api/onboard/demo-data', {})).status, 403, 'API-Token POST');
   assert.equal((await api.del('/api/onboard/demo-data')).status, 403, 'API-Token DELETE');
-  assert.equal((await owner.get('/api/clients')).data.total, 0, 'nichts angelegt');
+  assert.equal((await owner.get('/api/clients')).data.total, 0, 'nothing created');
 });
 
-test('Beispieldaten: Entwürfe anlegen, nur gemerkte Datensätze entfernen, Kette bleibt intakt', opts, async () => {
+test('sample data: create drafts, remove only remembered records, the chain stays intact', opts, async () => {
   // Real client with the name of a sample client together with an issued invoice
   const real = (await owner.post('/api/clients', { name: 'Testfirma AG' })).data.data;
   const realInv = (
@@ -59,9 +59,9 @@ test('Beispieldaten: Entwürfe anlegen, nur gemerkte Datensätze entfernen, Kett
   assert.equal((await owner.get('/api/onboard/status')).data.demo_data_loaded, true);
   const invoices = (await owner.get('/api/invoices')).data.data;
   const demo = invoices.filter((i) => i.id !== realInv.id);
-  assert.equal(demo.length, 2, 'zwei Beispielrechnungen, kein zweiter Satz');
-  assert.ok(demo.every((i) => i.status === 'draft'), 'Beispielrechnungen sind Entwürfe');
-  assert.equal((await owner.get('/api/payments')).data.total, 0, 'keine Beispielzahlung');
+  assert.equal(demo.length, 2, 'two sample invoices, no second set');
+  assert.ok(demo.every((i) => i.status === 'draft'), 'sample invoices are drafts');
+  assert.equal((await owner.get('/api/payments')).data.total, 0, 'no sample payment');
 
   // Issue a sample invoice: it must stay when the data is removed
   const issued = demo[0];
@@ -69,19 +69,19 @@ test('Beispieldaten: Entwürfe anlegen, nur gemerkte Datensätze entfernen, Kett
 
   const del = await owner.del('/api/onboard/demo-data');
   assert.equal(del.status, 200);
-  assert.ok(del.data.kept >= 2, 'ausgestellte Rechnung und ihr Kunde bleiben');
+  assert.ok(del.data.kept >= 2, 'an issued invoice and its client stay');
   const after = (await owner.get('/api/invoices')).data.data.map((i) => i.id).sort();
   assert.deepEqual(after, [realInv.id, issued.id].sort());
   const clients = (await owner.get('/api/clients')).data.data.map((c) => c.id);
-  assert.ok(clients.includes(real.id), 'gleichnamiger echter Kunde bleibt');
-  assert.equal((await owner.get('/api/expenses')).data.count, 0, 'Beispielausgabe entfernt');
+  assert.ok(clients.includes(real.id), 'a real client with the same name stays');
+  assert.equal((await owner.get('/api/expenses')).data.count, 0, 'sample expense removed');
 
   const verify = await owner.get('/api/audit/verify?deep=1');
   assert.equal(verify.status, 200);
   assert.equal(verify.data.data.ok, true, JSON.stringify(verify.data));
 });
 
-test('Beispieldaten: gesperrte Periode verhindert das Anlegen (423)', opts, async () => {
+test('sample data: a locked period prevents creating it (423)', opts, async () => {
   const other = (await seedUser({ email: 'lock@demo.test', companyName: 'Gesperrt GmbH' })).company;
   assert.ok(other.id);
   const c = app.client();
@@ -92,7 +92,7 @@ test('Beispieldaten: gesperrte Periode verhindert das Anlegen (423)', opts, asyn
   assert.equal((await c.get('/api/clients')).data.total, 0);
 });
 
-test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt', opts, async () => {
+test('tutorial progress: only what the step really requires is counted', opts, async () => {
   const db = require('../../src/db');
   const { log } = require('../../src/utils');
   const own = (await seedUser({ email: 'schritte@demo.test', companyName: 'Schritte GmbH' })).company;
@@ -103,7 +103,7 @@ test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt
   // Sample data ticks nothing off
   assert.equal((await c.post('/api/onboard/demo-data', {})).status, 200);
   const demo = await facts();
-  for (const key of ['clients', 'products', 'invoices', 'expenses']) assert.equal(demo[key], 0, `${key}: Beispieldaten zählen nicht`);
+  for (const key of ['clients', 'products', 'invoices', 'expenses']) assert.equal(demo[key], 0, `${key}: sample data does not count`);
 
   // Documents saved empty (no description or €0) do not count as done, not even when issued
   const client = (await c.post('/api/clients', { name: 'Eigener Kunde', email: 'kunde@example.org' })).data.data;
@@ -113,27 +113,27 @@ test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt
     assert.equal((await c.post('/api/quotes', { client_id: client.id, items: [blank] })).status, 201);
   }
   const empty = await facts();
-  for (const key of ['invoices', 'invoices_issued', 'quotes']) assert.equal(empty[key], 0, `${key}: leerer Beleg zählt nicht`);
+  for (const key of ['invoices', 'invoices_issued', 'quotes']) assert.equal(empty[key], 0, `${key}: an empty document does not count`);
 
   // Issuing is not sending; nor is a failed sending
   const items = [{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }];
   const inv = (await c.post('/api/invoices', { client_id: client.id, items })).data.data;
   assert.equal((await c.post(`/api/invoices/${inv.id}/status`, { status: 'sent' })).status, 200);
   assert.equal((await facts()).invoices_issued, 1);
-  assert.equal((await facts()).invoices_emailed, 0, 'ausgestellt, aber nicht gemailt');
+  assert.equal((await facts()).invoices_emailed, 0, 'issued but not mailed');
   await log(own.id, null, 'invoice', inv.id, 'emailed', `Rechnung ${inv.number} an kunde@example.org (failed)`);
-  assert.equal((await facts()).invoices_emailed, 0, 'Versand fehlgeschlagen');
+  assert.equal((await facts()).invoices_emailed, 0, 'sending failed');
   assert.equal((await c.post(`/api/invoices/${inv.id}/email`, { attach_pdf: false })).status, 200);
-  assert.equal((await facts()).invoices_emailed, 0, 'ohne SMTP nur simuliert');
+  assert.equal((await facts()).invoices_emailed, 0, 'only simulated without SMTP');
   await log(own.id, null, 'invoice', inv.id, 'emailed', `Rechnung ${inv.number} an kunde@example.org (sent)`);
-  assert.equal((await facts()).invoices_emailed, 1, 'versendet');
+  assert.equal((await facts()).invoices_emailed, 1, 'sent');
 
   // Dunning run: only delivered dunning levels, no payment reminder (level 0)
   const reminder = (level, status) => db.run('INSERT INTO invoice_reminders (company_id, invoice_id, level, status) VALUES (?,?,?,?)', own.id, inv.id, level, status);
   await reminder(0, 'sent');
   await reminder(1, 'failed');
   await reminder(1, 'sending');
-  assert.equal((await facts()).reminders, 0, 'Erinnerung, Fehlschlag und laufender Versand zählen nicht');
+  assert.equal((await facts()).reminders, 0, 'reminder, failure and sending in progress do not count');
   await reminder(2, 'sent');
   assert.equal((await facts()).reminders, 1);
 
@@ -141,15 +141,15 @@ test('Tutorial-Fortschritt: gezählt wird nur, was der Schritt wirklich verlangt
   const quote = async () => (await c.post('/api/quotes', { client_id: client.id, items })).data.data;
   const direct = await quote();
   assert.ok((await c.post(`/api/quotes/${direct.id}/convert`, {})).status < 300);
-  assert.equal((await facts()).quotes_accepted, 0, 'nur umgewandelt');
+  assert.equal((await facts()).quotes_accepted, 0, 'only converted');
   const accepted = await quote();
   assert.equal((await c.post(`/api/quotes/${accepted.id}/status`, { status: 'approved' })).status, 200);
-  assert.equal((await facts()).quotes_accepted, 1, 'angenommen');
+  assert.equal((await facts()).quotes_accepted, 1, 'accepted');
   assert.ok((await c.post(`/api/quotes/${accepted.id}/convert`, {})).status < 300);
-  assert.equal((await facts()).quotes_accepted, 1, 'angenommen und umgewandelt');
+  assert.equal((await facts()).quotes_accepted, 1, 'accepted and converted');
 });
 
-test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht', opts, async () => {
+test('tutorial progress: numbers from the data of the company, null without the read right', opts, async () => {
   const p = await owner.get('/api/onboard/progress');
   assert.equal(p.status, 200);
   const f = p.data.facts;
@@ -157,33 +157,33 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
   const demoCount = async (entity) => (await db.get('SELECT COUNT(*)::int AS n FROM demo_records WHERE company_id=? AND entity=?', company.id, entity)).n;
   const clients = (await db.get("SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND address1<>'' AND postal_code<>'' AND city<>''", company.id)).n - (await demoCount('client'));
   const invoices = (await owner.get('/api/invoices')).data.data;
-  assert.equal(f.clients, clients, 'Kunden mit Anschrift, ohne Beispielkunden');
-  assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length - (await demoCount('invoice')), 'Rechnungen ohne Beispielrechnungen');
-  assert.equal(f.invoices_issued, invoices.filter((i) => i.invoice_type === 'invoice' && i.status !== 'draft').length, 'ausgestellt = nicht Entwurf');
-  assert.equal(f.team_members, 3, 'Eigentümer, Leser, Mitglied');
+  assert.equal(f.clients, clients, 'clients with an address, without sample clients');
+  assert.equal(f.invoices, invoices.filter((i) => i.invoice_type === 'invoice').length - (await demoCount('invoice')), 'invoices without sample invoices');
+  assert.equal(f.invoices_issued, invoices.filter((i) => i.invoice_type === 'invoice' && i.status !== 'draft').length, 'issued = not a draft');
+  assert.equal(f.team_members, 3, 'owner, viewer, member');
   assert.equal(typeof f.lock_date, 'boolean');
 
   // Company profile: done only with name, street, postcode, town and VAT ID or tax number
   const saved = (await owner.get('/api/settings/company')).data;
   const profile = { name: 'Profil GmbH', address1: 'Musterstraße 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE123456789', tax_number: '' };
   await owner.put('/api/settings/company', profile);
-  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'vollständig');
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'complete');
   for (const field of ['address1', 'postal_code', 'city']) {
     await owner.put('/api/settings/company', { ...profile, [field]: '' });
-    assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, `ohne ${field}`);
+    assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, `without ${field}`);
   }
   await owner.put('/api/settings/company', { ...profile, vat_number: '', tax_number: '30/123/45678' });
-  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'Steuernummer statt USt-IdNr.');
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, true, 'tax number instead of VAT ID');
   await owner.put('/api/settings/company', { ...profile, vat_number: '', tax_number: '' });
-  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, 'ohne Steuerangabe');
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_profile, false, 'without tax details');
   await owner.put('/api/settings/company', { name: saved.name, address1: saved.address1, postal_code: saved.postal_code, city: saved.city, vat_number: saved.vat_number, tax_number: saved.tax_number });
 
   // Logo: stored → done, removed → open
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
   assert.equal((await owner.put('/api/settings/company', { logo: png })).status, 200);
-  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, true, 'mit Logo');
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, true, 'with a logo');
   await owner.put('/api/settings/company', { logo: '' });
-  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, false, 'ohne Logo');
+  assert.equal((await owner.get('/api/onboard/progress')).data.facts.company_logo, false, 'without a logo');
 
   // One token per module with only its read right: exactly the keys of this module count, with the same numbers as for
   // the owner.
@@ -195,21 +195,21 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
     projects: 'projects', time_entries: 'projects',
   });
   const full = (await owner.get('/api/onboard/progress')).data.facts;
-  for (const key of PROGRESS_COUNTS.map(([k]) => k)) assert.equal(typeof full[key], 'number', `${key} für den Eigentümer gezählt`);
+  for (const key of PROGRESS_COUNTS.map(([k]) => k)) assert.equal(typeof full[key], 'number', `${key} counted for the owner`);
   for (const mod of [...new Set(PROGRESS_COUNTS.map(([, m]) => m))]) {
     const t = (await owner.post('/api/api-tokens', { password: PASSWORD, name: `Nur ${mod}`, scopes: { [mod]: 'read' } })).data.data.token;
     const cl = app.client();
     cl.headers['X-Api-Token'] = t;
     const got = (await cl.get('/api/onboard/progress')).data.facts;
-    for (const [key, m] of PROGRESS_COUNTS) assert.equal(got[key], m === mod ? full[key] : null, `${key} mit Token nur für ${mod}`);
-    assert.equal(got.team_members, full.team_members, `Team mit Token nur für ${mod}`);
+    for (const [key, m] of PROGRESS_COUNTS) assert.equal(got[key], m === mod ? full[key] : null, `${key} by token only for ${mod}`);
+    assert.equal(got.team_members, full.team_members, `team by token only for ${mod}`);
   }
 
   // New client: counts only with a complete address, then at once
   const address = { address1: 'Weg 1', postal_code: '10115', city: 'Berlin' };
   for (const field of Object.keys(address)) {
     assert.equal((await owner.post('/api/clients', { name: `Ohne ${field}`, ...address, [field]: ' ' })).status, 201);
-    assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients, `ohne ${field}`);
+    assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients, `without ${field}`);
   }
   await owner.post('/api/clients', { name: 'Fortschritt KG', ...address });
   assert.equal((await owner.get('/api/onboard/progress')).data.facts.clients, clients + 1);
@@ -222,7 +222,7 @@ test('Tutorial-Fortschritt: Zahlen aus den Daten der Firma, null ohne Leserecht'
   assert.equal(r.status, 200);
   assert.equal(typeof r.data.facts.invoices, 'number');
   for (const key of ['clients', 'products', 'quotes', 'payments', 'bank_transactions', 'expenses', 'einvoices_received', 'vendors', 'projects', 'time_entries']) {
-    assert.equal(r.data.facts[key], null, `${key} ohne Leserecht`);
+    assert.equal(r.data.facts[key], null, `${key} without the read right`);
   }
-  assert.equal((await app.client().get('/api/onboard/progress')).status, 401, 'ohne Anmeldung');
+  assert.equal((await app.client().get('/api/onboard/progress')).status, 401, 'without signing in');
 });

@@ -44,17 +44,17 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Projektliste: Minuten und offen abrechenbarer Betrag je Projekt, leere Projekte 0', opts, async () => {
+test('project list: minutes and amount still billable per project, empty projects 0', opts, async () => {
   const list = (await a.get('/api/projects')).data.data;
   const p1 = list.find((p) => p.id === project.id);
   assert.equal(Number(p1.minutes), 135);
-  assert.equal(Number(p1.unbilled), 90, '90 min abrechenbar × 60 €/h');
+  assert.equal(Number(p1.unbilled), 90, '90 min billable × 60 €/h');
   const empty = list.find((p) => p.name === 'Leer');
   assert.equal(Number(empty.minutes), 0);
   assert.equal(Number(empty.unbilled), 0);
 });
 
-test('Zeiterfassung: Seiten mit total, Summen über alle Treffer; ohne limit alle (abwärtskompatibel)', opts, async () => {
+test('time tracking: pages with total, sums over all matches; all without limit (backwards compatible)', opts, async () => {
   const page = (await a.get('/api/time?limit=2&offset=0')).data;
   assert.equal(page.data.length, 2);
   assert.equal(page.total, 4);
@@ -62,13 +62,13 @@ test('Zeiterfassung: Seiten mit total, Summen über alle Treffer; ohne limit all
   assert.equal(page.unbilled, 105, '(60 + 30 + 15) min × 60 €/h');
   const second = (await a.get('/api/time?limit=2&offset=2')).data;
   assert.equal(second.data.length, 2);
-  assert.ok(second.data.every((t) => !page.data.some((x) => x.id === t.id)), 'keine Überschneidung');
+  assert.ok(second.data.every((t) => !page.data.some((x) => x.id === t.id)), 'no overlap');
   const all = (await a.get('/api/time')).data;
   assert.equal(all.data.length, 4);
   assert.equal((await a.get(`/api/time?project_id=${project.id}`)).data.total_minutes, 135);
 });
 
-test('Altersstruktur: Summen über alle offenen Posten, Liste gekürzt mit count/truncated', opts, async () => {
+test('ageing analysis: sums over all open items, list shortened with count/truncated', opts, async () => {
   const mk = (due, net) =>
     a.post('/api/invoices', { client_id: clientId, invoice_date: daysAgo(200), due_date: due, status: 'sent', items: [{ description: 'X', quantity: 1, unit_price: net, tax_rate: 0 }] });
   await mk(daysAgo(-5), 100); // not due yet
@@ -80,11 +80,11 @@ test('Altersstruktur: Summen über alle offenen Posten, Liste gekürzt mit count
   assert.equal(full.total, 1000);
   assert.equal(full.count, 4);
   assert.equal(full.truncated, false);
-  assert.equal(full.rows[0].bucket, 'over90', 'älteste zuerst');
+  assert.equal(full.rows[0].bucket, 'over90', 'oldest first');
 
   const cut = (await a.get('/api/reports/aged-receivables?limit=2')).data.data;
   assert.equal(cut.rows.length, 2);
   assert.equal(cut.truncated, true);
-  assert.equal(cut.total, 1000, 'Summe trotzdem über alle');
-  assert.equal((await b.get('/api/reports/aged-receivables')).data.data.count, 0, 'Mandantentrennung');
+  assert.equal(cut.total, 1000, 'the sum still covers all');
+  assert.equal((await b.get('/api/reports/aged-receivables')).data.data.count, 0, 'tenant separation');
 });

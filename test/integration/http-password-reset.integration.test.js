@@ -12,11 +12,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
-const { smtpServer, warten } = require('../helpers/smtpServer');
+const { smtpServer, waitFor } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
-const NEU = 'Neues-Kennwort-2026!';
+const NEW = 'Neues-Kennwort-2026!';
 
 let app;
 let smtp;
@@ -47,42 +47,42 @@ test.after(async () => {
   }
 });
 
-const mailsAn = (addr) => smtp.mails.filter((m) => m.to.includes(addr));
-const tokenAus = (mail) => /#\/password-reset\/([\w-]+)/.exec(mail.text)[1];
+const mailsTo = (addr) => smtp.mails.filter((m) => m.to.includes(addr));
+const tokenFrom = (mail) => /#\/password-reset\/([\w-]+)/.exec(mail.text)[1];
 
 /** Request a link and wait for the mail; returns the token. */
 async function resetToken(addr) {
-  const vorher = mailsAn(addr).length;
+  const before = mailsTo(addr).length;
   const res = await app.client().post('/api/auth/password/forgot', { email: addr });
   assert.equal(res.status, 200);
-  assert.ok(await warten(() => mailsAn(addr).length > vorher), `Reset-Mail an ${addr} kommt an`);
-  return tokenAus(mailsAn(addr).at(-1));
+  assert.ok(await waitFor(() => mailsTo(addr).length > before), `reset mail to ${addr} arrives`);
+  return tokenFrom(mailsTo(addr).at(-1));
 }
 
-test('Anfordern: gleiche Antwort für bekannte und unbekannte Adressen, Mail nur an das Konto', opts, async () => {
+test('requesting: same response for known and unknown addresses, mail only to the account', opts, async () => {
   await seedUser({ email: 'vergessen@test.de', companyName: 'Vergessen GmbH' });
   const info = await app.client().get('/api/instance');
   assert.equal(info.data.password_reset, true);
 
-  const bekannt = await app.client().post('/api/auth/password/forgot', { email: '  Vergessen@Test.de ' });
-  const unbekannt = await app.client().post('/api/auth/password/forgot', { email: 'niemand@test.de' });
-  assert.equal(bekannt.status, 200);
-  assert.equal(unbekannt.status, 200);
-  assert.deepEqual(bekannt.data, unbekannt.data, 'keine Konto-Enumeration');
-  assert.ok(await warten(() => mailsAn('vergessen@test.de').length === 1));
+  const known = await app.client().post('/api/auth/password/forgot', { email: '  Vergessen@Test.de ' });
+  const unknown = await app.client().post('/api/auth/password/forgot', { email: 'niemand@test.de' });
+  assert.equal(known.status, 200);
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(known.data, unknown.data, 'no account enumeration');
+  assert.ok(await waitFor(() => mailsTo('vergessen@test.de').length === 1));
   await new Promise((r) => setTimeout(r, 200));
-  assert.equal(mailsAn('niemand@test.de').length, 0);
+  assert.equal(mailsTo('niemand@test.de').length, 0);
 
-  const mail = mailsAn('vergessen@test.de')[0];
+  const mail = mailsTo('vergessen@test.de')[0];
   assert.match(mail.text, /https:\/\/beta\.example\.org\/#\/password-reset\/[\w-]{40,}/);
   assert.match(mail.text, /60 Minuten/);
   const row = await db.get("SELECT token_hash, expires_at FROM user_tokens WHERE purpose='reset' ORDER BY id DESC LIMIT 1");
-  assert.notEqual(row.token_hash, tokenAus(mail), 'Token nur als Hash gespeichert');
+  assert.notEqual(row.token_hash, tokenFrom(mail), 'token stored only as a hash');
 
   assert.equal((await app.client().post('/api/auth/password/forgot', { email: 'kein-at' })).status, 400);
 });
 
-test('Setzen: Passwortregeln, Link einmalig, alle Sitzungen enden, Protokoll und Hinweis-Mail', opts, async () => {
+test('setting: password rules, link once, all sessions end, log entry and notice mail', opts, async () => {
   const { company } = await seedUser({ email: 'reset@test.de', companyName: 'Reset GmbH' });
   const browser = app.client();
   await browser.login('reset@test.de');
@@ -91,52 +91,52 @@ test('Setzen: Passwortregeln, Link einmalig, alle Sitzungen enden, Protokoll und
 
   const token = await resetToken('reset@test.de');
   const c = app.client();
-  assert.equal((await c.post('/api/auth/password/reset', { token: 'x'.repeat(43), password: NEU })).status, 400, 'falscher Link');
-  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'kurz' })).status, 400, 'zu kurz');
-  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'aaaaaaaaaa' })).status, 400, 'zu schwach');
-  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'reset@test.de' })).status, 400, 'E-Mail als Passwort');
-  assert.equal((await browser.get('/api/auth/me')).status, 200, 'abgelehnte Versuche ändern nichts');
+  assert.equal((await c.post('/api/auth/password/reset', { token: 'x'.repeat(43), password: NEW })).status, 400, 'wrong link');
+  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'kurz' })).status, 400, 'too short');
+  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'aaaaaaaaaa' })).status, 400, 'too weak');
+  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'reset@test.de' })).status, 400, 'email address as the password');
+  assert.equal((await browser.get('/api/auth/me')).status, 200, 'rejected attempts change nothing');
 
-  const ok = await c.post('/api/auth/password/reset', { token, password: NEU });
+  const ok = await c.post('/api/auth/password/reset', { token, password: NEW });
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.data, { ok: true });
-  assert.equal(c.cookies.size, 0, 'keine neue Sitzung');
-  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'Noch-ein-Kennwort-77' })).status, 400, 'Link nur einmal');
+  assert.equal(c.cookies.size, 0, 'no new session');
+  assert.equal((await c.post('/api/auth/password/reset', { token, password: 'Noch-ein-Kennwort-77' })).status, 400, 'link only once');
 
-  assert.equal((await browser.get('/api/auth/me')).status, 401, 'Browser-Sitzung beendet');
+  assert.equal((await browser.get('/api/auth/me')).status, 401, 'browser session ended');
   const refresh = await app.client().post('/api/auth/app/refresh', { refresh_token: appLogin.data.refresh_token });
-  assert.notEqual(refresh.status, 200, 'App-Sitzung beendet');
-  assert.equal((await app.client().post('/api/auth/login', { email: 'reset@test.de', password: PASSWORD })).status, 401, 'altes Passwort ungültig');
-  await app.client().login('reset@test.de', NEU);
+  assert.notEqual(refresh.status, 200, 'app session ended');
+  assert.equal((await app.client().post('/api/auth/login', { email: 'reset@test.de', password: PASSWORD })).status, 401, 'old password invalid');
+  await app.client().login('reset@test.de', NEW);
 
   const log = await db.get("SELECT message FROM activity_log WHERE action='password_reset' AND company_id=? ORDER BY id DESC LIMIT 1", company.id);
   assert.match(log.message, /reset@test\.de/);
-  assert.ok(await warten(() => mailsAn('reset@test.de').some((m) => /über „Passwort vergessen“ neu gesetzt/.test(m.text))), 'Hinweis-Mail');
+  assert.ok(await waitFor(() => mailsTo('reset@test.de').some((m) => /über „Passwort vergessen“ neu gesetzt/.test(m.text))), 'notice mail');
 });
 
-test('Link abgelaufen oder durch neueren ersetzt → 400', opts, async () => {
+test('link expired or replaced by a newer one → 400', opts, async () => {
   await seedUser({ email: 'ablauf@test.de', companyName: 'Ablauf GmbH' });
   const alt = await resetToken('ablauf@test.de');
-  const neu = await resetToken('ablauf@test.de');
-  assert.equal((await app.client().post('/api/auth/password/reset', { token: alt, password: NEU })).status, 400, 'älterer Link entwertet');
+  const fresh = await resetToken('ablauf@test.de');
+  assert.equal((await app.client().post('/api/auth/password/reset', { token: alt, password: NEW })).status, 400, 'the older link is no longer valid');
   await db.run("UPDATE user_tokens SET expires_at = now() - interval '1 minute' WHERE purpose='reset' AND used_at IS NULL");
-  assert.equal((await app.client().post('/api/auth/password/reset', { token: neu, password: NEU })).status, 400, 'abgelaufen');
+  assert.equal((await app.client().post('/api/auth/password/reset', { token: fresh, password: NEW })).status, 400, 'expired');
   await app.client().login('ablauf@test.de');
 });
 
-test('Je Adresse höchstens drei Mails je Stunde – Antwort bleibt gleich', opts, async () => {
+test('at most three mails per address and hour – the response stays the same', opts, async () => {
   await seedUser({ email: 'flut@test.de', companyName: 'Flut GmbH' });
   for (let i = 0; i < 5; i++) {
     const res = await app.client().post('/api/auth/password/forgot', { email: 'flut@test.de' });
     assert.equal(res.status, 200);
     assert.deepEqual(res.data, { ok: true });
   }
-  await warten(() => mailsAn('flut@test.de').length >= 3);
+  await waitFor(() => mailsTo('flut@test.de').length >= 3);
   await new Promise((r) => setTimeout(r, 300));
-  assert.equal(mailsAn('flut@test.de').length, 3);
+  assert.equal(mailsTo('flut@test.de').length, 3);
 });
 
-test('Zwei-Faktor-Anmeldung bleibt nach dem Zurücksetzen bestehen', opts, async () => {
+test('two-factor sign-in remains after the reset', opts, async () => {
   await seedUser({ email: 'zweifaktor@test.de', companyName: 'Zwei GmbH' });
   const c = app.client();
   await c.login('zweifaktor@test.de');
@@ -144,15 +144,15 @@ test('Zwei-Faktor-Anmeldung bleibt nach dem Zurücksetzen bestehen', opts, async
   assert.equal((await c.post('/api/2fa/enable', { password: PASSWORD, token: totp.totp(secret, Date.now() - 30000) })).status, 200);
 
   const token = await resetToken('zweifaktor@test.de');
-  assert.equal((await app.client().post('/api/auth/password/reset', { token, password: NEU })).status, 200);
-  const ohne = await app.client().post('/api/auth/login', { email: 'zweifaktor@test.de', password: NEU });
-  assert.equal(ohne.status, 401);
-  assert.equal(ohne.data.totp_required, true);
-  const mit = await app.client().post('/api/auth/login', { email: 'zweifaktor@test.de', password: NEU, totp: totp.totp(secret, Date.now()) });
-  assert.equal(mit.status, 200);
+  assert.equal((await app.client().post('/api/auth/password/reset', { token, password: NEW })).status, 200);
+  const without = await app.client().post('/api/auth/login', { email: 'zweifaktor@test.de', password: NEW });
+  assert.equal(without.status, 401);
+  assert.equal(without.data.totp_required, true);
+  const withIt = await app.client().post('/api/auth/login', { email: 'zweifaktor@test.de', password: NEW, totp: totp.totp(secret, Date.now()) });
+  assert.equal(withIt.status, 200);
 });
 
-test('Offline-Betrieb: Reset und Einladungen gehen als Systemmail raus', opts, async () => {
+test('offline mode: reset and invitations go out as a system mail', opts, async () => {
   const { company } = await seedUser({ email: 'offline@test.de', companyName: 'Offline GmbH' });
   await seedUser({ email: 'kollegin@test.de', companyName: 'Kollegin GmbH' });
   const owner = app.client();
@@ -163,29 +163,29 @@ test('Offline-Betrieb: Reset und Einladungen gehen als Systemmail raus', opts, a
   try {
     assert.equal((await app.client().get('/api/instance')).data.offline, true);
     const token = await resetToken('offline@test.de');
-    assert.equal((await app.client().post('/api/auth/password/reset', { token, password: NEU })).status, 200);
-    await owner.login('offline@test.de', NEU);
+    assert.equal((await app.client().post('/api/auth/password/reset', { token, password: NEW })).status, 200);
+    await owner.login('offline@test.de', NEW);
 
     // Existing account: invitation by system mail, the inviting person still sees the link
-    const bestehend = await owner.post('/api/companies/users', { email: 'kollegin@test.de', role: 'member' });
-    assert.equal(bestehend.status, 202);
-    assert.equal(bestehend.data.data.mailed, true);
-    assert.ok(bestehend.data.data.link.includes('/#/invite/'));
+    const existing = await owner.post('/api/companies/users', { email: 'kollegin@test.de', role: 'member' });
+    assert.equal(existing.status, 202);
+    assert.equal(existing.data.data.mailed, true);
+    assert.ok(existing.data.data.link.includes('/#/invite/'));
     // New address: invitation by system mail, link only in the mailbox (mail confirmation active)
-    const neu = await owner.post('/api/companies/users', { email: 'neuling@test.de', role: 'member' });
-    assert.equal(neu.status, 202);
-    assert.equal(neu.data.data.mailed, true);
-    assert.equal(neu.data.data.link_withheld, true);
-    assert.ok(await warten(() => mailsAn('kollegin@test.de').length === 1 && mailsAn('neuling@test.de').length === 1));
-    assert.match(mailsAn('neuling@test.de')[0].text, /#\/invite\/[\w-]+/);
+    const fresh = await owner.post('/api/companies/users', { email: 'neuling@test.de', role: 'member' });
+    assert.equal(fresh.status, 202);
+    assert.equal(fresh.data.data.mailed, true);
+    assert.equal(fresh.data.data.link_withheld, true);
+    assert.ok(await waitFor(() => mailsTo('kollegin@test.de').length === 1 && mailsTo('neuling@test.de').length === 1));
+    assert.match(mailsTo('neuling@test.de')[0].text, /#\/invite\/[\w-]+/);
     const log = await db.get("SELECT status FROM email_log WHERE company_id=? ORDER BY id DESC LIMIT 1", company.id);
-    assert.equal(log.status, 'failed', 'Firmen-Mailversand blieb gesperrt');
+    assert.equal(log.status, 'failed', 'sending mail for the company stayed blocked');
   } finally {
     delete process.env.BELEGBAUM_OFFLINE;
   }
 });
 
-test('Einladung ohne Firmen-Mailversand geht als Systemmail an ein bestehendes Konto', opts, async () => {
+test('an invitation without the company\'s mail sending goes to an existing account as a system mail', opts, async () => {
   await seedUser({ email: 'ohne-smtp@test.de', companyName: 'Ohne SMTP GmbH' });
   await seedUser({ email: 'gast@test.de', companyName: 'Gast GmbH' });
   const owner = app.client();
@@ -193,10 +193,10 @@ test('Einladung ohne Firmen-Mailversand geht als Systemmail an ein bestehendes K
   const res = await owner.post('/api/companies/users', { email: 'gast@test.de', role: 'viewer' });
   assert.equal(res.status, 202);
   assert.equal(res.data.data.mailed, true);
-  assert.ok(await warten(() => mailsAn('gast@test.de').length === 1));
+  assert.ok(await waitFor(() => mailsTo('gast@test.de').length === 1));
 });
 
-test('Ohne BELEGBAUM_SMTP_HOST ist „Passwort vergessen“ aus, Einladungen gehen nicht als Systemmail', opts, async () => {
+test('without BELEGBAUM_SMTP_HOST "forgot password" is off, invitations do not go out as a system mail', opts, async () => {
   await seedUser({ email: 'aus@test.de', companyName: 'Aus GmbH' });
   const host = process.env.BELEGBAUM_SMTP_HOST;
   delete process.env.BELEGBAUM_SMTP_HOST;
@@ -206,14 +206,14 @@ test('Ohne BELEGBAUM_SMTP_HOST ist „Passwort vergessen“ aus, Einladungen geh
     assert.equal(forgot.status, 404);
     assert.equal(forgot.data.password_reset, false);
     assert.match(forgot.data.error, /nicht eingerichtet/);
-    const reset = await app.client().post('/api/auth/password/reset', { token: 'x'.repeat(43), password: NEU });
+    const reset = await app.client().post('/api/auth/password/reset', { token: 'x'.repeat(43), password: NEW });
     assert.equal(reset.status, 404);
 
     const owner = app.client();
     await owner.login('aus@test.de');
     const inv = await owner.post('/api/companies/users', { email: 'reset@test.de', role: 'member' });
     assert.equal(inv.status, 202);
-    assert.equal(inv.data.data.mailed, false, 'kein Systemmail-Server → nicht zugestellt, Link für den Einladenden');
+    assert.equal(inv.data.data.mailed, false, 'no system mail server → not delivered, link for the inviting person');
     assert.ok(inv.data.data.link);
   } finally {
     process.env.BELEGBAUM_SMTP_HOST = host;

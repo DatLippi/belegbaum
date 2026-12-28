@@ -38,41 +38,41 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('Kunde mit Belegen lässt sich nicht löschen (409), Belege bleiben; ohne Belege weiterhin löschbar', opts, async () => {
+test('a client with documents cannot be deleted (409), the documents stay; without documents it still can', opts, async () => {
   const inv = (await a.post('/api/invoices', { client_id: clientA, items: [{ description: 'X', quantity: 1, unit_price: 10, tax_rate: 19 }] })).data.data;
   const res = await a.del(`/api/clients/${clientA}`);
   assert.equal(res.status, 409);
   assert.match(res.data.error, /archivieren/);
-  assert.equal((await a.get(`/api/invoices/${inv.id}`)).status, 200, 'Rechnung noch da');
+  assert.equal((await a.get(`/api/invoices/${inv.id}`)).status, 200, 'the invoice is still there');
   // Nothing cascades directly in the database any more either
   await assert.rejects(db.run('DELETE FROM clients WHERE id=?', clientA), /foreign key/);
 
-  const leer = (await a.post('/api/clients', { name: 'Ohne Belege' })).data.data.id;
-  assert.equal((await a.del(`/api/clients/${leer}`)).status, 200);
+  const empty = (await a.post('/api/clients', { name: 'Ohne Belege' })).data.data.id;
+  assert.equal((await a.del(`/api/clients/${empty}`)).status, 200);
 });
 
-test('Rechnung aus Zeiten: fremde Einträge bleiben unberührt, nur eigene offene werden abgerechnet', opts, async () => {
-  const fremd = (await a.post('/api/time', { minutes: 60, hourly_rate: 100, description: 'A-Zeit' })).data.data;
+test('invoice from time entries: entries of others stay untouched, only own open ones are billed', opts, async () => {
+  const foreign = (await a.post('/api/time', { minutes: 60, hourly_rate: 100, description: 'A-Zeit' })).data.data;
   const clientB = (await b.post('/api/clients', { name: 'Kunde B' })).data.data.id;
-  const eigen = (await b.post('/api/time', { minutes: 30, hourly_rate: 80, description: 'B-Zeit' })).data.data;
+  const own = (await b.post('/api/time', { minutes: 30, hourly_rate: 80, description: 'B-Zeit' })).data.data;
 
-  const res = await b.post('/api/time/invoice', { entry_ids: [fremd.id, eigen.id], client_id: clientB });
+  const res = await b.post('/api/time/invoice', { entry_ids: [foreign.id, own.id], client_id: clientB });
   assert.equal(res.status, 201, JSON.stringify(res.data));
-  assert.equal(res.data.data.items.length, 1, 'nur der eigene Eintrag');
-  const rowA = await db.get('SELECT invoiced_invoice_id FROM time_entries WHERE id=?', fremd.id);
-  assert.equal(rowA.invoiced_invoice_id, null, 'Eintrag der Firma A nicht als abgerechnet markiert');
-  const rowB = await db.get('SELECT invoiced_invoice_id FROM time_entries WHERE id=?', eigen.id);
+  assert.equal(res.data.data.items.length, 1, 'only the own entry');
+  const rowA = await db.get('SELECT invoiced_invoice_id FROM time_entries WHERE id=?', foreign.id);
+  assert.equal(rowA.invoiced_invoice_id, null, 'the entry of company A is not marked as billed');
+  const rowB = await db.get('SELECT invoiced_invoice_id FROM time_entries WHERE id=?', own.id);
   assert.equal(rowB.invoiced_invoice_id, res.data.data.id);
 });
 
-test('Rechnung aus Zeiten: parallel nur einmal abgerechnet; ohne Rechnungs-Schreibrecht 403', opts, async () => {
+test('invoice from time entries: billed only once in parallel; 403 without the write right for invoices', opts, async () => {
   const t = (await a.post('/api/time', { minutes: 45, hourly_rate: 60, description: 'Parallel' })).data.data;
   const results = await Promise.all([1, 2, 3].map(() => a.post('/api/time/invoice', { entry_ids: [t.id], client_id: clientA })));
   const ok = results.filter((r) => r.status === 201);
   assert.equal(ok.length, 1, JSON.stringify(results.map((r) => r.status)));
   assert.ok(results.every((r) => [201, 400, 409].includes(r.status)));
   const count = await db.get("SELECT COUNT(*)::int AS n FROM invoice_items WHERE description LIKE 'Parallel%'");
-  assert.equal(count.n, 1, 'genau eine Rechnungsposition');
+  assert.equal(count.n, 1, 'exactly one invoice line');
 
   const tok = await a.post('/api/api-tokens', { password: 'geheim123',  name: 'Nur Projekte', scopes: { projects: 'write' } });
   assert.equal(tok.status, 201, JSON.stringify(tok.data));
@@ -83,7 +83,7 @@ test('Rechnung aus Zeiten: parallel nur einmal abgerechnet; ohne Rechnungs-Schre
   assert.equal(denied.status, 403);
 });
 
-test('attachRole: ohne Mitgliedschaft keine owner-Rechte (nur Altdaten-Firmen ohne Mitglieder)', opts, async () => {
+test('attachRole: no owner rights without a membership (only old companies without members)', opts, async () => {
   const { attachRole } = require('../../src/auth');
   const { user } = await seedUser({ email: 'schwer-ex@test.de', companyId: companyA.id, role: 'viewer' });
   await db.run('DELETE FROM company_users WHERE user_id=?', user.id);
@@ -94,7 +94,7 @@ test('attachRole: ohne Mitgliedschaft keine owner-Rechte (nur Altdaten-Firmen oh
       attachRole(req, res, () => resolve({ status: 'next', role: req.companyRole }));
     });
   const out = await run(companyA);
-  assert.equal(out.status, 403, 'entferntes Mitglied bekommt keine Rolle');
+  assert.equal(out.status, 403, 'a removed member gets no role');
 
   // Old data: company with no members at all, the user is the owner → still owner
   const legacy = await db.run('INSERT INTO companies (user_id, name, currency) VALUES (?,?,?)', user.id, 'Alt', 'EUR');
@@ -102,7 +102,7 @@ test('attachRole: ohne Mitgliedschaft keine owner-Rechte (nur Altdaten-Firmen oh
   assert.deepEqual(await run(company), { status: 'next', role: 'owner' });
 });
 
-test('Standardfirma ist die älteste Mitgliedschaft, nicht die kleinste Firmen-ID', opts, async () => {
+test('the default company is the oldest membership, not the smallest company ID', opts, async () => {
   const { user, company: own } = await seedUser({ email: 'schwer-opfer@test.de', companyName: 'Eigene' });
   // Company A (smaller ID) adds the account afterwards
   await db.run('INSERT INTO company_users (company_id, user_id, role) VALUES (?,?,?)', companyA.id, user.id, 'member');
@@ -110,5 +110,5 @@ test('Standardfirma ist die älteste Mitgliedschaft, nicht die kleinste Firmen-I
   await c.login('schwer-opfer@test.de');
   const me = (await c.get('/api/auth/me')).data;
   assert.ok(companyA.id < own.id);
-  assert.equal(me.company.id, own.id, 'weiter in der eigenen Firma');
+  assert.equal(me.company.id, own.id, 'still in the own company');
 });

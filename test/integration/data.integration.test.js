@@ -15,19 +15,19 @@ test.after(async () => {
   if (enabled) await db.pool.end();
 });
 
-test('schema_migrations enthält Baseline und Indizes-Migration', { skip: !enabled }, async () => {
+test('schema_migrations contains the baseline and the index migration', { skip: !enabled }, async () => {
   const rows = await db.all('SELECT id FROM schema_migrations ORDER BY id');
   const ids = rows.map((r) => r.id);
   assert.ok(ids.includes('0001_baseline'));
   assert.ok(ids.includes('0002_performance_indexes'));
 });
 
-test('Indizes aus Migration 0002 existieren', { skip: !enabled }, async () => {
+test('the indexes from migration 0002 exist', { skip: !enabled }, async () => {
   const rows = await db.all("SELECT indexname FROM pg_indexes WHERE indexname IN ('idx_invoices_company_date','idx_payments_company_date')");
   assert.equal(rows.length, 2);
 });
 
-test('nextNumber: fortlaufende, eindeutige Nummern', { skip: !enabled }, async () => {
+test('nextNumber: consecutive, unique numbers', { skip: !enabled }, async () => {
   const u = await db.run('INSERT INTO users (email, password_hash) VALUES (?,?)', `n${Date.now()}@x.de`, 'x');
   const c = await db.run('INSERT INTO companies (user_id, name) VALUES (?,?)', u.lastInsertRowid, 'Nummern GmbH');
   const company = await db.get('SELECT * FROM companies WHERE id=?', c.lastInsertRowid);
@@ -38,7 +38,7 @@ test('nextNumber: fortlaufende, eindeutige Nummern', { skip: !enabled }, async (
   assert.ok(n2.endsWith('0002') || Number(n2.slice(-4)) === Number(n1.slice(-4)) + 1);
 });
 
-test('calculateTotals ist deterministisch (DB-unabhängig, hier zur Sicherheit)', () => {
+test('calculateTotals is deterministic (independent of the database, here to be safe)', () => {
   const a = calculateTotals([{ quantity: 3, unit_price: 19.99, tax_rate: 7 }], 5, false);
   const b = calculateTotals([{ quantity: 3, unit_price: 19.99, tax_rate: 7 }], 5, false);
   assert.deepEqual(a, b);

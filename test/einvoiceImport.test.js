@@ -22,14 +22,14 @@ const items = [
 ];
 const invoice = { number: 'L-2026-77', invoice_date: '2026-09-10', due_date: '2026-09-24', currency: 'EUR', tax_mode: 'standard', terms: '14 Tage netto' };
 
-test('isoDate: ISO und CII-Format 102', () => {
+test('isoDate: ISO and CII format 102', () => {
   assert.equal(isoDate('20260910'), '2026-09-10');
   assert.equal(isoDate('2026-09-10T00:00:00'), '2026-09-10');
   assert.equal(isoDate(''), '');
   assert.equal(isoDate('10.09.2026'), '');
 });
 
-test('parseEinvoice: XRechnung (UBL) – Kopf, Lieferant, Bank, Positionen, Steuer, Summen', () => {
+test('parseEinvoice: XRechnung (UBL) – header, vendor, bank, line items, tax, totals', () => {
   const inv = parseEinvoice(Buffer.from(xrechnung(invoice, seller, buyer, items)), own);
   assert.equal(inv.syntax, 'UBL');
   assert.equal(inv.format, 'XRechnung (UBL)');
@@ -52,10 +52,10 @@ test('parseEinvoice: XRechnung (UBL) – Kopf, Lieferant, Bank, Positionen, Steu
     [55, 55, 6.85, 61.85, 61.85]
   );
   assert.equal(inv.payment_terms, '14 Tage netto');
-  assert.deepEqual(inv.warnings, [], 'stimmige Rechnung an die eigene Firma: keine Hinweise');
+  assert.deepEqual(inv.warnings, [], 'consistent invoice to the own company: no notes');
 });
 
-test('parseEinvoice: CII (XRechnung-CII/Factur-X) und ZUGFeRD-PDF liefern dieselben Daten wie UBL', async () => {
+test('parseEinvoice: CII (XRechnung CII/Factur-X) and ZUGFeRD PDF give the same data as UBL', async () => {
   const ubl = parseEinvoice(Buffer.from(xrechnung(invoice, seller, buyer, items)), own);
   const cii = parseEinvoice(Buffer.from(facturxXml(invoice, seller, buyer, items)), own);
   const pdf = await buildInvoicePdf({ ...invoice, client: buyer, items }, { ...seller, zugferd: true });
@@ -75,7 +75,7 @@ test('parseEinvoice: CII (XRechnung-CII/Factur-X) und ZUGFeRD-PDF liefern diesel
   }
 });
 
-test('parseEinvoice: Gutschrift (UBL-CreditNote und CII 381) ist als Gutschrift erkennbar', () => {
+test('parseEinvoice: a credit note (UBL CreditNote and CII 381) is recognisable as one', () => {
   const credit = { ...invoice, number: 'G-1', invoice_type: 'credit', due_date: null, credit_for: { number: 'L-2026-77', invoice_date: '2026-09-10' } };
   for (const xml of [xrechnung(credit, seller, buyer, items), facturxXml(credit, seller, buyer, items)]) {
     const inv = parseEinvoice(Buffer.from(xml), own);
@@ -86,7 +86,7 @@ test('parseEinvoice: Gutschrift (UBL-CreditNote und CII 381) ist als Gutschrift 
   }
 });
 
-test('parseEinvoice: Dateien fremder Erzeuger (Mustang: PEPPOL-UBL, PDFBox-ZUGFeRD)', () => {
+test('parseEinvoice: files from other generators (Mustang: PEPPOL UBL, PDFBox ZUGFeRD)', () => {
   const company = { name: 'Kunde & Partner GmbH', vat_number: 'DE987654321', currency: 'EUR' };
   const ubl = parseEinvoice(fs.readFileSync(path.join(FIXTURES, 'peppol-ubl-mustang.xml')), company);
   assert.equal(ubl.format, 'PEPPOL (UBL)');
@@ -102,7 +102,7 @@ test('parseEinvoice: Dateien fremder Erzeuger (Mustang: PEPPOL-UBL, PDFBox-ZUGFe
   }
 });
 
-test('parseEinvoice: andere Präfixe (UBL mit „ubl:“, CII mit „a:/b:“) werden gleich gelesen', () => {
+test('parseEinvoice: other prefixes (UBL with "ubl:", CII with "a:/b:") are read the same way', () => {
   const ublXml = xrechnung(invoice, seller, buyer, items)
     .replace('<Invoice xmlns="', '<ubl:Invoice xmlns:ubl="')
     .replace('</Invoice>', '</ubl:Invoice>');
@@ -111,7 +111,7 @@ test('parseEinvoice: andere Präfixe (UBL mit „ubl:“, CII mit „a:/b:“) w
   assert.equal(parseEinvoice(Buffer.from(ciiXml), own).totals.grand_total, 61.85);
 });
 
-test('parseEinvoice: Hinweise – Rechenfehler, fremder Empfänger, Reverse-Charge, MINIMUM-Profil, Fremdwährung, IBAN', () => {
+test('parseEinvoice: notes – arithmetic error, other recipient, reverse charge, MINIMUM profile, foreign currency, IBAN', () => {
   const tampered = facturxXml(invoice, seller, buyer, items).replace('<ram:GrandTotalAmount>61.85<', '<ram:GrandTotalAmount>71.85<');
   const w1 = parseEinvoice(Buffer.from(tampered), own).warnings;
   assert.ok(w1.some((w) => /Net plus tax/.test(w)), w1.join(' | '));
@@ -132,7 +132,7 @@ test('parseEinvoice: Hinweise – Rechenfehler, fremder Empfänger, Reverse-Char
   assert.ok(parseEinvoice(Buffer.from(badIban), own).warnings.some((w) => /check digits/.test(w)));
 });
 
-test('parseEinvoice: keine E-Rechnung → verständlicher Fehler (400)', async () => {
+test('parseEinvoice: not an e-invoice → understandable error (400)', async () => {
   const plain = await generatePdf({ number: 'X', invoice_date: '2026-09-01', items: [], client: {} }, { name: 'A' }, 'invoice');
   /** @type {Array<[Buffer, RegExp]>} */
   const cases = [
@@ -146,14 +146,14 @@ test('parseEinvoice: keine E-Rechnung → verständlicher Fehler (400)', async (
   for (const [buf, re] of cases) assert.throws(() => parseEinvoice(buf, own), (/** @type {any} */ e) => e.status === 400 && re.test(e.message), String(re));
 });
 
-test('extractXmlFromPdf: findet nur die Rechnungs-XML, nicht die XMP-Metadaten', async () => {
+test('extractXmlFromPdf: finds only the invoice XML, not the XMP metadata', async () => {
   const pdf = await buildInvoicePdf({ ...invoice, client: buyer, items }, { ...seller, zugferd: true });
   const xml = extractXmlFromPdf(pdf.buffer);
   assert.match(xml, /^<\?xml[^>]*\?>\s*<rsm:CrossIndustryInvoice/);
   assert.equal(extractXmlFromPdf(Buffer.from('%PDF-1.4\n%%EOF')), null);
 });
 
-test('extractXmlFromPdf: viele Datenströme in linearer Zeit', () => {
+test('extractXmlFromPdf: many data streams in linear time', () => {
   const pdf = Buffer.from(`%PDF-1.7\n1 0 obj\n${'<< /Length 1 >> stream\nx\nendstream\n'.repeat(100000)}`);
   const t = Date.now();
   assert.equal(extractXmlFromPdf(pdf), null);

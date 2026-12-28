@@ -76,7 +76,7 @@ async function expectAll(client, name, cases) {
   }
 }
 
-test('/auth/me liefert Rolle und effektive Rechte', opts, async () => {
+test('/auth/me returns the role and the effective rights', opts, async () => {
   const me = (await accountant.get('/api/auth/me')).data;
   assert.equal(me.role, 'accountant');
   assert.equal(me.permissions.invoices, 'write');
@@ -87,7 +87,7 @@ test('/auth/me liefert Rolle und effektive Rechte', opts, async () => {
   assert.equal(own.permissions.admin, 'write');
 });
 
-test('Matrix: owner/admin dürfen alles inkl. Verwaltung', opts, async () => {
+test('matrix: owner/admin may do everything incl. administration', opts, async () => {
   for (const [name, c] of [['owner', owner], ['admin', admin]]) {
     await expectAll(c, name, [
       ['GET', '/api/api-tokens', undefined, 200],
@@ -101,7 +101,7 @@ test('Matrix: owner/admin dürfen alles inkl. Verwaltung', opts, async () => {
   }
 });
 
-test('Matrix: member arbeitet in Fachmodulen, aber ohne Verwaltung', opts, async () => {
+test('matrix: member works in the business modules but without administration', opts, async () => {
   await expectAll(member, 'member', [
     ['GET', '/api/invoices', undefined, 200],
     ['POST', '/api/invoices', { client_id: clientA.id, items: [item] }, 201],
@@ -127,7 +127,7 @@ test('Matrix: member arbeitet in Fachmodulen, aber ohne Verwaltung', opts, async
   ]);
 });
 
-test('Matrix: accountant – Belege/Ausgaben schreiben, Stammdaten und Projekte nur lesen', opts, async () => {
+test('matrix: accountant – write documents/expenses, only read master data and projects', opts, async () => {
   await expectAll(accountant, 'accountant', [
     ['POST', '/api/invoices', { client_id: clientA.id, items: [item] }, 201],
     ['POST', '/api/expenses', { amount: 12, vendor: 'Büro' }, 201],
@@ -150,7 +150,7 @@ test('Matrix: accountant – Belege/Ausgaben schreiben, Stammdaten und Projekte 
   assert.equal((await accountant.post('/api/import/expenses?dry_run=1', { csv: 'Betrag\n10' })).status, 200);
 });
 
-test('Matrix: viewer liest alles außer Verwaltung, ändert nur das eigene Konto', opts, async () => {
+test('matrix: viewer reads everything except administration, changes only the own account', opts, async () => {
   await expectAll(viewer, 'viewer', [
     ['GET', '/api/invoices', undefined, 200],
     ['GET', '/api/expenses', undefined, 200],
@@ -166,7 +166,7 @@ test('Matrix: viewer liest alles außer Verwaltung, ändert nur das eigene Konto
   ]);
 });
 
-test('Overrides: none/read/write wirken und lassen sich zurücksetzen', opts, async () => {
+test('overrides: none/read/write take effect and can be reset', opts, async () => {
   const set = (userId, body) => owner.put(`/api/companies/users/${userId}`, body);
   const res = await set(users.member.id, { permissions: { invoices: 'read', clients: 'none' } });
   assert.equal(res.status, 200, JSON.stringify(res.data));
@@ -176,7 +176,7 @@ test('Overrides: none/read/write wirken und lassen sich zurücksetzen', opts, as
   assert.equal((await member.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 403);
   assert.equal((await member.get('/api/clients')).status, 403);
   assert.equal((await member.get(`/api/clients/${clientA.id}`)).status, 403);
-  assert.equal((await member.get('/api/exports/clients.csv')).status, 403, 'Export braucht Leserecht auf die Quelle');
+  assert.equal((await member.get('/api/exports/clients.csv')).status, 403, 'the export needs the read right for its source');
   assert.equal((await member.get('/api/auth/me')).data.permissions.clients, 'none');
 
   // write via override (an accountant may not create projects otherwise)
@@ -201,18 +201,18 @@ test('Overrides: none/read/write wirken und lassen sich zurücksetzen', opts, as
   await set(users.viewer.id, { permissions: null });
 });
 
-test('Suche und Dashboard zeigen nur Bereiche mit Leserecht', opts, async () => {
+test('search and dashboard only show areas with the read right', opts, async () => {
   await owner.put(`/api/companies/users/${users.member.id}`, { permissions: { clients: 'none', invoices: 'none' } });
   const s = (await member.get('/api/search?q=Rechte')).data.data.results;
-  assert.ok(!('clients' in s), 'keine Kundengruppe');
-  assert.ok(!('invoices' in s), 'keine Rechnungsgruppe');
-  assert.ok(Array.isArray(s.expenses) && s.expenses.length >= 1, 'Ausgaben weiter durchsuchbar');
+  assert.ok(!('clients' in s), 'no client group');
+  assert.ok(!('invoices' in s), 'no invoice group');
+  assert.ok(Array.isArray(s.expenses) && s.expenses.length >= 1, 'expenses can still be searched');
   assert.ok(!JSON.stringify(s).includes('Rechtekunde'));
   const sv = (await viewer.get('/api/search?q=Rechte')).data.data.results;
   assert.ok(sv.clients.some((c) => c.name === 'Rechtekunde'));
 
   const dash = await member.get('/api/dashboard');
-  assert.equal(dash.status, 200, 'Startseite lädt trotzdem');
+  assert.equal(dash.status, 200, 'the start page loads all the same');
   const d = dash.data.data;
   assert.equal(d.kpis.totalRevenue, null);
   assert.equal(d.kpis.clientCount, null);
@@ -225,16 +225,16 @@ test('Suche und Dashboard zeigen nur Bereiche mit Leserecht', opts, async () => 
   await owner.put(`/api/companies/users/${users.member.id}`, { permissions: null });
 });
 
-test('Anhänge folgen dem Modul ihrer Entität', opts, async () => {
-  assert.ok(attInvoice && attClient, 'Anhänge angelegt');
+test('attachments follow the module of their entity', opts, async () => {
+  assert.ok(attInvoice && attClient, 'attachments created');
   await owner.put(`/api/companies/users/${users.member.id}`, { permissions: { invoices: 'none' } });
   assert.equal((await member.get(`/api/attachments?entity=invoice&entity_id=${invoiceA.id}`)).status, 403);
   assert.equal((await member.get(`/api/attachments/${attInvoice.id}/download`)).status, 403);
   assert.equal((await member.del(`/api/attachments/${attInvoice.id}`)).status, 403);
   assert.equal((await upload(member, 'invoice', invoiceA.id)).status, 403);
   const all = (await member.get('/api/attachments')).data.data;
-  assert.ok(!all.some((a) => a.id === attInvoice.id), 'Rechnungsanhang nicht in der Gesamtliste');
-  assert.ok(all.some((a) => a.id === attClient.id), 'Kundenanhang sichtbar');
+  assert.ok(!all.some((a) => a.id === attInvoice.id), 'the invoice attachment is not in the overall list');
+  assert.ok(all.some((a) => a.id === attClient.id), 'the client attachment is visible');
   assert.equal((await member.get(`/api/attachments/${attClient.id}/download`)).status, 200);
   await owner.put(`/api/companies/users/${users.member.id}`, { permissions: null });
 
@@ -249,7 +249,7 @@ test('Anhänge folgen dem Modul ihrer Entität', opts, async () => {
   assert.equal((await upload(admin, 'general')).status, 201);
 });
 
-test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, async () => {
+test('assigning roles: whitelist, protection of owners, last owner, log', opts, async () => {
   // Whitelist and validation
   assert.equal((await owner.post('/api/companies/users', { email: 'x1@test.de', password: 'geheim123', role: 'superuser' })).status, 400);
   assert.equal((await owner.put(`/api/companies/users/${users.member.id}`, { role: 'chef' })).status, 400);
@@ -276,13 +276,13 @@ test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, a
   assert.equal(added.joined.status, 201, JSON.stringify(added.joined.data));
   const newId = added.id;
   const joinedRow = (await owner.get('/api/companies/users')).data.data.find((u) => u.id === newId);
-  assert.equal(joinedRow.effective_permissions.projects, 'none', 'Rechte aus der Einladung');
+  assert.equal(joinedRow.effective_permissions.projects, 'none', 'rights from the invitation');
   assert.equal((await admin.put(`/api/companies/users/${newId}`, { role: 'viewer' })).status, 200);
 
   // An owner can appoint a second owner; then the first can be downgraded
   assert.equal((await owner.put(`/api/companies/users/${newId}`, { role: 'owner' })).status, 200);
   const promoted = (await owner.get('/api/companies/users')).data.data.find((u) => u.id === newId);
-  assert.equal(promoted.permissions, null, 'Owner hat keine Overrides');
+  assert.equal(promoted.permissions, null, 'the owner has no overrides');
   assert.equal((await owner.del(`/api/companies/users/${newId}`)).status, 200);
   assert.equal((await admin.del(`/api/companies/users/${users.viewer.id}`)).status, 200);
   // Add an existing account again: only by invitation, which the account holder accepts themselves
@@ -295,7 +295,7 @@ test('Rollenvergabe: Whitelist, Owner-Schutz, letzter Owner, Protokoll', opts, a
 
   const { db } = require('../helpers/testDb');
   const actions = (await db.all("SELECT action FROM activity_log WHERE company_id=? AND entity='company'", companyA.id)).map((r) => r.action);
-  for (const a of ['user_added', 'user_updated', 'user_removed']) assert.ok(actions.includes(a), `Protokoll ${a}`);
+  for (const a of ['user_added', 'user_updated', 'user_removed']) assert.ok(actions.includes(a), `log entry ${a}`);
 });
 
 /** Bearer client for a token. */
@@ -320,7 +320,7 @@ async function insertToken(userId, companyId, name) {
   return token;
 }
 
-test('API-Token eines Owners: Rolle des Erstellers, aber nie Owner-Vergabe', opts, async () => {
+test('API token of an owner: role of the creator but never assigns owners', opts, async () => {
   const token = (await owner.post('/api/api-tokens', { password: 'geheim123',  name: 'Owner-Token' })).data.data.token;
   const api = tokenClient(token);
   const me = (await api.get('/api/auth/me')).data;
@@ -328,20 +328,20 @@ test('API-Token eines Owners: Rolle des Erstellers, aber nie Owner-Vergabe', opt
   assert.equal(me.permissions.admin, 'write');
   assert.equal((await api.get('/api/api-tokens')).status, 200);
   assert.equal((await api.put('/api/settings/company', { name: 'Rechte GmbH' })).status, 200);
-  assert.equal((await api.post('/api/companies/users', { email: 'tok@test.de', password: 'geheim123', role: 'owner' })).status, 403, 'Token vergibt keinen Owner');
+  assert.equal((await api.post('/api/companies/users', { email: 'tok@test.de', password: 'geheim123', role: 'owner' })).status, 403, 'a token does not make anybody an owner');
   assert.equal(
     (await api.post('/api/companies/users', { email: 'tok@test.de', password: 'geheim123', role: 'member' })).status,
     403,
-    'Konten anlegen/einladen nie per API-Token'
+    'never create/invite accounts by API token'
   );
   const added = await inviteMember(app, owner, { email: 'tok@test.de', password: 'geheim123', role: 'member' });
   assert.equal(added.joined.status, 201);
   assert.equal((await api.put(`/api/companies/users/${added.id}`, { role: 'owner' })).status, 403);
-  assert.equal((await api.get('/api/backups')).status, 403, 'Instanz-Funktionen nie per Token');
+  assert.equal((await api.get('/api/backups')).status, 403, 'instance functions never by token');
   assert.equal((await api.get('/api/monitoring/status')).status, 403);
 });
 
-test('API-Token eines Members: Fachmodule ja, Verwaltung nein', opts, async () => {
+test('API token of a member: business modules yes, administration no', opts, async () => {
   const api = tokenClient(await insertToken(users.member.id, companyA.id, 'Member-Token'));
   assert.equal((await api.get('/api/auth/me')).data.role, 'member');
   assert.equal((await api.post('/api/clients', { name: 'Per Member-Token' })).status, 201);
@@ -352,7 +352,7 @@ test('API-Token eines Members: Fachmodule ja, Verwaltung nein', opts, async () =
   assert.equal((await api.post('/api/companies/users', { email: 'tok2@test.de', password: 'geheim123' })).status, 403);
 });
 
-test('API-Token eines Viewers: nur lesen', opts, async () => {
+test('API token of a viewer: only reading', opts, async () => {
   const api = tokenClient(await insertToken(users.viewer.id, companyA.id, 'Viewer-Token'));
   assert.equal((await api.get('/api/invoices')).status, 200);
   assert.equal((await api.post('/api/clients', { name: 'Nein' })).status, 403);
@@ -361,18 +361,18 @@ test('API-Token eines Viewers: nur lesen', opts, async () => {
   assert.equal((await api.post('/api/companies', { name: 'Neue Firma per Token' })).status, 403);
 });
 
-test('API-Token nach Herabstufung bzw. Entfernung des Erstellers', opts, async () => {
+test('API token after its creator was downgraded or removed', opts, async () => {
   const seeded = await seedUser({ email: 'perm-tokadmin@test.de', companyId: companyA.id, role: 'admin' });
   const creator = await login('perm-tokadmin@test.de');
   const token = (await creator.post('/api/api-tokens', { password: 'geheim123',  name: 'Admin-Token' })).data.data.token;
   const api = tokenClient(token);
-  assert.equal((await api.get('/api/api-tokens')).status, 200, 'als Admin erzeugt');
+  assert.equal((await api.get('/api/api-tokens')).status, 200, 'created as an admin');
 
   // A downgrade takes effect at once
   assert.equal((await owner.put(`/api/companies/users/${seeded.user.id}`, { role: 'member', permissions: { invoices: 'read' } })).status, 200);
   assert.equal((await api.get('/api/auth/me')).data.role, 'member');
   assert.equal((await api.get('/api/api-tokens')).status, 403);
-  assert.equal((await api.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 403, 'Override gilt auch für Tokens');
+  assert.equal((await api.post('/api/invoices', { client_id: clientA.id, items: [item] })).status, 403, 'the override applies to tokens too');
   assert.equal((await api.get('/api/invoices')).status, 200);
 
   // Removal makes the token ineffective
@@ -381,21 +381,21 @@ test('API-Token nach Herabstufung bzw. Entfernung des Erstellers', opts, async (
   assert.equal((await api.get('/api/auth/me')).status, 401);
 });
 
-test('viewer legt keine neue Firma an; Firmenwechsel/Konto bleiben erlaubt', opts, async () => {
+test('a viewer creates no new company; changing the company/account stays allowed', opts, async () => {
   assert.equal((await viewer.post('/api/companies', { name: 'Leser-Firma' })).status, 403);
   assert.equal((await viewer.post(`/api/companies/${companyA.id}/switch`)).status, 200);
   assert.equal((await viewer.put('/api/settings/profile', { name: 'Leser' })).status, 200);
   assert.equal((await viewer.get('/api/2fa/status')).status, 200);
   assert.equal((await viewer.post('/api/2fa/setup')).status, 200);
   const m = await member.post('/api/companies', { name: 'Mitglieder-Firma' });
-  assert.equal(m.status, 201, 'andere Rollen dürfen weiterhin Firmen anlegen');
+  assert.equal(m.status, 201, 'other roles may still create companies');
 });
 
-test('Mandantentrennung: Rechte gelten nur in der eigenen Firma', opts, async () => {
+test('tenant separation: rights apply only in the own company', opts, async () => {
   assert.equal((await ownerB.put(`/api/companies/users/${users.member.id}`, { role: 'viewer' })).status, 404);
   assert.equal((await ownerB.del(`/api/companies/users/${users.member.id}`)).status, 404);
   const listB = (await ownerB.get('/api/companies/users')).data.data;
-  assert.ok(!listB.some((u) => u.email.startsWith('perm-member')), 'keine fremden Mitglieder');
+  assert.ok(!listB.some((u) => u.email.startsWith('perm-member')), 'no members of other companies');
   assert.equal((await ownerB.get(`/api/attachments/${attClient.id}/download`)).status, 404);
   // A header for a foreign company changes nothing about role/company
   const forced = (await member.get('/api/auth/me', { headers: { 'X-Company-Id': String(companyB.id) } })).data;

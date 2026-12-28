@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { toCsv, csvEscape, datevText, deDate, xrechnung } = require('../src/exports');
 
-test('toCsv: BOM, Semikolon und Escaping', () => {
+test('toCsv: BOM, semicolon and escaping', () => {
   const csv = toCsv(
     [
       { label: 'Name', key: 'name' },
@@ -12,14 +12,14 @@ test('toCsv: BOM, Semikolon und Escaping', () => {
     ],
     [{ name: 'A;B', total: 12.5 }, { name: 'Mit "Quote"', total: 0 }]
   );
-  assert.ok(csv.startsWith('\ufeff'), 'BOM fehlt');
+  assert.ok(csv.startsWith('\ufeff'), 'the BOM is missing');
   assert.ok(csv.includes('"A;B"'));
   assert.ok(csv.includes('"Mit ""Quote"""'));
   assert.ok(csv.includes('12.50'));
   assert.ok(csv.endsWith('\r\n'));
 });
 
-test('csvEscape: Formeln werden entschärft, Beträge und Telefonnummern bleiben', () => {
+test('csvEscape: formulas are defused, amounts and phone numbers stay', () => {
   assert.equal(csvEscape('=HYPERLINK("https://boese.example","Klick")'), '"\'=HYPERLINK(""https://boese.example"",""Klick"")"');
   assert.equal(csvEscape("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0");
   assert.equal(csvEscape('-2+3+cmd|x'), "'-2+3+cmd|x");
@@ -36,19 +36,19 @@ test('csvEscape: Formeln werden entschärft, Beträge und Telefonnummern bleiben
   assert.ok(csv.includes("\r\n'=1+1\r\n"));
 });
 
-test('datevText: kein Trennzeichen/Zeilenumbruch im Buchungsstapel, Formeln entschärft', () => {
+test('datevText: no separator/line break in the posting batch, formulas defused', () => {
   assert.equal(datevText('A;B "C"\r\nD'), 'A B  C D');
   assert.equal(datevText('=HYPERLINK("x")'), "'=HYPERLINK( x )");
   assert.equal(datevText(null), '');
   assert.equal(datevText('RE-2026-001'), 'RE-2026-001');
 });
 
-test('deDate: deutsches Datumsformat', () => {
+test('deDate: German date format', () => {
   assert.equal(deDate('2026-01-05'), '05.01.2026');
   assert.equal(deDate(null), '');
 });
 
-test('xrechnung: gültiges UBL/EN16931-XML mit Escaping', () => {
+test('xrechnung: valid UBL/EN16931 XML with escaping', () => {
   const invoice = {
     number: 'RE-1',
     invoice_date: '2026-01-05',
@@ -70,11 +70,11 @@ test('xrechnung: gültiges UBL/EN16931-XML mit Escaping', () => {
   assert.ok(xml.includes('<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>'));
   assert.ok(xml.includes('<cbc:TaxInclusiveAmount currencyID="EUR">119.00</cbc:TaxInclusiveAmount>'));
   assert.ok(xml.includes('<cbc:ID>S</cbc:ID>')); // Default tax rate
-  assert.ok(xml.includes('A &amp; B GmbH'), 'Kundenname nicht escaped');
-  assert.ok(xml.includes('Leistung &amp; mehr'), 'Beschreibung nicht escaped');
+  assert.ok(xml.includes('A &amp; B GmbH'), 'the client name is not escaped');
+  assert.ok(xml.includes('Leistung &amp; mehr'), 'the description is not escaped');
 });
 
-test('xrechnung: Schlussrechnung mit Anzahlungsabzügen – Summen konsistent, keine negativen Preise', () => {
+test('xrechnung: final invoice with deposit deductions – consistent totals, no negative prices', () => {
   const { xrechnungTotals } = require('../src/exports');
   const items = [
     { description: 'Montage', quantity: 1, unit_price: 1000, tax_rate: 19, line_total: 1000 },
@@ -119,7 +119,7 @@ test('xrechnung: Schlussrechnung mit Anzahlungsabzügen – Summen konsistent, k
   assert.match(xml, /<cbc:InvoiceTypeCode>380<\/cbc:InvoiceTypeCode>/);
 });
 
-test('xrechnung: Anzahlungsrechnung hat Typcode 386, negativer Preis wird zur negativen Menge', () => {
+test('xrechnung: a deposit invoice has type code 386, a negative price becomes a negative quantity', () => {
   const invoice = { number: 'RE-3', invoice_date: '2026-03-01', subtotal: 50, discount_total: 0, total: 59.5, is_deposit: true };
   const items = [
     { description: 'Anzahlung', quantity: 1, unit_price: 100, tax_rate: 19, line_total: 100 },
@@ -147,17 +147,17 @@ test('countryCode / validIban / bankAccount', () => {
   assert.equal(countryCode('Deutschland'), 'DE');
   assert.equal(countryCode('frankreich'), 'FR');
   assert.equal(countryCode('at'), 'AT');
-  assert.equal(countryCode(''), 'DE', 'leeres Land = Deutschland');
+  assert.equal(countryCode(''), 'DE', 'empty country = Germany');
   assert.equal(countryCode('Atlantis'), null);
   assert.equal(validIban('DE89 3704 0044 0532 0130 00'), true);
-  assert.equal(validIban('DE88 3704 0044 0532 0130 00'), false, 'falsche Prüfziffer');
+  assert.equal(validIban('DE88 3704 0044 0532 0130 00'), false, 'wrong check digit');
   assert.deepEqual(bankAccount(xrCompany.bank_details), { iban: 'DE89370400440532013000', bic: 'COBADEFFXXX' });
   assert.deepEqual(bankAccount('Kontonummer 12345, BLZ 100 000 00'), { iban: null, bic: null });
   // An invalid IBAN is not taken over
   assert.equal(bankAccount('IBAN DE00 1234 5678 9012 3456 78').iban, null);
 });
 
-test('xrechnung: XRechnung-3.0-Kennung, elektronische Adressen, Verkäuferkontakt, Überweisung', () => {
+test('xrechnung: XRechnung 3.0 identifier, electronic addresses, seller contact, bank transfer', () => {
   const xml = xrechnung(xrInvoice, xrCompany, xrClient, xrItems);
   assert.match(xml, /<cbc:CustomizationID>urn:cen\.eu:en16931:2017#compliant#urn:xeinkauf\.de:kosit:xrechnung_3\.0<\/cbc:CustomizationID>/);
   assert.match(xml, /<cbc:EndpointID schemeID="EM">rechnung@muster\.de<\/cbc:EndpointID>/);
@@ -174,10 +174,10 @@ test('xrechnung: XRechnung-3.0-Kennung, elektronische Adressen, Verkäuferkontak
   assert.match(xrechnung({ ...xrInvoice, po_number: 'PO-7' }, xrCompany, xrClient, xrItems), /<cbc:BuyerReference>PO-7<\/cbc:BuyerReference>\s*<cac:OrderReference><cbc:ID>PO-7</);
 });
 
-test('xrechnung: Steuermodi – Reverse-Charge (AE), innergemeinschaftlich (K), Ausfuhr (G)', () => {
+test('xrechnung: tax modes – reverse charge (AE), intra-Community (K), export (G)', () => {
   assert.deepEqual(taxCategory('standard', 19), { id: 'S', rate: 19 });
   assert.deepEqual(taxCategory('standard', 0), { id: 'Z', rate: 0 });
-  assert.equal(taxCategory('reverse_charge', 19).rate, 0, 'befreite Kategorien immer 0 %');
+  assert.equal(taxCategory('reverse_charge', 19).rate, 0, 'exempt categories always 0 %');
   const zero = [{ description: 'Bauleistung', quantity: 1, unit_price: 1000, tax_rate: 0, line_total: 1000 }];
   const rc = xrechnung({ ...xrInvoice, tax_mode: 'reverse_charge' }, xrCompany, xrClient, zero);
   assert.match(rc, /<cac:TaxCategory><cbc:ID>AE<\/cbc:ID><cbc:Percent>0\.00<\/cbc:Percent><cbc:TaxExemptionReasonCode>VATEX-EU-AE<\/cbc:TaxExemptionReasonCode>/);
@@ -188,7 +188,7 @@ test('xrechnung: Steuermodi – Reverse-Charge (AE), innergemeinschaftlich (K), 
   assert.match(xrechnung({ ...xrInvoice, tax_mode: 'export' }, xrCompany, { ...xrClient, country: 'USA' }, zero), /<cbc:TaxExemptionReasonCode>VATEX-EU-G</);
 });
 
-test('xrechnung: Gutschrift als UBL-CreditNote 381 mit Verweis auf die Ursprungsrechnung', () => {
+test('xrechnung: credit note as UBL CreditNote 381 with a reference to the original invoice', () => {
   const credit = { ...xrInvoice, number: 'GS-1', invoice_type: 'credit', po_number: 'RE-10', credit_for: { number: 'RE-10', invoice_date: '2026-09-01' } };
   const xml = xrechnung(credit, xrCompany, xrClient, xrItems);
   assert.match(xml, /<CreditNote xmlns="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"/);
@@ -196,14 +196,14 @@ test('xrechnung: Gutschrift als UBL-CreditNote 381 mit Verweis auf die Ursprungs
   assert.match(xml, /<cac:CreditNoteLine>[\s\S]*<cbc:CreditedQuantity unitCode="C62">2\.0000<\/cbc:CreditedQuantity>/);
   assert.match(xml, /<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>RE-10<\/cbc:ID><cbc:IssueDate>2026-09-01</);
   assert.doesNotMatch(xml, /<cbc:DueDate>|InvoiceTypeCode|<cac:InvoiceLine>|OrderReference/);
-  assert.match(xml, /<cbc:BuyerReference>n\/a</, 'Ursprungsnummer ist keine Käuferreferenz');
+  assert.match(xml, /<cbc:BuyerReference>n\/a</, 'the original number is not a buyer reference');
 });
 
-test('xrechnungIssues: Pflichtangaben als Fehler, Empfehlungen als Hinweis', () => {
+test('xrechnungIssues: mandatory details as errors, recommendations as notes', () => {
   const ids = (list) => list.map((i) => `${i.level}:${i.field}`).sort();
   assert.deepEqual(ids(xrechnungIssues(xrInvoice, xrCompany, { ...xrClient, buyer_reference: 'X' }, xrItems)), []);
   assert.deepEqual(ids(xrechnungIssues(xrInvoice, xrCompany, { ...xrClient, email: '' }, xrItems)), ['error:client.email', 'warning:client.buyer_reference']);
-  assert.ok(ids(xrechnungIssues(xrInvoice, { ...xrCompany, bank_details: '' }, xrClient, xrItems)).includes('warning:company.bank_details'), 'ohne IBAN formal gültig');
+  assert.ok(ids(xrechnungIssues(xrInvoice, { ...xrCompany, bank_details: '' }, xrClient, xrItems)).includes('warning:company.bank_details'), 'formally valid without an IBAN');
   assert.ok(ids(xrechnungIssues({ ...xrInvoice, tax_mode: 'reverse_charge' }, xrCompany, { ...xrClient, vat_number: '' }, xrItems)).includes('error:client.vat_number'));
   assert.ok(ids(xrechnungIssues({ ...xrInvoice, tax_mode: 'export' }, { ...xrCompany, vat_number: '' }, xrClient, xrItems)).includes('error:company.vat_number'));
   assert.ok(ids(xrechnungIssues(xrInvoice, { ...xrCompany, vat_number: '', tax_number: '' }, xrClient, xrItems)).includes('error:company.vat_number'));
