@@ -97,7 +97,7 @@ server {
   Datenbankserver (etwa über `COPY … TO PROGRAM`). `scripts/db-app-role.sql` legt eine Rolle ohne Sonderrechte an und
   überträgt ihr Datenbank, Schema und alle Objekte. Migrationen, Seed-Reset, Backup und Restore laufen danach
   unverändert. **`deploy/belegbaum-host` erledigt das selbst:** bei `new`, vor jedem `update` (bestehende Instanzen
-  werden dabei umgestellt) und nach `zurueck`. Rolle und Passwort stehen als `PGUSER_APP`/`PGPASSWORD_APP` in
+  werden dabei umgestellt) und nach `rollback`. Rolle und Passwort stehen als `PGUSER_APP`/`PGPASSWORD_APP` in
   `instanz.env`; `PGPASSWORD` dort bleibt der Superuser für Sicherung und Rückweg und erreicht den App-Container nicht.
   **Docker Compose (`docker-compose.yml`)** legt die Rolle beim ersten Start auf leerem Volume an
   (`scripts/docker-db-init.sh`), wenn `PGPASSWORD_APP` in der `.env` steht; `scripts/docker-start.sh` verbindet die
@@ -436,7 +436,7 @@ Exit 2. Ein unerwarteter Absturz während `update` endet ebenfalls mit Exit 2.
 
 | Früher | Heute |
 |---|---|
-| `npm run db:check` | `npm run db:check` |
+| `npm run db:pruefen` | `npm run db:check` |
 | `node scripts/wartung.js` | `node scripts/maintenance.js` |
 | `pruefen`, `zurueck`, `protokoll`, `siegel`, `rueckweg-vermerken`, `hilfe` | `check`, `rollback`, `log`, `seal`, `record-rollback`, `help` |
 | `--schnell`, `--immer-sichern`, `--trotz-verbindungen`, `--trotz-werkzeug` | `--fast`, `--always-backup`, `--ignore-connections`, `--ignore-tools` |
