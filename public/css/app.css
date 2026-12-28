@@ -440,6 +440,13 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* ---------- Toast ---------- */
 #toast-root { position: fixed; bottom: 20px; inset-inline-end: 20px; z-index: 200; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
 #toast-root > * { pointer-events: auto; }
+/* Settings, Export & DATEV: accounts and the result of a DATEV download */
+.datev-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 14px; }
+.export-note { margin-top: 16px; padding: 12px 14px; background: var(--info-soft); border: 1px solid var(--info); border-radius: var(--radius-sm); }
+.export-note p, .export-note ul { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
+.export-note p + p, .export-note ul { margin-top: 6px; }
+.export-note ul { padding-inline-start: 20px; }
+
 /* Missing mandatory details (from the XRechnung check) */
 .need-note { background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin: 0 0 16px; font-weight: 600; }
 .field.need input, .field.need select { border-color: var(--warning-fill); box-shadow: 0 0 0 3px var(--warning-soft); }

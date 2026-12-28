@@ -3,6 +3,7 @@ import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, today
 import { at, getAdminLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n/admin.js';
 import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
+import { DATEV_ACCOUNTS } from '../datevAccounts.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
 /** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
@@ -1249,6 +1250,21 @@ async function renderPaymentsSettings(body, container) {
   });
 }
 
+const DATEV_REASONS = { tax_rate: 'settings.export.datev_skip.tax_rate', currency: 'settings.export.datev_skip.currency', vat_id: 'settings.export.datev_skip.vat_id', country: 'settings.export.datev_skip.country', split: 'settings.export.datev_skip.split', total: 'settings.export.datev_skip.total' };
+
+/** What the downloaded DATEV batch contains, and which documents are missing from it and why. */
+function datevResult(check) {
+  const list = (documents, intro) => (documents.length ? html`<p>${at(intro, { count: documents.length })}</p>
+      <ul>${documents.slice(0, 20).map((s) => html`<li>${at(`settings.export.datev_type.${s.type}`)} ${s.type === 'invoice' ? html`<a href="#/invoices/${s.id}">${s.number}</a>` : s.number}: ${at(DATEV_REASONS[s.reason])}</li>`)}</ul>
+      ${documents.length > 20 ? html`<p>${at('settings.export.datev_more', { count: documents.length - 20 })}</p>` : ''}` : '');
+  return html`<div class="export-note">
+    <p><strong>${at('settings.export.datev_count', { count: check.bookings })}</strong></p>
+    ${check.numbers_missing ? html`<p>${at('settings.export.datev_numbers_missing')}</p>` : ''}
+    ${list(check.skipped, 'settings.export.datev_skipped')}
+    ${list(check.review, 'settings.export.datev_review')}
+  </div>`;
+}
+
 async function renderExport(body, ctx) {
   const c = ctx.company;
   const from = `${new Date().getFullYear()}-01-01`;
@@ -1267,28 +1283,55 @@ async function renderExport(body, ctx) {
         <button class="btn" data-ex="products">${at('settings.export.products')}</button>
         <button class="btn primary" data-ex="datev">${at('settings.export.datev')}</button>
       </div>
+      <div id="datev-result" role="status"></div>
     </div>
     <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.export.datev_title')}</h2></div>
+      <p class="muted">${at('settings.export.datev_intro')}</p>
       <form id="datev-form">
-        <div class="form-row-3"><div class="field"><label>${at('settings.export.datev_consultant')}</label><input name="datev_consultant_number" value="${c.datev_consultant_number}"></div>
-        <div class="field"><label>${at('settings.export.datev_client')}</label><input name="datev_client_number" value="${c.datev_client_number}"></div>
-        <div class="field"><label>${at('settings.export.datev_revenue')}</label><input name="datev_account_revenue" value="${c.datev_account_revenue}"></div></div>
-        <div class="field" style="max-width:320px"><label>${at('settings.export.datev_debit')}</label><input name="datev_account_debit" value="${c.datev_account_debit}"></div>
+        <div class="form-row-3"><div class="field"><label for="datev-consultant">${at('settings.export.datev_consultant')}</label><input id="datev-consultant" name="datev_consultant_number" inputmode="numeric" maxlength="7" value="${c.datev_consultant_number}"></div>
+        <div class="field"><label for="datev-client">${at('settings.export.datev_client')}</label><input id="datev-client" name="datev_client_number" inputmode="numeric" maxlength="5" value="${c.datev_client_number}"></div>
+        <div class="field"><label for="datev-chart">${at('settings.export.datev_chart')}</label><select id="datev-chart" name="datev_chart">${['03', '04'].map((v) => html`<option value="${v}" ${c.datev_chart === v ? 'selected' : ''}>SKR ${v}</option>`)}</select></div></div>
+        <p class="muted">${at('settings.export.datev_accounts_hint')}</p>
+        <div class="datev-accounts">${Object.keys(DATEV_ACCOUNTS).map((name) => html`
+          <div class="field"><label for="${name}">${at(`settings.export.${name}`)}</label><input id="${name}" name="${name}" inputmode="numeric" maxlength="9" value="${c[name]}"></div>`)}
+        </div>
         <button class="btn primary" type="submit">${at('settings.export.datev_save')}</button>
       </form>
     </div>`;
+  const chart = $('#datev-chart', body);
+  const showDefaults = () => {
+    for (const [name, defaults] of Object.entries(DATEV_ACCOUNTS)) $(`#${name}`, body).placeholder = defaults[chart.value];
+  };
+  chart.onchange = showDefaults;
+  showDefaults();
   $$('[data-ex]', body).forEach((b) => {
-    b.onclick = () => {
+    b.onclick = async () => {
       const q = `?from=${$('#ex-from', body).value}&to=${$('#ex-to', body).value}`;
       const type = b.dataset.ex;
-      const names = { invoices: 'rechnungen.csv', expenses: 'ausgaben.csv', payments: 'zahlungen.csv', clients: 'kunden.csv', products: 'produkte.csv', datev: 'datev.csv' };
+      if (type === 'datev') {
+        const result = $('#datev-result', body);
+        result.innerHTML = '';
+        b.disabled = true;
+        try {
+          const check = (await api.get(`/exports/datev/check${q}`)).data;
+          await downloadPdf(`/exports/datev.csv${q}`, `EXTF_Buchungsstapel_${check.from}_${check.to}.csv`);
+          result.innerHTML = datevResult(check);
+        } catch (e) {
+          toast(e.message, 'error');
+        } finally {
+          b.disabled = false;
+        }
+        return;
+      }
+      const names = { invoices: 'rechnungen.csv', expenses: 'ausgaben.csv', payments: 'zahlungen.csv', clients: 'kunden.csv', products: 'produkte.csv' };
       dl(`/exports/${type}.csv${q}`, names[type]);
     };
   });
   $('#datev-form', body).onsubmit = async (e) => {
     e.preventDefault();
     await api.put('/settings/company', formToObject(e.target));
+    Object.assign(c, formToObject(e.target));
     toast(at('settings.export.toast.datev_saved'), 'success');
   };
 }

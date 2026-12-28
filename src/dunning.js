@@ -181,6 +181,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
     unit_price: it.unit_price,
     tax_rate: it.tax_rate,
     discount: it.discount,
+    // Keeps the deduction of a deposit out of the document discount
+    deposit_invoice_id: it.deposit_invoice_id,
   }));
   const label = mailLocale(locale) === 'en' ? 'Dunning fee' : 'Mahngebühr';
   mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0 });
@@ -198,8 +200,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
   let order = 0;
   for (const it of calc.items) {
     await db.run(
-      `INSERT INTO invoice_items (invoice_id, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO invoice_items (invoice_id, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order, deposit_invoice_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
       invoiceId,
       it.product_id || null,
       it.description || '',
@@ -208,7 +210,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
       it.tax_rate,
       it.discount,
       it.line_total,
-      order++
+      order++,
+      it.deposit_invoice_id || null
     );
   }
   await recalcInvoicePayment(invoiceId);
