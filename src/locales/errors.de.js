@@ -264,6 +264,7 @@ const MESSAGES = {
   'Invalid status': 'Ungültiger Status',
   'Invalid status – allowed: {0}': 'Ungültiger Status – erlaubt: {0}',
   'Invalid subject': 'Ungültiger Betreff',
+  'Subject and message must be text.': 'Betreff und Nachricht müssen Text sein.',
   'Invalid tax rate': 'Ungültiger Steuersatz',
   'Invalid transactions (date YYYY-MM-DD and amount required)': 'Ungültige Umsätze (Datum JJJJ-MM-TT und Betrag erforderlich)',
   'Invalid two-factor code': 'Ungültiger Zwei-Faktor-Code',

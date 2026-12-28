@@ -73,3 +73,19 @@ test('an unusable recipient is a failed mail: nothing is sent and the invoice st
   assert.equal(entry.status, 'failed');
   assert.ok(entry.error);
 });
+
+test('subject and message are text: anything else is refused, and the mail module never treats it as a source', opts, async () => {
+  const before = smtp.mails.length;
+  const inv = await draftFor('billing@example.org');
+  for (const body of [{ body: { path: __filename } }, { body: ['x'] }, { subject: { path: __filename } }]) {
+    const res = await owner.post(`/api/invoices/${inv.id}/email`, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+  }
+  assert.equal(smtp.mails.length, before);
+  assert.equal((await owner.get(`/api/invoices/${inv.id}`)).data.data.status, 'draft');
+
+  const row = await db.get('SELECT * FROM companies WHERE id=?', company.id);
+  await require('../../src/mailer').sendMail(row, { to: 'billing@example.org', subject: 'x', text: /** @type {any} */ ({ path: __filename }) });
+  assert.equal(smtp.mails.length, before + 1);
+  assert.match(smtp.mails[before].data, /\[object Object\]/);
+});
