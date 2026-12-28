@@ -486,7 +486,7 @@ async function renderEmail(body, ctx) {
       <p class="muted mt-0" style="max-width:70ch">${at('settings.email.templates_intro')}</p>
       <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.field.type')}</th><th>${at('common.field.name')}</th><th>${at('settings.field.subject')}</th><th></th></tr></thead>
       <tbody>
-        ${tpl.data.map((t) => html`<tr><td><strong>${templateKind(t.kind)}</strong></td><td>${t.name || '–'}${t.is_default ? html` <span class="badge paid">${at('settings.email.in_use')}</span>` : ''}</td><td>${t.subject}</td><td class="right"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
+        ${tpl.data.map((t) => html`<tr><td><strong>${templateKind(t.kind)}</strong></td><td>${t.name || '–'}${t.is_default ? html` <span class="badge paid">${at('settings.email.in_use')}</span>` : ''}</td><td>${t.subject}</td><td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-edittpl="${t.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deltpl="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}
         ${tpl.defaults.filter((t) => TEMPLATE_KINDS.includes(t.kind)).map((t) => html`<tr><td><strong>${templateKind(t.kind)}</strong></td><td class="muted">${at('settings.email.builtin')}${tpl.data.some((own) => own.kind === t.kind && own.is_default) ? '' : html` <span class="badge paid">${at('settings.email.in_use')}</span>`}</td><td class="muted">${t.subject}</td><td></td></tr>`)}
       </tbody></table></div>
       <button class="btn mt-16" id="new-tpl">${icon('plus')} ${at('settings.email.new_template')}</button>
@@ -543,7 +543,7 @@ async function renderSnippets(body) {
       <p class="muted mt-0" style="max-width:70ch">${at('snippets.intro')}</p>
       ${list.length ? html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('snippets.field.name')}</th><th>${at('snippets.field.place')}</th><th>${at('snippets.field.body')}</th><th></th></tr></thead>
       <tbody>${list.map((s) => html`<tr><td><strong>${s.name}</strong></td><td>${placeLabel(s.field)}</td><td class="muted">${s.body.length > 90 ? `${s.body.slice(0, 90)}…` : s.body}</td>
-        <td class="right"><button class="btn ghost sm" data-edit="${s.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-del="${s.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
+        <td class="right" style="white-space:nowrap"><button class="btn ghost sm" data-edit="${s.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-del="${s.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
         : html`<p class="mb-0">${at('snippets.empty')}</p>`}
     </div>`;
   labelStackTables(body);
