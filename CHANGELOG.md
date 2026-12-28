@@ -20,6 +20,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 - Five more expense categories: subcontractors, advertising, insurance/fees, tax and legal advice, VAT to the tax office.
 - Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
   opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.
+- Draft of a project page in German and English (`website/`, `npm run site:build`) with pictures, installation, the guides and
+  the manual. It is built from `docs/`, loads nothing from other servers and is not published yet: `docs/projektseite.md`.
+- Belegbaum has its own logo, a document standing like a tree on its own ground, and a slogan: "All your paperwork on one
+  tree." It appears in the app (both looks), in the browser tab, in the README with its film and pictures, and in the
+  preview image. The rules are in `docs/marke.md`. Your company logo on documents and in the customer portal is unchanged.
 
 ### Fixed
 

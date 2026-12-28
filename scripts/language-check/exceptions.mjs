@@ -26,6 +26,16 @@ export const exceptions = [
     reason: 'translation files: this is where the German texts for users belong',
   },
   {
+    files: ['website/texts/**'],
+    reason: 'texts of the project page in German and English; the English file names the German guides it links to',
+  },
+  {
+    files: ['website/**', 'test/website.test.js'],
+    kinds: ['string'],
+    words: ['datenschutz', 'erkunden', 'für', 'kleinunternehmer', 'mit', 'mitwirkende', 'ohne', 'rechnung', 'rechnungen', 'schnellstart', 'selbst', 'später'],
+    reason: 'addresses of German pages, file names and headings in docs/, the example address and a button of the app',
+  },
+  {
     files: ['scripts/readme_sprachen.py', 'scripts/readme_bereiche.py', 'scripts/readme-bereiche', '.github/workflows/readme-*.yml'],
     reason: 'comes from a template outside this repository and is replaced from there',
   },

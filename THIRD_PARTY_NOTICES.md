@@ -10,10 +10,11 @@ As of: 2026-11-30
 | File(s) | Origin | Licence | Redistribution |
 |---|---|---|---|
 | `src/fonts/LiberationSans-Regular.ttf`, `src/fonts/LiberationSans-Bold.ttf` | Liberation Fonts 2.1.5 (Red Hat; glyphs by Google/Arimo), taken from the Debian package `fonts-liberation` 1:2.1.5-3, <https://github.com/liberationfonts> | SIL Open Font License 1.1, full text in `src/fonts/LICENSE` | allowed, also embedded in generated PDFs; the fonts must not be sold on their own, and derived fonts must not be called "Liberation". The OFL does not apply to documents created with the fonts. |
+| `public/fonts/archivo-latin.woff2`, `public/fonts/archivo-latin-ext.woff2` | Archivo, © The Archivo Project Authors, <https://github.com/Omnibus-Type/Archivo> | SIL Open Font License 1.1, full text in `public/fonts/LICENSE` | allowed, also on the project page, which ships the licence text; the fonts must not be sold on their own. |
 | `test/fixtures/einvoice/peppol-ubl-mustang.xml`, `test/fixtures/einvoice/zugferd-pdfbox.pdf` | generated with the Mustang validator 2.17.0 (<https://www.mustangproject.org>, Apache-2.0) from our own, fictitious sample data (see `test/fixtures/einvoice/README.md`) | part of this project (MIT); the tool does not pass a licence on to its output | allowed |
 
-The repository contains no other third-party files (icons, images, bundled libraries, XSD or Schematron files). The
-frontend (`public/`) is our own code without embedded third-party libraries.
+The browser library driver.js lies in `public/vendor/`, with origin and licence (MIT) in `public/vendor/README.md`. The
+repository contains no other third-party files (icons, images, XSD or Schematron files).
 
 ## Obtained at runtime or for checks
 

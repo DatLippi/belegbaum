@@ -84,6 +84,9 @@ test('snippets: create, change, delete; values are checked', opts, async () => {
   }
   assert.equal((await as.owner.del(`/api/text-snippets/${id}`)).status, 200);
   assert.equal((await as.owner.del(`/api/text-snippets/${id}`)).status, 404);
+  // Every change is in the log, the refused ones are not
+  const logged = await db.all("SELECT action FROM activity_log WHERE company_id=? AND entity='text_snippet' AND entity_id=? ORDER BY id", company.id, id);
+  assert.deepEqual(logged.map((l) => l.action), ['created', 'updated', 'deleted']);
 });
 
 test('snippets: whoever sees documents reads them, only the administration changes them, other companies see nothing', opts, async () => {

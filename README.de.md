@@ -1,9 +1,18 @@
-<!-- translated-from: README.md sha256:caf6e415a380 -->
+<!-- translated-from: README.md sha256:9392ae2100c8 -->
 # Belegbaum
 
 <!-- languages:start -->
 [English](README.md) · **Deutsch** · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
 <!-- languages:end -->
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo/belegbaum-logo-dark.svg">
+    <img src="docs/media/logo/belegbaum-logo-light.svg" alt="Belegbaum" width="360">
+  </picture>
+  <br>
+  <strong>Alle Belege, ein Baum.</strong>
+</p>
 
 <p align="center">
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: Rechnung schreiben, als E-Rechnung senden, Bankzahlung zuordnen, und jede Änderung landet in einer Hash-Kette" width="800"></a>

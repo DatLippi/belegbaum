@@ -5,6 +5,15 @@
 <!-- languages:end -->
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo/belegbaum-logo-dark.svg">
+    <img src="docs/media/logo/belegbaum-logo-light.svg" alt="Belegbaum" width="360">
+  </picture>
+  <br>
+  <strong>All your paperwork on one tree.</strong>
+</p>
+
+<p align="center">
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: write an invoice, send it as an e-invoice, match the bank payment, and every change lands in a hash chain" width="800"></a>
 </p>
 

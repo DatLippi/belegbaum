@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { assertCan } = require('../permissions');
+const { log } = require('../utils');
 const router = express.Router();
 
 /** Where a snippet is offered: notes, payment terms or footer of a document, a mail, or everywhere (empty). */
@@ -36,6 +37,7 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   const values = snippetValues(req.body || {});
   const info = await db.run('INSERT INTO text_snippets (company_id, name, body, field) VALUES (?,?,?,?)', req.company.id, ...values);
+  await log(req.company.id, req.user.id, 'text_snippet', info.lastInsertRowid, 'created', `Textbaustein „${values[0]}“ angelegt`);
   res.status(201).json({ data: await db.get('SELECT * FROM text_snippets WHERE id=? AND company_id=?', info.lastInsertRowid, req.company.id) });
 });
 
@@ -44,12 +46,15 @@ router.put('/:id', async (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Text snippet not found' });
   const values = snippetValues(req.body || {}, existing);
   await db.run('UPDATE text_snippets SET name=?, body=?, field=? WHERE id=? AND company_id=?', ...values, existing.id, req.company.id);
+  await log(req.company.id, req.user.id, 'text_snippet', existing.id, 'updated', `Textbaustein „${values[0]}“ geändert`);
   res.json({ data: await db.get('SELECT * FROM text_snippets WHERE id=? AND company_id=?', existing.id, req.company.id) });
 });
 
 router.delete('/:id', async (req, res) => {
-  const result = await db.run('DELETE FROM text_snippets WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!result.changes) return res.status(404).json({ error: 'Text snippet not found' });
+  const existing = await db.get('SELECT id, name FROM text_snippets WHERE id=? AND company_id=?', req.params.id, req.company.id);
+  if (!existing) return res.status(404).json({ error: 'Text snippet not found' });
+  await db.run('DELETE FROM text_snippets WHERE id=? AND company_id=?', existing.id, req.company.id);
+  await log(req.company.id, req.user.id, 'text_snippet', existing.id, 'deleted', `Textbaustein „${existing.name}“ gelöscht`);
   res.json({ ok: true });
 });
 

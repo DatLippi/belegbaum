@@ -1,7 +1,7 @@
 """Belegbaum – 20-second README film (cinetic-studio, Skia renderer).
 
 One invoice travels through the app's areas; the head band takes each area's colour
-(Sales green, Finance blue, System grey), and the colours finally grow into the Belegbaum mark.
+(Sales green, Finance blue, System grey), and the app finally becomes the Belegbaum mark.
 
 Run:  CINETIC_SCRIPTS=<cinetic-studio>/scripts python film.py render out/picture.mp4
       (needs numpy, skia-python, opencv-python-headless, scipy, ffmpeg;
@@ -151,7 +151,7 @@ def area_state(t):
 def sidebar(c, t):
     c.drawRect(rect(0, 0, SB, AH), paint(SIDEBAR))
     # logo row
-    mark(c, 20, 22, 30, 1.0)
+    mark(c, 20, 23, 28, tile=False)
     text(c, "Belegbaum", 60, 44, "x", 19, 0xFFFFFFFF)
     c.drawLine(0, BAND, SB, BAND, paint(SIDE_LINE, stroke=1))
     idx, prog = area_state(t)
@@ -514,31 +514,39 @@ def archive(c, t, alpha=1.0):
 
 
 # ---------------------------------------------------------------- mark
-def mark(c, x, y, size, grow=1.0, parts=None):
-    """public/img/belegbaum-mark.svg; parts = progress of (trunk, b1, b2, b3, base) for the build."""
+def mark(c, x, y, size, tile=True, parts=None):
+    """tile: public/img/belegbaum-icon.svg, else public/img/belegbaum-mark.svg in white (as in the sidebar);
+    parts = progress of (ground, trunk, sheet, line 1, line 2) for the build."""
     s = size / 32
-    parts = parts or (1, 1, 1, 1, 1)
+    ground, trunk, sheet, l1, l2 = parts or (1, 1, 1, 1, 1)
+    if tile:
+        x0, x1, top, cut, foot, base, gx, gw = 8, 24, 4, 6, 20, 24, 4, 24
+        lines = ((12, 10, 8, l1), (16, 14, 4, l2))
+    else:
+        x0, x1, top, cut, foot, base, gx, gw = 6, 26, 0, 8, 22, 28, 0, 32
+        lines = ((10, 10, 12, l1), (16, 16, 6, l2))
+    white = paint(0xFFFFFFFF)
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    c.drawRRect(rrect(0, 0, 32, 32, 3), paint(0xFF1D5B3E))
-    tr = parts[0]
-    c.drawRect(rect(14.5, 26 - 19 * tr, 3, 19 * tr), paint(0xFFF2C230))
-    for p, pts, col in (
-            (parts[1], [(16, 15.2), (8.6, 7.8), (10.7, 5.7), (16, 11)], 0xFF7CC48F),
-            (parts[2], [(16, 19.2), (23.4, 11.8), (21.3, 9.7), (16, 15)], 0xFF7CC0EA),
-            (parts[3], [(16, 23.2), (9.6, 16.8), (11.7, 14.7), (16, 19)], 0xFFF0A24A)):
-        if p <= 0:
-            continue
-        ox, oy = (pts[0][0] + pts[3][0]) / 2, (pts[0][1] + pts[3][1]) / 2
+    if tile:
+        c.drawRect(rect(0, 0, 32, 32), paint(SIDEBAR))
+    c.drawRect(rect(16 - gw / 2 * ground, base, gw * ground, 4), white)
+    if trunk > 0:  # overlaps ground and sheet a little, otherwise a hairline shows between them
+        c.drawRect(rect(14, base - (base - foot) * trunk - .3, 4, (base - foot) * trunk + .6), white)
+    if sheet > 0:
+        c.save()
+        c.clipRect(rect(0, foot - (foot - top) * sheet, 32, (foot - top) * sheet), True)
         path = skia.Path()
-        for i, (px, py) in enumerate(pts):
-            X, Y = ox + (px - ox) * p, oy + (py - oy) * p
-            (path.moveTo if i == 0 else path.lineTo)(X, Y)
+        path.moveTo(x0, top)
+        for px, py in ((x1 - cut, top), (x1, top + cut), (x1, foot), (x0, foot)):
+            path.lineTo(px, py)
         path.close()
-        c.drawPath(path, paint(col))
-    if parts[4] > 0:
-        c.drawRect(rect(16 - 7 * parts[4], 25, 14 * parts[4], 2), paint(0xFFF4F3EE))
+        c.drawPath(path, white)
+        c.restore()
+    for lx, ly, lw, p in lines:
+        if p > 0:
+            c.drawRect(rect(lx, ly, lw * p, 2), paint(SIDEBAR))
     c.restore()
 
 
@@ -603,7 +611,7 @@ def scene(t, frame):
         Wd, Hd = mix(sw, ICON, m), mix(sh, ICON, m)
         c.save()
         c.drawRect(rect(X + 10, Y + 18, Wd, Hd), paint(0xFF14281E, .16 * (1 - m), blur=18))
-        c.clipRRect(rrect(X, Y, Wd, Hd, mix(3, 3 * ICON / 32, m)), True)
+        c.clipRRect(rrect(X, Y, Wd, Hd, mix(3, 0, m)), True)
         c.translate(X, Y)
         c.scale(Wd / AW, Hd / AH)
         c.drawRect(rect(0, 0, AW, AH), paint(BG))
@@ -631,8 +639,10 @@ def scene(t, frame):
             c.restore()
         tg = arr(t, 17.1, 17.6)
         if tg > 0:
+            text(c, "All your paperwork on one tree.",
+                 960, gy + ICON + 98 + 10 * (1 - tg), "b", 44, TEXT, tg, "c")
             text(c, "Self-hosted invoicing with e-invoices and a write-once archive · MIT",
-                 960, gy + ICON + 98 + 10 * (1 - tg), "r", 32, MUTED, tg, "c")
+                 960, gy + ICON + 160 + 10 * (1 - tg), "r", 32, MUTED, tg, "c")
     headline(c, t)
     img = _surface.makeImageSnapshot()
     return img.toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].copy()

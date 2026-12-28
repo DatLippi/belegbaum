@@ -8,6 +8,7 @@ node_modules/
 .claude/
 floorplan/
 test/
+website/
 *.log
 .DS_Store
 work/
