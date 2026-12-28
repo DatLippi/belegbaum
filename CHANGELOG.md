@@ -31,6 +31,7 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- `CONTRIBUTING.md`, `SECURITY.md` and the templates for issues and pull requests are in English.
 - `deploy/belegbaum-host` has English commands, options and output (`setup`, `new`, `backup`, `check`, `rollback` …; `help`
   lists them). The former German names keep working, also in timers and in an existing `instanz.env`. Folders, files and
   image tags on the server keep their names. The Compose files are now called `deploy/instance.compose.yml` and

@@ -1,48 +1,47 @@
-# Sicherheitsrichtlinie
+# Security policy
 
-Belegbaum verarbeitet Rechnungs-, Kunden- und Zahlungsdaten. Sicherheitsmeldungen haben deshalb Vorrang vor neuen
-Funktionen.
+Belegbaum processes invoice, customer and payment data. Security reports therefore take priority over new features.
 
-## Unterstützte Versionen
+## Supported versions
 
-Es gibt noch keine Release-Linien. Sicherheitskorrekturen erscheinen auf `main`; selbst gehostete Installationen
-aktualisieren zeitnah auf den aktuellen Stand.
+There are no release lines yet. Security fixes appear on `main`; self-hosted installations should update to the current
+state promptly.
 
-## Sicherheitslücke melden
+## Reporting a vulnerability
 
-Bitte keine öffentlichen Issues für Sicherheitslücken anlegen. Stattdessen vertraulich über GitHub melden: im Repository
-den Reiter **Security** öffnen und **Report a vulnerability** wählen (Private vulnerability reporting).
+Please do not open public issues for security vulnerabilities. Report them confidentially through GitHub instead: open
+the **Security** tab of the repository and choose **Report a vulnerability** (private vulnerability reporting).
 
-Hilfreich sind:
+It helps to include:
 
-- betroffener Endpunkt bzw. betroffene Datei und Commit,
-- Schritte zum Nachvollziehen, möglichst mit den Demo-Daten aus `npm run seed`,
-- Auswirkung, etwa Zugriff auf eine fremde Firma, Umgehung der Periodensperre oder Manipulation der Hash-Kette.
+- the affected endpoint or file, and the commit,
+- steps to reproduce, if possible with the demo data from `npm run seed`,
+- the impact, such as access to another company, a way around the period lock or manipulation of the hash chain.
 
-Der Eingang wird in der Regel innerhalb weniger Werktage bestätigt. Den Zeitpunkt einer Veröffentlichung stimmen wir mit
-der meldenden Person ab.
+We usually confirm a report within a few working days. We agree on the time of publication with the person who reported
+it.
 
-## Besonders relevante Bereiche
+## Areas of particular interest
 
-- **Mandantentrennung:** Zugriff auf Daten einer anderen Firma (`req.company.id`, `assertOwned()`).
-- **GoBD-Unveränderbarkeit:** `audit_chain` und `archive_documents` (WORM-Trigger, Hash-Kette).
-- **Authentifizierung:** Sitzungs-Cookies, API-Tokens (`blb_…`), App-Sitzungen (`blr_…`), 2FA, Login des Kundenportals.
-- **Gespeicherte Zugangsdaten:** Schlüssel der Zahlungsanbieter, SMTP- und IMAP-Passwörter, TOTP-Secrets (AES-256-GCM,
+- **Tenant separation:** access to data of another company (`req.company.id`, `assertOwned()`).
+- **GoBD immutability:** `audit_chain` and `archive_documents` (WORM triggers, hash chain).
+- **Authentication:** session cookies, API tokens (`blb_…`), app sessions (`blr_…`), 2FA, sign-in to the customer portal.
+- **Stored credentials:** keys of the payment providers, SMTP and IMAP passwords, TOTP secrets (AES-256-GCM,
   `src/secretBox.js`).
-- **Instanzweite Funktionen:** Backup, Restore und Überwachung hinter `requireInstanceAdmin`.
-- **Ausgehende Verbindungen:** Webhooks, SMTP und IMAP nur über den SSRF-Schutz (`src/netGuard.js`).
-- **Frontend und HTTP:** CSP ohne Inline-Skripte, CSRF-Prüfung (`src/securityHeaders.js`), `html`-Tag
+- **Instance-wide functions:** backup, restore and monitoring behind `requireInstanceAdmin`.
+- **Outgoing connections:** webhooks, SMTP and IMAP only through the SSRF protection (`src/netGuard.js`).
+- **Frontend and HTTP:** CSP without inline scripts, CSRF check (`src/securityHeaders.js`), `html` tag
   (`public/js/ui.js`).
-- **E-Rechnungs-Import:** hochgeladene XML- und PDF-Dateien (`src/xml.js` ohne DOCTYPE und Entitäten,
-  `src/einvoiceImport.js` mit Größen- und Entpackgrenzen).
+- **E-invoice import:** uploaded XML and PDF files (`src/xml.js` without DOCTYPE and entities, `src/einvoiceImport.js`
+  with limits for size and unpacking).
 
-## Betrieb
+## Operation
 
-- `BELEGBAUM_SECRET` muss im Produktivbetrieb gesetzt und stark sein; sonst bricht der Start ab.
-- `BELEGBAUM_SECRET` nicht wechseln: Daraus wird der Schlüssel für gespeicherte Zugangsdaten abgeleitet. Was nach einem
-  unvermeidbaren Wechsel zu tun ist, steht in [`docs/betrieb.md`](docs/betrieb.md#belegbaum_secret).
-- `.env` nie einchecken.
-- Abhängigkeiten hält Dependabot aktuell (`.github/dependabot.yml`); die CI bricht bei bekannten Schwachstellen hoher
-  Stufe ab.
+- `BELEGBAUM_SECRET` must be set and strong in production; otherwise the server refuses to start.
+- Do not change `BELEGBAUM_SECRET`: the key for stored credentials is derived from it. What to do after an unavoidable
+  change is described in [`docs/betrieb.md`](docs/betrieb.md#belegbaum_secret) (German).
+- Never commit `.env`.
+- Dependabot keeps the dependencies up to date (`.github/dependabot.yml`); the CI fails on known vulnerabilities of high
+  severity.
 
-Anleitung für den sicheren Betrieb: [`docs/betrieb.md`](docs/betrieb.md).
+Guide to secure operation (German): [`docs/betrieb.md`](docs/betrieb.md).
