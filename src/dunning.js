@@ -255,7 +255,7 @@ async function sendReminder(company, invoice, level) {
   if (!claim) return { invoice_id: invoice.id, level: level.level, status: 'skipped', fee: 0, interest };
   const mail = to
     ? await sendMail(company, { to, subject, text: body, entity: 'invoice', entityId: invoice.id })
-    : { status: 'failed', error: 'Keine E-Mail-Adresse' };
+    : { status: 'failed', error: 'No email address' };
   // Fee only for a delivered reminder and only in an open period (it changes the invoice amount, GoBD)
   const delivered = mail.status !== 'failed';
   const fee = delivered && Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0;

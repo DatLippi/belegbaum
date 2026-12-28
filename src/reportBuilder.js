@@ -92,16 +92,22 @@ const EN = {
   periods: { year: 'Year', quarter: 'Quarter', month: 'Month' },
 };
 
-/** German labels (fields, operators, functions, periods, data sources) → English ones, for error messages. */
-function labelTermsEn() {
+/**
+ * English field name for an error message. "Billable" stands for two German fields: `billable` of expenses is
+ * "Weiterberechenbar", that of time entries "Abrechenbar" – so the message names the data source as well.
+ */
+const errorField = (ent, key) => (key === 'billable' && ent === ENTITIES.expenses ? 'Billable (expense)' : EN.fields[key]);
+
+/** English labels (fields, operators, functions, periods, data sources) → German ones, for error messages. */
+function labelTermsDe() {
   const map = new Map();
   for (const [ek, ent] of Object.entries(ENTITIES)) {
-    map.set(ent.label, EN.entities[ek]);
-    for (const [key, f] of Object.entries(ent.fields)) if (EN.fields[key]) map.set(f.label, EN.fields[key]);
+    map.set(EN.entities[ek], ent.label);
+    for (const [key, f] of Object.entries(ent.fields)) if (EN.fields[key]) map.set(errorField(ent, key), f.label);
   }
-  for (const id of OPS) map.set(OP_LABEL[id], EN.ops[id]);
-  for (const id of FUNCS) map.set(FUNC_LABEL[id], EN.funcs[id]);
-  for (const id of Object.keys(PERIODS)) map.set(PERIODS[id].label, EN.periods[id]);
+  for (const id of OPS) map.set(EN.ops[id], OP_LABEL[id]);
+  for (const id of FUNCS) map.set(EN.funcs[id], FUNC_LABEL[id]);
+  for (const id of Object.keys(PERIODS)) map.set(EN.periods[id], PERIODS[id].label);
   return map;
 }
 
@@ -302,7 +308,7 @@ const ENTITIES = {
   },
 };
 
-/** Error in the definition → HTTP 400 with a German message. */
+/** Error in the definition → HTTP 400 with a message for the user. */
 class ReportDefinitionError extends Error {
   constructor(message) {
     super(message);
@@ -319,87 +325,87 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const show = (v) => JSON.stringify(String(v)).slice(0, 60);
 
 function checkDate(v, what) {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad(`${what}: Datum im Format JJJJ-MM-TT erwartet.`);
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad(`${what}: date in the format YYYY-MM-DD expected.`);
   const d = new Date(v + 'T00:00:00Z');
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) bad(`${what}: ungültiges Datum ${show(v)}.`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) bad(`${what}: invalid date ${show(v)}.`);
   return v;
 }
 
 function scalar(type, v, what) {
   if (type === 'number') {
-    if (v === '' || v === null || typeof v === 'boolean' || (typeof v !== 'number' && typeof v !== 'string')) bad(`${what}: Zahl erwartet.`);
+    if (v === '' || v === null || typeof v === 'boolean' || (typeof v !== 'number' && typeof v !== 'string')) bad(`${what}: number expected.`);
     const n = Number(v);
-    if (!Number.isFinite(n) || Math.abs(n) > 1e12) bad(`${what}: ungültige Zahl ${show(v)}.`);
+    if (!Number.isFinite(n) || Math.abs(n) > 1e12) bad(`${what}: invalid number ${show(v)}.`);
     return n;
   }
   if (type === 'date') return checkDate(v, what);
   if (type === 'bool') {
     if (v === true || v === 'true') return true;
     if (v === false || v === 'false') return false;
-    return bad(`${what}: Wahrheitswert (true/false) erwartet.`);
+    return bad(`${what}: boolean (true/false) expected.`);
   }
-  if (typeof v !== 'string' && typeof v !== 'number') bad(`${what}: Text erwartet.`);
+  if (typeof v !== 'string' && typeof v !== 'number') bad(`${what}: text expected.`);
   const s = String(v);
-  if (s.length > MAX_TEXT) bad(`${what}: Wert ist zu lang (max. ${MAX_TEXT} Zeichen).`);
+  if (s.length > MAX_TEXT) bad(`${what}: value is too long (max. ${MAX_TEXT} characters).`);
   return s;
 }
 
 function normalizeFilter(ent, f, i) {
   const what = `Filter ${i + 1}`;
-  if (!isObj(f)) bad(`${what}: Objekt mit field, op und value erwartet.`);
-  for (const k of Object.keys(f)) if (!['field', 'op', 'value'].includes(k)) bad(`${what}: unbekannte Angabe ${show(k)}.`);
-  if (typeof f.field !== 'string' || !has(ent.fields, f.field)) bad(`${what}: unbekanntes Feld ${show(f.field)}.`);
-  if (typeof f.op !== 'string' || !OPS.includes(f.op)) bad(`${what}: unbekannter Operator ${show(f.op)}.`);
+  if (!isObj(f)) bad(`${what}: object with field, op and value expected.`);
+  for (const k of Object.keys(f)) if (!['field', 'op', 'value'].includes(k)) bad(`${what}: unknown key ${show(k)}.`);
+  if (typeof f.field !== 'string' || !has(ent.fields, f.field)) bad(`${what}: unknown field ${show(f.field)}.`);
+  if (typeof f.op !== 'string' || !OPS.includes(f.op)) bad(`${what}: unknown operator ${show(f.op)}.`);
   const def = ent.fields[f.field];
-  if (!OPS_BY_TYPE[def.type].includes(f.op)) bad(`${what}: Operator „${OP_LABEL[f.op]}“ ist für das Feld „${def.label}“ nicht erlaubt.`);
+  if (!OPS_BY_TYPE[def.type].includes(f.op)) bad(`${what}: operator “${EN.ops[f.op]}” is not allowed for the field “${errorField(ent, f.field)}”.`);
   if (f.op === 'is_null') {
     const v = f.value === undefined || f.value === null ? true : scalar('bool', f.value, what);
     return { field: f.field, op: f.op, value: v };
   }
   if (f.op === 'in') {
-    if (!Array.isArray(f.value) || !f.value.length) bad(`${what}: Liste mit mindestens einem Wert erwartet.`);
-    if (f.value.length > MAX_IN_VALUES) bad(`${what}: höchstens ${MAX_IN_VALUES} Werte erlaubt.`);
+    if (!Array.isArray(f.value) || !f.value.length) bad(`${what}: list with at least one value expected.`);
+    if (f.value.length > MAX_IN_VALUES) bad(`${what}: at most ${MAX_IN_VALUES} values allowed.`);
     return { field: f.field, op: f.op, value: f.value.map((x) => scalar(def.type, x, what)) };
   }
   if (f.op === 'between') {
-    if (!Array.isArray(f.value) || f.value.length !== 2) bad(`${what}: „zwischen“ braucht genau zwei Werte.`);
+    if (!Array.isArray(f.value) || f.value.length !== 2) bad(`${what}: “between” needs exactly two values.`);
     return { field: f.field, op: f.op, value: f.value.map((x) => scalar(def.type, x, what)) };
   }
-  if (f.value === undefined || f.value === null) bad(`${what}: Wert fehlt.`);
+  if (f.value === undefined || f.value === null) bad(`${what}: value missing.`);
   return { field: f.field, op: f.op, value: scalar(def.type, f.value, what) };
 }
 
 /** group_by entry: "field", "field:month" or { field, period }. */
 function normalizeGroup(ent, g, i) {
-  const what = `Gruppierung ${i + 1}`;
+  const what = `Grouping ${i + 1}`;
   let field;
   let period = null;
   if (typeof g === 'string') {
     [field, period] = g.split(':');
     period = period || null;
   } else if (isObj(g)) {
-    for (const k of Object.keys(g)) if (!['field', 'period'].includes(k)) bad(`${what}: unbekannte Angabe ${show(k)}.`);
+    for (const k of Object.keys(g)) if (!['field', 'period'].includes(k)) bad(`${what}: unknown key ${show(k)}.`);
     field = g.field;
     period = g.period || null;
-  } else bad(`${what}: Feldname oder Objekt erwartet.`);
-  if (typeof field !== 'string' || !has(ent.fields, field)) bad(`${what}: unbekanntes Feld ${show(field)}.`);
+  } else bad(`${what}: field name or object expected.`);
+  if (typeof field !== 'string' || !has(ent.fields, field)) bad(`${what}: unknown field ${show(field)}.`);
   const def = ent.fields[field];
-  if (def.type === 'number') bad(`${what}: nach Zahlenfeld „${def.label}“ kann nicht gruppiert werden.`);
+  if (def.type === 'number') bad(`${what}: cannot group by number field “${errorField(ent, field)}”.`);
   if (period !== null) {
-    if (typeof period !== 'string' || !has(PERIODS, period)) bad(`${what}: unbekannter Zeitraum ${show(period)} (erlaubt: year, quarter, month).`);
-    if (def.type !== 'date') bad(`${what}: ein Zeitraum ist nur bei Datumsfeldern möglich.`);
+    if (typeof period !== 'string' || !has(PERIODS, period)) bad(`${what}: unknown period ${show(period)} (allowed: year, quarter, month).`);
+    if (def.type !== 'date') bad(`${what}: a period is only possible for date fields.`);
   }
   return period ? { field, period } : { field };
 }
 
 function normalizeMetric(ent, m, i) {
-  const what = `Kennzahl ${i + 1}`;
-  if (!isObj(m)) bad(`${what}: Objekt mit fn und field erwartet.`);
-  for (const k of Object.keys(m)) if (!['fn', 'field'].includes(k)) bad(`${what}: unbekannte Angabe ${show(k)}.`);
-  if (typeof m.fn !== 'string' || !FUNCS.includes(m.fn)) bad(`${what}: unbekannte Funktion ${show(m.fn)} (erlaubt: count, sum, avg, min, max).`);
+  const what = `Metric ${i + 1}`;
+  if (!isObj(m)) bad(`${what}: object with fn and field expected.`);
+  for (const k of Object.keys(m)) if (!['fn', 'field'].includes(k)) bad(`${what}: unknown key ${show(k)}.`);
+  if (typeof m.fn !== 'string' || !FUNCS.includes(m.fn)) bad(`${what}: unknown function ${show(m.fn)} (allowed: count, sum, avg, min, max).`);
   if (m.fn === 'count' && (m.field === undefined || m.field === null || m.field === '')) return { fn: 'count' };
-  if (typeof m.field !== 'string' || !has(ent.fields, m.field)) bad(`${what}: unbekanntes Feld ${show(m.field)}.`);
-  if (m.fn !== 'count' && ent.fields[m.field].type !== 'number') bad(`${what}: „${FUNC_LABEL[m.fn]}“ ist nur für Zahlenfelder möglich.`);
+  if (typeof m.field !== 'string' || !has(ent.fields, m.field)) bad(`${what}: unknown field ${show(m.field)}.`);
+  if (m.fn !== 'count' && ent.fields[m.field].type !== 'number') bad(`${what}: “${EN.funcs[m.fn]}” is only possible for number fields.`);
   return { fn: m.fn, field: m.field };
 }
 
@@ -411,56 +417,56 @@ const KNOWN_KEYS = ['entity', 'filters', 'group_by', 'metrics', 'columns', 'date
  * @param {any} input
  */
 function normalizeDefinition(input) {
-  if (!isObj(input)) bad('Die Auswertungsdefinition muss ein Objekt sein.');
-  for (const k of Object.keys(input)) if (!KNOWN_KEYS.includes(k)) bad(`Unbekannte Angabe in der Definition: ${show(k)}.`);
+  if (!isObj(input)) bad('The report definition must be an object.');
+  for (const k of Object.keys(input)) if (!KNOWN_KEYS.includes(k)) bad(`Unknown key in the definition: ${show(k)}.`);
   if (typeof input.entity !== 'string' || !ENTITY_KEYS.includes(input.entity)) {
-    bad(`Unbekannte Datenquelle ${show(input.entity)} (erlaubt: ${ENTITY_KEYS.join(', ')}).`);
+    bad(`Unknown data source ${show(input.entity)} (allowed: ${ENTITY_KEYS.join(', ')}).`);
   }
   const ent = ENTITIES[input.entity];
   const arr = (v, name, max) => {
     if (v === undefined || v === null) return [];
-    if (!Array.isArray(v)) bad(`„${name}“ muss eine Liste sein.`);
-    if (v.length > max) bad(`„${name}“: höchstens ${max} Einträge erlaubt.`);
+    if (!Array.isArray(v)) bad(`“${name}” must be a list.`);
+    if (v.length > max) bad(`“${name}”: at most ${max} entries allowed.`);
     return v;
   };
   const filters = arr(input.filters, 'filters', MAX_FILTERS).map((f, i) => normalizeFilter(ent, f, i));
   const rawGroups = arr(input.group_by, 'group_by', 100);
-  if (rawGroups.length > MAX_GROUPS) bad(`Höchstens ${MAX_GROUPS} Gruppierungen erlaubt.`);
+  if (rawGroups.length > MAX_GROUPS) bad(`At most ${MAX_GROUPS} groupings allowed.`);
   const group_by = rawGroups.map((g, i) => normalizeGroup(ent, g, i));
   const groupKeys = group_by.map(groupAlias);
-  if (new Set(groupKeys).size !== groupKeys.length) bad('Gruppierungen dürfen sich nicht wiederholen.');
+  if (new Set(groupKeys).size !== groupKeys.length) bad('Groupings must not repeat.');
   const metrics = arr(input.metrics, 'metrics', MAX_METRICS).map((m, i) => normalizeMetric(ent, m, i));
   const metricKeys = metrics.map(metricAlias);
-  if (new Set(metricKeys).size !== metricKeys.length) bad('Kennzahlen dürfen sich nicht wiederholen.');
+  if (new Set(metricKeys).size !== metricKeys.length) bad('Metrics must not repeat.');
 
   const columns = arr(input.columns, 'columns', MAX_COLUMNS).map((c, i) => {
-    if (typeof c !== 'string' || !has(ent.fields, c)) bad(`Spalte ${i + 1}: unbekanntes Feld ${show(c)}.`);
+    if (typeof c !== 'string' || !has(ent.fields, c)) bad(`Column ${i + 1}: unknown field ${show(c)}.`);
     return c;
   });
-  if (new Set(columns).size !== columns.length) bad('Spalten dürfen sich nicht wiederholen.');
-  if (columns.length && (group_by.length || metrics.length)) bad('Spalten sind nur ohne Gruppierung und Kennzahlen möglich (Einzelansicht).');
+  if (new Set(columns).size !== columns.length) bad('Columns must not repeat.');
+  if (columns.length && (group_by.length || metrics.length)) bad('Columns are only possible without grouping and metrics (detail view).');
 
   let date_field = ent.defaultDate;
   if (input.date_field !== undefined && input.date_field !== null && input.date_field !== '') {
     if (typeof input.date_field !== 'string' || !has(ent.fields, input.date_field) || ent.fields[input.date_field].type !== 'date') {
-      bad(`Zeitraumfeld ${show(input.date_field)} ist kein Datumsfeld dieser Datenquelle.`);
+      bad(`Period field ${show(input.date_field)} is not a date field of this data source.`);
     }
     date_field = input.date_field;
   }
   const from = input.from ? checkDate(input.from, 'Zeitraum von') : null;
   const to = input.to ? checkDate(input.to, 'Zeitraum bis') : null;
-  if (from && to && from > to) bad('Zeitraum: „von“ liegt nach „bis“.');
+  if (from && to && from > to) bad('Period: “from” is after “to”.');
 
   let exclude_drafts = true;
   if (input.exclude_drafts !== undefined && input.exclude_drafts !== null) {
-    if (typeof input.exclude_drafts !== 'boolean') bad('„exclude_drafts“ muss true oder false sein.');
+    if (typeof input.exclude_drafts !== 'boolean') bad('“exclude_drafts” must be true or false.');
     exclude_drafts = input.exclude_drafts;
   }
 
   let limit = DEFAULT_ROWS;
   if (input.limit !== undefined && input.limit !== null && input.limit !== '') {
     const n = Number(input.limit);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_ROWS) bad(`„limit“ muss eine ganze Zahl zwischen 1 und ${MAX_ROWS} sein.`);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_ROWS) bad(`“limit” must be a whole number between 1 and ${MAX_ROWS}.`);
     limit = n;
   }
 
@@ -469,11 +475,11 @@ function normalizeDefinition(input) {
   if (input.sort !== undefined && input.sort !== null && input.sort !== '') {
     let s = input.sort;
     if (typeof s === 'string') s = { field: s.replace(/^-/, ''), dir: s.startsWith('-') ? 'desc' : 'asc' };
-    if (!isObj(s)) bad('„sort“ muss ein Objekt mit field und dir sein.');
-    for (const k of Object.keys(s)) if (!['field', 'dir'].includes(k)) bad(`Sortierung: unbekannte Angabe ${show(k)}.`);
+    if (!isObj(s)) bad('“sort” must be an object with field and dir.');
+    for (const k of Object.keys(s)) if (!['field', 'dir'].includes(k)) bad(`Sorting: unknown key ${show(k)}.`);
     const dir = s.dir === undefined || s.dir === null ? 'asc' : s.dir;
-    if (dir !== 'asc' && dir !== 'desc') bad('Sortierung: Richtung muss asc oder desc sein.');
-    if (typeof s.field !== 'string' || !cols.some((c) => c.key === s.field)) bad(`Sortierung: unbekannte Spalte ${show(s.field)} (erlaubt: ${cols.map((c) => c.key).join(', ')}).`);
+    if (dir !== 'asc' && dir !== 'desc') bad('Sorting: direction must be asc or desc.');
+    if (typeof s.field !== 'string' || !cols.some((c) => c.key === s.field)) bad(`Sorting: unknown column ${show(s.field)} (allowed: ${cols.map((c) => c.key).join(', ')}).`);
     out.sort = { field: s.field, dir };
   } else out.sort = null;
   return out;
@@ -708,5 +714,5 @@ module.exports = {
   runReport,
   describe,
   outputColumns,
-  labelTermsEn,
+  labelTermsDe,
 };

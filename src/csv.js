@@ -22,14 +22,14 @@ function splitRecords(text, delim) {
   let cur = '';
   let q = false;
   const endCell = () => {
-    if (cells.length >= MAX_COLUMNS) throw tooLarge(`Maximal ${MAX_COLUMNS} Spalten pro Zeile erlaubt.`);
+    if (cells.length >= MAX_COLUMNS) throw tooLarge(`At most ${MAX_COLUMNS} columns per row allowed.`);
     cells.push(cur.trim().replace(/^\ufeff/, ''));
     cur = '';
   };
   const endRecord = () => {
     endCell();
     if (cells.some((v) => v !== '')) {
-      if (records.length >= MAX_RECORDS) throw tooLarge(`Maximal ${MAX_RECORDS - 1} Zeilen pro Import erlaubt. Bitte die Datei aufteilen.`);
+      if (records.length >= MAX_RECORDS) throw tooLarge(`At most ${MAX_RECORDS - 1} rows per import allowed. Please split the file.`);
       records.push(cells);
     }
     cells = [];
@@ -43,7 +43,7 @@ function splitRecords(text, delim) {
           i++;
         } else q = false;
       } else cur += ch;
-      if (cur.length > MAX_CELL) throw tooLarge(`Eine Zelle ist länger als ${MAX_CELL} Zeichen.`);
+      if (cur.length > MAX_CELL) throw tooLarge(`A cell is longer than ${MAX_CELL} characters.`);
     } else if (ch === '"') q = true;
     else if (ch === delim) endCell();
     else if (ch === '\n') endRecord();
@@ -52,7 +52,7 @@ function splitRecords(text, delim) {
       endRecord();
     } else {
       cur += ch;
-      if (cur.length > MAX_CELL) throw tooLarge(`Eine Zelle ist länger als ${MAX_CELL} Zeichen.`);
+      if (cur.length > MAX_CELL) throw tooLarge(`A cell is longer than ${MAX_CELL} characters.`);
     }
   }
   if (cur !== '' || cells.length) endRecord();

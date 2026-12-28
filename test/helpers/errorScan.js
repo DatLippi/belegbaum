@@ -1,87 +1,103 @@
 'use strict';
 
 /**
- * Reads the error messages from the source code (for test/errorMessages.test.js): `error: '…'` in JSON responses,
- * `httpError(4xx, '…')`, `Object.assign(new Error('…'), { status })`, `bad('…')` (report builder) and `new Error('…')`
- * in the importer (row errors). Template literals become patterns: `${…}` → `{0}`, `{1}` ….
+ * Reads the messages for users from the source code (for test/errorMessages.test.js): texts of errors
+ * (`new Error('…')`, `httpError(4xx, '…')`, `badInput('…')` …), the fields `error`, `message`, `reason` and `notice` of
+ * objects, notes of the e-invoice check and return values of helper functions that report a problem as text.
+ * Template literals become patterns: `${…}` → `{0}`, `{1}` …; texts joined with `+` count as one.
  */
 const fs = require('fs');
 const path = require('path');
+const espree = require('espree');
 
 const SRC = path.join(__dirname, '..', '..', 'src');
+
+/** Functions whose first or second argument is a message. */
+const CALLS = new Set(['Error', 'httpError', 'badInput', 'badRequest', 'tooLarge', 'unauthorized', 'importError', 'xmlError', 'lockError', 'bad', 'blockedError', 'PeriodLockedError', 'resolveStaleUpdate', 'confirmCode', 'err', 'warn']);
+const FIELDS = new Set(['error', 'message', 'reason', 'notice', 'duplicate']);
+/** Helper functions that return a problem as text (`null` = everything all right). */
+const RETURNING = new Set(['depositApplyError', 'quoteAcceptanceError', 'weakPassword', 'checkUrl', 'invalid', 'invalidWebhook']);
 
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) return e.name === 'fonts' ? [] : files(p);
+    if (e.isDirectory()) return ['fonts', 'locales', 'migrations'].includes(e.name) ? [] : files(p);
     return e.name.endsWith('.js') ? [p] : [];
   });
 }
 
-/** Content of a template literal → pattern with {0}, {1} … (nested `${…}` are left out). */
-function toPattern(body) {
-  let out = '';
-  let n = 0;
-  for (let i = 0; i < body.length; i++) {
-    if (body[i] === '$' && body[i + 1] === '{') {
-      let depth = 1;
-      i += 2;
-      while (i < body.length && depth) {
-        if (body[i] === '{') depth++;
-        else if (body[i] === '}') depth--;
-        i++;
-      }
-      i--;
-      out += `{${n++}}`;
-    } else out += body[i];
+/** Texts of an expression as patterns: both branches of a condition, joined texts as one. @returns {string[]} */
+function texts(node) {
+  if (!node) return [];
+  if (node.type === 'Literal') return typeof node.value === 'string' ? [node.value] : [];
+  if (node.type === 'TemplateLiteral') {
+    return [node.quasis.map((q, i) => q.value.cooked + (i < node.expressions.length ? `{${i}}` : '')).join('')];
   }
-  return out;
+  if (node.type === 'ConditionalExpression') return [...texts(node.consequent), ...texts(node.alternate)];
+  if (node.type === 'LogicalExpression') return [...texts(node.left), ...texts(node.right)];
+  if (node.type === 'BinaryExpression' && node.operator === '+') {
+    const [left] = texts(node.left);
+    const [right] = texts(node.right);
+    if (left === undefined) return [];
+    return [right === undefined ? left : left + right];
+  }
+  return [];
 }
 
-const STRING = String.raw`'((?:[^'\\]|\\.)*)'|\`((?:[^\`\\]|\\.)*)\``;
-const RULES = [
-  new RegExp(String.raw`\berror:\s*(?:${STRING})`, 'g'),
-  new RegExp(String.raw`httpError\(\s*\d{3}\s*,\s*(?:${STRING})`, 'g'),
-  new RegExp(String.raw`Object\.assign\(\s*new Error\(\s*(?:${STRING})\s*\)\s*,\s*\{\s*status`, 'g'),
-  new RegExp(String.raw`\bbad\(\s*(?:${STRING})`, 'g'),
-];
-const IMPORTER_RULES = [new RegExp(String.raw`new Error\(\s*(?:${STRING})`, 'g'), new RegExp(String.raw`message:\s*(?:${STRING})`, 'g')];
-// Error texts returned by helper functions or set by the central error handler
-const RETURN_RULE = new RegExp(String.raw`return\s+(?:${STRING})`, 'g');
-const HANDLER_RULE = new RegExp(String.raw`(?:message:|\|\||[?:])\s*(?:${STRING})`, 'g');
-const RETURNING_FUNCTIONS = ['depositApplyError', 'quoteAcceptanceError'];
+const calleeName = (node) => (node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' && !node.callee.computed ? node.callee.property.name : '');
 
-/** Body of a top-level function (up to the next line that contains only `}`). */
-function functionBody(text, name) {
-  const start = text.indexOf(`function ${name}(`);
-  if (start < 0) return '';
-  const end = text.indexOf('\n}\n', start);
-  return text.slice(start, end < 0 ? undefined : end);
+/** Every node of a syntax tree with the name of the function around it. */
+function walk(node, visit, fn = '') {
+  if (!node || typeof node.type !== 'string') return;
+  const name = node.type === 'FunctionDeclaration' ? node.id.name : fn;
+  visit(node, name);
+  for (const key of Object.keys(node)) {
+    const child = node[key];
+    if (Array.isArray(child)) child.forEach((c) => walk(c, visit, name));
+    else if (child && typeof child === 'object') walk(child, visit, name);
+  }
 }
+
+/** Only sentences and terms, no keys such as 'conflict' and no numbers. */
+const isText = (s) => /[a-z]{2}/i.test(s) && (/\s/.test(s.trim()) || /^[A-Z]/.test(s));
 
 /** @returns {Map<string, string[]>} pattern → places (file:line) */
 function scanMessages() {
   const found = new Map();
   for (const file of files(SRC)) {
-    const text = fs.readFileSync(file, 'utf8');
-    const base = path.basename(file);
-    /** @type {Array<[RegExp, string]>} rule + text to search */
-    const jobs = RULES.map((r) => [r, text]);
-    if (base === 'importer.js') for (const r of IMPORTER_RULES) jobs.push([r, text]);
-    if (base === 'errorHandler.js') jobs.push([HANDLER_RULE, text]);
-    if (base === 'documents.js') for (const fn of RETURNING_FUNCTIONS) jobs.push([RETURN_RULE, functionBody(text, fn)]);
-    for (const [rule, haystack] of jobs) {
-      for (const m of haystack.matchAll(rule)) {
-        const raw = m[1] !== undefined ? m[1].replace(/\\'/g, "'") : toPattern(m[2]);
-        // only sentences (capital letter/placeholder/quotation mark at the start and a space), no keys such as 'http'
-        if (!raw || !/[a-zäöüß]/i.test(raw) || !/\s/.test(raw.trim()) && !/^[A-ZÄÖÜ]/.test(raw)) continue;
-        const line = text.slice(0, text.indexOf(m[0])).split('\n').length;
-        const where = `${path.relative(path.join(SRC, '..'), file)}:${line}`;
-        found.set(raw, [...(found.get(raw) || []), where]);
+    const rel = path.relative(path.join(SRC, '..'), file);
+    // API description, command line and database set-up have no messages for users of the interface
+    if (['openapi.js', 'wartung.js', 'seed.js', 'securityChecks.js'].includes(path.basename(file))) continue;
+    const ast = espree.parse(fs.readFileSync(file, 'utf8'), { ecmaVersion: 'latest', loc: true });
+    const add = (node, list) => {
+      for (const s of list) if (isText(s)) found.set(s, [...(found.get(s) || []), `${rel}:${node.loc.start.line}`]);
+    };
+    walk(ast, (node, fn) => {
+      if ((node.type === 'CallExpression' || node.type === 'NewExpression') && CALLS.has(calleeName(node))) {
+        // console.warn/logger.warn write to the log
+        if (node.callee.type === 'MemberExpression') return;
+        for (const arg of node.arguments) add(node, texts(arg));
+      } else if (node.type === 'CallExpression' && calleeName(node) === 'push' && node.callee.type === 'MemberExpression' && node.callee.object.name === 'warnings') {
+        add(node, texts(node.arguments[0]));
+      } else if (node.type === 'Property' && !node.computed && FIELDS.has(node.key.name)) {
+        add(node, texts(node.value));
+      } else if (node.type === 'ReturnStatement' && RETURNING.has(fn)) {
+        add(node, texts(node.argument));
       }
-    }
+    });
   }
   return found;
 }
 
-module.exports = { scanMessages, toPattern };
+/** All texts in the source code as patterns, to find entries of the catalogue that nobody uses any more. */
+function allTexts() {
+  const all = new Set();
+  for (const file of files(SRC)) {
+    walk(espree.parse(fs.readFileSync(file, 'utf8'), { ecmaVersion: 'latest' }), (node) => {
+      if (['Literal', 'TemplateLiteral', 'BinaryExpression'].includes(node.type)) for (const s of texts(node)) all.add(s);
+    });
+  }
+  return all;
+}
+
+module.exports = { scanMessages, allTexts };

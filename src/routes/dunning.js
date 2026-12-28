@@ -17,7 +17,7 @@ router.put('/levels', async (req, res) => {
   const levels = Array.isArray(req.body?.levels) ? req.body.levels : [];
   const bad = levels.length > 10 || levels.some((l) => !l || typeof l !== 'object' || !(Number(l.fee) >= 0 && Number(l.fee) <= 1000) ||
     !(Number(l.days_after_due) >= 0 && Number(l.days_after_due) <= 3650) || String(l.subject || '').length > 500 || String(l.body || '').length > 20000);
-  if (bad) return res.status(400).json({ error: 'Ungültige Mahnstufen' });
+  if (bad) return res.status(400).json({ error: 'Invalid reminder levels' });
   await db.tx(async (t) => {
     await t.run('DELETE FROM reminder_levels WHERE company_id=?', req.company.id);
     for (const l of levels) {
@@ -68,14 +68,14 @@ router.post('/invoice/:id', async (req, res) => {
   const inv = await db.get(
     'SELECT *, (?::date - due_date) AS days_overdue FROM invoices WHERE id=? AND company_id=?', dunning.businessToday(), req.params.id, req.company.id
   );
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // As in the dunning run: only issued, open invoices with a due date (no drafts, cancellations, credit notes)
   const mahnbar =
     !['draft', 'cancelled', 'paid'].includes(inv.status) && Number(inv.balance) > 0 && (inv.invoice_type || 'invoice') === 'invoice' && inv.due_date;
-  if (!mahnbar) return res.status(400).json({ error: 'Diese Rechnung kann nicht gemahnt werden.' });
+  if (!mahnbar) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
   const levels = await dunning.getLevels(req.company.id);
   const level = await dunning.nextLevelFor(inv, levels);
-  if (!level) return res.status(400).json({ error: 'Für diese Rechnung ist derzeit keine Mahnstufe fällig.' });
+  if (!level) return res.status(400).json({ error: 'No dunning level is currently due for this invoice.' });
   res.json({ data: await dunning.sendReminder(req.company, inv, level) });
 });
 

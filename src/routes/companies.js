@@ -29,16 +29,16 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   // Read-only users (role in the current company) do not create new companies
-  if (req.companyRole === 'viewer') return res.status(403).json({ error: 'Nur-Lese-Zugriff: Neue Firmen können Sie nicht anlegen.' });
-  if (req.apiTokenScopes && !req.can('admin', 'write')) return res.status(403).json({ error: 'Keine Berechtigung: Dieser API-Token darf keine Firmen anlegen.' });
+  if (req.companyRole === 'viewer') return res.status(403).json({ error: 'Read-only access: you cannot create new companies.' });
+  if (req.apiTokenScopes && !req.can('admin', 'write')) return res.status(403).json({ error: 'Not permitted: this API token may not create companies.' });
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Firmenname ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Company name is required' });
   if (typeof b.name !== 'string' || b.name.length > 200 || (b.currency !== undefined && !/^[A-Za-z]{3}$/.test(String(b.currency)))) {
-    return res.status(400).json({ error: 'Ungültige Angaben' });
+    return res.status(400).json({ error: 'Invalid input' });
   }
   // Limit against mass creation through one account
   const own = await db.get("SELECT COUNT(*)::int AS n FROM company_users WHERE user_id=? AND role='owner'", req.user.id);
-  if (own.n >= 50) return res.status(400).json({ error: 'Höchstens 50 eigene Firmen je Konto' });
+  if (own.n >= 50) return res.status(400).json({ error: 'At most 50 own companies per account' });
   const company = await db.tx(async (t) => {
     const info = await t.run(
       `INSERT INTO companies (user_id, name, email, currency, invoice_terms, invoice_footer) VALUES (?,?,?,?,?,?)`,
@@ -57,7 +57,7 @@ router.post('/', async (req, res) => {
 
 router.post('/:id/switch', async (req, res) => {
   const role = await roleFor(req.params.id, req.user.id);
-  if (!role) return res.status(403).json({ error: 'Kein Zugriff auf diese Firma' });
+  if (!role) return res.status(403).json({ error: 'No access to this company' });
   setCookie(res, COMPANY_COOKIE, String(req.params.id), COMPANY_COOKIE_AGE);
   res.json({ ok: true, company_id: Number(req.params.id) });
 });
@@ -73,12 +73,12 @@ const actsAsOwner = (req) => req.companyRole === 'owner' && !req.viaApiToken;
 const requireTeamAdmin = (req, res, next) =>
   permissions.isFullRole(req.companyRole) && req.can('admin', 'write')
     ? next()
-    : res.status(403).json({ error: 'Keine Berechtigung: Team-Verwaltung nur für Eigentümer und Administratoren.' });
+    : res.status(403).json({ error: 'Not permitted: team management is only for owners and administrators.' });
 
 function parseRole(value, fallback) {
   const role = value === undefined || value === null || value === '' ? fallback : String(value);
   if (!permissions.ROLES.includes(role)) {
-    throw httpError(400, `Ungültige Rolle: ${role} (erlaubt: ${permissions.ROLES.join(', ')})`);
+    throw httpError(400, `Invalid role: ${role} (allowed: ${permissions.ROLES.join(', ')})`);
   }
   return role;
 }
@@ -121,21 +121,21 @@ router.get('/users', async (req, res) => {
 // the mailbox (security audit 2026-12-09, finding 4).
 router.post('/users', denyApiToken, requireTeamAdmin, async (req, res) => {
   const b = req.body || {};
-  if (!b.email) return res.status(400).json({ error: 'E-Mail ist erforderlich' });
+  if (!b.email) return res.status(400).json({ error: 'Email is required' });
   const role = parseRole(b.role, 'member');
-  if (role === 'owner' && !actsAsOwner(req)) throw httpError(403, 'Nur Eigentümer (nicht per API-Token) können die Rolle „Eigentümer“ vergeben.');
+  if (role === 'owner' && !actsAsOwner(req)) throw httpError(403, 'Only owners (not via API token) can assign the “owner” role.');
   const overrides = permissions.isFullRole(role) ? null : parseOverrides(b.permissions);
   const email = normalizeEmail(b.email);
   // Find existing accounts regardless of upper/lower case (do not create duplicates)
   const existing = await db.get('SELECT * FROM users WHERE lower(email)=? ORDER BY id LIMIT 1', email);
   if (existing) {
     const member = await db.get('SELECT id FROM company_users WHERE company_id=? AND user_id=?', req.company.id, existing.id);
-    if (member) return res.status(409).json({ error: 'Benutzer ist bereits Mitglied dieser Firma' });
+    if (member) return res.status(409).json({ error: 'User is already a member of this company' });
   } else {
-    if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
+    if (!/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254) return res.status(400).json({ error: 'Invalid email address' });
     // Accounts with an admin address are only created by the operator's registration
     if (isAdminEmail(email)) {
-      return res.status(403).json({ error: 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert und kann hier nicht angelegt werden.' });
+      return res.status(403).json({ error: 'This email address is reserved for instance administration and cannot be created here.' });
     }
   }
   const invite = await createInvite(req, { email, role, overrides, newAccount: !existing });
@@ -154,7 +154,7 @@ router.get('/invites', requireTeamAdmin, async (req, res) => {
 
 router.delete('/invites/:id', requireTeamAdmin, async (req, res) => {
   const inv = await db.get('SELECT * FROM company_invites WHERE id=? AND company_id=? AND accepted_at IS NULL', req.params.id, req.company.id);
-  if (!inv) return res.status(404).json({ error: 'Einladung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invitation not found' });
   await db.run('DELETE FROM company_invites WHERE id=?', inv.id);
   await log(req.company.id, req.user.id, 'company', req.company.id, 'invite_revoked', `Einladung für ${inv.email} widerrufen`);
   res.json({ ok: true });
@@ -167,19 +167,19 @@ router.put('/users/:userId', requireTeamAdmin, async (req, res) => {
     req.company.id,
     req.params.userId
   );
-  if (!target) return res.status(404).json({ error: 'Mitglied nicht gefunden' });
+  if (!target) return res.status(404).json({ error: 'Member not found' });
   const isOwnerCaller = actsAsOwner(req);
-  if (target.role === 'owner' && !isOwnerCaller) return res.status(400).json({ error: 'Der Eigentümer kann nur von einem Eigentümer geändert werden' });
+  if (target.role === 'owner' && !isOwnerCaller) return res.status(400).json({ error: 'The owner can only be changed by an owner' });
   // Admins change only themselves and non-admins – other admins only the owner
   if (target.role === 'admin' && !isOwnerCaller && target.user_id !== req.user.id) {
-    throw httpError(403, 'Andere Administratoren kann nur der Eigentümer ändern oder entfernen.');
+    throw httpError(403, 'Only the owner can change or remove other administrators.');
   }
   const role = parseRole(b.role, target.role);
   if (role === 'owner' && target.role !== 'owner' && !isOwnerCaller) {
-    throw httpError(403, 'Nur Eigentümer (nicht per API-Token) können die Rolle „Eigentümer“ vergeben.');
+    throw httpError(403, 'Only owners (not via API token) can assign the “owner” role.');
   }
   if (target.role === 'owner' && role !== 'owner' && (await ownerCount(req.company.id)) <= 1) {
-    return res.status(400).json({ error: 'Der letzte Eigentümer kann nicht herabgestuft werden.' });
+    return res.status(400).json({ error: 'The last owner cannot be downgraded.' });
   }
   let overrides = Object.prototype.hasOwnProperty.call(b, 'permissions') ? parseOverrides(b.permissions) : target.permissions || null;
   if (permissions.isFullRole(role)) overrides = null; // owner/admin always have all rights
@@ -199,17 +199,17 @@ router.delete('/users/:userId', requireTeamAdmin, async (req, res) => {
     req.company.id,
     req.params.userId
   );
-  if (!target) return res.status(404).json({ error: 'Mitglied nicht gefunden' });
-  if (target.role === 'owner' && !actsAsOwner(req)) return res.status(400).json({ error: 'Der Eigentümer kann nicht entfernt werden' });
+  if (!target) return res.status(404).json({ error: 'Member not found' });
+  if (target.role === 'owner' && !actsAsOwner(req)) return res.status(400).json({ error: 'The owner cannot be removed' });
   if (target.role === 'admin' && !actsAsOwner(req) && target.user_id !== req.user.id) {
-    throw httpError(403, 'Andere Administratoren kann nur der Eigentümer ändern oder entfernen.');
+    throw httpError(403, 'Only the owner can change or remove other administrators.');
   }
   await db.tx(async (t) => {
     // Lock the company row: two simultaneous removals never leave the company without an owner
     await t.get('SELECT id FROM companies WHERE id=? FOR UPDATE', req.company.id);
     if (target.role === 'owner') {
       const owners = await t.get("SELECT COUNT(*)::int AS n FROM company_users WHERE company_id=? AND role='owner'", req.company.id);
-      if (owners.n <= 1) throw httpError(400, 'Der letzte Eigentümer kann nicht entfernt werden.');
+      if (owners.n <= 1) throw httpError(400, 'The last owner cannot be removed.');
     }
     await t.run('DELETE FROM company_users WHERE id=?', target.id);
     await t.run('UPDATE tasks SET assigned_user_id=NULL WHERE company_id=? AND assigned_user_id=?', req.company.id, target.user_id);

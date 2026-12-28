@@ -24,7 +24,7 @@ function loadMigrations(baseline) {
     for (const file of files) {
       const m = require(path.join(DIR, file));
       if (!m || !m.id || typeof m.up !== 'function') {
-        throw new Error(`Ungültige Migration: ${file} (id und up erforderlich)`);
+        throw new Error(`Invalid migration: ${file} (id and up required)`);
       }
       list.push(m);
     }

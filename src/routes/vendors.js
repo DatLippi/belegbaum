@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.name) return res.status(400).json({ error: 'Name ist erforderlich' });
+  if (!b.name) return res.status(400).json({ error: 'Name is required' });
   const info = await db.run(
     `INSERT INTO vendors (company_id, name, contact_name, email, phone, address1, postal_code, city, country, vat_number, iban, notes)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -41,7 +41,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const v = await db.get('SELECT * FROM vendors WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!v) return res.status(404).json({ error: 'Lieferant nicht gefunden' });
+  if (!v) return res.status(404).json({ error: 'Vendor not found' });
   const b = req.body || {};
   const cols = ['name', 'contact_name', 'email', 'phone', 'address1', 'postal_code', 'city', 'country', 'vat_number', 'iban', 'notes'].filter(
     (k) => b[k] !== undefined
@@ -56,7 +56,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const v = await db.get('SELECT * FROM vendors WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!v) return res.status(404).json({ error: 'Lieferant nicht gefunden' });
+  if (!v) return res.status(404).json({ error: 'Vendor not found' });
   await db.run('DELETE FROM vendors WHERE id=? AND company_id=?', v.id, req.company.id);
   await log(req.company.id, req.user.id, 'vendor', v.id, 'deleted', `Lieferant ${v.name} gelöscht`);
   res.json({ ok: true });
@@ -86,13 +86,13 @@ router.get('/purchase-orders', async (req, res) => {
 
 router.get('/purchase-orders/:id', async (req, res) => {
   const po = await getPo(req.company.id, req.params.id);
-  if (!po) return res.status(404).json({ error: 'Bestellung nicht gefunden' });
+  if (!po) return res.status(404).json({ error: 'Purchase order not found' });
   res.json({ data: po });
 });
 
 router.post('/purchase-orders', async (req, res) => {
   const b = req.body || {};
-  if (!b.vendor_id) return res.status(400).json({ error: 'Lieferant ist erforderlich' });
+  if (!b.vendor_id) return res.status(400).json({ error: 'Vendor is required' });
   await assertOwned(req.company.id, { vendor: b.vendor_id });
   const calc = calculateTotals(b.items, 0, false);
   const number = b.number || `BE-${Date.now().toString().slice(-7)}`;
@@ -130,7 +130,7 @@ router.post('/purchase-orders', async (req, res) => {
 
 router.delete('/purchase-orders/:id', async (req, res) => {
   const po = await db.get('SELECT * FROM purchase_orders WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!po) return res.status(404).json({ error: 'Bestellung nicht gefunden' });
+  if (!po) return res.status(404).json({ error: 'Purchase order not found' });
   await db.run('DELETE FROM purchase_orders WHERE id=?', po.id);
   res.json({ ok: true });
 });
@@ -138,8 +138,8 @@ router.delete('/purchase-orders/:id', async (req, res) => {
 /** Take over a purchase order as an expense. */
 router.post('/purchase-orders/:id/expense', async (req, res) => {
   const po = await getPo(req.company.id, req.params.id);
-  if (!po) return res.status(404).json({ error: 'Bestellung nicht gefunden' });
-  if (po.status === 'invoiced') return res.status(409).json({ error: 'Die Bestellung wurde bereits als Ausgabe übernommen.' });
+  if (!po) return res.status(404).json({ error: 'Purchase order not found' });
+  if (po.status === 'invoiced') return res.status(409).json({ error: 'The purchase order has already been converted into an expense.' });
   assertPeriodOpen(req.company, po.po_date);
   // Switch the status only once (parallel requests) and the expense with its log entry in the same transaction
   const expenseId = await db.tx(async (t) => {
@@ -148,7 +148,7 @@ router.post('/purchase-orders/:id/expense', async (req, res) => {
       po.id,
       req.company.id
     );
-    if (!claimed.changes) throw Object.assign(new Error('Die Bestellung wurde bereits als Ausgabe übernommen.'), { status: 409 });
+    if (!claimed.changes) throw Object.assign(new Error('The purchase order has already been converted into an expense.'), { status: 409 });
     const info = await t.run(
       `INSERT INTO expenses (company_id, vendor_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,

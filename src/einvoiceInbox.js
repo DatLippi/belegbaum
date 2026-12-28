@@ -60,7 +60,7 @@ function bufferStream(stream, maxBytes) {
     stream.on('data', (chunk) => {
       size += chunk.length;
       if (size > maxBytes) {
-        stream.destroy(new Error('Anhang überschreitet das Größenlimit.'));
+        stream.destroy(new Error('Attachment exceeds the size limit.'));
         return;
       }
       chunks.push(chunk);
@@ -141,7 +141,7 @@ async function processMessage(client, company, msg, parts) {
 async function checkInbox(company) {
   const row = await loadConfig(company.id);
   if (!row || !row.enabled) return { skipped: true };
-  if (!row.host || !row.username) return { skipped: true, reason: 'Postfach unvollständig konfiguriert' };
+  if (!row.host || !row.username) return { skipped: true, reason: 'Mailbox configuration is incomplete' };
 
   const summary = { imported: 0, duplicates: 0, skipped: 0, failed: 0 };
   const newFailures = [];
@@ -196,7 +196,7 @@ async function checkInbox(company) {
             subject: String((msg.envelope && msg.envelope.subject) || '').slice(0, 300),
             from: String((msg.envelope && msg.envelope.from && msg.envelope.from[0] && msg.envelope.from[0].address) || '').slice(0, 300),
             received_at: msg.envelope && msg.envelope.date ? new Date(msg.envelope.date).toISOString() : null,
-            error: String((result.error && result.error.message) || 'Unbekannter Fehler').slice(0, 500),
+            error: String((result.error && result.error.message) || 'Unknown error').slice(0, 500),
             at: new Date().toISOString(),
           });
         }

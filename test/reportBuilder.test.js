@@ -7,58 +7,58 @@ const rb = require('../src/reportBuilder');
 const rejects = (def, re) => assert.throws(() => rb.normalizeDefinition(def), (e) => e instanceof rb.ReportDefinitionError && e.status === 400 && re.test(e.message));
 
 test('lehnt unbekannte Datenquellen, Schlüssel und Felder ab', () => {
-  rejects({ entity: 'users' }, /Datenquelle/);
-  rejects({}, /Datenquelle/);
-  rejects(null, /Objekt/);
-  rejects({ entity: 'invoices', foo: 1 }, /Unbekannte Angabe/);
-  rejects({ entity: 'invoices', filters: [{ field: 'id; DROP TABLE invoices', op: 'eq', value: 1 }] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', filters: [{ field: 'password_hash', op: 'eq', value: 'x' }] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', filters: [{ field: '__proto__', op: 'eq', value: 'x' }] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', filters: [{ field: 'constructor', op: 'eq', value: 'x' }] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', group_by: ['number; --'] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', metrics: [{ fn: 'sum', field: 'x' }] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', columns: ['nope'] }, /unbekanntes Feld/);
-  rejects({ entity: 'invoices', date_field: 'total' }, /Datumsfeld/);
+  rejects({ entity: 'users' }, /data source/);
+  rejects({}, /data source/);
+  rejects(null, /object/);
+  rejects({ entity: 'invoices', foo: 1 }, /Unknown key/);
+  rejects({ entity: 'invoices', filters: [{ field: 'id; DROP TABLE invoices', op: 'eq', value: 1 }] }, /unknown field/);
+  rejects({ entity: 'invoices', filters: [{ field: 'password_hash', op: 'eq', value: 'x' }] }, /unknown field/);
+  rejects({ entity: 'invoices', filters: [{ field: '__proto__', op: 'eq', value: 'x' }] }, /unknown field/);
+  rejects({ entity: 'invoices', filters: [{ field: 'constructor', op: 'eq', value: 'x' }] }, /unknown field/);
+  rejects({ entity: 'invoices', group_by: ['number; --'] }, /unknown field/);
+  rejects({ entity: 'invoices', metrics: [{ fn: 'sum', field: 'x' }] }, /unknown field/);
+  rejects({ entity: 'invoices', columns: ['nope'] }, /unknown field/);
+  rejects({ entity: 'invoices', date_field: 'total' }, /not a date field/);
 });
 
 test('lehnt unbekannte oder unpassende Operatoren und Funktionen ab', () => {
-  rejects({ entity: 'invoices', filters: [{ field: 'total', op: "eq' OR '1'='1", value: 1 }] }, /unbekannter Operator/);
-  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'gt', value: 'a' }] }, /nicht erlaubt/);
-  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'contains', value: '1' }] }, /nicht erlaubt/);
-  rejects({ entity: 'expenses', filters: [{ field: 'billable', op: 'gt', value: true }] }, /nicht erlaubt/);
-  rejects({ entity: 'invoices', metrics: [{ fn: 'sum); DROP', field: 'total' }] }, /unbekannte Funktion/);
-  rejects({ entity: 'invoices', metrics: [{ fn: 'sum', field: 'number' }] }, /nur für Zahlenfelder/);
-  rejects({ entity: 'invoices', group_by: ['total'] }, /nicht gruppiert/);
-  rejects({ entity: 'invoices', group_by: [{ field: 'status', period: 'month' }] }, /nur bei Datumsfeldern/);
-  rejects({ entity: 'invoices', group_by: [{ field: 'invoice_date', period: 'decade' }] }, /Zeitraum/);
+  rejects({ entity: 'invoices', filters: [{ field: 'total', op: "eq' OR '1'='1", value: 1 }] }, /unknown operator/);
+  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'gt', value: 'a' }] }, /is not allowed for the field/);
+  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'contains', value: '1' }] }, /is not allowed for the field/);
+  rejects({ entity: 'expenses', filters: [{ field: 'billable', op: 'gt', value: true }] }, /is not allowed for the field/);
+  rejects({ entity: 'invoices', metrics: [{ fn: 'sum); DROP', field: 'total' }] }, /unknown function/);
+  rejects({ entity: 'invoices', metrics: [{ fn: 'sum', field: 'number' }] }, /only possible for number fields/);
+  rejects({ entity: 'invoices', group_by: ['total'] }, /cannot group by/);
+  rejects({ entity: 'invoices', group_by: [{ field: 'status', period: 'month' }] }, /only possible for date fields/);
+  rejects({ entity: 'invoices', group_by: [{ field: 'invoice_date', period: 'decade' }] }, /unknown period/);
 });
 
 test('prüft Werte nach Feldtyp', () => {
-  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'gt', value: 'abc' }] }, /Zahl/);
-  rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: '2026-02-30' }] }, /Datum/);
-  rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: "2026-01-01' OR 1=1" }] }, /Datum/);
-  rejects({ entity: 'invoices', filters: [{ field: 'status', op: 'in', value: [] }] }, /Liste/);
-  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'between', value: [1] }] }, /zwei Werte/);
-  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'eq' }] }, /Wert fehlt/);
-  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'eq', value: 'x'.repeat(300) }] }, /zu lang/);
-  rejects({ entity: 'invoices', from: '2026-03-01', to: '2026-01-01' }, /liegt nach/);
+  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'gt', value: 'abc' }] }, /invalid number/);
+  rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: '2026-02-30' }] }, /date/);
+  rejects({ entity: 'invoices', filters: [{ field: 'invoice_date', op: 'eq', value: "2026-01-01' OR 1=1" }] }, /date/);
+  rejects({ entity: 'invoices', filters: [{ field: 'status', op: 'in', value: [] }] }, /list with at least one value/);
+  rejects({ entity: 'invoices', filters: [{ field: 'total', op: 'between', value: [1] }] }, /two values/);
+  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'eq' }] }, /value missing/);
+  rejects({ entity: 'invoices', filters: [{ field: 'number', op: 'eq', value: 'x'.repeat(300) }] }, /too long/);
+  rejects({ entity: 'invoices', from: '2026-03-01', to: '2026-01-01' }, /is after/);
 });
 
 test('erzwingt Limits', () => {
-  rejects({ entity: 'invoices', limit: 5001 }, /zwischen 1 und 5000/);
-  rejects({ entity: 'invoices', limit: 0 }, /zwischen 1 und 5000/);
-  rejects({ entity: 'invoices', limit: '10; DROP' }, /zwischen 1 und 5000/);
-  rejects({ entity: 'invoices', group_by: ['status', 'currency', 'client_name', 'invoice_type'] }, /Höchstens 3/);
-  rejects({ entity: 'invoices', group_by: ['status', 'status'] }, /wiederholen/);
-  rejects({ entity: 'invoices', filters: Array(21).fill({ field: 'number', op: 'eq', value: 'a' }) }, /höchstens 20/);
-  rejects({ entity: 'invoices', group_by: ['status'], columns: ['number'] }, /Einzelansicht/);
+  rejects({ entity: 'invoices', limit: 5001 }, /between 1 and 5000/);
+  rejects({ entity: 'invoices', limit: 0 }, /between 1 and 5000/);
+  rejects({ entity: 'invoices', limit: '10; DROP' }, /between 1 and 5000/);
+  rejects({ entity: 'invoices', group_by: ['status', 'currency', 'client_name', 'invoice_type'] }, /At most 3/);
+  rejects({ entity: 'invoices', group_by: ['status', 'status'] }, /must not repeat/);
+  rejects({ entity: 'invoices', filters: Array(21).fill({ field: 'number', op: 'eq', value: 'a' }) }, /at most 20/);
+  rejects({ entity: 'invoices', group_by: ['status'], columns: ['number'] }, /detail view/);
   assert.equal(rb.normalizeDefinition({ entity: 'invoices', limit: 5000 }).limit, 5000);
   assert.equal(rb.normalizeDefinition({ entity: 'invoices' }).limit, 1000);
 });
 
 test('Sortierung nur nach Ausgabespalten', () => {
-  rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'total', dir: 'asc' } }, /unbekannte Spalte/);
-  rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'status', dir: 'asc; DROP' } }, /Richtung/);
+  rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'total', dir: 'asc' } }, /unknown column/);
+  rejects({ entity: 'invoices', group_by: ['status'], sort: { field: 'status', dir: 'asc; DROP' } }, /direction/);
   const d = rb.normalizeDefinition({ entity: 'invoices', group_by: ['status'], metrics: [{ fn: 'sum', field: 'total' }], sort: '-sum_total' });
   assert.deepEqual(d.sort, { field: 'sum_total', dir: 'desc' });
 });
@@ -120,7 +120,7 @@ test('Gutschriften negativ, Entwürfe standardmäßig ausgeschlossen', () => {
   assert.match(q.sql, /status NOT IN \('draft','cancelled'\)/);
   const all = rb.buildQuery(1, { entity: 'invoices', exclude_drafts: false, metrics: [{ fn: 'count' }] });
   assert.ok(!/NOT IN \('draft'/.test(all.sql));
-  rejects({ entity: 'invoices', exclude_drafts: 'no' }, /true oder false/);
+  rejects({ entity: 'invoices', exclude_drafts: 'no' }, /true or false/);
 });
 
 test('Einzelansicht und Ausgabespalten', () => {
@@ -158,7 +158,7 @@ test('Rechnungspositionen: Produkt/Steuersatz gruppierbar, Belegrabatt anteilig,
   assert.equal(q.params[0], 7);
   assert.match(q.totalsSql, /WHERE i\.company_id = \?/);
   assert.deepEqual(q.columns.map((c) => c.key), ['product_name', 'tax_rate', 'sum_net', 'sum_quantity']);
-  assert.throws(() => rb.buildQuery(1, { entity: 'invoice_items', group_by: ['net'] }), /nicht gruppierbar|Gruppierung/);
+  assert.throws(() => rb.buildQuery(1, { entity: 'invoice_items', group_by: ['net'] }), /cannot group by number field “Net”/);
 });
 
 test('Beschriftungen: Englisch vollständig für Benutzer mit locale en, sonst Deutsch', () => {

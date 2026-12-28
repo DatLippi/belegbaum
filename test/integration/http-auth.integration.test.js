@@ -124,6 +124,7 @@ test('API-Token: anlegen, per Bearer/X-Api-Token nutzen, widerrufen', opts, asyn
 test('/api/instance nennt das Demo-Konto nur, wenn es existiert', opts, async () => {
   const c = app.client();
   const vorher = await c.get('/api/instance');
+  assert.equal(vorher.data.blocked_text, 'Diese Funktion ist auf dieser Installation nicht verfügbar.');
   assert.equal(vorher.status, 200);
   assert.equal(vorher.data.demo, false, 'ohne Seed kein Demo-Hinweis');
   const reg = await c.post('/api/auth/register', { email: 'demo@example.org', password: PASSWORD, name: 'Demo', company_name: 'Demo GmbH' });

@@ -8,7 +8,7 @@ const router = express.Router();
 
 // Exports load all rows of the period into memory (deliberately not truncated – accounting data). So that parallel
 // requests do not overload the server: at most one export per company and a few across the instance (otherwise 429).
-router.use(exclusive({ max: Number(process.env.BELEGBAUM_EXPORT_CONCURRENCY) || 2, message: 'Es läuft bereits ein Export – bitte kurz warten und erneut versuchen.' }));
+router.use(exclusive({ max: Number(process.env.BELEGBAUM_EXPORT_CONCURRENCY) || 2, message: 'An export is already running – please wait a moment and try again.' }));
 
 // In addition to the module "exports" (mount) every file needs a read right for its sources – per route, not via
 // req.path (Express routes without regard to upper/lower case and with a trailing slash; it could be bypassed

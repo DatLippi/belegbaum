@@ -33,11 +33,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 1. **English** for everything a developer or operator reads: comments, identifiers, file names, commands, options,
    output, log lines, error messages in the code, tests, commit messages, issues and pull requests. Texts for users come
    from translation files in DE **and** EN: customer-facing ones (PDF, email, public links, customer portal) from
-   `src/i18n.js` resp. `public/js/i18n.js`, server messages from `src/errorMessages.js`; the administration is switchable
-   per user (ADR-0008, `users.locale`). `docs/` stays German.
+   `src/i18n.js` resp. `public/js/i18n.js`, server messages in German from `src/locales/errors.de.js`; the administration
+   is switchable per user (ADR-0008, `users.locale`). `docs/` stays German.
    *Reason:* the maintainers' decision of 2026-12-28; the project is public, and a German/English mix in the code shuts
-   out contributors. The older German parts are being converted. Until `src/errorMessages.js` is turned around, new
-   server messages follow the existing pattern (German in the code, English entry in the catalogue).
+   out contributors. The older German parts are being converted.
 1a. German texts of the administration address the user with **du**; texts for the customers of a company (PDF, email,
    public links, customer portal) use **Sie**. Older administration texts with "Sie" are changed when touched.
    *Reason:* the maintainers' decision of 2026-12-28; a mix of both reads as a mistake.
@@ -129,7 +128,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
     *Reason:* the browser blocks inline scripts; jsdom does not detect CSP violations → check in a real browser.
 16. Throw user-facing messages with `err.status`; do not build unexpected errors yourself as 500 + `console.error` (the
     handler records them in `error_events`), and never pass `e.message` through raw; in bulk actions, `itemError()` per
-    entry. Every new message needs an EN entry in `src/errorMessages.js` (placeholders `{0}` …, terms in `TERMS`).
+    entry. Messages are English in the code; every new one needs a German entry in `src/locales/errors.de.js`
+    (placeholders `{0}` …; `{0t}` if the value is itself a term from `TERMS` or a message). Texts for the log and the hash
+    chain stay German and never contain a raw error message (`translateError(text, 'de')`).
     *Reason:* 5xx responses are masked; `test/errorMessages.test.js` enforces the translation.
 17. Database access only via the helpers from `src/db.js`: `?` placeholders (no `$1`); `db.all/get/run` with varargs, but
     `t.query(sql, paramsArray)` in `db.tx`; a single array passed to `db.all` is the complete parameter list → for
@@ -264,11 +265,11 @@ npm run db:update -- --kette-bekannt "<Begründung>"   # Update trotz bestätigt
   use `data-href="/path"` for clickable rows (delegated listener in `public/js/app.js`), `data-stop` for elements inside
   them that must not navigate, otherwise assign handlers in JS. Verify UI changes in a real browser (jsdom ignores
   CSP). Writing cookie requests from foreign sites get 403 (`sameOriginGuard`, CSRF).
-- Errors without `err.status` reach the client only as "Interner Serverfehler" + `request_id`; throw user-facing
+- Errors without `err.status` reach the client only as "Internal server error" + `request_id`; throw user-facing
   messages with a `status`, never send `e.message` from a `catch` yourself (per-item errors: `itemError()`).
-  Messages are still German in the code until the conversion (rule 1); `localizeErrors` (`src/errorMessages.js`) translates them per UI language (`X-UI-Locale`
-  header → portal company → `users.locale`). Every new message needs an English entry in `EN` there (placeholders
-  `{0}`…; enforced by `test/errorMessages.test.js`).
+  Messages are English in the code; `localizeErrors` (`src/errorMessages.js`) delivers them in the UI language
+  (`X-UI-Locale` header → portal company → `users.locale` → German). Every new message needs a German entry in
+  `src/locales/errors.de.js` (enforced by `test/errorMessages.test.js`).
 - Stored credentials/TOTP secrets are encrypted: write with `sealText()`, read with `openText()` (`src/secretBox.js`,
   also reads legacy plaintext). CSV exports go through `csvEscape()`/`datevText()` (formula injection). Customer quote
   acceptance only via `acceptQuote()` (`src/documents.js`); bank matches via `bookTransaction()` (period lock, log, archive).

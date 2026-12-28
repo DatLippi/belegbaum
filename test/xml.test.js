@@ -35,24 +35,24 @@ test('parseXml: DOCTYPE/ENTITY (XXE, Billion Laughs) und fehlerhaftes XML werden
   const bad = [
     ['<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>', /DOCTYPE/],
     ['<!DOCTYPE x><x/>', /DOCTYPE/],
-    ['<a><b></a>', /unerwartetes End-Tag/],
-    ['<a>', /nicht geschlossen/],
-    ['<a/><b/>', /mehr als ein Wurzelelement/],
-    ['Text<a/>', /außerhalb/],
-    ['<a>&unbekannt;</a>', /unbekannte Entität/],
-    ['<a>A & B</a>', /ohne Zeichenreferenz/],
-    ['<a b=c/>', /Anführungszeichen/],
-    ['', /kein Wurzelelement/],
+    ['<a><b></a>', /unexpected end tag/],
+    ['<a>', /not closed/],
+    ['<a/><b/>', /more than one root element/],
+    ['Text<a/>', /outside/],
+    ['<a>&unbekannt;</a>', /unknown entity/],
+    ['<a>A & B</a>', /without a character reference/],
+    ['<a b=c/>', /quotation marks/],
+    ['', /no root element/],
   ];
   for (const [xml, re] of bad) {
     assert.throws(() => parseXml(xml), (/** @type {any} */ e) => e.status === 400 && re.test(e.message), xml);
   }
   // Depth limited (no stack overflow with maliciously deeply nested XML)
-  assert.throws(() => parseXml('<a>'.repeat(300) + '</a>'.repeat(300)), /zu tief/);
+  assert.throws(() => parseXml('<a>'.repeat(300) + '</a>'.repeat(300)), /nested too deeply/);
   assert.doesNotThrow(() => parseXml('<a>'.repeat(100) + '</a>'.repeat(100)));
 });
 
 test('parseXml: Elementzahl begrenzt', () => {
-  assert.throws(() => parseXml(`<r>${'<a/>'.repeat(100001)}</r>`), /zu viele Elemente/);
-  assert.throws(() => parseXml(`<r ${Array.from({ length: 101 }, (_, i) => `a${i}="1"`).join(' ')}/>`), /zu viele Attribute/);
+  assert.throws(() => parseXml(`<r>${'<a/>'.repeat(100001)}</r>`), /too many elements/);
+  assert.throws(() => parseXml(`<r ${Array.from({ length: 101 }, (_, i) => `a${i}="1"`).join(' ')}/>`), /too many attributes/);
 });

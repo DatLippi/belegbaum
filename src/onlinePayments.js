@@ -21,21 +21,22 @@ const webhooks = require('./webhooks');
 const push = require('./push');
 
 const { httpError } = require('./errorHandler');
+const { translateError } = require('./errorMessages');
 const RESULT_STATES = ['succeeded', 'pending', 'failed', 'cancelled'];
 
 /** Public base URL for return and webhook addresses (set a fixed one in production). */
 function baseUrl(req) {
   const configured = String(process.env.BELEGBAUM_PUBLIC_URL || '').replace(/\/+$/, '');
   if (process.env.NODE_ENV === 'production') {
-    if (!configured) throw httpError(503, 'BELEGBAUM_PUBLIC_URL ist für Online-Zahlungen in Produktion erforderlich.');
+    if (!configured) throw httpError(503, 'BELEGBAUM_PUBLIC_URL is required for online payments in production.');
     let url;
     try {
       url = new URL(configured);
     } catch (_) {
-      throw httpError(503, 'BELEGBAUM_PUBLIC_URL muss eine gültige HTTPS-URL sein.');
+      throw httpError(503, 'BELEGBAUM_PUBLIC_URL must be a valid HTTPS URL.');
     }
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-      throw httpError(503, 'BELEGBAUM_PUBLIC_URL muss eine gültige HTTPS-URL ohne Zugangsdaten sein.');
+      throw httpError(503, 'BELEGBAUM_PUBLIC_URL must be a valid HTTPS URL without credentials.');
     }
   }
   if (configured) return configured;
@@ -85,9 +86,9 @@ async function pendingByInvoice(companyId, invoiceIds) {
 /** Start a payment attempt → { redirect_url, attempt }. */
 async function startCheckout({ company, client, invoice, method, base }) {
   const choice = (await availableMethods(company, invoice)).find((m) => m.method === method);
-  if (!choice || choice.gateway === 'bank_transfer') throw httpError(400, 'Diese Zahlungsart ist nicht verfügbar.');
+  if (!choice || choice.gateway === 'bank_transfer') throw httpError(400, 'This payment method is not available.');
   if ((await pendingByInvoice(company.id, [invoice.id])).size) {
-    throw httpError(409, 'Für diese Rechnung ist bereits eine Zahlung in Bearbeitung.');
+    throw httpError(409, 'A payment for this invoice is already being processed.');
   }
   const entry = await gatewayConfig.get(company, choice.gateway);
   const driver = gateways.get(choice.gateway);
@@ -150,10 +151,10 @@ async function settle(attemptId, result) {
     if (result.currency && a.currency && String(result.currency).toUpperCase() !== String(a.currency).toUpperCase()) {
       await t.run(
         `UPDATE payment_attempts SET status='failed', failure_reason=?, updated_at=now() WHERE id=?`,
-        `Währung ${result.currency} statt ${a.currency} – bitte beim Zahlungsanbieter prüfen`,
+        `Currency ${result.currency} instead of ${a.currency} – please check with the payment provider`,
         a.id
       );
-      require('./monitoring').captureError(new Error(`Zahlungsvorgang ${a.id}: Währung ${result.currency} statt ${a.currency}`), { source: 'payments' });
+      require('./monitoring').captureError(new Error(`Payment attempt ${a.id}: currency ${result.currency} instead of ${a.currency}`), { source: 'payments' });
       return { attempt: { ...a, status: 'failed' }, changed: true, company, invoice };
     }
     const paymentDate = businessToday();
@@ -165,7 +166,7 @@ async function settle(attemptId, result) {
     let payment = existing;
     if (!payment) {
       const clientId = a.client_id || (invoice && invoice.client_id);
-      if (!clientId) throw new Error(`Zahlungsvorgang ${a.id}: Kunde existiert nicht mehr`);
+      if (!clientId) throw new Error(`Payment attempt ${a.id}: client no longer exists`);
       const number = await nextNumber(company, 'payment', t);
       const label = `${gateways.get(a.gateway).label} – ${METHOD_LABEL[a.method] || a.method}`;
       const info = await t.run(
@@ -210,7 +211,7 @@ async function afterSettle({ attempt, company, invoice, payment, amount, created
   } else if (attempt.status === 'pending') {
     await log(company.id, null, entity, entityId, 'payment_pending', `Zahlung für ${docRef} in Bearbeitung (${what}, ${attempt.amount} ${attempt.currency})`);
   } else if (attempt.status === 'failed') {
-    await log(company.id, null, entity, entityId, 'payment_failed', `Online-Zahlung für ${docRef} fehlgeschlagen (${what})${result.reason ? ': ' + result.reason : ''}`);
+    await log(company.id, null, entity, entityId, 'payment_failed', `Online-Zahlung für ${docRef} fehlgeschlagen (${what})${result.reason ? ': ' + translateError(result.reason, 'de') : ''}`);
   }
 }
 
@@ -221,7 +222,7 @@ async function attemptByToken(token) {
 /** Return from the provider: query the status at the provider (never trust the URL) and take it over. */
 async function handleReturn(token) {
   const a = await attemptByToken(token);
-  if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
+  if (!a) throw httpError(404, 'Payment transaction not found');
   if (['open', 'pending'].includes(a.status) && a.provider_ref) {
     const company = await db.get('SELECT * FROM companies WHERE id=?', a.company_id);
     const entry = await gatewayConfig.get(company, a.gateway);
@@ -235,7 +236,7 @@ async function handleReturn(token) {
 /** Cancellation at the provider: the open attempt is ended. */
 async function handleCancel(token) {
   const a = await attemptByToken(token);
-  if (!a) throw httpError(404, 'Zahlungsvorgang nicht gefunden');
+  if (!a) throw httpError(404, 'Payment transaction not found');
   if (a.status === 'open') await db.run(`UPDATE payment_attempts SET status='cancelled', updated_at=now() WHERE id=? AND status='open'`, a.id);
   return { status: a.status === 'open' ? 'cancelled' : a.status, invoice_id: a.invoice_id };
 }
@@ -244,7 +245,7 @@ async function handleCancel(token) {
 async function handleWebhook(gatewayRowId, key, { headers, rawBody }) {
   const entry = await gatewayConfig.findForWebhook(gatewayRowId, key);
   const driver = entry && gateways.allowed(entry.gateway) && gateways.get(entry.gateway);
-  if (!entry || !driver || !driver.parseWebhook) throw httpError(404, 'Unbekannter Webhook');
+  if (!entry || !driver || !driver.parseWebhook) throw httpError(404, 'Unknown webhook');
   if (entry.config_error) throw httpError(503, entry.config_error);
   const results = await driver.parseWebhook({ cfg: entry.config, testMode: entry.test_mode, headers, rawBody });
   let handled = 0;
@@ -267,14 +268,14 @@ async function handleWebhook(gatewayRowId, key, { headers, rawBody }) {
  */
 async function confirmLegacyStripe(company, invoice, sessionId) {
   const entry = await gatewayConfig.get(company, 'stripe');
-  if (!sessionId || !gatewayConfig.isReady(entry)) throw httpError(400, 'Keine gültige Zahlungsreferenz.');
+  if (!sessionId || !gatewayConfig.isReady(entry)) throw httpError(400, 'No valid payment reference.');
   const booked = await db.get('SELECT id FROM payments WHERE company_id=? AND invoice_id=? AND transaction_reference=?', company.id, invoice.id, sessionId);
   if (booked) return { status: 'succeeded' };
   let a = await db.get('SELECT * FROM payment_attempts WHERE company_id=? AND gateway=? AND provider_ref=?', company.id, 'stripe', sessionId);
-  if (a && a.invoice_id !== invoice.id) throw httpError(400, 'Zahlungsreferenz gehört nicht zu dieser Rechnung.');
+  if (a && a.invoice_id !== invoice.id) throw httpError(400, 'Payment reference does not belong to this invoice.');
   const result = await gateways.get('stripe').confirmReturn({ cfg: entry.config, attempt: { provider_ref: sessionId } });
   if (!a) {
-    if (result.clientReference !== `invoice-${invoice.id}`) throw httpError(400, 'Zahlungsreferenz gehört nicht zu dieser Rechnung.');
+    if (result.clientReference !== `invoice-${invoice.id}`) throw httpError(400, 'Payment reference does not belong to this invoice.');
     const info = await db.run(
       `INSERT INTO payment_attempts (company_id, client_id, invoice_id, gateway, method, token, provider_ref, amount, currency)
        VALUES (?,?,?,?,?,?,?,?,?)`,

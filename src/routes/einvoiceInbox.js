@@ -53,14 +53,14 @@ router.put('/', async (req, res) => {
   const current = await loadOrDefault(req.company.id);
   const host = b.host !== undefined ? String(b.host).trim().slice(0, 255) : current.host;
   const port = b.port !== undefined && b.port !== '' ? Number(b.port) : current.port;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw httpError(400, 'Ungültiger Port');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw httpError(400, 'Invalid port');
   const username = b.username !== undefined ? String(b.username).trim().slice(0, 255) : current.username;
   const folder = b.folder !== undefined && String(b.folder).trim() ? String(b.folder).trim().slice(0, 255) : current.folder || 'INBOX';
   const secure = b.secure !== undefined ? toBool(b.secure) : current.secure;
   const enabled = b.enabled !== undefined ? toBool(b.enabled) : current.enabled;
   const password = b.password === undefined || b.password === '' ? current.password : sealText(String(b.password));
   if (enabled && (!host || !username || !password)) {
-    throw httpError(400, 'Zum Aktivieren Host, Benutzername und Passwort hinterlegen.');
+    throw httpError(400, 'To activate, store host, username and password.');
   }
 
   await db.run(
@@ -76,7 +76,7 @@ router.put('/', async (req, res) => {
 
 router.post('/test', async (req, res) => {
   const row = await einvoiceInbox.loadConfig(req.company.id);
-  if (!row || !row.host || !row.username || !row.password) throw httpError(400, 'Postfach ist nicht vollständig konfiguriert.');
+  if (!row || !row.host || !row.username || !row.password) throw httpError(400, 'Mailbox is not fully configured.');
   try {
     await einvoiceInbox.testConnection(row);
   } catch (e) {
@@ -89,9 +89,9 @@ router.post('/run', async (req, res) => {
   // Creates expenses: beyond its own module "admin" it needs the write right for "expenses"
   assertCan(req, 'expenses', 'write');
   const row = await einvoiceInbox.loadConfig(req.company.id);
-  if (!row || !row.enabled) throw httpError(400, 'Postfach ist nicht aktiviert.');
+  if (!row || !row.enabled) throw httpError(400, 'Mailbox is not enabled.');
   const result = await einvoiceInbox.checkInbox(req.company);
-  if (result.error) throw httpError(502, `Verbindung zum Postfach fehlgeschlagen: ${result.error}`);
+  if (result.error) throw httpError(502, `Connection to the mailbox failed: ${result.error}`);
   await log(req.company.id, req.user.id, 'company', req.company.id, 'einvoice_inbox_run',
     `E-Rechnungs-Postfach manuell abgerufen: ${result.imported} erfasst, ${result.duplicates} bereits vorhanden, ${result.failed} nicht verarbeitbar`);
   res.json({ data: { ...result, config: view(await loadOrDefault(req.company.id)) } });

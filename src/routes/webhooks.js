@@ -26,11 +26,11 @@ const view = (w) => {
 
 /** Check types/values; returns an error text or null. */
 function invalid(b, partial) {
-  if ((!partial || b.url !== undefined) && typeof b.url !== 'string') return 'Ungültige URL';
-  if (b.event !== undefined && !(b.event === '*' || EVENTS.includes(b.event))) return 'Unbekanntes Ereignis';
-  if (b.active !== undefined && typeof b.active !== 'boolean') return 'Ungültige Angaben';
+  if ((!partial || b.url !== undefined) && typeof b.url !== 'string') return 'Invalid URL';
+  if (b.event !== undefined && !(b.event === '*' || EVENTS.includes(b.event))) return 'Unknown event';
+  if (b.active !== undefined && typeof b.active !== 'boolean') return 'Invalid input';
   if (b.secret !== undefined && (typeof b.secret !== 'string' || b.secret.length < 16 || b.secret.length > 200)) {
-    return 'Das Secret muss 16 bis 200 Zeichen lang sein.';
+    return 'The secret must be 16 to 200 characters long.';
   }
   return null;
 }
@@ -56,12 +56,12 @@ router.post('/', async (req, res) => {
     b.active !== false
   );
   const row = await db.get('SELECT * FROM webhooks WHERE id=?', info.lastInsertRowid);
-  res.status(201).json({ data: { ...view(row), secret }, message: 'Secret wird nur einmal angezeigt – bitte jetzt kopieren.' });
+  res.status(201).json({ data: { ...view(row), secret }, message: 'The secret is only shown once – please copy it now.' });
 });
 
 router.put('/:id', async (req, res) => {
   const w = await db.get('SELECT * FROM webhooks WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!w) return res.status(404).json({ error: 'Webhook nicht gefunden' });
+  if (!w) return res.status(404).json({ error: 'Webhook not found' });
   const b = req.body || {};
   const bad = invalid(b, true);
   if (bad) return res.status(400).json({ error: bad });
@@ -77,14 +77,14 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const w = await db.get('SELECT * FROM webhooks WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!w) return res.status(404).json({ error: 'Webhook nicht gefunden' });
+  if (!w) return res.status(404).json({ error: 'Webhook not found' });
   await db.run('DELETE FROM webhooks WHERE id=?', w.id);
   res.json({ ok: true });
 });
 
 router.get('/:id/deliveries', async (req, res) => {
   const w = await db.get('SELECT * FROM webhooks WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!w) return res.status(404).json({ error: 'Webhook nicht gefunden' });
+  if (!w) return res.status(404).json({ error: 'Webhook not found' });
   res.json({ data: await db.all('SELECT * FROM webhook_deliveries WHERE webhook_id=? ORDER BY id DESC LIMIT 50', w.id) });
 });
 

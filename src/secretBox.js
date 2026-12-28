@@ -27,7 +27,7 @@ function seal(value) {
 /** Decrypt; an empty text yields `{}`, manipulated data or data encrypted elsewhere throws. */
 function open(text) {
   if (!text) return {};
-  if (!String(text).startsWith(PREFIX)) throw new Error('Unbekanntes Format der Zugangsdaten');
+  if (!String(text).startsWith(PREFIX)) throw new Error('Unknown format of the credentials');
   const raw = Buffer.from(String(text).slice(PREFIX.length), 'base64');
   const decipher = crypto.createDecipheriv('aes-256-gcm', key(), raw.subarray(0, 12));
   decipher.setAuthTag(raw.subarray(12, 28));

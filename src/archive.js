@@ -245,14 +245,14 @@ async function verifyChain(companyId) {
   let expectedSeq = 1;
   for (const r of rows) {
     if (r.seq !== expectedSeq) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: `Lücke in der Kette (erwartet seq ${expectedSeq})` };
+      return { ok: false, count: rows.length, broken_at: r.seq, reason: `Gap in the chain (expected seq ${expectedSeq})` };
     }
     if (r.prev_hash !== prev) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Vorgänger-Hash stimmt nicht (Kette unterbrochen)' };
+      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Previous hash does not match (chain broken)' };
     }
     const payload_hash = hashPayload(r.payload);
     if (payload_hash !== r.payload_hash) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Nutzdaten wurden verändert' };
+      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Payload was changed' };
     }
     const expected = chainHash({
       prev_hash: r.prev_hash,
@@ -266,7 +266,7 @@ async function verifyChain(companyId) {
       occurred_at: r.occurred_at,
     });
     if (expected !== r.hash) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Hash des Glieds stimmt nicht' };
+      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Hash of the link does not match' };
     }
     prev = r.hash;
     expectedSeq += 1;
@@ -295,17 +295,17 @@ async function verifyArchive(companyId, { deep = false } = {}) {
   let prev = '';
   for (const r of rows) {
     if (r.prev_hash !== prev) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Vorgänger-Hash stimmt nicht' };
+      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Previous hash does not match' };
     }
     const content_hash = hashPayload(r.content);
     if (content_hash !== r.content_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Beleginhalt wurde verändert' };
+      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Document content was changed' };
     }
     if (deep && r.pdf_hash && !r.pdf_actual_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archiviertes PDF fehlt' };
+      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archived PDF is missing' };
     }
     if (deep && r.pdf_actual_hash && r.pdf_actual_hash !== r.pdf_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archiviertes PDF wurde verändert' };
+      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archived PDF was changed' };
     }
     const expected = archiveHash({
       prev_hash: r.prev_hash,
@@ -320,7 +320,7 @@ async function verifyArchive(companyId, { deep = false } = {}) {
       occurred_at: r.occurred_at,
     });
     if (expected !== r.hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Hash der Archivversion stimmt nicht' };
+      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Hash of the archive version does not match' };
     }
     prev = r.hash;
   }

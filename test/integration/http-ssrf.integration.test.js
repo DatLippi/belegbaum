@@ -85,7 +85,7 @@ test('1.8: Alt-Webhook auf internes Ziel wird bei der Zustellung blockiert (auch
   await dispatch();
   const delivery = await lastDelivery(legacy.lastInsertRowid);
   assert.equal(delivery.status, null);
-  assert.match(delivery.error, /interne Adresse/);
+  assert.match(delivery.error, /internal address/);
   assert.equal(received.length, before, 'der interne Dienst hat nichts erhalten');
   const { startupWarnings } = require('../../src/securityChecks');
   assert.ok((await startupWarnings()).some((w) => w.includes(`#${legacy.lastInsertRowid}`) && w.includes('Webhooks')), 'Startwarnung');

@@ -24,7 +24,8 @@
 //     No additional `esc()` (otherwise escaped twice), do not escape placeholder values with user data
 //     beforehand. Links in sentences: text and link text as keys of their own (see `auth.switch.*`).
 //  6. Numbers, dates, amounts via `fmtNumber`/`fmtMoney`/`fmtDate` (or the helpers in `ui.js`).
-//  7. Server-side error messages (`err.message` of the API) stay German for now.
+//  7. Server-side error messages (`err.message` of the API) already arrive in the displayed language
+//     (`X-UI-Locale`, src/errorMessages.js) – show them as they are.
 //
 // ── Procedure per view ──────────────────────────────────────────────────────────────────────────
 //  a) Create `locales/<view>.js` and enter all visible texts of the view as `de` AND `en`.

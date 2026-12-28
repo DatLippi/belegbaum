@@ -19,6 +19,7 @@ const { log } = require('../utils');
 const router = express.Router();
 
 const { httpError } = require('../errorHandler');
+const { translateError, errorLocale } = require('../errorMessages');
 // The webhook URL contains a secret key; it does not belong in responses to viewers/API tokens.
 const canSeeWebhook = (req) => !req.viaApiToken && req.can('admin', 'read');
 
@@ -35,23 +36,23 @@ router.put('/:gateway', async (req, res) => {
 /** Renew the webhook key: the old webhook URL is invalid at once (enter the new URL at the provider). */
 router.post('/:gateway/rotate-webhook-key', denyApiToken, async (req, res) => {
   const entry = await gatewayConfig.rotateWebhookKey(req.company, req.params.gateway);
-  if (!entry) throw httpError(404, 'Zahlungsanbieter ist nicht eingerichtet');
+  if (!entry) throw httpError(404, 'Payment provider is not set up');
   await log(req.company.id, req.user.id, 'company', req.company.id, 'gateway_webhook_key', `Webhook-Schlüssel für ${req.params.gateway} erneuert`);
   res.json({ data: gatewayConfig.view(entry, onlinePayments.baseUrl(req), canSeeWebhook(req)) });
 });
 
 router.post('/:gateway/test', async (req, res) => {
   const driver = gateways.get(req.params.gateway);
-  if (!driver || !gateways.allowed(driver.id)) throw httpError(404, 'Unbekannter Zahlungsanbieter');
-  if (typeof driver.testConnection !== 'function') throw httpError(400, 'Für diesen Anbieter gibt es keinen Verbindungstest.');
+  if (!driver || !gateways.allowed(driver.id)) throw httpError(404, 'Unknown payment provider');
+  if (typeof driver.testConnection !== 'function') throw httpError(400, 'There is no connection test for this provider.');
   const entry = await gatewayConfig.get(req.company, req.params.gateway);
   if (require('../gatewayConfig').sandboxOnly() && ['stripe', 'paypal'].includes(entry.gateway) &&
       (!entry.test_mode || (entry.gateway === 'stripe' && !String(entry.config.secret_key || '').startsWith('sk_test_')))) {
-    throw httpError(400, 'Im Sandbox-Modus (BELEGBAUM_SANDBOX_ONLY) nur Sandbox-Zahlungsanbieter testen.');
+    throw httpError(400, 'In sandbox mode (BELEGBAUM_SANDBOX_ONLY), only test sandbox payment providers.');
   }
   if (entry.config_error) throw httpError(400, entry.config_error);
   const result = await driver.testConnection({ cfg: entry.config, testMode: entry.test_mode });
-  res.json({ data: result });
+  res.json({ data: { ...result, message: translateError(result.message, errorLocale(req)) } });
 });
 
 module.exports = router;

@@ -149,7 +149,7 @@ test('Fehlerfälle: totes Token wird gemeldet, sonstige Fehler werfen, fehlgesch
   push.reset();
   push.setTransport(async () => ({ status: 400, json: { error: 'invalid_grant' } }));
   process.env.BELEGBAUM_FCM_CREDENTIALS = credentialsJson();
-  await assert.rejects(push.sendToToken('A'.repeat(30), message), /Zugriffs-Token nicht erhalten/);
+  await assert.rejects(push.sendToToken('A'.repeat(30), message), /no access token received/);
 });
 
 test('isDeadToken: nur abgemeldete/ungültige Registrierungstoken, nicht jeder 400er', () => {

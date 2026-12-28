@@ -22,10 +22,10 @@ const router = express.Router();
 const PORTAL_COOKIE_AGE = 7 * 24 * 60 * 60 * 1000;
 
 /** Uniform message for an unknown email, inactive access and a wrong password (no account enumeration). */
-const LOGIN_FAILED = 'E-Mail oder Passwort ist falsch.';
+const LOGIN_FAILED = 'Email or password is incorrect.';
 /** Uniform message for wrong, expired, used or invalidated one-time links. */
-const LINK_INVALID = 'Der Link ist ungültig oder abgelaufen.';
-const MAGIC_LINK_SENT = 'Falls für diese E-Mail-Adresse ein Portalzugang besteht, haben wir Ihnen einen Anmeldelink gesendet.';
+const LINK_INVALID = 'The link is invalid or has expired.';
+const MAGIC_LINK_SENT = 'If this email address has portal access, we have sent you a sign-in link.';
 const MIN_PASSWORD = 8;
 
 // Comparison hash, so that unknown emails take just as long as a wrong password.
@@ -65,7 +65,7 @@ async function secondFactorOk(req, res, client, code) {
   }
   if (!(await consumePortalTotp(client, code))) {
     recordLoginFailure(req);
-    res.status(401).json({ error: 'Ungültiger Zwei-Faktor-Code.', totp_required: true });
+    res.status(401).json({ error: 'Invalid two-factor code.', totp_required: true });
     return false;
   }
   return true;
@@ -82,7 +82,7 @@ function accountThrottle(req, res) {
   const key = `portal-account:${req.portalClient.id}`;
   if (throttle.isLocked(key)) {
     res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    res.status(429).json({ error: 'Zu viele Fehlversuche. Bitte später erneut versuchen.' });
+    res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
     return null;
   }
   return key;
@@ -175,7 +175,7 @@ router.post('/magic-link/consume', loginThrottle, async (req, res) => {
 router.post('/invite/accept', loginThrottle, async (req, res) => {
   const { token, password, code } = req.body || {};
   if (String(password || '').length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Das Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+    return res.status(400).json({ error: `The password must have at least ${MIN_PASSWORD} characters.` });
   }
   const found = await portalLogin.findToken(token, 'invite');
   if (!found) return res.status(400).json({ error: LINK_INVALID });
@@ -229,19 +229,19 @@ router.post('/password', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   const { current, new: next } = req.body || {};
   if (String(next || '').length < MIN_PASSWORD) {
-    return res.status(400).json({ error: `Das Passwort muss mindestens ${MIN_PASSWORD} Zeichen haben.` });
+    return res.status(400).json({ error: `The password must have at least ${MIN_PASSWORD} characters.` });
   }
   const weak = weakPassword(next, { email: c.email });
   if (weak) return res.status(400).json({ error: weak });
   if (c.portal_password_hash && !(await verifyPassword(String(current || ''), c.portal_password_hash))) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Das aktuelle Passwort ist falsch.' });
+    return res.status(400).json({ error: 'The current password is incorrect.' });
   }
   // With active 2FA also a code: otherwise a captured session (sign-in link, without a password) makes itself permanent
   // with a new password and thereby switches the 2FA off
   if (c.portal_totp_enabled && !(await consumePortalTotp(c, (req.body || {}).code))) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Bitte den aktuellen Code der Zwei-Faktor-Anmeldung angeben.' });
+    return res.status(400).json({ error: 'Please enter the current two-factor code.' });
   }
   throttle.reset(key);
   const updated = await db.get(
@@ -257,7 +257,7 @@ router.post('/password', requirePortalAuth, async (req, res) => {
 /** Set up 2FA: new secret (stored encrypted, not active yet) + QR code. */
 router.post('/2fa/setup', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
-  if (c.portal_totp_enabled) return res.status(400).json({ error: 'Die Zwei-Faktor-Anmeldung ist bereits aktiv.' });
+  if (c.portal_totp_enabled) return res.status(400).json({ error: 'Two-factor sign-in is already active.' });
   const secret = totp.generateSecret();
   const url = totp.otpauthUrl(secret, c.email || c.name, req.portalCompany.name || 'Belegbaum');
   // new secret → forget the time steps used up with the old secret
@@ -268,13 +268,13 @@ router.post('/2fa/setup', requirePortalAuth, async (req, res) => {
 /** Enable 2FA (a code from the app confirms the secret). Ends other sessions. */
 router.post('/2fa/enable', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
-  if (c.portal_totp_enabled) return res.status(400).json({ error: 'Die Zwei-Faktor-Anmeldung ist bereits aktiv.' });
-  if (!c.portal_totp_secret) return res.status(400).json({ error: 'Bitte zuerst die Einrichtung starten.' });
+  if (c.portal_totp_enabled) return res.status(400).json({ error: 'Two-factor sign-in is already active.' });
+  if (!c.portal_totp_secret) return res.status(400).json({ error: 'Please start the setup first.' });
   // If a password is set, confirm it (a hijacked session should not lock the client out)
   if (c.portal_password_hash && !(await verifyPassword(String((req.body || {}).password || ''), c.portal_password_hash))) {
-    return res.status(400).json({ error: 'Bitte zur Bestätigung Ihr Passwort eingeben.' });
+    return res.status(400).json({ error: 'Please enter your password to confirm.' });
   }
-  if (!(await consumePortalTotp(c, (req.body || {}).code))) return res.status(400).json({ error: 'Der Code ist ungültig.' });
+  if (!(await consumePortalTotp(c, (req.body || {}).code))) return res.status(400).json({ error: 'The code is invalid.' });
   const updated = await db.get(
     'UPDATE clients SET portal_totp_enabled=true, portal_token_version=portal_token_version+1 WHERE id=? RETURNING *',
     c.id
@@ -289,14 +289,14 @@ router.post('/2fa/disable', requirePortalAuth, async (req, res) => {
   const key = accountThrottle(req, res);
   if (!key) return;
   const c = req.portalClient;
-  if (!c.portal_totp_enabled) return res.status(400).json({ error: 'Die Zwei-Faktor-Anmeldung ist nicht aktiv.' });
+  if (!c.portal_totp_enabled) return res.status(400).json({ error: 'Two-factor sign-in is not active.' });
   const { code, password } = req.body || {};
   const ok =
     (code && (await consumePortalTotp(c, code))) ||
     (password && c.portal_password_hash && (await verifyPassword(String(password), c.portal_password_hash)));
   if (!ok) {
     throttle.fail(key);
-    return res.status(400).json({ error: 'Code oder Passwort ist ungültig.' });
+    return res.status(400).json({ error: 'Code or password is invalid.' });
   }
   throttle.reset(key);
   const updated = await db.get(
@@ -350,7 +350,7 @@ async function ownInvoice(req, id) {
 
 router.get('/invoices/:id', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   inv.payments = await db.all('SELECT number, payment_date, amount, method FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, inv.company_id);
   inv.payment_pending = (await onlinePayments.pendingByInvoice(inv.company_id, [inv.id])).has(inv.id);
   res.json({ data: customerDocument(inv) });
@@ -358,7 +358,7 @@ router.get('/invoices/:id', requirePortalAuth, async (req, res) => {
 
 router.get('/invoices/:id/pdf', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
   const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
   const buffer = await generateInvoicePdf(full, req.portalCompany, { einvoice: true });
@@ -373,10 +373,10 @@ router.get('/invoices/:id/pdf', requirePortalAuth, async (req, res) => {
  */
 router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
-  if (inv.balance <= 0) return res.status(400).json({ error: 'Diese Rechnung ist bereits bezahlt.' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  if (inv.balance <= 0) return res.status(400).json({ error: 'This invoice has already been paid.' });
   // Pro forma invoices and credit notes are not payable
-  if ((inv.invoice_type || 'invoice') !== 'invoice') return res.status(400).json({ error: 'Diese Rechnung kann nicht online bezahlt werden.' });
+  if ((inv.invoice_type || 'invoice') !== 'invoice') return res.status(400).json({ error: 'This invoice cannot be paid online.' });
   const company = req.portalCompany;
   const methods = await onlinePayments.availableMethods(company, inv);
   const bank = methods.some((m) => m.method === 'bank_transfer') ? payments.bankInstructions(company, inv) : null;
@@ -386,7 +386,7 @@ router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
     return res.json({ data: { methods, gateways: methods, pending, bank_transfer: bank } });
   }
   if (method === 'bank_transfer') {
-    if (!bank) return res.status(400).json({ error: 'Diese Zahlungsart ist nicht verfügbar.' });
+    if (!bank) return res.status(400).json({ error: 'This payment method is not available.' });
     return res.json({ data: bank });
   }
   const checkout = await onlinePayments.startCheckout({ company, client: req.portalClient, invoice: inv, method, base: onlinePayments.baseUrl(req) });
@@ -396,9 +396,9 @@ router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
 /** Compatibility: return from Stripe sessions that were started before payment attempts existed. */
 router.post('/invoices/:id/confirm', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const r = await onlinePayments.confirmLegacyStripe(req.portalCompany, inv, (req.body || {}).session_id);
-  if (r.status !== 'succeeded' && r.status !== 'pending') return res.status(400).json({ error: 'Zahlung noch nicht abgeschlossen.' });
+  if (r.status !== 'succeeded' && r.status !== 'pending') return res.status(400).json({ error: 'Payment not yet completed.' });
   res.json({ ok: true, status: r.status });
 });
 
@@ -413,7 +413,7 @@ router.get('/quotes', requirePortalAuth, async (req, res) => {
 
 router.get('/quotes/:id', requirePortalAuth, async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE id=? AND client_id=? AND status <> 'draft'", req.params.id, req.portalClient.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   q.items = await db.all('SELECT * FROM quote_items WHERE quote_id=? ORDER BY sort_order', q.id);
   q.signature = await db.get(
     `SELECT signer_name, created_at FROM signatures WHERE entity='quote' AND entity_id=? ORDER BY id DESC LIMIT 1`,
@@ -424,7 +424,7 @@ router.get('/quotes/:id', requirePortalAuth, async (req, res) => {
 
 router.get('/quotes/:id/pdf', requirePortalAuth, async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE id=? AND client_id=? AND status <> 'draft'", req.params.id, req.portalClient.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   q.items = await db.all('SELECT * FROM quote_items WHERE quote_id=? ORDER BY sort_order', q.id);
   q.client = req.portalClient;
   const buffer = await generateQuotePdf(q, req.portalCompany);
@@ -436,9 +436,9 @@ router.get('/quotes/:id/pdf', requirePortalAuth, async (req, res) => {
 /** Accept a quote with an e-signature. */
 router.post('/quotes/:id/accept', requirePortalAuth, async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE id=? AND client_id=? AND status <> 'draft'", req.params.id, req.portalClient.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   const b = req.body || {};
-  if (!b.signer_name || !b.signature_data) return res.status(400).json({ error: 'Name und Unterschrift sind erforderlich.' });
+  if (!b.signer_name || !b.signature_data) return res.status(400).json({ error: 'Name and signature are required.' });
   // Only open quotes that have not expired, exactly once; with log entry and archive snapshot
   await acceptQuote(q, {
     signerName: b.signer_name,
@@ -457,7 +457,7 @@ router.put('/profile', requirePortalAuth, async (req, res) => {
   const cols = ['contact_name', 'phone', 'address1', 'address2', 'postal_code', 'city', 'country'].filter((k) => b[k] !== undefined);
   // Only short texts (they end up in documents/PDFs of the company)
   if (cols.some((c) => b[c] !== null && (typeof b[c] !== 'string' || b[c].length > 200))) {
-    return res.status(400).json({ error: 'Ungültige Angaben' });
+    return res.status(400).json({ error: 'Invalid input' });
   }
   if (cols.length) {
     await db.run(`UPDATE clients SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => b[c]), req.portalClient.id);

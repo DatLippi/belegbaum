@@ -7,7 +7,7 @@ const BASE = '/api';
 /**
  * Displayed language for the server's error messages: portal/public links = company language, otherwise user language.
  */
-const uiLocale = () => (/^#\/(portal|public)\b/.test(location.hash) ? currentLocale() : getAdminLocale());
+export const uiLocale = () => (/^#\/(portal|public)\b/.test(location.hash) ? currentLocale() : getAdminLocale());
 
 async function request(method, url, body, opts = {}) {
   // Multipart (FormData): the browser sets the content type including the boundary itself.

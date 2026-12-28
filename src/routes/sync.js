@@ -29,7 +29,7 @@ const MAX_TOMBSTONES = 10000;
  */
 router.get('/deleted', async (req, res) => {
   const since = parseSince(req.query.since);
-  if (!since) return res.status(400).json({ error: 'Der Zeitpunkt `since` ist erforderlich.' });
+  if (!since) return res.status(400).json({ error: 'The `since` timestamp is required.' });
   const serverTime = await serverNow();
   const body = { server_time: serverTime, retention_days: RETENTION_DAYS, safety_seconds: SAFETY_SECONDS };
 

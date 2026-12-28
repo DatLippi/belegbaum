@@ -3,22 +3,25 @@
 // Blocked functions stay visible in the interface; the server answers with `offline: true`, `api.js` reports that as
 // the
 // event `belegbaum:blocked`, and the pop-up opens here (text from BELEGBAUM_SPERRHINWEIS).
-import { api } from './api.js';
+import { api, uiLocale } from './api.js';
 import { html, icon, toast, openModal } from './ui.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/instance.js';
 
-/** @type {Promise<any> | null} */
-let cached = null;
+/** Answers by interface language: the text of the pop-up comes in the language of the request. @type {Map<string, Promise<any>>} */
+const cached = new Map();
 
-/** Details about the installation, loaded once per page view. */
+/** Details about the installation, loaded once per page view and language. */
 export function loadInstance() {
-  if (!cached) {
-    cached = fetch('/api/instance', { credentials: 'same-origin' })
+  const locale = uiLocale();
+  let info = cached.get(locale);
+  if (!info) {
+    info = fetch('/api/instance', { credentials: 'same-origin', headers: { 'X-UI-Locale': locale } })
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
+    cached.set(locale, info);
   }
-  return cached;
+  return info;
 }
 
 /** Pop-up for a blocked function. */

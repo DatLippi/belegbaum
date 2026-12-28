@@ -46,7 +46,7 @@ function middleware() {
       res.setHeader('Retry-After', '30');
       if (req.path === '/ready') return res.status(503).json({ status: 'maintenance', db: 'unknown' });
       return res.status(503).json({
-        error: 'Wartungsmodus: Eine Wiederherstellung läuft. Bitte in Kürze erneut versuchen.',
+        error: 'Maintenance mode: a restore is running. Please try again shortly.',
         maintenance: true,
       });
     }

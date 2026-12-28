@@ -34,8 +34,8 @@ test('verifyTotp: ohne Secret immer false', () => {
 
 test('weakPassword: verbreitete Passwörter, Wiederholung und eigene E-Mail', () => {
   const { weakPassword } = require('../src/auth');
-  for (const pw of ['12345678', 'PASSWORT123', 'qwertz123', 'iloveyou', 'aaaaaaaa', 'belegbaum1']) assert.match(weakPassword(pw), /verbreitet/, pw);
-  assert.match(weakPassword('max.muster', { email: 'Max.Muster@example.de' }), /E-Mail/);
-  assert.match(weakPassword('max.muster@example.de', { email: 'max.muster@example.de' }), /E-Mail/);
+  for (const pw of ['12345678', 'PASSWORT123', 'qwertz123', 'iloveyou', 'aaaaaaaa', 'belegbaum1']) assert.match(weakPassword(pw), /too common/, pw);
+  assert.match(weakPassword('max.muster', { email: 'Max.Muster@example.de' }), /email address/);
+  assert.match(weakPassword('max.muster@example.de', { email: 'max.muster@example.de' }), /email address/);
   for (const pw of ['geheim123', 'Kunde-2026!', 'acht-zei', 'correct horse battery']) assert.equal(weakPassword(pw, { email: 'x@y.de' }), null, pw);
 });

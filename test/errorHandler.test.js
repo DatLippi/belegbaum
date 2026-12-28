@@ -30,7 +30,7 @@ function run(err, { capture = () => {} } = {}) {
 test('errorHandler: Unique-Verletzung bei Belegnummer ⇒ 409 mit Klartext', () => {
   const res = run(Object.assign(new Error('duplicate key value violates unique constraint "invoices_number"'), { code: '23505' }));
   assert.equal(res.statusCode, 409);
-  assert.match(res.body.error, /Belegnummer/);
+  assert.match(res.body.error, /document number/);
 });
 
 test('errorHandler: FK-Verletzung ⇒ 409, Ungültige Eingabe ⇒ 400', () => {
@@ -46,7 +46,7 @@ test('errorHandler: ungültiges Datum / Zahlenbereich ⇒ 400 statt 500, nicht g
   };
   const date = run(Object.assign(new Error('invalid input syntax for type date: "abc"'), { code: '22007' }), { capture });
   assert.equal(date.statusCode, 400);
-  assert.equal(date.body.error, 'Ungültiges Datum.');
+  assert.equal(date.body.error, 'Invalid date.');
   assert.equal(run(Object.assign(new Error('date/time field value out of range'), { code: '22008' }), { capture }).statusCode, 400);
   assert.equal(run(Object.assign(new Error('numeric field overflow'), { code: '22003' }), { capture }).statusCode, 400);
   assert.equal(captured, 0);
@@ -54,9 +54,9 @@ test('errorHandler: ungültiges Datum / Zahlenbereich ⇒ 400 statt 500, nicht g
 
 test('errorHandler: fachlicher Status (423) wird durchgereicht und nicht gemeldet', () => {
   let captured = 0;
-  const res = run(Object.assign(new Error('Periode gesperrt'), { status: 423 }), { capture: () => { captured++; } });
+  const res = run(Object.assign(new Error('Period locked'), { status: 423 }), { capture: () => { captured++; } });
   assert.equal(res.statusCode, 423);
-  assert.equal(res.body.error, 'Periode gesperrt');
+  assert.equal(res.body.error, 'Period locked');
   assert.equal(captured, 0);
 });
 
@@ -75,7 +75,7 @@ test('errorHandler: unerwartete Fehlermeldung (z. B. aus der DB) wird nicht ausg
   const err = new Error('relation "geheime_tabelle" does not exist');
   const res = run(err, { capture: (e) => { calls.push(e); } });
   assert.equal(res.statusCode, 500);
-  assert.equal(res.body.error, 'Interner Serverfehler');
+  assert.equal(res.body.error, 'Internal server error');
   assert.doesNotMatch(JSON.stringify(res.body), /geheime_tabelle/);
   assert.equal(calls[0], err, 'Original-Fehler landet im Monitoring');
 });
@@ -97,12 +97,12 @@ test('itemError: fachliche Meldungen bleiben, DB-Fehler in Sammelaktionen nur ü
   const calls = [];
   const capture = (e) => { calls.push(e); };
   assert.equal(itemError(new Error('Kein offener Betrag'), { capture }), 'Kein offener Betrag');
-  assert.equal(itemError(Object.assign(new Error('Periode gesperrt'), { status: 423 }), { capture }), 'Periode gesperrt');
+  assert.equal(itemError(Object.assign(new Error('Period locked'), { status: 423 }), { capture }), 'Period locked');
   const fk = Object.assign(new Error('update or delete on table "invoices" violates foreign key constraint "payments_invoice_id_fkey"'), { code: '23503' });
-  assert.equal(itemError(fk, { capture }), 'Der Datensatz wird noch verwendet und kann nicht gelöscht werden.');
+  assert.equal(itemError(fk, { capture }), 'The record is still in use and cannot be deleted.');
   assert.equal(calls.length, 0, 'übersetzte Eingabefehler werden nicht gemeldet');
   const internal = Object.assign(new Error('relation "geheime_tabelle" does not exist'), { code: '42P01' });
-  assert.equal(itemError(internal, { capture }), 'Interner Serverfehler');
+  assert.equal(itemError(internal, { capture }), 'Internal server error');
   assert.equal(calls[0], internal, 'echter Serverfehler landet im Monitoring');
 });
 

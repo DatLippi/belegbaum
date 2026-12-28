@@ -48,7 +48,7 @@ const isInvoiceXml = (s) => /<([A-Za-z0-9_-]+:)?(CrossIndustryInvoice|CrossIndus
  */
 function extractXmlFromPdf(buf) {
   const s = buf.toString('latin1');
-  if (/\/Encrypt\s/.test(s)) throw importError('Verschlüsselte PDFs werden nicht unterstützt.');
+  if (/\/Encrypt\s/.test(s)) throw importError('Encrypted PDFs are not supported.');
   const re = /\bstream\r?\n/g;
   let m;
   let candidates = 0;
@@ -278,40 +278,40 @@ function formatLabel(inv, fromPdf) {
  */
 function checkInvoice(inv, company = {}) {
   const missing = [];
-  if (!inv.number) missing.push('Rechnungsnummer');
-  if (!inv.issue_date) missing.push('Rechnungsdatum');
-  if (!inv.seller.name) missing.push('Name des Verkäufers');
-  if (!inv.currency) missing.push('Währung');
-  if (missing.length) throw importError(`Keine vollständige E-Rechnung – es fehlt: ${missing.join(', ')}.`);
+  if (!inv.number) missing.push('invoice number');
+  if (!inv.issue_date) missing.push('invoice date');
+  if (!inv.seller.name) missing.push('name of the seller');
+  if (!inv.currency) missing.push('currency');
+  if (missing.length) throw importError(`Not a complete e-invoice – missing: ${missing.join(', ')}.`);
 
   const warnings = [];
   const t = inv.totals;
   const near = (a, b, tol = 0.01) => Math.abs(r2(a) - r2(b)) <= tol + 1e-9;
   if (inv.lines.length) {
     const sumLines = inv.lines.reduce((s, l) => s + l.net_amount, 0);
-    if (!near(sumLines, t.line_total, 0.01 * inv.lines.length)) warnings.push(`Summe der Positionen (${r2(sumLines).toFixed(2)}) weicht von der Nettosumme (${t.line_total.toFixed(2)}) ab.`);
+    if (!near(sumLines, t.line_total, 0.01 * inv.lines.length)) warnings.push(`The sum of the line items (${r2(sumLines).toFixed(2)}) differs from the net total (${t.line_total.toFixed(2)}).`);
   }
-  if (!near(t.line_total - t.allowance_total + t.charge_total, t.tax_basis)) warnings.push('Nettosumme, Nachlässe und Zuschläge ergeben nicht den steuerpflichtigen Betrag.');
-  if (!near(t.tax_basis + t.tax_total, t.grand_total)) warnings.push('Netto plus Steuer ergibt nicht den Bruttobetrag.');
-  if (inv.taxes.length && !near(inv.taxes.reduce((s, x) => s + x.amount, 0), t.tax_total)) warnings.push('Die Steueraufschlüsselung ergibt nicht die Steuersumme.');
-  if (!near(t.grand_total - t.prepaid + t.rounding, t.payable)) warnings.push('Brutto abzüglich Vorauszahlung ergibt nicht den Zahlbetrag.');
-  if (t.prepaid > 0) warnings.push(`Die Rechnung verrechnet bereits ${t.prepaid.toFixed(2)} ${inv.currency} Anzahlung – prüfen, ob die Anzahlungsrechnung schon als Ausgabe erfasst ist.`);
+  if (!near(t.line_total - t.allowance_total + t.charge_total, t.tax_basis)) warnings.push('Net total, allowances and charges do not add up to the taxable amount.');
+  if (!near(t.tax_basis + t.tax_total, t.grand_total)) warnings.push('Net plus tax does not add up to the gross amount.');
+  if (inv.taxes.length && !near(inv.taxes.reduce((s, x) => s + x.amount, 0), t.tax_total)) warnings.push('The tax breakdown does not add up to the tax total.');
+  if (!near(t.grand_total - t.prepaid + t.rounding, t.payable)) warnings.push('Gross less prepayment does not add up to the amount due.');
+  if (t.prepaid > 0) warnings.push(`The invoice already deducts a deposit of ${t.prepaid.toFixed(2)} ${inv.currency} – check whether the deposit invoice has already been recorded as an expense.`);
 
   const p = inv.profile.toLowerCase();
   if (p.includes('minimum') || p.includes('basicwl')) {
-    warnings.push('Profil MINIMUM/BASIC WL: kein vollständiger Rechnungsdatensatz, gilt nicht als E-Rechnung im Sinne des § 14 UStG.');
+    warnings.push('Profile MINIMUM/BASIC WL: not a complete invoice data set, does not count as an e-invoice within the meaning of § 14 UStG.');
   }
-  if (inv.taxes.some((x) => x.category === 'AE')) warnings.push('Reverse-Charge: Die Umsatzsteuer schuldet Ihre Firma als Leistungsempfänger (§ 13b UStG) – Steuer und Vorsteuer selbst erfassen.');
-  if (company.currency && inv.currency !== company.currency) warnings.push(`Rechnungswährung ${inv.currency} (Firmenwährung ${company.currency}).`);
+  if (inv.taxes.some((x) => x.category === 'AE')) warnings.push('Reverse charge: your company owes the VAT as the recipient (§ 13b UStG) – record tax and input VAT yourself.');
+  if (company.currency && inv.currency !== company.currency) warnings.push(`Invoice currency ${inv.currency} (company currency ${company.currency}).`);
   // Recipient: VAT ID or name should match the own company
   const buyerVat = normId(inv.buyer.vat_number);
   const ownVat = normId(company.vat_number);
   if (buyerVat && ownVat) {
-    if (buyerVat !== ownVat) warnings.push(`Rechnungsempfänger hat die USt-IdNr. ${inv.buyer.vat_number} – nicht die Ihrer Firma.`);
+    if (buyerVat !== ownVat) warnings.push(`The invoice recipient has the VAT ID ${inv.buyer.vat_number} – not that of your company.`);
   } else if (company.name && inv.buyer.name && !inv.buyer.name.toLowerCase().includes(company.name.toLowerCase().split(/\s+/)[0])) {
-    warnings.push(`Rechnungsempfänger ist „${inv.buyer.name}“ – bitte prüfen, ob die Rechnung an Ihre Firma gerichtet ist.`);
+    warnings.push(`The invoice recipient is “${inv.buyer.name}” – please check whether the invoice is addressed to your company.`);
   }
-  if (inv.payment.iban && !validIban(inv.payment.iban)) warnings.push(`Die IBAN ${inv.payment.iban} hat keine gültige Prüfziffer.`);
+  if (inv.payment.iban && !validIban(inv.payment.iban)) warnings.push(`The IBAN ${inv.payment.iban} has no valid check digits.`);
   return warnings;
 }
 
@@ -321,22 +321,22 @@ function checkInvoice(inv, company = {}) {
  * @param {{ name?: string, vat_number?: string, currency?: string }} [company] for checking the recipient
  */
 function parseEinvoice(buf, company = {}) {
-  if (!buf || !buf.length) throw importError('Leere Datei.');
+  if (!buf || !buf.length) throw importError('Empty file.');
   const isPdf = buf.subarray(0, 1024).toString('latin1').includes('%PDF-');
   let xml;
   if (isPdf) {
     xml = extractXmlFromPdf(buf);
-    if (!xml) throw importError('Das PDF enthält keine E-Rechnung (kein eingebettetes ZUGFeRD/Factur-X-XML). Bitte als normale Ausgabe mit Beleg erfassen.');
+    if (!xml) throw importError('The PDF contains no e-invoice (no embedded ZUGFeRD/Factur-X XML). Please record it as a normal expense with a receipt.');
   } else {
-    if (buf.length > MAX_XML_BYTES) throw importError('Die XML-Datei ist zu groß.');
+    if (buf.length > MAX_XML_BYTES) throw importError('The XML file is too large.');
     xml = buf.toString('utf8');
   }
   const root = parseXml(xml);
   let inv;
   if (root.local === 'Invoice' || root.local === 'CreditNote') inv = parseUbl(root);
   else if (root.local === 'CrossIndustryInvoice') inv = parseCii(root);
-  else if (root.local === 'CrossIndustryDocument') throw importError('ZUGFeRD 1.0 wird nicht unterstützt – bitte eine Rechnung nach ZUGFeRD 2 / XRechnung anfordern.');
-  else throw importError(`Unbekanntes Format (Wurzelelement <${root.name}>) – erwartet werden XRechnung (UBL/CII) oder ZUGFeRD/Factur-X.`);
+  else if (root.local === 'CrossIndustryDocument') throw importError('ZUGFeRD 1.0 is not supported – please request an invoice in ZUGFeRD 2 / XRechnung format.');
+  else throw importError(`Unknown format (root element <${root.name}>) – expected XRechnung (UBL/CII) or ZUGFeRD/Factur-X.`);
   inv.seller.country = countryCode(inv.seller.country, '') || inv.seller.country;
   inv.payment.iban = normId(inv.payment.iban);
   inv.is_credit = inv.type_code === '381' || root.local === 'CreditNote';

@@ -29,7 +29,7 @@ function demoAllowed(req) {
 /** Middleware: throws 403 if the caller may not manage sample data. */
 function requireDemoRights(req, res, next) {
   if (req.viaApiToken || !isFullRole(req.companyRole)) {
-    return res.status(403).json({ error: 'Beispieldaten können nur Eigentümer und Administratoren verwalten.' });
+    return res.status(403).json({ error: 'Only owners and administrators can manage sample data.' });
   }
   for (const m of DEMO_MODULES) assertCan(req, m, 'write');
   next();

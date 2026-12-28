@@ -94,11 +94,11 @@ test('parseBool: ja/nein-Varianten', () => {
 test('parseCsv: Obergrenzen für Spalten, Zeilen und Zellen (400)', () => {
   const { MAX_COLUMNS, MAX_RECORDS, MAX_CELL } = require('../src/csv');
   const zuBreit = Array.from({ length: MAX_COLUMNS + 1 }, (_, i) => `s${i}`).join(';');
-  assert.throws(() => parseCsv(zuBreit), (/** @type {any} */ e) => e.status === 400 && /Spalten/.test(e.message));
+  assert.throws(() => parseCsv(zuBreit), (/** @type {any} */ e) => e.status === 400 && /columns per row/.test(e.message));
   const zuLang = 'name\n' + 'x\n'.repeat(MAX_RECORDS);
-  assert.throws(() => parseCsv(zuLang), (/** @type {any} */ e) => e.status === 400 && /Zeilen/.test(e.message));
+  assert.throws(() => parseCsv(zuLang), (/** @type {any} */ e) => e.status === 400 && /rows per import/.test(e.message));
   const grosseZelle = 'name\n"' + 'a'.repeat(MAX_CELL + 1) + '"';
-  assert.throws(() => parseCsv(grosseZelle), (/** @type {any} */ e) => e.status === 400 && /Zelle/.test(e.message));
+  assert.throws(() => parseCsv(grosseZelle), (/** @type {any} */ e) => e.status === 400 && /A cell is longer/.test(e.message));
   // Empty rows do not count towards the limit, exactly MAX_RECORDS-1 data rows get through
   const passt = 'name\n' + 'x\n\n'.repeat(MAX_RECORDS - 1);
   assert.equal(parseCsv(passt).length, MAX_RECORDS - 1);

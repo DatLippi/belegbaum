@@ -120,8 +120,8 @@ function isAllowed(host, address, env = process.env) {
 const blockedError = (host) =>
   httpError(
     400,
-    `Ziel ${host} verweist auf eine interne Adresse und ist gesperrt. ` +
-      'Für bewusst interne Ziele BELEGBAUM_OUTBOUND_ALLOW setzen.'
+    `Target ${host} points to an internal address and is blocked. ` +
+      'For intentionally internal targets set BELEGBAUM_OUTBOUND_ALLOW.'
   );
 
 /**
@@ -131,7 +131,7 @@ const blockedError = (host) =>
 async function resolvePublic(host) {
   offline.assertOnline();
   const name = normHost(host);
-  if (!name) throw httpError(400, 'Kein Zielhost angegeben.');
+  if (!name) throw httpError(400, 'No target host given.');
   const addresses = net.isIP(name) ? [{ address: name, family: net.isIP(name) }] : await dns.promises.lookup(name, { all: true });
   if (!addresses.length || addresses.some((a) => !isAllowed(name, a.address))) throw blockedError(name);
   return addresses[0];
@@ -168,15 +168,15 @@ function checkUrl(value, env = process.env) {
   try {
     url = new URL(String(value || ''));
   } catch (_) {
-    return 'Gültige http(s)-URL erforderlich';
+    return 'Valid http(s) URL required';
   }
-  if (!['http:', 'https:'].includes(url.protocol)) return 'Gültige http(s)-URL erforderlich';
-  if (url.username || url.password) return 'Die URL darf keine Zugangsdaten enthalten.';
+  if (!['http:', 'https:'].includes(url.protocol)) return 'Valid http(s) URL required';
+  if (url.username || url.password) return 'The URL must not contain credentials.';
   const host = normHost(url.hostname);
-  if (!host) return 'Gültige http(s)-URL erforderlich';
+  if (!host) return 'Valid http(s) URL required';
   if (guardDisabled(env) || allowList(env).hosts.has(host)) return null;
-  if (host === 'localhost' || host.endsWith('.localhost')) return 'Interne Ziele (localhost) sind nicht erlaubt.';
-  if (net.isIP(host) && !isAllowed(host, host, env)) return 'Interne IP-Adressen sind als Ziel nicht erlaubt.';
+  if (host === 'localhost' || host.endsWith('.localhost')) return 'Internal targets (localhost) are not allowed.';
+  if (net.isIP(host) && !isAllowed(host, host, env)) return 'Internal IP addresses are not allowed as a target.';
   return null;
 }
 

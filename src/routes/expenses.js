@@ -29,12 +29,12 @@ router.get('/meta', (req, res) => res.json({ categories: CATEGORIES }));
  * (`src/expenseEinvoice.js`, also used by the automatic mailbox fetching).
  */
 router.post('/einvoice', einvoiceUpload.single('file'), async (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Keine Datei empfangen' });
+  if (!req.file) return res.status(400).json({ error: 'No file received' });
   const b = req.body || {};
   const inv = parseEinvoice(req.file.buffer, req.company);
   const preview = await einvoiceExpense.preview(req.company.id, inv, b);
   if (req.query.dry_run === '1' || req.query.dry_run === 'true') return res.json({ data: preview });
-  if (preview.duplicate) return res.status(409).json({ error: `Diese Rechnung ist bereits als Ausgabe erfasst (Ausgabe #${preview.duplicate.id}).`, data: preview });
+  if (preview.duplicate) return res.status(409).json({ error: `This invoice has already been recorded as an expense (expense #${preview.duplicate.id}).`, data: preview });
 
   const vendor = preview.vendor.id ? preview.vendor : null;
   let result;
@@ -56,13 +56,13 @@ router.post('/einvoice', einvoiceUpload.single('file'), async (req, res) => {
 /** Original of the e-invoice recorded as an expense, from the GoBD archive (unchanged, as received). */
 router.get('/:id/einvoice', async (req, res) => {
   const e = await db.get('SELECT id, einvoice FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!e || !e.einvoice) return res.status(404).json({ error: 'Keine E-Rechnung zu dieser Ausgabe' });
+  if (!e || !e.einvoice) return res.status(404).json({ error: 'No e-invoice for this expense' });
   const row = await db.get(
     `SELECT pdf FROM archive_documents WHERE company_id=? AND entity='expense' AND entity_id=? AND pdf IS NOT NULL ORDER BY version LIMIT 1`,
     req.company.id,
     e.id
   );
-  if (!row) return res.status(404).json({ error: 'Original nicht im Archiv gefunden' });
+  if (!row) return res.status(404).json({ error: 'Original not found in the archive' });
   const o = e.einvoice.original || {};
   res.setHeader('Content-Type', o.mime === 'application/pdf' ? 'application/pdf' : 'application/xml; charset=utf-8');
   res.setHeader('Content-Disposition', contentDisposition('attachment', o.filename || `e-rechnung-${e.id}`));
@@ -111,7 +111,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.amount) return res.status(400).json({ error: 'Betrag ist erforderlich' });
+  if (!b.amount) return res.status(400).json({ error: 'Amount is required' });
   await assertOwned(req.company.id, { client: b.client_id });
   const data = {
     client_id: b.client_id || null,
@@ -147,7 +147,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!e) return res.status(404).json({ error: 'Ausgabe nicht gefunden' });
+  if (!e) return res.status(404).json({ error: 'Expense not found' });
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id });
   assertPeriodOpen(req.company, e.expense_date);
@@ -176,7 +176,7 @@ router.put('/:id', async (req, res) => {
       ...ver.params
     );
     if (!result.changes) {
-      await resolveStaleUpdate(() => db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id), 'Ausgabe nicht gefunden');
+      await resolveStaleUpdate(() => db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id), 'Expense not found');
     }
     await log(req.company.id, req.user.id, 'expense', e.id, 'updated', `Ausgabe geändert (${cols.join(', ')})`);
   } else {
@@ -187,7 +187,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!e) return res.status(404).json({ error: 'Ausgabe nicht gefunden' });
+  if (!e) return res.status(404).json({ error: 'Expense not found' });
   assertPeriodOpen(req.company, e.expense_date);
   // Incoming invoice: note the deletion beforehand as an archive version of its own (the original stays in the
   // archive);

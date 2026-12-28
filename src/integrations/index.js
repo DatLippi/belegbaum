@@ -13,7 +13,7 @@
 const registry = new Map();
 
 function register(gateway) {
-  if (!gateway || !gateway.id) throw new Error('Gateway braucht eine id');
+  if (!gateway || !gateway.id) throw new Error('Gateway needs an id');
   registry.set(gateway.id, gateway);
   return gateway;
 }

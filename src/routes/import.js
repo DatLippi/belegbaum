@@ -23,7 +23,7 @@ const truthy = (v) => v === true || ['1', 'true', 'ja', 'yes'].includes(String(v
 /** Template for download. */
 router.get('/templates/:kind', (req, res) => {
   const csv = templateCsv(req.params.kind);
-  if (!csv) return res.status(404).json({ error: 'Unbekannte Vorlage' });
+  if (!csv) return res.status(404).json({ error: 'Unknown template' });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', contentDisposition('attachment', `${req.params.kind}-vorlage.csv`));
   res.send(csv);
@@ -34,11 +34,11 @@ const requireTarget = (req, res, next) =>
   isKind(req.params.kind) ? requireModule(moduleFor(req.params.kind), 'write')(req, res, next) : next();
 
 // An import holds a transaction (up to 5000 rows): one per company, a few at a time across the instance
-const oneImport = exclusive({ max: Number(process.env.BELEGBAUM_IMPORT_CONCURRENCY) || 2, message: 'Es läuft bereits ein Import – bitte kurz warten und erneut versuchen.' });
+const oneImport = exclusive({ max: Number(process.env.BELEGBAUM_IMPORT_CONCURRENCY) || 2, message: 'An import is already running – please wait a moment and try again.' });
 
 router.post('/:kind', requireTarget, oneImport, async (req, res) => {
   const kind = req.params.kind;
-  if (!isKind(kind)) return res.status(404).json({ error: 'Unbekannte Import-Art' });
+  if (!isKind(kind)) return res.status(404).json({ error: 'Unknown import type' });
   const body = req.body || {};
   const data = await runImport(kind, {
     csv: body.csv,

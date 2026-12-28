@@ -24,13 +24,13 @@ const { httpError } = require('./errorHandler');
  * @returns {{ signerName: string, signatureData: string }}
  */
 function validateSignature({ signerName, signatureData }) {
-  if (typeof signerName !== 'string' || !signerName.trim()) throw httpError(400, 'Name des Unterzeichners ist erforderlich.');
+  if (typeof signerName !== 'string' || !signerName.trim()) throw httpError(400, 'Signer name is required.');
   const name = signerName.trim();
-  if (name.length > MAX_SIGNER_NAME) throw httpError(400, 'Name des Unterzeichners ist zu lang (höchstens 200 Zeichen).');
-  if (typeof signatureData !== 'string' || !signatureData) throw httpError(400, 'Unterschrift ist erforderlich.');
-  if (signatureData.length > MAX_SIGNATURE_LENGTH) throw httpError(400, 'Die Unterschrift ist zu groß (höchstens 200 KB).');
+  if (name.length > MAX_SIGNER_NAME) throw httpError(400, 'Signer name is too long (at most 200 characters).');
+  if (typeof signatureData !== 'string' || !signatureData) throw httpError(400, 'Signature is required.');
+  if (signatureData.length > MAX_SIGNATURE_LENGTH) throw httpError(400, 'The signature is too large (at most 200 KB).');
   const match = PNG_DATA_URL.exec(signatureData);
-  if (!match || !match[1].startsWith(PNG_MAGIC_BASE64)) throw httpError(400, 'Die Unterschrift muss ein PNG-Bild als Data-URL sein.');
+  if (!match || !match[1].startsWith(PNG_MAGIC_BASE64)) throw httpError(400, 'The signature must be a PNG image as a data URL.');
   return { signerName: name, signatureData };
 }
 

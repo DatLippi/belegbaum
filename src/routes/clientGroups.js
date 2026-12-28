@@ -21,9 +21,9 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   const b = req.body || {};
   const name = String(b.name || '').trim();
-  if (!name) return res.status(400).json({ error: 'Name ist erforderlich' });
+  if (!name) return res.status(400).json({ error: 'Name is required' });
   if (await db.get('SELECT id FROM client_groups WHERE company_id=? AND name=?', req.company.id, name)) {
-    return res.status(400).json({ error: 'Eine Kundengruppe mit diesem Namen existiert bereits.' });
+    return res.status(400).json({ error: 'A client group with this name already exists.' });
   }
   const info = await db.run('INSERT INTO client_groups (company_id, name, discount) VALUES (?,?,?)', req.company.id, name, percent(b.discount));
   await log(req.company.id, req.user.id, 'client_group', info.lastInsertRowid, 'created', `Kundengruppe ${name} erstellt`);
@@ -32,13 +32,13 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const g = await db.get('SELECT * FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!g) return res.status(404).json({ error: 'Kundengruppe nicht gefunden' });
+  if (!g) return res.status(404).json({ error: 'Client group not found' });
   const b = req.body || {};
   assertPriceChangeAllowed(req, b.discount !== undefined && Number(b.discount) !== Number(g.discount));
   const name = b.name !== undefined ? String(b.name).trim() : g.name;
-  if (!name) return res.status(400).json({ error: 'Name ist erforderlich' });
+  if (!name) return res.status(400).json({ error: 'Name is required' });
   if (name !== g.name && (await db.get('SELECT id FROM client_groups WHERE company_id=? AND name=? AND id<>?', req.company.id, name, g.id))) {
-    return res.status(400).json({ error: 'Eine Kundengruppe mit diesem Namen existiert bereits.' });
+    return res.status(400).json({ error: 'A client group with this name already exists.' });
   }
   await db.run('UPDATE client_groups SET name=?, discount=? WHERE id=?', name, b.discount !== undefined ? percent(b.discount) : g.discount, g.id);
   await log(req.company.id, req.user.id, 'client_group', g.id, 'updated', `Kundengruppe ${name} aktualisiert`);
@@ -47,7 +47,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const g = await db.get('SELECT * FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!g) return res.status(404).json({ error: 'Kundengruppe nicht gefunden' });
+  if (!g) return res.status(404).json({ error: 'Client group not found' });
   await db.run('DELETE FROM client_groups WHERE id=?', g.id); // clients.group_id → NULL (ON DELETE SET NULL)
   await log(req.company.id, req.user.id, 'client_group', g.id, 'deleted', `Kundengruppe ${g.name} gelöscht`);
   res.json({ ok: true });
@@ -56,7 +56,7 @@ router.delete('/:id', async (req, res) => {
 /** Product prices for the whole group. */
 router.get('/:id/prices', async (req, res) => {
   const g = await db.get('SELECT id FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!g) return res.status(404).json({ error: 'Kundengruppe nicht gefunden' });
+  if (!g) return res.status(404).json({ error: 'Client group not found' });
   const rows = await db.all(
     `SELECT gp.id, gp.product_id, gp.price, p.name, p.price AS standard_price
      FROM client_group_prices gp JOIN products p ON p.id=gp.product_id
@@ -70,10 +70,10 @@ router.get('/:id/prices', async (req, res) => {
 router.post('/:id/prices', async (req, res) => {
   assertPriceChangeAllowed(req);
   const b = req.body || {};
-  if (!b.product_id) return res.status(400).json({ error: 'Produkt ist erforderlich' });
-  if (!(Number.isFinite(Number(b.price)) && Number(b.price) >= 0)) return res.status(400).json({ error: 'Der Preis muss eine Zahl ab 0 sein.' });
+  if (!b.product_id) return res.status(400).json({ error: 'Product is required' });
+  if (!(Number.isFinite(Number(b.price)) && Number(b.price) >= 0)) return res.status(400).json({ error: 'The price must be a number of at least 0.' });
   const g = await db.get('SELECT id FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!g) return res.status(404).json({ error: 'Kundengruppe nicht gefunden' });
+  if (!g) return res.status(404).json({ error: 'Client group not found' });
   await assertOwned(req.company.id, { product: b.product_id });
   await db.run(
     `INSERT INTO client_group_prices (company_id, group_id, product_id, price) VALUES (?,?,?,?)

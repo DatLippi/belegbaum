@@ -27,10 +27,10 @@ function postJson(target, body, headers) {
     const host = url.hostname.replace(/^\[|\]$/g, '');
     // Node does not resolve IP literals through `lookup` – so check them directly here
     if (net.isIP(host) && !netGuard.isAllowed(host, host)) {
-      return reject(new Error(`Ziel ${host} verweist auf eine interne Adresse und ist gesperrt.`));
+      return reject(new Error(`Target ${host} points to an internal address and is blocked.`));
     }
     const mod = url.protocol === 'https:' ? https : url.protocol === 'http:' ? http : null;
-    if (!mod) return reject(new Error('Nur http(s)-Ziele sind erlaubt.'));
+    if (!mod) return reject(new Error('Only http(s) targets are allowed.'));
     const req = mod.request(
       url,
       {
@@ -44,7 +44,7 @@ function postJson(target, body, headers) {
         resolve(res.statusCode);
       }
     );
-    req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung')));
+    req.on('timeout', () => req.destroy(new Error('Timed out')));
     req.on('error', reject);
     req.end(body);
   });

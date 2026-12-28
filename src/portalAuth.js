@@ -29,21 +29,21 @@ function readPortalToken(req) {
 /** Middleware for the customer portal. */
 async function requirePortalAuth(req, res, next) {
   const t = readPortalToken(req);
-  if (!t) return res.status(401).json({ error: 'Nicht angemeldet' });
+  if (!t) return res.status(401).json({ error: 'Not signed in' });
   try {
     const payload = jwt.verify(t, SECRET, { algorithms: ['HS256'] });
     if (payload.scope !== 'portal') throw new Error('wrong scope');
     const client = await db.get('SELECT * FROM clients WHERE id=?', payload.cid);
-    if (!client || !client.portal_enabled) throw new Error('kein Portalzugang');
+    if (!client || !client.portal_enabled) throw new Error('no portal access');
     // Revoked (2FA/password changed, signed out everywhere, access disabled)?
-    if ((Number(payload.tv) || 0) !== (Number(client.portal_token_version) || 0)) throw new Error('Sitzung widerrufen');
-    if (await require('./sessions').isRevoked(payload.jti)) throw new Error('Sitzung abgemeldet');
+    if ((Number(payload.tv) || 0) !== (Number(client.portal_token_version) || 0)) throw new Error('session revoked');
+    if (await require('./sessions').isRevoked(payload.jti)) throw new Error('session signed out');
     const company = await db.get('SELECT * FROM companies WHERE id=?', client.company_id);
     req.portalClient = client;
     req.portalCompany = company;
     next();
   } catch (_) {
-    return res.status(401).json({ error: 'Sitzung abgelaufen' });
+    return res.status(401).json({ error: 'Session expired' });
   }
 }
 

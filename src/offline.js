@@ -19,7 +19,7 @@
 const { httpError } = require('./errorHandler');
 
 const OFFLINE_MESSAGE =
-  'Diese Installation baut keine Verbindungen nach außen auf. Mailversand, Postfach-Abruf, Online-Zahlungen, Push und Webhooks sind abgeschaltet.';
+  'This installation makes no outbound connections. Sending mail, fetching mailboxes, online payments, push and webhooks are switched off.';
 
 /** @param {NodeJS.ProcessEnv} [env] */
 function isOffline(env = process.env) {
@@ -49,7 +49,7 @@ function notice(env = process.env) {
   return String(env.BELEGBAUM_HINWEIS || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
-const DEFAULT_BLOCKED = 'Diese Funktion ist auf dieser Installation nicht verfügbar.';
+const DEFAULT_BLOCKED = 'This feature is not available on this installation.';
 
 /** Text of the pop-up for blocked functions (at most 300 characters). @param {NodeJS.ProcessEnv} [env] */
 function blockedText(env = process.env) {

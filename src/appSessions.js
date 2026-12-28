@@ -65,7 +65,7 @@ async function createSession(user, deviceName) {
  */
 async function refreshSession(token) {
   const presented = String(token || '');
-  if (!presented.startsWith(REFRESH_PREFIX)) throw unauthorized('Sitzung abgelaufen');
+  if (!presented.startsWith(REFRESH_PREFIX)) throw unauthorized('Session expired');
   const hash = sha256(presented);
   const next = newRefreshToken();
   const row = await db.get(
@@ -83,13 +83,13 @@ async function refreshSession(token) {
       hash,
       hash
     );
-    throw unauthorized('Sitzung abgelaufen');
+    throw unauthorized('Session expired');
   }
   await db.run('INSERT INTO app_session_used_hashes (hash, session_id) VALUES (?, ?) ON CONFLICT (hash) DO NOTHING RETURNING session_id', hash, row.id);
   const user = await db.get('SELECT id, email, name, token_version FROM users WHERE id=?', row.user_id);
   if (!user || (Number(user.token_version) || 0) !== (Number(row.token_version) || 0)) {
     await db.run('UPDATE app_sessions SET revoked_at=now() WHERE id=?', row.id);
-    throw unauthorized('Sitzung abgelaufen');
+    throw unauthorized('Session expired');
   }
   return tokenPair(user, row.id, next);
 }

@@ -279,7 +279,7 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
       const overall = new Promise((_, reject) => {
         timer = setTimeout(() => {
           transport.close();
-          reject(new Error('SMTP-Zeitlimit überschritten'));
+          reject(new Error('SMTP timeout exceeded'));
         }, MAIL_TIMEOUT_MS);
       });
       await Promise.race([sending, overall]).finally(() => clearTimeout(timer));

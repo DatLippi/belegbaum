@@ -88,7 +88,7 @@ test('assertVersion: gleicher Stand ok, anderer Stand wirft 409 mit dem aktuelle
 });
 
 test('resolveStaleUpdate: fehlender Datensatz ist 404, vorhandener 409', async () => {
-  await assert.rejects(resolveStaleUpdate(async () => null, 'Kunde nicht gefunden'), (/** @type {any} */ e) => e.status === 404 && e.message === 'Kunde nicht gefunden');
+  await assert.rejects(resolveStaleUpdate(async () => null, 'Client not found'), (/** @type {any} */ e) => e.status === 404 && e.message === 'Client not found');
   await assert.rejects(resolveStaleUpdate(async () => ({ id: 1 }), 'x'), (/** @type {any} */ e) => e.status === 409 && e.details.current.id === 1);
 });
 
@@ -102,7 +102,7 @@ test('Fehlerhandler liefert bei 409 `code` und `current`, bei anderen Fehlern ni
   };
   const stale = respond(conflict({ id: 3, name: 'Aktuell' }));
   assert.equal(stale.code, 409);
-  assert.deepEqual(stale.body, { error: 'Der Datensatz wurde inzwischen geändert.', code: 'conflict', current: { id: 3, name: 'Aktuell' } });
+  assert.deepEqual(stale.body, { error: 'The record has been changed in the meantime.', code: 'conflict', current: { id: 3, name: 'Aktuell' } });
 
   // `details` on another status (e.g. 400) are not delivered
   const other = respond(Object.assign(new Error('Ungültig'), { status: 400, details: { code: 'conflict', current: { geheim: true } } }));

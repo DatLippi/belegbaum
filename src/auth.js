@@ -29,13 +29,13 @@ const COMMON_PASSWORDS = new Set(require('./commonPasswords'));
 function weakPassword(password, { email = '' } = {}) {
   const pw = String(password || '');
   // bcrypt only evaluates the first 72 bytes – longer passwords would be cut off unnoticed
-  if (Buffer.byteLength(pw, 'utf8') > 72) return 'Das Passwort ist zu lang (höchstens 72 Byte).';
+  if (Buffer.byteLength(pw, 'utf8') > 72) return 'The password is too long (at most 72 bytes).';
   const lower = pw.toLowerCase();
   if (COMMON_PASSWORDS.has(lower) || /^(.)\1+$/.test(pw)) {
-    return 'Dieses Passwort ist zu verbreitet und leicht zu erraten – bitte ein anderes wählen.';
+    return 'This password is too common and easy to guess – please choose a different one.';
   }
   const mail = String(email || '').trim().toLowerCase();
-  if (mail && (lower === mail || lower === mail.split('@')[0])) return 'Das Passwort darf nicht der E-Mail-Adresse entsprechen.';
+  if (mail && (lower === mail || lower === mail.split('@')[0])) return 'The password must not match the email address.';
   return null;
 }
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
@@ -64,7 +64,7 @@ async function withHashSlot(fn) {
   if (hashActive < HASH_CONCURRENCY) hashActive++;
   else {
     if (hashWaiting.length >= HASH_QUEUE) {
-      throw Object.assign(new Error('Zu viele Anmeldeversuche gleichzeitig – bitte kurz warten.'), { status: 429 });
+      throw Object.assign(new Error('Too many simultaneous sign-in attempts – please wait a moment.'), { status: 429 });
     }
     await new Promise((resolve) => hashWaiting.push(() => resolve(undefined))); // the slot is handed over directly
   }
@@ -168,13 +168,13 @@ async function resolveCompany(userId, requested) {
 async function sessionUser(t) {
   const payload = /** @type {any} */ (jwt.verify(t, JWT_SECRET, { algorithms: ['HS256'] }));
   const row = await db.get('SELECT id, email, name, locale, look, totp_enabled, created_at, token_version FROM users WHERE id = ?', payload.uid);
-  if (!row) return { error: 'Benutzer nicht gefunden' };
+  if (!row) return { error: 'User not found' };
   const { token_version: tokenVersion, ...user } = row;
-  if ((Number(payload.tv) || 0) !== (Number(tokenVersion) || 0)) return { error: 'Sitzung abgelaufen' };
+  if ((Number(payload.tv) || 0) !== (Number(tokenVersion) || 0)) return { error: 'Session expired' };
   // Signed-out session (server-side logout)
-  if (await require('./sessions').isRevoked(payload.jti)) return { error: 'Sitzung abgelaufen' };
+  if (await require('./sessions').isRevoked(payload.jti)) return { error: 'Session expired' };
   // Access token of the mobile app: the matching app session must still be active (device signed out/blocked)
-  if (payload.sid != null && !(await require('./appSessions').isActive(payload.sid, user.id))) return { error: 'Sitzung abgelaufen' };
+  if (payload.sid != null && !(await require('./appSessions').isActive(payload.sid, user.id))) return { error: 'Session expired' };
   return { user, appSessionId: payload.sid != null ? Number(payload.sid) : null };
 }
 
@@ -184,9 +184,9 @@ async function sessionUser(t) {
  */
 async function requireSession(req, res, next) {
   const t = readToken(req);
-  if (!t) return res.status(401).json({ error: 'Nicht angemeldet' });
+  if (!t) return res.status(401).json({ error: 'Not signed in' });
   if (t.startsWith('blb_')) {
-    return res.status(403).json({ error: 'Diese Aktion ist mit einem API-Token nicht erlaubt. Bitte im Browser anmelden.' });
+    return res.status(403).json({ error: 'This action is not allowed with an API token. Please sign in in the browser.' });
   }
   try {
     const session = await sessionUser(t);
@@ -195,7 +195,7 @@ async function requireSession(req, res, next) {
     req.company = await resolveCompany(session.user.id, req.headers['x-company-id'] || readCookie(req, COMPANY_COOKIE));
     next();
   } catch (_) {
-    return res.status(401).json({ error: 'Sitzung abgelaufen' });
+    return res.status(401).json({ error: 'Session expired' });
   }
 }
 
@@ -221,18 +221,18 @@ async function revokeSession(req) {
  */
 async function authenticate(req) {
   const t = readToken(req);
-  if (!t) return 'Nicht angemeldet';
+  if (!t) return 'Not signed in';
   try {
     // API token (blb_…)
     if (t.startsWith('blb_')) {
       const row = await db.get('SELECT * FROM api_tokens WHERE token_hash=?', sha256(t));
-      if (!row) return 'Ungültiger API-Token';
+      if (!row) return 'Invalid API token';
       // The token acts with the role and rights of its creator in the token's company (current membership, so that
       // downgrading/removing takes effect at once). Without a membership it has no effect.
       const user = row.user_id ? await db.get('SELECT id,email,name,locale,look FROM users WHERE id=?', row.user_id) : null;
       const company = await db.get('SELECT * FROM companies WHERE id=?', row.company_id);
       if (!user || !company || !(await hasMembership(company, user.id))) {
-        return 'API-Token unwirksam: Der Ersteller ist kein Mitglied dieser Firma mehr.';
+        return 'API token no longer valid: its creator is no longer a member of this company.';
       }
       await db.run('UPDATE api_tokens SET last_used_at=now() WHERE id=?', row.id);
       req.user = user;
@@ -247,13 +247,13 @@ async function authenticate(req) {
     const { user } = session;
     const requested = req.headers['x-company-id'] || readCookie(req, COMPANY_COOKIE);
     const company = await resolveCompany(user.id, requested);
-    if (!company) return 'Keine Firma gefunden';
+    if (!company) return 'No company found';
     req.user = user;
     req.company = company;
     req.appSessionId = session.appSessionId;
     return null;
   } catch (_) {
-    return 'Sitzung abgelaufen';
+    return 'Session expired';
   }
 }
 
@@ -281,7 +281,7 @@ async function register(email, password, name, locale = 'de') {
   const addr = normalizeEmail(email);
   // Duplicates regardless of upper/lower case (also for older data with a different spelling)
   const exists = await db.get('SELECT id FROM users WHERE lower(email) = ?', addr);
-  if (exists) throw Object.assign(new Error('E-Mail ist bereits registriert'), { status: 400 });
+  if (exists) throw Object.assign(new Error('Email is already registered'), { status: 400 });
   const passwordHash = await hashPassword(password);
   return db.tx(async (t) => {
     const info = await t.run(
@@ -346,7 +346,7 @@ async function attachRole(req, res, next) {
     // Without a membership row only legacy owners count as owner; otherwise the membership has just been removed
     // (time window between requireAuth and here) → no rights instead of owner across the board.
     if (!row && !(await isLegacyOwner(req.company, req.user.id))) {
-      return res.status(403).json({ error: 'Kein Mitglied dieser Firma' });
+      return res.status(403).json({ error: 'Not a member of this company' });
     }
     const role = row ? row.role : 'owner';
     const overrides = row ? row.permissions : null;
@@ -432,7 +432,7 @@ async function isInstanceAdmin(user) {
 /** Middleware: account actions (password, email, 2FA, new API tokens) only with a real session, never via API token. */
 function denyApiToken(req, res, next) {
   if (req.viaApiToken) {
-    return res.status(403).json({ error: 'Diese Aktion ist mit einem API-Token nicht erlaubt. Bitte im Browser anmelden.' });
+    return res.status(403).json({ error: 'This action is not allowed with an API token. Please sign in in the browser.' });
   }
   next();
 }
@@ -441,7 +441,7 @@ function denyApiToken(req, res, next) {
 async function requireInstanceAdmin(req, res, next) {
   try {
     if (req.viaApiToken || !(await isInstanceAdmin(req.user))) {
-      return res.status(403).json({ error: 'Nur für Instanz-Administratoren.' });
+      return res.status(403).json({ error: 'Only for instance administrators.' });
     }
     next();
   } catch (e) {

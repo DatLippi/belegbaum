@@ -14,7 +14,7 @@ const { validTimeZone, DEFAULT_TIMEZONE, DEV_SECRETS } = require('./utils');
 
 /** DNS queries must not hold up the start. */
 const withTimeout = (promise, ms) =>
-  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Zeitüberschreitung')), ms).unref())]);
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out')), ms).unref())]);
 
 /** Returns a list of warnings (in German, one sentence each with a recommendation). */
 async function startupWarnings() {

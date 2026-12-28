@@ -36,6 +36,20 @@ const MODULES = [
 ];
 const MODULE_IDS = MODULES.map((m) => m.id);
 const MODULE_LABEL = Object.fromEntries(MODULES.map((m) => [m.id, m.label]));
+/** Module names in error messages; src/locales/errors.de.js has the German ones. */
+const MODULE_NAME = {
+  invoices: 'Invoices',
+  quotes: 'Quotes',
+  clients: 'Clients',
+  products: 'Products',
+  payments: 'Payments',
+  expenses: 'Expenses',
+  projects: 'Projects',
+  reports: 'Reports',
+  exports: 'Export & import',
+  audit: 'Archive & GoBD',
+  admin: 'Administration',
+};
 
 const ROLES = ['owner', 'admin', 'member', 'accountant', 'viewer'];
 const ROLE_LABEL = {
@@ -83,17 +97,17 @@ const normRole = (role) => (ROLES.includes(role) ? role : 'member');
 
 /**
  * Checks overrides from a request. Returns `{ value }` (normalised object or `null`)
- * or `{ error }` with a German message.
+ * or `{ error }` with a message.
  */
 function validateOverrides(input) {
   if (input === null || input === undefined || input === '') return { value: null };
-  if (typeof input !== 'object' || Array.isArray(input)) return { error: 'Rechte müssen ein Objekt Modul → Stufe sein.' };
+  if (typeof input !== 'object' || Array.isArray(input)) return { error: 'Rights must be an object module → level.' };
   const out = {};
   for (const [mod, level] of Object.entries(input)) {
-    if (!MODULE_IDS.includes(mod)) return { error: `Unbekanntes Modul: ${mod}` };
-    if (mod === 'admin') return { error: 'Das Modul „Verwaltung“ ist an die Rolle Eigentümer/Administrator gebunden.' };
+    if (!MODULE_IDS.includes(mod)) return { error: `Unknown module: ${mod}` };
+    if (mod === 'admin') return { error: 'The “Administration” module is tied to the owner/administrator role.' };
     if (level === 'preset' || level === null || level === undefined || level === '') continue;
-    if (!LEVELS.includes(level)) return { error: `Ungültige Stufe für ${mod}: ${level} (erlaubt: none, read, write)` };
+    if (!LEVELS.includes(level)) return { error: `Invalid level for ${mod}: ${level} (allowed: none, read, write)` };
     out[mod] = level;
   }
   return { value: Object.keys(out).length ? out : null };
@@ -110,11 +124,11 @@ const READ_ONLY_SCOPES = Object.freeze(Object.fromEntries(MODULE_IDS.map((m) => 
 function validateScopes(input) {
   if (input === null || input === undefined || input === '' || input === 'full') return { value: null };
   if (input === 'read') return { value: { ...READ_ONLY_SCOPES } };
-  if (typeof input !== 'object' || Array.isArray(input)) return { error: 'Token-Rechte: „full“, „read“ oder ein Objekt Modul → Stufe.' };
+  if (typeof input !== 'object' || Array.isArray(input)) return { error: 'Token rights: “full”, “read” or an object module → level.' };
   const out = Object.fromEntries(MODULE_IDS.map((m) => [m, 'none']));
   for (const [mod, level] of Object.entries(input)) {
-    if (!MODULE_IDS.includes(mod)) return { error: `Unbekanntes Modul: ${mod}` };
-    if (!LEVELS.includes(level)) return { error: `Ungültige Stufe für ${mod}: ${level} (erlaubt: none, read, write)` };
+    if (!MODULE_IDS.includes(mod)) return { error: `Unknown module: ${mod}` };
+    if (!LEVELS.includes(level)) return { error: `Invalid level for ${mod}: ${level} (allowed: none, read, write)` };
     out[mod] = level;
   }
   return { value: out };
@@ -163,8 +177,8 @@ function can(perms, mod, action = 'read') {
 const actionFor = (method) => (['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase()) ? 'read' : 'write');
 
 function forbidden(mod, action) {
-  const what = action === 'write' ? 'Schreibrecht' : 'Leserecht';
-  return Object.assign(new Error(`Keine Berechtigung: ${what} für „${MODULE_LABEL[mod] || mod}“ erforderlich.`), { status: 403 });
+  const what = action === 'write' ? 'write access' : 'read access';
+  return Object.assign(new Error(`Not permitted: ${what} for “${MODULE_NAME[mod] || mod}” required.`), { status: 403 });
 }
 
 /**
@@ -185,7 +199,7 @@ function assertCan(req, mod, action = 'write') {
  * @param {'read'|'write'} [fixedAction] fixed action instead of one derived from the method
  */
 function requireModule(mod, fixedAction) {
-  if (!MODULE_IDS.includes(mod)) throw new Error(`Unbekanntes Modul: ${mod}`);
+  if (!MODULE_IDS.includes(mod)) throw new Error(`Unknown module: ${mod}`);
   return function requireModuleMw(req, res, next) {
     const action = fixedAction || actionFor(req.method);
     if (typeof req.can === 'function' && req.can(mod, action)) return next();

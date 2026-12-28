@@ -110,6 +110,6 @@ test('parseWebhook: prüft HMAC über Originalkörper und ordnet SEPA-Status zu'
   assert.equal((await stripe.parseWebhook({ cfg: CFG, ...success }))[0].status, 'succeeded');
   const failed = signed({ ...event, type: 'checkout.session.async_payment_failed' });
   assert.equal((await stripe.parseWebhook({ cfg: CFG, ...failed }))[0].status, 'failed');
-  await assert.rejects(() => stripe.parseWebhook({ cfg: CFG, headers, rawBody: Buffer.from(rawBody.toString() + ' ') }), /Ungültige Signatur/);
-  await assert.rejects(() => stripe.parseWebhook({ cfg: CFG, headers: { 'stripe-signature': 't=1,v1=abc' }, rawBody }), /Ungültige Signatur/);
+  await assert.rejects(() => stripe.parseWebhook({ cfg: CFG, headers, rawBody: Buffer.from(rawBody.toString() + ' ') }), /Invalid signature/);
+  await assert.rejects(() => stripe.parseWebhook({ cfg: CFG, headers: { 'stripe-signature': 't=1,v1=abc' }, rawBody }), /Invalid signature/);
 });

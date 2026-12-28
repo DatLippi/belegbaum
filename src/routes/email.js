@@ -44,7 +44,7 @@ router.put('/settings', async (req, res) => {
     if (b[f] === undefined) continue;
     if (f === 'smtp_pass' && b[f] === '') continue; // do not overwrite with an empty password
     if (f === 'smtp_port' && b[f] !== '' && b[f] !== null && !(Number.isInteger(Number(b[f])) && Number(b[f]) >= 1 && Number(b[f]) <= 65535)) {
-      return res.status(400).json({ error: 'Ungültiger SMTP-Port' });
+      return res.status(400).json({ error: 'Invalid SMTP port' });
     }
     cols.push(`${f}=?`);
     if (f === 'smtp_pass') vals.push(sealText(b[f])); // store only encrypted
@@ -79,7 +79,7 @@ router.post('/templates', async (req, res) => {
 
 router.put('/templates/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM email_templates WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Vorlage nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Template not found' });
   const b = req.body || {};
   const cols = ['kind', 'name', 'subject', 'body'].filter((k) => b[k] !== undefined);
   if (cols.length) await db.run(`UPDATE email_templates SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => b[c]), t.id);
@@ -88,7 +88,7 @@ router.put('/templates/:id', async (req, res) => {
 
 router.delete('/templates/:id', async (req, res) => {
   const t = await db.get('SELECT * FROM email_templates WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!t) return res.status(404).json({ error: 'Vorlage nicht gefunden' });
+  if (!t) return res.status(404).json({ error: 'Template not found' });
   await db.run('DELETE FROM email_templates WHERE id=?', t.id);
   res.json({ ok: true });
 });
@@ -103,7 +103,7 @@ router.get('/log', async (req, res) => {
   }
   if (req.query.entity_id) {
     const entityId = Number(req.query.entity_id);
-    if (!Number.isInteger(entityId)) return res.status(400).json({ error: 'entity_id muss eine Zahl sein' });
+    if (!Number.isInteger(entityId)) return res.status(400).json({ error: 'entity_id must be a number' });
     where.push('entity_id=?');
     params.push(entityId);
   }
@@ -123,9 +123,9 @@ const testLimiter = new (require('../http').RateLimiter)({ windowMs: 60 * 60 * 1
 router.post('/test', async (req, res) => {
   require('../offline').assertOnline();
   const to = String((req.body && req.body.to) || req.company.email || '').trim();
-  if (!to) return res.status(400).json({ error: 'Empfängeradresse fehlt' });
-  if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) return res.status(400).json({ error: 'Ungültige E-Mail-Adresse' });
-  if (!testLimiter.check(`test-mail:${req.company.id}`).allowed) return res.status(429).json({ error: 'Zu viele Testmails – bitte später erneut versuchen.' });
+  if (!to) return res.status(400).json({ error: 'Recipient address missing' });
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(to)) return res.status(400).json({ error: 'Invalid email address' });
+  if (!testLimiter.check(`test-mail:${req.company.id}`).allowed) return res.status(429).json({ error: 'Too many test emails – please try again later.' });
   const result = await mailer.sendMail(req.company, {
     to,
     subject: 'Belegbaum Testmail',

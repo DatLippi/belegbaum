@@ -49,7 +49,7 @@ router.get('/track/:token.gif', async (req, res) => {
 
 router.get('/invoice/:token', async (req, res) => {
   const inv = await db.get("SELECT * FROM invoices WHERE public_token=? AND status <> 'draft'", req.params.token);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const company = await companyFor(inv.company_id);
   const client = await db.get('SELECT * FROM clients WHERE id=?', inv.client_id);
   const items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
@@ -64,7 +64,7 @@ router.get('/invoice/:token', async (req, res) => {
 
 router.get('/invoice/:token/pdf', async (req, res) => {
   const inv = await db.get("SELECT * FROM invoices WHERE public_token=? AND status <> 'draft'", req.params.token);
-  if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   const buffer = await cachedPdf(pdfKey('invoice', inv), async () => {
     // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
     const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
@@ -77,7 +77,7 @@ router.get('/invoice/:token/pdf', async (req, res) => {
 
 router.get('/quote/:token', async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE public_token=? AND status <> 'draft'", req.params.token);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   const company = await companyFor(q.company_id);
   const client = await db.get('SELECT * FROM clients WHERE id=?', q.client_id);
   const items = await db.all('SELECT * FROM quote_items WHERE quote_id=? ORDER BY sort_order', q.id);
@@ -87,7 +87,7 @@ router.get('/quote/:token', async (req, res) => {
 
 router.get('/quote/:token/pdf', async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE public_token=? AND status <> 'draft'", req.params.token);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   const buffer = await cachedPdf(pdfKey('quote', q), async () => {
     q.items = await db.all('SELECT * FROM quote_items WHERE quote_id=? ORDER BY sort_order', q.id);
     q.client = await db.get('SELECT * FROM clients WHERE id=?', q.client_id);
@@ -100,7 +100,7 @@ router.get('/quote/:token/pdf', async (req, res) => {
 
 router.post('/quote/:token/approve', async (req, res) => {
   const q = await db.get("SELECT * FROM quotes WHERE public_token=? AND status <> 'draft'", req.params.token);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   const b = req.body || {};
   // Only open quotes that have not expired, exactly once; with log entry and archive snapshot
   await acceptQuote(q, {

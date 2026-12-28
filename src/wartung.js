@@ -27,6 +27,7 @@ const path = require('path');
 const db = require('./db');
 const archive = require('./archive');
 const backup = require('./backup');
+const { translateError } = require('./errorMessages');
 const { loadMigrations } = require('./migrations');
 const pkg = require('../package.json');
 
@@ -190,10 +191,10 @@ async function vergleiche(vorher) {
 
 /** Finding of archive.verify as a sentence, with the position of the break (link number, or document and version). */
 function grundMitStelle(v) {
-  if (!v.chain.ok && v.chain.reason) return `${v.chain.reason}${v.chain.broken_at != null ? ` (Glied Nr. ${v.chain.broken_at})` : ''}`;
+  if (!v.chain.ok && v.chain.reason) return `${translateError(v.chain.reason, 'de')}${v.chain.broken_at != null ? ` (Glied Nr. ${v.chain.broken_at})` : ''}`;
   if (!v.archive.ok && v.archive.reason) {
     const b = v.archive.broken_at;
-    return `${v.archive.reason}${b && typeof b === 'object' ? ` (${b.entity} ${b.entity_id}, Version ${b.version})` : ''}`;
+    return `${translateError(v.archive.reason, 'de')}${b && typeof b === 'object' ? ` (${b.entity} ${b.entity_id}, Version ${b.version})` : ''}`;
   }
   return 'Kette unvollständig (Protokolleinträge ohne Kettenglied)';
 }

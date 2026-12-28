@@ -21,9 +21,9 @@ router.get('/:currency', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.currency) return res.status(400).json({ error: 'Währung ist erforderlich' });
-  if (!/^[A-Za-z]{3}$/.test(String(b.currency))) return res.status(400).json({ error: 'Ungültige Währung' });
-  if (!(Number(b.rate) > 0 && Number.isFinite(Number(b.rate)))) return res.status(400).json({ error: 'Der Wechselkurs muss größer als 0 sein.' });
+  if (!b.currency) return res.status(400).json({ error: 'Currency is required' });
+  if (!/^[A-Za-z]{3}$/.test(String(b.currency))) return res.status(400).json({ error: 'Invalid currency' });
+  if (!(Number(b.rate) > 0 && Number.isFinite(Number(b.rate)))) return res.status(400).json({ error: 'The exchange rate must be greater than 0.' });
   const info = await db.run(
     'INSERT INTO exchange_rates (company_id, currency, rate, rate_date) VALUES (?,?,?,?)',
     req.company.id,

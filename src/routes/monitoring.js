@@ -67,13 +67,13 @@ router.get('/errors', async (req, res) => {
 
 router.get('/errors/:id', async (req, res) => {
   const row = await db.get('SELECT * FROM error_events WHERE id=?', req.params.id);
-  if (!row) return res.status(404).json({ error: 'Fehlereintrag nicht gefunden' });
+  if (!row) return res.status(404).json({ error: 'Error entry not found' });
   res.json({ data: row });
 });
 
 router.post('/errors/:id/resolve', async (req, res) => {
   const r = await db.run('UPDATE error_events SET resolved=true WHERE id=?', req.params.id);
-  if (!r.changes) return res.status(404).json({ error: 'Fehlereintrag nicht gefunden' });
+  if (!r.changes) return res.status(404).json({ error: 'Error entry not found' });
   res.json({ ok: true });
 });
 

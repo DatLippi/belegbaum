@@ -12,9 +12,9 @@ router.get('/', async (req, res) => {
 
 /** Amount ≥ 0, ISO date, known frequency. */
 function invalidTemplate(b, partial) {
-  if ((!partial || b.amount !== undefined) && !(Number(b.amount) >= 0 && Number.isFinite(Number(b.amount)))) return 'Ungültiger Betrag';
-  if (b.next_run_date !== undefined && b.next_run_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.next_run_date))) return 'Ungültiges Datum.';
-  if (b.frequency !== undefined && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(b.frequency)) return 'Ungültige Häufigkeit';
+  if ((!partial || b.amount !== undefined) && !(Number(b.amount) >= 0 && Number.isFinite(Number(b.amount)))) return 'Invalid amount';
+  if (b.next_run_date !== undefined && b.next_run_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(b.next_run_date))) return 'Invalid date.';
+  if (b.frequency !== undefined && !['daily', 'weekly', 'monthly', 'quarterly', 'yearly'].includes(b.frequency)) return 'Invalid frequency';
   return null;
 }
 
@@ -43,7 +43,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   const r = await db.get('SELECT * FROM recurring_expenses WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!r) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (!r) return res.status(404).json({ error: 'Not found' });
   const b = req.body || {};
   const bad = invalidTemplate(b, true);
   if (bad) return res.status(400).json({ error: bad });

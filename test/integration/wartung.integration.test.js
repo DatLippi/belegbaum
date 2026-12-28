@@ -465,7 +465,7 @@ test('Tiefenprüfung: fehlendes archiviertes PDF wird gemeldet, mit Stelle; Kett
   assert.equal((await archive.verifyArchive(company.id)).ok, true, 'ohne Tiefenprüfung bleibt es unbemerkt');
   const v = await archive.verifyArchive(company.id, { deep: true });
   assert.equal(v.ok, false);
-  assert.match(v.reason, /PDF fehlt/);
+  assert.match(v.reason, /PDF is missing/);
   const r = await wartung.pruefen({ tief: true });
   assert.equal(r.ok, false);
   assert.match(r.firmen[0].grund, /PDF fehlt \(invoice \d+, Version \d+\)/);
@@ -782,7 +782,7 @@ test('Wiederherstellen: bricht pg_restore mitten im Einspielen ab, bleibt die Da
   try {
     await assert.rejects(
       () => backup.restoreBackup({ archivePath: backup.backupPath(sicherung.name), label: sicherung.name, migrate: false }),
-      /** @param {any} e */ (e) => e.status === 500 && /Das Zurückspielen ist fehlgeschlagen/.test(e.message) && /fehler mitten im Einspielen/.test(e.roh) && e.veraendert === false
+      /** @param {any} e */ (e) => e.status === 500 && /Restoring failed/.test(e.message) && /fehler mitten im Einspielen/.test(e.roh) && e.veraendert === false
     );
   } finally {
     if (vorher === undefined) delete process.env.BELEGBAUM_PG_RESTORE;

@@ -80,7 +80,7 @@ function linkBaseAvailable(env) {
 }
 
 /** Response of the endpoints without a mail server of the instance (404 with `password_reset: false`). */
-const DISABLED_TEXT = 'Passwort vergessen ist auf dieser Installation nicht eingerichtet (kein Mailserver). Bitte wenden Sie sich an den Betreiber.';
+const DISABLED_TEXT = 'Forgot password is not set up on this installation (no mail server). Please contact the operator.';
 
 /**
  * Issue and send a reset link – only for existing accounts (with active mail confirmation only confirmed ones).

@@ -20,24 +20,24 @@ test('validateSignature: gültige Eingabe, Name wird getrimmt', () => {
 });
 
 test('validateSignature: Name Pflicht, nur Text, begrenzte Länge', () => {
-  fails({ signerName: '', signatureData: VALID }, /Name des Unterzeichners ist erforderlich/);
-  fails({ signerName: '   ', signatureData: VALID }, /Name des Unterzeichners ist erforderlich/);
-  fails({ signerName: undefined, signatureData: VALID }, /Name des Unterzeichners ist erforderlich/);
-  fails({ signerName: { a: 1 }, signatureData: VALID }, /Name des Unterzeichners ist erforderlich/);
+  fails({ signerName: '', signatureData: VALID }, /Signer name is required/);
+  fails({ signerName: '   ', signatureData: VALID }, /Signer name is required/);
+  fails({ signerName: undefined, signatureData: VALID }, /Signer name is required/);
+  fails({ signerName: { a: 1 }, signatureData: VALID }, /Signer name is required/);
   assert.equal(validateSignature({ signerName: 'x'.repeat(MAX_SIGNER_NAME), signatureData: VALID }).signerName.length, MAX_SIGNER_NAME);
-  fails({ signerName: 'x'.repeat(MAX_SIGNER_NAME + 1), signatureData: VALID }, /zu lang/);
+  fails({ signerName: 'x'.repeat(MAX_SIGNER_NAME + 1), signatureData: VALID }, /too long/);
 });
 
 test('validateSignature: Unterschrift Pflicht und nur PNG-Data-URL', () => {
-  fails({ signerName: 'A', signatureData: '' }, /Unterschrift ist erforderlich/);
-  fails({ signerName: 'A' }, /Unterschrift ist erforderlich/);
-  fails({ signerName: 'A', signatureData: 42 }, /Unterschrift ist erforderlich/);
-  fails({ signerName: 'A', signatureData: PNG_1X1 }, /PNG-Bild/);
-  fails({ signerName: 'A', signatureData: `data:image/jpeg;base64,${PNG_1X1}` }, /PNG-Bild/);
-  fails({ signerName: 'A', signatureData: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }, /PNG-Bild/);
-  fails({ signerName: 'A', signatureData: 'data:image/png;base64,@@@' }, /PNG-Bild/);
+  fails({ signerName: 'A', signatureData: '' }, /Signature is required/);
+  fails({ signerName: 'A' }, /Signature is required/);
+  fails({ signerName: 'A', signatureData: 42 }, /Signature is required/);
+  fails({ signerName: 'A', signatureData: PNG_1X1 }, /PNG image/);
+  fails({ signerName: 'A', signatureData: `data:image/jpeg;base64,${PNG_1X1}` }, /PNG image/);
+  fails({ signerName: 'A', signatureData: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }, /PNG image/);
+  fails({ signerName: 'A', signatureData: 'data:image/png;base64,@@@' }, /PNG image/);
   // Base64 without a PNG header (e.g. another image format under a wrong type)
-  fails({ signerName: 'A', signatureData: `data:image/png;base64,${Buffer.from('GIF89a-kein-png').toString('base64')}` }, /PNG-Bild/);
+  fails({ signerName: 'A', signatureData: `data:image/png;base64,${Buffer.from('GIF89a-kein-png').toString('base64')}` }, /PNG image/);
 });
 
 test('validateSignature: höchstens 200 KB', () => {
@@ -46,5 +46,5 @@ test('validateSignature: höchstens 200 KB', () => {
   const atLimit = pad(MAX_SIGNATURE_LENGTH);
   assert.equal(atLimit.length, MAX_SIGNATURE_LENGTH);
   assert.equal(validateSignature({ signerName: 'A', signatureData: atLimit }).signatureData.length, MAX_SIGNATURE_LENGTH);
-  fails({ signerName: 'A', signatureData: pad(MAX_SIGNATURE_LENGTH + 1) }, /zu groß/);
+  fails({ signerName: 'A', signatureData: pad(MAX_SIGNATURE_LENGTH + 1) }, /too large/);
 });

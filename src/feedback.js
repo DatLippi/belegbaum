@@ -32,8 +32,8 @@ function target(env = process.env) {
 /** Stores a piece of feedback; throws 400 if the message is empty or too long. */
 async function save({ companyId, userId, kind, message, page, userAgent, appVersion }) {
   const text = String(message || '').trim();
-  if (!text) throw Object.assign(new Error('Bitte beschreiben, was passiert ist.'), { status: 400 });
-  if (text.length > 5000) throw Object.assign(new Error('Bitte höchstens 5000 Zeichen.'), { status: 400 });
+  if (!text) throw Object.assign(new Error('Please describe what happened.'), { status: 400 });
+  if (text.length > 5000) throw Object.assign(new Error('Please use at most 5000 characters.'), { status: 400 });
   const k = KINDS.includes(kind) ? kind : 'bug';
   const row = await db.get(
     `INSERT INTO feedback (company_id, user_id, kind, message, page, user_agent, app_version)

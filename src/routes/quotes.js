@@ -26,7 +26,7 @@ const QUOTE_STATUS = ['draft', 'sent', 'approved', 'expired'];
  */
 function assertQuoteStatusChange(q, status) {
   if ((q.status === 'approved' || q.converted_invoice_id) && status !== q.status) {
-    throw Object.assign(new Error('Angenommene oder umgewandelte Angebote können nicht mehr geändert werden.'), { status: 409 });
+    throw Object.assign(new Error('Accepted or converted quotes can no longer be changed.'), { status: 409 });
   }
 }
 
@@ -39,8 +39,8 @@ async function afterConvert(req, quoteId, inv) {
     deposits_applied: applied.map((d) => ({ id: d.id, number: d.number })),
     deposits_skipped: skipped.map((d) => ({ id: d.id, number: d.number, status: d.status })),
     notice: skipped.length
-      ? `Anzahlungsrechnungen im Entwurf wurden nicht angerechnet: ${skipped.map((d) => d.number).join(', ')}. ` +
-        'Nach dem Versand über „Anzahlungen anrechnen“ in der Schlussrechnung nachholen.'
+      ? `Deposit invoices still in draft were not applied: ${skipped.map((d) => d.number).join(', ')}. ` +
+        'After sending them, apply them in the final invoice with “Apply deposits”.'
       : undefined,
   };
 }
@@ -102,10 +102,10 @@ router.post('/bulk', async (req, res) => {
   const ids = Array.isArray(b.ids)
     ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))]
     : [];
-  if (!ids.length) return res.status(400).json({ error: 'Keine Belege ausgewählt' });
-  if (ids.length > 500) return res.status(400).json({ error: 'Höchstens 500 Belege je Sammelaktion' });
-  if (!['status', 'convert', 'delete'].includes(action)) return res.status(400).json({ error: 'Unbekannte Aktion' });
-  if (action === 'status' && !QUOTE_STATUS.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (!ids.length) return res.status(400).json({ error: 'No documents selected' });
+  if (ids.length > 500) return res.status(400).json({ error: 'At most 500 documents per bulk action' });
+  if (!['status', 'convert', 'delete'].includes(action)) return res.status(400).json({ error: 'Unknown action' });
+  if (action === 'status' && !QUOTE_STATUS.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   // Converting creates invoices → additionally the write right for invoices
   if (action === 'convert') assertCan(req, 'invoices', 'write');
 
@@ -114,10 +114,10 @@ router.post('/bulk', async (req, res) => {
     let q;
     try {
       q = await docs.getQuote(req.company.id, id);
-      if (!q) throw new Error('nicht gefunden');
+      if (!q) throw new Error('not found');
       const item = { id, number: q.number, ok: true };
       if (action === 'status') {
-        if (q.converted_invoice_id) throw new Error('bereits in eine Rechnung umgewandelt');
+        if (q.converted_invoice_id) throw new Error('already converted into an invoice');
         assertQuoteStatusChange(q, status);
         assertPeriodOpen(req.company, q.quote_date);
         await db.run(
@@ -131,7 +131,7 @@ router.post('/bulk', async (req, res) => {
           .catch((e) => console.error('GoBD-Archivierung:', e.message));
         await log(req.company.id, req.user.id, 'quote', id, 'status', `Status ${q.number} → ${status} (Sammelaktion)`);
       } else if (action === 'convert') {
-        if (q.converted_invoice_id) throw new Error('bereits in eine Rechnung umgewandelt');
+        if (q.converted_invoice_id) throw new Error('already converted into an invoice');
         const inv = await docs.convertQuoteToInvoice(req.company, id);
         await log(req.company.id, req.user.id, 'quote', id, 'converted', `Angebot ${q.number} → Rechnung ${inv.number} (Sammelaktion)`);
         await archive.archiveDocument(req.company, 'quote', await docs.getQuote(req.company.id, id), req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
@@ -160,7 +160,7 @@ router.post('/bulk', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const q = await docs.getQuote(req.company.id, req.params.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   q.deposits = await docs.listQuoteDeposits(req.company.id, q.id);
   const net = round(q.subtotal - q.discount_total);
   const used = q.deposits.filter((d) => d.status !== 'cancelled').reduce((s, d) => s + (d.subtotal - d.discount_total), 0);
@@ -182,9 +182,9 @@ router.post('/:id/deposit', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const b = req.body || {};
-  if (!b.client_id) return res.status(400).json({ error: 'Kunde ist erforderlich' });
+  if (!b.client_id) return res.status(400).json({ error: 'Client is required' });
   await assertOwned(req.company.id, { client: b.client_id, product: itemProducts(b.items) });
-  if (b.status !== undefined && !['draft', 'sent'].includes(b.status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (b.status !== undefined && !['draft', 'sent'].includes(b.status)) return res.status(400).json({ error: 'Invalid status' });
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
   const q = await docs.createQuote(req.company, b);
   await log(req.company.id, req.user.id, 'quote', q.id, 'created', `Angebot ${q.number} erstellt`);
@@ -199,7 +199,7 @@ router.put('/:id', async (req, res) => {
   // Status change (e.g. accepted) only via the status action or the acceptance by the client
   if (b.status !== undefined) {
     const cur = await db.get('SELECT status FROM quotes WHERE id=? AND company_id=?', req.params.id, req.company.id);
-    if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Den Status bitte über die Statusaktion ändern.' });
+    if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Please change the status via the status action.' });
   }
   let q;
   try {
@@ -209,7 +209,7 @@ router.put('/:id', async (req, res) => {
     if (e && e.stale) throw conflict(withoutPublicToken(req, await docs.getQuote(req.company.id, req.params.id)));
     throw e;
   }
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   await log(req.company.id, req.user.id, 'quote', q.id, 'updated', `Angebot ${q.number} aktualisiert`);
   await archive.archiveDocument(req.company, 'quote', q, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
   res.json({ data: q });
@@ -217,7 +217,7 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const q = await docs.getQuote(req.company.id, req.params.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   assertPeriodOpen(req.company, q.quote_date);
   // Do not delete without a deletion note in the archive (GoBD) – errors abort
   await archive.archiveDeletion(req.company, 'quote', q, req.user.id);
@@ -228,10 +228,10 @@ router.delete('/:id', async (req, res) => {
 
 router.post('/:id/status', async (req, res) => {
   const q = await db.get('SELECT * FROM quotes WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   assertPeriodOpen(req.company, q.quote_date);
   const status = (req.body || {}).status;
-  if (!QUOTE_STATUS.includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (!QUOTE_STATUS.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   assertQuoteStatusChange(q, status);
   await db.run(
     `UPDATE quotes SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END,
@@ -254,7 +254,7 @@ router.post('/:id/status', async (req, res) => {
 router.post('/:id/accept-onsite', async (req, res) => {
   assertCan(req, 'quotes', 'write');
   const q = await db.get('SELECT * FROM quotes WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   const b = req.body || {};
   const { signerName, signatureData } = validateSignature({ signerName: b.signer_name, signatureData: b.signature_data });
   const accepted = await docs.acceptQuote(q, {
@@ -273,9 +273,9 @@ router.post('/:id/accept-onsite', async (req, res) => {
 router.post('/:id/convert', async (req, res) => {
   assertCan(req, 'invoices', 'write');
   const q = await db.get('SELECT * FROM quotes WHERE id=? AND company_id=?', req.params.id, req.company.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   if (q.converted_invoice_id) {
-    return res.status(400).json({ error: 'Angebot wurde bereits umgewandelt' });
+    return res.status(400).json({ error: 'Quote has already been converted' });
   }
   const inv = await docs.convertQuoteToInvoice(req.company, q.id);
   await log(req.company.id, req.user.id, 'quote', q.id, 'converted', `Angebot ${q.number} → Rechnung ${inv.number}`);
@@ -287,7 +287,7 @@ router.post('/:id/convert', async (req, res) => {
 
 router.get('/:id/pdf', async (req, res) => {
   const q = await docs.getQuote(req.company.id, req.params.id);
-  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (!q) return res.status(404).json({ error: 'Quote not found' });
   // Errors go to the central error handler (monitoring, no internals in the response)
   const buffer = await generateQuotePdf(q, req.company);
   res.setHeader('Content-Type', 'application/pdf');

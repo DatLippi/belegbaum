@@ -25,7 +25,7 @@ const toAmount = (v) => (v === '' || v === null || v === undefined || Number.isN
 
 function driverFor(id) {
   const d = gateways.get(id);
-  if (!d || !gateways.allowed(id)) throw httpError(404, 'Unbekannter Zahlungsanbieter');
+  if (!d || !gateways.allowed(id)) throw httpError(404, 'Unknown payment provider');
   return d;
 }
 
@@ -77,7 +77,7 @@ function fromRow(row) {
   try {
     config = open(row.config);
   } catch (_) {
-    configError = 'Zugangsdaten nicht lesbar (BELEGBAUM_SECRET geändert?) – bitte neu eintragen.';
+    configError = 'Credentials cannot be read (BELEGBAUM_SECRET changed?) – please enter them again.';
   }
   return {
     id: row.id,
@@ -166,25 +166,25 @@ async function save(company, gatewayId, input = {}) {
     config[f.key] = String(given[f.key]).trim();
   }
   const methods = input.methods !== undefined ? [...new Set([].concat(input.methods))].filter((m) => d.methods.includes(m)) : current.methods;
-  if (!methods.length) throw httpError(400, 'Mindestens eine Zahlungsart auswählen');
+  if (!methods.length) throw httpError(400, 'Select at least one payment method');
   const min = input.min_amount !== undefined ? toAmount(input.min_amount) : current.min_amount;
   const max = input.max_amount !== undefined ? toAmount(input.max_amount) : current.max_amount;
-  if (min != null && max != null && Number(min) > Number(max)) throw httpError(400, 'Mindestbetrag ist größer als der Höchstbetrag');
+  if (min != null && max != null && Number(min) > Number(max)) throw httpError(400, 'Minimum amount is greater than the maximum amount');
   const enabled = input.enabled !== undefined ? toBool(input.enabled) : current.enabled;
   const testMode = input.test_mode !== undefined ? toBool(input.test_mode) : current.test_mode;
   if (sandboxOnly() && ['stripe', 'paypal'].includes(gatewayId)) {
-    if (!testMode) throw httpError(400, 'Im Sandbox-Modus (BELEGBAUM_SANDBOX_ONLY) sind nur Sandbox-Zahlungen erlaubt (Testmodus einschalten).');
+    if (!testMode) throw httpError(400, 'In sandbox mode (BELEGBAUM_SANDBOX_ONLY), only sandbox payments are allowed (switch on test mode).');
     if (gatewayId === 'stripe' && config.secret_key && !config.secret_key.startsWith('sk_test_')) {
-      throw httpError(400, 'Im Sandbox-Modus (BELEGBAUM_SANDBOX_ONLY) nur Stripe-Testschlüssel (sk_test_…) verwenden.');
+      throw httpError(400, 'In sandbox mode (BELEGBAUM_SANDBOX_ONLY), only use Stripe test keys (sk_test_…).');
     }
     if (enabled && gatewayId === 'stripe' && !config.webhook_secret) {
-      throw httpError(400, 'Zum Aktivieren das Stripe-Webhook-Secret (whsec_…) hinterlegen.');
+      throw httpError(400, 'To activate, store the Stripe webhook secret (whsec_…).');
     }
     if (enabled && gatewayId === 'paypal' && !config.webhook_id) {
-      throw httpError(400, 'Zum Aktivieren die PayPal-Sandbox-Webhook-ID hinterlegen.');
+      throw httpError(400, 'To activate, store the PayPal sandbox webhook ID.');
     }
   }
-  if (enabled && !d.isConfigured(config)) throw httpError(400, 'Zum Aktivieren fehlen Zugangsdaten');
+  if (enabled && !d.isConfigured(config)) throw httpError(400, 'Credentials are missing for activation');
 
   await db.run(
     `INSERT INTO company_gateways (company_id, gateway, enabled, test_mode, config, methods, min_amount, max_amount, sort_order, webhook_key)

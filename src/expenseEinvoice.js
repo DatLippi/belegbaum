@@ -108,7 +108,7 @@ async function record(company, userId, inv, body, file, opts = {}) {
       vendor ? vendor.id : null,
       inv.seller.name
     );
-    if (dup) throw Object.assign(new Error(`Diese Rechnung ist bereits als Ausgabe erfasst (Ausgabe #${dup.id}).`), { status: 409, duplicateId: dup.id });
+    if (dup) throw Object.assign(new Error(`This invoice has already been recorded as an expense (expense #${dup.id}).`), { status: 409, duplicateId: dup.id });
     let vendorId = vendor && vendor.id;
     let createdVendor = false;
     if (!vendorId) {
