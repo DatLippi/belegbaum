@@ -12,6 +12,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   of invoices and quotes, in recurring templates and in mails (`/api/text-snippets`).
 - Sending an invoice opens the mail first: choose a template, change subject and message, then send.
   `GET /api/invoices/{id}/email` returns this preview, and `POST` takes `template_id`.
+- Three guides in German under `docs/anleitungen/`: e-invoices without a subscription (with the deadlines for 2027 and 2028),
+  opening an XRechnung, and e-invoices for small businesses under § 19 UStG. Each names its official sources.
 
 ### Fixed
 
