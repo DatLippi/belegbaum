@@ -1,5 +1,5 @@
-// Wörterbuch der Projekt-Ansichten (public/js/views/projects.js): Projektliste, Projektformular,
-// Projekt-Detailseite mit Aufgaben (Board/Liste) und Zeiteinträgen.
+// Dictionary of the project views (public/js/views/projects.js): project list, project form,
+// project detail page with tasks (board/list) and time entries.
 import { registerMessages } from '../admin.js';
 
 registerMessages('projects', {

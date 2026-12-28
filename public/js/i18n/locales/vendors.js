@@ -1,4 +1,4 @@
-// Wörterbuch der Lieferanten-Ansicht (public/js/views/vendors.js): Lieferanten und Bestellungen.
+// Dictionary of the vendor view (public/js/views/vendors.js): vendors and purchase orders.
 import { registerMessages } from '../admin.js';
 
 registerMessages('vendors', {

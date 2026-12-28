@@ -1,4 +1,4 @@
-// Wörterbuch der Annahme-Seite für Team-Einladungen (public/js/views/invite.js).
+// Dictionary of the acceptance page for team invitations (public/js/views/invite.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('invite', {

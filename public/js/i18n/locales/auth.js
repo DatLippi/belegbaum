@@ -1,4 +1,4 @@
-// Wörterbuch der Anmelde-/Registrierungsansicht (public/js/views/auth.js).
+// Dictionary of the sign-in/registration view (public/js/views/auth.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('auth', {

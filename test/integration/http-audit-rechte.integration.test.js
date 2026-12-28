@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Rechteprüfung – Modulgrenzen bei Kunden, Portalzugang, Angebot →
- * Rechnung, Sammel-„bezahlt“, Exporten, Report-Builder, öffentlichem Angebotslink, manuellem Job-Lauf und Preissperre.
+ * E2E: rights check – module limits for clients, portal access, quote →
+ * invoice, bulk "paid", exports, report builder, public quote link, manual job run and price lock.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -19,7 +19,7 @@ let clientId;
 let quoteId;
 let invoiceId;
 
-/** Bearer-Client mit eingeschränktem Token (über die Owner-Sitzung angelegt). */
+/** Bearer client with a restricted token (created via the owner session). */
 async function tokenClient(scopes) {
   const res = await owner.post('/api/api-tokens', { password: 'geheim123',  name: `T ${JSON.stringify(scopes)}`, scopes });
   assert.equal(res.status, 201, JSON.stringify(res.data));
@@ -65,7 +65,7 @@ test('Portalzugang: Passwort, Einladung, 2FA-Reset und E-Mail-Wechsel nicht mit 
   assert.equal((await t.post(`/api/clients/${clientId}/portal`, { password: 'Portal!2026x' })).status, 403);
   assert.equal((await t.post(`/api/clients/${clientId}/portal-invite`, {})).status, 403);
   assert.equal((await t.post(`/api/clients/${clientId}/portal-2fa-reset`, {})).status, 403);
-  // Abschalten bleibt erlaubt
+  // Switching off stays allowed
   assert.equal((await t.post(`/api/clients/${clientId}/portal`, { enabled: false })).status, 200);
 
   assert.equal((await owner.post(`/api/clients/${clientId}/portal`, { password: 'Portal!2026x' })).status, 200);

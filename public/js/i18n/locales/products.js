@@ -1,4 +1,4 @@
-// Wörterbuch der Produktliste (public/js/views/products.js).
+// Dictionary of the product list (public/js/views/products.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('products', {

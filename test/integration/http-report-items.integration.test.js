@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Report-Builder-Datenquelle „Rechnungspositionen“ – Umsatz je Produkt/Steuersatz, Belegrabatt anteilig
- * (Summe je Rechnung = Rechnungsnetto), Positionsrabatt, Fremdwährung, Gutschrift negativ, Anzahlungsabzug
- * unrabattiert, Entwürfe ausgeschlossen, Mandantentrennung, Beschriftungen DE/EN.
+ * E2E: report builder data source "invoice items" – revenue per product/tax rate, proportional document discount
+ * (total per invoice = invoice net amount), item discount, foreign currency, credit note negative, deposit deduction
+ * undiscounted, drafts excluded, tenant separation, labels DE/EN.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +36,7 @@ test.before(async () => {
   const post = async (body) => (await a.post('/api/invoices', { client_id: client, status: 'sent', ...body })).data.data;
   const sent = (id) => a.post(`/api/invoices/${id}/status`, { status: 'sent' });
 
-  // A: 10 % Belegrabatt auf 200 + 60 + 50 = 310 ⇒ Netto 279 (180 / 54 / 45)
+  // A: 10 % document discount on 200 + 60 + 50 = 310 ⇒ net 279 (180 / 54 / 45)
   ids.a = await post({
     discount: 10,
     items: [
@@ -45,23 +45,23 @@ test.before(async () => {
       { description: 'Fahrtkosten', quantity: 1, unit_price: 50, tax_rate: 0 },
     ],
   });
-  // B: USD zum Kurs 0,5, Positionsrabatt 10 % ⇒ 90 USD = 45 EUR
+  // B: USD at a rate of 0.5, item discount 10 % ⇒ 90 USD = 45 EUR
   ids.b = await post({ currency: 'USD', exchange_rate: 0.5, items: [{ product_id: ids.beratung, description: 'Beratung', quantity: 1, unit_price: 100, tax_rate: 19, discount: 10 }] });
-  // Gutschrift über eine Hosting-Position ⇒ −20
+  // Credit note for one hosting item ⇒ −20
   const small = await post({ items: [{ product_id: ids.hosting, description: 'Hosting', quantity: 1, unit_price: 20, tax_rate: 7 }] });
   ids.small = small;
   ids.credit = (await a.post(`/api/invoices/${small.id}/credit`, {})).data.data;
   await sent(ids.credit.id);
-  // Entwurf zählt standardmäßig nicht
+  // A draft does not count by default
   ids.draft = await post({ status: 'draft', items: [{ product_id: ids.beratung, description: 'Beratung', quantity: 5, unit_price: 100, tax_rate: 19 }] });
-  // Angebot 1000 mit 10 % Rabatt, 50 % Anzahlung (Netto 450) ⇒ Schlussrechnung 1000 − 100 Rabatt − 450 Abzug = 450
+  // Quote 1000 with 10 % discount, 50 % deposit (net 450) ⇒ final invoice 1000 − 100 discount − 450 deduction = 450
   const quote = (await a.post('/api/quotes', { client_id: client, discount: 10, items: [{ product_id: ids.beratung, description: 'Projekt', quantity: 10, unit_price: 100, tax_rate: 19 }] })).data.data;
   ids.deposit = (await a.post(`/api/quotes/${quote.id}/deposit`, { percent: 50 })).data.data;
   await sent(ids.deposit.id);
   ids.final = (await a.post(`/api/quotes/${quote.id}/convert`)).data.data;
   await sent(ids.final.id);
 
-  // Firma B darf nicht mitzählen
+  // Company B must not count
   const kb = (await b.post('/api/clients', { name: 'KB' })).data.data.id;
   await b.post('/api/invoices', { client_id: kb, status: 'sent', items: [{ description: 'Beratung', quantity: 1, unit_price: 9999, tax_rate: 19 }] });
 });
@@ -70,7 +70,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Ergebnis wie eine Liste: `data` = Zeilen, daneben `columns`/`totals`. */
+/** Result like a list: `data` = rows, next to it `columns`/`totals`. */
 const run = async (definition, client = a) => {
   const res = await client.post(RUN, { definition });
   assert.equal(res.status, 200, JSON.stringify(res.data));
@@ -94,13 +94,13 @@ test('Summe „Netto“ je Rechnung = Rechnungsnetto (Belegrabatt anteilig, Anza
 test('Umsatz je Produkt und Steuersatz, Menge mit Vorzeichen', opts, async () => {
   const r = await run({ entity: 'invoice_items', group_by: ['product_name'], metrics: [{ fn: 'sum', field: 'net' }, { fn: 'sum', field: 'quantity' }], from: '2000-01-01' });
   const by = Object.fromEntries(r.rows.map((x) => [x.product_name == null ? '(ohne)' : x.product_name, x]));
-  // Beratung: A 180 + B 45 + Schlussrechnung 900 (10 × 100 − 10 %) = 1125; Menge 2 + 1 + 10
+  // Consulting: A 180 + B 45 + final invoice 900 (10 × 100 − 10 %) = 1125; quantity 2 + 1 + 10
   near(by.Beratung.sum_net, 1125, 'Beratung');
   near(by.Beratung.sum_quantity, 13, 'Menge Beratung');
-  // Hosting: A 54 + Rechnung 20 − Gutschrift 20
+  // Hosting: A 54 + invoice 20 − credit note 20
   near(by.Hosting.sum_net, 54, 'Hosting');
   near(by.Hosting.sum_quantity, 3, 'Menge Hosting (Gutschrift negativ)');
-  // Ohne Produkt: Fahrtkosten 45, Anzahlungsrechnung 450, Abzugszeile −450
+  // Without a product: travel costs 45, deposit invoice 450, deduction line −450
   near(by['(ohne)'].sum_net, 45, 'ohne Produkt');
   near(r.totals.sum_net, 1125 + 54 + 45, 'Gesamtsumme');
 
@@ -120,7 +120,7 @@ test('Einzelansicht, Entwürfe auf Wunsch, Beschriftungen DE/EN', opts, async ()
   const de = (await a.get('/api/reports/builder/meta')).data.data;
   assert.equal(de.entities.invoice_items.label, 'Rechnungspositionen');
   assert.equal(de.entities.invoice_items.default_metric, 'net');
-  // Beschriftungen folgen users.locale
+  // Labels follow users.locale
   assert.equal((await a.put('/api/settings/profile', { locale: 'en' })).status, 200);
   try {
     const en = (await a.get('/api/reports/builder/meta')).data.data;

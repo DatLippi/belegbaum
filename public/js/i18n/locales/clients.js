@@ -1,9 +1,9 @@
-// Wörterbuch der Kundenliste, der Kundenansicht, der Kundengruppen und des Portalzugangs (public/js/views/clients.js).
+// Dictionary of the client list, the client view, the client groups and portal access (public/js/views/clients.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('clients', {
   de: {
-    // Formular / Dialog „Kunde"
+    // Form / dialog "client"
     'modal.new': 'Neuer Kunde',
     'modal.edit': 'Kunde bearbeiten',
     'action.create': 'Anlegen',
@@ -28,7 +28,7 @@ registerMessages('clients', {
     'toast.updated': 'Kunde aktualisiert',
     'toast.deleted': 'Kunde gelöscht',
     'confirm.delete': 'Kunde „{name}" und alle zugehörigen Belege löschen?',
-    // Liste
+    // List
     'list.search_ph': 'Kunden suchen…',
     'list.active': 'Aktiv',
     'list.archived': 'Archiviert',
@@ -40,7 +40,7 @@ registerMessages('clients', {
     'list.col_open': 'Offen',
     'list.empty': 'Keine Kunden gefunden.',
     'list.archived_badge': 'archiviert',
-    // Kundengruppen
+    // Client groups
     'groups.title': 'Kundengruppen',
     'groups.discount': 'Rabatt %',
     'groups.clients': 'Kunden',
@@ -55,7 +55,7 @@ registerMessages('clients', {
     'prices.group_price': 'Gruppenpreis',
     'prices.empty': 'Keine eigenen Gruppenpreise – es gilt der Listenpreis abzgl. Gruppenrabatt.',
     'prices.set': 'Setzen',
-    // Kundenansicht
+    // Client view
     'detail.back': 'Kunden',
     'detail.statement': 'Kontoauszug',
     'detail.portal': 'Portalzugang',
@@ -73,7 +73,7 @@ registerMessages('clients', {
     'detail.attachments': 'Anhänge',
     'detail.custom_fields': 'Zusatzfelder',
     'detail.no_custom_fields': 'Keine Zusatzfelder definiert.',
-    // Portalzugang
+    // Portal access
     'portal.intro': 'Ermöglicht dem Kunden die Anmeldung im Portal (Rechnungen, Angebote, Online-Zahlung).',
     'portal.enabled': 'Zugang aktiv',
     'portal.password': 'Neues Passwort',

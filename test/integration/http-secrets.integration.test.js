@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Zugangsdaten verlassen den Server nie – SMTP-Passwort, Stripe-Secrets und
- * Portal-Passwort-Hashes fehlen in allen Antworten (Owner, viewer, API-Token, öffentlicher Link).
+ * E2E: credentials never leave the server – SMTP password, Stripe secrets and
+ * portal password hashes are missing from all responses (owner, viewer, API token, public link).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,7 +66,7 @@ test('Leere Secret-Felder überschreiben gespeicherte Werte nicht', opts, async 
   assert.equal((await owner.put('/api/settings/company', { name: 'Geheim GmbH', stripe_secret: '', stripe_webhook_secret: '' })).status, 200);
   const { db } = require('../helpers/testDb');
   const row = await db.get('SELECT stripe_secret, stripe_webhook_secret, smtp_pass FROM companies WHERE id=?', company.id);
-  // Gespeichert wird nur verschlüsselt
+  // Stored only encrypted
   const { openText, isSealed } = require('../../src/secretBox');
   for (const f of ['stripe_secret', 'stripe_webhook_secret', 'smtp_pass']) assert.ok(isSealed(row[f]), `${f} verschlüsselt`);
   assert.equal(openText(row.stripe_secret), 'sk_test_geheim');

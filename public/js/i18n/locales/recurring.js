@@ -1,4 +1,4 @@
-// Wörterbuch der Ansicht „Wiederkehrend“ (public/js/views/recurring.js): Vorlagen für Rechnungen, Angebote, Ausgaben.
+// Dictionary of the view "Wiederkehrend" (public/js/views/recurring.js): templates for invoices, quotes, expenses.
 import { registerMessages } from '../admin.js';
 
 registerMessages('recurring', {

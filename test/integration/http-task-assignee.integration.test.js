@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Aufgaben zuweisen – nur Mitglieder der Firma, Filter (meine/nicht zugewiesen/Person/Status),
- * Gesamtliste mit Projektname, Entfernen aus dem Team hebt die Zuweisung auf, keine E-Mail-Adressen.
+ * E2E: assign tasks – only members of the company, filters (mine/not assigned/person/status),
+ * overall list with the project name, removal from the team releases the assignment, no email addresses.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -58,7 +58,7 @@ test('Zuweisen: nur Mitglieder, Name in der Antwort, Aufheben mit null', opts, a
   assert.equal(cleared.data.data.assigned_user_id, null);
   const again = await owner.put(`/api/tasks/${t.data.data.id}`, { assigned_user_id: memberId, status: 'in_progress' });
   assert.equal(again.data.data.assigned_user_id, memberId);
-  // Projektdetail liefert die zuständige Person ebenfalls
+  // The project detail delivers the person responsible too
   const detail = (await owner.get(`/api/projects/${project.id}`)).data.data.tasks;
   assert.equal(detail.find((x) => x.id === t.data.data.id).assigned_name, 'Mia Member');
 });

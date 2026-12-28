@@ -38,7 +38,7 @@ test('maintenance: inaktiv ⇒ Requests laufen durch und werden gezählt', () =>
   assert.equal(nexted, true);
   assert.equal(maintenance.status().inflight, 1);
   res.emit('finish');
-  res.emit('close'); // doppeltes Ende zählt nur einmal
+  res.emit('close'); // ending twice counts only once
   assert.equal(maintenance.status().inflight, 0);
 });
 

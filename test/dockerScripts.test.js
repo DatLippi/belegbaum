@@ -1,7 +1,7 @@
 'use strict';
 
-// Compose-Rolle der Anwendung: scripts/docker-db-init.sh legt die eingeschränkte Rolle nur mit gültigen Eingaben an,
-// scripts/docker-start.sh verbindet die Anwendung dann als diese Rolle. psql und die Anwendung sind hier Attrappen.
+// Compose role of the application: scripts/docker-db-init.sh creates the restricted role only with valid input,
+// scripts/docker-start.sh then connects the application as this role. psql and the application are dummies here.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
@@ -17,7 +17,7 @@ const roleSql = path.join(root, 'scripts', 'db-app-role.sql');
 function runInit(env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-init-'));
   const log = path.join(dir, 'psql.log');
-  // Attrappe: schreibt Argumente und stdin mit, damit der Test sieht, ob und womit psql gerufen wurde
+  // Dummy: records arguments and stdin, so that the test sees whether and with what psql was called
   fs.writeFileSync(path.join(dir, 'psql'), `#!/bin/sh\n{ echo "ARGS $*"; cat; } > "${log}"\n`, { mode: 0o755 });
   const result = spawnSync('sh', [initScript], {
     env: {
@@ -79,7 +79,7 @@ test('docker-db-init: Standardrolle belegbaum_app', () => {
 });
 
 function runStart(env) {
-  // Nicht als root: das Skript ruft das Kommando direkt auf, hier `env`, und der Test liest die Umgebung
+  // Not as root: the script calls the command directly, here `env`, and the test reads the environment
   const r = spawnSync('sh', [startScript, 'env'], {
     env: { PATH: process.env.PATH, BELEGBAUM_DATA_DIR: os.tmpdir(), ...env },
     encoding: 'utf8',

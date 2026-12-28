@@ -1,4 +1,4 @@
-// Wörterbuch des Mahnwesens (public/js/views/dunning.js): fällige Mahnungen, Erinnerungen, Mahnstufen, Historie.
+// Dictionary of dunning (public/js/views/dunning.js): due dunning letters, reminders, dunning levels, history.
 import { registerMessages } from '../admin.js';
 
 registerMessages('dunning', {

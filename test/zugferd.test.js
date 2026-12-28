@@ -17,7 +17,7 @@ const client = { name: 'Kunde AG', email: 'ap@kunde.example', address1: 'Hafenwe
 const items = [{ description: 'Beratung', quantity: 8, unit_price: 120, tax_rate: 19, line_total: 960 }];
 const invoice = { number: 'RE-1', invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', tax_mode: 'standard', terms: 'Zahlbar in 14 Tagen', subtotal: 960, tax_total: 182.4, total: 1142.4, amount_paid: 0 };
 
-/** Eingebettete Datei aus einem pdfkit-PDF lesen (Stream des EmbeddedFile-Objekts, zlib-komprimiert). */
+/** Read the embedded file from a pdfkit PDF (stream of the EmbeddedFile object, compressed with zlib). */
 function embeddedFile(buf) {
   const s = buf.toString('latin1');
   const m = /\/Type \/EmbeddedFile[\s\S]*?stream\r?\n/.exec(s);
@@ -46,7 +46,7 @@ test('facturxXml: CII im Profil EN 16931 mit Verkäufer, Käufer, Positionen, St
   assert.ok(xml.includes('<ram:GrandTotalAmount>1142.40</ram:GrandTotalAmount>'));
   assert.ok(xml.includes('<ram:DuePayableAmount>1142.40</ram:DuePayableAmount>'));
   assert.ok(xml.includes('<ram:Description>Zahlbar in 14 Tagen</ram:Description>'));
-  // Ohne Leitweg-ID keine Käuferreferenz (in EN 16931 optional, kein „n/a“ wie in der XRechnung)
+  // Without a Leitweg-ID no buyer reference (optional in EN 16931, no "n/a" as in the XRechnung)
   assert.ok(!xml.includes('<ram:BuyerReference>'));
 });
 
@@ -57,7 +57,7 @@ test('facturxXml: Gutschrift 381 mit Verweis, Befreiungen je Kategorie zusammeng
   assert.ok(credit.includes('<qdt:DateTimeString format="102">20260801</qdt:DateTimeString>'));
   assert.ok(!credit.includes('<ram:SpecifiedTradeSettlementPaymentMeans>'), 'Gutschrift ohne Zahlungsanweisung');
 
-  // Reverse-Charge mit gespeicherten Sätzen 19 % und 7 %: eine Kategorie AE (0 %), Steuer 0
+  // Reverse charge with stored rates of 19 % and 7 %: one category AE (0 %), tax 0
   const rcItems = [
     { description: 'A', quantity: 1, unit_price: 100, tax_rate: 19, line_total: 100 },
     { description: 'B', quantity: 1, unit_price: 50, tax_rate: 7, line_total: 50 },
@@ -81,11 +81,11 @@ test('facturxIssues: ohne die nur in der XRechnung geforderten Angaben', () => {
   const xr = xrechnungIssues(invoice, noContact, noMail, items).filter((i) => i.level === 'error').map((i) => i.field);
   assert.deepEqual(xr.sort(), ['client.email', 'company.email', 'company.phone']);
   assert.deepEqual(facturxIssues(invoice, noContact, noMail, items), [], 'für ZUGFeRD vollständig (auch ohne Leitweg-ID-Hinweis)');
-  // Gutschrift ohne Fälligkeit und Zahlungsbedingungen: im CII ungültig (BR-CO-25), in der UBL-CreditNote nicht
+  // Credit note without a due date and payment terms: invalid in CII (BR-CO-25), not in the UBL CreditNote
   const credit = { ...invoice, invoice_type: 'credit', due_date: null, terms: '' };
   assert.deepEqual(facturxIssues(credit, company, client, items).map((i) => i.field), ['invoice.terms']);
   assert.ok(!xrechnungIssues(credit, company, client, items).some((i) => i.level === 'error'));
-  // Adresse, Steuerkennung und Fälligkeit bleiben Pflicht
+  // Address, tax identifier and due date stay mandatory
   const errs = facturxIssues({ ...invoice, due_date: null, terms: '' }, { ...company, vat_number: '', tax_number: '', city: '' }, client, items).map((i) => i.field);
   assert.deepEqual(errs.sort(), ['company.address', 'company.vat_number', 'invoice.due_date']);
 });
@@ -129,7 +129,7 @@ test('buildInvoicePdf: ohne ZUGFeRD, bei Proforma oder fehlenden Angaben das nor
   assert.deepEqual(incomplete.issues.filter((i) => i.level === 'error').map((i) => i.field), ['client.address']);
   assert.ok(!incomplete.buffer.toString('latin1').includes('factur-x.xml'));
 
-  // generateInvoicePdf bettet nur auf Wunsch ein (z. B. nicht bei der Archiv-Reproduktion)
+  // generateInvoicePdf embeds only on request (e.g. not for reproducing the archive)
   assert.ok(!(await generateInvoicePdf({ ...invoice, client, items }, company)).toString('latin1').includes('factur-x.xml'));
   assert.ok((await generateInvoicePdf({ ...invoice, client, items }, company, { einvoice: true })).toString('latin1').includes('factur-x.xml'));
 });
@@ -142,7 +142,7 @@ test('PDF/A: Zeichen ohne Glyph in der Schrift werden „?“, Steuerzeichen Lee
   const einvoice = { xml: '<x/>', filename: 'factur-x.xml', xmp: facturxXmp() };
   const buf = await buildPdfBuffer(doc, { company, client, items: doc.items, accent: '#2563eb', compress: false, einvoice });
   const s = buf.toString('latin1');
-  // Text liegt als Glyph-IDs vor – geprüft wird, dass nur Glyphen der Schrift verwendet werden (keine ID 0 = .notdef)
+  // The text consists of glyph IDs – the check is that only glyphs of the font are used (no ID 0 = .notdef)
   const hexRuns = [...s.matchAll(/\[([^\]]*)\] TJ/g)].flatMap((m) => [...m[1].matchAll(/<([0-9a-f]+)>/g)].map((h) => h[1]));
   assert.ok(hexRuns.length > 0);
   for (const run of hexRuns) for (let i = 0; i < run.length; i += 4) assert.notEqual(run.slice(i, i + 4), '0000', '.notdef im Text');

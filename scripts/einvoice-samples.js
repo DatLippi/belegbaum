@@ -2,12 +2,13 @@
 'use strict';
 
 /**
- * Erzeugt Beispiel-E-Rechnungen für alle unterstützten Fälle (Steuermodi, Rabatte, Anzahlung, Schlussrechnung,
- * Gutschrift) in ein Verzeichnis – Eingabe für die Prüfung mit dem Validator (scripts/validate-einvoice.sh, läuft in
- * der CI). Je Fall entstehen die XRechnung (`<fall>.xml`, UBL) und das ZUGFeRD-PDF (`<fall>.pdf`, PDF/A-3b mit
- * eingebettetem CII-XML). Bricht ab, wenn ein Beispiel laut Vorprüfung unvollständig ist oder kein ZUGFeRD-PDF entsteht.
+ * Creates sample e-invoices for all supported cases (tax modes, discounts, deposit, final invoice, credit note) in a
+ * directory – input for the check with the validator (scripts/validate-einvoice.sh, runs in the CI). Each case yields
+ * the
+ * XRechnung (`<case>.xml`, UBL) and the ZUGFeRD PDF (`<case>.pdf`, PDF/A-3b with embedded CII XML). Aborts if a sample
+ * is incomplete according to the pre-check or no ZUGFeRD PDF is created.
  *
- * Aufruf: node scripts/einvoice-samples.js <zielverzeichnis>
+ * Usage: node scripts/einvoice-samples.js <target directory>
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +45,7 @@ const client = {
   country: 'DE',
   vat_number: 'DE987654321',
 };
-// 2 × 2 Pixel, RGBA (halbtransparent)
+// 2 × 2 pixels, RGBA (semi-transparent)
 const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4nGNQTX79XzX5dQODavJrByCDAQBIPgeMQ3uH8AAAAABJRU5ErkJggg==';
 const base = { invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', tax_mode: 'standard' };
 const line = (description, quantity, unit_price, tax_rate, extra = {}) => ({
@@ -57,7 +58,7 @@ const cases = {
     invoice: { ...base, number: 'RE-1002', discount_total: 50 },
     items: [
       line('Montage', 1, 1000, 19),
-      // Positionsrabatt: 2 × 100 = 200, netto 180
+      // Item discount: 2 × 100 = 200, net 180
       { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
     ],
   },
@@ -74,7 +75,7 @@ const cases = {
     items: [line('Gutschrift Beratung (2 Stunden)', 2, 120, 19)],
   },
   'reverse-charge': {
-    // mit Belegrabatt: Nachlass auf Belegebene in der befreiten Kategorie AE
+    // with a document discount: allowance at document level in the exempt category AE
     invoice: { ...base, number: 'RE-1005', tax_mode: 'reverse_charge', discount_total: 250 },
     client: { ...client, name: 'Bau Nord GmbH' },
     items: [line('Bauleistung', 1, 5000, 0)],
@@ -96,7 +97,8 @@ const cases = {
     items: [line('Reinigung', 4, 45.5, 19)],
   },
   'nullsatz': { invoice: { ...base, number: 'RE-1009' }, items: [line('Photovoltaik-Anlage (§ 12 Abs. 3 UStG)', 1, 8000, 0)] },
-  // Nur ZUGFeRD (Profil EN 16931): ohne Kontaktangaben und elektronische Adressen, die nur die XRechnung verlangt
+  // ZUGFeRD only (profile EN 16931): without contact details and electronic addresses, which only the XRechnung
+  // requires
   'zugferd-ohne-kontakt': {
     only: 'zugferd',
     invoice: { ...base, number: 'RE-1011' },
@@ -104,7 +106,7 @@ const cases = {
     client: { ...client, email: '', phone: '', contact_name: '' },
     items: [line('Wartung', 2, 75, 19)],
   },
-  // Logo mit Transparenz, Zeichen außerhalb der PDF-Schrift (PDF/A verbietet .notdef) und XML-Sonderzeichen
+  // Logo with transparency, characters outside the PDF font (PDF/A forbids .notdef) and XML special characters
   sonderzeichen: {
     invoice: { ...base, number: 'RE-1010', notes: 'Danke <3 & bis bald ✓' },
     company: { ...company, name: 'Müller & Söhne <Bau> GmbH', logo: LOGO },
@@ -129,7 +131,7 @@ const cases = {
       fs.writeFileSync(path.join(out, `${name}.xml`), xrechnung(c.invoice, co, cl, c.items));
       console.log(`✓ ${name}.xml`);
     }
-    // Summen fürs Druckbild (das eingebettete XML rechnet selbst)
+    // Totals for the print image (the embedded XML calculates for itself)
     const t = xrechnungTotals(c.invoice, c.items);
     const exempt = ['reverse_charge', 'intra_eu', 'export'].includes(c.invoice.tax_mode);
     const sums = { subtotal: t.lineSum, tax_total: exempt ? 0 : t.taxTotal, total: exempt ? t.taxExclusive : t.payable, amount_paid: 0 };

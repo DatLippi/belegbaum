@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Eine Sicherung, bei der pg_dump länger läuft als das Leerlauf-Limit des Pools, darf nicht abbrechen
- * (Fund aus dem Test mit 20 000 Kettengliedern: „terminating connection due to idle-in-transaction timeout“).
- * Das Limit wird hier auf 1 s gesenkt, ein Dump-Wrapper wartet 3 s.
+ * A backup in which pg_dump runs longer than the idle limit of the pool must not abort
+ * (found in the test with 20 000 chain links: "terminating connection due to idle-in-transaction timeout").
+ * The limit is lowered to 1 s here, a dump wrapper waits 3 s.
  */
 process.env.BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS = '1000';
 
@@ -23,7 +23,7 @@ test('Sicherung übersteht ein pg_dump, das länger als das Leerlauf-Limit läuf
   const wrapper = path.join(dir, 'pg_dump');
   fs.writeFileSync(wrapper, `#!/bin/sh\nsleep 3\nexec "${echt}" "$@"\n`, { mode: 0o755 });
   process.env.BELEGBAUM_PG_DUMP = wrapper;
-  // testDb setzt PGDATABASE vor dem Laden von src/db.js
+  // testDb sets PGDATABASE before src/db.js is loaded
   const testDb = require('../helpers/testDb');
   await testDb.reset();
   const backup = require('../../src/backup');

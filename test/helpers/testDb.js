@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Helfer für DB-Integrationstests. Arbeitet ausschließlich gegen die
- * Test-Datenbank (`BELEGBAUM_TEST_DB_NAME`, Standard `belegbaum_test`),
- * die zuvor über `scripts/test-db.sh` angelegt wurde.
+ * Helper for database integration tests. Works only against the
+ * test database (`BELEGBAUM_TEST_DB_NAME`, default `belegbaum_test`),
+ * which has been created beforehand by `scripts/test-db.sh`.
  *
- * Wichtig: `process.env.PGDATABASE` muss VOR dem Laden von `src/db.js` gesetzt
- * werden, damit der Pool auf die Test-DB zeigt.
+ * Important: `process.env.PGDATABASE` must be set BEFORE `src/db.js` is loaded,
+ * so that the pool points to the test database.
  */
 
 const fs = require('fs');
@@ -26,8 +26,8 @@ function alive(pid) {
 }
 
 /**
- * Parallellauf: Jeder Testprozess belegt eine eigene DB-Kopie (`<name>_1 … _N`, angelegt von
- * scripts/test-db.sh). Die Belegung ist eine Sperrdatei mit PID; Dateien toter Prozesse werden übernommen.
+ * Parallel run: every test process occupies its own database copy (`<name>_1 … _N`, created by
+ * scripts/test-db.sh). The occupation is a lock file with a PID; files of dead processes are taken over.
  */
 function claimSlot() {
   const dir = path.join(os.tmpdir(), `belegbaum-testdb-${BASE_DB}`);
@@ -68,7 +68,7 @@ async function init() {
   return db;
 }
 
-/** Leert alle Fachtests (WORM-Trigger kurz deaktiviert). */
+/** Empties all domain tables (WORM triggers briefly disabled). */
 async function reset() {
   await db.exec(
     'ALTER TABLE audit_chain DISABLE TRIGGER belegbaum_worm_audit_chain;\n' +
@@ -84,7 +84,7 @@ async function reset() {
   }
 }
 
-/** Legt eine Testfirma mit einem Kunden an. */
+/** Creates a test company with one client. */
 async function seedCompany() {
   const u = await db.run('INSERT INTO users (email, password_hash, name) VALUES (?,?,?)', 'test@example.org', 'x', 'Test');
   const c = await db.run('INSERT INTO companies (user_id, name, currency) VALUES (?,?,?)', u.lastInsertRowid, 'Test GmbH', 'EUR');

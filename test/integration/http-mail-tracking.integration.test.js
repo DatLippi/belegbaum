@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: E-Mail-Öffnungs-Tracking (Zähl-Pixel).
- * Standardmäßig aus (DSGVO); Pixel nur bei aktivem Schalter UND gesetzter BELEGBAUM_PUBLIC_URL.
+ * E2E: email open tracking (tracking pixel).
+ * Off by default (GDPR); pixel only with the switch active AND BELEGBAUM_PUBLIC_URL set.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -112,15 +112,15 @@ test('Schalter an: Versand erzeugt Token, Pixel setzt opened_at einmalig und zä
   assert.equal(afterSecond.open_count, 2);
   assert.equal(new Date(afterSecond.opened_at).getTime(), new Date(afterFirst.opened_at).getTime(), 'opened_at bleibt die erste Öffnung');
 
-  // Deckel beim Zählen
+  // cap on counting
   await db.run('UPDATE email_log SET open_count=1000 WHERE id=?', row.id);
   await pixel(row.tracking_token);
   assert.equal((await logRow(row.id)).open_count, 1000);
 
-  // Rechnungsstatus bleibt unverändert
+  // the invoice status stays unchanged
   assert.equal((await a.get(`/api/invoices/${inv.id}`)).data.data.status, statusBefore);
 
-  // Anzeige über das Versandprotokoll
+  // display via the sending log
   const shown = (await a.get(`/api/email/log?entity=invoice&entity_id=${inv.id}`)).data.data[0];
   assert.ok(shown.opened_at);
   assert.equal(shown.open_count, 1000);
@@ -184,7 +184,7 @@ test('Mandantentrennung: E-Mail-Log und Einstellung sind je Firma getrennt', opt
   assert.equal((await b.get('/api/email/settings')).data.data.track_email_opens, false);
   assert.equal((await b.get('/api/email/log?entity_id=abc')).status, 400);
 
-  // Einstellung von A wirkt nicht auf B
+  // A's setting does not affect B
   await a.put('/api/email/settings', { track_email_opens: true });
   assert.equal((await b.get('/api/email/settings')).data.data.track_email_opens, false);
   await a.put('/api/email/settings', { track_email_opens: false });

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Unit: Admin-Übersetzung (public/js/i18n/admin.js) und Prüfwerkzeug (scripts/i18n-check.mjs).
- * Beide sind ES-Module ohne DOM-Abhängigkeit und werden per dynamischem import() geladen.
+ * Unit: admin translation (public/js/i18n/admin.js) and check tool (scripts/i18n-check.mjs).
+ * Both are ES modules without a DOM dependency and are loaded via dynamic import().
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -135,7 +135,7 @@ test('Wörterbücher im Repository sind konsistent (DE/EN-Parität)', async () =
   const { checkParity } = await load('scripts/i18n-check.mjs');
   await load('public/js/i18n/locales/app.js');
   await load('public/js/i18n/locales/auth.js');
-  // Testnamespaces (t1, t2 …) aus den Tests oben ausblenden
+  // leave out test namespaces (t1, t2 …) from the tests above
   const all = admin.getRegisteredMessages();
   const real = (dict) => Object.fromEntries(Object.entries(dict).filter(([k]) => /^(app|auth)\./.test(k)));
   assert.deepEqual(checkParity({ de: real(all.de), en: real(all.en) }), []);

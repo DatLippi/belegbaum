@@ -1,14 +1,14 @@
 'use strict';
 
 /**
- * E2E: Kunden-Mails folgen der Firmensprache (companies.locale) wie das PDF. Eine englische Firma verschickt
- * Rechnung, Mahnung und Erinnerung auf Englisch (Text, Beträge, Daten, Verzugszinsen, Mahngebühr-Position);
- * eine deutsche Firma bleibt Deutsch. Der Test beobachtet `mailer.sendMail`, bevor die Routen es übernehmen.
+ * E2E: client mails follow the company language (companies.locale) like the PDF. An English company sends
+ * invoice, dunning letter and reminder in English (text, amounts, dates, default interest, dunning fee item);
+ * a German company stays German. The test watches `mailer.sendMail` before the routes take it over.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-require('../helpers/testDb'); // setzt PGDATABASE auf die Testdatenbank, bevor src/mailer src/db.js lädt
+require('../helpers/testDb'); // sets PGDATABASE to the test database before src/mailer loads src/db.js
 const mailer = require('../../src/mailer');
 
 /** @type {{ subject: string, text: string, companyId: number }[]} */
@@ -34,7 +34,7 @@ let companyDe;
 
 const lastMail = () => sent[sent.length - 1];
 
-/** Kunde und offene Rechnung (1.234,50 netto, fällig 2026-01-15) anlegen. */
+/** Create a client and an open invoice (1,234.50 net, due 2026-01-15). */
 async function invoiceFor(client) {
   const cl = (await client.post('/api/clients', { name: 'Acme Ltd', email: 'billing@acme.example' })).data.data;
   const inv = (await client.post('/api/invoices', {

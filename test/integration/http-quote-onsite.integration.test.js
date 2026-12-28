@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Unterschrift vor Ort (POST /api/quotes/:id/accept-onsite) – Annahme über acceptQuote() mit Mitarbeiter als
- * Erfasser, Einmaligkeit, Ablauf/Umwandlung, Periodensperre, Rechte (Rolle, Token), Mandantentrennung, Eingabeprüfung.
+ * E2E: signature on site (POST /api/quotes/:id/accept-onsite) – acceptance via acceptQuote() with the employee as the
+ * recorder, only once, expiry/conversion, period lock, rights (role, token), tenant separation, input check.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +11,7 @@ const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 const items = [{ description: 'Beratung', quantity: 1, unit_price: 100, tax_rate: 19 }];
-/** Kleinstes gültiges PNG (1×1 Pixel). */
+/** Smallest valid PNG (1×1 pixel). */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const sign = (name = 'Erika Muster') => ({ signer_name: name, signature_data: PNG });
 
@@ -28,7 +28,7 @@ const newQuote = async (extra = {}) => (await owner.post('/api/quotes', { client
 /** @param {any} [body] */
 const accept = (client, quote, body = sign()) => client.post(`/api/quotes/${quote.id}/accept-onsite`, body);
 
-/** Token über die Sitzung anlegen und einen Client zurückgeben, der ihn als Bearer nutzt. */
+/** Create a token via the session and return a client that uses it as a bearer. */
 async function tokenClient(scopes) {
   const res = await owner.post('/api/api-tokens', { password: PASSWORD, name: 'Vor Ort', scopes });
   assert.equal(res.status, 201, JSON.stringify(res.data));
@@ -194,7 +194,7 @@ test('Eingabe: Name und PNG-Unterschrift Pflicht, Größe begrenzt → 400, Ange
   assert.equal((await owner.get(`/api/quotes/${quote.id}`)).data.data.status, 'draft');
   const n = await db.get("SELECT COUNT(*)::int AS n FROM signatures WHERE entity='quote' AND entity_id=?", quote.id);
   assert.equal(n.n, 0);
-  // Danach mit gültiger Eingabe weiterhin möglich (kein Zustand verbraucht)
+  // Still possible afterwards with valid input (no state used up)
   assert.equal((await accept(owner, quote)).status, 200);
 });
 

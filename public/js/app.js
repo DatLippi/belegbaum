@@ -36,8 +36,8 @@ const state = { user: null, company: null, role: null, permissions: null };
 window.__belegbaum = { user: null, company: null, currency: 'EUR', role: null, permissions: null };
 
 /**
- * Leserecht auf ein Modul laut `/auth/me` (Server erzwingt die Rechte ohnehin; hier nur
- * zum Ausblenden). Ohne Rechteangabe (ältere Server) wird nichts ausgeblendet.
+ * Read right for a module according to `/auth/me` (the server enforces the rights anyway; here only
+ * for hiding). Without rights information (older servers) nothing is hidden.
  */
 function canRead(mod) {
   if (!mod || !state.permissions) return true;
@@ -123,7 +123,7 @@ function ctx() {
 
 const isPortalPath = (path) => path === '/portal' || path.startsWith('/portal/');
 
-/** Bereich (Leitsystem-Farbe) je Gruppe der Navigation und je erstem Pfadsegment. */
+/** Area (Leitsystem colour) per group of the navigation and per first path segment. */
 const GROUP_BEREICH = {
   'app.nav.group.overview': 'uebersicht',
   'app.nav.group.sales': 'verkauf',
@@ -146,10 +146,10 @@ function parseHash() {
   try {
     raw = decodeURI(location.hash.replace(/^#/, '')) || '/dashboard';
   } catch (_) {
-    raw = '/dashboard'; // ungültiges %-Escape im Link
+    raw = '/dashboard'; // invalid % escape in the link
   }
   const [path, queryStr] = raw.split('?');
-  // `#/` (z. B. ein Lesezeichen auf die Startseite) zeigt das Dashboard
+  // `#/` (e.g. a bookmark on the start page) shows the dashboard
   return { path: path && path !== '/' ? path : '/dashboard', query: Object.fromEntries(new URLSearchParams(queryStr || '')) };
 }
 
@@ -164,14 +164,14 @@ function setActiveNav(path) {
 async function route() {
   const { path, query } = parseHash();
 
-  // Kundenportal ist eigenständig (eigene Anmeldung, unabhängig vom Admin-Login);
-  // Unterpfade: #/portal/invite/<token>, #/portal/magic/<token>
+  // The customer portal stands alone (its own sign-in, independent of the admin login);
+  // sub-paths: #/portal/invite/<token>, #/portal/magic/<token>
   if (isPortalPath(path)) {
     renderPortal(app, query, path);
     return;
   }
 
-  // Team-Einladung annehmen: eigene Seite, auch ohne Firma bzw. vor dem Login
+  // Accept a team invitation: a page of its own, even without a company or before the login
   if (path.startsWith('/invite/')) {
     renderInvite(app, path.slice('/invite/'.length));
     return;
@@ -184,7 +184,7 @@ async function route() {
     renderEmailConfirm(app, path.slice('/email-confirm/'.length));
     return;
   }
-  // Passwort vergessen: ohne Anmeldung erreichbar (#/password-forgot, Link aus der Mail #/password-reset/<token>)
+  // Forgot password: reachable without a sign-in (#/password-forgot, link from the mail #/password-reset/<token>)
   if (path === '/password-forgot') {
     renderPasswordForgot(app);
     return;
@@ -229,16 +229,17 @@ async function route() {
   $('.layout', app).dataset.bereich = bereichOf(path);
   $('#sidebar', app)?.classList.remove('open');
   view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
-  // `data-path` nennt die fertig gezeichnete Route (das Tutorial wartet darauf, bevor es ein Ziel hervorhebt)
+  // `data-path` names the route that has been drawn completely (the tutorial waits for it before it highlights a
+  // target)
   delete view.dataset.path;
   view.dataset.dirty = '';
   try {
     await matched.route.render(view, query, ...matched.params);
     view.dataset.path = path;
-    // Läuft eine Führung aus dem Tutorial, prüft die Leiste unten den Schritt (lädt dabei frische Fakten)
+    // If a tour from the tutorial is running, the bar at the bottom checks the step (loading fresh facts)
     updateGuidePill(path, tutorialCan).then(() => updateTutorialBadge());
     updateHelpContext(path);
-    // Tooltips für neu gerenderte Views initialisieren
+    // Initialise tooltips for newly rendered views
     initCoreTooltips();
   } catch (e) {
     if (e.status === 401) return;
@@ -249,20 +250,20 @@ async function route() {
   }
 }
 
-/** Navigation ohne Menüpunkte ohne Leserecht; leere Gruppen entfallen. */
+/** Navigation without menu items that lack a read right; empty groups are dropped. */
 function visibleNav() {
   const items = NAV.filter((item) => item.groupKey || canRead(item.module));
   return items.filter((item, i) => !item.groupKey || (items[i + 1] && !items[i + 1].groupKey));
 }
 
-/** Anfangsbuchstaben für das Benutzermenü (Name, sonst E-Mail). */
+/** Initials for the user menu (name, otherwise email). */
 function initials(user) {
   const src = String(user?.name || user?.email || '?').trim();
   const parts = src.split(/[\s@.]+/).filter(Boolean);
   return ((parts[0]?.[0] || '?') + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
 }
 
-/** Schließt alle offenen Aufklappmenüs (`[data-menu-toggle]` + folgendes `.dropdown-menu`). */
+/** Closes all open drop-down menus (`[data-menu-toggle]` + the following `.dropdown-menu`). */
 function closeMenus() {
   document.querySelectorAll('.dropdown-menu.open').forEach((m) => {
     m.classList.remove('open');
@@ -270,7 +271,9 @@ function closeMenus() {
   });
 }
 
-/** Rechtsbündiges Menü nach rechts rücken, wenn sein Knopf weit links steht (schmale Handys). @param {HTMLElement} menu */
+/**
+ * Move a right-aligned menu to the right if its button is far to the left (narrow phones). @param {HTMLElement} menu
+ */
 function keepInViewport(menu) {
   const EDGE = 8;
   menu.style.right = '';
@@ -279,9 +282,9 @@ function keepInViewport(menu) {
 }
 
 /**
- * Aufklappmenüs in Kopfzeile und Ansichten (z. B. „Weitere“ in der Belegansicht), delegiert für alle Ansichten:
- * Knopf `[data-menu-toggle]` öffnet das folgende `.dropdown-menu`; Klick daneben, ein Eintrag, Esc oder ein
- * Seitenwechsel schließen es. Es ist immer höchstens ein Menü offen.
+ * Drop-down menus in the header and views (e.g. "Weitere" in the document view), delegated for all views:
+ * a button `[data-menu-toggle]` opens the following `.dropdown-menu`; a click beside it, an entry, Esc or a
+ * page change closes it. At most one menu is open at any time.
  */
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
@@ -298,11 +301,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   const inMenu = target?.closest('.dropdown-menu');
-  // Klick auf einen Eintrag (Knopf, Link) schließt; Klick auf Text oder Umschalter im Menü (Sprache, Optik) nicht
+  // A click on an entry (button, link) closes; a click on text or toggles in the menu (language, look) does not
   if (inMenu && !target.closest('.dropdown-item')) return;
   closeMenus();
 });
-// Tastatur in Aufklappmenüs: Pfeile, Pos1 und Ende wandern durch die Einträge, Esc schließt und kehrt zum Knopf zurück
+// Keyboard in drop-down menus: arrows, Home and End move through the entries, Esc closes and returns to the button
 document.addEventListener('keydown', (e) => {
   const open = document.querySelector('.dropdown-menu.open');
   if (!open) return;
@@ -323,13 +326,13 @@ document.addEventListener('keydown', (e) => {
   items[next].focus();
 });
 window.addEventListener('hashchange', closeMenus);
-/** Offene Fenster (z. B. „Neuer Kunde“). @returns {HTMLElement[]} */
+/** Open dialogs (e.g. "Neuer Kunde"). @returns {HTMLElement[]} */
 const openModals = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#modal-root .modal-overlay')]);
 
 const confirmDiscard = () => confirmDialog(at('app.discard.text'), { title: at('app.discard.title'), okLabel: at('app.discard.ok') });
 
-// Ein offenes Fenster gehört zur verlassenen Seite und schließt mit ihr. Stehen Eingaben darin, bleibt die Seite
-// stehen, bis der Benutzer das Verwerfen bestätigt. Angemeldet vor `route`, damit das Anhalten dort ankommt.
+// An open dialog belongs to the page being left and closes with it. If there is input in it, the page stays until the
+// user confirms discarding it. Registered before `route`, so that stopping arrives there.
 window.addEventListener('hashchange', async (e) => {
   const modals = openModals();
   const closeAll = () => modals.forEach((m) => m.dispatchEvent(new Event('bb-close')));
@@ -338,23 +341,23 @@ window.addEventListener('hashchange', async (e) => {
   history.pushState(null, '', e.oldURL);
   if (!(await confirmDiscard())) return;
   closeAll();
-  history.back(); // der Eintrag davor ist das Ziel; ein neuer Eintrag brächte die Zurück-Taste durcheinander
+  history.back(); // the entry before it is the target; a new entry would confuse the back button
 });
 
-/** Rechte für Tutorial-Schritte. @param {string} mod @param {string} [level] */
+/** Rights for tutorial steps. @param {string} mod @param {string} [level] */
 const tutorialCan = (mod, level = 'read') => ctx().can(mod, level);
 
-/** Fortschritt des Tutorials in der Seitenleiste (höchstens alle 20 s neu vom Server, sofort nach Änderungen). */
+/** Tutorial progress in the sidebar (fetched from the server at most every 20 s, at once after changes). */
 let tutorialCheckedAt = 0;
 async function updateTutorialBadge(force = false) {
   const badge = document.getElementById('nav-tut-progress');
-  if (!badge || !state.user || sidebarHidden()) return; // ausgeblendet: keine Abfrage für eine unsichtbare Zahl
+  if (!badge || !state.user || sidebarHidden()) return; // hidden: no query for an invisible number
   if (force || Date.now() - tutorialCheckedAt > 20000) {
     tutorialCheckedAt = Date.now();
     await loadFacts();
   }
   const sum = await tutorialSummary(tutorialCan);
-  if (!sum) { // Stand gerade nicht bekannt: keine Zahl statt „0 %“
+  if (!sum) { // State not known at the moment: no number instead of "0 %"
     badge.textContent = '';
     badge.title = '';
     return;
@@ -365,14 +368,14 @@ async function updateTutorialBadge(force = false) {
   badge.title = at('tutorial.overall', { done: sum.done, total: sum.total });
 }
 
-// Nach jedem Speichern sind die Fakten alt: Seitenleiste und Leiste der laufenden Führung nachziehen. Gebündelt, weil
-// manche Aktionen mehrere Anfragen schicken. Gespeicherte Eingaben brauchen keine Rückfrage beim Verlassen mehr.
+// After every save the facts are old: update the sidebar and the bar of the running tour. Bundled, because some
+// actions send several requests. Saved input no longer needs a question when leaving.
 const PROGRESS_DELAY_MS = 400;
 let progressTimer = 0;
 let savingLook = false;
 window.addEventListener('belegbaum:changed', () => {
   invalidateFacts();
-  // Gespeichert hat das offene Fenster, sonst die Seite: Ein im Beleg angelegter Kunde sichert nicht den Beleg
+  // The open dialog has saved, otherwise the page: a client created within the document does not save the document
   const modals = openModals();
   const view = document.getElementById('view');
   modals.forEach((m) => { m.dataset.dirty = ''; });
@@ -386,7 +389,7 @@ window.addEventListener('belegbaum:changed', () => {
   }, PROGRESS_DELAY_MS);
 });
 
-/** Hilfe-Menü: „Zu dieser Seite“ verweist auf das Tutorial-Kapitel, das die offene Seite erklärt. */
+/** Help menu: "Zu dieser Seite" points to the tutorial chapter that explains the open page. */
 function updateHelpContext(path) {
   const link = /** @type {HTMLAnchorElement | null} */ (document.getElementById('help-context'));
   if (!link) return;
@@ -465,10 +468,10 @@ function renderShell() {
       </div>
     </div>`;
 
-  // Listen mit `table.stack` bekommen ihre Spaltennamen in jede Zelle, egal wann die Ansicht neu zeichnet
+  // Lists with `table.stack` get their column names in every cell, no matter when the view redraws
   const view = $('#view', app);
   new MutationObserver(() => labelStackTables(view)).observe(view, { childList: true, subtree: true });
-  // Eingaben in Formularen merken (Suche und Filter zählen nicht); der Sprachwechsel fragt dann nach
+  // Remember input in forms (search and filters do not count); the language switch then asks first
   view.addEventListener('input', (e) => {
     if (/** @type {Element} */ (e.target).closest('form') || $('#save-doc', view)) view.dataset.dirty = '1';
   });
@@ -500,7 +503,7 @@ function renderShell() {
   updateTutorialBadge(true);
 }
 
-/** Optik wechseln: sofort anwenden und im Profil speichern. Nur CSS; die Ansicht bleibt samt Eingaben stehen. */
+/** Change the look: apply at once and save in the profile. CSS only; the view stays with its input. */
 async function changeLook(value) {
   const look = applyLook(value);
   $$('#user-menu [data-look]', app).forEach((b) => {
@@ -508,7 +511,7 @@ async function changeLook(value) {
     b.classList.toggle('active', active);
     b.setAttribute('aria-pressed', String(active));
   });
-  savingLook = true; // sichert nur die Optik, nicht die Eingaben der Seite
+  savingLook = true; // saves only the look, not the input of the page
   try {
     await api.put('/settings/profile', { look });
     if (state.user) state.user.look = look;
@@ -519,7 +522,7 @@ async function changeLook(value) {
   }
 }
 
-/** Sprache wechseln: im Profil speichern, Shell und Ansicht neu zeichnen; bei Eingaben vorher nachfragen. */
+/** Change the language: save in the profile, redraw shell and view; ask first if there is input. */
 async function changeLocale(value) {
   if ($('#view', app)?.dataset.dirty && !(await confirmDiscard())) return;
   const locale = setAdminLocale(value);
@@ -544,8 +547,8 @@ function onAuthSuccess() {
 }
 
 /**
- * Onboarding nach Seitenstart und nach Anmeldung/Registrierung: Willkommens-Screen beim ersten Mal,
- * danach (oder sofort) die Tooltips.
+ * Onboarding after the page start and after sign-in/registration: welcome screen the first time,
+ * after that (or at once) the tooltips.
  * @param {number | string} userId
  */
 async function startOnboarding(userId) {
@@ -554,7 +557,7 @@ async function startOnboarding(userId) {
     initCoreTooltips();
     return;
   }
-  // Nach „Tutorial starten“ die Ansicht neu zeichnen, damit frisch geladene Beispieldaten sofort erscheinen
+  // After "Tutorial starten" redraw the view, so that freshly loaded sample data appears at once
   await showWelcomeScreen((started) => {
     initCoreTooltips();
     if (started && location.hash !== '#/tutorial') location.hash = '#/tutorial';
@@ -574,9 +577,9 @@ function setSession(user, company, me = {}) {
 }
 
 window.addEventListener('hashchange', route);
-// „Beispieldaten laden“ in leeren Ansichten: danach die Ansicht neu zeichnen
+// "Beispieldaten laden" in empty views: redraw the view afterwards
 initDemoButtons(() => route());
-// Profil gespeichert (Einstellungen → Konto): neue Optik sofort anwenden
+// Profile saved (settings → account): apply the new look at once
 window.addEventListener('belegbaum:user', (e) => {
   const detail = /** @type {CustomEvent} */ (e).detail || {};
   if (state.user && detail.look) {
@@ -584,20 +587,20 @@ window.addEventListener('belegbaum:user', (e) => {
     applyLook(detail.look);
   }
 });
-// Haken im Tutorial geändert: Anzeige in der Seitenleiste nachziehen
+// Tick in the tutorial changed: update the display in the sidebar
 document.addEventListener('bb-tutorial-progress', () => {
   updateTutorialBadge();
   const path = document.getElementById('view')?.dataset.path;
   if (path) updateGuidePill(path, tutorialCan);
 });
-// Tutorial in der Seitenleiste ein- oder ausgeblendet (Knopf im Tutorial); Hilfe-Menü und Dashboard führen weiter hin
+// Tutorial shown or hidden in the sidebar (button in the tutorial); help menu and dashboard still lead there
 document.addEventListener('bb-tutorial-sidebar', () => {
   const link = /** @type {HTMLElement | null} */ (document.querySelector('.nav a[href="#/tutorial"]'));
   if (link) link.hidden = sidebarHidden();
-  updateTutorialBadge(true); // wieder eingeblendet: Zahl nachladen
+  updateTutorialBadge(true); // visible again: load the number later
 });
-// Klickbare Tabellenzeilen (`data-href`) ohne Inline-Handler – Voraussetzung für die Content-Security-Policy.
-// Elemente mit `data-stop` (z. B. Checkboxen, Aktions-Buttons) lösen keine Navigation aus.
+// Clickable table rows (`data-href`) without inline handlers – a prerequisite for the Content-Security-Policy.
+// Elements with `data-stop` (e.g. checkboxes, action buttons) do not trigger navigation.
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
   if (!target || target.closest('[data-stop]')) return;
@@ -617,13 +620,13 @@ window.addEventListener('belegbaum:unauthorized', () => {
   mountNotice();
   const { path, query } = parseHash();
 
-  // Kundenportal (eigene Anmeldung)
+  // Customer portal (its own sign-in)
   if (isPortalPath(path)) {
     renderPortal(app, query, path);
     return;
   }
 
-  // Öffentliche Belegansicht (ohne Login)
+  // Public document view (without login)
   if (path.startsWith('/public/')) {
     const parts = path.split('/');
     const kind = parts[2];
@@ -634,7 +637,7 @@ window.addEventListener('belegbaum:unauthorized', () => {
     }
   }
 
-  // Ohne Login: Browsersprache als Vorschlag (Standard Deutsch); nach dem Login gilt users.locale
+  // Without a login: browser language as a suggestion (default German); after the login users.locale applies
   initAdminI18n(detectBrowserLocale());
   document.title = at('app.doc_title');
   if (path.startsWith('/invite/')) {
@@ -649,7 +652,7 @@ window.addEventListener('belegbaum:unauthorized', () => {
     renderEmailConfirm(app, path.slice('/email-confirm/'.length));
     return;
   }
-  // Passwort vergessen: ohne Anmeldung erreichbar (#/password-forgot, Link aus der Mail #/password-reset/<token>)
+  // Forgot password: reachable without a sign-in (#/password-forgot, link from the mail #/password-reset/<token>)
   if (path === '/password-forgot') {
     renderPasswordForgot(app);
     return;
@@ -659,7 +662,7 @@ window.addEventListener('belegbaum:unauthorized', () => {
     return;
   }
   try {
-    // optional=1: ohne Anmeldung kommt `{ user: null }` statt eines 401-Fehlers
+    // optional=1: without a sign-in the answer is `{ user: null }` instead of a 401 error
     const res = await api.get('/auth/me?optional=1');
     if (!res.user) {
       renderAuth(app, onAuthSuccess);
@@ -670,7 +673,7 @@ window.addEventListener('belegbaum:unauthorized', () => {
     await startOnboarding(res.user.id);
     await route();
   } catch (e) {
-    // Nur „nicht angemeldet“ führt zur Anmeldung; Überlast oder ein Serverfehler beenden keine gültige Sitzung
+    // Only "not signed in" leads to the sign-in; overload or a server error do not end a valid session
     if (!e.status || e.status === 401) {
       renderAuth(app, onAuthSuccess);
       return;

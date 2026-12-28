@@ -1,4 +1,4 @@
-// Wörterbuch der Suchergebnisse (public/js/views/search.js).
+// Dictionary of the search results (public/js/views/search.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('search', {

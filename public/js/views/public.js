@@ -2,7 +2,7 @@ import { api, downloadPdf } from '../api.js';
 import { html, raw, money, number, date, statusBadge, toast, quoteAcceptable, icon } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
-/** Adresszeilen, leere Zeilen entfallen (Werte werden von `html` maskiert). */
+/** Address lines, empty lines are dropped (`html` escapes the values). */
 const lines = (parts) => parts.filter(Boolean).map((line, i) => html`${i ? raw('<br>') : ''}${line}`);
 
 export async function renderPublicDocument(container, kind, token) {
@@ -21,7 +21,7 @@ export async function renderPublicDocument(container, kind, token) {
   const isQuote = kind === 'quote';
   const docType = isQuote ? t('quote') : t('invoice');
 
-  // Öffentliche, anonym erreichbare Ansicht: alle Werte laufen über `html` (automatisch maskiert)
+  // Public view that can be reached anonymously: all values go through `html` (escaped automatically)
   const itemRows = items.map(
     (it, i) => html`<tr>
       <td>${i + 1}</td><td>${it.description}</td>

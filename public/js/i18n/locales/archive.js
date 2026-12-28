@@ -1,4 +1,4 @@
-// Wörterbuch der Ansicht „Archiv & GoBD“ (public/js/views/archive.js): Integritätsprüfung, Belegarchiv, Hash-Kette.
+// Dictionary of the view "Archiv & GoBD" (public/js/views/archive.js): integrity check, document archive, hash chain.
 import { registerMessages } from '../admin.js';
 
 registerMessages('archive', {

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Feedback-Knopf über die HTTP-API: Rückmeldung wird gespeichert und – mit BELEGBAUM_FEEDBACK_MAIL – als Mail an den
- * Betreiber geschickt. Ein kleiner SMTP-Server im Test nimmt die Mail an; fällt er aus, bleibt die Rückmeldung
- * gespeichert.
+ * Feedback button via the HTTP API: feedback is stored and – with BELEGBAUM_FEEDBACK_MAIL – sent to the operator as a
+ * mail. A small SMTP server in the test accepts the mail; if it fails, the feedback stays
+ * stored.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ const net = require('net');
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 
-/** Minimaler SMTP-Empfänger (ohne TLS); sammelt die Nachrichten. */
+/** Minimal SMTP receiver (without TLS); collects the messages. */
 function smtpServer() {
   const mails = [];
   const server = net.createServer((sock) => {
@@ -51,7 +51,7 @@ function smtpServer() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, mails, port: /** @type {net.AddressInfo} */ (server.address()).port })));
 }
 
-/** Wartet, bis die Bedingung gilt (die Mail läuft im Hintergrund). */
+/** Waits until the condition holds (the mail runs in the background). */
 async function warten(fn, ms = 5000) {
   const ende = Date.now() + ms;
   while (Date.now() < ende) {

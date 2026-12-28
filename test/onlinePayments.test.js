@@ -40,7 +40,7 @@ test('Zahlungs-URLs erfordern in Produktion eine feste öffentliche HTTPS-URL', 
 
 test('Entwicklung: leere öffentliche URL nutzt nur lokale Hosts, nie Origin oder fremde Host-Header', () => {
   withEnv({ NODE_ENV: 'development', BELEGBAUM_PUBLIC_URL: undefined, PORT: '3456' }, () => {
-    // fremder (fälschbarer) Host → lokale Standardadresse statt Links auf eine fremde Domain
+    // foreign (forgeable) host → local default address instead of links to a foreign domain
     assert.equal(baseUrl(req), 'http://localhost:3456');
     assert.equal(baseUrl({ ...req, get: () => 'localhost:3100' }), 'http://localhost:3100');
     assert.equal(baseUrl({ ...req, get: () => '127.0.0.1:8080' }), 'http://127.0.0.1:8080');

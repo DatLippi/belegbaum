@@ -1,38 +1,38 @@
-// Leichtgewichtiges i18n für die kundenorientierten Oberflächen
-// (öffentliche Beleglinks & Kundenportal). Die Sprache kommt aus
-// `company.locale`, kann aber pro Ansicht überschrieben werden.
+// Lightweight i18n for the customer-facing interfaces
+// (public document links & customer portal). The language comes from
+// `company.locale` but can be overridden per view.
 
-/** Übersetzungen je Sprache (exportiert für den Vollständigkeitstest DE/EN). */
+/** Translations per language (exported for the DE/EN completeness test). */
 export const DICT = {
   de: {
-    // Belegarten
+    // Document types
     invoice: 'Rechnung',
     quote: 'Angebot',
-    // Metadaten
+    // Metadata
     date: 'Datum',
     invoice_date: 'Rechnungsdatum',
     due_date: 'Fällig',
     valid_until: 'Gültig bis',
     recipient: 'Empfänger',
     vat_id: 'USt-IdNr.',
-    // Tabelle
+    // Table
     description: 'Beschreibung',
     qty: 'Menge',
     price: 'Preis',
     vat: 'MwSt.',
     amount: 'Betrag',
-    // Summen
+    // Totals
     subtotal: 'Zwischensumme',
     discount: 'Rabatt',
     tax: 'MwSt.',
     total: 'Gesamt',
     amount_paid: 'Bereits bezahlt',
     balance: 'Offen',
-    // Blöcke
+    // Blocks
     notes: 'Hinweise',
     terms: 'Zahlungsbedingungen',
     bank_details: 'Bankverbindung',
-    // Aktionen
+    // Actions
     download_pdf: 'PDF herunterladen',
     accept_quote: 'Angebot annehmen',
     accepted_thanks: 'Vielen Dank! Das Angebot wurde angenommen.',
@@ -114,12 +114,12 @@ export const DICT = {
     country: 'Land',
     save: 'Speichern',
     data_saved: 'Daten gespeichert',
-    // Zahlungsmodal
+    // Payment dialog
     transfer_title: 'Zahlung per Überweisung',
     transfer_text: 'Bitte überweisen Sie den Betrag auf das unten angegebene Konto:',
     reference: 'Verwendungszweck',
     understood: 'Verstanden',
-    // Signatur
+    // signature
     your_name: 'Ihr Name',
     signature: 'Unterschrift (mit Maus/Finger zeichnen)',
     clear_signature: 'Unterschrift löschen',
@@ -129,7 +129,7 @@ export const DICT = {
     accept_now: 'Angebot annehmen',
     name_required: 'Bitte Namen eingeben',
     signature_required: 'Bitte unterschreiben',
-    // Zahlung
+    // Payment
     payment_success: 'Zahlung erfolgreich – vielen Dank!',
     payment_cancelled: 'Zahlung abgebrochen',
     payment_pending: 'Zahlung wird vom Anbieter verarbeitet – der Status erscheint hier, sobald sie bestätigt ist.',

@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * `node src/seed.js --force` leert die Datenbank samt Hash-Kette und WORM-Archiv. Das darf nur eine reine
- * Demo-Datenbank treffen: Liegt ein weiteres Konto oder eine fremde Firma darin, oder läuft NODE_ENV=production,
- * bricht der Seed ab und lässt alles stehen (src/seed.js, forceResetRefusal). In Produktion legt der Seed auch auf
- * einer leeren Datenbank kein Demo-Konto an (productionRefusal): sein Passwort ist öffentlich bekannt.
+ * `node src/seed.js --force` empties the database including the hash chain and the WORM archive. That may only hit a
+ * pure demo database: if it contains another account or a foreign company, or NODE_ENV=production is set, the seed
+ * aborts and leaves everything in place (src/seed.js, forceResetRefusal). In production the seed does not create a demo
+ * account in an empty database either (productionRefusal): its password is publicly known.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ const SEED = path.join(__dirname, '..', '..', 'src', 'seed.js');
 
 let tdb;
 
-/** Seed als eigener Prozess gegen die Testdatenbank dieses Laufs. */
+/** Seed as a process of its own against the test database of this run. */
 function seed(args = [], env = {}) {
   return spawnSync(process.execPath, [SEED, ...args], {
     env: { ...process.env, ...env, PGDATABASE: process.env.PGDATABASE },

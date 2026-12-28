@@ -26,7 +26,7 @@ test('csvEscape: Formeln werden entschärft, Beträge und Telefonnummern bleiben
   assert.equal(csvEscape('@SUMME(A1:A9)'), "'@SUMME(A1:A9)");
   assert.equal(csvEscape('\t=1+1'), "'\t=1+1");
   assert.equal(csvEscape('\r=1+1'), '"\'\r=1+1"');
-  // unverändert: negative Beträge (Gutschriften), Telefonnummern, normale Texte, Zahlen
+  // unchanged: negative amounts (credit notes), phone numbers, normal texts, numbers
   assert.equal(csvEscape('-12.50'), '-12.50');
   assert.equal(csvEscape(-12.5), '-12.5');
   assert.equal(csvEscape('+49 30 1234-5'), '+49 30 1234-5');
@@ -69,7 +69,7 @@ test('xrechnung: gültiges UBL/EN16931-XML mit Escaping', () => {
   assert.ok(xml.includes('<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>'));
   assert.ok(xml.includes('<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>'));
   assert.ok(xml.includes('<cbc:TaxInclusiveAmount currencyID="EUR">119.00</cbc:TaxInclusiveAmount>'));
-  assert.ok(xml.includes('<cbc:ID>S</cbc:ID>')); // Standardsteuersatz
+  assert.ok(xml.includes('<cbc:ID>S</cbc:ID>')); // Default tax rate
   assert.ok(xml.includes('A &amp; B GmbH'), 'Kundenname nicht escaped');
   assert.ok(xml.includes('Leistung &amp; mehr'), 'Beschreibung nicht escaped');
 });
@@ -90,7 +90,7 @@ test('xrechnung: Schlussrechnung mit Anzahlungsabzügen – Summen konsistent, k
   const xml = xrechnung(invoice, company, { name: 'Kunde' }, items);
   const val = (tag) => Number(new RegExp(`<cbc:${tag} currencyID="EUR">([-\\d.]+)<`).exec(xml)[1]);
 
-  // BT-106 Σ Positionsnetto, BT-107 Rabatt (nur auf reguläre Positionen, je Satz verteilt)
+  // BT-106 Σ item net amounts, BT-107 discount (only on regular items, spread per rate)
   assert.equal(val('LineExtensionAmount'), 840);
   assert.equal(val('AllowanceTotalAmount'), 84);
   // BT-109 = BT-106 − BT-107
@@ -102,19 +102,19 @@ test('xrechnung: Schlussrechnung mit Anzahlungsabzügen – Summen konsistent, k
   assert.equal(g19.allowance, 70); // 84 × 1000/1200
   assert.equal(g19.taxable, 630);
   assert.equal(g7.taxable, 126);
-  // BT-110 = Σ Steuer je Satz; BT-112 = BT-109 + BT-110; BT-115 = BT-112 (kein BT-113)
+  // BT-110 = Σ tax per rate; BT-112 = BT-109 + BT-110; BT-115 = BT-112 (no BT-113)
   assert.equal(t.taxTotal, 119.7 + 8.82);
   assert.equal(val('TaxInclusiveAmount'), Math.round((756 + 128.52) * 100) / 100);
   assert.equal(val('PayableAmount'), val('TaxInclusiveAmount'));
   assert.ok(!xml.includes('PrepaidAmount'));
-  // Σ Positions-LineExtensionAmount = BT-106
+  // Σ item LineExtensionAmount = BT-106
   const lineSum = [...xml.matchAll(/<cac:InvoiceLine>[\s\S]*?<cbc:LineExtensionAmount currencyID="EUR">([-\d.]+)</g)]
     .reduce((s, m) => s + Number(m[1]), 0);
   assert.equal(Math.round(lineSum * 100) / 100, 840);
-  // BR-27: keine negativen Preise; Abzug über negative Menge
+  // BR-27: no negative prices; deduction via a negative quantity
   assert.doesNotMatch(xml, /<cbc:PriceAmount[^>]*>-/);
   assert.match(xml, /<cbc:InvoicedQuantity unitCode="C62">-1.0000<\/cbc:InvoicedQuantity>/);
-  // Verweis auf die Anzahlungsrechnung (BG-3), Handelsrechnung 380
+  // Reference to the deposit invoice (BG-3), commercial invoice 380
   assert.match(xml, /<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>RE-1<\/cbc:ID><cbc:IssueDate>2026-02-01<\/cbc:IssueDate>/);
   assert.match(xml, /<cbc:InvoiceTypeCode>380<\/cbc:InvoiceTypeCode>/);
 });
@@ -131,7 +131,8 @@ test('xrechnung: Anzahlungsrechnung hat Typcode 386, negativer Preis wird zur ne
   assert.match(xml, /<cbc:PayableAmount currencyID="EUR">59.50</);
 });
 
-// ---- XRechnung 3.0: Pflichtangaben, Steuermodi, Gutschrift (Prüfung gegen die Regeln: scripts/validate-einvoice.sh) ----
+// ---- XRechnung 3.0: mandatory details, tax modes, credit note (check against the rules: scripts/validate-einvoice.sh)
+// ----
 const { countryCode, validIban, bankAccount, taxCategory, xrechnungIssues } = require('../src/exports');
 const xrCompany = {
   name: 'Muster GmbH', email: 'rechnung@muster.de', phone: '+49 30 123', address1: 'Str. 1', city: 'Berlin', postal_code: '10115',
@@ -152,7 +153,7 @@ test('countryCode / validIban / bankAccount', () => {
   assert.equal(validIban('DE88 3704 0044 0532 0130 00'), false, 'falsche Prüfziffer');
   assert.deepEqual(bankAccount(xrCompany.bank_details), { iban: 'DE89370400440532013000', bic: 'COBADEFFXXX' });
   assert.deepEqual(bankAccount('Kontonummer 12345, BLZ 100 000 00'), { iban: null, bic: null });
-  // Ungültige IBAN wird nicht übernommen
+  // An invalid IBAN is not taken over
   assert.equal(bankAccount('IBAN DE00 1234 5678 9012 3456 78').iban, null);
 });
 
@@ -163,10 +164,10 @@ test('xrechnung: XRechnung-3.0-Kennung, elektronische Adressen, Verkäuferkontak
   assert.match(xml, /<cbc:EndpointID schemeID="EM">einkauf@kunde\.de<\/cbc:EndpointID>/);
   assert.match(xml, /<cac:Contact><cbc:Name>Muster GmbH<\/cbc:Name><cbc:Telephone>\+49 30 123<\/cbc:Telephone><cbc:ElectronicMail>rechnung@muster\.de/);
   assert.match(xml, /<cbc:PaymentMeansCode>58<\/cbc:PaymentMeansCode>[\s\S]*<cbc:ID>DE89370400440532013000<\/cbc:ID>[\s\S]*<cbc:ID>COBADEFFXXX<\/cbc:ID>/);
-  // Fälligkeit auf Belegebene (nicht in PaymentMeans – Schemafehler vorher)
+  // Due date at document level (not in PaymentMeans – a schema error before)
   assert.match(xml, /<cbc:DueDate>2026-09-15<\/cbc:DueDate>\s*<cbc:InvoiceTypeCode>380/);
   assert.doesNotMatch(xml, /<cac:PaymentMeans>[\s\S]*<cbc:DueDate>/);
-  // Steuernummer als BT-32, ohne Käuferreferenz „n/a“
+  // Tax number as BT-32, "n/a" without a buyer reference
   assert.match(xml, /<cbc:CompanyID>30\/123\/45678<\/cbc:CompanyID><cac:TaxScheme><cbc:ID>FC<\/cbc:ID>/);
   assert.match(xml, /<cbc:BuyerReference>n\/a<\/cbc:BuyerReference>/);
   assert.match(xrechnung(xrInvoice, xrCompany, { ...xrClient, buyer_reference: '04011000-1234-56' }, xrItems), /<cbc:BuyerReference>04011000-1234-56</);
@@ -208,7 +209,7 @@ test('xrechnungIssues: Pflichtangaben als Fehler, Empfehlungen als Hinweis', () 
   assert.ok(ids(xrechnungIssues(xrInvoice, { ...xrCompany, vat_number: '', tax_number: '' }, xrClient, xrItems)).includes('error:company.vat_number'));
   assert.ok(ids(xrechnungIssues(xrInvoice, xrCompany, { ...xrClient, country: 'Atlantis' }, xrItems)).includes('error:client.country'));
   assert.ok(ids(xrechnungIssues({ ...xrInvoice, due_date: null, terms: '' }, xrCompany, xrClient, xrItems)).includes('error:invoice.due_date'));
-  // Gutschrift: keine Bank-/Fälligkeitspflicht
+  // Credit note: bank details/due date are not mandatory
   const credit = xrechnungIssues({ ...xrInvoice, invoice_type: 'credit', due_date: null, terms: '' }, { ...xrCompany, bank_details: '' }, xrClient, xrItems);
   assert.ok(!ids(credit).some((i) => /bank_details|due_date/.test(i)));
 });

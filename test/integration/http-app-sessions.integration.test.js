@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Anmeldung der Mobile App (ADR-0010) – Zugriffs-Token + rotierendes Refresh-Token, Wiederverwendung sperrt die
- * Sitzung, Widerruf über „überall abmelden“, Geräteliste.
+ * E2E: sign-in of the mobile app (ADR-0010) – access token + rotating refresh token, reuse blocks the
+ * session, revocation via "sign out everywhere", device list.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,7 +45,7 @@ test('App-Login liefert Token-Paar ohne Cookie; Zugriff per Bearer', opts, async
   assert.equal(me.status, 200);
   assert.equal(me.data.company.name, 'App GmbH');
   assert.equal((await c.get('/api/clients', bearer(access))).status, 200);
-  // Schreibende Anfrage per Bearer: kein CSRF-Block
+  // Writing request via bearer: no CSRF block
   assert.equal((await c.post('/api/clients', { name: 'Kunde aus der App' }, bearer(access))).status, 201);
 });
 
@@ -74,7 +74,7 @@ test('Refresh rotiert das Token; ein ersetztes Token erneut vorgelegt sperrt die
   assert.notEqual(second.data.refresh_token, first.refresh_token);
   assert.equal((await c.get('/api/auth/me', bearer(second.data.access_token))).status, 200);
 
-  // Altes Token noch einmal → abgegriffen: Sitzung gesperrt, auch das neue Paar ist wertlos
+  // The old token once more → stolen: session blocked, the new pair is worthless too
   assert.equal((await c.post('/api/auth/app/refresh', { refresh_token: first.refresh_token })).status, 401);
   assert.equal((await c.post('/api/auth/app/refresh', { refresh_token: second.data.refresh_token })).status, 401);
   assert.equal((await c.get('/api/auth/me', bearer(second.data.access_token))).status, 401);
@@ -87,7 +87,7 @@ test('Wiederverwendung wird auch nach mehreren Rotationen erkannt', opts, async 
   await seedUser({ email: 'app2b@test.de' });
   const first = (await appLogin('app2b@test.de')).data;
   const c = app.client();
-  // Der Dieb rotiert zweimal; danach legt das Opfer sein altes Token vor
+  // The thief rotates twice; after that the victim presents their old token
   const t2 = (await c.post('/api/auth/app/refresh', { refresh_token: first.refresh_token })).data;
   const t3 = (await c.post('/api/auth/app/refresh', { refresh_token: t2.refresh_token })).data;
   assert.ok(t3.refresh_token);
@@ -137,7 +137,7 @@ test('Geräteliste: nur eigene Sitzungen, aktuelle markiert, abmelden; nicht per
   assert.equal((await c.get('/api/auth/me', bearer(other.access_token))).status, 401);
   assert.equal((await c.del('/api/auth/app/sessions/abc', bearer(mine.access_token))).status, 404);
 
-  // API-Token desselben Benutzers sieht die Geräte nicht
+  // An API token of the same user does not see the devices
   const browser = app.client();
   await browser.login('app4@test.de');
   const token = (await browser.post('/api/api-tokens', { password: PASSWORD, name: 'CI' })).data.data.token;
@@ -165,7 +165,7 @@ test('Geräteliste blendet Sitzungen mit veralteter Token-Version aus (z. B. nac
   const b = (await appLogin('app9@test.de')).data;
   const c = app.client();
   assert.equal((await c.get('/api/auth/app/sessions', bearer(b.access_token))).data.data.length, 2);
-  // Wie backup.js nach einem Restore: Token-Version erhöhen, ohne app_sessions anzufassen
+  // Like backup.js after a restore: raise the token version without touching app_sessions
   await require('../helpers/testDb').db.run('UPDATE users SET token_version = token_version + 1 WHERE id=?', user.id);
   assert.equal((await c.get('/api/auth/me', bearer(a.access_token))).status, 401);
   const fresh = (await appLogin('app9@test.de')).data;

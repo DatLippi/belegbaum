@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Tutorial-Fortschritt (public/js/tutorial/progress.js) und Kapitel (public/js/tutorial/chapters.js).
- * Prüft die Regel erschöpfend auf einem kleinen Modell: jeder Schritt mit jedem Faktwert (null, 0, 1, 2, true, false),
- * jeder manuellen Markierung und jedem Recht (Modul und Stufe). Dazu: jede Datenregel nennt einen Fakt, den der Endpunkt
- * `GET /api/onboard/progress` liefert, und jeder Schritt hat Texte in DE und EN.
+ * Tutorial progress (public/js/tutorial/progress.js) and chapters (public/js/tutorial/chapters.js).
+ * Checks the rule exhaustively on a small model: every step with every fact value (null, 0, 1, 2, true, false),
+ * every manual mark and every right (module and level). Also: every data rule names a fact that the endpoint
+ * `GET /api/onboard/progress` delivers, and every step has texts in DE and EN.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,7 @@ const { pathToFileURL } = require('url');
 
 const load = (rel) => import(pathToFileURL(path.join(__dirname, '..', rel)).href);
 
-/** Fakten, die der Endpunkt liefert (src/routes/onboard.js). */
+/** Facts that the endpoint delivers (src/routes/onboard.js). */
 function endpointFacts() {
   const onboard = require('../src/routes/onboard');
   return new Set(['company_profile', 'company_logo', 'lock_date', 'team_members', ...onboard.PROGRESS_COUNTS.map(([k]) => k)]);
@@ -46,7 +46,7 @@ test('Schrittzustand: erschöpfend über Fakt, manuelle Markierung und Leserecht
             continue;
           }
           if (step.fact) {
-            // Datenregel: manuelle Haken ändern nichts; null/undefined = gesperrt
+            // Data rule: manual ticks change nothing; null/undefined = locked
             assert.equal(isManual(step), false);
             if (v === null || v === undefined) assert.equal(st, 'locked', label);
             else if (typeof v === 'boolean') assert.equal(st, v ? 'done' : 'open', label);
@@ -90,7 +90,7 @@ test('Kapitel und Gesamt: erledigt ≤ zählbar, gesperrt zählt nicht, nächste
   const { chapterProgress, overallProgress, stepState } = await load('public/js/tutorial/progress.js');
   const { CHAPTERS } = await load('public/js/tutorial/chapters.js');
   const keys = [...new Set(CHAPTERS.flatMap((c) => c.steps.map((s) => s.fact).filter(Boolean)))];
-  // Zufällige, aber feste Fakten-Belegungen (Seed), dazu die Randfälle „alles null“ und „alles erfüllt“
+  // Random but fixed assignments of facts (seed), plus the edge cases "all null" and "all fulfilled"
   let seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
   const samples = [Object.fromEntries(keys.map((k) => [k, null])), Object.fromEntries(keys.map((k) => [k, 5]))];
@@ -135,7 +135,7 @@ test('Kapitel: eindeutige IDs, jede Datenregel nennt einen Fakt des Endpunkts, R
     for (const s of c.steps) {
       if (s.fact) assert.ok(facts.has(s.fact), `${s.id}: Fakt ${s.fact} liefert der Endpunkt nicht`);
       if (s.module) assert.ok(MODULE_IDS.includes(s.module), `${s.id}: Modul ${s.module} gibt es nicht`);
-      // Wer nur lesen darf, bekommt keine Aufgabe, die er nicht ausführen kann
+      // Whoever may only read gets no task they cannot carry out
       if (s.level) assert.ok(s.module && ['read', 'write'].includes(s.level), `${s.id}: Stufe ${s.level} braucht ein Modul`);
       if (s.fact) assert.equal(s.level, 'write', `${s.id}: wer den Fakt erzeugt, muss schreiben dürfen`);
       if (COMPANY_FACTS.includes(s.fact)) assert.equal(s.module, 'admin', `${s.id}: Firmenangaben ändert die Verwaltung`);
@@ -170,7 +170,7 @@ test('Tutorial-Texte: jedes Kapitel und jeder Schritt in DE und EN', async () =>
 test('Seit dem letzten Besuch erledigt: nur neu Hinzugekommenes, nie beim ersten Besuch, Reihenfolge wie jetzt', async () => {
   const { freshlyDone, doneIds } = await load('public/js/tutorial/progress.js');
   const ids = ['a', 'b', 'c', 'd'];
-  // Alle Teilmengen als früherer und jetziger Stand
+  // All subsets as the earlier and the present state
   const subsets = [];
   for (let m = 0; m < 1 << ids.length; m++) subsets.push(ids.filter((_, i) => m & (1 << i)));
   for (const now of subsets) {
@@ -194,7 +194,7 @@ test('Als Nächstes: im bevorzugten Kapitel weiter, sonst erster offener Schritt
     { id: 'k3', bereich: 'x', steps: [{ id: 'e', fact: 'e', route: '/' }] },
   ];
   const ids = ['a', 'b', 'c', 'd', 'e'];
-  // Nichts zählbar (alles gesperrt): 0 %, kein nächster Schritt
+  // Nothing countable (everything locked): 0 %, no next step
   const none = overallProgress(chapters, Object.fromEntries(ids.map((id) => [id, null])), new Set(), undefined, 'k2');
   assert.deepEqual([none.done, none.total, none.percent, none.next], [0, 0, 0, null]);
   for (let m = 0; m < 1 << ids.length; m++) {
@@ -275,7 +275,7 @@ test('Erste Rechnung: gilt bis zur ausgestellten Rechnung, danach nur begonnen u
       assert.deepEqual([got.done, got.total], [states.filter((x) => x === 'done').length, 5], label);
     }
   assert.ok(shown > 8);
-  // Ohne Datenschritt zählt nur, ob begonnen wurde; ohne Angabe gilt: nicht begonnen
+  // Without a data step only whether it was begun counts; if not given: not begun
   const only = [{ id: 'k', bereich: 'x', steps: [{ id: 'm', route: '/' }] }];
   assert.equal(missionState(only, ['m'], {}, new Set()), null);
   assert.equal(missionState(only, ['m'], {}, new Set(), undefined, true).next.step, 'm');

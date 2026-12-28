@@ -1,6 +1,6 @@
-// Entfernt lokale Angaben (Pfade, Remote, Branch, Commit, letzte Arbeiten) aus der Projektkarte floorplan/.
-// Nach jeder Auffrischung der Karte laufen lassen; test/floorplanPrivacy.test.js prüft das Ergebnis.
-// Aufruf: node scripts/karte-saeubern.mjs . [<öffentliche-remote-url>]
+// Removes local details (paths, remote, branch, commit, recent work) from the project map floorplan/.
+// Run it after every refresh of the map; test/floorplanPrivacy.test.js checks the result.
+// Usage: node scripts/karte-saeubern.mjs . [<public remote URL>]
 import fs from 'node:fs';
 import path from 'node:path';
 

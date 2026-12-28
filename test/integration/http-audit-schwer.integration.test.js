@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Mandantentrennung und Rechte –
- * Kunde löschen nimmt keine Belege mit, Rechnung aus Zeiten nur aus eigenen offenen Einträgen
- * (Mandanten, Rechte, Doppelabrechnung), keine owner-Rechte ohne Mitgliedschaft, Standardfirma.
+ * E2E: tenant separation and rights –
+ * deleting a client does not take documents along, invoice from times only from own open entries
+ * (tenants, rights, double billing), no owner rights without a membership, default company.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,7 +44,7 @@ test('Kunde mit Belegen lässt sich nicht löschen (409), Belege bleiben; ohne B
   assert.equal(res.status, 409);
   assert.match(res.data.error, /archivieren/);
   assert.equal((await a.get(`/api/invoices/${inv.id}`)).status, 200, 'Rechnung noch da');
-  // Auch direkt in der Datenbank kaskadiert nichts mehr
+  // Nothing cascades directly in the database any more either
   await assert.rejects(db.run('DELETE FROM clients WHERE id=?', clientA), /foreign key/);
 
   const leer = (await a.post('/api/clients', { name: 'Ohne Belege' })).data.data.id;
@@ -96,7 +96,7 @@ test('attachRole: ohne Mitgliedschaft keine owner-Rechte (nur Altdaten-Firmen oh
   const out = await run(companyA);
   assert.equal(out.status, 403, 'entferntes Mitglied bekommt keine Rolle');
 
-  // Altdaten: Firma ganz ohne Mitglieder, Benutzer ist Eigentümer → weiterhin owner
+  // Old data: company with no members at all, the user is the owner → still owner
   const legacy = await db.run('INSERT INTO companies (user_id, name, currency) VALUES (?,?,?)', user.id, 'Alt', 'EUR');
   const company = await db.get('SELECT * FROM companies WHERE id=?', legacy.lastInsertRowid);
   assert.deepEqual(await run(company), { status: 'next', role: 'owner' });
@@ -104,7 +104,7 @@ test('attachRole: ohne Mitgliedschaft keine owner-Rechte (nur Altdaten-Firmen oh
 
 test('Standardfirma ist die älteste Mitgliedschaft, nicht die kleinste Firmen-ID', opts, async () => {
   const { user, company: own } = await seedUser({ email: 'schwer-opfer@test.de', companyName: 'Eigene' });
-  // Firma A (kleinere ID) trägt das Konto nachträglich ein
+  // Company A (smaller ID) adds the account afterwards
   await db.run('INSERT INTO company_users (company_id, user_id, role) VALUES (?,?,?)', companyA.id, user.id, 'member');
   const c = app.client();
   await c.login('schwer-opfer@test.de');

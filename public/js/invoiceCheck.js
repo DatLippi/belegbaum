@@ -1,13 +1,13 @@
-// Was auf einer Rechnung noch fehlt, bevor sie ausgestellt wird, und das vorbelegte Fälligkeitsdatum. Reine Funktionen
-// ohne DOM, geprüft in test/invoiceCheck.test.js; die Rückfrage dazu steht in views/documents.js.
+// What an invoice still lacks before it is issued, and the pre-filled due date. Pure functions without a DOM,
+// checked in test/invoiceCheck.test.js; the matching question is in views/documents.js.
 import { todayIso } from './ui.js';
 
 const blank = (v) => !String(v ?? '').trim();
 
 /**
- * Angaben, die vor dem Ausstellen noch fehlen, in der Reihenfolge des Belegs. Die Fälligkeit ist eine Empfehlung, keine Pflicht.
- * `company.*` ergänzt man in den Einstellungen, `client.address` beim Kunden, `invoice.due_date` in der Rechnung.
- * @param {Record<string, any>} invoice  Rechnung mit `client`
+ * Details still missing before issuing, in the order of the document. The due date is a recommendation, not mandatory.
+ * `company.*` is completed in the settings, `client.address` at the client, `invoice.due_date` in the invoice.
+ * @param {Record<string, any>} invoice  invoice with `client`
  * @param {Record<string, any>} company
  * @returns {string[]}
  */
@@ -22,9 +22,9 @@ export function missingInvoiceDetails(invoice, company) {
 }
 
 /**
- * Fälligkeit aus Rechnungsdatum und Zahlungsziel der Firma. Ohne gültiges Datum leer; ohne Zahlungsziel gelten 14 Tage
- * wie im Backend (src/db.js), 0 heißt sofort fällig.
- * @param {string} invoiceDate  JJJJ-MM-TT
+ * Due date from the invoice date and the company's payment term. Empty without a valid date; without a payment term
+ * 14 days apply as in the backend (src/db.js), 0 means due immediately.
+ * @param {string} invoiceDate  YYYY-MM-DD
  * @param {number | string | null | undefined} termDays
  */
 export function dueDateFor(invoiceDate, termDays) {

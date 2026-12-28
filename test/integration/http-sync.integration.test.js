@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E für Delta-Sync und Konfliktprüfung der Mobile App (ADR-0011):
- * `updated_since` an den Listen, Trigger für `updated_at`, `If-Match` / `expected_updated_at` mit 409, Löschvermerke.
+ * E2E for delta sync and conflict check of the mobile app (ADR-0011):
+ * `updated_since` on the lists, trigger for `updated_at`, `If-Match` / `expected_updated_at` with 409, deletion notes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,13 +15,13 @@ const PAST = '2000-01-01T00:00:00Z';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let app;
-let c; // Eigentümer der Firma A
+let c; // owner of company A
 let clientId;
 let projectId;
 
 const items = [{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }];
 
-/** Je Ressource: Anlegen, Ändern und die Liste, in der sie erscheint (`PUT`-Körper nur mit den nötigen Feldern). */
+/** Per resource: create, change and the list in which it appears (`PUT` body only with the necessary fields). */
 const RESOURCES = {
   clients: { base: '/api/clients', create: () => c.post('/api/clients', { name: `Kunde ${Math.random()}` }), update: () => ({ name: 'Geändert' }) },
   invoices: {
@@ -70,10 +70,10 @@ test('updated_since: nur seit dem Zeitpunkt geänderte Zeilen, server_time als n
     assert.ok(ids(first).includes(id), `${name}: neu angelegt erscheint seit 2000`);
     assert.match(first.data.server_time, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/, `${name}: server_time als ISO-Zeitpunkt`);
 
-    // Ohne updated_since gibt es kein server_time
+    // Without updated_since there is no server_time
     assert.equal((await c.get(r.base)).data.server_time, undefined, `${name}: ohne updated_since kein server_time`);
 
-    // Der Stand aus der Antwort ist ein gültiger updated_since – und danach ist nichts mehr „neu“
+    // The state from the response is a valid updated_since – and after that nothing is "new" any more
     const cursor = first.data.server_time;
     await wait(15);
     assert.deepEqual(ids(await c.get(`${r.base}?${since(cursor)}`)), [], `${name}: nach dem Stand nichts Neues`);
@@ -126,7 +126,7 @@ test('If-Match: aktueller Stand → 200 und neuer Stand; veralteter Stand → 40
     assert.equal(stale.data.current.updated_at, v2, `${name}: current trägt den aktuellen Stand`);
     assert.equal(typeof stale.data.error, 'string');
 
-    // Ohne Angabe gilt „letzter Schreiber gewinnt“, „*“ heißt: jeder Stand
+    // If not given, "last writer wins" applies, "*" means: any state
     assert.equal((await c.put(`${r.base}/${created.id}`, r.update())).status, 200, `${name}: ohne If-Match wie bisher`);
     assert.equal((await c.put(`${r.base}/${created.id}`, r.update(), { headers: { 'If-Match': '*' } })).status, 200, `${name}: If-Match *`);
   }
@@ -186,18 +186,18 @@ test('Löschvermerke: gelöschte Datensätze je Art, server_time, nichts von and
   assert.equal(deleted.data.retention_days, 90);
   assert.equal(deleted.data.safety_seconds, 60);
 
-  // Nach dem Stand ist nichts mehr zu melden
+  // After the state there is nothing more to report
   await wait(15);
   const again = await c.get('/api/sync/deleted?since=' + encodeURIComponent(deleted.data.server_time));
   for (const list of Object.values(again.data.data)) assert.deepEqual(list, []);
 
-  // Eine andere Firma sieht fremde Löschungen nie
+  // Another company never sees foreign deletions
   await seedUser({ email: 'sync-b@test.de', companyName: 'Fremd GmbH' });
   const other = app.client();
   await other.login('sync-b@test.de');
   const foreign = (await other.post('/api/clients', { name: 'Fremdkunde' })).data.data.id;
   await other.del(`/api/clients/${foreign}`);
-  // `start` ist jung genug; ein Zeitpunkt vor 90 Tagen (PAST) ergäbe zu Recht „komplett neu laden“
+  // `start` is recent enough; a point in time more than 90 days ago (PAST) would rightly yield "load everything again"
   const theirs = await other.get('/api/sync/deleted?since=' + encodeURIComponent(start));
   assert.deepEqual(theirs.data.data.clients, [foreign], 'Die andere Firma sieht nur ihre eigene Löschung');
   assert.deepEqual(theirs.data.data.expenses, []);
@@ -209,12 +209,12 @@ test('Löschvermerke: since ist Pflicht, zu alte Stände und Fehler; Arten ohne 
   assert.equal((await c.get('/api/sync/deleted')).status, 400);
   assert.equal((await c.get('/api/sync/deleted?since=abc')).status, 400);
 
-  // Älter als die Aufbewahrungszeit (90 Tage): komplett neu laden
+  // Older than the retention period (90 days): load everything again
   const old = await c.get('/api/sync/deleted?since=2020-01-01T00:00:00Z');
   assert.equal(old.data.full_resync_required, true);
   assert.deepEqual(old.data.data, {});
 
-  // Mitglied ohne Leserecht auf Ausgaben: Löschungen von Ausgaben bleiben verborgen, die von Kunden nicht
+  // Member without a read right for expenses: deletions of expenses stay hidden, those of clients do not
   const { user } = await seedUser({ email: 'sync-member@test.de' });
   const company = (await c.get('/api/auth/me')).data.company;
   await require('../helpers/testDb').db.run(
@@ -275,7 +275,7 @@ test('Update ohne Änderung lässt updated_at stehen, eine echte Änderung setzt
 
 test('Das Löschen klappt auch aus einer Sitzung mit anderem search_path (z. B. fremde Datenbankrolle)', opts, async () => {
   const { db } = require('../helpers/testDb');
-  // Abgleichstand kurz vor dem Anlegen: Ein Zurücksetzen aus einem früheren Lauf auf derselben Test-DB liegt davor
+  // Sync state just before the creation: a reset from an earlier run on the same test database lies before it
   const since = new Date(Date.now() - 1000).toISOString();
   const made = (await RESOURCES.clients.create()).data.data.id;
   const { schema } = await db.get('SELECT current_schema() AS schema');

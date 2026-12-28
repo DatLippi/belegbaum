@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * E2E: Rechte je API-Token (scopes) – Nur-Lesen, eigene Auswahl, Obergrenze Ersteller, Team/Firma, Altbestand.
+ * E2E: rights per API token (scopes) – read only, custom selection, upper limit of the creator, team/company, older
+ * data.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +17,7 @@ let admin;
 let adminUserId;
 let clientId;
 
-/** Token über die Sitzung anlegen und einen Client zurückgeben, der ihn als Bearer nutzt. */
+/** Create a token via the session and return a client that uses it as a bearer. */
 async function tokenClient(session, scopes) {
   const res = await session.post('/api/api-tokens', { password: 'geheim123',  name: 'Test', scopes });
   assert.equal(res.status, 201, JSON.stringify(res.data));

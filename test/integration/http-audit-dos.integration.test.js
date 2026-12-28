@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Stabilität – fehlende Anhang-Datei beendet nicht den Prozess,
- * die Firmenauswahl beim Portal-Login setzt die Fehlversuchs-Sperre nicht zurück, Archiv-Tiefenprüfung ohne
- * PDF-Bytes im Speicher.
+ * E2E: stability – a missing attachment file does not end the process,
+ * the company selection at the portal login does not reset the lock for failed attempts, deep archive check without
+ * PDF bytes in memory.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

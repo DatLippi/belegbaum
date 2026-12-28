@@ -127,7 +127,7 @@ export async function renderReports(container, ctx) {
 }
 
 /* ------------------------------------------------------------------
- * Tab „Eigene Auswertung“ (Report-Builder)
+ * Tab "Eigene Auswertung" (report builder)
  * ---------------------------------------------------------------- */
 
 const opt = (value, label, sel) => html`<option value="${value}" ${sel ? 'selected' : ''}>${label}</option>`;
@@ -149,7 +149,7 @@ async function renderBuilder(body, ctx) {
   const canWrite = typeof ctx.can === 'function' ? ctx.can('reports', 'write') : true;
   const meta = (await api.get('/reports/builder/meta')).data;
   let savedList = (await api.get('/reports/saved')).data;
-  let loaded = null; // { id, name } der geladenen gespeicherten Auswertung
+  let loaded = null; // { id, name } of the saved report that is loaded
   const year = new Date().getFullYear();
   const newDef = (entity = 'invoices') => ({
     entity,
@@ -163,14 +163,14 @@ async function renderBuilder(body, ctx) {
     limit: 1000,
   });
   let def = newDef();
-  let last = null; // letztes Ergebnis
+  let last = null; // last result
 
   const ent = () => meta.entities[def.entity];
   const field = (k) => ent().fields.find((f) => f.key === k);
   const fieldOpts = (list, cur_) => list.map((f) => opt(f.key, f.label, f.key === cur_));
   const numCls = (c) => (c.type === 'number' ? 'num' : '');
 
-  /** Definition für die API (leere Werte weglassen). */
+  /** Definition for the API (leave out empty values). */
   const payload = () => ({
     entity: def.entity,
     filters: def.filters.map((f) => ({ field: f.field, op: f.op, value: f.value })),
@@ -183,7 +183,7 @@ async function renderBuilder(body, ctx) {
     limit: Number(def.limit) || 1000,
   });
 
-  /** Definition vom Server (normalisiert) in den Formularzustand übernehmen. */
+  /** Take a definition from the server (normalised) into the form state. */
   const fromServer = (d) => ({
     entity: d.entity,
     filters: (d.filters || []).map((f) => ({ ...f })),

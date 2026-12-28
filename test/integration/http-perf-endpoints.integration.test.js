@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Die für den Lasttest umgeschriebenen Abfragen liefern dieselben Werte wie vorher –
- * Projektliste (Minuten/offen abrechenbar), Zeiterfassung (Seiten + Summen über alle), Altersstruktur (Stufen, Kürzung).
+ * E2E: the queries rewritten for the load test return the same values as before –
+ * project list (minutes/open billable), time tracking (pages + totals over all), age structure (levels, truncation).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,7 +35,7 @@ test.before(async () => {
     await a.post('/api/time', { project_id: project.id, minutes, billable, hourly_rate: 60, description: `${minutes}` });
   }
   await a.post('/api/time', { minutes: 15, description: 'ohne Projekt', hourly_rate: 60 });
-  // Firma B: darf die Summen von A nicht beeinflussen
+  // Company B: must not influence A's totals
   const pb = (await b.post('/api/projects', { name: 'B' })).data.data;
   await b.post('/api/time', { project_id: pb.id, minutes: 999, hourly_rate: 100 });
 });
@@ -71,7 +71,7 @@ test('Zeiterfassung: Seiten mit total, Summen über alle Treffer; ohne limit all
 test('Altersstruktur: Summen über alle offenen Posten, Liste gekürzt mit count/truncated', opts, async () => {
   const mk = (due, net) =>
     a.post('/api/invoices', { client_id: clientId, invoice_date: daysAgo(200), due_date: due, status: 'sent', items: [{ description: 'X', quantity: 1, unit_price: net, tax_rate: 0 }] });
-  await mk(daysAgo(-5), 100); // noch nicht fällig
+  await mk(daysAgo(-5), 100); // not due yet
   await mk(daysAgo(10), 200); // 1–30
   await mk(daysAgo(45), 300); // 31–60
   await mk(daysAgo(120), 400); // > 90

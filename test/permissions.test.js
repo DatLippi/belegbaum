@@ -150,7 +150,7 @@ test('restrict: je Modul das Minimum aus Rolle und Token, ohne Token unveränder
   assert.equal(r.invoices, 'read');
   assert.equal(r.clients, 'write');
   assert.equal(r.admin, 'none');
-  // Token kann nie mehr als die Rolle
+  // A token can never do more than the role
   const viewer = perms.restrict(resolve('viewer'), { invoices: 'write' });
   assert.equal(viewer.invoices, 'read');
   const member = perms.restrict(resolve('member'), { admin: 'write' });

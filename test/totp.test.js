@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const totp = require('../src/totp');
 
-// RFC-6238-Testvektor (SHA-1), hier auf 6 Stellen gekürzt (mod 1e6).
+// RFC 6238 test vector (SHA-1), shortened to 6 digits here (mod 1e6).
 const RFC_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
 
 test('totp: RFC-6238-Vektoren (6-stellig)', () => {

@@ -3,13 +3,13 @@ import { $, $$, toast, confirmDialog, date, number, html, icon } from './ui.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/widgets.js';
 
-/** Zusatzfeld-Definitionen laden. */
+/** Load the custom field definitions. */
 export async function loadCustomFields(entity) {
   const res = await api.get(`/custom-fields?entity=${entity}`);
   return res.data;
 }
 
-/** Eingabefelder für Zusatzfelder als `SafeHtml` (leer: ''). */
+/** Input fields for custom fields as `SafeHtml` (empty: ''). */
 export function customFieldsHtml(fields, values = {}) {
   if (!fields.length) return '';
   const rows = fields
@@ -30,7 +30,7 @@ export function collectCustomFields(scope) {
   return out;
 }
 
-/** Anhänge-Panel mit Upload/Download/Löschen. */
+/** Attachments panel with upload/download/delete. */
 export async function mountAttachments(el, entity, entityId, { readOnly = false } = {}) {
   const draw = async () => {
     const rows = (await api.get(`/attachments?entity=${encodeURIComponent(entity)}&entity_id=${entityId}`)).data;

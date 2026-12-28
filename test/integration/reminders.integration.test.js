@@ -11,7 +11,7 @@ test.before(async () => {
   if (enabled) await init();
 });
 
-// Pool schließen, sonst wartet der Prozess 30 s auf den Leerlauf-Timeout der Verbindungen.
+// Close the pool, otherwise the process waits 30 s for the idle timeout of the connections.
 test.after(async () => {
   if (enabled) await db.pool.end();
 });
@@ -25,7 +25,8 @@ async function setup({ enabledBefore = true } = {}) {
   const inv = await db.run(
     `INSERT INTO invoices (company_id, client_id, number, invoice_date, due_date, status, total, balance, public_token)
      VALUES (?,?,?,?,?, 'sent', 119, 119, ?)`,
-    // Fälligkeit nach Geschäftsdatum (Europe/Berlin), nicht CURRENT_DATE (UTC): sonst schlägt der Test kurz nach Mitternacht fehl
+    // Due date by business date (Europe/Berlin), not CURRENT_DATE (UTC): otherwise the test fails shortly after
+    // midnight
     company.id, client.id, 'RE-DUE', '2000-01-01', addDays(businessToday(), 2), 'tok-due-' + company.id
   );
   return { company: fresh, client, invoiceId: inv.lastInsertRowid };
@@ -67,7 +68,7 @@ async function setupOverdue(rate) {
       company.id, client.id, number, type, `tok-${number}-${company.id}`
     );
   const inv = await mk('RE-OVER', 'invoice');
-  // addFee rechnet die Summen aus den Positionen neu – ohne Position bliebe nur die Gebühr übrig
+  // addFee recalculates the totals from the items – without an item only the fee would be left
   await db.run(
     `INSERT INTO invoice_items (invoice_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order)
      VALUES (?, 'Leistung', 1, 1000, 0, 0, 1000, 0)`,
@@ -90,7 +91,7 @@ test('Mahnlauf: Verzugszinsen werden berechnet, gespeichert und nicht in die Rec
   assert.equal(res.items[0].interest, expected);
   const row = await db.get('SELECT level, fee, interest FROM invoice_reminders WHERE invoice_id=?', invoiceId);
   assert.equal(row.interest, expected);
-  // Nur die Mahngebühr wird gebucht, Zinsen nicht: Saldo = 1000 + Gebühr der Stufe
+  // Only the dunning fee is booked, not the interest: balance = 1000 + fee of the level
   const inv = await db.get('SELECT total FROM invoices WHERE id=?', invoiceId);
   assert.equal(inv.total, 1000 + row.fee);
 });

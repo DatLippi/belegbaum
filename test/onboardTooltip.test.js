@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Onboarding-Infoboxen (public/js/onboard.js, registerTooltip): erscheinen beim Überfahren und verschwinden wieder,
- * wenn die Maus das Ziel verlässt (vorher blieben sie stehen und sammelten sich in der Seitenleiste).
- * Läuft in jsdom; das ES-Modul wird per dynamischem Import geladen.
+ * Onboarding info boxes (public/js/onboard.js, registerTooltip): appear on hover and disappear again when the mouse
+ * leaves the target (before, they stayed and piled up in the sidebar).
+ * Runs in jsdom; the ES module is loaded by dynamic import.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -35,7 +35,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tips = () => document.querySelectorAll('.onboard-tooltip');
 const fire = (el, type) => el.dispatchEvent(new dom.window.Event(type, { bubbles: false }));
 
-/** Legt einen Seitenleisten-Link an, wie ihn die Kern-Infoboxen ansteuern. */
+/** Creates a sidebar link like the ones the core info boxes address. */
 function link(href) {
   const a = document.createElement('a');
   a.href = href;
@@ -119,7 +119,7 @@ test('Fokus auf dem Ziel: Klick aufs × schließt nicht schon beim Fokusverlust,
   assert.equal(tips().length, 1, 'Fokus zeigt die Box');
   const tip = tips()[0];
   fire(tip, 'mouseenter');
-  /** @type {any} */ (tip.querySelector('.onboard-tooltip-dismiss')).focus(); // Fokusverlust am Ziel
+  /** @type {any} */ (tip.querySelector('.onboard-tooltip-dismiss')).focus(); // Loss of focus at the target
   await sleep(400);
   assert.equal(tips().length, 1, 'Box wartet auf den Klick');
   /** @type {any} */ (tip.querySelector('.onboard-tooltip-dismiss')).click();

@@ -1,4 +1,4 @@
-// Wörterbuch des Bankabgleichs (public/js/views/banks.js).
+// Dictionary of bank matching (public/js/views/banks.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('banks', {

@@ -12,10 +12,10 @@ const FREQ = {
   yearly: 'recurring.freq.yearly',
 };
 const FREQS = Object.keys(FREQ);
-/** Bezeichnung der Frequenz (unbekannte Werte bleiben unverändert). */
+/** Label of the frequency (unknown values stay unchanged). */
 const freqLabel = (f) => (FREQ[f] ? at(FREQ[f]) : f);
 
-/** Positionszeilen wie im Beleg-Editor: am Handy umbrochen und beschriftet (app.css, .item-row-short). */
+/** Item rows as in the document editor: wrapped and labelled on phones (app.css, .item-row-short). */
 export function itemRows(items = []) {
   return html`${(items.length ? items : [{ description: '', quantity: 1, unit_price: 0, tax_rate: 19 }]).map(
       (it) => html`
@@ -29,7 +29,7 @@ export function itemRows(items = []) {
   )}`;
 }
 
-/** kind: 'invoice' (Rechnungen) oder 'quote' (Angebote, Endpunkt /recurring-quotes). */
+/** kind: 'invoice' (invoices) or 'quote' (quotes, endpoint /recurring-quotes). */
 function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
   const isEdit = !!rec;
   const isQuote = kind === 'quote';

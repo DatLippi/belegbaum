@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Liest die Fehlermeldungen aus dem Quellcode (für test/errorMessages.test.js): `error: '…'` in JSON-Antworten,
- * `httpError(4xx, '…')`, `Object.assign(new Error('…'), { status })`, `bad('…')` (Report-Builder) und `new Error('…')`
- * im Importer (Zeilenfehler). Template-Literale werden zu Mustern: `${…}` → `{0}`, `{1}` ….
+ * Reads the error messages from the source code (for test/errorMessages.test.js): `error: '…'` in JSON responses,
+ * `httpError(4xx, '…')`, `Object.assign(new Error('…'), { status })`, `bad('…')` (report builder) and `new Error('…')`
+ * in the importer (row errors). Template literals become patterns: `${…}` → `{0}`, `{1}` ….
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +18,7 @@ function files(dir) {
   });
 }
 
-/** Template-Literal-Inhalt → Muster mit {0}, {1} … (verschachtelte `${…}` werden ausgeklammert). */
+/** Content of a template literal → pattern with {0}, {1} … (nested `${…}` are left out). */
 function toPattern(body) {
   let out = '';
   let n = 0;
@@ -46,12 +46,12 @@ const RULES = [
   new RegExp(String.raw`\bbad\(\s*(?:${STRING})`, 'g'),
 ];
 const IMPORTER_RULES = [new RegExp(String.raw`new Error\(\s*(?:${STRING})`, 'g'), new RegExp(String.raw`message:\s*(?:${STRING})`, 'g')];
-// Fehlertexte, die Hilfsfunktionen zurückgeben bzw. der zentrale Fehlerhandler setzt
+// Error texts returned by helper functions or set by the central error handler
 const RETURN_RULE = new RegExp(String.raw`return\s+(?:${STRING})`, 'g');
 const HANDLER_RULE = new RegExp(String.raw`(?:message:|\|\||[?:])\s*(?:${STRING})`, 'g');
 const RETURNING_FUNCTIONS = ['depositApplyError', 'quoteAcceptanceError'];
 
-/** Rumpf einer Top-Level-Funktion (bis zur nächsten Zeile, die nur `}` enthält). */
+/** Body of a top-level function (up to the next line that contains only `}`). */
 function functionBody(text, name) {
   const start = text.indexOf(`function ${name}(`);
   if (start < 0) return '';
@@ -59,13 +59,13 @@ function functionBody(text, name) {
   return text.slice(start, end < 0 ? undefined : end);
 }
 
-/** @returns {Map<string, string[]>} Muster → Fundstellen (Datei:Zeile) */
+/** @returns {Map<string, string[]>} pattern → places (file:line) */
 function scanMessages() {
   const found = new Map();
   for (const file of files(SRC)) {
     const text = fs.readFileSync(file, 'utf8');
     const base = path.basename(file);
-    /** @type {Array<[RegExp, string]>} Regel + zu durchsuchender Text */
+    /** @type {Array<[RegExp, string]>} rule + text to search */
     const jobs = RULES.map((r) => [r, text]);
     if (base === 'importer.js') for (const r of IMPORTER_RULES) jobs.push([r, text]);
     if (base === 'errorHandler.js') jobs.push([HANDLER_RULE, text]);
@@ -73,7 +73,7 @@ function scanMessages() {
     for (const [rule, haystack] of jobs) {
       for (const m of haystack.matchAll(rule)) {
         const raw = m[1] !== undefined ? m[1].replace(/\\'/g, "'") : toPattern(m[2]);
-        // nur Sätze (Großbuchstabe/Platzhalter/Anführungszeichen am Anfang und ein Leerzeichen), keine Schlüssel wie 'http'
+        // only sentences (capital letter/placeholder/quotation mark at the start and a space), no keys such as 'http'
         if (!raw || !/[a-zäöüß]/i.test(raw) || !/\s/.test(raw.trim()) && !/^[A-ZÄÖÜ]/.test(raw)) continue;
         const line = text.slice(0, text.indexOf(m[0])).split('\n').length;
         const where = `${path.relative(path.join(SRC, '..'), file)}:${line}`;

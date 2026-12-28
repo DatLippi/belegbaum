@@ -1,4 +1,4 @@
-// Wörterbuch der gemeinsamen Bausteine (public/js/widgets.js): Zusatzfelder und Anhänge.
+// Dictionary of the shared building blocks (public/js/widgets.js): custom fields and attachments.
 import { registerMessages } from '../admin.js';
 
 registerMessages('widgets', {

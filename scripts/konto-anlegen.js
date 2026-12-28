@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Legt ein Konto mit eigener Firma an – für Instanzen mit geschlossener Registrierung (BELEGBAUM_REGISTRATION=closed).
- * Ohne Passwort-Argument wird ein zufälliges Passwort erzeugt und einmal ausgegeben; die Person ändert es nach der
- * ersten Anmeldung unter „Profil“.
+ * Creates an account with its own company – for instances with registration closed (BELEGBAUM_REGISTRATION=closed).
+ * Without a password argument a random password is generated and printed once; the person changes it after the
+ * first sign-in under "Profil".
  *
- *   node scripts/konto-anlegen.js <email> [name] [passwort]
+ *   node scripts/konto-anlegen.js <email> [name] [password]
  *
- * Im Docker-Betrieb: `deploy/belegbaum-host konto <instanz> <email> [name]`.
+ * In Docker operation: `deploy/belegbaum-host konto <instance> <email> [name]`.
  */
 const crypto = require('crypto');
 const db = require('../src/db');

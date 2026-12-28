@@ -1,5 +1,5 @@
-// Wörterbuch der Ausgaben-Ansicht (public/js/views/expenses.js). Die Kategorie-Beschriftungen
-// (`category.*`) werden auch von den Ansichten „Wiederkehrend“ und „Berichte“ genutzt.
+// Dictionary of the expenses view (public/js/views/expenses.js). The category labels
+// (`category.*`) are also used by the views "Wiederkehrend" and "Berichte".
 import { registerMessages } from '../admin.js';
 
 registerMessages('expenses', {

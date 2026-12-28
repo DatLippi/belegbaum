@@ -1,10 +1,11 @@
 'use strict';
 
 /**
- * Links in Systemmails (Passwort vergessen, Bestätigung, Einladung) dürfen nie aus einem gefälschten Host-Header
- * stammen: sonst landete ein Reset-Token auf einer fremden Domain. `portalBaseUrl(req)` nimmt in Produktion nur
- * `BELEGBAUM_PUBLIC_URL` (fehlt sie, 503), außerhalb der Produktion nur lokale Hosts. „Passwort vergessen“ ist in
- * Produktion ohne gültige Adresse aus.
+ * Links in system mails (forgot password, confirmation, invitation) must never come from a forged Host header:
+ * otherwise a reset token would end up on a foreign domain. In production `portalBaseUrl(req)` takes only
+ * `BELEGBAUM_PUBLIC_URL` (503 if it is missing), outside production only local hosts. In production "forgot password"
+ * is
+ * off without a valid address.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,7 +31,7 @@ function withEnv(values, fn) {
   }
 }
 
-/** Anfrage mit gefälschtem Host. */
+/** Request with a forged host. */
 const evil = /** @type {any} */ ({ protocol: 'https', get: (/** @type {string} */ h) => (h.toLowerCase() === 'host' ? 'angreifer.example' : undefined) });
 
 test('Link-Basis folgt in Produktion nur BELEGBAUM_PUBLIC_URL, nie dem Host-Header', () => {

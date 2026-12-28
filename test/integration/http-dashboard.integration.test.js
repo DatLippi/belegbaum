@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Kennzahlen des Dashboards mit festen Daten – Umsatz, offene/überfällige Posten (in Firmenwährung), Entwürfe,
- * Ausgaben (Jahr/Monat), Status-Übersicht, Kundenzahl, 12-Monats-Reihe, Top-Kunden, letzte Belege/Zahlungen;
- * Daten einer anderen Firma zählen nicht mit.
+ * E2E: key figures of the dashboard with fixed data – revenue, open/overdue items (in the company currency), drafts,
+ * expenses (year/month), status overview, number of clients, 12-month series, top clients, latest documents/payments;
+ * data of another company does not count.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,30 +46,30 @@ test.before(async () => {
   const archived = await client('K4 archiviert');
   await a.put(`/api/clients/${archived}`, { name: 'K4 archiviert', archived: true });
 
-  // K1: bezahlt (heute), USD-Rechnung zur Hälfte bezahlt und seit gestern überfällig (Kurs 0,5)
+  // K1: paid (today), USD invoice half paid and overdue since yesterday (rate 0.5)
   ids.i1 = (await inv(ids.k1, 100)).id;
   await a.post('/api/payments', { client_id: ids.k1, invoice_id: ids.i1, amount: 100 });
   await setPaidAt(ids.i1, today);
   ids.i2 = (await inv(ids.k1, 200, { currency: 'USD', exchange_rate: 0.5, due_date: utils.addDays(today, -1) })).id;
   await a.post('/api/payments', { client_id: ids.k1, invoice_id: ids.i2, amount: 50 });
-  // K2: Entwurf 300, storniert 400
+  // K2: draft 300, cancelled 400
   ids.i3 = (await inv(ids.k2, 300, { status: 'draft' })).id;
   ids.i4 = (await inv(ids.k2, 400)).id;
   await a.post(`/api/invoices/${ids.i4}/status`, { status: 'cancelled' });
-  // K3: offen (fällig in 10 Tagen) 500, vor über einem Jahr bezahlt 600
+  // K3: open (due in 10 days) 500, paid over a year ago 600
   ids.i5 = (await inv(ids.k3, 500, { due_date: utils.addDays(today, 10) })).id;
   const old = utils.addDays(today, -400);
   ids.i6 = (await inv(ids.k3, 600, { invoice_date: old, due_date: old })).id;
   await a.post('/api/payments', { client_id: ids.k3, invoice_id: ids.i6, amount: 600, payment_date: old });
   await setPaidAt(ids.i6, old);
 
-  // Ausgaben: heute, am 1. Januar, im Vorjahr, vor 13 Monaten
+  // Expenses: today, on 1 January, in the previous year, 13 months ago
   for (const [date, amount] of [[today, 10], [`${today.slice(0, 4)}-01-01`, 20], [`${Number(today.slice(0, 4)) - 1}-12-31`, 40], [utils.addDays(today, -400), 80]]) {
     await a.post('/api/expenses', { vendor: 'L', amount, expense_date: date });
     expenses.push({ date, amount });
   }
 
-  // Firma B darf nichts beitragen
+  // Company B must not contribute anything
   const kb = (await b.post('/api/clients', { name: 'KB' })).data.data.id;
   const ib = (await b.post('/api/invoices', { client_id: kb, status: 'sent', items: [{ description: 'B', quantity: 1, unit_price: 9999, tax_rate: 0 }] })).data.data;
   await b.post('/api/payments', { client_id: kb, invoice_id: ib.id, amount: 9999 });
@@ -84,8 +84,8 @@ test('Kennzahlen in Firmenwährung, nur eigene Firma', opts, async () => {
   const d = (await a.get('/api/dashboard')).data.data;
   const sum = (filter) => expenses.filter(filter).reduce((s, e) => s + e.amount, 0);
   assert.deepEqual(d.kpis, {
-    totalRevenue: 100 + 25 + 600, // bezahlte Beträge × Kurs, ohne Stornos
-    openBalance: 75 + 500, // offene Salden × Kurs (ohne Entwurf/Storno/bezahlt)
+    totalRevenue: 100 + 25 + 600, // paid amounts × rate, without cancellations
+    openBalance: 75 + 500, // open balances × rate (without draft/cancellation/paid)
     overdue: 75,
     draftTotal: 300,
     expensesYear: sum((e) => e.date.startsWith(today.slice(0, 4))),

@@ -1,5 +1,5 @@
-// API-Dokumentation (/docs): rendert /api/openapi.json. Ausgelagert aus docs.html, damit die
-// Content-Security-Policy ohne Inline-Skripte auskommt.
+// API documentation (/docs): renders /api/openapi.json. Moved out of docs.html, so that the
+// Content-Security-Policy works without inline scripts.
 
 /** @param {any} s */
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -46,7 +46,7 @@ function renderParams(op) {
 async function load() {
   const docs = /** @type {HTMLElement} */ (document.getElementById('docs'));
   const res = await fetch('/api/openapi.json', { credentials: 'same-origin' });
-  // In Produktion ist die Spezifikation nur für angemeldete Benutzer sichtbar (BELEGBAUM_PUBLIC_API_DOCS)
+  // In production the specification is visible only to signed-in users (BELEGBAUM_PUBLIC_API_DOCS)
   if (res.status === 401) {
     docs.innerHTML = '<div class="muted">Die API-Dokumentation ist nur für angemeldete Benutzer sichtbar. <a href="/">Zur Anmeldung</a></div>';
     return;
@@ -101,4 +101,4 @@ load().catch((e) => {
   /** @type {HTMLElement} */ (document.getElementById('docs')).innerHTML = '<div class="muted">Fehler: ' + esc(e.message) + '</div>';
 });
 
-export {}; // als ES-Modul behandeln (eigener Gültigkeitsbereich)
+export {}; // treat as an ES module (a scope of its own)

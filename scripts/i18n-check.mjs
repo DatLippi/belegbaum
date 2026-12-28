@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Prüfwerkzeug für die Admin-Übersetzung (P3 „D1"), ohne Abhängigkeiten.
+// Check tool for the admin translation (P3 "D1"), without dependencies.
 //   node scripts/i18n-check.mjs [--threshold=N]
-// - lädt alle Wörterbuchdateien unter public/js/i18n/locales/
-// - prüft DE/EN-Parität (Schlüssel in beiden Sprachen, keine leeren Werte, gleiche Platzhalter) → Exit 1
-// - meldet ungenutzte Schlüssel (Warnung) und listet Views mit vielen deutschen Literalen (Info):
-//   Fortschritt der Extraktion.
+// - loads all dictionary files under public/js/i18n/locales/
+// - checks DE/EN parity (keys in both languages, no empty values, same placeholders) → exit 1
+// - reports unused keys (warning) and lists views with many German literals (info):
+//   progress of the extraction.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,9 +17,9 @@ const VIEWS_DIR = path.join(JS_DIR, 'views');
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 /**
- * Parität DE/EN prüfen.
- * @param {Record<string, Record<string, string>>} msgs  `{ de: {schlüssel: text}, en: {…} }`
- * @returns {string[]} Fehlermeldungen (leer = alles in Ordnung)
+ * Check DE/EN parity.
+ * @param {Record<string, Record<string, string>>} msgs  `{ de: {key: text}, en: {…} }`
+ * @returns {string[]} error messages (empty = all in order)
  */
 export function checkParity(msgs) {
   const errors = [];
@@ -41,7 +41,7 @@ export function checkParity(msgs) {
   return errors;
 }
 
-/** Schlüssel, die in keinem der Quelltexte als Zeichenkette vorkommen (Pluralvarianten zählen über den Basisschlüssel). */
+/** Keys that do not occur as a string in any of the source texts (plural variants count via the base key). */
 export function findUnused(keys, sources) {
   const haystack = sources.join('\n');
   const used = (k) => ['\'', '"', '`'].some((q) => haystack.includes(q + k + q));
@@ -57,14 +57,14 @@ const HAS_UMLAUT = /[äöüÄÖÜß]/;
 const CAPITALIZED = /^[A-ZÄÖÜ][a-zäöüß]{2,}/;
 const HTML_TEXT_RE = />([^<>`]*[A-Za-zÄÖÜäöüß]{3,}[^<>`]*)</g;
 
-/** Heuristik: Anzahl deutsch aussehender Literale (Strings mit Umlaut/Großbuchstabe, HTML-Textknoten). */
+/** Heuristic: number of literals that look German (strings with an umlaut/capital letter, HTML text nodes). */
 export function countGermanLiterals(source) {
   let n = 0;
   for (const line of source.split('\n')) {
     if (/^\s*(import|export .* from)\b/.test(line) || /^\s*\/\//.test(line)) continue;
     for (const m of line.matchAll(STRING_RE)) {
       const s = m[2];
-      if (s.includes('/') && !s.includes(' ')) continue; // Pfade/URLs
+      if (s.includes('/') && !s.includes(' ')) continue; // paths/URLs
       if (HAS_UMLAUT.test(s) || (CAPITALIZED.test(s) && /\s|[a-zäöü]{3}/.test(s))) n++;
     }
     for (const m of line.matchAll(HTML_TEXT_RE)) {

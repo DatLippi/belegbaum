@@ -1,11 +1,11 @@
-// Wörterbuch der Einstellungen (public/js/views/settings.js): Firma, Zahlungen, E-Mail, Konto, Team, API,
-// Zusatzfelder, Import, Export, Datensicherung, System & Fehler.
-// Serverseitige Texte (Fehlermeldungen, Modul-/Anbieterbezeichnungen, PDF-Designs) bleiben unübersetzt.
+// Dictionary of the settings (public/js/views/settings.js): company, payments, email, account, team, API,
+// custom fields, import, export, backups, system & errors.
+// Server-side texts (error messages, module/provider labels, PDF designs) are not translated here.
 import { registerMessages } from '../admin.js';
 
 registerMessages('settings', {
   de: {
-    // Gemeinsam
+    // Common
     'action.create': 'Anlegen',
     'field.type': 'Typ',
     'field.subject': 'Betreff',
@@ -34,7 +34,7 @@ registerMessages('settings', {
     'tab.backup': 'Datensicherung',
     'tab.system': 'System & Fehler',
 
-    // Firma
+    // Company
     'company.title': 'Firmendaten',
     'demo.title': 'Beispieldaten',
     'demo.intro': 'Die Beispieldaten aus dem Willkommens-Screen sind noch da. Entwürfe, Ausgaben, Produkte und unbenutzte Kunden daraus lassen sich hier entfernen; ausgestellte Belege bleiben (GoBD) und werden wie alle anderen storniert.',
@@ -74,7 +74,7 @@ registerMessages('settings', {
     'company.save': 'Firma speichern',
     'company.toast.saved': 'Firmendaten gespeichert',
 
-    // E-Rechnung
+    // E-invoice
     'einvoice.title': 'E-Rechnung',
     'einvoice.intro_a': 'Mit ZUGFeRD ist das Rechnungs-PDF zugleich eine E-Rechnung. Die Daten stecken maschinenlesbar in der Datei',
     'einvoice.intro_b': ' im PDF (EN 16931). Das gilt für Download, E-Mail, Portal und öffentlichen Link. Die reine XRechnung liefert der Knopf „XRechnung“.',
@@ -83,7 +83,7 @@ registerMessages('settings', {
     'einvoice.toast.on': 'ZUGFeRD eingeschaltet',
     'einvoice.toast.off': 'ZUGFeRD ausgeschaltet',
 
-    // E-Rechnungs-Postfach
+    // E-invoice mailbox
     'inbox.title': 'E-Rechnungs-Postfach',
     'inbox.intro': 'Holt E-Rechnungen regelmäßig aus einem IMAP-Postfach und erfasst sie als Ausgabe. Erkannt werden XRechnung-XML und ZUGFeRD-PDF im Anhang. Die Anmeldung läuft nur mit Benutzername und Passwort, bei Gmail oder Office 365 mit einem App-Passwort. Ein eigener Ordner nur für Eingangsrechnungen erspart Fehlschläge durch andere Mail.',
     'inbox.enabled': 'Aktiviert',
@@ -121,7 +121,7 @@ registerMessages('settings', {
     'prices.toast.on': 'Preise gesperrt',
     'prices.toast.off': 'Preissperre aufgehoben',
 
-    // Periodensperre
+    // Period lock
     'lock.title': 'Periodensperre (GoBD)',
     'lock.intro': 'Buchungen bis einschließlich des Sperrdatums sind unveränderlich. Rechnungen, Angebote, Zahlungen und Ausgaben in gesperrten Perioden können nicht mehr geändert oder gelöscht werden.',
     'lock.date': 'Sperrdatum (Stichtag)',
@@ -141,7 +141,7 @@ registerMessages('settings', {
     'lock.toast.released': 'Sperre aufgehoben',
     'lock.toast.saved': 'Periodensperre gespeichert',
 
-    // Zahlungserinnerungen
+    // Payment reminders
     'reminder.title': 'Zahlungserinnerungen (vor Fälligkeit)',
     'reminder.intro': 'Sendet automatisch eine freundliche Erinnerung, bevor eine Rechnung fällig wird.',
     'reminder.enabled': 'Erinnerung aktiv',
@@ -149,7 +149,7 @@ registerMessages('settings', {
     'reminder.days': 'Vorlauf (Tage vor Fälligkeit)',
     'reminder.toast.saved': 'Zahlungserinnerungen gespeichert',
 
-    // Nummernkreise / Vorlagen
+    // Number ranges / templates
     'numbers.title': 'Nummernkreise',
     'numbers.invoice_prefix': 'Rechnung Präfix',
     'numbers.quote_prefix': 'Angebot Präfix',
@@ -170,7 +170,7 @@ registerMessages('settings', {
     'patterns.save': 'Vorlagen speichern',
     'patterns.toast.saved': 'Nummern-Vorlagen gespeichert',
 
-    // Wechselkurse
+    // Exchange rates
     'rates.title': 'Wechselkurse',
     'rates.intro': 'Kurse werden für die Umrechnung von Fremdwährungs-Belegen in die Firmenwährung genutzt (Faktor zur Firmenwährung).',
     'rates.th_rate': 'Kurs',
@@ -180,7 +180,7 @@ registerMessages('settings', {
     'rates.toast.required': 'Währung und Kurs angeben',
     'rates.toast.saved': 'Kurs gespeichert',
 
-    // E-Mail
+    // Email
     'email.smtp_title': 'SMTP-Versand',
     'email.from_email': 'Absender E-Mail',
     'email.from_name': 'Absender Name',
@@ -215,7 +215,7 @@ registerMessages('settings', {
     'email.tpl.body': 'Text (Platzhalter: {{client.name}}, {{invoice.number}}, {{invoice.total}} …)',
     'email.tpl.toast.saved': 'Vorlage gespeichert',
 
-    // Konto & 2FA
+    // Account & 2FA
     'account.profile_title': 'Profil',
     'account.current_password_confirm': 'Aktuelles Passwort (zur Bestätigung der neuen E-Mail-Adresse)',
     'account.save_profile': 'Profil speichern',
@@ -242,7 +242,7 @@ registerMessages('settings', {
     'account.tfa.toast.enabled': '2FA aktiviert',
     'account.tfa.toast.disabled': '2FA deaktiviert',
 
-    // Team & Mandanten
+    // Team & companies
     'role.member': 'Mitarbeiter',
     'role.member_hint': 'Alle Fachbereiche bearbeiten, keine Verwaltung',
     'role.accountant': 'Buchhaltung',
@@ -322,7 +322,7 @@ registerMessages('settings', {
     'api.hook_title': 'Webhook',
     'api.toast.hook_created': 'Webhook angelegt',
 
-    // Zusatzfelder
+    // Custom fields
     'custom.title': 'Zusatzfelder',
     'custom.add': 'Feld',
     'custom.th_entity': 'Entität',
@@ -379,7 +379,7 @@ registerMessages('settings', {
     'import.toast.dry': '{created} {label} würden angelegt, {skipped} übersprungen',
     'import.toast.done': '{created} {label} angelegt, {skipped} übersprungen',
 
-    // Zahlungen & Bank
+    // Payments & bank
     'payments.bank_title': 'Bankverbindung & Steuer',
     'payments.bank_details': 'Bankverbindung (für Rechnungen & Portal)',
     'payments.bank_details_ph': 'z. B. Musterbank · IBAN DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX',
@@ -426,7 +426,7 @@ registerMessages('settings', {
     'export.datev_save': 'DATEV-Einstellungen speichern',
     'export.toast.datev_saved': 'DATEV-Einstellungen gespeichert',
 
-    // Datensicherung
+    // Backup
     'backup.kind.manual': 'manuell',
     'backup.kind.auto': 'automatisch',
     'backup.kind.pre_restore': 'vor Wiederherstellung',
@@ -465,7 +465,7 @@ registerMessages('settings', {
     'restore.warning_label': 'Achtung:',
     'restore.text_a': 'Der aktuelle Stand',
     'restore.text_b': 'wird durch',
-    // Beginnt mit Leerzeichen: folgt direkt auf das hervorgehobene Element
+    // Begins with a space: follows directly after the highlighted element
     'restore.text_c': ' ersetzt. Alles, was danach erfasst wurde, ist anschließend nur noch im automatisch angelegten Sicherheits-Backup enthalten.',
     'restore.maintenance': 'Während der Wiederherstellung ist Belegbaum für alle Benutzer kurz nicht erreichbar. Der Vorgang wird im GoBD-Protokoll jeder Firma vermerkt.',
     'restore.password': 'Dein Passwort',
@@ -500,7 +500,7 @@ registerMessages('settings', {
     'restore.impact_unknown': 'Diese Sicherung trägt keinen Kettenstand; ob Kettenglieder oder Belege verloren gehen, lässt sich vorab nicht sagen.',
     'restore.reload': 'Neu laden',
 
-    // System & Fehler
+    // System & errors
     'system.uptime_dh': '{d} T {h} h',
     'system.uptime_hm': '{h} h {m} min',
     'system.uptime_m': '{m} min',

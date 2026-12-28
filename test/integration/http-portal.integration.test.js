@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Kundenportal über die HTTP-API – eigene Anmeldung, nur eigene und keine
- * internen (Entwurfs-)Belege, Angebotsannahme mit E-Signatur, Bezahlen, Deaktivierung.
+ * E2E: customer portal via the HTTP API – its own sign-in, only the client's own and no
+ * internal (draft) documents, quote acceptance with an e-signature, paying, disabling.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,8 +14,8 @@ const PORTAL_PW = 'portal-geheim';
 
 let app;
 let owner;
-let k1; // Kunde mit Portalzugang
-let k2; // anderer Kunde derselben Firma
+let k1; // Client with portal access
+let k2; // another client of the same company
 let inv1;
 let inv2;
 let draft1;
@@ -61,10 +61,10 @@ test('Portal-Login: eigene Anmeldung, getrennt von der Verwaltung', opts, async 
   assert.equal(res.status, 200, 'E-Mail ohne Groß-/Kleinschreibung');
   assert.equal(res.data.client.name, 'Kunde Eins');
   assert.equal((await p.get('/api/portal/me')).status, 200);
-  // Portal-Sitzung öffnet keine Verwaltungs-API
+  // A portal session does not open the administration API
   assert.equal((await p.get('/api/clients')).status, 401);
   assert.equal((await p.get('/api/invoices')).status, 401);
-  // Verwaltungs-Sitzung öffnet kein Portal
+  // An administration session does not open the portal
   assert.equal((await owner.get('/api/portal/me')).status, 401);
 });
 
@@ -80,7 +80,7 @@ test('Portal zeigt nur eigene, versendete Belege', opts, async () => {
   assert.equal(pdf.status, 200);
   assert.equal(pdf.data.subarray(0, 4).toString(), '%PDF');
 
-  // fremde Rechnung (anderer Kunde) und eigener Entwurf sind unsichtbar
+  // a foreign invoice (other client) and the client's own draft are invisible
   for (const id of [inv2.id, draft1.id]) {
     assert.equal((await p.get(`/api/portal/invoices/${id}`)).status, 404, `Rechnung ${id}`);
     assert.equal((await p.get(`/api/portal/invoices/${id}/pdf`)).status, 404);
@@ -148,13 +148,13 @@ test('Gleiche E-Mail bei mehreren Firmen: Firmenauswahl statt erster Treffer', o
   const b = await withPortal(ownerB, 'Mehrfach bei B', PORTAL_PW);
   const invB = (await ownerB.post('/api/invoices', { client_id: b.id, items: [item] })).data.data;
   await ownerB.post(`/api/invoices/${invB.id}/status`, { status: 'sent' });
-  // Dritte Firma: gleiche E-Mail, anderes Passwort – erscheint nicht in der Auswahl
+  // Third company: same email, different password – does not appear in the selection
   await seedUser({ email: 'chef-c@test.de', companyName: 'Dritte Firma KG' });
   const ownerC = app.client();
   await ownerC.login('chef-c@test.de');
   const c = await withPortal(ownerC, 'Mehrfach bei C', 'anderes-passwort');
 
-  // Passwort passt bei A und B: Auswahl, noch keine Sitzung
+  // The password matches at A and B: selection, no session yet
   const { p, res } = await portalLogin(MAIL);
   assert.equal(res.status, 200);
   assert.deepEqual(
@@ -167,7 +167,7 @@ test('Gleiche E-Mail bei mehreren Firmen: Firmenauswahl statt erster Treffer', o
   assert.equal(res.data.client, undefined);
   assert.equal((await p.get('/api/portal/me')).status, 401);
 
-  // Auswahl B: Sitzung und Belege nur von Firma B
+  // Selection B: session and documents only of company B
   assert.equal((await p.post('/api/portal/login', { email: MAIL, password: PORTAL_PW, client_id: b.id })).status, 200);
   assert.equal((await p.get('/api/portal/me')).data.company.name, 'Zweite Firma AG');
   assert.deepEqual(
@@ -175,13 +175,13 @@ test('Gleiche E-Mail bei mehreren Firmen: Firmenauswahl statt erster Treffer', o
     [invB.id]
   );
 
-  // client_id ist nur mit passendem Passwort wählbar
+  // client_id can only be selected with the matching password
   assert.equal((await portalLogin(MAIL, 'falsch')).res.status, 401);
   const pick = (clientId) => app.client().post('/api/portal/login', { email: MAIL, password: PORTAL_PW, client_id: clientId });
   assert.equal((await pick(c.id)).status, 401, 'Firma mit anderem Passwort');
   assert.equal((await pick(k2.id)).status, 401, 'Kunde mit anderer E-Mail');
 
-  // Eindeutiger Treffer: direkte Anmeldung ohne Auswahl
+  // Unique match: direct sign-in without a selection
   const direct = await portalLogin(MAIL, 'anderes-passwort');
   assert.equal(direct.res.status, 200);
   assert.equal(direct.res.data.client.id, c.id);

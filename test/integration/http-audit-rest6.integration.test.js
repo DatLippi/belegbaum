@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Härtung – Admins untereinander, interne Belegspalten über öffentliche Links,
- * erneuerbarer Webhook-Schlüssel, kleine JSON-Körper vor der Anmeldung, Archiv ohne Zugangs-Token.
+ * E2E: hardening – admins among themselves, internal document columns via public links,
+ * renewable webhook key, small JSON bodies before the sign-in, archive without access tokens.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ test('Öffentlicher Link und Portal liefern keine internen Belegspalten', opts, 
   assert.ok(!('invoice_id' in pub.data.data.items[0]));
   assert.equal(pub.data.data.invoice.number, inv.number);
 
-  // GoBD-Archiv: neue Versionen ohne public_token
+  // GoBD archive: new versions without public_token
   const rows = await db.all("SELECT content FROM archive_documents WHERE company_id=? AND entity='invoice' AND entity_id=?", company.id, inv.id);
   assert.ok(rows.length >= 1);
   for (const r of rows) {
@@ -91,7 +91,7 @@ test('Anmeldung: großer JSON-Körper wird vor der Verarbeitung abgelehnt (413)'
   const big = 'x'.repeat(100 * 1024);
   const res = await app.client().post('/api/auth/login', { email: 'a@b.de', password: big });
   assert.equal(res.status, 413);
-  // angemeldete API nimmt weiter größere Körper an (z. B. Logos)
+  // the signed-in API still accepts larger bodies (e.g. logos)
   const ok = await owner.post('/api/clients', { name: 'Groß', notes: 'y'.repeat(100 * 1024) });
   assert.notEqual(ok.status, 413);
 });

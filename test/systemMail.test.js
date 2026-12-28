@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Systemmails der Instanz (`sendSystemMail`, BELEGBAUM_SMTP_*) laufen auch im Offline-Betrieb: `BELEGBAUM_OFFLINE=1`
- * sperrt den Mailversand der Firmen (netGuard) und `fetch`, nicht den Mailserver des Betreibers. Darauf bauen
- * Feedback, Mail-Bestätigung, Einladungen und „Passwort vergessen“ auf der Beta-Instanz.
+ * System mails of the instance (`sendSystemMail`, BELEGBAUM_SMTP_*) also run in offline mode: `BELEGBAUM_OFFLINE=1`
+ * blocks the companies' mail sending (netGuard) and `fetch`, not the operator's mail server. Feedback, mail
+ * confirmation, invitations and "forgot password" on the beta instance build on that.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

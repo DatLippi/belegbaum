@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: GoBD- und Geschäftsregeln – Periodensperre mit Nicht-ISO-Datum,
- * wiederkehrende Belege (Sperre, Archiv, keine Doppelung), Bestellung → Ausgabe, Rechnungsversand, Zahlungen
- * (Plausibilität, Archiv), Mahnungen und ungültige Unicode-Zeichen im Protokoll.
+ * E2E: GoBD and business rules – period lock with a non-ISO date,
+ * recurring documents (lock, archive, no duplication), purchase order → expense, sending invoices, payments
+ * (plausibility, archive), dunning letters and invalid Unicode characters in the log.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

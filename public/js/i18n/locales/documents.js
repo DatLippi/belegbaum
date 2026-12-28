@@ -1,11 +1,12 @@
-// Wörterbuch der Rechnungs- und Angebotsansichten (public/js/views/documents.js).
-// Belegartabhängige Texte stehen je Art getrennt (`invoice.*`, `quote.*`), weil Genus/Artikel sprachabhängig sind.
-// Bei `Zahlung(en)`-artigen Texten stehen `.one` und `.other` auf Deutsch bewusst identisch (bisheriger Wortlaut).
+// Dictionary of the invoice and quote views (public/js/views/documents.js).
+// Texts that depend on the document type are kept separately (`invoice.*`, `quote.*`), because gender/article depend on
+// the language.
+// For texts like `Zahlung(en)`, `.one` and `.other` are deliberately identical in German (previous wording).
 import { registerMessages } from '../admin.js';
 
 registerMessages('documents', {
   de: {
-    // Belegart Rechnung
+    // Document type invoice
     'invoice.plural': 'Rechnungen',
     'invoice.new': 'Neue Rechnung',
     'invoice.edit_title': 'Rechnung {number} bearbeiten',
@@ -15,7 +16,7 @@ registerMessages('documents', {
     'invoice.bulk_delete.other': '{n} Rechnungen wirklich löschen?',
     'invoice.number': 'Rechnungsnummer',
     'invoice.date': 'Rechnungsdatum',
-    // Belegart Angebot
+    // Document type quote
     'quote.plural': 'Angebote',
     'quote.new': 'Neues Angebot',
     'quote.edit_title': 'Angebot {number} bearbeiten',
@@ -25,7 +26,7 @@ registerMessages('documents', {
     'quote.bulk_delete.other': '{n} Angebote wirklich löschen?',
     'quote.number': 'Angebotsnummer',
     'quote.date': 'Angebotsdatum',
-    // gemeinsame Begriffe
+    // shared terms
     'action.create': 'Erstellen',
     'action.convert': 'Umwandeln',
     'field.due_on': 'Fällig am',
@@ -43,12 +44,12 @@ registerMessages('documents', {
     'totals.subtotal': 'Zwischensumme',
     'totals.discount': 'Rabatt',
     'totals.vat': 'MwSt.',
-    // Liste, Seitensteuerung
+    // List, paging
     'list.search_ph': 'Nummer oder Kunde suchen…',
     'list.range': '{from}–{to} von {total}',
     'list.page': 'Seite {page} / {pages}',
     'list.next': 'Weiter',
-    // Sammelaktionen
+    // Bulk actions
     'bulk.status_sent': 'Status → Offen',
     'bulk.status_draft': 'Status → Entwurf',
     'bulk.status_cancelled': 'Status → Storniert',
@@ -66,7 +67,7 @@ registerMessages('documents', {
     'bulk.confirm_convert.other': 'Aus {n} Angeboten Rechnungsentwürfe erstellen?',
     'bulk.done': '{done} erledigt',
     'bulk.done_failed': '{done} erledigt, {failed} fehlgeschlagen ({ref}: {error})',
-    // Detailansicht
+    // Detail view
     'detail.for': 'für',
     'detail.pdf_zugferd_title': 'PDF/A-3 mit eingebetteter E-Rechnung (Factur-X, Profil EN 16931)',
     'detail.copy_link': 'Link kopieren',
@@ -123,7 +124,7 @@ registerMessages('documents', {
     'mail.opened': 'vermutlich geöffnet am {date}',
     'mail.opened_count': 'vermutlich geöffnet am {date} ({count}×)',
     'mail.not_opened': 'gesendet, noch nicht geöffnet',
-    // Anzahlungen
+    // Deposits
     'deposit.badge': 'Anzahlung',
     'deposit.title': 'Anzahlungen',
     'deposit.info_invoice': 'Anzahlungsrechnung',
@@ -171,7 +172,7 @@ registerMessages('documents', {
     'editor.describe_item': 'Trag bei mindestens einer Position eine Beschreibung ein, zum Beispiel „Beratung“.',
     'editor.pick_client': 'Bitte Kunden auswählen',
     'editor.status_current': '{status} (aktuell)',
-    // Zahlung erfassen (Dialog in der Rechnungsansicht)
+    // Record payment (dialog in the invoice view)
     'pay.title': 'Zahlung erfassen',
     'pay.amount': 'Betrag *',
     'pay.method': 'Zahlungsmethode',

@@ -4,13 +4,13 @@ import { loadInstance, showBlocked } from '../instance.js';
 import { at, getAdminLocale, setAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '../i18n/admin.js';
 import '../i18n/locales/auth.js';
 
-// Die Demo-Zugangsdaten (npm run seed) nur bei lokaler Entwicklung anzeigen, nie auf einer öffentlichen Instanz.
+// Show the demo credentials (npm run seed) only in local development, never on a public instance.
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '::1'];
-// Demo-Zugang nur nennen, wenn es das Konto gibt (`npm run seed`) und die Seite lokal läuft
+// Name the demo access only if the account exists (`npm run seed`) and the page runs locally
 const showDemoHint = (/** @type {any} */ info) => !!info.demo && LOCAL_HOSTS.includes(window.location.hostname);
 
-// Registrierung und Ersteinrichtung kommen aus /api/instance: Ist die Registrierung geschlossen, bleibt der Link sichtbar
-// und öffnet das Sperr-Pop-up; ist die Instanz noch leer (`setup`), startet die Maske mit der Ersteinrichtung.
+// Registration and first setup come from /api/instance: if registration is closed, the link stays visible and opens the
+// blocked pop-up; if the instance is still empty (`setup`), the form starts with the first setup.
 export function renderAuth(container, onSuccess) {
   let mode = 'login';
   /** @type {any} */
@@ -50,20 +50,20 @@ export function renderAuth(container, onSuccess) {
     const switchLink = $('[data-switch]', container);
     if (switchLink) switchLink.onclick = (e) => {
       e.preventDefault();
-      // Geschlossene Registrierung: Link bleibt sichtbar, zeigt aber nur das Sperr-Pop-up
+      // Registration closed: the link stays visible but only shows the blocked pop-up
       if (mode === 'login' && info.registration === false && !info.setup) return showBlocked();
       mode = mode === 'login' ? 'register' : 'login';
       draw();
     };
 
-    // Sprache vor der Anmeldung: nur lokal (Vorschlag aus navigator.language); gespeichert wird sie
-    // erst bei der Registrierung bzw. später über den Umschalter der Topbar.
+    // Language before the sign-in: local only (suggestion from navigator.language); it is saved
+    // only at registration or later via the switch in the top bar.
     $('#auth-lang', container).onchange = (e) => {
       setAdminLocale(e.target.value);
       draw();
     };
 
-    // Demo-Zugang (nur lokal, siehe showDemoHint): füllt die Felder, angemeldet wird erst mit dem Knopf
+    // Demo access (local only, see showDemoHint): fills in the fields, the sign-in happens only with the button
     const demoBtn = $('#auth-demo', container);
     if (demoBtn) demoBtn.onclick = () => {
       const f = /** @type {HTMLFormElement} */ ($('#auth-form', container));
@@ -78,7 +78,7 @@ export function renderAuth(container, onSuccess) {
       const data = Object.fromEntries(new FormData(e.target));
       try {
         const res = await api.post(`/auth/${mode}`, data);
-        // Bestätigung per Mail nötig: noch keine Sitzung, nur Hinweis anzeigen
+        // Confirmation by mail needed: no session yet, only show a note
         if (res.verify_required) {
           container.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
             <h2>${at('auth.verify.sent_title')}</h2><p>${at('auth.verify.sent')}</p>
@@ -88,13 +88,13 @@ export function renderAuth(container, onSuccess) {
         }
         if (mode === 'login' && res.user?.locale) setAdminLocale(res.user.locale);
         toast(at(mode === 'login' ? 'auth.toast.welcome_back' : 'auth.toast.registered'), 'success');
-        // Neues Konto übernimmt die auf der Anmeldeseite gewählte Sprache
+        // A new account takes over the language selected on the sign-in page
         if (mode === 'register' && getAdminLocale() !== 'de') {
           await api.put('/settings/profile', { locale: getAdminLocale() }).catch(() => {});
         }
         onSuccess(res.user);
       } catch (err) {
-        // Aktive Zwei-Faktor-Anmeldung: Code-Feld einblenden und mit Code erneut absenden
+        // Active two-factor sign-in: show the code field and submit again with the code
         if (mode === 'login' && err.data && err.data.totp_required && !e.target.querySelector('[name=totp]')) {
           const field = document.createElement('div');
           field.className = 'field';
@@ -110,7 +110,7 @@ export function renderAuth(container, onSuccess) {
   draw();
   loadInstance().then((/** @type {any} */ d) => {
     info = d || {};
-    // Leere Instanz: gleich mit der Ersteinrichtung beginnen, solange noch nichts eingetippt ist
+    // Empty instance: begin with the first setup right away, as long as nothing has been typed yet
     const form = container.querySelector('#auth-form');
     if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       mode = 'register';
@@ -122,8 +122,8 @@ export function renderAuth(container, onSuccess) {
 }
 
 /**
- * Bestätigungslink aus der Registrierungsmail (#/verify/<token>): mit dem Passwort der Registrierung einlösen und
- * angemeldet weiter. Das Passwort stellt sicher, dass nur die Person das Konto aktiviert, die es angelegt hat.
+ * Confirmation link from the registration mail (#/verify/<token>): redeem it with the password from the registration
+ * and continue signed in. The password makes sure that only the person who created the account activates it.
  */
 export function renderVerify(container, token) {
   container.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
@@ -150,8 +150,8 @@ export function renderVerify(container, token) {
 }
 
 /**
- * Link aus der Mail an eine neue Profiladresse (#/email-confirm/<token>): angemeldet per Klick bestätigen. Ohne
- * Anmeldung erst das Login, danach zurück hierher; einlösen kann nur das Konto, das den Wechsel angefordert hat.
+ * Link from the mail to a new profile address (#/email-confirm/<token>): confirm with a click while signed in. Without
+ * a sign-in first the login, then back here; only the account that requested the change can redeem it.
  */
 export function renderEmailConfirm(container, token) {
   const card = (inner) => {
@@ -179,14 +179,14 @@ export function renderEmailConfirm(container, token) {
   };
 }
 
-/** Kopf jeder Karte vor der Anmeldung (Logo und Name). */
+/** Header of every card before the sign-in (logo and name). */
 const authCard = (container, inner) => {
   container.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>${inner}</div></div>`);
 };
 
 /**
- * Passwort vergessen (#/password-forgot): Adresse eingeben, Link kommt per Mail. Der Server antwortet für bekannte und
- * unbekannte Adressen gleich; die Seite sagt deshalb nur, dass eine Mail kommt, falls es das Konto gibt.
+ * Forgot password (#/password-forgot): enter the address, the link comes by mail. The server answers the same for known
+ * and unknown addresses; the page therefore only says that a mail will come if the account exists.
  */
 export function renderPasswordForgot(container) {
   authCard(container, html`<h2>${at('auth.forgot.title')}</h2><p class="muted">${at('auth.forgot.intro')}</p>
@@ -211,8 +211,8 @@ export function renderPasswordForgot(container) {
 }
 
 /**
- * Link aus der Mail „Passwort zurücksetzen“ (#/password-reset/<token>): neues Passwort zweimal eingeben. Danach sind
- * alle Sitzungen beendet; angemeldet wird neu (mit Zwei-Faktor-Code, falls eingerichtet).
+ * Link from the mail "Passwort zurücksetzen" (#/password-reset/<token>): enter a new password twice. After that all
+ * sessions have ended and a new sign-in is needed (with a two-factor code if set up).
  */
 export function renderPasswordReset(container, token) {
   authCard(container, html`<h2>${at('auth.reset.title')}</h2><p class="muted">${at('auth.reset.intro')}</p>
@@ -235,7 +235,7 @@ export function renderPasswordReset(container, token) {
       await api.post('/auth/password/reset', { token, password: data.get('password') });
       authCard(container, html`<h2>${at('auth.reset.done_title')}</h2><p>${at('auth.reset.done')}</p>
         <p><a class="btn primary" href="#/dashboard" id="reset-login">${at('auth.verify.to_login')}</a></p>`);
-      // Alte Sitzung ist beendet: Seite neu laden, damit die Anmeldung erscheint
+      // The old session has ended: reload the page so that the sign-in appears
       $('#reset-login', container).onclick = (ev) => {
         ev.preventDefault();
         location.hash = '#/dashboard';

@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * E2E für Push (ADR-0012): Geräteverwaltung nur mit App-Sitzung, Empfänger nach Sitzung/Mitgliedschaft/Leserecht/Ereignis,
- * die Auslöser (Zahlung, Angebot angenommen, überfällig mit Entdoppelung), tote Tokens, Push aus.
- * Die Übertragung zu Google ist durch eine Attrappe ersetzt; es geht nichts ins Netz.
+ * E2E for push (ADR-0012): device management only with an app session, recipients by session/membership/read
+ * right/event,
+ * the triggers (payment, quote accepted, overdue with deduplication), dead tokens, push off.
+ * The transfer to Google is replaced by a dummy; nothing goes to the network.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const CREDENTIALS = JSON.stringify({ project_id: 'belegbaum-test', client_email:
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const items = [{ description: 'Beratung', quantity: 1, unit_price: 100, tax_rate: 19 }];
 const ALL_EVENTS = ['einvoice_received', 'invoice_overdue', 'payment_received', 'quote_accepted'];
-/** Gerätetoken: gültiges Format (20+ Zeichen), je Gerät eindeutig. */
+/** Device token: valid format (20+ characters), unique per device. */
 const tokenFor = (name) => `${name}:`.padEnd(30, 'x');
 
 let app;
@@ -26,11 +27,11 @@ let db;
 let push;
 let utils;
 let company;
-let owner; // Cookie-Sitzung des Eigentümers
+let owner; // cookie session of the owner
 let clientId;
-/** Von der Attrappe empfangene Nachrichten: { token, message }. */
+/** Messages received by the dummy: { token, message }. */
 let sent = [];
-/** Tokens, die FCM als abgemeldet (404) bzw. mit Serverfehler (500) beantwortet. */
+/** Tokens that FCM answers as unregistered (404) or with a server error (500). */
 const dead = new Set();
 const broken = new Set();
 
@@ -45,7 +46,7 @@ function fakeTransport() {
   };
 }
 
-/** Anmeldung der App: Client mit Bearer-Header und das Refresh-Token. */
+/** Sign-in of the app: client with a bearer header and the refresh token. */
 async function appLogin(email) {
   const res = await app.client().post('/api/auth/app/login', { email, password: PASSWORD, device_name: 'Testgerät' });
   assert.equal(res.status, 200, JSON.stringify(res.data));
@@ -54,7 +55,7 @@ async function appLogin(email) {
   return { client, refresh: res.data.refresh_token };
 }
 
-/** Gerät registrieren und das Ergebnis prüfen. */
+/** Register a device and check the result. */
 async function register(session, name, extra = {}) {
   const res = await session.client.post('/api/devices', { fcm_token: tokenFor(name), ...extra });
   assert.equal(res.status, 201, JSON.stringify(res.data));
@@ -67,21 +68,21 @@ const reset = () => {
   dead.clear();
   broken.clear();
 };
-/** Auf alle gestarteten Versände warten und die Tokens (sortiert) liefern. */
+/** Wait for all sendings started and return the tokens (sorted). */
 async function settled() {
   await push.idle();
   return tokensSent();
 }
 
-/** Rechnung für den Kunden anlegen. */
+/** Create an invoice for the client. */
 const newInvoice = async (extra = {}) => (await owner.post('/api/invoices', { client_id: clientId, status: 'sent', items, ...extra })).data.data;
 const yesterday = () => utils.addDays(utils.businessToday(), -1);
 const userId = (email) => `(SELECT id FROM users WHERE email='${email}')`;
 
-let ownerApp; // App-Sitzung des Eigentümers
-let accountant; // Mitglied mit Zahlungs-Leserecht
-let noPayments; // Mitglied ohne Recht auf Zahlungen und Angebote
-let stranger; // Eigentümer einer fremden Firma
+let ownerApp; // app session of the owner
+let accountant; // member with the read right for payments
+let noPayments; // member without a right for payments and quotes
+let stranger; // owner of a foreign company
 
 test.before(async () => {
   if (!enabled) return;
@@ -163,13 +164,13 @@ test('Neues Token der Sitzung ersetzt das alte; dasselbe Token bei einem anderen
   assert.notEqual(first.id, second.id);
   assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE fcm_token=?', tokenFor('acc-old'))).n, 0, 'altes Token der Sitzung entfällt');
 
-  // Dasselbe Gerät, anderes Konto: Die Zeile gehört danach dem neuen Konto, der Vorgänger bekommt nichts mehr
+  // Same device, different account: the row then belongs to the new account, the predecessor gets nothing any more
   await register(noPayments, 'acc-new');
   const owners = await db.all('SELECT u.email FROM push_devices d JOIN users u ON u.id=d.user_id WHERE d.fcm_token=?', tokenFor('acc-new'));
   assert.deepEqual(owners.map((o) => o.email), ['push-nopay@test.de']);
   assert.deepEqual((await accountant.client.get('/api/devices')).data.data, []);
 
-  // Ausgangslage für die folgenden Tests: Buchhalter besitzt „acc-new“, das Mitglied ohne Rechte „nopay-phone“
+  // Initial situation for the following tests: the accountant owns "acc-new", the member without rights "nopay-phone"
   await register(accountant, 'acc-new');
   await register(noPayments, 'nopay-phone');
 });
@@ -184,7 +185,7 @@ test('Ereignisse und Sprache ändern, abmelden – nur das eigene Gerät der eig
   assert.equal((await ownerApp.client.put(`/api/devices/${mine.id}`, { events: ['kaputt'] })).status, 400);
   assert.deepEqual((await ownerApp.client.get('/api/devices')).data.data[0].events, ['quote_accepted'], 'ungültige Änderung wirkt nicht');
 
-  // Fremde Sitzung: weder ändern noch löschen (404, nicht 403 – die ID verrät nichts)
+  // Foreign session: neither change nor delete (404, not 403 – the ID reveals nothing)
   assert.equal((await accountant.client.put(`/api/devices/${mine.id}`, { events: [] })).status, 404);
   assert.equal((await stranger.client.del(`/api/devices/${mine.id}`)).status, 404);
   assert.equal((await db.get('SELECT COUNT(*)::int AS n FROM push_devices WHERE id=?', mine.id)).n, 1);
@@ -237,13 +238,13 @@ test('Entfernte Mitgliedschaft und entzogenes Recht wirken sofort, obwohl die Si
   const who = userId('push-accountant@test.de');
   const row = await db.get(`SELECT role FROM company_users WHERE company_id=? AND user_id=${who}`, company.id);
 
-  // Recht auf Zahlungen entziehen
+  // Withdraw the right for payments
   await db.run(`UPDATE company_users SET permissions='{"payments":"none"}'::jsonb WHERE company_id=? AND user_id=${who}`, company.id);
   await push.notify(company.id, 'payment_received', { entity: 'invoice', id: 1 });
   assert.deepEqual(tokensSent(), [tokenFor('owner-phone')], 'ohne Zahlungsrecht kein Push');
   await db.run(`UPDATE company_users SET permissions=NULL WHERE company_id=? AND user_id=${who}`, company.id);
 
-  // Mitgliedschaft entfernen
+  // Remove the membership
   reset();
   await db.run(`DELETE FROM company_users WHERE company_id=? AND user_id=${who}`, company.id);
   try {
@@ -268,8 +269,8 @@ test('Überfällig: höchstens einmal je Rechnung, eine Rechnung mit Verweis, me
   await db.run('DELETE FROM push_sent WHERE company_id=?', company.id);
 
   const one = await newInvoice({ due_date: yesterday() });
-  await newInvoice({ due_date: utils.addDays(utils.businessToday(), 5) }); // nicht fällig
-  await newInvoice({ due_date: yesterday(), status: 'draft' }); // Entwurf zählt nicht
+  await newInvoice({ due_date: utils.addDays(utils.businessToday(), 5) }); // not due
+  await newInvoice({ due_date: yesterday(), status: 'draft' }); // a draft does not count
 
   assert.equal(await push.notifyOverdue(company), 1);
   assert.deepEqual(await settled(), [tokenFor('acc-new'), tokenFor('nopay-phone'), tokenFor('owner-phone')].sort(), 'Rechnungen darf auch das Mitglied ohne Zahlungs- und Angebotsrecht lesen');
@@ -313,7 +314,7 @@ test('Totes Token wird gelöscht, ein Serverfehler bei einem Gerät hindert die 
 
 test('Sitzung mit veralteter Token-Version oder abgelaufener Gültigkeit bekommt nichts', opts, async () => {
   const ownerRow = await db.get(`SELECT id FROM users WHERE email='push-owner@test.de'`);
-  // Passwortwechsel o. Ä.: token_version des Benutzers steigt, die Sitzung gilt nicht mehr
+  // Password change or the like: the user's token_version goes up, the session is no longer valid
   await db.run('UPDATE users SET token_version = token_version + 1 WHERE id=?', ownerRow.id);
   try {
     await push.notify(company.id, 'quote_accepted', { entity: 'quote', id: 1 });
@@ -388,7 +389,7 @@ test('Ohne FCM-Zugang: Registrierung klappt, aber es wird nichts gesendet und ni
 });
 
 test('Bereinigung: alte Einträge der Entdoppelung werden entfernt, junge bleiben', opts, async () => {
-  // db.run hängt bei INSERT ein RETURNING id an; push_sent hat keine ID-Spalte
+  // on INSERT db.run appends RETURNING id; push_sent has no ID column
   await db.all(`INSERT INTO push_sent (company_id, event, entity_id, sent_at) VALUES (?, 'invoice_overdue', 900001, now() - interval '500 days') RETURNING entity_id`, company.id);
   await db.all(`INSERT INTO push_sent (company_id, event, entity_id, sent_at) VALUES (?, 'invoice_overdue', 900002, now() - interval '10 days') RETURNING entity_id`, company.id);
   assert.ok((await push.purgeSent()) >= 1);

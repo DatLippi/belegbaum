@@ -16,7 +16,7 @@ export async function renderDashboard(container, ctx) {
   }
   const cur = d.currency;
   const k = d.kpis;
-  // Kennzahlen ohne Leserecht liefert der Server als null (siehe d.hidden)
+  // The server returns key figures without a read right as null (see d.hidden)
   const km = (v) => (v == null ? '–' : money(v, cur));
   const maxBar = Math.max(1, ...d.revenueByMonth.map((m) => Math.max(m.revenue, m.expenses)));
 
@@ -74,7 +74,7 @@ export async function renderDashboard(container, ctx) {
 
   const can = (mod, level = 'read') => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   const tut = await tutorialSummary(can).catch(() => null);
-  // Neue Firma ohne eine einzige Rechnung: statt leerer Kennzahlen zuerst der Weg zur ersten Rechnung
+  // New company without a single invoice: first the way to the first invoice instead of empty key figures
   const noInvoicesYet = !d.hidden.includes('invoices') && !d.statusCounts.length && !d.recentInvoices.length && can('invoices', 'write');
   const start = noInvoicesYet
     ? html`<div class="card" style="margin-bottom:16px">${emptyState(at('dashboard.start.title'), {
@@ -86,7 +86,7 @@ export async function renderDashboard(container, ctx) {
       })}</div>`
     : '';
 
-  // „Als Nächstes“: konkrete Aufgaben aus den Zahlen (überfällig, Entwürfe, offen) und der nächste Tutorial-Schritt
+  // "Als Nächstes": concrete tasks from the numbers (overdue, drafts, open) and the next tutorial step
   const count = (st) => d.statusCounts.find((x) => x.status === st)?.count || 0;
   const todo = [
     k.overdue > 0 && can('invoices', 'write') ? { tone: 'danger', href: '#/dunning', title: at('dashboard.next.overdue'), value: money(k.overdue, cur) } : null,
@@ -101,7 +101,7 @@ export async function renderDashboard(container, ctx) {
       : html`<p class="muted">${at('dashboard.next.none')}</p>`}
   </div>`;
 
-  // Ganz neue Firma (auch keine Zahlungen oder Ausgaben): nur der Startweg, keine leeren Kennzahlen und Tabellen
+  // Completely new company (no payments or expenses either): only the start path, no empty key figures and tables
   if (start && !d.recentPayments.length && !d.revenueByMonth.some((m) => m.expenses > 0)) {
     container.innerHTML = start;
     return;

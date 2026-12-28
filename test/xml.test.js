@@ -47,7 +47,7 @@ test('parseXml: DOCTYPE/ENTITY (XXE, Billion Laughs) und fehlerhaftes XML werden
   for (const [xml, re] of bad) {
     assert.throws(() => parseXml(xml), (/** @type {any} */ e) => e.status === 400 && re.test(e.message), xml);
   }
-  // Tiefe begrenzt (kein Stapelüberlauf bei bösartig tief verschachteltem XML)
+  // Depth limited (no stack overflow with maliciously deeply nested XML)
   assert.throws(() => parseXml('<a>'.repeat(300) + '</a>'.repeat(300)), /zu tief/);
   assert.doesNotThrow(() => parseXml('<a>'.repeat(100) + '</a>'.repeat(100)));
 });

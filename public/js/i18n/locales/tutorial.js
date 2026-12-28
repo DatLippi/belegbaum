@@ -1,5 +1,5 @@
-// Wörterbuch für das Tutorial (#/tutorial, public/js/views/tutorial.js) und das Benutzermenü der Kopfzeile.
-// Kapitel: `ch.<id>.title|intro`, Schritte: `step.<id>.title|text|show` (`show` = kurzer Text der Hervorhebung).
+// Dictionary for the tutorial (#/tutorial, public/js/views/tutorial.js) and the user menu of the header.
+// Chapters: `ch.<id>.title|intro`, steps: `step.<id>.title|text|show` (`show` = short text of the highlight).
 import { registerMessages } from '../admin.js';
 
 registerMessages('tutorial', {

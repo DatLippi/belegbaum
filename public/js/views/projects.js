@@ -5,10 +5,10 @@ import '../i18n/locales/projects.js';
 
 const PROJECT_STATUS = { active: 'projects.status.active', completed: 'projects.status.completed', archived: 'projects.status.archived' };
 const PROJECT_STATUSES = Object.keys(PROJECT_STATUS);
-/** Bezeichnung des Projektstatus (unbekannte Werte bleiben unverändert). */
+/** Label of the project status (unknown values stay unchanged). */
 const projectStatus = (s) => (PROJECT_STATUS[s] ? at(PROJECT_STATUS[s]) : s);
 
-/** Stunden aus Minuten in der Zahlenschreibweise der Oberflächensprache (ohne feste Nachkommastellen). */
+/** Hours from minutes in the number notation of the interface language (without fixed decimal places). */
 const hours = (minutes, maxDigits) =>
   (minutes / 60).toLocaleString(getAdminLocale() === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: maxDigits });
 
@@ -96,20 +96,20 @@ export async function renderProjects(container, ctx, id) {
 
 const TASK_STATUS = { open: 'projects.task.status.open', in_progress: 'projects.task.status.in_progress', done: 'projects.task.status.done' };
 const TASK_STATUSES = Object.keys(TASK_STATUS);
-/** Bezeichnung des Aufgabenstatus (unbekannte Werte bleiben unverändert). */
+/** Label of the task status (unknown values stay unchanged). */
 const taskStatus = (s) => (TASK_STATUS[s] ? at(TASK_STATUS[s]) : s);
 const TASKS_VIEW_KEY = 'belegbaum.tasksView';
 const BOARD_FILTER_KEY = 'belegbaum.taskBoardFilter';
 
-/** Teammitglieder für die Zuweisung (Name und ID sieht jedes Mitglied). */
+/** Team members for the assignment (every member sees name and ID). */
 const loadMembers = () => api.get('/companies/users').then((r) => r.data || []).catch(() => []);
 const memberName = (m) => m.name || at('projects.task.member_fallback', { id: m.id });
 const assigneeLabel = (t) => (t.assigned_user_id ? t.assigned_name || at('projects.task.member_fallback', { id: t.assigned_user_id }) : '');
 
-/** Aktuelle Ansicht der Aufgaben; null = noch nicht geladen (gilt auch, wenn localStorage blockiert ist). */
+/** Current view of the tasks; null = not loaded yet (also applies when localStorage is blocked). */
 let tasksView = null;
 
-/** Gemerkte Ansicht der Aufgaben ('board' | 'list'); localStorage kann fehlen/blockiert sein. */
+/** Remembered view of the tasks ('board' | 'list'); localStorage may be missing/blocked. */
 function loadTasksView() {
   if (tasksView) return tasksView;
   try {
@@ -124,13 +124,13 @@ function saveTasksView(view) {
   try {
     localStorage.setItem(TASKS_VIEW_KEY, view);
   } catch (_) {
-    /* Merken ist nur Komfort */
+    /* remembering is only a convenience */
   }
 }
 
 /**
- * Modal zum Anlegen (task = null) und Bearbeiten einer Aufgabe.
- * `project` = null (Gesamt-Board): Projekt im Dialog wählen (`projects`); `members` für „Zuständig“.
+ * Modal for creating (task = null) and editing a task.
+ * `project` = null (overall board): select the project in the dialog (`projects`); `members` for "Zuständig".
  */
 function taskModal(task, project, onSaved, { members = [], projects = [] } = {}) {
   const isEdit = !!task;
@@ -180,7 +180,7 @@ function taskModal(task, project, onSaved, { members = [], projects = [] } = {})
   });
 }
 
-/** HTML der Aufgaben als Liste (Tabelle). */
+/** HTML of the tasks as a list (table). */
 function tasksListHtml(tasks, cur) {
   return html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('projects.task.col.task')}</th><th>${at('projects.task.assignee')}</th><th class="num">${at('projects.task.col.rate')}</th><th>${at('common.field.status')}</th><th></th></tr></thead>
     <tbody>${tasks.length
@@ -193,7 +193,7 @@ function tasksListHtml(tasks, cur) {
     </table></div>`;
 }
 
-/** HTML der Aufgaben als Kanban-Board (Spalten Offen / In Arbeit / Erledigt); `showProject` im Gesamt-Board. */
+/** HTML of the tasks as a Kanban board (columns open / in progress / done); `showProject` in the overall board. */
 function tasksBoardHtml(tasks, cur, { showProject = false } = {}) {
   return html`<div class="kb-board">${TASK_STATUSES
     .map((status) => {
@@ -309,10 +309,10 @@ async function renderProjectDetail(container, ctx, id) {
   }
 }
 
-/** Aktueller Filter des Gesamt-Boards ('' = alle, 'me', 'none' oder Benutzer-ID); null = noch nicht geladen. */
+/** Current filter of the overall board ('' = all, 'me', 'none' or user ID); null = not loaded yet. */
 let boardFilter = null;
 
-/** Gemerkter Filter (localStorage kann fehlen/blockiert sein – dann gilt nur `boardFilter`). */
+/** Remembered filter (localStorage may be missing/blocked – then only `boardFilter` applies). */
 function loadBoardFilter() {
   try {
     return localStorage.getItem(BOARD_FILTER_KEY) || '';
@@ -325,11 +325,11 @@ function saveBoardFilter(value) {
   try {
     localStorage.setItem(BOARD_FILTER_KEY, value);
   } catch (_) {
-    /* Merken ist nur Komfort */
+    /* remembering is only a convenience */
   }
 }
 
-/** `#/tasks`: Aufgaben aller Projekte als Board, filterbar nach zuständiger Person. */
+/** `#/tasks`: tasks of all projects as a board, can be filtered by the person responsible. */
 export async function renderTaskBoard(container, ctx) {
   const cur = ctx.company.currency;
   if (boardFilter === null) boardFilter = loadBoardFilter();
@@ -398,7 +398,7 @@ export async function renderTaskBoard(container, ctx) {
     };
   });
 
-  // Projektübergreifend zählt nur der Spaltenwechsel (Status); die Reihenfolge pflegt das Projekt-Board.
+  // Across projects only the change of column (status) counts; the project board maintains the order.
   enableKanbanDnD(container, async ({ id, status, fromStatus }) => {
     if (status === fromStatus) return redraw();
     try {

@@ -1,6 +1,6 @@
-// Wörterbuch der Berichte (public/js/views/reports.js): Standardauswertungen und Report-Builder („Eigene Auswertung“).
-// Feld-, Operator-, Funktions- und Datenquellen-Namen des Builders liefert der Server (`/api/reports/builder/meta`)
-// und werden nicht hier übersetzt.
+// Dictionary of the reports (public/js/views/reports.js): standard reports and report builder ("Eigene Auswertung").
+// The server delivers the builder's field, operator, function and data source names (`/api/reports/builder/meta`);
+// they are not translated here.
 import { registerMessages } from '../admin.js';
 
 registerMessages('reports', {

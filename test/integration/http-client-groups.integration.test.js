@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Kundengruppen (CRUD, Zuordnung, Preisauflösung, Mandantentrennung, Rollen).
+ * E2E: client groups (CRUD, assignment, price resolution, tenant separation, roles).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,7 +67,7 @@ test('Kunde: Gruppe zuordnen, Fremdgruppe abgelehnt, Filter', opts, async () => 
   assert.deepEqual(none.data.data.map((c) => c.name), ['Ohne Gruppe']);
   assert.equal((await a.get('/api/client-groups')).data.data.find((g) => g.id === groupA.id).client_count, 1);
 
-  // leerer String löst die Zuordnung
+  // an empty string releases the assignment
   const cleared = await a.put(`/api/clients/${other.id}`, { group_id: '' });
   assert.equal(cleared.data.data.group_id, null);
 });
@@ -90,7 +90,7 @@ test('Preis: Listenpreis abzgl. Gruppenrabatt, Gruppenpreis, Kundenpreis (in die
   assert.equal(p.price_source, 'client');
   assert.equal(p.client_price, true);
 
-  // ohne client_id bleibt alles beim Listenpreis
+  // without client_id everything stays at the list price
   const plain = (await a.get('/api/products')).data.data.find((x) => x.id === productA.id);
   assert.equal(plain.list_price, undefined);
   assert.equal(Number(plain.price), 100);
@@ -103,7 +103,7 @@ test('Gruppenpreise: verwalten, fremdes Produkt/Gruppe abgelehnt', opts, async (
   assert.equal((await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productB.id, price: 1 })).status, 400, 'fremdes Produkt');
   assert.equal((await a.post(`/api/client-groups/${groupB.id}/prices`, { product_id: productA.id, price: 1 })).status, 404, 'fremde Gruppe');
   assert.equal((await a.get(`/api/client-groups/${groupB.id}/prices`)).status, 404);
-  // Upsert statt Duplikat
+  // upsert instead of a duplicate
   await a.post(`/api/client-groups/${groupA.id}/prices`, { product_id: productA.id, price: 85 });
   const again = await a.get(`/api/client-groups/${groupA.id}/prices`);
   assert.equal(again.data.data.length, 1);
@@ -136,7 +136,7 @@ test('Belege: fehlender Preis bei Produktposition = Preis für den Kunden; angeg
     'eingegebene Werte (auch 0) werden nicht überschrieben'
   );
 
-  // Kundenpreis (70 €) gewinnt – beim Angebot und beim Ändern einer Rechnung ohne client_id im Body
+  // The client price (70 €) wins – in the quote and when changing an invoice without client_id in the body
   const quote = await a.post('/api/quotes', { client_id: clientA.id, items: [{ product_id: productA.id, quantity: 1 }] });
   assert.equal(Number(quote.data.data.items[0].unit_price), 70);
   const inv = (await a.post('/api/invoices', { client_id: clientA.id, items: [{ description: 'Platzhalter', quantity: 1, unit_price: 1 }] })).data.data;
@@ -144,7 +144,7 @@ test('Belege: fehlender Preis bei Produktposition = Preis für den Kunden; angeg
   assert.equal(updated.status, 200);
   assert.equal(Number(updated.data.data.items[0].unit_price), 70);
 
-  // fremdes Produkt bleibt abgelehnt
+  // a foreign product is still rejected
   assert.equal((await a.post('/api/invoices', { client_id: clientG.id, items: [{ product_id: productB.id, quantity: 1 }] })).status, 400);
 });
 

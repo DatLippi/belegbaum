@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Wiederkehrende Angebote (Anlage, Ausführung, Zyklen, Periodensperre, Mandantentrennung).
+ * E2E: recurring quotes (creation, execution, cycles, period lock, tenant separation).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -70,7 +70,7 @@ test('Ausführung: erzeugt Entwurf mit Gültigkeit, schreibt Vorlage fort und ar
   assert.equal(after.remaining_cycles, 1);
   assert.ok(after.next_run_date.slice(0, 10) > daysAgo(3));
 
-  // zweiter Lauf am selben Tag erzeugt nichts mehr (nächster Termin liegt in der Zukunft)
+  // a second run on the same day creates nothing any more (the next date is in the future)
   const again = await a.post('/api/recurring-quotes/run', {});
   assert.equal(again.data.data.created.filter((c) => c.recurring_id === rec.id).length, 0);
 
@@ -89,7 +89,7 @@ test('Ausführung: letzter Zyklus setzt die Vorlage auf abgeschlossen, mark_sent
 test('Periodensperre: fehlerhafte Vorlage wird zurückgesetzt, andere laufen weiter', opts, async () => {
   const locked = (await a.post('/api/recurring-quotes', { client_id: clientA.id, start_date: daysAgo(40), items })).data.data;
   const fine = (await a.post('/api/recurring-quotes', { client_id: clientA.id, frequency: 'weekly', start_date: daysAgo(1), items })).data.data;
-  // Sperre bis vor 10 Tagen: die alte Vorlage (Datum vor 40 Tagen) scheitert, die neue nicht
+  // Lock until 10 days ago: the old template (date 40 days ago) fails, the new one does not
   await a.put('/api/settings/company', { lock_date: daysAgo(10) });
 
   const run = await a.post('/api/recurring-quotes/run', {});
@@ -112,7 +112,7 @@ test('Mandantentrennung + Rollen', opts, async () => {
   assert.equal((await b.put(`/api/recurring-quotes/${rec.id}`, { notes: 'x' })).status, 404);
   assert.equal((await b.del(`/api/recurring-quotes/${rec.id}`)).status, 404);
   assert.equal((await b.get('/api/recurring-quotes')).data.data.length, 0);
-  // Firma B darf Firma A nicht auslösen
+  // Company B must not trigger company A
   assert.equal((await b.post('/api/recurring-quotes/run', {})).data.data.created_count, 0);
 
   const v = app.client();

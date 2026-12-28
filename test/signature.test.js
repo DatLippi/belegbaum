@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateSignature, MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('../src/signature');
 
-/** Kleinstes gültiges PNG (1×1 Pixel). */
+/** Smallest valid PNG (1×1 pixel). */
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const VALID = `data:image/png;base64,${PNG_1X1}`;
@@ -36,7 +36,7 @@ test('validateSignature: Unterschrift Pflicht und nur PNG-Data-URL', () => {
   fails({ signerName: 'A', signatureData: `data:image/jpeg;base64,${PNG_1X1}` }, /PNG-Bild/);
   fails({ signerName: 'A', signatureData: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }, /PNG-Bild/);
   fails({ signerName: 'A', signatureData: 'data:image/png;base64,@@@' }, /PNG-Bild/);
-  // Base64 ohne PNG-Kopf (z. B. ein anderes Bildformat unter falschem Typ)
+  // Base64 without a PNG header (e.g. another image format under a wrong type)
   fails({ signerName: 'A', signatureData: `data:image/png;base64,${Buffer.from('GIF89a-kein-png').toString('base64')}` }, /PNG-Bild/);
 });
 

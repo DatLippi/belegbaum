@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * E2E: Fachlogik und gespeicherte Daten – Formel-Injection in Exporten,
- * Angebotsannahme nur einmal und nur für offene Angebote, verschlüsselte Zugangsdaten, Archiv/Teamliste nach
- * Modulrecht, Periodensperre und Protokoll im Bankabgleich.
+ * E2E: domain logic and stored data – formula injection in exports,
+ * quote acceptance only once and only for open quotes, encrypted credentials, archive/team list by
+ * module right, period lock and log entry in bank matching.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -84,7 +84,7 @@ test('2.8: Angebot nur einmal, nur offen und nicht abgelaufen annehmbar – mit 
   assert.equal((await owner.get(`/api/quotes/${converted.id}`)).data.data.status, 'converted', 'Status springt nicht zurück');
   assert.equal(await signatures(converted), 0);
 
-  // Kundenportal: dieselben Regeln
+  // Customer portal: the same rules
   assert.equal((await owner.post(`/api/clients/${k.id}/portal`, { enabled: true, password: 'portal-pw-123' })).status, 200);
   const p = app.client();
   assert.equal((await p.post('/api/portal/login', { email: 'angebot@kunde.de', password: 'portal-pw-123' })).status, 200);
@@ -107,12 +107,12 @@ test('2.9: TOTP-Secret, SMTP-Passwort und Alt-Stripe liegen verschlüsselt; Altb
   assert.equal((await c.post('/api/2fa/enable', { password: 'geheim123', token: codeAt(secret, -1) })).status, 200);
   assert.equal((await app.client().post('/api/auth/login', { email: 'tfa-krypto@test.de', password: PASSWORD, totp: codeAt(secret, 0) })).status, 200);
 
-  // Altbestand (Klartext aus der Zeit vor der Verschlüsselung) funktioniert weiter …
+  // Older data (plain text from the time before encryption) still works …
   await db.run('UPDATE users SET totp_secret=?, totp_last_step=NULL WHERE id=?', secret, user.id);
   assert.equal((await app.client().post('/api/auth/login', { email: 'tfa-krypto@test.de', password: PASSWORD, totp: codeAt(secret, 1) })).status, 200);
   await db.run(`UPDATE companies SET smtp_pass='smtp-alt', stripe_secret='sk_test_alt', stripe_webhook_secret='whsec_alt' WHERE id=?`, company.id);
 
-  // … und wird beim Start verschlüsselt – nur mit ausdrücklich gesetztem BELEGBAUM_SECRET
+  // … and is encrypted on start – only with an explicitly set BELEGBAUM_SECRET
   const { sealLegacySecrets } = require('../../src/securityChecks');
   assert.equal(await sealLegacySecrets({}), 0, 'ohne eigenes Secret keine Umschlüsselung mit dem Entwicklungs-Schlüssel');
   assert.ok((await sealLegacySecrets({ BELEGBAUM_SECRET: 'gesetzt' })) >= 4);
@@ -122,7 +122,7 @@ test('2.9: TOTP-Secret, SMTP-Passwort und Alt-Stripe liegen verschlüsselt; Altb
   for (const f of ['smtp_pass', 'stripe_secret', 'stripe_webhook_secret']) assert.ok(isSealed(row[f]), `${f} verschlüsselt`);
   assert.equal(openText(row.smtp_pass), 'smtp-alt');
 
-  // Alt-Stripe wird vor der Test-/Live-Erkennung entschlüsselt
+  // Old Stripe data is decrypted before the test/live detection
   const gateways = (await owner.get('/api/gateways')).data.data;
   const stripe = gateways.find((g) => g.gateway === 'stripe' || g.id === 'stripe');
   assert.ok(stripe, 'Stripe-Eintrag vorhanden');
@@ -212,16 +212,16 @@ test('Periodensperre nur vorwärts: Korrektur nur Eigentümer binnen 24 h mit Gr
   const log = await db.get("SELECT message FROM activity_log WHERE company_id=? AND action='lock_date' ORDER BY id DESC LIMIT 1", company.id);
   assert.match(log.message, /2022-12-31 → 2022-06-30 – Korrektur binnen 24 h: Tippfehler/);
 
-  // Nach Ablauf des Fensters (hier simuliert) ist die Sperre festgeschrieben – nur noch vorwärts
+  // After the window has passed (simulated here) the lock is final – only forwards from now on
   await db.run("UPDATE companies SET lock_date_set_at = now() - interval '25 hours' WHERE id=?", company.id);
   const late = await put(owner, { lock_date: '', lock_reason: 'zu spät' });
   assert.equal(late.status, 423);
   assert.match(late.data.error, /festgeschrieben/);
-  // Vorwärts geht weiter; eine Korrektur darf dann nicht hinter die festgeschriebene Sperre zurück
+  // Forwards still works; a correction must then not go back beyond the final lock
   assert.equal((await put(owner, { lock_date: '2023-12-31' })).status, 200);
   assert.equal((await put(owner, { lock_date: '2022-01-31', lock_reason: 'x' })).status, 423);
   assert.equal((await put(owner, { lock_date: '2022-06-30', lock_reason: 'doch nicht' })).status, 200, 'bis zur alten Grenze erlaubt');
-  // Formular speichert unverändertes Datum ohne Grund (kein Fehler)
+  // The form saves an unchanged date without a reason (no error)
   assert.equal((await put(owner, { lock_date: '2022-06-30', name: 'Daten GmbH' })).status, 200);
   const row = await db.get('SELECT lock_date FROM companies WHERE id=?', company.id);
   assert.equal(String(row.lock_date).slice(0, 10), '2022-06-30');

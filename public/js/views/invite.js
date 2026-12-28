@@ -5,14 +5,15 @@ import { renderAuth } from './auth.js';
 import '../i18n/locales/invite.js';
 import '../i18n/locales/settings.js';
 
-/** Rollenname in der Oberflächensprache (bekannte Rollen aus dem Wörterbuch, sonst die Server-Bezeichnung). */
+/** Role name in the interface language (known roles from the dictionary, otherwise the server's label). */
 function roleName(info) {
   return ['owner', 'admin', 'member', 'accountant', 'viewer'].includes(info.role) ? at(`settings.role.${info.role}`) : info.role_label;
 }
 
 /**
- * Neue Adresse ohne Konto: Konto mit eigenem Passwort über die Einladung anlegen. Die Adresse steht fest (aus der
- * Einladung); wer schon ein Konto hat, meldet sich stattdessen an.
+ * New address without an account: create an account with one's own password through the invitation. The address is
+ * fixed
+ * (from the invitation); whoever already has an account signs in instead.
  */
 function renderRegister(container, token, preview, card) {
   card(html`<h2>${at('invite.title')}</h2>
@@ -47,20 +48,21 @@ function renderRegister(container, token, preview, card) {
 }
 
 /**
- * Team-Einladung annehmen (#/invite/<token>). Funktioniert auch für Konten ohne eigene Firma. Ohne Anmeldung: Gibt
- * es für die eingeladene Adresse noch kein Konto, legt die Person es hier an; sonst erst das Login, danach zurück
- * hierher. Annehmen kann nur das eingeladene Konto (prüft der Server).
+ * Accept a team invitation (#/invite/<token>). Also works for accounts without a company of their own. Without a
+ * sign-in: if there is no account for the invited address yet, the person creates it here; otherwise first the login,
+ * then
+ * back here. Only the invited account can accept (checked by the server).
  */
 export async function renderInvite(container, token) {
   const card = (inner) => {
     container.innerHTML = html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>${inner}</div></div>`;
   };
-  // Ohne Anmeldung gleich zur Vorschau: `/auth/me?optional=1` antwortet ohne 401, die Konsole bleibt sauber
+  // Without a sign-in go straight to the preview: `/auth/me?optional=1` answers without a 401, the console stays clean
   let signedIn = true;
   try {
     signedIn = !!(await api.get('/auth/me?optional=1')).user;
   } catch (_) {
-    /* unklar: wie bisher über /invite/info entscheiden */
+    /* unclear: decide via /invite/info as before */
   }
   let info;
   try {
@@ -70,7 +72,7 @@ export async function renderInvite(container, token) {
     if (e.status === 401) {
       let preview;
       try {
-        // optional=1: ein ungültiger Link kommt als { data: null, error } statt als 404 (saubere Konsole)
+        // optional=1: an invalid link comes as { data: null, error } instead of a 404 (clean console)
         const res = await api.post('/auth/invite/preview?optional=1', { token });
         if (!res.data) throw new Error(res.error, { cause: e });
         preview = res.data;

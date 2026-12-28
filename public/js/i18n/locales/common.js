@@ -1,6 +1,6 @@
-// Gemeinsame Texte der Verwaltungsoberfläche (Namespace `common`): Aktionen, häufige Feldnamen,
-// Status- und Zahlungsartbezeichnungen, Monatsnamen, Grunddialoge (`ui.js`, `api.js`).
-// Nur ergänzen, nichts umbenennen – alle Views dürfen diese Schlüssel verwenden.
+// Shared texts of the administration interface (namespace `common`): actions, frequent field names,
+// status and payment method labels, month names, basic dialogs (`ui.js`, `api.js`).
+// Only add, rename nothing – all views may use these keys.
 import { registerMessages } from '../admin.js';
 
 registerMessages('common', {

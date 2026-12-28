@@ -2,7 +2,7 @@ import { api } from '../api.js';
 import { $, $$, html, raw, money, date, statusBadge, toast, formToObject, quoteAcceptable, icon } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
-// Portal-Branding der Firma: nur geprüfte Werte in Style/Attribute übernehmen
+// Portal branding of the company: take only checked values into style/attributes
 const safeColor = (c) => (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || '')) ? String(c) : '');
 const safeLogo = (l) => {
   const v = String(l || '');
@@ -25,22 +25,23 @@ export async function renderPortal(container, query = {}, path = '/portal') {
 
   const state = { me: null, tab: 'dashboard', invoice: null, quote: null, draw: 0 };
 
-  // Einmal-Link aus der E-Mail: #/portal/invite/<token> bzw. #/portal/magic/<token>
+  // One-time link from the email: #/portal/invite/<token> or #/portal/magic/<token>
   const linkMatch = /^\/portal\/(invite|magic)\/([A-Za-z0-9_-]+)$/.exec(path);
 
-  /** Nach Anmeldung per Link: Token aus der Adresszeile entfernen (ohne erneutes Routing). */
+  /** After signing in by link: remove the token from the address bar (without routing again). */
   const leaveLinkPage = async () => {
     try {
       history.replaceState(null, '', '#/portal');
     } catch (_) {
-      /* ohne History-API bleibt die Adresse stehen */
+      /* without the History API the address stays */
     }
     await boot();
   };
 
   /**
-   * Anmeldekarte; mit `company` (aus dem Einmal-Link) im Design der Firma, sonst neutral. `inner` ist ein `html`-Ergebnis.
-   * Alle Werte im Portal laufen über den `html`-Tag (automatisch maskiert).
+   * Sign-in card; with `company` (from the one-time link) in the company's design, otherwise neutral. `inner` is an
+   * `html`
+   * result. All values in the portal go through the `html` tag (escaped automatically).
    */
   const authCard = (inner, company = null) => html`
       <div class="auth-wrap"${brandStyle(company)}>
@@ -52,7 +53,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
         </div>
       </div>`;
 
-  // Zwei-Faktor-Code abfragen und die Anfrage mit `code` wiederholen
+  // Ask for the two-factor code and repeat the request with `code`
   const drawTotp = (send, company = null) => {
     container.innerHTML = authCard(html`
           <p class="muted">${t('totp_intro')}</p>
@@ -76,7 +77,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     };
   };
 
-  /** Login-Schritt auswerten: Firmenauswahl, zweiter Faktor oder fertig angemeldet. */
+  /** Evaluate the login step: company selection, second factor or signed in. */
   const afterLogin = async (creds, res) => {
     if (res.choose) return drawChooser(creds, res.choose);
     if (res.totp_required) {
@@ -129,7 +130,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     };
   };
 
-  // Anmeldelink anfordern: Die Antwort ist immer gleich (keine Aussage, ob ein Zugang existiert)
+  // Request a sign-in link: the answer is always the same (no statement on whether access exists)
   const drawMagicRequest = (email = '') => {
     container.innerHTML = authCard(html`
           <p class="muted">${t('magic_link_intro')}</p>
@@ -167,8 +168,8 @@ export async function renderPortal(container, query = {}, path = '/portal') {
   };
 
   /**
-   * Link konnte nicht geprüft werden (Rate-Limit, Wartung, Netz): nicht als „ungültig“ melden – sonst fordert der
-   * Kunde unnötig einen neuen Link an –, sondern erneut versuchen lassen.
+   * The link could not be checked (rate limit, maintenance, network): do not report it as "invalid" – otherwise the
+   * client requests a new link unnecessarily –, but let them try again.
    */
   const drawLinkRetry = (kind, token, err) => {
     container.innerHTML = authCard(html`
@@ -184,15 +185,15 @@ export async function renderPortal(container, query = {}, path = '/portal') {
   };
 
   /**
-   * Seite für Einmal-Links. Eingelöst wird erst per Klick (POST) – Link-Scanner in Mail-Programmen
-   * rufen nur die Seite ab und verbrauchen den Link damit nicht.
+   * Page for one-time links. Redeemed only by a click (POST) – link scanners in mail programs
+   * only fetch the page and thus do not use up the link.
    */
   const drawLinkPage = async (kind, token) => {
     let info;
     try {
       info = (await api.post('/portal/link-info', { token, purpose: kind })).data;
     } catch (err) {
-      // Nur 400 heißt „ungültig oder abgelaufen“ (Server: LINK_INVALID)
+      // Only 400 means "invalid or expired" (server: LINK_INVALID)
       return err && err.status === 400 ? drawLinkInvalid() : drawLinkRetry(kind, token, err);
     }
     const company = info.company || {};
@@ -226,7 +227,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     };
   };
 
-  // Gleiche E-Mail bei mehreren Firmen: Firma auswählen, dann mit client_id anmelden
+  // Same email at several companies: select the company, then sign in with client_id
   const drawChooser = (creds, options) => {
     container.innerHTML = html`
       <div class="auth-wrap">
@@ -285,7 +286,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       </div>`;
     $('#portal-logout', container).onclick = async () => {
       await api.post('/portal/logout');
-      // Ohne hashchange zurück zur Portal-Anmeldung (location.hash = '' führte zur Verwaltungs-Anmeldung)
+      // Back to the portal sign-in without a hashchange (location.hash = '' led to the administration sign-in)
       history.replaceState(null, '', '#/portal');
       drawLogin();
     };
@@ -298,7 +299,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     });
     $$('[data-tab]', container)[0].classList.add('active');
 
-    // Rückkehr aus einer Online-Zahlung verarbeiten (neuer Ablauf mit Zahlungsvorgängen)
+    // Process the return from an online payment (new flow with payment attempts)
     if (query.pay === 'success') {
       toast(t('payment_success'), 'success');
     } else if (query.pay === 'pending') {
@@ -308,8 +309,8 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     } else if (query.pay === 'cancel') {
       toast(t('payment_cancelled'), 'error');
     }
-    // Kompatibilität: Stripe-Sessions, die vor den Zahlungsvorgängen gestartet wurden
-    // Nur eine Zahl als Rechnungs-ID: Pfadteile aus dem Fragment („../“, „?“) würden sonst einen anderen Endpunkt treffen
+    // Compatibility: Stripe sessions started before payment attempts existed
+    // Only a number as the invoice ID: path parts from the fragment ("../", "?") would otherwise hit another endpoint
     if (query.stripe === 'success' && /^\d+$/.test(String(query.invoice || ''))) {
       try {
         await api.post(`/portal/invoices/${query.invoice}/confirm`, { session_id: query.session_id });
@@ -334,7 +335,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     };
     $('#portal-title', container).textContent = titles[state.tab];
     view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
-    // Schneller Tab-Wechsel: Antworten eines älteren Aufrufs verwerfen (sie würden sonst den neuen Tab überschreiben)
+    // Fast tab change: discard answers of an older call (they would otherwise overwrite the new tab)
     const draw = ++state.draw;
     const stale = () => draw !== state.draw;
     const cur = state.me.company.currency;
@@ -408,7 +409,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     }
   };
 
-  // Sicherheit: Passwort, Zwei-Faktor-Anmeldung, überall abmelden
+  // Security: password, two-factor sign-in, sign out everywhere
   const drawSecurity = (view) => {
     const c = state.me.client;
     view.insertAdjacentHTML(
@@ -522,7 +523,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
   const startPayment = async (id, method) => {
     try {
       const res = (await api.post(`/portal/invoices/${id}/pay`, { method })).data;
-      // Nur https-Weiterleitungen (Zahlungsanbieter) bzw. eigene Seiten
+      // Only https redirects (payment providers) or our own pages
       if (res.redirect_url && /^(https:\/\/|\/)/.test(String(res.redirect_url))) {
         location.href = res.redirect_url;
         return;

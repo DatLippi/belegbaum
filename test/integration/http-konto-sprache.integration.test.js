@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * E2E: Ein Konto übernimmt die Oberflächensprache, in der es angelegt wird (Header X-UI-Locale der Oberfläche):
- * Registrierung (ohne und mit Mail-Bestätigung) und Annehmen einer Team-Einladung. Wer sich auf Englisch registriert,
- * sieht nach der Anmeldung Englisch und bekommt Konto-Mails auf Englisch; ohne Angabe bleibt Deutsch. Die Sprache der
- * Firma (Belege, Kunden-Mails) ändert sich dadurch nicht.
+ * E2E: an account takes over the interface language in which it is created (header X-UI-Locale of the interface):
+ * registration (without and with mail confirmation) and accepting a team invitation. Whoever registers in English
+ * sees English after the sign-in and gets account mails in English; without it, German stays. The language of the
+ * company (documents, client mails) does not change because of this.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -52,7 +52,7 @@ test('backup: Manifest – Format, Vollständigkeit und Versionskompatibilität'
   assert.equal(backup.checkManifest(null, known).status, 400);
   assert.equal(backup.checkManifest({ ...good, format: 2 }, known).status, 400);
   assert.equal(backup.checkManifest({ format: 1, migrations: [] }, known).status, 400);
-  // Marken wie „~update-unvollstaendig“ sind keine Migrationen und blockieren das Zurückspielen nicht
+  // Markers such as "~update-unvollstaendig" are not migrations and do not block a restore
   assert.equal(backup.checkManifest({ ...good, migrations: ['0001_baseline', '~update-unvollstaendig'] }, known).ok, true);
   const newer = backup.checkManifest({ ...good, migrations: ['0001_baseline', '0099_zukunft'] }, known);
   assert.equal(newer.ok, false);

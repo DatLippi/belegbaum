@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Sicherheitsentscheidungen – ausgestellte Rechnungen nicht löschbar (GoBD), Abmelden widerruft die
- * Sitzung serverseitig (Verwaltung und Portal), Registrierung mit Mail-Bestätigung ohne Konto-Enumeration.
+ * E2E: security decisions – issued invoices cannot be deleted (GoBD), signing out revokes the
+ * session on the server (administration and portal), registration with mail confirmation without account enumeration.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +32,7 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Zweiter Client mit denselben Cookies (alte Sitzung nach dem Abmelden wiederverwenden). */
+/** Second client with the same cookies (reuse the old session after signing out). */
 function cloneClient(c) {
   const copy = app.client();
   for (const [k, v] of c.cookies) copy.cookies.set(k, v);
@@ -92,7 +92,7 @@ test('Registrierung mit Mail-Bestätigung: kein Login vor Bestätigung, gleiche 
     assert.equal(known.status, 200);
     assert.deepEqual(Object.keys(known.data).sort(), Object.keys(reg.data).sort(), 'gleiche Antwort → keine Enumeration');
 
-    // Unbestätigt und falsch antworten gleich (keine Enumeration über den Login)
+    // Unconfirmed and wrong answer the same (no enumeration via the login)
     const login = await app.client().post('/api/auth/login', { email: 'neu@entscheid.de', password: 'Sehr-sicheres-Pw-77' });
     const falsch = await app.client().post('/api/auth/login', { email: 'chef@entscheid.de', password: 'Sehr-sicheres-Pw-77' });
     assert.equal(login.status, 401);
@@ -115,8 +115,8 @@ test('Registrierung mit Mail-Bestätigung: kein Login vor Bestätigung, gleiche 
     assert.equal((await app.client().post('/api/auth/verify', { token, password: pw })).status, 400, 'Link nur einmal');
     await app.client().login('neu@entscheid.de', pw);
 
-    // Vorab-Registrierung durch Dritte: Die echte Inhaberin registriert sich danach selbst; es gelten ihre Zugangsdaten,
-    // der Link aus der fremden Registrierung ist entwertet und das fremde Passwort aktiviert nichts.
+    // Registration in advance by third parties: the real owner then registers herself; her credentials apply,
+    // the link from the foreign registration is invalidated and the foreign password activates nothing.
     mails.length = 0;
     await app.client().post('/api/auth/register', { email: 'opfer@entscheid.de', password: 'Angreifer-Pw-4711', company_name: 'Fremd GmbH' });
     const fremdToken = /#\/verify\/([\w-]+)/.exec(mails.find((m) => m.to === 'opfer@entscheid.de').text)[1];

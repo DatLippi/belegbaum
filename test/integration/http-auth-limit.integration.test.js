@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Die enge Bremse auf /api/auth gilt nur für Anmeldevorgänge (POST). Die Sitzungsabfrage /api/auth/me läuft bei jedem
- * Seitenaufruf und darf eine gültige Sitzung nicht beenden, auch wenn viele Nutzer hinter einer IP sitzen.
+ * The tight brake on /api/auth applies only to sign-in operations (POST). The session query /api/auth/me runs on every
+ * page view and must not end a valid session, even if many users sit behind one IP.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * E2E: Anmeldung über die HTTP-API – Registrierung, Sitzung, Login-Throttling,
- * Zwei-Faktor-Authentifizierung und API-Tokens.
+ * E2E: sign-in via the HTTP API – registration, session, login throttling,
+ * two-factor authentication and API tokens.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,7 +56,7 @@ test('Login: falsches Passwort 401, nach 5 Fehlversuchen gesperrt (429 + Retry-A
   assert.equal(locked.status, 429, 'auch mit richtigem Passwort gesperrt');
   assert.ok(Number(locked.headers.get('retry-after')) > 0);
 
-  // Die Sperre gilt pro E-Mail + IP – andere Konten bleiben nutzbar
+  // The lock applies per email + IP – other accounts stay usable
   await seedUser({ email: 'frei@test.de' });
   assert.equal((await c.post('/api/auth/login', { email: 'frei@test.de', password: PASSWORD })).status, 200);
 });
@@ -83,7 +83,7 @@ test('Zwei-Faktor: einrichten, danach Login nur mit gültigem Code', opts, async
   assert.equal(noCode.data.totp_required, true);
   const wrongCode = await fresh.post('/api/auth/login', { email: '2fa@test.de', password: PASSWORD, totp: '000000' });
   assert.equal(wrongCode.status, 401);
-  // Jeder Code gilt nur einmal: Der Aktivierungscode ist verbraucht, der Code des nächsten Zeitschritts ist gültig.
+  // Every code is valid only once: the activation code is used up, the code of the next time step is valid.
   const replay = await fresh.post('/api/auth/login', { email: '2fa@test.de', password: PASSWORD, totp: enableCode });
   assert.equal(replay.status, 401, 'bereits verwendeter Code wird abgelehnt');
   const ok = await fresh.post('/api/auth/login', { email: '2fa@test.de', password: PASSWORD, totp: totp.totp(secret, Date.now() + 30000) });
@@ -107,7 +107,7 @@ test('API-Token: anlegen, per Bearer/X-Api-Token nutzen, widerrufen', opts, asyn
   const header = app.client();
   header.headers['X-Api-Token'] = token;
   assert.equal((await header.post('/api/clients', { name: 'Per Token AG' })).status, 201);
-  // Instanzweite Verwaltung ist mit API-Tokens nie erreichbar
+  // Instance-wide administration can never be reached with API tokens
   assert.equal((await bearer.get('/api/backups')).status, 403);
 
   const list = (await c.get('/api/api-tokens')).data.data;

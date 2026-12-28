@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Minimaler OpenAPI-3.0-Schema-Prüfer für den Vertragstest (`http-openapi-contract.integration.test.js`):
- * prüft echte Antworten gegen die Spec. Unterstützt `$ref`, `allOf`, `type`, `nullable`, `enum`, `required`,
- * `properties` und `items`. Unbekannte Zusatzfelder sind erlaubt.
+ * Minimal OpenAPI 3.0 schema checker for the contract test (`http-openapi-contract.integration.test.js`):
+ * checks real responses against the spec. Supports `$ref`, `allOf`, `type`, `nullable`, `enum`, `required`,
+ * `properties` and `items`. Unknown additional fields are allowed.
  *
- * `nullTolerant`: `null` gilt für jedes Feld als gültig. Die Modellschemas (Client, Invoice, …) deklarieren die
- * Nullbarkeit der Datenbankspalten noch nicht durchgängig; die Hülle und alle Werte ungleich `null` werden trotzdem
- * streng geprüft. Neu geschriebene Schemas (Dashboard, Timer, …) werden ohne diese Toleranz geprüft.
+ * `nullTolerant`: `null` counts as valid for every field. The model schemas (Client, Invoice, …) do not yet declare the
+ * nullability of the database columns throughout; the envelope and all values other than `null` are checked strictly
+ * all the same. Newly written schemas (Dashboard, Timer, …) are checked without this tolerance.
  */
 const spec = /** @type {any} */ (require('../../src/openapi'));
 
@@ -25,7 +25,7 @@ const isInteger = (v) => typeof v === 'number' && Number.isInteger(v);
  * @param {any} value
  * @param {{ nullTolerant?: boolean }} [opts]
  * @param {string} [at]
- * @returns {string[]} Abweichungen (leer = gültig)
+ * @returns {string[]} deviations (empty = valid)
  */
 function validate(schema, value, opts = {}, at = '$') {
   const s = deref(schema);
@@ -73,9 +73,9 @@ function validate(schema, value, opts = {}, at = '$') {
 }
 
 /**
- * Antwort einer Operation gegen die Spec prüfen.
- * @param {string} specPath Pfad wie in der Spec, z. B. `/api/clients/{id}`
- * @param {string} method kleingeschrieben
+ * Check the response of an operation against the spec.
+ * @param {string} specPath path as in the spec, e.g. `/api/clients/{id}`
+ * @param {string} method in lower case
  * @param {number} status
  * @param {any} body
  * @param {{ nullTolerant?: boolean }} [opts]

@@ -163,13 +163,13 @@ test('LoginThrottle mit Ablage: Sperre übersteht Neustart, Schlüssel nur gehas
   assert.equal(rows.size, 1);
   assert.ok(![...rows.keys()][0].includes('1.2.3.4'), 'kein Klartext-Schlüssel in der Ablage');
 
-  // „Neustart“: neuer Prozess ohne Speicherstand – lädt die Sperre zurück
+  // "Restart": a new process without memory state – loads the lock back
   const b = new LoginThrottle({ maxAttempts: 2, lockMs: 60000, store });
   assert.equal(b.isLocked('mail|1.2.3.4', now), false);
   assert.equal(await b.restore(now), 1);
   assert.equal(b.isLocked('mail|1.2.3.4', now + 1000), true);
 
-  // andere Instanz: sieht die Sperre über die Ablage, ohne restore
+  // another instance: sees the lock via the store, without restore
   const c = new LoginThrottle({ maxAttempts: 2, lockMs: 60000, store });
   assert.equal(await c.isLockedShared('mail|1.2.3.4', now + 1000), true);
   assert.equal(await c.isLockedShared('anders|1.2.3.4', now + 1000), false);

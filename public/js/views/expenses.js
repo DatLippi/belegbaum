@@ -4,7 +4,7 @@ import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import '../i18n/locales/expenses.js';
 
-// Kategorien werden als deutsche Werte gespeichert (API/Datenbank); nur die Anzeige wird übersetzt.
+// Categories are stored as German values (API/database); only the display is translated.
 const CATEGORIES = [
   'Bürobedarf', 'Reisekosten', 'Bewirtung', 'Fahrzeugkosten', 'Telefon/Internet',
   'Software/Abos', 'Weiterbildung', 'Miete', 'Material', 'Sonstiges',
@@ -22,7 +22,7 @@ const CATEGORY_KEY = {
   'Sonstiges': 'expenses.category.other',
 };
 
-/** Anzeigename einer gespeicherten Kategorie (unbekannte, frei eingegebene Werte bleiben unverändert). */
+/** Display name of a stored category (unknown values entered freely stay unchanged). */
 export function categoryLabel(category) {
   const key = CATEGORY_KEY[category];
   return key ? at(key) : category;
@@ -126,7 +126,7 @@ export async function renderExpenses(container, ctx) {
   await draw();
 }
 
-/** Positionen, Steuer und Summen einer eingelesenen E-Rechnung (Vorschau und Detailansicht). */
+/** Items, tax and totals of an e-invoice that was read (preview and detail view). */
 function einvoiceDetails(inv) {
   const c = inv.currency;
   const s = inv.seller;
@@ -154,7 +154,7 @@ function einvoiceDetails(inv) {
     ${inv.warnings.length ? html`<ul id="einvoice-warnings" class="mt-16">${inv.warnings.map((w) => html`<li style="color:var(--warning)">${w}</li>`)}</ul>` : ''}`;
 }
 
-/** Datei einlesen (Vorschau ohne Speichern), dann bestätigen → Ausgabe, Lieferant und Archiv-Original. */
+/** Read a file (preview without saving), then confirm → expense, vendor and archived original. */
 async function previewEinvoice(file, onSaved) {
   const form = new FormData();
   form.append('file', file);
@@ -209,7 +209,7 @@ async function previewEinvoice(file, onSaved) {
   });
 }
 
-/** Detailansicht einer erfassten E-Rechnung mit Download des Originals. */
+/** Detail view of a recorded e-invoice with a download of the original. */
 function showEinvoice(expense) {
   const inv = expense.einvoice;
   const original = inv.original || {};

@@ -1,4 +1,4 @@
-// Wörterbuch für Hinweiszeile, Sperr-Pop-up und Feedback-Knopf (public/js/instance.js).
+// Dictionary for the notice line, blocked pop-up and feedback button (public/js/instance.js).
 import { registerMessages } from '../admin.js';
 
 registerMessages('instance', {

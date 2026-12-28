@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Aufgaben-Board (Kanban) – Statusvalidierung, Sortierung, Reorder, Mandantentrennung, Rollen.
+ * E2E: task board (kanban) – status validation, sorting, reorder, tenant separation, roles.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -86,7 +86,7 @@ test('Reorder: Reihenfolge innerhalb einer Spalte', opts, async () => {
 test('Reorder: Spaltenwechsel ändert Status und Reihenfolge in beiden Spalten', opts, async () => {
   const tasks = await board();
   const byName = (n) => tasks.find((t) => t.description === n);
-  // "Erste" wandert zwischen "Arbeit 1" und ans Ende der Spalte "In Arbeit"
+  // "Erste" moves between "Arbeit 1" and the end of the column "In Arbeit"
   const w = byName('Arbeit 1');
   const moved = byName('Erste');
   const res = await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'in_progress', ids: [moved.id, w.id] });
@@ -96,7 +96,7 @@ test('Reorder: Spaltenwechsel ändert Status und Reihenfolge in beiden Spalten',
   const after = await board();
   assert.deepEqual(names(after, 'in_progress'), ['Erste', 'Arbeit 1']);
   assert.deepEqual(names(after, 'open'), ['Dritte', 'Zweite']);
-  // In "Erledigt" verschieben, leere Liste ist erlaubt
+  // Move to "Erledigt", an empty list is allowed
   assert.equal((await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'done', ids: [w.id] })).status, 200);
   assert.equal((await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'open', ids: [] })).status, 200);
   assert.deepEqual(names(await board(), 'done'), ['Arbeit 1']);
@@ -132,19 +132,19 @@ test('Reorder: Aufgabe aus anderem Projekt derselben Firma wird abgelehnt (atoma
 test('Mandantentrennung: fremde Aufgabe/Projekt im Reorder ergibt 400 ohne Änderung an Firma B', opts, async () => {
   const beforeB = (await b.get(`/api/projects/${projectB.id}`)).data.data.tasks;
   const own = (await board())[0];
-  // Fremde Aufgabe im eigenen Projekt
+  // A foreign task in one's own project
   let res = await a.put('/api/tasks/reorder', { project_id: projectA.id, status: 'done', ids: [own.id, taskB.id] });
   assert.equal(res.status, 400);
-  // Fremdes Projekt
+  // Foreign project
   res = await a.put('/api/tasks/reorder', { project_id: projectB.id, status: 'done', ids: [taskB.id] });
   assert.equal(res.status, 400);
   res = await a.put('/api/tasks/reorder', { project_id: projectB.id, status: 'done', ids: [] });
   assert.equal(res.status, 400);
-  // Firma B sieht die Aufgabe unverändert; Firma A keine fremden Aufgaben
+  // Company B sees the task unchanged; company A no foreign tasks
   assert.deepEqual((await b.get(`/api/projects/${projectB.id}`)).data.data.tasks, beforeB);
   assert.equal(beforeB[0].status, 'open');
   assert.equal((await a.get(`/api/projects/${projectB.id}`)).status, 404);
-  // Anlegen im fremden Projekt
+  // Create in a foreign project
   assert.equal((await a.post('/api/tasks', { project_id: projectB.id, description: 'Nein' })).status, 400);
 });
 
@@ -155,7 +155,7 @@ test('PUT /tasks/:id: sort_order aus dem Body wird ignoriert, Spaltenwechsel hä
   assert.equal(ignored.status, 200);
   assert.equal(ignored.data.data.sort_order, t.sort_order, 'sort_order bleibt');
   assert.equal(ignored.data.data.description, 'Zweite (neu)');
-  // Statuswechsel per Bearbeiten: ans Ende der Zielspalte
+  // Status change by editing: to the end of the target column
   const doneBefore = names(await board(), 'done');
   const moved = await a.put(`/api/tasks/${t.id}`, { status: 'done', sort_order: 0 });
   assert.equal(moved.status, 200);

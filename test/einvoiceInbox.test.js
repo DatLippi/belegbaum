@@ -45,12 +45,12 @@ test('findAttachmentParts: verschachtelte Multipart-Struktur (Text/HTML-Alternat
         ],
       },
       { part: '2', type: 'application/xml', disposition: 'attachment', dispositionParameters: { filename: 'xrechnung.xml' } },
-      { part: '3', type: 'text/xml', disposition: 'attachment' }, // kein Dateiname, aber Content-Type text/xml
+      { part: '3', type: 'text/xml', disposition: 'attachment' }, // no file name, but content type text/xml
     ],
   };
   const parts = findAttachmentParts(node);
   assert.deepEqual(parts.map((p) => p.part), ['2', '3']);
-  assert.equal(parts[1].filename, 'anhang.xml'); // kein Dateiname → generischer Fallback
+  assert.equal(parts[1].filename, 'anhang.xml'); // no file name → generic fallback
 });
 
 test('findAttachmentParts: keine Anhänge (reine Text-Mail) → leere Liste', () => {

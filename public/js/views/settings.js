@@ -5,17 +5,17 @@ import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
-/** Datum mit Uhrzeit in der Sprache der Oberfläche (Instant, z. B. Zeitstempel oder Date). */
+/** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
 const dateTime = (iso) => (iso ? new Date(iso).toLocaleString(getAdminLocale() === 'en' ? 'en-GB' : 'de-DE') : '–');
-/** Zähler für Pluralvarianten: immer eine Zahl. */
+/** Counter for plural variants: always a number. */
 const num = (v) => Number(v) || 0;
 
 export async function renderSettings(container, ctx) {
   let tab = new URLSearchParams(location.hash.split('?')[1] || '').get('tab') || 'company';
-  // Verwaltungs-Tabs nur mit Modul „admin“ (Owner/Admin), Import/Export mit Modul „exports“
+  // Administration tabs only with the module "admin" (owner/admin), import/export with the module "exports"
   const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   const isAdmin = can('admin', 'read');
-  // Reiter in Gruppen; Gruppen ohne sichtbaren Reiter entfallen
+  // Tabs in groups; groups without a visible tab are dropped
   /** @type {Array<[string, string[][]]>} */
   const allGroups = [
     ['settings.group.company', [['company', 'settings.tab.company'], ...(isAdmin ? [['custom', 'settings.tab.custom']] : [])]],
@@ -26,7 +26,7 @@ export async function renderSettings(container, ctx) {
       ...(can('exports', 'write') ? [['import', 'settings.tab.import']] : []),
       ...(can('exports', 'read') ? [['export', 'settings.tab.export']] : []),
     ]],
-    // Instanzweite Verwaltung (alle Mandanten) – nur für Instanz-Admins
+    // Instance-wide administration (all tenants) – only for instance admins
     ['settings.group.instance', ctx.user?.instance_admin ? [['backup', 'settings.tab.backup'], ['system', 'settings.tab.system']] : []],
   ];
   const groups = allGroups.filter(([, list]) => list.length);
@@ -36,7 +36,7 @@ export async function renderSettings(container, ctx) {
   const draw = async () => {
     const links = groups.map(([groupKey, list]) => html`<div class="settings-group">${at(groupKey)}</div>
             ${list.map(([v, labelKey]) => html`<button data-tab="${v}" class="${tab === v ? 'active' : ''}" aria-current="${tab === v ? 'page' : 'false'}">${at(labelKey)}</button>`)}`);
-    // Schmale Bildschirme: dieselben Gruppen in einer aufklappbaren Liste, damit kein Reiter außer Sicht liegt
+    // Narrow screens: the same groups in a list that opens, so that no tab is out of sight
     container.innerHTML = html`
       <div class="settings-layout">
         <nav class="settings-nav settings-nav--side" aria-label="${at('app.nav.settings')}">${links}</nav>
@@ -49,7 +49,7 @@ export async function renderSettings(container, ctx) {
     $$('[data-tab]', container).forEach((b) => {
       b.onclick = () => {
         tab = b.dataset.tab;
-        // Reiter in der Adresse, damit Links (Tutorial, Lesezeichen) und Neuladen ihn wiederfinden
+        // Tab in the address, so that links (tutorial, bookmarks) and reloading find it again
         history.replaceState(null, '', `#/settings?tab=${tab}`);
         draw();
       };
@@ -73,8 +73,8 @@ export async function renderSettings(container, ctx) {
 }
 
 /**
- * Unterpunkte in der Navigation für einen Reiter mit vielen Karten (z. B. „Firma & Nummern“): je Kartenüberschrift ein
- * Eintrag unter dem aktiven Reiter, der die Karte in den Blick holt. Unter drei Karten entfallen sie.
+ * Sub-items in the navigation for a tab with many cards (e.g. "Firma & Nummern"): one entry per card heading below the
+ * active tab, which brings the card into view. With fewer than three cards they are dropped.
  * @param {HTMLElement} body
  */
 function sectionIndex(body) {
@@ -99,7 +99,7 @@ function sectionIndex(body) {
 
 async function renderCompany(body, ctx) {
   const c = (await api.get('/settings/company')).data;
-  // Periodensperre nur vorwärts; Korrektur (früher/aufheben) nur binnen 24 h durch den Eigentümer (GoBD-Festschreibung)
+  // Period lock only forwards; correction (earlier/lift) only within 24 h by the owner (GoBD finalisation)
   const lockSetAt = c.lock_date_set_at ? new Date(c.lock_date_set_at).getTime() : 0;
   const lockCorrectableUntil = c.lock_date && lockSetAt + 24 * 60 * 60 * 1000 > Date.now() ? new Date(lockSetAt + 24 * 60 * 60 * 1000) : null;
   const lockHint = !c.lock_date
@@ -240,9 +240,9 @@ async function renderCompany(body, ctx) {
     try {
       const saved = formToObject(e.target);
       await api.put('/settings/company', saved);
-      Object.assign(ctx.company, saved); // Belege prüfen damit sofort, ob Pflichtangaben fehlen
+      Object.assign(ctx.company, saved); // Documents use this to check at once whether mandatory details are missing
       toast(at('settings.company.toast.saved'), 'success');
-      // Kam der Weg aus der XRechnung-Prüfung einer Rechnung, geht es nach dem Speichern dorthin zurück
+      // If the way came from the XRechnung check of an invoice, it leads back there after saving
       const back = backTarget();
       if (back) location.hash = back;
     } catch (err) {
@@ -393,7 +393,7 @@ async function renderCompany(body, ctx) {
   await renderDemoData(body);
 }
 
-/** Beispieldaten aus dem Willkommens-Screen: Karte zum Entfernen, solange welche gemerkt sind. */
+/** Sample data from the welcome screen: card for removing it, as long as any is remembered. */
 async function renderDemoData(body) {
   const status = await api.get('/onboard/status').catch(() => null);
   if (!status?.demo_data_loaded || !status.demo_allowed) return;
@@ -597,7 +597,7 @@ function tplModal(t, onSaved) {
 
 async function renderAccount(body, ctx) {
   const u = ctx.user;
-  const status = await api.get('/2fa/status'); // Antwort: { enabled }
+  const status = await api.get('/2fa/status'); // response: { enabled }
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
@@ -619,7 +619,7 @@ async function renderAccount(body, ctx) {
       </div>
     </div>`;
 
-  // Neue E-Mail-Adresse nur mit Passwort-Bestätigung (Server verlangt `current_password`)
+  // New email address only with password confirmation (the server requires `current_password`)
   const pwField = $('#profile-pw-field', body);
   const emailInput = /** @type {HTMLInputElement} */ ($('#profile-form input[name=email]', body));
   emailInput.oninput = () => {
@@ -629,7 +629,7 @@ async function renderAccount(body, ctx) {
     e.preventDefault();
     try {
       const res = await api.put('/settings/profile', formToObject(e.target));
-      // Mit Mail-Bestätigung gilt die neue Adresse erst nach dem Link (Antwort `email_pending`)
+      // With mail confirmation the new address applies only after the link (response `email_pending`)
       if (res.email_pending) toast(at('settings.account.toast.email_pending', { email: res.email_pending }), 'success');
       else toast(at('settings.account.toast.profile_saved'), 'success');
       /** @type {HTMLInputElement} */ ($('input[name=current_password]', pwField)).value = '';
@@ -694,7 +694,7 @@ async function renderAccount(body, ctx) {
   await render2fa();
 }
 
-// [Rolle, Schlüssel der Bezeichnung, Schlüssel der Kurzbeschreibung] – der Text wird erst beim Rendern aufgelöst
+// [role, key of the label, key of the short description] – the text is resolved only when rendering
 const ROLE_OPTIONS = [
   ['member', 'settings.role.member', 'settings.role.member_hint'],
   ['accountant', 'settings.role.accountant', 'settings.role.accountant_hint'],
@@ -709,7 +709,7 @@ const roleLabel = (r) => {
 const LEVEL_KEY = { none: 'settings.level.none', read: 'settings.level.read', write: 'settings.level.write' };
 const levelLabel = (l) => (LEVEL_KEY[l] ? at(LEVEL_KEY[l]) : undefined);
 
-/** Kurzfassung der effektiven Rechte für die Teamliste. */
+/** Summary of the effective rights for the team list. */
 function permSummary(u, modules) {
   if (u.role === 'owner' || u.role === 'admin') return html`<span class="muted">${at('settings.team.all_rights')}</span>`;
   const eff = u.effective_permissions || {};
@@ -746,7 +746,7 @@ async function renderTeam(body, ctx, container) {
         <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_user')}</th><th>${at('settings.team.th_role_perms')}</th><th></th></tr></thead>
         <tbody>${users.map((u) => {
           const editable = canManage && (u.role !== 'owner' || myRole === 'owner');
-          // Ohne Team-Verwaltung liefert die API nur Name und Rolle (keine E-Mail, keine Rechte)
+          // Without team administration the API returns only name and role (no email, no rights)
           return html`<tr><td>${u.name || u.email || at('settings.team.member_default')}${u.email ? html`<br><span class="muted">${u.email}</span>` : ''}</td>
           <td><strong>${roleLabel(u.role)}</strong>${u.effective_permissions || u.role === 'owner' || u.role === 'admin' ? html`<br>${permSummary(u, modules)}` : ''}</td>
           <td class="right" style="white-space:nowrap">${editable ? html`<button class="btn ghost sm" data-edituser="${u.id}" title="${at('settings.team.edit_title')}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deluser="${u.id}" title="${at('common.action.remove')}">${icon('trash', at('common.action.delete'))}</button>` : ''}</td></tr>`;
@@ -799,7 +799,7 @@ async function renderTeam(body, ctx, container) {
   const roleSelect = (current) =>
     html`<select name="role">${roleChoices.map(([v, labelKey, hintKey]) => html`<option value="${v}" ${v === current ? 'selected' : ''}>${at('settings.team.role_option', { label: at(labelKey), hint: at(hintKey) })}</option>`)}</select>`;
 
-  /** Rechte-Matrix: je Modul „Preset“ oder none/read/write; bei Owner/Admin ausgeblendet. */
+  /** Rights matrix: per module "Preset" or none/read/write; hidden for owner/admin. */
   const matrixHtml = (role, overrides = {}) => {
     if (role === 'owner' || role === 'admin') return html`<p class="muted">${at('settings.team.matrix_owner_admin')}</p>`;
     const preset = presets[role] || {};
@@ -824,8 +824,8 @@ async function renderTeam(body, ctx, container) {
   };
 
   /**
-   * Einladung erstellt: Hinweis, bei fehlendem Mailversand den Link zum Weitergeben zeigen. Für neue Adressen mit
-   * aktiver Mail-Bestätigung gibt der Server den Link nicht heraus (`link_withheld`).
+   * Invitation created: note; if mail sending is missing, show the link for passing on. For new addresses with active
+   * mail confirmation the server does not give out the link (`link_withheld`).
    */
   const showInvite = (inv) => {
     if (inv.mailed) {
@@ -921,7 +921,7 @@ async function renderTeam(body, ctx, container) {
 }
 
 const READ_SCOPE = (id) => (id === 'admin' ? 'none' : 'read');
-/** Kurzbezeichnung der Token-Rechte (null = wie der Ersteller). */
+/** Short label of the token rights (null = like the creator). */
 function scopeLabel(scopes, modules) {
   if (!scopes) return at('settings.api.scope.full');
   return modules.every((m) => scopes[m.id] === READ_SCOPE(m.id)) ? at('settings.api.scope.read') : at('settings.api.scope.custom');
@@ -1013,7 +1013,7 @@ async function renderApi(body, ctx, container) {
         el.querySelector('[data-save]').onclick = async () => {
           const created = (await api.post('/webhooks', formToObject(b2.querySelector('form')))).data;
           close();
-          // Signatur-Secret nur jetzt einmal anzeigen (danach nur noch die letzten Zeichen)
+          // Show the signature secret only this once (after that only the last characters)
           openModal({
             title: at('settings.api.toast.hook_created'),
             bodyHtml: html`<p class="muted">${at('settings.api.hook_secret_hint')}</p><div class="field"><input readonly value="${created.secret}" id="hook-secret"></div>`,
@@ -1070,7 +1070,7 @@ async function renderCustom(body, ctx, container) {
   }));
 }
 
-// Bezeichnung und Hinweis als Wörterbuchschlüssel (Text wird erst beim Rendern aufgelöst); `file` = Dateiname der Vorlage
+// Label and note as dictionary keys (text is resolved only when rendering); `file` = file name of the template
 const IMPORT_KINDS = [
   { kind: 'clients', labelKey: 'settings.import.kind.clients', hintKey: 'settings.import.hint.clients', file: 'kunden-vorlage.csv' },
   { kind: 'products', labelKey: 'settings.import.kind.products', hintKey: 'settings.import.hint.products', file: 'produkte-vorlage.csv' },
@@ -1149,7 +1149,7 @@ async function renderImport(body, container) {
   });
 }
 
-// Zahlungsarten der Anbieter-Karten: Schlüssel der Bezeichnung je Methode
+// Payment methods of the provider cards: key of the label per method
 const GATEWAY_METHOD_KEY = {
   credit_card: 'common.method.credit_card',
   sepa: 'common.method.sepa',
@@ -1294,7 +1294,7 @@ async function renderExport(body, ctx) {
 }
 
 /* ------------------------------------------------------------------ *
- * Datensicherung (nur Instanz-Admins, betrifft alle Firmen)
+ * Backups (instance admins only, concerns all companies)
  * ------------------------------------------------------------------ */
 const BACKUP_KIND = { manual: 'settings.backup.kind.manual', auto: 'settings.backup.kind.auto', 'pre-restore': 'settings.backup.kind.pre_restore', update: 'settings.backup.kind.update' };
 const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
@@ -1403,7 +1403,7 @@ async function renderBackup(body, ctx) {
   };
 }
 
-/** Bestätigung einer Wiederherstellung mit Passwort (und ggf. 2FA-Code). */
+/** Confirmation of a restore with the password (and the 2FA code, if used). */
 function confirmRestore(ctx, label, run, impactOf = '') {
   openModal({
     title: at('settings.restore.title'),
@@ -1418,8 +1418,9 @@ function confirmRestore(ctx, label, run, impactOf = '') {
     onMount({ el, close }) {
       const okBtn = $('[data-ok]', el);
       $('[data-cancel]', el).onclick = close;
-      // Was nach der Sicherung entstanden ist, fehlt danach: vorher zeigen. Der Knopf bleibt gesperrt, bis die Auswirkung
-      // bekannt ist und – bei Verlusten oder wenn sie sich nicht ermitteln lässt – ausdrücklich bestätigt wurde.
+      // Whatever was created after the backup is missing afterwards: show it first. The button stays locked until the
+      // effect
+      // is known and – if there are losses, or if they cannot be determined – has been confirmed explicitly.
       okBtn.disabled = true;
       const box = $('#rs-impact', el);
       if (impactOf) box.innerHTML = html`<p class="muted"><span class="spinner"></span> ${at('settings.restore.impact_loading')}</p>`;
@@ -1443,7 +1444,7 @@ function confirmRestore(ctx, label, run, impactOf = '') {
             bestaetigen(html`<p class="muted">${at('settings.restore.impact_unknown')}</p>`);
           } else {
             box.innerHTML = '';
-            okBtn.disabled = false; // nichts geht verloren
+            okBtn.disabled = false; // nothing is lost
           }
         }).catch(() => bestaetigen(html`<p class="muted">${at('settings.restore.impact_error')}</p>`));
       }
@@ -1484,9 +1485,12 @@ function confirmRestore(ctx, label, run, impactOf = '') {
 }
 
 /* ------------------------------------------------------------------ *
- * System & Fehler (Monitoring, nur Instanz-Admins)
+ * System & errors (monitoring, instance admins only)
  * ------------------------------------------------------------------ */
-/** DB-Zeitstempel ('YYYY-MM-DD HH:MM:SS', Serverzeit) unverändert als Datum (Sprache der Oberfläche) mit 'HH:MM'. */
+/**
+ * Database time stamp ('YYYY-MM-DD HH:MM:SS', server time) unchanged as a date (language of the interface) with
+ * 'HH:MM'.
+ */
 const dbTime = (v) => (v ? `${date(v)} ${String(v).slice(11, 16)}` : '–');
 
 function uptimeLabel(seconds) {
@@ -1587,23 +1591,23 @@ async function renderSystem(body, filter = '0') {
   });
 }
 
-/** Name und Beschreibung eines PDF-Designs in der Sprache der Oberfläche; unbekannte Designs zeigen den Text des Servers. */
+/** Name and description of a PDF design in the language of the interface; unknown designs show the server's text. */
 function designText(d, field) {
   const key = `settings.company.design.${d.id}.${field}`;
   const text = at(key);
   return text === key ? d[field] : text;
 }
 
-/** Rücksprung aus `#/settings?tab=company&back=#/invoices/7` – nur zu einem Beleg, nie zu fremden Adressen. */
+/** Way back from `#/settings?tab=company&back=#/invoices/7` – only to a document, never to foreign addresses. */
 function backTarget() {
   const back = new URLSearchParams(location.hash.split('?')[1] || '').get('back') || '';
   return /^#\/(invoices|quotes)\/\d+$/.test(back) ? back : '';
 }
 
-/** Felder je Prüfbefund (`need=phone,address`): aus der XRechnung-Prüfung oder aus der Rückfrage beim Ausstellen. */
+/** Fields per finding (`need=phone,address`): from the XRechnung check or from the question when issuing. */
 const NEED_FIELDS = { street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
 
-/** Kommt der Weg aus der XRechnung-Prüfung: fehlende Felder markieren, kurz erklären, zum ersten springen. */
+/** If the way comes from the XRechnung check: mark missing fields, explain briefly, jump to the first. */
 function markCompanyNeeds(body) {
   const need = (new URLSearchParams(location.hash.split('?')[1] || '').get('need') || '').split(',').filter((n) => NEED_FIELDS[n]);
   if (!need.length) return;

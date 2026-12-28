@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * E2E: Angebote führen Währung und Steuermodus; Umwandlung, Anzahlung und wiederkehrende Angebote übernehmen sie.
+ * E2E: quotes carry currency and tax mode; conversion, deposit and recurring quotes take them over.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -62,7 +62,7 @@ test('Angebot in Fremdwährung: Anzahlung und Schlussrechnung in derselben Währ
   assert.equal(inv.currency, 'USD');
   assert.ok(inv.items.some((it) => it.deposit_invoice_id === dep.data.data.id), 'Anzahlung wird angerechnet (gleiche Währung)');
 
-  // Ändern: Währung bleibt ohne Angabe erhalten, kann aber gewechselt werden
+  // Change: the currency is kept if not given, but can be switched
   const other = (await a.post('/api/quotes', { client_id: deClient.id, currency: 'CHF', items })).data.data;
   assert.equal((await a.put(`/api/quotes/${other.id}`, { items })).data.data.currency, 'CHF');
   assert.equal((await a.put(`/api/quotes/${other.id}`, { currency: 'GBP', items })).data.data.currency, 'GBP');

@@ -41,13 +41,13 @@ test('Jede Operation besitzt responses', () => {
 
 test('Contract: jeder gemountete Router ist dokumentiert', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8');
-  // Optionaler Rechte-Guard zwischen Pfad und Router, z. B. `requireModule('invoices'), `
+  // Optional rights guard between path and router, e.g. `requireModule('invoices'), `
   const re = /(api|app)\.use\('([^']+)',\s*(?:requireModule\w*\('[^']*'(?:,\s*'[^']*')?\),\s*)?require\('\.\/routes\/([^']+)'\)\)/g;
   const paths = Object.keys(spec.paths);
   let m;
   let checked = 0;
   while ((m = re.exec(server))) {
-    const router = m[1]; // 'api' (geschützt, Basis /api) oder 'app' (absolute Route)
+    const router = m[1]; // 'api' (protected, base /api) or 'app' (absolute route)
     const mount = m[2];
     const full = router === 'api' ? '/api' + mount : mount;
     const prefixes =
@@ -65,7 +65,7 @@ test('Contract: jeder gemountete Router ist dokumentiert', () => {
   assert.ok(checked >= 25, `zu wenige Mounts gefunden: ${checked}`);
 });
 
-// Die Mobile App erzeugt ihren API-Client aus dieser Spec: Antworten brauchen ein Schema und die tatsächliche Hülle.
+// The mobile app generates its API client from this spec: responses need a schema and the actual envelope.
 const APP_PREFIXES = [
   '/api/auth',
   '/api/dashboard',
@@ -88,7 +88,7 @@ function resolve(schema) {
   return schema;
 }
 
-/** JSON-Schema der Erfolgsantwort (200/201) einer Operation. */
+/** JSON schema of an operation's success response (200/201). */
 function successSchema(p, method) {
   const responses = spec.paths[p][method].responses;
   const code = ['200', '201'].find((c) => responses[c]);
@@ -116,17 +116,17 @@ test('Standardressourcen antworten mit { data } bzw. { data, total, limit, offse
     const listSchema = successSchema(base, 'get');
     assert.equal(listSchema.properties.data.type, 'array', `${base}: data ist ein Array`);
     for (const key of ['total', 'limit', 'offset']) assert.ok(listSchema.properties[key], `${base}: ${key} fehlt`);
-    // Nur diese Ressourcen haben ein Einzel-GET; bei den übrigen darf die Spec keines behaupten
+    // Only these resources have a single GET; for the others the spec must not claim one
     const hasGetOne = ['/api/clients', '/api/invoices', '/api/quotes', '/api/payments'].includes(base);
     assert.equal(!!spec.paths[`${base}/{id}`].get, hasGetOne, `${base}/{id}: GET in der Spec nur, wenn es die Route gibt`);
     if (hasGetOne) assert.ok(successSchema(`${base}/{id}`, 'get').properties.data, `${base}/{id}: Hülle { data } fehlt`);
     assert.deepEqual(successSchema(`${base}/{id}`, 'delete').properties.ok.enum, [true], `${base}: DELETE liefert { ok }`);
   }
-  // Abweichungen: Ausgaben (total = Summe) und Zeiten (Summen über alle Treffer)
+  // Deviations: expenses (total = sum) and times (totals over all hits)
   assert.equal(successSchema('/api/expenses', 'get').properties.total.type, 'number');
   assert.ok(successSchema('/api/expenses', 'get').properties.count);
   assert.ok(successSchema('/api/time', 'get').properties.total_minutes);
-  // Nicht paginierte Listen haben keine Seitenfelder
+  // Lists that are not paginated have no paging fields
   assert.equal(successSchema('/api/projects', 'get').properties.total, undefined);
 });
 

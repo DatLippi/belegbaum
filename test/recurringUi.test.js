@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Dialog „Wiederkehrende Rechnung/Angebot“: Positionen sind am Handy beschriftet und umbrechen wie im Beleg-Editor.
- * Früher legte ein Inline-Stil die Spalten fest; er schlug die Handy-Regel, und Menge, Preis und USt. waren
- * nur 27 bis 52 px breit und ohne Beschriftung.
+ * Dialog "Wiederkehrende Rechnung/Angebot": on phones items are labelled and wrap as in the document editor.
+ * An inline style used to fix the columns; it beat the phone rule, and quantity, price and VAT were
+ * only 27 to 52 px wide and without a label.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ test('wiederkehrende Positionen: jedes Zahlenfeld hat eine Beschriftung, kein In
 
 test('wiederkehrende Positionen: unter 900 px zwei Spalten wie im Beleg-Editor', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'public/css/app.css'), 'utf8');
-  // Der Block unter 900 px, der die Positionen des Beleg-Editors umbricht
+  // The block below 900 px that wraps the items of the document editor
   const block = css.split('@media').find((b) => b.startsWith(' (max-width: 900px)') && b.includes('.item-head { display: none; }'));
   assert.ok(block, 'Handy-Regel für Positionen vorhanden');
   assert.match(block, /\.item-row\.item-row-short[^{]*\{ grid-template-columns: 1fr 1fr;/);

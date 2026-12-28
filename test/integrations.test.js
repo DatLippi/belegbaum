@@ -59,6 +59,6 @@ test('BELEGBAUM_GATEWAYS beschränkt die angebotenen Anbieter', (t) => {
   assert.deepEqual(gateways.list().map((g) => g.id), ['bank_transfer']);
   assert.equal(gateways.allowed('stripe'), false);
   assert.equal(gateways.allowed('paypal'), false);
-  // ältere Zahlungsvorgänge behalten ihre Bezeichnung
+  // older payment attempts keep their label
   assert.equal(gateways.get('stripe').id, 'stripe');
 });

@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Unit-Tests für Push (ADR-0012): Zugangsdaten, signiertes Zugriffs-Token, Versand an FCM, Fehlerbehandlung, Nachrichteninhalt.
- * Empfänger und Auslöser mit Datenbank prüft `test/integration/http-push.integration.test.js`.
+ * Unit tests for push (ADR-0012): credentials, signed access token, sending to FCM, error handling, message content.
+ * `test/integration/http-push.integration.test.js` checks recipients and triggers with the database.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +16,7 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLen
 const credentialsJson = (extra = {}) =>
   JSON.stringify({ project_id: 'belegbaum-test', client_email: 'push@belegbaum-test.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://evil.example/token', ...extra });
 
-/** Umgebung setzen, Zwischenspeicher leeren, Übertragung ersetzen; danach alles zurück. */
+/** Set the environment, empty the cache, replace the transport; afterwards everything back. */
 function withPush(t, env, transport) {
   const before = process.env.BELEGBAUM_FCM_CREDENTIALS;
   if (env === undefined) delete process.env.BELEGBAUM_FCM_CREDENTIALS;
@@ -75,7 +75,7 @@ test('Versand: signiertes Konto-JWT holt ein Zugriffs-Token, die Nachricht geht 
   assert.equal(outcome, 'ok');
   assert.equal(calls.length, 2);
 
-  // Token-Anfrage: feste Adresse (nicht die der Datei), Grant-Typ, Signatur prüfbar mit dem öffentlichen Schlüssel
+  // Token request: fixed address (not the one from the file), grant type, signature verifiable with the public key
   const form = new URLSearchParams(calls[0].body);
   assert.equal(form.get('grant_type'), 'urn:ietf:params:oauth:grant-type:jwt-bearer');
   const [head, claims, sig] = form.get('assertion').split('.');
@@ -87,7 +87,7 @@ test('Versand: signiertes Konto-JWT holt ein Zugriffs-Token, die Nachricht geht 
   assert.ok(c.exp - c.iat <= 3600);
   assert.ok(crypto.verify('RSA-SHA256', Buffer.from(`${head}.${claims}`), publicKey, Buffer.from(sig, 'base64url')));
 
-  // Sendeanfrage
+  // Send request
   assert.equal(calls[1].url, 'https://fcm.googleapis.com/v1/projects/belegbaum-test/messages:send');
   assert.equal(calls[1].headers.Authorization, 'Bearer ya29.test');
   const body = JSON.parse(calls[1].body);
@@ -171,7 +171,7 @@ test('Nachricht: nur Ereignis, Firma und ID; Texte in der Sprache des Geräts, o
   assert.equal(en.title, 'Quote accepted');
   assert.equal(push.buildMessage('quote_accepted', 7, undefined, 'fr').title, 'Angebot angenommen', 'unbekannte Sprache: Deutsch');
 
-  // Unbekannte Entität oder nicht ganzzahlige ID gelangen nicht in die Nachricht
+  // An unknown entity or a non-integer ID does not get into the message
   assert.deepEqual(push.buildMessage('payment_received', 7, { entity: 'client; DROP', id: 1 }, 'de').data, { event: 'payment_received', company_id: '7' });
   assert.deepEqual(push.buildMessage('invoice_overdue', 7, { entity: 'invoices', id: 1.5 }, 'de').data, { event: 'invoice_overdue', company_id: '7', entity: 'invoices' });
   for (const id of push.EVENT_IDS) {
