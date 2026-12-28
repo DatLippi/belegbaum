@@ -31,6 +31,8 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- The API specification (`GET /api/openapi.json`) and its page `/docs` are English, including the names of the groups
+  (tags). Paths, fields and status codes are unchanged.
 - The files an operator works with are English: `.env.example`, Docker and Compose files, workflows, shell scripts, the
   log lines and start warnings of the server and the help texts of the metrics. Names and values of settings are
   unchanged. If you filter logs for a German text, adjust the filter.

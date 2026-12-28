@@ -20,16 +20,16 @@ const q = (name, description, schema = { type: 'string' }) => ({ name, in: 'quer
 const p = (name, description = 'ID') => ({ name, in: 'path', required: true, description, schema: { type: 'integer' } });
 
 const listParams = [
-  q('q', 'Volltextsuche'),
-  q('from', 'Datum von (YYYY-MM-DD)', { type: 'string', format: 'date' }),
-  q('to', 'Datum bis (YYYY-MM-DD)', { type: 'string', format: 'date' }),
-  q('sort', 'Sortierfeld'),
-  q('dir', 'Sortierrichtung (asc|desc)'),
+  q('q', 'Full-text search'),
+  q('from', 'Date from (YYYY-MM-DD)', { type: 'string', format: 'date' }),
+  q('to', 'Date to (YYYY-MM-DD)', { type: 'string', format: 'date' }),
+  q('sort', 'Sort field'),
+  q('dir', 'Sort direction (asc|desc)'),
 ];
 /** Paging of the paginated lists (without `limit` all rows are returned, `limit` and `offset` are then empty/0). */
 const pageParams = [
-  q('limit', 'Seitengröße (ohne Angabe: alle Zeilen)', { type: 'integer', minimum: 1 }),
-  q('offset', 'Versatz', { type: 'integer', minimum: 0 }),
+  q('limit', 'Page size (without it: all rows)', { type: 'integer', minimum: 1 }),
+  q('offset', 'Offset', { type: 'integer', minimum: 0 }),
 ];
 
 /** Response envelope for a single object: `{ data: T }`. */
@@ -41,8 +41,8 @@ const list = (schema, extra = {}) => ({
   properties: { data: { type: 'array', items: schema }, ...extra },
 });
 const pageMeta = {
-  total: { type: 'integer', description: 'Anzahl aller Treffer (ohne `limit`)' },
-  limit: { type: 'integer', nullable: true, description: '`null`, wenn ohne `limit` abgefragt wurde' },
+  total: { type: 'integer', description: 'Number of all matches (without `limit`)' },
+  limit: { type: 'integer', nullable: true, description: '`null` if queried without `limit`' },
   offset: { type: 'integer' },
 };
 const page = (schema, extra = {}) => list(schema, { ...pageMeta, ...extra });
@@ -50,19 +50,19 @@ const page = (schema, extra = {}) => list(schema, { ...pageMeta, ...extra });
 /** Sync for the mobile app (ADR-0011): only rows changed since a point in time, and the state for the next sync. */
 const updatedSinceParam = q(
   'updated_since',
-  'Nur seit diesem Zeitpunkt (ISO 8601) geänderte Zeilen; die Antwort enthält dann `server_time` für den nächsten Abgleich. ' +
-    'Mit etwa 60 Sekunden Abstand vor `server_time` nachfragen; doppelt gelieferte Zeilen sind unschädlich. Gelöschte Zeilen: `GET /api/sync/deleted`. ' +
-    'Zeitzonen-Versatz als `Z` oder URL-kodiert (`%2B02:00`) angeben, ein rohes `+` wird in der Query zum Leerzeichen.'
+  'Only rows changed since this point in time (ISO 8601); the response then contains `server_time` for the next sync. ' +
+    'Ask again with about 60 seconds of overlap before `server_time`; rows delivered twice do no harm. Deleted rows: `GET /api/sync/deleted`. ' +
+    'Give the time zone offset as `Z` or URL-encoded (`%2B02:00`); a raw `+` becomes a space in the query.'
 );
-const serverTimeSchema = { type: 'string', description: 'Nur mit `updated_since`: Datenbankzeit vor der Abfrage, Stand für den nächsten Abgleich' };
+const serverTimeSchema = { type: 'string', description: 'Only with `updated_since`: database time before the query, the state for the next sync' };
 /** Conflict check (ADR-0011): the `updated_at` state that the caller changed. */
 const ifMatchParam = {
   name: 'If-Match',
   in: 'header',
   required: false,
   description:
-    'Der `updated_at`-Stand des Datensatzes, so wie die API ihn lieferte (mit oder ohne Anführungszeichen); alternativ `expected_updated_at` im Körper. ' +
-    'Hat sich der Datensatz inzwischen geändert, antwortet der Server mit 409 und dem aktuellen Stand in `current`. Ohne Angabe gilt „letzter Schreiber gewinnt“.',
+    'The `updated_at` state of the record exactly as the API delivered it (with or without quotation marks); alternatively `expected_updated_at` in the body. ' +
+    'If the record has changed in the meantime, the server answers with 409 and the current state in `current`. Without it, the last writer wins.',
   schema: { type: 'string' },
 };
 
@@ -72,7 +72,7 @@ const ifMatchParam = {
 const schemas = {
   ApiError: {
     type: 'object',
-    properties: { error: { type: 'string', example: 'Nicht angemeldet' } },
+    properties: { error: { type: 'string', example: 'Not signed in' } },
   },
   Client: {
     type: 'object',
@@ -90,28 +90,28 @@ const schemas = {
       postal_code: { type: 'string' },
       country: { type: 'string' },
       vat_number: { type: 'string' },
-      buyer_reference: { type: 'string', description: 'Leitweg-ID bzw. Käuferreferenz für die XRechnung (BT-10; bei Behörden Pflicht)' },
+      buyer_reference: { type: 'string', description: 'Leitweg-ID or buyer reference for the XRechnung (BT-10; mandatory for public authorities)' },
       currency: { type: 'string', example: 'EUR' },
       tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export'] },
       portal_enabled: { type: 'boolean' },
       notes: { type: 'string' },
       archived: { type: 'boolean' },
-      group_id: { type: 'integer', nullable: true, description: 'Kundengruppe' },
+      group_id: { type: 'integer', nullable: true, description: 'Client group' },
       custom: { type: 'object', additionalProperties: true },
       open_balance: {
         type: 'number',
         readOnly: true,
         description:
-          'Nur in der Liste und im Einzelabruf, nur mit Leserecht auf Rechnungen: offener Betrag über alle Rechnungen des Kunden ' +
-          '(in der Liste ohne Entwürfe und Stornos, im Einzelabruf ohne Stornos).',
+          'Only in the list and for a single client, only with read right for invoices: open amount across all invoices of the client ' +
+          '(in the list without drafts and cancelled invoices, for a single client without cancelled ones).',
       },
-      invoice_count: { type: 'integer', readOnly: true, description: 'Nur in der Liste, nur mit Leserecht auf Rechnungen: Anzahl der Rechnungen (ohne Entwürfe und Stornos)' },
-      total_invoiced: { type: 'number', readOnly: true, description: 'Nur im Einzelabruf, nur mit Leserecht auf Rechnungen: Summe aller Rechnungen (ohne Stornos)' },
-      total_paid: { type: 'number', readOnly: true, description: 'Nur im Einzelabruf, nur mit Leserecht auf Rechnungen: bezahlte Summe (ohne Stornos)' },
+      invoice_count: { type: 'integer', readOnly: true, description: 'Only in the list, only with read right for invoices: number of invoices (without drafts and cancelled ones)' },
+      total_invoiced: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total of all invoices (without cancelled ones)' },
+      total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid (without cancelled invoices)' },
       invoices: {
         type: 'array',
         readOnly: true,
-        description: 'Nur im Einzelabruf, nur mit Leserecht auf Rechnungen',
+        description: 'Only for a single client, only with read right for invoices',
         items: {
           type: 'object',
           properties: {
@@ -129,7 +129,7 @@ const schemas = {
       quotes: {
         type: 'array',
         readOnly: true,
-        description: 'Nur im Einzelabruf, nur mit Leserecht auf Angebote',
+        description: 'Only for a single client, only with read right for quotes',
         items: {
           type: 'object',
           properties: {
@@ -141,7 +141,7 @@ const schemas = {
           },
         },
       },
-      payments: { type: 'array', readOnly: true, description: 'Nur im Einzelabruf, nur mit Leserecht auf Zahlungen', items: { $ref: '#/components/schemas/Payment' } },
+      payments: { type: 'array', readOnly: true, description: 'Only for a single client, only with read right for payments', items: { $ref: '#/components/schemas/Payment' } },
     },
   },
   ClientGroup: {
@@ -149,7 +149,7 @@ const schemas = {
     properties: {
       id: { type: 'integer', readOnly: true },
       name: { type: 'string' },
-      discount: { type: 'number', description: 'Gruppenrabatt in % auf den Listenpreis (0–100)' },
+      discount: { type: 'number', description: 'Group discount in % on the list price (0–100)' },
       client_count: { type: 'integer', readOnly: true },
     },
   },
@@ -178,7 +178,7 @@ const schemas = {
       tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export'] },
       portal_enabled: { type: 'boolean' },
       notes: { type: 'string' },
-      group_id: { type: 'integer', nullable: true, description: 'Kundengruppe (muss zur Firma gehören)' },
+      group_id: { type: 'integer', nullable: true, description: 'Client group (must belong to the company)' },
       custom: { type: 'object', additionalProperties: true },
     },
   },
@@ -200,15 +200,15 @@ const schemas = {
     type: 'object',
     properties: {
       product_id: { type: 'integer', nullable: true },
-      description: { type: 'string', description: 'Fehlt sie bei gesetzter product_id: „Name – Beschreibung“ des Produkts' },
+      description: { type: 'string', description: 'If missing and product_id is set: “name – description” of the product' },
       quantity: { type: 'number', example: 1 },
       unit_price: {
         type: 'number',
         example: 100,
-        description: 'Fehlt er bei gesetzter product_id, setzt der Server den Preis für den Kunden ein: Kundenpreis → Gruppenpreis → Listenpreis abzgl. Gruppenrabatt',
+        description: 'If missing and product_id is set, the server fills in the price for the client: client price → group price → list price less the group discount',
       },
-      tax_rate: { type: 'number', example: 19, description: 'Fehlt er bei gesetzter product_id: Steuersatz des Produkts' },
-      discount: { type: 'number', description: 'Rabatt in Prozent', example: 0 },
+      tax_rate: { type: 'number', example: 19, description: 'If missing and product_id is set: tax rate of the product' },
+      discount: { type: 'number', description: 'Discount in percent', example: 0 },
     },
   },
   DocumentItem: {
@@ -224,7 +224,7 @@ const schemas = {
             type: 'integer',
             nullable: true,
             readOnly: true,
-            description: 'Nur Rechnungen: Abzugszeile für diese Anzahlungsrechnung (serverseitig geführt, im Body ignoriert)',
+            description: 'Invoices only: deduction line for this deposit invoice (maintained by the server, ignored in the body)',
           },
         },
       },
@@ -235,7 +235,7 @@ const schemas = {
     required: ['client_id'],
     properties: {
       client_id: { type: 'integer' },
-      number: { type: 'string', description: 'Leer = automatische Nummer' },
+      number: { type: 'string', description: 'Empty = automatic number' },
       po_number: { type: 'string' },
       invoice_date: { type: 'string', format: 'date' },
       due_date: { type: 'string', format: 'date', nullable: true },
@@ -269,21 +269,21 @@ const schemas = {
           balance: { type: 'number', readOnly: true },
           public_token: { type: 'string', readOnly: true },
           effective_status: { type: 'string', readOnly: true },
-          is_deposit: { type: 'boolean', readOnly: true, description: 'Anzahlungs-/Abschlagsrechnung' },
-          deposit_quote_id: { type: 'integer', nullable: true, readOnly: true, description: 'Angebot der Anzahlung' },
+          is_deposit: { type: 'boolean', readOnly: true, description: 'Deposit or progress invoice' },
+          deposit_quote_id: { type: 'integer', nullable: true, readOnly: true, description: 'Quote of the deposit' },
           deposit_quote_number: { type: 'string', nullable: true, readOnly: true },
-          deposit_applied_to: { type: 'integer', nullable: true, readOnly: true, description: 'Schlussrechnung, in der die Anzahlung angerechnet ist' },
+          deposit_applied_to: { type: 'integer', nullable: true, readOnly: true, description: 'Final invoice to which the deposit was applied' },
           deposit_applied_to_number: { type: 'string', nullable: true, readOnly: true },
           applied_deposits: {
             type: 'array',
             readOnly: true,
-            description: 'In dieser Schlussrechnung angerechnete Anzahlungsrechnungen',
+            description: 'Deposit invoices applied to this final invoice',
             items: ref('DepositSummary'),
           },
           available_deposits: {
             type: 'array',
             readOnly: true,
-            description: 'Nur GET /api/invoices/{id} bei Entwürfen: anrechenbare Anzahlungen (gleicher Kunde/Währung, versendet)',
+            description: 'Only GET /api/invoices/{id} for drafts: deposits that can be applied (same client/currency, sent)',
             items: ref('DepositSummary'),
           },
           client: ref('Client'),
@@ -317,12 +317,12 @@ const schemas = {
       quote_date: { type: 'string', format: 'date' },
       valid_until: { type: 'string', format: 'date', nullable: true },
       status: { type: 'string', enum: ['draft', 'sent', 'approved', 'expired', 'converted'] },
-      currency: { type: 'string', description: 'Leer = Firmenwährung; wird bei Umwandlung und Anzahlung übernommen' },
+      currency: { type: 'string', description: 'Empty = company currency; carried over on conversion and to deposits' },
       tax_mode: {
         type: 'string',
         nullable: true,
         enum: ['standard', 'reverse_charge', 'intra_eu', 'export', null],
-        description: 'Leer = Steuermodus des Kunden bzw. der Firma; wird bei Umwandlung und Anzahlung übernommen. null nur bei Altbestand.',
+        description: 'Empty = tax mode of the client or the company; carried over on conversion and to deposits. null only for old records.',
       },
       discount: { type: 'number' },
       is_amount_discount: { type: 'boolean' },
@@ -345,8 +345,8 @@ const schemas = {
           total: { type: 'number', readOnly: true },
           public_token: { type: 'string', readOnly: true },
           converted_invoice_id: { type: 'integer', readOnly: true },
-          deposits: { type: 'array', readOnly: true, description: 'Nur GET /api/quotes/{id}: Anzahlungsrechnungen zum Angebot', items: ref('DepositSummary') },
-          deposit_remaining: { type: 'number', readOnly: true, description: 'Nur GET /api/quotes/{id}: noch offener Nettobetrag für Anzahlungen' },
+          deposits: { type: 'array', readOnly: true, description: 'Only GET /api/quotes/{id}: deposit invoices for the quote', items: ref('DepositSummary') },
+          deposit_remaining: { type: 'number', readOnly: true, description: 'Only GET /api/quotes/{id}: net amount still available for deposits' },
           client: ref('Client'),
           items: { type: 'array', items: ref('DocumentItem') },
         },
@@ -358,7 +358,7 @@ const schemas = {
     required: ['client_id', 'amount'],
     properties: {
       client_id: { type: 'integer' },
-      invoice_id: { type: 'integer', nullable: true, description: 'Ohne Angabe wird automatisch verrechnet' },
+      invoice_id: { type: 'integer', nullable: true, description: 'Allocated automatically if not given' },
       payment_date: { type: 'string', format: 'date' },
       amount: { type: 'number', example: 50 },
       method: {
@@ -388,7 +388,7 @@ const schemas = {
       currency: { type: 'string' },
       notes: { type: 'string' },
       billable: { type: 'boolean' },
-      document_number: { type: 'string', description: 'Belegnummer (Rechnungsnummer des Lieferanten)' },
+      document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
     },
   },
   Expense: {
@@ -403,7 +403,7 @@ const schemas = {
             type: 'object',
             nullable: true,
             readOnly: true,
-            description: 'Eingelesene E-Rechnung (Format, Lieferant, Steuer, Positionen, Hinweise, Prüfsumme des Originals); null bei manuell erfassten Ausgaben',
+            description: 'E-invoice as read (format, vendor, tax, line items, notes, checksum of the original); null for expenses entered by hand',
           },
         },
       },
@@ -481,8 +481,8 @@ const schemas = {
       billable: { type: 'boolean' },
       hourly_rate: { type: 'number' },
       status: { type: 'string', enum: ['open', 'in_progress', 'done'] },
-      assigned_user_id: { type: 'integer', nullable: true, description: 'Zuständige Person (Benutzer-ID eines Mitglieds der Firma, sonst 400); null = nicht zugewiesen' },
-      sort_order: { type: 'integer', readOnly: true, description: 'Position in der Board-Spalte (nur über PUT /api/tasks/reorder änderbar)' },
+      assigned_user_id: { type: 'integer', nullable: true, description: 'Assigned person (user ID of a member of the company, otherwise 400); null = not assigned' },
+      sort_order: { type: 'integer', readOnly: true, description: 'Position in the board column (can only be changed via PUT /api/tasks/reorder)' },
     },
   },
   Task: {
@@ -492,8 +492,8 @@ const schemas = {
         type: 'object',
         properties: {
           id: { type: 'integer', readOnly: true },
-          assigned_name: { type: 'string', nullable: true, readOnly: true, description: 'Name der zuständigen Person (keine E-Mail-Adresse)' },
-          project_name: { type: 'string', nullable: true, readOnly: true, description: 'Nur GET /api/tasks' },
+          assigned_name: { type: 'string', nullable: true, readOnly: true, description: 'Name of the assigned person (no email address)' },
+          project_name: { type: 'string', nullable: true, readOnly: true, description: 'Only GET /api/tasks' },
         },
       },
     ],
@@ -505,31 +505,31 @@ const schemas = {
       name: { type: 'string' },
       email: { type: 'string' },
       vat_number: { type: 'string', description: 'USt-IdNr.' },
-      tax_number: { type: 'string', description: 'Steuernummer (auf Belegen und in der XRechnung als BT-32)' },
-      bank_details: { type: 'string', description: 'Bankverbindung als Freitext; eine gültige IBAN (und BIC) daraus wird in die XRechnung übernommen' },
+      tax_number: { type: 'string', description: 'Tax number (on documents and in the XRechnung as BT-32)' },
+      bank_details: { type: 'string', description: 'Bank details as free text; a valid IBAN (and BIC) in it is used in the XRechnung' },
       zugferd: {
         type: 'boolean',
-        description: 'Rechnungs-PDFs als ZUGFeRD/Factur-X (PDF/A-3b mit eingebetteter E-Rechnung `factur-x.xml`, Profil EN 16931) – gilt für Download, E-Mail, Kundenportal und öffentlichen Link',
+        description: 'Invoice PDFs as ZUGFeRD/Factur-X (PDF/A-3b with an embedded e-invoice `factur-x.xml`, profile EN 16931) – applies to download, email, customer portal and public link',
       },
       currency: { type: 'string' },
       locale: { type: 'string', enum: ['de', 'en'] },
-      brand_color: { type: 'string', description: 'White-Label-Markenfarbe' },
-      pdf_design: { type: 'string', enum: ['classic', 'modern', 'compact'], description: 'PDF-Design der Belege (Standard: classic); ungültige Werte werden mit 400 abgelehnt' },
-      logo: { type: 'string', description: 'Logo als PNG-/JPEG-Data-URL' },
+      brand_color: { type: 'string', description: 'White-label brand colour' },
+      pdf_design: { type: 'string', enum: ['classic', 'modern', 'compact'], description: 'PDF design of the documents (default: classic); invalid values are rejected with 400' },
+      logo: { type: 'string', description: 'Logo as a PNG/JPEG data URL' },
       lock_date: {
         type: 'string',
         format: 'date',
         nullable: true,
         description:
-          'GoBD-Periodensperre (Stichtag). Nur vorwärts: später immer; früher oder leer (aufheben) nur durch den Eigentümer, nicht per API-Token, binnen 24 h nach dem Setzen und mit `lock_reason` – danach festgeschrieben (423).',
+          'GoBD period lock (cut-off date). Forward only: later at any time; earlier or empty (lift it) only by the owner, not via API token, within 24 h after setting it and with `lock_reason` – after that it is final (423).',
       },
       lock_note: { type: 'string' },
-      lock_reason: { type: 'string', writeOnly: true, description: 'Pflichtgrund für das Vorverlegen/Aufheben der Periodensperre (wird protokolliert)' },
-      lock_date_set_at: { type: 'string', format: 'date-time', nullable: true, readOnly: true, description: 'Zeitpunkt der letzten Verschiebung der Sperre (Beginn der 24-h-Korrekturfrist)' },
-      reminder_before_enabled: { type: 'boolean', description: 'Zahlungserinnerung vor Fälligkeit aktiv' },
-      reminder_before_days: { type: 'integer', description: 'Vorlauf in Tagen' },
-      dunning_interest_rate: { type: 'number', description: 'Verzugszinssatz in % p. a. (0 = keine Zinsen; wird in der Mahnung mitgeteilt, nicht in die Rechnung gebucht)' },
-      track_email_opens: { type: 'boolean', description: 'E-Mail-Öffnungs-Tracking (Zähl-Pixel); Standard: aus, Einwilligung/Datenschutzerklärung beachten' },
+      lock_reason: { type: 'string', writeOnly: true, description: 'Mandatory reason for moving back or lifting the period lock (is logged)' },
+      lock_date_set_at: { type: 'string', format: 'date-time', nullable: true, readOnly: true, description: 'Time of the last change of the lock (start of the 24 h correction window)' },
+      reminder_before_enabled: { type: 'boolean', description: 'Payment reminder before the due date active' },
+      reminder_before_days: { type: 'integer', description: 'Lead time in days' },
+      dunning_interest_rate: { type: 'number', description: 'Interest on arrears in % p.a. (0 = no interest; stated in the dunning letter, not added to the invoice)' },
+      track_email_opens: { type: 'boolean', description: 'Tracking of email openings (tracking pixel); default: off, mind consent and the privacy policy' },
     },
   },
   LoginRequest: {
@@ -538,13 +538,13 @@ const schemas = {
     properties: {
       email: { type: 'string', format: 'email', example: 'demo@example.org' },
       password: { type: 'string', format: 'password', example: 'demo1234' },
-      totp: { type: 'string', description: '2FA-Code, falls aktiviert' },
+      totp: { type: 'string', description: '2FA code if active' },
     },
   },
   Conflict: {
     type: 'object',
     required: ['error', 'code', 'current'],
-    description: 'Antwort 409 bei veraltetem Stand (siehe `If-Match`): der aktuelle Datensatz in der Form der Einzelabfrage.',
+    description: '409 response for an outdated state (see `If-Match`): the current record in the form of the single query.',
     properties: {
       error: { type: 'string' },
       code: { type: 'string', enum: ['conflict'] },
@@ -555,7 +555,7 @@ const schemas = {
     type: 'object',
     required: ['applied'],
     properties: {
-      payment_id: { type: 'integer', description: 'Nur bei Zahlung mit `invoice_id`' },
+      payment_id: { type: 'integer', description: 'Only for a payment with `invoice_id`' },
       applied: {
         type: 'array',
         items: {
@@ -567,13 +567,13 @@ const schemas = {
           },
         },
       },
-      remaining: { type: 'number', description: 'Nur bei Zahlung ohne `invoice_id`: nicht zugeordneter Rest' },
+      remaining: { type: 'number', description: 'Only for a payment without `invoice_id`: remainder that was not allocated' },
     },
   },
   Ok: { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean', enum: [true] } } },
   Timer: {
     type: 'object',
-    description: 'Laufender Zeit-Timer des Benutzers (höchstens einer je Firma)',
+    description: 'Running timer of the user (at most one per company)',
     properties: {
       id: { type: 'integer' },
       project_id: { type: 'integer', nullable: true },
@@ -582,19 +582,19 @@ const schemas = {
       description: { type: 'string' },
       billable: { type: 'boolean' },
       hourly_rate: { type: 'number' },
-      started_at: { type: 'string', description: 'Startzeit (Datenbank-Zeitstempel)' },
-      elapsed_seconds: { type: 'integer', description: 'Vergangene Sekunden seit dem Start (vom Server berechnet)' },
+      started_at: { type: 'string', description: 'Start time (database timestamp)' },
+      elapsed_seconds: { type: 'integer', description: 'Seconds elapsed since the start (calculated by the server)' },
     },
   },
   Attachment: {
     type: 'object',
     properties: {
       id: { type: 'integer' },
-      entity: { type: 'string', description: 'Objekttyp, z. B. `expense`, `invoice`, `client`' },
+      entity: { type: 'string', description: 'Object type, e.g. `expense`, `invoice`, `client`' },
       entity_id: { type: 'integer', nullable: true },
       original_name: { type: 'string' },
       mime: { type: 'string' },
-      size: { type: 'integer', description: 'Bytes (Upload höchstens 15 MB)' },
+      size: { type: 'integer', description: 'Bytes (upload at most 15 MB)' },
       created_at: { type: 'string' },
     },
   },
@@ -609,7 +609,7 @@ const schemas = {
   },
   Dashboard: {
     type: 'object',
-    description: 'Kennzahlen in Firmenwährung. Ohne Leserecht auf ein Modul steht der Wert auf `null` bzw. die Liste ist leer, das Modul steht in `hidden`.',
+    description: 'Key figures in company currency. Without the read right for a module the value is `null` or the list is empty, and the module is listed in `hidden`.',
     properties: {
       currency: { type: 'string' },
       kpis: {
@@ -631,7 +631,7 @@ const schemas = {
       },
       revenueByMonth: {
         type: 'array',
-        description: 'Die letzten 12 Monate, beginnend spätestens im Januar des laufenden Jahres',
+        description: 'The last 12 months, starting no later than January of the current year',
         items: { type: 'object', properties: { month: { type: 'string', example: '2026-10' }, revenue: { type: 'number' }, expenses: { type: 'number' } } },
       },
       recentInvoices: {
@@ -644,7 +644,7 @@ const schemas = {
             invoice_date: { type: 'string', format: 'date' },
             due_date: { type: 'string', format: 'date', nullable: true },
             status: { type: 'string' },
-            effective_status: { type: 'string', description: 'Aus Zahlungen und Fälligkeit abgeleitet (z. B. `overdue`, `partial`)' },
+            effective_status: { type: 'string', description: 'Derived from payments and due date (e.g. `overdue`, `partial`)' },
             total: { type: 'number' },
             balance: { type: 'number' },
             amount_paid: { type: 'number' },
@@ -680,7 +680,7 @@ const schemas = {
       failed: { type: 'integer' },
       items: {
         type: 'array',
-        description: 'Ergebnis je Beleg; bei Fehlern steht die Meldung in `error`',
+        description: 'Result per document; in case of errors the message is in `error`',
         items: {
           type: 'object',
           properties: { id: { type: 'integer' }, number: { type: 'string', nullable: true }, ok: { type: 'boolean' }, error: { type: 'string' } },
@@ -694,18 +694,18 @@ const schemas = {
     properties: {
       email: { type: 'string', format: 'email' },
       password: { type: 'string', format: 'password' },
-      totp: { type: 'string', description: '2FA-Code, falls aktiviert (Antwort 401 mit `totp_required: true`, wenn er fehlt)' },
-      device_name: { type: 'string', maxLength: 100, description: 'Gerätename für die Geräteliste, z. B. „Pixel 8“' },
+      totp: { type: 'string', description: '2FA code if active (401 response with `totp_required: true` if it is missing)' },
+      device_name: { type: 'string', maxLength: 100, description: 'Device name for the device list, e.g. “Pixel 8”' },
     },
   },
   AppTokens: {
     type: 'object',
     required: ['access_token', 'refresh_token', 'token_type', 'expires_in'],
     properties: {
-      access_token: { type: 'string', description: 'JWT für `Authorization: Bearer …`, 15 Minuten gültig' },
-      refresh_token: { type: 'string', description: 'Einmal-Token (`blr_…`) für `POST /api/auth/app/refresh`; wird bei jeder Erneuerung ersetzt' },
+      access_token: { type: 'string', description: 'JWT for `Authorization: Bearer …`, valid for 15 minutes' },
+      refresh_token: { type: 'string', description: 'Single-use token (`blr_…`) for `POST /api/auth/app/refresh`; replaced on every renewal' },
       token_type: { type: 'string', enum: ['Bearer'] },
-      expires_in: { type: 'integer', description: 'Gültigkeit des Zugriffs-Tokens in Sekunden' },
+      expires_in: { type: 'integer', description: 'Validity of the access token in seconds' },
     },
   },
   AppSession: {
@@ -716,7 +716,7 @@ const schemas = {
       created_at: { type: 'string', format: 'date-time' },
       last_used_at: { type: 'string', format: 'date-time' },
       expires_at: { type: 'string', format: 'date-time' },
-      current: { type: 'boolean', description: 'Sitzung der aktuellen Anfrage' },
+      current: { type: 'boolean', description: 'Session of the current request' },
     },
   },
 };
@@ -728,18 +728,18 @@ const paths = {};
 
 /* --- Operation (public) --- */
 paths['/api/health'] = {
-  get: { tags: ['Betrieb'], summary: 'Liveness-Check', security: [], responses: { 200: out('OK') } },
+  get: { tags: ['Operation'], summary: 'Liveness check', security: [], responses: { 200: out('OK') } },
 };
 paths['/api/ready'] = {
-  get: { tags: ['Betrieb'], summary: 'Readiness-Check (inkl. DB)', security: [], responses: { 200: out('Bereit'), 503: ERR('Nicht bereit oder Wartungsmodus') } },
+  get: { tags: ['Operation'], summary: 'Readiness check (incl. database)', security: [], responses: { 200: out('Ready'), 503: ERR('Not ready or maintenance mode') } },
 };
 paths['/api/metrics'] = {
   get: {
-    tags: ['Betrieb'],
-    summary: 'Prometheus-Metriken (Textformat 0.0.4)',
-    description: 'Authentifizierung per `Authorization: Bearer <BELEGBAUM_METRICS_TOKEN>`. Ohne gesetztes Token ist der Endpunkt deaktiviert (404). Bleibt im Wartungsmodus erreichbar.',
+    tags: ['Operation'],
+    summary: 'Prometheus metrics (text format 0.0.4)',
+    description: 'Authentication with `Authorization: Bearer <BELEGBAUM_METRICS_TOKEN>`. Without a token set, the endpoint is disabled (404). Stays reachable in maintenance mode.',
     security: [],
-    responses: { 200: { description: 'Metriken', content: { 'text/plain': { schema: { type: 'string' } } } }, 401: ERR('Token fehlt/falsch'), 404: ERR('Deaktiviert') },
+    responses: { 200: { description: 'Metrics', content: { 'text/plain': { schema: { type: 'string' } } } }, 401: ERR('Token missing or wrong'), 404: ERR('Disabled') },
   },
 };
 
@@ -747,12 +747,12 @@ paths['/api/metrics'] = {
 paths['/api/auth/register'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Konto + Firma registrieren',
+    summary: 'Register an account + company',
     description:
-      'Abschaltbar mit `BELEGBAUM_REGISTRATION=closed` (dann 403). Die E-Mail-Adresse wird kleingeschrieben gespeichert; ' +
-      'das Feld `token` in der Antwort ist veraltet – für Integrationen API-Tokens verwenden. Mit Mail-Bestätigung ' +
-      '(`BELEGBAUM_SMTP_HOST` oder `BELEGBAUM_REGISTRATION_VERIFY=1`) antwortet der Endpunkt für neue und bekannte Adressen ' +
-      'gleich mit `{ verify_required: true }` und setzt keine Sitzung; angemeldet wird erst über `POST /api/auth/verify`.',
+      'Can be switched off with `BELEGBAUM_REGISTRATION=closed` (then 403). The email address is stored in lower case; ' +
+      'the field `token` in the response is deprecated – use API tokens for integrations. With mail confirmation ' +
+      '(`BELEGBAUM_SMTP_HOST` or `BELEGBAUM_REGISTRATION_VERIFY=1`) the endpoint answers the same for new and known addresses, ' +
+      'with `{ verify_required: true }`, and sets no session; signing in only happens via `POST /api/auth/verify`.',
     security: [],
     requestBody: jsonBody(
       {
@@ -767,7 +767,7 @@ paths['/api/auth/register'] = {
       true
     ),
     responses: {
-      200: out('Registriert (ohne Mail-Bestätigung) bzw. `verify_required`', {
+      200: out('Registered (without mail confirmation) or `verify_required`', {
         type: 'object',
         properties: {
           user: { type: 'object', properties: { id: { type: 'integer' }, email: { type: 'string' }, name: { type: 'string' } } },
@@ -776,173 +776,173 @@ paths['/api/auth/register'] = {
           message: { type: 'string' },
         },
       }),
-      400: ERR('Ungültige Eingabe'),
-      403: ERR('Registrierung deaktiviert'),
+      400: ERR('Invalid input'),
+      403: ERR('Registration disabled'),
     },
   },
 };
 paths['/api/auth/verify'] = {
   post: {
     tags: ['Auth'],
-    summary: 'E-Mail-Adresse bestätigen (Link aus der Registrierungsmail und Passwort der Registrierung) und anmelden',
+    summary: 'Confirm the email address (link from the registration mail and password of the registration) and sign in',
     description:
-      'Bestätigt wird nur mit dem Link **und** dem Passwort der letzten Registrierung dieser Adresse; eine erneute ' +
-      'Registrierung einer noch unbestätigten Adresse ersetzt die Zugangsdaten und entwertet ältere Links. ' +
-      'Falsches Passwort: 400 mit `password_required: true`, der Link bleibt gültig.',
+      'Confirmation needs the link **and** the password of the latest registration of this address; registering an address ' +
+      'again that is not confirmed yet replaces the credentials and invalidates older links. ' +
+      'Wrong password: 400 with `password_required: true`, the link stays valid.',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['token', 'password'], properties: { token: { type: 'string' }, password: { type: 'string' } } }, true),
-    responses: { 200: out('Bestätigt und angemeldet', { type: 'object', properties: { user: { type: 'object' } } }), 400: ERR('Link ungültig oder abgelaufen, oder Passwort fehlt/passt nicht'), 429: ERR('Zu viele Versuche') },
+    responses: { 200: out('Confirmed and signed in', { type: 'object', properties: { user: { type: 'object' } } }), 400: ERR('Link invalid or expired, or password missing/not matching'), 429: ERR('Too many attempts') },
   },
 };
 paths['/api/auth/password/forgot'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Passwort vergessen: Link zum Zurücksetzen per Systemmail anfordern',
+    summary: 'Forgot password: request a reset link by system mail',
     description:
-      'Nur mit Mailserver der Instanz (`BELEGBAUM_SMTP_HOST`), sonst 404 mit `password_reset: false`; ob der Endpunkt ' +
-      'aktiv ist, steht in `GET /api/instance` (`password_reset`). Läuft auch mit `BELEGBAUM_OFFLINE=1` (Systemmail). ' +
-      'Antwortet für bekannte und unbekannte Adressen gleich mit `{ ok: true }` (keine Konto-Enumeration); der Link ' +
-      '`#/password-reset/<token>` gilt 60 Minuten und einmal, ein neuer entwertet ältere. Je Adresse höchstens 3 Mails ' +
-      'je Stunde (darüber gleiche Antwort ohne Mail), je IP 20 Anforderungen je Stunde.',
+      'Only with a mail server of the instance (`BELEGBAUM_SMTP_HOST`), otherwise 404 with `password_reset: false`; whether the endpoint ' +
+      'is active is shown by `GET /api/instance` (`password_reset`). Also works with `BELEGBAUM_OFFLINE=1` (system mail). ' +
+      'Answers the same for known and unknown addresses, with `{ ok: true }` (no account enumeration); the link ' +
+      '`#/password-reset/<token>` is valid for 60 minutes and once, a new one invalidates older ones. At most 3 mails per address ' +
+      'and hour (beyond that the same response without a mail), 20 requests per IP and hour.',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } }, true),
     responses: {
-      200: out('Angenommen (immer gleich)', ref('Ok')),
-      400: ERR('Ungültige E-Mail-Adresse'),
-      404: ERR('Nicht eingerichtet (kein Mailserver der Instanz)'),
-      429: ERR('Zu viele Anforderungen'),
+      200: out('Accepted (always the same)', ref('Ok')),
+      400: ERR('Invalid email address'),
+      404: ERR('Not set up (no mail server of the instance)'),
+      429: ERR('Too many requests'),
     },
   },
 };
 paths['/api/auth/password/reset'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Neues Passwort mit dem Link aus „Passwort vergessen“ setzen',
+    summary: 'Set a new password with the link from “Forgot password”',
     description:
-      'Gleiche Passwortregeln wie bei der Registrierung. Danach ist der Link verbraucht, offene Reset-Links des Kontos ' +
-      'verfallen, alle Sitzungen (Browser und App) enden, das Konto bekommt einen Hinweis per Mail. Es wird nicht ' +
-      'angemeldet; eine aktive Zwei-Faktor-Anmeldung bleibt bestehen und wird beim nächsten Login verlangt.',
+      'Same password rules as for registration. Afterwards the link is used up, open reset links of the account ' +
+      'expire, all sessions (browser and app) end, and the account gets a notice by mail. The user is not ' +
+      'signed in; active two-factor sign-in stays and is required at the next login.',
     security: [],
     requestBody: jsonBody(
-      { type: 'object', required: ['token', 'password'], properties: { token: { type: 'string', description: 'Token aus #/password-reset/<token>' }, password: { type: 'string', format: 'password', minLength: 8 } } },
+      { type: 'object', required: ['token', 'password'], properties: { token: { type: 'string', description: 'Token from #/password-reset/<token>' }, password: { type: 'string', format: 'password', minLength: 8 } } },
       true
     ),
     responses: {
-      200: out('Passwort gesetzt', ref('Ok')),
-      400: ERR('Link ungültig, abgelaufen oder benutzt; Passwort zu kurz oder zu schwach'),
-      404: ERR('Nicht eingerichtet (kein Mailserver der Instanz)'),
-      429: ERR('Zu viele Fehlversuche'),
+      200: out('Password set', ref('Ok')),
+      400: ERR('Link invalid, expired or used; password too short or too weak'),
+      404: ERR('Not set up (no mail server of the instance)'),
+      429: ERR('Too many failed attempts'),
     },
   },
 };
 paths['/api/auth/login'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Anmelden (JWT im HttpOnly-Cookie + Token)',
+    summary: 'Sign in (JWT in an HttpOnly cookie + token)',
     description:
-      'Bei aktiver 2FA ist `totp` nötig; jeder Code gilt nur einmal. Das Feld `token` in der Antwort ist veraltet – ' +
-      'für Integrationen API-Tokens verwenden.',
+      'With 2FA active, `totp` is required; every code is valid only once. The field `token` in the response is deprecated – ' +
+      'use API tokens for integrations.',
     security: [],
     requestBody: jsonBody(ref('LoginRequest'), true),
     responses: {
-      200: out('Angemeldet', {
+      200: out('Signed in', {
         type: 'object',
         properties: {
           user: { type: 'object', properties: { id: { type: 'integer' }, email: { type: 'string' }, name: { type: 'string' }, totp_enabled: { type: 'boolean' } } },
-          token: { type: 'string', deprecated: true, description: 'Veraltet – die Sitzung steckt im Cookie. Apps nutzen `POST /api/auth/app/login`.' },
+          token: { type: 'string', deprecated: true, description: 'Deprecated – the session is in the cookie. Apps use `POST /api/auth/app/login`.' },
         },
       }),
-      401: ERR('Falsche Zugangsdaten oder 2FA-Code nötig (`totp_required`)'),
+      401: ERR('Wrong credentials or 2FA code required (`totp_required`)'),
     },
   },
 };
 paths['/api/auth/app/login'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Anmelden für die Mobile App (Zugriffs-Token + Refresh-Token, kein Cookie)',
+    summary: 'Sign in for the mobile app (access token + refresh token, no cookie)',
     description:
-      'Gleiche Prüfung wie `POST /api/auth/login` (Login-Sperre, 2FA mit Einmal-Codes, Mail-Bestätigung). Das Zugriffs-Token ' +
-      'gilt 15 Minuten; erneuert wird über `POST /api/auth/app/refresh`. Die Firma wählt die App je Anfrage mit `X-Company-Id`.',
+      'Same checks as `POST /api/auth/login` (login lock, 2FA with single-use codes, mail confirmation). The access token ' +
+      'is valid for 15 minutes; it is renewed via `POST /api/auth/app/refresh`. The app selects the company per request with `X-Company-Id`.',
     security: [],
     requestBody: jsonBody(ref('AppLoginRequest'), true),
     responses: {
-      200: out('Angemeldet', { allOf: [ref('AppTokens'), { type: 'object', properties: { user: { type: 'object' } } }] }),
-      401: ERR('Falsche Zugangsdaten, mit Mail-Bestätigung auch „noch nicht bestätigt“ (gleiche Antwort), oder 2FA-Code nötig (`totp_required`)'),
-      429: ERR('Zu viele Fehlversuche'),
+      200: out('Signed in', { allOf: [ref('AppTokens'), { type: 'object', properties: { user: { type: 'object' } } }] }),
+      401: ERR('Wrong credentials, with mail confirmation also “not confirmed yet” (same response), or 2FA code required (`totp_required`)'),
+      429: ERR('Too many failed attempts'),
     },
   },
 };
 paths['/api/auth/app/refresh'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Zugriffs-Token erneuern (Refresh-Token wird ersetzt)',
+    summary: 'Renew the access token (the refresh token is replaced)',
     description:
-      'Jedes Refresh-Token gilt genau einmal. Wird ein bereits ersetztes Token erneut vorgelegt, sperrt der Server die ganze ' +
-      'Sitzung (abgegriffenes Token). Die App muss Erneuerungen daher nacheinander ausführen. Sitzungen laufen nach 30 Tagen ' +
-      'ohne Nutzung bzw. 180 Tagen nach der Anmeldung ab und enden bei Passwort-/E-Mail-Wechsel, 2FA-Änderung und „überall abmelden“.',
+      'Every refresh token is valid exactly once. If a token that was already replaced is presented again, the server locks the whole ' +
+      'session (stolen token). The app must therefore run renewals one after the other. Sessions expire after 30 days ' +
+      'without use or 180 days after signing in, and end when password, email or 2FA change and with “sign out everywhere”.',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['refresh_token'], properties: { refresh_token: { type: 'string' } } }, true),
-    responses: { 200: out('Neues Token-Paar', ref('AppTokens')), 401: ERR('Sitzung abgelaufen oder gesperrt') },
+    responses: { 200: out('New pair of tokens', ref('AppTokens')), 401: ERR('Session expired or locked') },
   },
 };
 paths['/api/auth/app/logout'] = {
   post: {
     tags: ['Auth'],
-    summary: 'App-Sitzung beenden (mit dem Refresh-Token)',
+    summary: 'End the app session (with the refresh token)',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['refresh_token'], properties: { refresh_token: { type: 'string' } } }, true),
-    responses: { 200: out('Abgemeldet', ref('Ok')) },
+    responses: { 200: out('Signed out', ref('Ok')) },
   },
 };
 paths['/api/auth/app/sessions'] = {
   get: {
     tags: ['Auth'],
-    summary: 'Angemeldete Geräte (App-Sitzungen) des Benutzers',
-    description: 'Nur mit echter Sitzung, nicht per API-Token.',
+    summary: 'Signed-in devices (app sessions) of the user',
+    description: 'Only with a real session, not via API token.',
     responses: {
-      200: out('Geräte', { type: 'object', properties: { data: { type: 'array', items: ref('AppSession') } } }),
-      401: ERR('Nicht angemeldet'),
-      403: ERR('Per API-Token nicht erlaubt'),
+      200: out('Devices', { type: 'object', properties: { data: { type: 'array', items: ref('AppSession') } } }),
+      401: ERR('Not signed in'),
+      403: ERR('Not allowed via API token'),
     },
   },
 };
 paths['/api/auth/app/sessions/{id}'] = {
   delete: {
     tags: ['Auth'],
-    summary: 'Gerät abmelden (App-Sitzung beenden)',
+    summary: 'Sign out a device (end the app session)',
     parameters: [p('id')],
-    responses: { 200: out('Beendet', ref('Ok')), 403: ERR('Per API-Token nicht erlaubt'), 404: ERR('Sitzung nicht gefunden') },
+    responses: { 200: out('Ended', ref('Ok')), 403: ERR('Not allowed via API token'), 404: ERR('Session not found') },
   },
 };
 paths['/api/auth/logout'] = {
-  post: { tags: ['Auth'], summary: 'Abmelden (mit einem App-Zugriffs-Token endet auch die App-Sitzung)', responses: { 200: out('Abgemeldet', ref('Ok')) } },
+  post: { tags: ['Auth'], summary: 'Sign out (with an app access token the app session ends too)', responses: { 200: out('Signed out', ref('Ok')) } },
 };
 paths['/api/auth/logout-all'] = {
   post: {
     tags: ['Auth'],
-    summary: 'Überall abmelden (alle Sitzungen des Benutzers beenden, auch die aktuelle)',
-    description: 'Nur mit echter Sitzung, nicht per API-Token.',
-    responses: { 200: out('Abgemeldet', ref('Ok')), 401: ERR('Nicht angemeldet'), 403: ERR('Per API-Token nicht erlaubt') },
+    summary: 'Sign out everywhere (end all sessions of the user, including the current one)',
+    description: 'Only with a real session, not via API token.',
+    responses: { 200: out('Signed out', ref('Ok')), 401: ERR('Not signed in'), 403: ERR('Not allowed via API token') },
   },
 };
 paths['/api/auth/me'] = {
   get: {
     tags: ['Auth'],
-    summary: 'Aktueller Benutzer + Firma, Rolle und effektive Modulrechte',
-    description: 'Mit `optional=1` antwortet die Route ohne gültige Anmeldung mit `200 { user: null }` statt 401.',
-    parameters: [{ name: 'optional', in: 'query', required: false, schema: { type: 'string', enum: ['1'] }, description: 'Ohne Anmeldung `{ user: null }` statt 401' }],
+    summary: 'Current user + company, role and effective module rights',
+    description: 'With `optional=1` the route answers `200 { user: null }` instead of 401 if there is no valid sign-in.',
+    parameters: [{ name: 'optional', in: 'query', required: false, schema: { type: 'string', enum: ['1'] }, description: 'Without sign-in `{ user: null }` instead of 401' }],
     responses: {
-      200: out('Angemeldet (oder `{ user: null }` mit `optional=1`)', {
+      200: out('Signed in (or `{ user: null }` with `optional=1`)', {
         type: 'object',
         properties: {
-          user: { type: 'object', nullable: true, description: 'Enthält u. a. `locale` (Oberflächensprache des Benutzers); `null` mit `optional=1` ohne Anmeldung' },
+          user: { type: 'object', nullable: true, description: 'Contains among others `locale` (interface language of the user); `null` with `optional=1` without sign-in' },
           company: ref('Company'),
-          locale: { type: 'string', enum: ['de', 'en'], description: 'Oberflächensprache des Benutzers (Standard `de`)' },
+          locale: { type: 'string', enum: ['de', 'en'], description: 'Interface language of the user (default `de`)' },
           role: ref('Role'),
           permissions: ref('ModulePermissions'),
         },
       }),
-      401: ERR('Nicht angemeldet'),
+      401: ERR('Not signed in'),
     },
   },
 };
@@ -950,29 +950,29 @@ paths['/api/auth/me'] = {
 /* --- Sync for the mobile app (ADR-0011) --- */
 paths['/api/sync/deleted'] = {
   get: {
-    tags: ['Abgleich'],
-    summary: 'Seit einem Zeitpunkt gelöschte Datensätze je Art (nur Arten mit Leserecht)',
+    tags: ['Sync'],
+    summary: 'Records deleted since a point in time, per kind (only kinds with the read right)',
     description:
-      'Zum Entfernen aus dem Zwischenspeicher der App. Liegt `since` vor der Aufbewahrungszeit (`retention_days`, 90) oder vor einem Zurücksetzen des Bestands (Backup-Restore) oder gibt es mehr als ' +
-      '10 000 Vermerke, ist `full_resync_required` gesetzt und `data` leer: Die App lädt dann alles neu. `server_time` ist der Stand für den nächsten Abgleich.',
-    parameters: [q('since', 'Zeitpunkt (ISO 8601), ab dem Löschungen geliefert werden', { type: 'string', format: 'date-time' })],
+      'For removing them from the app\'s local store. If `since` is before the retention period (`retention_days`, 90) or before a reset of the data (backup restore), or if there are more than ' +
+      '10,000 entries, `full_resync_required` is set and `data` is empty: the app then loads everything again. `server_time` is the state for the next sync.',
+    parameters: [q('since', 'Point in time (ISO 8601) from which deletions are delivered', { type: 'string', format: 'date-time' })],
     responses: {
-      200: out('Gelöschte IDs', {
+      200: out('Deleted IDs', {
         type: 'object',
         required: ['data', 'full_resync_required', 'server_time'],
         properties: {
           data: {
             type: 'object',
-            description: 'IDs je Art: clients, invoices, quotes, expenses, time, tasks, projects, products',
+            description: 'IDs per kind: clients, invoices, quotes, expenses, time, tasks, projects, products',
             additionalProperties: { type: 'array', items: { type: 'integer' } },
           },
           full_resync_required: { type: 'boolean' },
           server_time: { type: 'string' },
           retention_days: { type: 'integer' },
-          safety_seconds: { type: 'integer', description: 'Empfohlener Abstand, mit dem die App vor `server_time` nachfragt' },
+          safety_seconds: { type: 'integer', description: 'Recommended overlap with which the app asks again before `server_time`' },
         },
       }),
-      400: ERR('`since` fehlt oder ist ungültig'),
+      400: ERR('`since` is missing or invalid'),
     },
   },
 };
@@ -985,15 +985,15 @@ function crud(base, tag, { input = 'ClientInput', model = 'Client', query = list
   paths[base] = {
     get: {
       tags: [tag],
-      summary: `${tag} auflisten`,
+      summary: `${tag}: list`,
       parameters,
-      responses: { 200: out('Liste', paged ? page(ref(model), extra) : list(ref(model), extra)) },
+      responses: { 200: out('List', paged ? page(ref(model), extra) : list(ref(model), extra)) },
     },
     post: {
       tags: [tag],
-      summary: `${tag} anlegen`,
+      summary: `${tag}: create`,
       requestBody: jsonBody(ref(input), true),
-      responses: { 201: out('Erstellt', one(ref(model))), 400: ERR('Ungültige Eingabe') },
+      responses: { 201: out('Created', one(ref(model))), 400: ERR('Invalid input') },
     },
   };
   paths[`${base}/{${idName}}`] = {
@@ -1001,42 +1001,42 @@ function crud(base, tag, { input = 'ClientInput', model = 'Client', query = list
     ...(getOne && {
       get: {
         tags: [tag],
-        summary: `${tag} abrufen`,
+        summary: `${tag}: get one`,
         parameters: [p(idName)],
-        responses: { 200: out('Gefunden', one(ref(model))), 404: ERR('Nicht gefunden') },
+        responses: { 200: out('Found', one(ref(model))), 404: ERR('Not found') },
       },
     }),
     put: {
       tags: [tag],
-      summary: `${tag} aktualisieren`,
+      summary: `${tag}: update`,
       parameters: sync ? [p(idName), ifMatchParam] : [p(idName)],
       requestBody: jsonBody(ref(input), true),
       responses: {
-        200: out('Aktualisiert', one(ref(model))),
-        404: ERR('Nicht gefunden'),
-        ...(sync && { 409: out('Der Datensatz wurde inzwischen geändert (nur mit If-Match / expected_updated_at)', ref('Conflict')) }),
+        200: out('Updated', one(ref(model))),
+        404: ERR('Not found'),
+        ...(sync && { 409: out('The record has been changed in the meantime (only with If-Match / expected_updated_at)', ref('Conflict')) }),
       },
     },
     delete: {
       tags: [tag],
-      summary: `${tag} löschen`,
+      summary: `${tag}: delete`,
       parameters: [p(idName)],
-      responses: { 200: out('Gelöscht', ref('Ok')), 404: ERR('Nicht gefunden') },
+      responses: { 200: out('Deleted', ref('Ok')), 404: ERR('Not found') },
     },
   };
 }
 
-crud('/api/clients', 'Kunden', { input: 'ClientInput', model: 'Client', paged: true, sync: true });
+crud('/api/clients', 'Clients', { input: 'ClientInput', model: 'Client', paged: true, sync: true });
 paths['/api/clients/{id}/portal-invite'] = {
   post: {
-    tags: ['Kunden'],
-    summary: 'Einladung ins Kundenportal per E-Mail senden',
+    tags: ['Clients'],
+    summary: 'Send an invitation to the customer portal by email',
     description:
-      'Aktiviert den Portalzugang bei Bedarf und sendet einen 7 Tage gültigen Einmal-Link (`#/portal/invite/<token>`) zum Festlegen ' +
-      'des Passworts; ältere offene Einladungen werden entwertet. `mail_status`: `sent`, `simulated` (kein SMTP – nichts versendet) oder `failed`.',
+      'Activates portal access if necessary and sends a single-use link valid for 7 days (`#/portal/invite/<token>`) for setting ' +
+      'the password; older open invitations become invalid. `mail_status`: `sent`, `simulated` (no SMTP – nothing sent) or `failed`.',
     parameters: [p('id')],
     responses: {
-      200: out('Einladung erstellt (`mail_status`)', {
+      200: out('Invitation created (`mail_status`)', {
         type: 'object',
         properties: {
           ok: { type: 'boolean' },
@@ -1046,80 +1046,80 @@ paths['/api/clients/{id}/portal-invite'] = {
           expires_in_days: { type: 'integer' },
         },
       }),
-      400: ERR('Keine gültige E-Mail-Adresse'),
-      404: ERR('Nicht gefunden'),
+      400: ERR('No valid email address'),
+      404: ERR('Not found'),
     },
   },
 };
 paths['/api/clients/{id}/portal-2fa-reset'] = {
   post: {
-    tags: ['Kunden'],
-    summary: 'Zwei-Faktor-Anmeldung eines Portal-Kunden zurücksetzen',
-    description: 'Löscht das 2FA-Secret, schaltet 2FA aus und beendet alle Portal-Sitzungen des Kunden.',
+    tags: ['Clients'],
+    summary: 'Reset the two-factor sign-in of a portal client',
+    description: 'Deletes the 2FA secret, switches 2FA off and ends all portal sessions of the client.',
     parameters: [p('id')],
-    responses: { 200: out('Zurückgesetzt', { type: 'object', properties: { ok: { type: 'boolean' }, portal_totp_enabled: { type: 'boolean' } } }), 404: ERR('Nicht gefunden') },
+    responses: { 200: out('Reset', { type: 'object', properties: { ok: { type: 'boolean' }, portal_totp_enabled: { type: 'boolean' } } }), 404: ERR('Not found') },
   },
 };
-crud('/api/products', 'Produkte', { input: 'Product', model: 'Product', paged: true, getOne: false, sync: true });
+crud('/api/products', 'Products', { input: 'Product', model: 'Product', paged: true, getOne: false, sync: true });
 const RecurringQuoteProps = {
   client_id: { type: 'integer' },
   frequency: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] },
   interval_count: { type: 'integer' },
   start_date: { type: 'string', format: 'date' },
   end_date: { type: 'string', format: 'date', nullable: true },
-  remaining_cycles: { type: 'integer', description: '0 = unbegrenzt' },
-  valid_days: { type: 'integer', description: 'Gültigkeit des erzeugten Angebots in Tagen' },
-  mark_sent: { type: 'boolean', description: 'Erzeugte Angebote direkt als „versendet“ markieren (kein E-Mail-Versand)' },
+  remaining_cycles: { type: 'integer', description: '0 = unlimited' },
+  valid_days: { type: 'integer', description: 'Validity of the generated quote in days' },
+  mark_sent: { type: 'boolean', description: 'Mark generated quotes as “sent” right away (no email is sent)' },
   status: { type: 'string', enum: ['active', 'paused', 'completed'] },
-  currency: { type: 'string', description: 'Währung der erzeugten Angebote (leer = Firmenwährung); Steuermodus kommt beim Erzeugen vom Kunden' },
+  currency: { type: 'string', description: 'Currency of the generated quotes (empty = company currency); the tax mode comes from the client when they are generated' },
   items: { type: 'array', items: ref('DocumentItem') },
 };
 schemas.RecurringQuoteInput = { type: 'object', required: ['client_id'], properties: RecurringQuoteProps };
 schemas.RecurringQuote = { type: 'object', properties: { id: { type: 'integer', readOnly: true }, next_run_date: { type: 'string', format: 'date' }, generated_count: { type: 'integer', readOnly: true }, last_error: { type: 'string', readOnly: true }, ...RecurringQuoteProps } };
-crud('/api/recurring-quotes', 'Wiederkehrende Angebote', { input: 'RecurringQuoteInput', model: 'RecurringQuote', query: [] });
+crud('/api/recurring-quotes', 'Recurring quotes', { input: 'RecurringQuoteInput', model: 'RecurringQuote', query: [] });
 paths['/api/recurring-quotes/run'] = {
-  post: { tags: ['Wiederkehrende Angebote'], summary: 'Fällige Vorlagen jetzt ausführen (Fehler je Vorlage in errors[])', responses: { 200: out('Ergebnis') } },
+  post: { tags: ['Recurring quotes'], summary: 'Run due templates now (errors per template in errors[])', responses: { 200: out('Result') } },
 };
 
-crud('/api/client-groups', 'Kundengruppen', { input: 'ClientGroupInput', model: 'ClientGroup', query: [], getOne: false });
+crud('/api/client-groups', 'Client groups', { input: 'ClientGroupInput', model: 'ClientGroup', query: [], getOne: false });
 delete paths['/api/client-groups/{id}'].get; // list only, no single retrieval
 paths['/api/client-groups/{id}/prices'] = {
-  get: { tags: ['Kundengruppen'], summary: 'Gruppenpreise auflisten', parameters: [p('id')], responses: { 200: out('Liste'), 404: ERR('Nicht gefunden') } },
+  get: { tags: ['Client groups'], summary: 'List group prices', parameters: [p('id')], responses: { 200: out('List'), 404: ERR('Not found') } },
   post: {
-    tags: ['Kundengruppen'],
-    summary: 'Gruppenpreis für ein Produkt setzen (Upsert)',
+    tags: ['Client groups'],
+    summary: 'Set the group price for a product (upsert)',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', required: ['product_id'], properties: { product_id: { type: 'integer' }, price: { type: 'number' } } }, true),
-    responses: { 201: out('Gespeichert'), 400: ERR('Fremdes Produkt'), 404: ERR('Nicht gefunden') },
+    responses: { 201: out('Saved'), 400: ERR('Product of another company'), 404: ERR('Not found') },
   },
 };
 paths['/api/client-groups/{id}/prices/{priceId}'] = {
-  delete: { tags: ['Kundengruppen'], summary: 'Gruppenpreis entfernen', parameters: [p('id'), p('priceId')], responses: { 200: out('Gelöscht') } },
+  delete: { tags: ['Client groups'], summary: 'Remove the group price', parameters: [p('id'), p('priceId')], responses: { 200: out('Deleted') } },
 };
-crud('/api/invoices', 'Rechnungen', { input: 'InvoiceInput', model: 'Invoice', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
-crud('/api/quotes', 'Angebote', { input: 'QuoteInput', model: 'Quote', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
-crud('/api/payments', 'Zahlungen', { input: 'PaymentInput', model: 'Payment', paged: true });
+crud('/api/invoices', 'Invoices', { input: 'InvoiceInput', model: 'Invoice', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
+crud('/api/quotes', 'Quotes', { input: 'QuoteInput', model: 'Quote', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
+crud('/api/payments', 'Payments', { input: 'PaymentInput', model: 'Payment', paged: true });
 paths['/api/payments'].post.description =
-  'Mit `invoice_id` wird die Zahlung genau dieser Rechnung zugeordnet; ohne `invoice_id` verteilt der Server den Betrag auf die ' +
-  'ältesten offenen Rechnungen des Kunden (`remaining` = nicht zugeordneter Rest). Die Antwort beschreibt die Verteilung, ' +
-  'die angelegten Zahlungen liefert `GET /api/payments`.';
-paths['/api/payments'].post.responses[201] = out('Zahlung(en) erfasst', one(ref('PaymentResult')));
+  'With `invoice_id` the payment is allocated to exactly this invoice; without `invoice_id` the server spreads the amount across the ' +
+  'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
+  '`GET /api/payments` returns the payments created.';
+paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
 
 /* --- Payment providers per company --- */
-const gatewayId = { name: 'gateway', in: 'path', required: true, description: 'Anbieter-Kennung (stripe, paypal, bank_transfer)', schema: { type: 'string' } };
+const gatewayId = { name: 'gateway', in: 'path', required: true, description: 'Provider identifier (stripe, paypal, bank_transfer)', schema: { type: 'string' } };
 paths['/api/gateways'] = {
   get: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Verfügbare Zahlungsanbieter mit Konfiguration (Secrets nur als Hinweis)',
-    responses: { 200: out('Liste der Anbieter'), 401: ERR('Nicht angemeldet') },
+    tags: ['Payment providers'],
+    summary: 'Available payment providers with their configuration (secrets only as a hint)',
+    responses: { 200: out('List of providers'), 401: ERR('Not signed in') },
   },
 };
 paths['/api/gateways/{gateway}'] = {
   put: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Konfiguration eines Anbieters speichern',
+    tags: ['Payment providers'],
+    summary: 'Save the configuration of a provider',
     description:
-      'Leere Secret-Felder lassen gespeicherte Werte unverändert. Zugangsdaten werden verschlüsselt gespeichert (AES-256-GCM) und nie zurückgegeben. Beim ersten Speichern wandern alte Stripe-Spalten in die neue Ablage.',
+      'Empty secret fields leave stored values unchanged. Credentials are stored encrypted (AES-256-GCM) and never returned. On the first save, old Stripe columns move to the new store.',
     parameters: [gatewayId],
     requestBody: jsonBody(
       {
@@ -1127,7 +1127,7 @@ paths['/api/gateways/{gateway}'] = {
         properties: {
           enabled: { type: 'boolean' },
           test_mode: { type: 'boolean' },
-          config: { type: 'object', additionalProperties: true, description: 'Zugangsdaten je Anbieter' },
+          config: { type: 'object', additionalProperties: true, description: 'Credentials per provider' },
           methods: { type: 'array', items: { type: 'string' } },
           min_amount: { type: 'number', nullable: true },
           max_amount: { type: 'number', nullable: true },
@@ -1136,83 +1136,83 @@ paths['/api/gateways/{gateway}'] = {
       },
       true
     ),
-    responses: { 200: out('Gespeicherte Konfiguration'), 400: ERR('Ungültige Eingabe'), 404: ERR('Unbekannter Anbieter') },
+    responses: { 200: out('Stored configuration'), 400: ERR('Invalid input'), 404: ERR('Unknown provider') },
   },
 };
 paths['/api/gateways/{gateway}/test'] = {
   post: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Zugangsdaten beim Anbieter prüfen',
+    tags: ['Payment providers'],
+    summary: 'Check the credentials with the provider',
     parameters: [gatewayId],
-    responses: { 200: out('Testergebnis'), 400: ERR('Konfiguration nicht lesbar/prüfbar'), 404: ERR('Unbekannter Anbieter') },
+    responses: { 200: out('Test result'), 400: ERR('Configuration not readable or not testable'), 404: ERR('Unknown provider') },
   },
 };
 
 paths['/api/gateways/{gateway}/rotate-webhook-key'] = {
   post: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Geheimen Schlüssel der Webhook-URL erneuern (alte URL sofort ungültig; nicht per API-Token)',
+    tags: ['Payment providers'],
+    summary: 'Renew the secret key of the webhook URL (the old URL is invalid at once; not via API token)',
     parameters: [gatewayId],
-    responses: { 200: out('Neue Konfiguration inkl. webhook_url'), 403: ERR('API-Token'), 404: ERR('Anbieter nicht eingerichtet') },
+    responses: { 200: out('New configuration incl. webhook_url'), 403: ERR('API-Token'), 404: ERR('Provider not set up') },
   },
 };
 
 /* --- Public payment flows --- */
 paths['/api/pay/return/{token}'] = {
   get: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Rückkehr vom Zahlungsanbieter: Status abfragen und übernehmen',
-    description: 'Leitet danach ins Kundenportal weiter (`#/portal?pay=<status>`). Der Status wird beim Anbieter abgefragt, nie der URL vertraut.',
+    tags: ['Payment providers'],
+    summary: 'Return from the payment provider: query and apply the status',
+    description: 'Then redirects to the customer portal (`#/portal?pay=<status>`). The status is queried from the provider; the URL is never trusted.',
     security: [],
-    parameters: [{ name: 'token', in: 'path', required: true, description: 'Token des Zahlungsvorgangs', schema: { type: 'string' } }],
-    responses: { 303: out('Weiterleitung ins Kundenportal'), 404: ERR('Vorgang nicht gefunden') },
+    parameters: [{ name: 'token', in: 'path', required: true, description: 'Token of the payment attempt', schema: { type: 'string' } }],
+    responses: { 303: out('Redirect to the customer portal'), 404: ERR('Attempt not found') },
   },
 };
 paths['/api/pay/cancel/{token}'] = {
   get: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Abbruch beim Zahlungsanbieter: offenen Vorgang beenden',
+    tags: ['Payment providers'],
+    summary: 'Cancellation at the payment provider: end the open attempt',
     security: [],
-    parameters: [{ name: 'token', in: 'path', required: true, description: 'Token des Zahlungsvorgangs', schema: { type: 'string' } }],
-    responses: { 303: out('Weiterleitung ins Kundenportal'), 404: ERR('Vorgang nicht gefunden') },
+    parameters: [{ name: 'token', in: 'path', required: true, description: 'Token of the payment attempt', schema: { type: 'string' } }],
+    responses: { 303: out('Redirect to the customer portal'), 404: ERR('Attempt not found') },
   },
 };
 paths['/api/pay/webhook/{id}/{key}'] = {
   post: {
-    tags: ['Zahlungsanbieter'],
-    summary: 'Webhook des Zahlungsanbieters (Signatur wird geprüft)',
-    description: 'Doppelte Zustellungen sind idempotent: eine Anbieter-Transaktion wird höchstens einmal gebucht.',
+    tags: ['Payment providers'],
+    summary: 'Webhook of the payment provider (the signature is checked)',
+    description: 'Duplicate deliveries are idempotent: a provider transaction is posted at most once.',
     security: [],
     parameters: [
-      { name: 'id', in: 'path', required: true, description: 'ID des Anbieter-Datensatzes', schema: { type: 'integer' } },
-      { name: 'key', in: 'path', required: true, description: 'Geheimer Webhook-Schlüssel', schema: { type: 'string' } },
+      { name: 'id', in: 'path', required: true, description: 'ID of the provider record', schema: { type: 'integer' } },
+      { name: 'key', in: 'path', required: true, description: 'Secret webhook key', schema: { type: 'string' } },
     ],
-    responses: { 200: out('Verarbeitet'), 400: ERR('Ungültige Signatur'), 404: ERR('Unbekannter Webhook'), 503: ERR('Konfiguration nicht lesbar') },
+    responses: { 200: out('Processed'), 400: ERR('Invalid signature'), 404: ERR('Unknown webhook'), 503: ERR('Configuration not readable') },
   },
 };
-crud('/api/expenses', 'Ausgaben', {
+crud('/api/expenses', 'Expenses', {
   input: 'ExpenseInput',
   model: 'Expense',
-  query: [...listParams, q('category', 'Kategorie'), q('billable', 'Abrechenbar (true/false)')],
+  query: [...listParams, q('category', 'Category'), q('billable', 'Billable (true/false)')],
   paged: true,
   getOne: false,
   sync: true,
   // Deviation: here `total` is the sum of the hits, the number is in `count`
   listExtra: {
-    total: { type: 'number', description: 'Summe der Beträge aller Treffer (nicht die Anzahl)' },
-    count: { type: 'integer', description: 'Anzahl aller Treffer' },
+    total: { type: 'number', description: 'Sum of the amounts of all matches (not the count)' },
+    count: { type: 'integer', description: 'Number of all matches' },
   },
 });
 paths['/api/expenses/einvoice'] = {
   post: {
-    tags: ['Ausgaben'],
-    summary: 'Empfangene E-Rechnung einlesen und als Ausgabe erfassen (XRechnung UBL/CII, ZUGFeRD/Factur-X-PDF)',
+    tags: ['Expenses'],
+    summary: 'Read a received e-invoice and record it as an expense (XRechnung UBL/CII, ZUGFeRD/Factur-X PDF)',
     description:
-      'Mit `dry_run=1` nur Vorschau: eingelesene Daten, Hinweise der Plausibilitätsprüfung, zugeordneter Lieferant (USt-IdNr., IBAN oder Name) ' +
-      'und eine eventuelle Dublette (gleiche Rechnungsnummer vom selben Lieferanten). Beim Erfassen wird ein unbekannter Lieferant angelegt, ' +
-      'die Ausgabe gebucht (Gutschriften negativ) und das Original unverändert im GoBD-Archiv abgelegt (Belegart `expense`). ' +
-      'Periodensperre (423) gilt für das Rechnungsdatum.',
-    parameters: [q('dry_run', '`1`: nur einlesen und prüfen, nichts speichern', { type: 'string', enum: ['1'] })],
+      'With `dry_run=1` only a preview: the data read, notes of the plausibility check, matched vendor (VAT ID, IBAN or name) ' +
+      'and a possible duplicate (same invoice number from the same vendor). When recording, an unknown vendor is created, ' +
+      'the expense is posted (credit notes negative) and the original is stored unchanged in the GoBD archive (document type `expense`). ' +
+      'The period lock (423) applies to the invoice date.',
+    parameters: [q('dry_run', '`1`: only read and check, store nothing', { type: 'string', enum: ['1'] })],
     requestBody: {
       content: {
         'multipart/form-data': {
@@ -1220,47 +1220,47 @@ paths['/api/expenses/einvoice'] = {
             type: 'object',
             required: ['file'],
             properties: {
-              file: { type: 'string', format: 'binary', description: 'XML (UBL Invoice/CreditNote, CII) oder PDF mit eingebettetem XML' },
-              category: { type: 'string', description: 'Kategorie der Ausgabe (siehe `/api/expenses/meta`)' },
-              notes: { type: 'string', description: 'Notiz; leer = automatisch aus Rechnungsnummer, Fälligkeit und Positionen' },
+              file: { type: 'string', format: 'binary', description: 'XML (UBL Invoice/CreditNote, CII) or PDF with embedded XML' },
+              category: { type: 'string', description: 'Category of the expense (see `/api/expenses/meta`)' },
+              notes: { type: 'string', description: 'Note; empty = automatic from invoice number, due date and line items' },
             },
           },
         },
       },
     },
     responses: {
-      200: out('Vorschau (dry_run)', { type: 'object', properties: { invoice: { type: 'object' }, expense: { type: 'object' }, vendor: { type: 'object' }, duplicate: { type: 'object', nullable: true } } }),
-      201: out('Erfasst', { type: 'object', properties: { expense: ref('Expense'), vendor: { type: 'object' }, warnings: { type: 'array', items: { type: 'string' } } } }),
-      400: ERR('Keine Datei, kein E-Rechnungsformat oder Pflichtfelder fehlen'),
-      409: ERR('Bereits als Ausgabe erfasst'),
-      423: ERR('Periode gesperrt'),
+      200: out('Preview (dry_run)', { type: 'object', properties: { invoice: { type: 'object' }, expense: { type: 'object' }, vendor: { type: 'object' }, duplicate: { type: 'object', nullable: true } } }),
+      201: out('Recorded', { type: 'object', properties: { expense: ref('Expense'), vendor: { type: 'object' }, warnings: { type: 'array', items: { type: 'string' } } } }),
+      400: ERR('No file, not an e-invoice format or mandatory fields missing'),
+      409: ERR('Already recorded as an expense'),
+      423: ERR('Period locked'),
     },
   },
 };
 paths['/api/expenses/{id}/einvoice'] = {
   get: {
-    tags: ['Ausgaben'],
-    summary: 'Original der erfassten E-Rechnung (unverändert aus dem GoBD-Archiv, XML oder PDF)',
+    tags: ['Expenses'],
+    summary: 'Original of the recorded e-invoice (unchanged from the GoBD archive, XML or PDF)',
     parameters: [p('id')],
     responses: {
-      200: { description: 'Originaldatei', content: { 'application/xml': { schema: { type: 'string' } }, 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
-      404: ERR('Keine E-Rechnung zu dieser Ausgabe'),
+      200: { description: 'Original file', content: { 'application/xml': { schema: { type: 'string' } }, 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+      404: ERR('No e-invoice for this expense'),
     },
   },
 };
 paths['/api/einvoice-inbox'] = {
   get: {
-    tags: ['Ausgaben'],
-    summary: 'E-Rechnungs-Postfach: Konfiguration und Status (ohne Passwort)',
-    responses: { 200: out('Konfiguration'), 401: ERR('Nicht angemeldet') },
+    tags: ['Expenses'],
+    summary: 'E-invoice mailbox: configuration and status (without the password)',
+    responses: { 200: out('Configuration'), 401: ERR('Not signed in') },
   },
   put: {
-    tags: ['Ausgaben'],
-    summary: 'E-Rechnungs-Postfach einrichten/ändern',
+    tags: ['Expenses'],
+    summary: 'Set up/change the e-invoice mailbox',
     description:
-      'Ein IMAP-Postfach je Firma, aus dem der Scheduler regelmäßig neue Mails mit XRechnung-XML- oder ZUGFeRD-PDF-Anhang abruft und wie beim ' +
-      'Upload als Ausgabe erfasst (`src/expenseEinvoice.js`). Leeres Passwort lässt das gespeicherte unverändert; verschlüsselt über `src/secretBox.js`. ' +
-      'Mails ohne tauglichen Anhang werden übersprungen, Mails MIT Anhang, die sich nicht einlesen/buchen lassen, stehen in `recent_failures`.',
+      'One IMAP mailbox per company from which the scheduler regularly fetches new mails with an XRechnung XML or ZUGFeRD PDF attachment and records them as ' +
+      'an expense like an upload (`src/expenseEinvoice.js`). An empty password leaves the stored one unchanged; encrypted via `src/secretBox.js`. ' +
+      'Mails without a suitable attachment are skipped; mails WITH an attachment that cannot be read or posted are listed in `recent_failures`.',
     requestBody: jsonBody(
       {
         type: 'object',
@@ -1268,45 +1268,45 @@ paths['/api/einvoice-inbox'] = {
           enabled: { type: 'boolean' },
           host: { type: 'string' },
           port: { type: 'integer', minimum: 1, maximum: 65535 },
-          secure: { type: 'boolean', description: 'TLS beim Verbinden (Port 993); aus = STARTTLS (Port 143), falls vom Server angeboten' },
+          secure: { type: 'boolean', description: 'TLS on connect (port 993); off = STARTTLS (port 143) if the server offers it' },
           username: { type: 'string' },
-          password: { type: 'string', description: 'Leer = gespeichertes Passwort unverändert' },
-          folder: { type: 'string', description: 'Standard INBOX' },
+          password: { type: 'string', description: 'Empty = stored password unchanged' },
+          folder: { type: 'string', description: 'Default INBOX' },
         },
       },
       true
     ),
-    responses: { 200: out('Gespeicherte Konfiguration'), 400: ERR('Ungültige Eingabe bzw. zum Aktivieren fehlen Zugangsdaten') },
+    responses: { 200: out('Stored configuration'), 400: ERR('Invalid input, or credentials needed for activation are missing') },
   },
 };
 paths['/api/einvoice-inbox/test'] = {
   post: {
-    tags: ['Ausgaben'],
-    summary: 'Verbindung zum Postfach prüfen (ohne Mails abzurufen)',
-    responses: { 200: out('Testergebnis ({ ok, error? })'), 400: ERR('Postfach nicht vollständig konfiguriert') },
+    tags: ['Expenses'],
+    summary: 'Check the connection to the mailbox (without fetching mails)',
+    responses: { 200: out('Test result ({ ok, error? })'), 400: ERR('Mailbox not fully configured') },
   },
 };
 paths['/api/einvoice-inbox/run'] = {
   post: {
-    tags: ['Ausgaben'],
-    summary: 'Postfach jetzt abrufen (sonst nur über den Scheduler)',
+    tags: ['Expenses'],
+    summary: 'Fetch the mailbox now (otherwise only via the scheduler)',
     responses: {
-      200: out('Ergebnis ({ imported, duplicates, skipped, failed, config })'),
-      400: ERR('Postfach nicht aktiviert'),
-      502: ERR('Verbindung zum Postfach fehlgeschlagen'),
+      200: out('Result ({ imported, duplicates, skipped, failed, config })'),
+      400: ERR('Mailbox not activated'),
+      502: ERR('Connection to the mailbox failed'),
     },
   },
 };
-crud('/api/projects', 'Projekte', { input: 'ProjectInput', model: 'Project', sync: true });
-crud('/api/vendors', 'Lieferanten', { input: 'VendorInput', model: 'Vendor', getOne: false });
+crud('/api/projects', 'Projects', { input: 'ProjectInput', model: 'Project', sync: true });
+crud('/api/vendors', 'Vendors', { input: 'VendorInput', model: 'Vendor', getOne: false });
 
 /* --- Invoice actions --- */
 paths['/api/invoices/bulk'] = {
   post: {
-    tags: ['Rechnungen'],
-    summary: 'Sammelaktion: Status setzen, als bezahlt markieren, per E-Mail senden oder löschen',
+    tags: ['Invoices'],
+    summary: 'Bulk action: set the status, mark as paid, send by email or delete',
     description:
-      '`mark_paid` erfasst je Rechnung eine Zahlung über den offenen Betrag (nicht für Entwürfe, stornierte Rechnungen und Gutschriften).',
+      '`mark_paid` records a payment of the open amount per invoice (not for drafts, cancelled invoices and credit notes).',
     requestBody: jsonBody(
       {
         type: 'object',
@@ -1314,87 +1314,87 @@ paths['/api/invoices/bulk'] = {
         properties: {
           action: { type: 'string', enum: ['status', 'mark_paid', 'email', 'delete'] },
           status: { type: 'string', enum: ['draft', 'sent', 'viewed', 'cancelled', 'overdue'] },
-          payment_date: { type: 'string', format: 'date', description: 'nur mark_paid, Standard: heute' },
-          method: { type: 'string', description: 'nur mark_paid, Standard: bank_transfer (siehe GET /api/payments/meta)' },
+          payment_date: { type: 'string', format: 'date', description: 'only mark_paid, default: today' },
+          method: { type: 'string', description: 'only mark_paid, default: bank_transfer (see GET /api/payments/meta)' },
           ids: { type: 'array', items: { type: 'integer' } },
         },
       },
       true
     ),
-    responses: { 200: out('Ergebnis der Sammelaktion', one(ref('BulkResult'))), 400: ERR('Ungültige Eingabe'), 423: ERR('Zahlungsdatum im gesperrten Zeitraum') },
+    responses: { 200: out('Result of the bulk action', one(ref('BulkResult'))), 400: ERR('Invalid input'), 423: ERR('Payment date in the locked period') },
   },
 };
 paths['/api/invoices/{id}/status'] = {
   post: {
-    tags: ['Rechnungen'],
-    summary: 'Status setzen',
+    tags: ['Invoices'],
+    summary: 'Set the status',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
-    responses: { 200: out('Status gesetzt', one(ref('Invoice'))), 400: ERR('Ungültiger Status'), 423: ERR('Zeitraum gesperrt') },
+    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 423: ERR('Period locked') },
   },
 };
 paths['/api/invoices/{id}/email'] = {
   post: {
-    tags: ['Rechnungen'],
-    summary: 'Per E-Mail versenden (SMTP)',
+    tags: ['Invoices'],
+    summary: 'Send by email (SMTP)',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, attach_pdf: { type: 'boolean' } } }),
     responses: {
-      200: out('Versandstatus', {
+      200: out('Sending status', {
         type: 'object',
         properties: {
           ok: { type: 'boolean' },
-          status: { type: 'string', description: '`sent` oder `simulated` (kein SMTP konfiguriert)' },
+          status: { type: 'string', description: '`sent` or `simulated` (no SMTP configured)' },
           error: { type: 'string', nullable: true },
           message: { type: 'string' },
         },
       }),
-      400: ERR('Keine E-Mail-Adresse'),
+      400: ERR('No email address'),
     },
   },
 };
 paths['/api/invoices/{id}/pdf'] = {
   get: {
-    tags: ['Rechnungen'],
-    summary: 'PDF herunterladen (mit Logo & Markenfarbe)',
+    tags: ['Invoices'],
+    summary: 'Download the PDF (with logo & brand colour)',
     description:
-      'Ist bei der Firma `zugferd` eingeschaltet, kommt ein PDF/A-3b mit eingebetteter E-Rechnung (Factur-X/ZUGFeRD, Profil EN 16931) – ' +
-      'sofern die Pflichtangaben vollständig sind (`…/xrechnung/check?format=zugferd`), sonst das normale PDF. Proforma-Rechnungen bleiben normale PDFs.',
+      'If `zugferd` is switched on for the company, a PDF/A-3b with an embedded e-invoice is delivered (Factur-X/ZUGFeRD, profile EN 16931) – ' +
+      'provided the mandatory details are complete (`…/xrechnung/check?format=zugferd`), otherwise the normal PDF. Pro forma invoices stay normal PDFs.',
     parameters: [p('id')],
     responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } },
   },
 };
 paths['/api/invoices/{id}/xrechnung'] = {
   get: {
-    tags: ['Rechnungen'],
-    summary: 'XRechnung 3.0 (UBL 2.1, EN16931); Gutschriften als UBL-CreditNote (381)',
+    tags: ['Invoices'],
+    summary: 'XRechnung 3.0 (UBL 2.1, EN16931); credit notes as a UBL CreditNote (381)',
     description:
-      'Vorher `…/xrechnung/check` aufrufen: Ohne Pflichtangaben (z. B. E-Mail des Kunden) ist das XML ungültig. ' +
-      'Es wird trotzdem mit 200 ausgeliefert; die Kopfzeile `X-Einvoice-Valid` sagt, ob die Pflichtangaben vollständig sind.',
+      'Call `…/xrechnung/check` first: without mandatory details (e.g. the client\'s email) the XML is invalid. ' +
+      'It is delivered with 200 all the same; the header `X-Einvoice-Valid` says whether the mandatory details are complete.',
     parameters: [p('id')],
     responses: {
       200: {
         description: 'XML',
         headers: {
           'X-Einvoice-Valid': {
-            description: '`true`, wenn die Pflichtprüfung (wie `…/xrechnung/check`) keinen Fehler meldet, sonst `false`',
+            description: '`true` if the check of mandatory details (like `…/xrechnung/check`) reports no error, otherwise `false`',
             schema: { type: 'string', enum: ['true', 'false'] },
           },
         },
         content: { 'application/xml': { schema: { type: 'string' } } },
       },
-      404: ERR('Rechnung nicht gefunden'),
+      404: ERR('Invoice not found'),
     },
   },
 };
 paths['/api/invoices/{id}/xrechnung/check'] = {
   get: {
-    tags: ['Rechnungen'],
-    summary: 'Pflichtangaben für eine gültige XRechnung bzw. ein ZUGFeRD-PDF prüfen',
-    parameters: [p('id'), q('format', '`zugferd`: Angaben für ZUGFeRD/Factur-X (Profil EN 16931) prüfen – ohne die nur in der XRechnung geforderten Kontaktangaben, elektronischen Adressen und Leitweg-ID', { type: 'string', enum: ['xrechnung', 'zugferd'] })],
+    tags: ['Invoices'],
+    summary: 'Check the mandatory details for a valid XRechnung or a ZUGFeRD PDF',
+    parameters: [p('id'), q('format', '`zugferd`: check the details for ZUGFeRD/Factur-X (profile EN 16931) – without the contact details, electronic addresses and Leitweg-ID that only the XRechnung requires', { type: 'string', enum: ['xrechnung', 'zugferd'] })],
     responses: {
       200: out(
-        'Ergebnis; `valid=false`, sobald ein Eintrag mit level=error vorliegt',
+        'Result; `valid=false` as soon as there is an entry with level=error',
         {
           type: 'object',
           properties: {
@@ -1409,44 +1409,44 @@ paths['/api/invoices/{id}/xrechnung/check'] = {
           },
         }
       ),
-      404: ERR('Rechnung nicht gefunden'),
+      404: ERR('Invoice not found'),
     },
   },
 };
 paths['/api/invoices/{id}/apply-deposits'] = {
   post: {
-    tags: ['Rechnungen'],
-    summary: 'Anzahlungsrechnungen in einer Entwurfs-Schlussrechnung anrechnen',
+    tags: ['Invoices'],
+    summary: 'Apply deposit invoices to a draft final invoice',
     description:
-      'Hängt je Anzahlung und Steuersatz eine Abzugszeile an (Menge −1, positiver Einzelpreis, EN16931 BR-27) und setzt ' +
-      '`deposit_applied_to`. Nur versendete, nicht stornierte und noch nicht angerechnete Anzahlungen desselben Kunden.',
+      'Appends one deduction line per deposit and tax rate (quantity −1, positive unit price, EN16931 BR-27) and sets ' +
+      '`deposit_applied_to`. Only sent deposits of the same client that are neither cancelled nor already applied.',
     parameters: [p('id')],
     requestBody: jsonBody(
       { type: 'object', required: ['deposit_ids'], properties: { deposit_ids: { type: 'array', items: { type: 'integer' } } } },
       true
     ),
     responses: {
-      200: out('Schlussrechnung mit Abzugszeilen', ref('Invoice')),
-      400: ERR('Ungültige Auswahl, Entwurf/storniert/bereits angerechnet oder Rechnung kein Entwurf'),
-      404: ERR('Rechnung nicht gefunden'),
-      423: ERR('Periode gesperrt'),
+      200: out('Final invoice with deduction lines', ref('Invoice')),
+      400: ERR('Invalid selection, draft/cancelled/already applied, or the invoice is not a draft'),
+      404: ERR('Invoice not found'),
+      423: ERR('Period locked'),
     },
   },
 };
 paths['/api/invoices/{id}/credit'] = {
   post: {
-    tags: ['Rechnungen'],
-    summary: 'Gutschrift zu einer Rechnung erzeugen',
+    tags: ['Invoices'],
+    summary: 'Create a credit note for an invoice',
     parameters: [p('id')],
-    responses: { 201: out('Gutschrift erstellt', ref('Invoice')) },
+    responses: { 201: out('Credit note created', ref('Invoice')) },
   },
 };
 
 /* --- Quote actions --- */
 paths['/api/quotes/bulk'] = {
   post: {
-    tags: ['Angebote'],
-    summary: 'Sammelaktion: Status setzen, in Rechnungen umwandeln oder löschen',
+    tags: ['Quotes'],
+    summary: 'Bulk action: set the status, convert into invoices or delete',
     requestBody: jsonBody(
       {
         type: 'object',
@@ -1459,58 +1459,58 @@ paths['/api/quotes/bulk'] = {
       },
       true
     ),
-    responses: { 200: out('Ergebnis der Sammelaktion', one(ref('BulkResult'))), 400: ERR('Ungültige Eingabe') },
+    responses: { 200: out('Result of the bulk action', one(ref('BulkResult'))), 400: ERR('Invalid input') },
   },
 };
 paths['/api/quotes/{id}/status'] = {
   post: {
-    tags: ['Angebote'],
-    summary: 'Status setzen',
+    tags: ['Quotes'],
+    summary: 'Set the status',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
-    responses: { 200: out('Status gesetzt', one(ref('Quote'))) },
+    responses: { 200: out('Status set', one(ref('Quote'))) },
   },
 };
 paths['/api/quotes/{id}/accept-onsite'] = {
   post: {
-    tags: ['Angebote'],
-    summary: 'Unterschrift vor Ort: Angebot annehmen',
+    tags: ['Quotes'],
+    summary: 'On-site signature: accept a quote',
     description:
-      'Der Kunde unterschreibt auf dem Gerät eines Mitarbeiters (Mobile App). Das Angebot wird angenommen (`approved`), ' +
-      'die Unterschrift gespeichert; der angemeldete Mitarbeiter steht als Erfasser in Unterschrift und Protokoll. ' +
-      'Nur offene (Entwurf, versendet, angesehen), nicht abgelaufene und nicht umgewandelte Angebote, genau einmal. ' +
-      '`signature_data` ist ein PNG als Data-URL (`data:image/png;base64,…`), höchstens 200 KB.',
+      'The client signs on an employee\'s device (mobile app). The quote is accepted (`approved`) and ' +
+      'the signature stored; the signed-in employee is named as the recorder in the signature and the log. ' +
+      'Only open quotes (draft, sent, viewed) that are neither expired nor converted, exactly once. ' +
+      '`signature_data` is a PNG as a data URL (`data:image/png;base64,…`), at most 200 KB.',
     parameters: [p('id')],
     requestBody: jsonBody(
       {
         type: 'object',
         required: ['signer_name', 'signature_data'],
         properties: {
-          signer_name: { type: 'string', maxLength: 200, description: 'Name des Unterzeichners (Kunde)' },
-          signature_data: { type: 'string', description: 'Unterschrift als PNG-Data-URL (`data:image/png;base64,…`), höchstens 200 KB' },
+          signer_name: { type: 'string', maxLength: 200, description: 'Name of the signer (client)' },
+          signature_data: { type: 'string', description: 'Signature as a PNG data URL (`data:image/png;base64,…`), at most 200 KB' },
         },
       },
       true
     ),
     responses: {
-      200: out('Angebot angenommen', one(ref('Quote'))),
-      400: ERR('Name/Unterschrift ungültig, Angebot bereits angenommen, abgelaufen, umgewandelt oder nicht mehr annehmbar'),
-      403: ERR('Kein Schreibrecht auf Angebote'),
-      404: ERR('Angebot nicht gefunden'),
-      423: ERR('Periode gesperrt'),
+      200: out('Quote accepted', one(ref('Quote'))),
+      400: ERR('Name/signature invalid, quote already accepted, expired, converted or no longer acceptable'),
+      403: ERR('No write right for quotes'),
+      404: ERR('Quote not found'),
+      423: ERR('Period locked'),
     },
   },
 };
 paths['/api/quotes/{id}/convert'] = {
   post: {
-    tags: ['Angebote'],
-    summary: 'In Rechnung umwandeln',
+    tags: ['Quotes'],
+    summary: 'Convert into an invoice',
     description:
-      'Versendete, nicht angerechnete Anzahlungsrechnungen des Angebots werden als Abzugszeilen angerechnet. ' +
-      'Antwort zusätzlich mit `deposits_applied`, `deposits_skipped` (Entwürfe) und ggf. `notice`.',
+      'Deposit invoices of the quote that were sent and not yet applied are applied as deduction lines. ' +
+      'The response also has `deposits_applied`, `deposits_skipped` (drafts) and, where applicable, `notice`.',
     parameters: [p('id')],
     responses: {
-      200: out('Rechnung erstellt', {
+      200: out('Invoice created', {
         type: 'object',
         required: ['data'],
         properties: {
@@ -1520,42 +1520,42 @@ paths['/api/quotes/{id}/convert'] = {
           notice: { type: 'string' },
         },
       }),
-      400: ERR('Bereits umgewandelt'),
+      400: ERR('Already converted'),
     },
   },
 };
 paths['/api/quotes/{id}/deposit'] = {
   post: {
-    tags: ['Angebote'],
-    summary: 'Anzahlungs-/Abschlagsrechnung zum Angebot anlegen',
+    tags: ['Quotes'],
+    summary: 'Create a deposit or progress invoice for the quote',
     description:
-      'Genau eines von `percent` (0–100) oder `amount` (netto). Die Summe aller nicht stornierten Anzahlungen darf den ' +
-      'Nettobetrag des Angebots nicht übersteigen. Bei mehreren Steuersätzen entsteht je Satz eine anteilige Position. ' +
-      'Das Angebot bleibt unverändert.',
+      'Exactly one of `percent` (0–100) or `amount` (net). The total of all deposits that are not cancelled must not ' +
+      'exceed the net amount of the quote. With several tax rates there is one proportional line item per rate. ' +
+      'The quote stays unchanged.',
     parameters: [p('id')],
     requestBody: jsonBody(
       {
         type: 'object',
         properties: {
           percent: { type: 'number', example: 30 },
-          amount: { type: 'number', description: 'Nettobetrag', example: 500 },
+          amount: { type: 'number', description: 'Net amount', example: 500 },
           notes: { type: 'string' },
         },
       },
       true
     ),
     responses: {
-      201: out('Anzahlungsrechnung (Entwurf) erstellt', ref('Invoice')),
-      400: ERR('Ungültiger Wert oder Obergrenze überschritten'),
-      404: ERR('Angebot nicht gefunden'),
-      423: ERR('Periode gesperrt'),
+      201: out('Deposit invoice (draft) created', ref('Invoice')),
+      400: ERR('Invalid value or upper limit exceeded'),
+      404: ERR('Quote not found'),
+      423: ERR('Period locked'),
     },
   },
 };
 paths['/api/quotes/{id}/pdf'] = {
   get: {
-    tags: ['Angebote'],
-    summary: 'PDF herunterladen',
+    tags: ['Quotes'],
+    summary: 'Download the PDF',
     parameters: [p('id')],
     responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } },
   },
@@ -1564,13 +1564,13 @@ paths['/api/quotes/{id}/pdf'] = {
 /* --- Customer portal --- */
 paths['/api/portal/login'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Kunde am Portal anmelden',
+    tags: ['Customer portal'],
+    summary: 'Sign in a client to the portal',
     description:
-      'Ist die E-Mail bei mehreren Firmen mit demselben Passwort hinterlegt, antwortet der Endpunkt ohne Anmeldung mit `choose` ' +
-      '(Liste aus `client_id`, `client_name`, `company_name`); der Kunde meldet sich dann mit `client_id` erneut an. ' +
-      'Bei aktiver Zwei-Faktor-Anmeldung folgt `{ totp_required: true }` (ohne Cookie); dann erneut mit `code`. ' +
-      'Unbekannte E-Mail, inaktiver Zugang und falsches Passwort liefern dieselbe Meldung.',
+      'If the email is stored with several companies and the same password, the endpoint answers without signing in, with `choose` ' +
+      '(list of `client_id`, `client_name`, `company_name`); the client then signs in again with `client_id`. ' +
+      'With two-factor sign-in active, `{ totp_required: true }` follows (without a cookie); then again with `code`. ' +
+      'Unknown email, inactive access and wrong password return the same message.',
     security: [],
     requestBody: jsonBody(
       {
@@ -1579,193 +1579,193 @@ paths['/api/portal/login'] = {
         properties: {
           email: { type: 'string' },
           password: { type: 'string' },
-          client_id: { type: 'integer', description: 'Auswahl aus `choose` bei mehreren Firmen' },
-          code: { type: 'string', description: 'TOTP-Code bei aktiver Zwei-Faktor-Anmeldung' },
+          client_id: { type: 'integer', description: 'Selection from `choose` with several companies' },
+          code: { type: 'string', description: 'TOTP code with two-factor sign-in active' },
         },
       },
       true
     ),
-    responses: { 200: out('Angemeldet (`client`), Firmenauswahl (`choose`) oder Code nötig (`totp_required`)'), 401: ERR('Falsche Zugangsdaten oder Code') },
+    responses: { 200: out('Signed in (`client`), company selection (`choose`) or code required (`totp_required`)'), 401: ERR('Wrong credentials or code') },
   },
 };
-paths['/api/portal/summary'] = { get: { tags: ['Kundenportal'], summary: 'Übersicht (Saldo, offen)', security: [], responses: { 200: out('OK') } } };
-paths['/api/portal/invoices'] = { get: { tags: ['Kundenportal'], summary: 'Rechnungen des Kunden', security: [], responses: { 200: out('OK') } } };
-paths['/api/portal/quotes'] = { get: { tags: ['Kundenportal'], summary: 'Angebote des Kunden', security: [], responses: { 200: out('OK') } } };
+paths['/api/portal/summary'] = { get: { tags: ['Customer portal'], summary: 'Overview (balance, open)', security: [], responses: { 200: out('OK') } } };
+paths['/api/portal/invoices'] = { get: { tags: ['Customer portal'], summary: 'Invoices of the client', security: [], responses: { 200: out('OK') } } };
+paths['/api/portal/quotes'] = { get: { tags: ['Customer portal'], summary: 'Quotes of the client', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/quotes/{id}/accept'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Angebot mit E-Signatur annehmen',
-    description: 'Nur aus Entwurf/versendet/angesehen, vor Ablauf von `valid_until`, nicht nach Umwandlung und nur einmal (sonst 400); protokolliert und archiviert.',
+    tags: ['Customer portal'],
+    summary: 'Accept a quote with an e-signature',
+    description: 'Only from draft/sent/viewed, before `valid_until` has passed, not after conversion and only once (otherwise 400); logged and archived.',
     security: [],
     parameters: [p('id')],
-    requestBody: jsonBody({ type: 'object', properties: { signer_name: { type: 'string' }, signature_data: { type: 'string', description: 'Data-URL der Unterschrift' } } }),
-    responses: { 200: out('Angenommen'), 400: ERR('Nicht (mehr) annehmbar oder Unterschrift fehlt') },
+    requestBody: jsonBody({ type: 'object', properties: { signer_name: { type: 'string' }, signature_data: { type: 'string', description: 'Data URL of the signature' } } }),
+    responses: { 200: out('Accepted'), 400: ERR('Not acceptable (any more) or signature missing') },
   },
 };
 
 paths['/api/portal/magic-link/request'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Anmeldelink per E-Mail anfordern',
+    tags: ['Customer portal'],
+    summary: 'Request a sign-in link by email',
     description:
-      'Antwortet immer gleich – unabhängig davon, ob ein Portalzugang existiert. Bei mehreren Firmen mit derselben E-Mail erhält jeder ' +
-      'Zugang einen eigenen Link (15 Minuten gültig, einmalig, höchstens einer je Kunde alle 2 Minuten). Begrenzt je IP und je E-Mail.',
+      'Always answers the same – regardless of whether portal access exists. With several companies using the same email, every ' +
+      'access gets a link of its own (valid for 15 minutes, once, at most one per client every 2 minutes). Limited per IP and per email.',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['email'], properties: { email: { type: 'string' } } }, true),
-    responses: { 200: out('Immer dieselbe Bestätigung'), 429: ERR('Zu viele Anfragen') },
+    responses: { 200: out('Always the same confirmation'), 429: ERR('Too many requests') },
   },
 };
 paths['/api/portal/magic-link/consume'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Anmeldelink einlösen (setzt das Portal-Cookie)',
-    description: 'Nur per POST, damit Link-Scanner den Einmal-Link nicht verbrauchen.',
+    tags: ['Customer portal'],
+    summary: 'Redeem the sign-in link (sets the portal cookie)',
+    description: 'Only via POST, so that link scanners do not use up the single-use link.',
     security: [],
-    requestBody: jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string' }, code: { type: 'string', description: 'TOTP-Code bei aktiver 2FA' } } }, true),
-    responses: { 200: out('Angemeldet (`client`) oder Code nötig (`totp_required`)'), 400: ERR('Link ungültig oder abgelaufen'), 401: ERR('Falscher Code') },
+    requestBody: jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string' }, code: { type: 'string', description: 'TOTP code with 2FA active' } } }, true),
+    responses: { 200: out('Signed in (`client`) or code required (`totp_required`)'), 400: ERR('Link invalid or expired'), 401: ERR('Wrong code') },
   },
 };
 paths['/api/portal/invite/accept'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Einladung annehmen: Passwort festlegen und anmelden',
+    tags: ['Customer portal'],
+    summary: 'Accept the invitation: set a password and sign in',
     security: [],
     requestBody: jsonBody(
       {
         type: 'object',
         required: ['token', 'password'],
-        properties: { token: { type: 'string' }, password: { type: 'string', minLength: 8 }, code: { type: 'string', description: 'TOTP-Code bei aktiver 2FA' } },
+        properties: { token: { type: 'string' }, password: { type: 'string', minLength: 8 }, code: { type: 'string', description: 'TOTP code with 2FA active' } },
       },
       true
     ),
-    responses: { 200: out('Angemeldet (`client`) oder Code nötig (`totp_required`)'), 400: ERR('Link ungültig/abgelaufen oder Passwort zu kurz'), 401: ERR('Falscher Code') },
+    responses: { 200: out('Signed in (`client`) or code required (`totp_required`)'), 400: ERR('Link invalid/expired or password too short'), 401: ERR('Wrong code') },
   },
 };
 paths['/api/portal/link-info'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Einmal-Link prüfen, ohne ihn einzulösen (Firma inkl. Branding, Empfänger, `totp_required`)',
+    tags: ['Customer portal'],
+    summary: 'Check a single-use link without redeeming it (company incl. branding, recipient, `totp_required`)',
     security: [],
     requestBody: jsonBody(
       { type: 'object', required: ['token'], properties: { token: { type: 'string' }, purpose: { type: 'string', enum: ['invite', 'magic'] } } },
       true
     ),
-    responses: { 200: out('Link gültig'), 400: ERR('Link ungültig oder abgelaufen') },
+    responses: { 200: out('Link valid'), 400: ERR('Link invalid or expired') },
   },
 };
 
 paths['/api/portal/me'] = {
   get: {
-    tags: ['Kundenportal'],
-    summary: 'Angemeldeter Kunde und Firma (öffentliche Felder inkl. Logo, Markenfarbe, Begrüßung)',
+    tags: ['Customer portal'],
+    summary: 'Signed-in client and company (public fields incl. logo, brand colour, greeting)',
     security: [],
-    responses: { 200: out('OK'), 401: ERR('Nicht angemeldet') },
+    responses: { 200: out('OK'), 401: ERR('Not signed in') },
   },
 };
 paths['/api/portal/logout-all'] = {
-  post: { tags: ['Kundenportal'], summary: 'Alle Portal-Sitzungen des Kunden beenden', security: [], responses: { 200: out('Abgemeldet') } },
+  post: { tags: ['Customer portal'], summary: 'End all portal sessions of the client', security: [], responses: { 200: out('Signed out') } },
 };
 paths['/api/portal/password'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Passwort ändern oder erstmals festlegen (beendet andere Sitzungen)',
+    tags: ['Customer portal'],
+    summary: 'Change the password or set it for the first time (ends other sessions)',
     security: [],
     requestBody: jsonBody(
-      { type: 'object', required: ['new'], properties: { current: { type: 'string', description: 'Pflicht, wenn bereits ein Passwort gesetzt ist' }, new: { type: 'string', minLength: 8 } } },
+      { type: 'object', required: ['new'], properties: { current: { type: 'string', description: 'Mandatory if a password is already set' }, new: { type: 'string', minLength: 8 } } },
       true
     ),
-    responses: { 200: out('Geändert'), 400: ERR('Aktuelles Passwort falsch oder neues zu kurz'), 429: ERR('Zu viele Fehlversuche') },
+    responses: { 200: out('Changed'), 400: ERR('Current password wrong or new one too short'), 429: ERR('Too many failed attempts') },
   },
 };
 paths['/api/portal/2fa/setup'] = {
-  post: { tags: ['Kundenportal'], summary: 'Zwei-Faktor-Anmeldung einrichten (Secret, otpauth-URL, QR als Data-URL)', security: [], responses: { 200: out('Secret erzeugt'), 400: ERR('Bereits aktiv') } },
+  post: { tags: ['Customer portal'], summary: 'Set up two-factor sign-in (secret, otpauth URL, QR as a data URL)', security: [], responses: { 200: out('Secret created'), 400: ERR('Already active') } },
 };
 paths['/api/portal/2fa/enable'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Zwei-Faktor-Anmeldung mit Code aktivieren (beendet andere Sitzungen)',
+    tags: ['Customer portal'],
+    summary: 'Activate two-factor sign-in with a code (ends other sessions)',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['code'], properties: { code: { type: 'string' } } }, true),
-    responses: { 200: out('Aktiviert'), 400: ERR('Code ungültig') },
+    responses: { 200: out('Activated'), 400: ERR('Code invalid') },
   },
 };
 paths['/api/portal/2fa/disable'] = {
   post: {
-    tags: ['Kundenportal'],
-    summary: 'Zwei-Faktor-Anmeldung mit Code oder Passwort ausschalten (beendet andere Sitzungen)',
+    tags: ['Customer portal'],
+    summary: 'Switch off two-factor sign-in with a code or password (ends other sessions)',
     security: [],
     requestBody: jsonBody({ type: 'object', properties: { code: { type: 'string' }, password: { type: 'string' } } }, true),
-    responses: { 200: out('Deaktiviert'), 400: ERR('Code oder Passwort ungültig'), 429: ERR('Zu viele Fehlversuche') },
+    responses: { 200: out('Disabled'), 400: ERR('Code or password invalid'), 429: ERR('Too many failed attempts') },
   },
 };
 
 /* --- Control / reports --- */
 paths['/api/dashboard'] = {
   get: {
-    tags: ['Auswertungen'],
-    summary: 'Dashboard-Kennzahlen (mit Währungsumrechnung)',
-    responses: { 200: out('Kennzahlen', one(ref('Dashboard'))), 401: ERR('Nicht angemeldet') },
+    tags: ['Reports'],
+    summary: 'Dashboard key figures (with currency conversion)',
+    responses: { 200: out('Key figures', one(ref('Dashboard'))), 401: ERR('Not signed in') },
   },
 };
 paths['/api/search'] = {
   get: {
-    tags: ['Auswertungen'],
-    summary: 'Globale Suche (gruppiert)',
-    parameters: [q('q', 'Suchbegriff (min. 2 Zeichen)'), q('limit', 'Treffer je Gruppe')],
+    tags: ['Reports'],
+    summary: 'Global search (grouped)',
+    parameters: [q('q', 'Search term (min. 2 characters)'), q('limit', 'Matches per group')],
     responses: { 200: out('OK') },
   },
 };
 for (const [ep, summary] of [
-  ['profit-loss', 'Gewinn- & Verlustrechnung'],
-  ['aged-receivables', 'Offene Posten (Fälligkeitsanalyse)'],
-  ['tax-summary', 'Steuerübersicht'],
-  ['sales-by-client', 'Umsatz je Kunde'],
-  ['expenses-by-category', 'Ausgaben je Kategorie'],
-  ['activity', 'Aktivitätsprotokoll'],
+  ['profit-loss', 'Profit and loss'],
+  ['aged-receivables', 'Open items (ageing analysis)'],
+  ['tax-summary', 'Tax overview'],
+  ['sales-by-client', 'Revenue per client'],
+  ['expenses-by-category', 'Expenses per category'],
+  ['activity', 'Activity log'],
 ]) {
   paths[`/api/reports/${ep}`] = {
-    get: { tags: ['Auswertungen'], summary, parameters: [q('from', 'von', { type: 'string', format: 'date' }), q('to', 'bis', { type: 'string', format: 'date' })], responses: { 200: out('OK') } },
+    get: { tags: ['Reports'], summary, parameters: [q('from', 'von', { type: 'string', format: 'date' }), q('to', 'bis', { type: 'string', format: 'date' })], responses: { 200: out('OK') } },
   };
 }
 paths['/api/reports/aged-receivables'].get.description =
-  'Summen je Altersstufe (`buckets`) und `total` über alle offenen Posten; `rows` enthält die ältesten `limit` Posten (Standard 500, max. 5000), `count` die Gesamtzahl, `truncated` ob gekürzt wurde.';
-paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Anzahl Zeilen (Standard 500, max. 5000)', { type: 'integer' })];
+  'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
+paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
 
 /* --- Report builder (custom reports) --- */
 const ReportFilter = {
   type: 'object',
   required: ['field', 'op'],
   properties: {
-    field: { type: 'string', description: 'Feld aus der Whitelist der Datenquelle (siehe /builder/meta)' },
+    field: { type: 'string', description: 'Field from the allow-list of the data source (see /builder/meta)' },
     op: { type: 'string', enum: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'between', 'is_null'] },
-    value: { description: 'Wert (bei in: Liste, bei between: zwei Werte, bei is_null: true/false)' },
+    value: { description: 'Value (for in: list, for between: two values, for is_null: true/false)' },
   },
 };
 schemas.ReportDefinition = {
   type: 'object',
   required: ['entity'],
   description:
-    'Auswertungsdefinition. Felder, Operatoren und Funktionen sind fest hinterlegt (Whitelist); Werte werden nur als Parameter gebunden. ' +
-    'Gutschriften zählen negativ; Rechnungsbeträge in Firmenwährung. Ohne group_by/metrics entsteht eine Einzelansicht (columns). ' +
-    'Grenzen: max. 5000 Zeilen, 3 Gruppierungen, 20 Filter, 10 Kennzahlen.',
+    'Report definition. Fields, operators and functions are fixed (allow-list); values are only bound as parameters. ' +
+    'Credit notes count as negative; invoice amounts in company currency. Without group_by/metrics the result is a detail view (columns). ' +
+    'Limits: max. 5000 rows, 3 groupings, 20 filters, 10 metrics.',
   properties: {
     entity: { type: 'string', enum: ['invoices', 'quotes', 'payments', 'expenses', 'time_entries'] },
     filters: { type: 'array', items: ReportFilter },
     group_by: {
       type: 'array',
       maxItems: 3,
-      items: { type: 'object', required: ['field'], properties: { field: { type: 'string' }, period: { type: 'string', enum: ['year', 'quarter', 'month'], description: 'Nur bei Datumsfeldern' } } },
+      items: { type: 'object', required: ['field'], properties: { field: { type: 'string' }, period: { type: 'string', enum: ['year', 'quarter', 'month'], description: 'Only for date fields' } } },
     },
     metrics: {
       type: 'array',
-      items: { type: 'object', required: ['fn'], properties: { fn: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'] }, field: { type: 'string', description: 'Zahlenfeld (bei count optional)' } } },
+      items: { type: 'object', required: ['fn'], properties: { fn: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'] }, field: { type: 'string', description: 'Number field (optional for count)' } } },
     },
-    columns: { type: 'array', items: { type: 'string' }, description: 'Spalten der Einzelansicht (ohne Gruppierung/Kennzahlen)' },
-    date_field: { type: 'string', description: 'Datumsfeld für den Zeitraum (Standard je Datenquelle)' },
+    columns: { type: 'array', items: { type: 'string' }, description: 'Columns of the detail view (without grouping/metrics)' },
+    date_field: { type: 'string', description: 'Date field for the period (default per data source)' },
     from: { type: 'string', format: 'date', nullable: true },
     to: { type: 'string', format: 'date', nullable: true },
-    exclude_drafts: { type: 'boolean', default: true, description: 'Rechnungen: Entwürfe, Stornierte und Proforma ausschließen; Angebote: Entwürfe' },
-    sort: { type: 'object', properties: { field: { type: 'string', description: 'Schlüssel einer Ausgabespalte' }, dir: { type: 'string', enum: ['asc', 'desc'] } } },
+    exclude_drafts: { type: 'boolean', default: true, description: 'Invoices: leave out drafts, cancelled and pro forma ones; quotes: drafts' },
+    sort: { type: 'object', properties: { field: { type: 'string', description: 'Key of an output column' }, dir: { type: 'string', enum: ['asc', 'desc'] } } },
     limit: { type: 'integer', minimum: 1, maximum: 5000, default: 1000 },
   },
 };
@@ -1786,48 +1786,48 @@ schemas.SavedReportInput = {
   properties: { name: { type: 'string', maxLength: 100 }, definition: ref('ReportDefinition') },
 };
 const runParams = [
-  q('format', 'csv = Download statt JSON', { type: 'string', enum: ['json', 'csv'] }),
-  q('limit', 'Seitengröße (max. 5000)', { type: 'integer' }),
-  q('offset', 'Versatz', { type: 'integer' }),
+  q('format', 'csv = download instead of JSON', { type: 'string', enum: ['json', 'csv'] }),
+  q('limit', 'Page size (max. 5000)', { type: 'integer' }),
+  q('offset', 'Offset', { type: 'integer' }),
 ];
-const RunResult = out('Ergebnis: data (Zeilen), total, limit, offset, columns, totals (Summenzeile), truncated, mode (grouped|detail), definition');
-const NOT_FOUND_SAVED = ERR('Auswertung nicht gefunden');
+const RunResult = out('Result: data (rows), total, limit, offset, columns, totals (totals row), truncated, mode (grouped|detail), definition');
+const NOT_FOUND_SAVED = ERR('Report not found');
 paths['/api/reports/builder/meta'] = {
-  get: { tags: ['Auswertungen'], summary: 'Report-Builder: Felder, Operatoren und Grenzen je Datenquelle', responses: { 200: out('OK') } },
+  get: { tags: ['Reports'], summary: 'Report builder: fields, operators and limits per data source', responses: { 200: out('OK') } },
 };
 paths['/api/reports/builder/run'] = {
   post: {
-    tags: ['Auswertungen'],
-    summary: 'Report-Builder: Definition ausführen (reine Lesefunktion, Leserecht genügt)',
+    tags: ['Reports'],
+    summary: 'Report builder: run a definition (read-only function, the read right is enough)',
     parameters: runParams,
     requestBody: jsonBody({ type: 'object', properties: { definition: ref('ReportDefinition') } }, true),
-    responses: { 200: RunResult, 400: ERR('Ungültige Definition (unbekanntes Feld/Operator, Limit überschritten)') },
+    responses: { 200: RunResult, 400: ERR('Invalid definition (unknown field/operator, limit exceeded)') },
     'x-required-permission': { module: 'reports', level: 'read' },
   },
 };
 paths['/api/reports/saved'] = {
-  get: { tags: ['Auswertungen'], summary: 'Gespeicherte Auswertungen der Firma', responses: { 200: out('OK') } },
+  get: { tags: ['Reports'], summary: 'Saved reports of the company', responses: { 200: out('OK') } },
   post: {
-    tags: ['Auswertungen'],
-    summary: 'Auswertung speichern (Name je Firma eindeutig)',
+    tags: ['Reports'],
+    summary: 'Save a report (name unique per company)',
     requestBody: jsonBody(ref('SavedReportInput'), true),
-    responses: { 201: out('Gespeichert', ref('SavedReport')), 400: ERR('Ungültige Definition oder Name'), 409: ERR('Name bereits vergeben') },
+    responses: { 201: out('Saved', ref('SavedReport')), 400: ERR('Invalid definition or name'), 409: ERR('Name already taken') },
   },
 };
 paths['/api/reports/saved/{id}'] = {
   put: {
-    tags: ['Auswertungen'],
-    summary: 'Gespeicherte Auswertung ändern',
+    tags: ['Reports'],
+    summary: 'Change a saved report',
     parameters: [p('id')],
     requestBody: jsonBody(ref('SavedReportInput')),
-    responses: { 200: out('OK', ref('SavedReport')), 400: ERR('Ungültige Definition oder Name'), 404: NOT_FOUND_SAVED, 409: ERR('Name bereits vergeben') },
+    responses: { 200: out('OK', ref('SavedReport')), 400: ERR('Invalid definition or name'), 404: NOT_FOUND_SAVED, 409: ERR('Name already taken') },
   },
-  delete: { tags: ['Auswertungen'], summary: 'Gespeicherte Auswertung löschen', parameters: [p('id')], responses: { 200: out('Gelöscht'), 404: NOT_FOUND_SAVED } },
+  delete: { tags: ['Reports'], summary: 'Delete a saved report', parameters: [p('id')], responses: { 200: out('Deleted'), 404: NOT_FOUND_SAVED } },
 };
 paths['/api/reports/saved/{id}/run'] = {
   post: {
-    tags: ['Auswertungen'],
-    summary: 'Gespeicherte Auswertung ausführen (reine Lesefunktion, Leserecht genügt)',
+    tags: ['Reports'],
+    summary: 'Run a saved report (read-only function, the read right is enough)',
     parameters: [p('id'), ...runParams],
     responses: { 200: RunResult, 404: NOT_FOUND_SAVED },
     'x-required-permission': { module: 'reports', level: 'read' },
@@ -1835,172 +1835,172 @@ paths['/api/reports/saved/{id}/run'] = {
 };
 
 /* --- Dunning / recurring / bank --- */
-paths['/api/dunning/preview'] = { get: { tags: ['Automatisierung'], summary: 'Fällige Mahnungen ermitteln', responses: { 200: out('OK') } } };
-paths['/api/dunning/run'] = { post: { tags: ['Automatisierung'], summary: 'Mahnlauf ausführen', responses: { 200: out('Ergebnis') } } };
+paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', responses: { 200: out('OK') } } };
+paths['/api/dunning/run'] = { post: { tags: ['Automation'], summary: 'Start a dunning run', responses: { 200: out('Result') } } };
 paths['/api/dunning/preview-reminders'] = {
-  get: { tags: ['Automatisierung'], summary: 'Erinnerungen vor Fälligkeit ermitteln', responses: { 200: out('OK') } },
+  get: { tags: ['Automation'], summary: 'Determine reminders before the due date', responses: { 200: out('OK') } },
 };
 paths['/api/dunning/run-reminders'] = {
-  post: { tags: ['Automatisierung'], summary: 'Erinnerungen vor Fälligkeit versenden', responses: { 200: out('Ergebnis') } },
+  post: { tags: ['Automation'], summary: 'Send reminders before the due date', responses: { 200: out('Result') } },
 };
-paths['/api/recurring/run'] = { post: { tags: ['Automatisierung'], summary: 'Fällige wiederkehrende Rechnungen erzeugen', responses: { 200: out('Ergebnis') } } };
-paths['/api/recurring-expenses/run'] = { post: { tags: ['Automatisierung'], summary: 'Fällige wiederkehrende Ausgaben erzeugen', responses: { 200: out('Ergebnis') } } };
+paths['/api/recurring/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring invoices', responses: { 200: out('Result') } } };
+paths['/api/recurring-expenses/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring expenses', responses: { 200: out('Result') } } };
 paths['/api/banks/import'] = {
   post: {
-    tags: ['Automatisierung'],
-    summary: 'Kontoauszug-CSV importieren',
+    tags: ['Automation'],
+    summary: 'Import a bank statement CSV',
     requestBody: jsonBody({ type: 'object', properties: { csv: { type: 'string' }, content: { type: 'string' } } }),
-    responses: { 200: out('Importiert') },
+    responses: { 200: out('Imported') },
   },
 };
-paths['/api/banks/auto-match'] = { post: { tags: ['Automatisierung'], summary: 'Umsätze automatisch zuordnen', description: 'Bucht passende Zahlungseingänge (mit Protokoll und Archiv-Snapshot der Rechnung). Umsätze in einer gesperrten Periode oder parallel zugeordnete stehen in `skipped`.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
+paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Posts matching incoming payments (with a log entry and an archive snapshot of the invoice). Transactions in a locked period or matched in parallel are listed in `skipped`.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
 
 /* --- Settings --- */
-paths['/api/settings/company'] = {  get: { tags: ['Einstellungen'], summary: 'Firmeneinstellungen inkl. Logo, Markenfarbe, Periodensperre', responses: { 200: out('OK', ref('Company')) } },
+paths['/api/settings/company'] = {  get: { tags: ['Settings'], summary: 'Company settings incl. logo, brand colour, period lock', responses: { 200: out('OK', ref('Company')) } },
   put: {
-    tags: ['Einstellungen'],
-    summary: 'Firmeneinstellungen aktualisieren',
-    description: '`logo` nur als PNG-/JPEG-Data-URL (`data:image/png;base64,…`); URLs und Dateipfade werden abgelehnt.',
+    tags: ['Settings'],
+    summary: 'Update the company settings',
+    description: '`logo` only as a PNG/JPEG data URL (`data:image/png;base64,…`); URLs and file paths are rejected.',
     requestBody: jsonBody(ref('Company')),
     responses: {
-      200: out('Aktualisiert', ref('Company')),
-      400: ERR('Ungültige Eingabe (z. B. Logo als URL, Korrektur der Periodensperre ohne Grund)'),
-      403: ERR('Periodensperre vorverlegen/aufheben: nur Eigentümer, nicht per API-Token'),
-      423: ERR('Periodensperre festgeschrieben (Korrekturfrist abgelaufen)'),
+      200: out('Updated', ref('Company')),
+      400: ERR('Invalid input (e.g. logo as a URL, correction of the period lock without a reason)'),
+      403: ERR('Move back/lift the period lock: owner only, not via API token'),
+      423: ERR('Period lock is final (correction window has passed)'),
     },
   },
 };
 paths['/api/settings/pdf-designs'] = {
   get: {
-    tags: ['Einstellungen'],
-    summary: 'Verfügbare PDF-Designs (id, label, description)',
+    tags: ['Settings'],
+    summary: 'Available PDF designs (id, label, description)',
     responses: { 200: out('OK') },
   },
 };
 paths['/api/settings/pdf-preview'] = {
   get: {
-    tags: ['Einstellungen'],
-    summary: 'PDF-Vorschau eines Designs mit Beispieldaten der eigenen Firma (Logo, Markenfarbe); speichert nichts',
-    parameters: [{ name: 'design', in: 'query', required: false, schema: { type: 'string', enum: ['classic', 'modern', 'compact'] }, description: 'Standard: das gespeicherte Design der Firma' }],
+    tags: ['Settings'],
+    summary: 'PDF preview of a design with sample data of your own company (logo, brand colour); stores nothing',
+    parameters: [{ name: 'design', in: 'query', required: false, schema: { type: 'string', enum: ['classic', 'modern', 'compact'] }, description: 'Default: the stored design of the company' }],
     responses: {
       200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
-      400: { description: 'Unbekanntes Design' },
+      400: { description: 'Unknown design' },
     },
   },
 };
 paths['/api/settings/profile'] = {
   put: {
-    tags: ['Einstellungen'],
-    summary: 'Eigenes Profil ändern (auch für Rolle viewer), inkl. Oberflächensprache und Optik',
+    tags: ['Settings'],
+    summary: 'Change your own profile (also for the role viewer), incl. interface language and look',
     description:
-      'Eine neue E-Mail-Adresse verlangt `current_password`, darf keine Adresse aus `BELEGBAUM_ADMIN_EMAILS` sein und ' +
-      'beendet alle anderen Sitzungen. Mit Mail-Bestätigung (`BELEGBAUM_SMTP_HOST` bzw. `BELEGBAUM_REGISTRATION_VERIFY=1`) gilt ' +
-      'sie erst nach dem Link an die neue Adresse: Die Antwort nennt sie dann als `email_pending`, `data.email` bleibt ' +
-      'unverändert, eingelöst wird über `POST /api/auth/email/confirm`. Nicht per API-Token.',
-    requestBody: jsonBody({ type: 'object', properties: { name: { type: 'string' }, email: { type: 'string' }, current_password: { type: 'string', format: 'password' }, locale: { type: 'string', enum: ['de', 'en'] }, look: { type: 'string', enum: ['leitsystem', 'klassisch'], description: 'Optik der Verwaltungsoberfläche' } } }),
+      'A new email address requires `current_password`, must not be an address from `BELEGBAUM_ADMIN_EMAILS` and ' +
+      'ends all other sessions. With mail confirmation (`BELEGBAUM_SMTP_HOST` or `BELEGBAUM_REGISTRATION_VERIFY=1`) it only ' +
+      'takes effect after the link sent to the new address: the response then names it as `email_pending`, `data.email` stays ' +
+      'unchanged, and it is redeemed via `POST /api/auth/email/confirm`. Not via API token.',
+    requestBody: jsonBody({ type: 'object', properties: { name: { type: 'string' }, email: { type: 'string' }, current_password: { type: 'string', format: 'password' }, locale: { type: 'string', enum: ['de', 'en'] }, look: { type: 'string', enum: ['leitsystem', 'klassisch'], description: 'Look of the administration interface' } } }),
     responses: {
-      200: out('OK', { type: 'object', properties: { data: { type: 'object' }, email_pending: { type: 'string', description: 'Neue Adresse, die auf Bestätigung wartet (nur mit Mail-Bestätigung)' } } }),
-      400: ERR('Ungültige Eingabe, Sprache, Optik oder Passwort fehlt'),
-      403: ERR('Reservierte Adresse bzw. per API-Token'),
-      429: ERR('Zu viele Fehlversuche'),
+      200: out('OK', { type: 'object', properties: { data: { type: 'object' }, email_pending: { type: 'string', description: 'New address waiting for confirmation (only with mail confirmation)' } } }),
+      400: ERR('Invalid input, language or look, or password missing'),
+      403: ERR('Reserved address or via API token'),
+      429: ERR('Too many failed attempts'),
     },
   },
 };
 paths['/api/settings/password'] = {
   put: {
-    tags: ['Einstellungen'],
-    summary: 'Passwort ändern',
-    description: 'Mindestens 8 Zeichen; beendet alle anderen Sitzungen. Nicht per API-Token.',
+    tags: ['Settings'],
+    summary: 'Change the password',
+    description: 'At least 8 characters; ends all other sessions. Not via API token.',
     requestBody: jsonBody({ type: 'object', required: ['current', 'next'], properties: { current: { type: 'string' }, next: { type: 'string', minLength: 8 } } }, true),
-    responses: { 200: out('OK'), 400: ERR('Falsches Passwort'), 403: ERR('Per API-Token nicht erlaubt'), 429: ERR('Zu viele Fehlversuche') },
+    responses: { 200: out('OK'), 400: ERR('Wrong password'), 403: ERR('Not allowed via API token'), 429: ERR('Too many failed attempts') },
   },
 };
 paths['/api/settings/run-jobs'] = {
-  post: { tags: ['Automatisierung'], summary: 'Geplante Jobs jetzt ausführen (wiederkehrende Belege/Ausgaben, Mahnwesen)', responses: { 200: out('Lauf-Zusammenfassung') } },
+  post: { tags: ['Automation'], summary: 'Run scheduled jobs now (recurring documents/expenses, dunning)', responses: { 200: out('Summary of the run') } },
 };
 
 /* --- Onboarding --- */
 paths['/api/onboard/status'] = {
   get: {
     tags: ['Onboarding'],
-    summary: 'Onboarding-Status des aktuellen Benutzers',
+    summary: 'Onboarding status of the current user',
     responses: {
-      200: out('OK', { type: 'object', properties: { welcome_seen: { type: 'boolean' }, demo_data_loaded: { type: 'boolean' }, demo_allowed: { type: 'boolean', description: 'Darf der Aufrufer Beispieldaten anlegen/entfernen (Eigentümer/Admin in echter Sitzung)' } } }),
+      200: out('OK', { type: 'object', properties: { welcome_seen: { type: 'boolean' }, demo_data_loaded: { type: 'boolean' }, demo_allowed: { type: 'boolean', description: 'Whether the caller may create/remove sample data (owner/admin in a real session)' } } }),
     },
   },
 };
 paths['/api/onboard/progress'] = {
   get: {
     tags: ['Onboarding'],
-    summary: 'Fakten für den Tutorial-Fortschritt: Zahlen je Datenart der Firma, null ohne Leserecht auf das Modul',
+    summary: 'Facts for the tutorial progress: numbers per kind of data of the company, null without the read right for the module',
     responses: {
       200: out('OK', {
         type: 'object',
         properties: {
           facts: {
             type: 'object',
-            description: 'company_profile, company_logo, lock_date (boolean); team_members und je Datenart eine Zahl (clients, products, invoices, invoices_issued, invoices_emailed, credit_notes, recurring_invoices, reminders, quotes, quotes_accepted, payments, bank_transactions, expenses, einvoices_received, vendors, projects, time_entries) oder null',
+            description: 'company_profile, company_logo, lock_date (boolean); team_members and one number per kind of data (clients, products, invoices, invoices_issued, invoices_emailed, credit_notes, recurring_invoices, reminders, quotes, quotes_accepted, payments, bank_transactions, expenses, einvoices_received, vendors, projects, time_entries) or null',
             additionalProperties: { oneOf: [{ type: 'integer' }, { type: 'boolean' }], nullable: true },
           },
         },
       }),
-      401: ERR('Nicht angemeldet'),
+      401: ERR('Not signed in'),
     },
   },
 };
 paths['/api/onboard/welcome'] = {
   post: {
     tags: ['Onboarding'],
-    summary: 'Welcome-Screen als gesehen markieren',
-    responses: { 200: out('OK'), 401: ERR('Nicht angemeldet') },
+    summary: 'Mark the welcome screen as seen',
+    responses: { 200: out('OK'), 401: ERR('Not signed in') },
   },
 };
 paths['/api/onboard/demo-data'] = {
   post: {
     tags: ['Onboarding'],
-    summary: 'Beispieldaten anlegen (idempotent; nur Eigentümer/Admin ohne API-Token, Rechnungen als Entwürfe)',
-    responses: { 200: out('OK'), 401: ERR('Nicht angemeldet'), 403: ERR('Nur Eigentümer und Administratoren mit Schreibrecht auf Kunden, Produkte, Rechnungen, Ausgaben'), 423: ERR('Periode gesperrt') },
+    summary: 'Create sample data (idempotent; only owner/admin without an API token, invoices as drafts)',
+    responses: { 200: out('OK'), 401: ERR('Not signed in'), 403: ERR('Only owners and administrators with the write right for clients, products, invoices, expenses'), 423: ERR('Period locked') },
   },
   delete: {
     tags: ['Onboarding'],
-    summary: 'Gemerkte Beispieldaten entfernen, soweit löschbar (Entwürfe, offene Periode, Kunden ohne Belege)',
+    summary: 'Remove the remembered sample data as far as it can be deleted (drafts, open period, clients without documents)',
     responses: {
-      200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' }, kept: { type: 'integer', description: 'Beispieldatensätze, die bleiben (ausgestellt, gesperrt oder mit Belegen)' } } }),
-      401: ERR('Nicht angemeldet'),
-      403: ERR('Nur Eigentümer und Administratoren'),
+      200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' }, kept: { type: 'integer', description: 'Sample records that stay (issued, locked or with documents)' } } }),
+      401: ERR('Not signed in'),
+      403: ERR('Only owners and administrators'),
     },
   },
 };
 
 /* --- Exports / import --- */
 for (const [ep, summary] of [
-  ['invoices.csv', 'Rechnungen als CSV'],
-  ['expenses.csv', 'Ausgaben als CSV'],
-  ['payments.csv', 'Zahlungen als CSV'],
-  ['clients.csv', 'Kunden als CSV'],
-  ['products.csv', 'Produkte als CSV'],
-  ['datev.csv', 'DATEV-Buchungsstapel (CSV)'],
+  ['invoices.csv', 'Invoices as CSV'],
+  ['expenses.csv', 'Expenses as CSV'],
+  ['payments.csv', 'Payments as CSV'],
+  ['clients.csv', 'Clients as CSV'],
+  ['products.csv', 'Products as CSV'],
+  ['datev.csv', 'DATEV posting batch (CSV)'],
 ]) {
   paths[`/api/exports/${ep}`] = {
-    get: { tags: ['Export & Import'], summary, responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } } } },
+    get: { tags: ['Export & import'], summary, responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } } } },
   };
 }
 const IMPORT_KINDS = [
-  ['clients', 'Kunden', 'Gleicher Name + E-Mail in der Firma gilt als Duplikat und wird übersprungen (Hinweis in `warnings`).'],
-  ['products', 'Produkte', 'Gleicher Name gilt als Duplikat und wird übersprungen (Hinweis in `warnings`). Leerer Steuersatz = 19 %, 0 ist erlaubt.'],
-  ['expenses', 'Ausgaben', 'Kunde optional per Name. Periodensperre (HTTP 423) wird als Zeilenfehler gemeldet.'],
-  ['payments', 'Zahlungen', 'Rechnung per Rechnungsnummer (versendet, nicht Entwurf/storniert); bucht wie POST /api/payments inkl. Periodensperre und Neuberechnung des Rechnungsstatus. Ein Datensatz pro Zeile, keine gemeinsame Transaktion.'],
-  ['projects', 'Projekte', 'Kunde optional per Name.'],
-  ['tasks', 'Aufgaben', 'Projekt per Name (muss eindeutig sein).'],
-  ['vendors', 'Lieferanten', 'Gleicher Name gilt als Duplikat und wird übersprungen (Hinweis in `warnings`). Recht: Ausgaben schreiben.'],
-  ['time_entries', 'Zeiteinträge', 'Für den importierenden Benutzer. Dauer in Stunden (1,5 oder 1:30) oder Spalte „Minuten“; Projekt/Aufgabe optional per Name; leerer Stundensatz = Satz der Aufgabe bzw. des Projekts. Gleicher Eintrag (Datum, Dauer, Beschreibung, Projekt, Aufgabe) wird übersprungen. Recht: Projekte schreiben.'],
-  ['quotes', 'Angebote', 'Mehrere Zeilen mit gleicher Angebotsnummer bilden ein Angebot (Kopfdaten aus der ersten Zeile). Immer Entwurf mit neuer Nummer; Ursprungsnummer als „Import: <Nr>“ in den Notizen. Beleg für Beleg, keine gemeinsame Transaktion.'],
-  ['invoices', 'Rechnungen', 'Mehrere Zeilen mit gleicher Rechnungsnummer bilden eine Rechnung (Kopfdaten aus der ersten Zeile). Immer Entwurf mit neuer Nummer; Ursprungsnummer als „Import: <Nr>“ in den Notizen. Beleg für Beleg, keine gemeinsame Transaktion.'],
+  ['clients', 'Clients', 'The same name + email within the company counts as a duplicate and is skipped (note in `warnings`).'],
+  ['products', 'Products', 'The same name counts as a duplicate and is skipped (note in `warnings`). Empty tax rate = 19 %, 0 is allowed.'],
+  ['expenses', 'Expenses', 'Client optional, by name. The period lock (HTTP 423) is reported as a row error.'],
+  ['payments', 'Payments', 'Invoice by invoice number (sent, not a draft or cancelled); posts like POST /api/payments incl. the period lock and recalculation of the invoice status. One record per row, no common transaction.'],
+  ['projects', 'Projects', 'Client optional, by name.'],
+  ['tasks', 'Tasks', 'Project by name (must be unique).'],
+  ['vendors', 'Vendors', 'The same name counts as a duplicate and is skipped (note in `warnings`). Right: write expenses.'],
+  ['time_entries', 'Time entries', 'For the importing user. Duration in hours (1,5 or 1:30) or column “Minuten”; project/task optional, by name; empty hourly rate = rate of the task or project. The same entry (date, duration, description, project, task) is skipped. Right: write projects.'],
+  ['quotes', 'Quotes', 'Several rows with the same quote number form one quote (header data from the first row). Always a draft with a new number; the original number is in the notes as “Import: <number>”. Document by document, no common transaction.'],
+  ['invoices', 'Invoices', 'Several rows with the same invoice number form one invoice (header data from the first row). Always a draft with a new number; the original number is in the notes as “Import: <number>”. Document by document, no common transaction.'],
 ];
 schemas.ImportRowMessage = {
   type: 'object',
   properties: {
-    row: { type: 'integer', description: '1-basierte Nummer der Datenzeile (die Kopfzeile zählt nicht; leere Zeilen werden nicht mitgezählt)' },
+    row: { type: 'integer', description: '1-based number of the data row (the header row does not count; empty rows are not counted)' },
     message: { type: 'string' },
   },
 };
@@ -2010,12 +2010,12 @@ schemas.ImportResult = {
     data: {
       type: 'object',
       properties: {
-        created: { type: 'integer', description: 'Angelegte Datensätze (bei Rechnungen/Angeboten: Belege)' },
-        skipped: { type: 'integer', description: 'Übersprungene Datensätze (fehlerhaft oder Duplikat)' },
+        created: { type: 'integer', description: 'Records created (for invoices/quotes: documents)' },
+        skipped: { type: 'integer', description: 'Records skipped (faulty or duplicate)' },
         errors: { type: 'array', items: ref('ImportRowMessage') },
-        warnings: { type: 'array', items: ref('ImportRowMessage'), description: 'Hinweise, z. B. Duplikate' },
-        dry_run: { type: 'boolean', description: 'true = Trockenlauf, es wurde nichts geschrieben' },
-        documents: { type: 'array', description: 'Nur Rechnungen/Angebote: angelegte Belege', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, source: { type: 'string', description: 'Ursprungsnummer aus der CSV' } } } },
+        warnings: { type: 'array', items: ref('ImportRowMessage'), description: 'Notes, e.g. duplicates' },
+        dry_run: { type: 'boolean', description: 'true = dry run, nothing was written' },
+        documents: { type: 'array', description: 'Invoices/quotes only: documents created', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, source: { type: 'string', description: 'Original number from the CSV' } } } },
       },
     },
   },
@@ -2023,45 +2023,45 @@ schemas.ImportResult = {
 for (const [kind, label, note] of IMPORT_KINDS) {
   paths[`/api/import/${kind}`] = {
     post: {
-      tags: ['Export & Import'],
-      summary: `${label} per CSV importieren`,
-      description: `${note} Maximal 5000 Zeilen (sonst 400). Fehlerhafte Zeilen brechen den Import nicht ab, sondern erscheinen in \`errors\`.`,
-      parameters: [q('dry_run', 'Trockenlauf (1/true): validieren, ohne zu schreiben (alternativ Body-Feld dry_run)')],
+      tags: ['Export & import'],
+      summary: `${label}: import from CSV`,
+      description: `${note} At most 5000 rows (otherwise 400). Faulty rows do not abort the import but appear in \`errors\`.`,
+      parameters: [q('dry_run', 'Dry run (1/true): validate without writing (alternatively the body field dry_run)')],
       requestBody: jsonBody(
-        { type: 'object', required: ['csv'], properties: { csv: { type: 'string', description: 'CSV-Inhalt inkl. Kopfzeile (Semikolon oder Komma)' }, dry_run: { type: 'boolean' } } },
+        { type: 'object', required: ['csv'], properties: { csv: { type: 'string', description: 'CSV content incl. header row (semicolon or comma)' }, dry_run: { type: 'boolean' } } },
         true
       ),
-      responses: { 200: out('Importergebnis', ref('ImportResult')), 400: ERR('Ungültige Anfrage oder mehr als 5000 Zeilen') },
+      responses: { 200: out('Import result', ref('ImportResult')), 400: ERR('Invalid request or more than 5000 rows') },
     },
   };
 }
 paths['/api/import/templates/{kind}'] = {
   get: {
-    tags: ['Export & Import'],
-    summary: 'CSV-Vorlage für den Import',
-    parameters: [{ name: 'kind', in: 'path', required: true, description: 'Import-Art', schema: { type: 'string', enum: IMPORT_KINDS.map((k) => k[0]) } }],
-    responses: { 200: { description: 'CSV mit Kopfzeile und Beispielzeile(n)', content: { 'text/csv': { schema: { type: 'string' } } } }, 404: ERR('Unbekannte Vorlage') },
+    tags: ['Export & import'],
+    summary: 'CSV template for the import',
+    parameters: [{ name: 'kind', in: 'path', required: true, description: 'Kind of import', schema: { type: 'string', enum: IMPORT_KINDS.map((k) => k[0]) } }],
+    responses: { 200: { description: 'CSV with a header row and sample row(s)', content: { 'text/csv': { schema: { type: 'string' } } } }, 404: ERR('Unknown template') },
   },
 };
 
 /* --- Team / tenants / API tokens / webhooks --- */
 paths['/api/companies'] = {
   get: {
-    tags: ['Team & Mandanten'],
-    summary: 'Firmen des Benutzers',
-    description: 'Die Mobile App wählt die Firma je Anfrage mit dem Header `X-Company-Id`; `current` ist die Firma der Anfrage.',
+    tags: ['Team & companies'],
+    summary: 'Companies of the user',
+    description: 'The mobile app selects the company per request with the header `X-Company-Id`; `current` is the company of the request.',
     responses: {
       200: out('OK', { type: 'object', required: ['data'], properties: { data: { type: 'array', items: ref('CompanySummary') }, current: { type: 'integer' } } }),
     },
   },
-  post: { tags: ['Team & Mandanten'], summary: 'Firma anlegen (nicht für Rolle `viewer` in der aktuellen Firma)', responses: { 201: out('Erstellt', one(ref('Company'))), 400: ERR('Ungültige Angaben'), 403: ERR('Nur-Lese-Zugriff') } },
+  post: { tags: ['Team & companies'], summary: 'Create a company (not for the role `viewer` in the current company)', responses: { 201: out('Created', one(ref('Company'))), 400: ERR('Invalid details'), 403: ERR('Read-only access') } },
 };
-paths['/api/companies/{id}/switch'] = { post: { tags: ['Team & Mandanten'], summary: 'Aktive Firma wechseln (setzt das Firmen-Cookie; Bearer-Clients senden stattdessen `X-Company-Id`)', parameters: [p('id')], responses: { 200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' }, company_id: { type: 'integer' } } }) } } };
+paths['/api/companies/{id}/switch'] = { post: { tags: ['Team & companies'], summary: 'Switch the active company (sets the company cookie; bearer clients send `X-Company-Id` instead)', parameters: [p('id')], responses: { 200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' }, company_id: { type: 'integer' } } }) } } };
 paths['/api/companies/users'] = {
   get: {
-    tags: ['Team & Mandanten'],
-    summary: 'Teammitglieder inkl. effektiver Rechte, dazu Rollen-Presets und Module',
-    description: 'E-Mail-Adressen und Rechte nur für Eigentümer/Administratoren; übrige Mitglieder erhalten je Eintrag nur `id`, `name`, `role`, `created_at`.',
+    tags: ['Team & companies'],
+    summary: 'Team members incl. effective rights, plus role presets and modules',
+    description: 'Email addresses and rights only for owners/administrators; other members get only `id`, `name`, `role`, `created_at` per entry.',
     responses: {
       200: out('OK', {
         type: 'object',
@@ -2074,16 +2074,16 @@ paths['/api/companies/users'] = {
     },
   },
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Mitglied einladen (nur Owner/Admin in einer Browser-Sitzung; Rolle „owner“ nur durch Owner)',
+    tags: ['Team & companies'],
+    summary: 'Invite a member (only owner/admin in a browser session; the role “owner” only by an owner)',
     description:
-      'Jede Adresse wird eingeladen (7 Tage, per Mail), niemand wird direkt eingetragen (202). Bestehendes Konto: Mitglied ' +
-      'erst mit `POST /api/auth/invite/accept`. Neue Adresse (`new_account`): Die Person legt ihr Konto mit eigenem Passwort ' +
-      'über `POST /api/auth/invite/register` an. `link` dient zum Weitergeben, wenn die Mail nicht versendet werden konnte; ' +
-      'für neue Adressen mit Mail-Bestätigung bleibt er leer (`link_withheld`), weil er das Postfach nachweist. Nie per API-Token.',
+      'Every address is invited (7 days, by mail), nobody is entered directly (202). Existing account: member ' +
+      'only after `POST /api/auth/invite/accept`. New address (`new_account`): the person creates their account with a password of their own ' +
+      'via `POST /api/auth/invite/register`. `link` is for passing on if the mail could not be sent; ' +
+      'for new addresses with mail confirmation it stays empty (`link_withheld`), because it proves access to the mailbox. Never via API token.',
     requestBody: jsonBody(ref('TeamMemberInput'), true),
     responses: {
-      202: out('Eingeladen', {
+      202: out('Invited', {
         type: 'object',
         properties: {
           data: {
@@ -2094,24 +2094,24 @@ paths['/api/companies/users'] = {
               email: { type: 'string' },
               role: ref('Role'),
               expires_at: { type: 'string', format: 'date-time' },
-              new_account: { type: 'boolean', description: 'Für die Adresse gibt es noch kein Konto' },
+              new_account: { type: 'boolean', description: 'There is no account for the address yet' },
               mailed: { type: 'boolean' },
               link: { type: 'string' },
-              link_withheld: { type: 'boolean', description: 'Link nur per Mail an die Adresse (neue Adresse, Mail-Bestätigung aktiv)' },
+              link_withheld: { type: 'boolean', description: 'Link only by mail to the address (new address, mail confirmation active)' },
             },
           },
         },
       }),
-      400: ERR('Ungültige Rolle/Rechte oder fehlende Angaben'),
-      403: ERR('Keine Berechtigung oder API-Token'),
-      409: ERR('Bereits Mitglied'),
+      400: ERR('Invalid role/rights or missing details'),
+      403: ERR('Not permitted, or API token'),
+      409: ERR('Already a member'),
     },
   },
 };
 paths['/api/companies/invites'] = {
   get: {
-    tags: ['Team & Mandanten'],
-    summary: 'Offene Team-Einladungen der Firma (nur Owner/Admin)',
+    tags: ['Team & companies'],
+    summary: 'Open team invitations of the company (owner/admin only)',
     responses: {
       200: out('OK', {
         type: 'object',
@@ -2133,52 +2133,52 @@ paths['/api/companies/invites'] = {
           },
         },
       }),
-      403: ERR('Keine Berechtigung'),
+      403: ERR('Not permitted'),
     },
   },
 };
 paths['/api/companies/invites/{id}'] = {
   delete: {
-    tags: ['Team & Mandanten'],
-    summary: 'Offene Einladung widerrufen (nur Owner/Admin)',
-    parameters: [p('id', 'Einladungs-ID')],
-    responses: { 200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' } } }), 403: ERR('Keine Berechtigung'), 404: ERR('Nicht gefunden') },
+    tags: ['Team & companies'],
+    summary: 'Revoke an open invitation (owner/admin only)',
+    parameters: [p('id', 'Invitation ID')],
+    responses: { 200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' } } }), 403: ERR('Not permitted'), 404: ERR('Not found') },
   },
 };
-const inviteToken = jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string', description: 'Token aus dem Einladungslink (#/invite/<token>)' } } }, true);
+const inviteToken = jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string', description: 'Token from the invitation link (#/invite/<token>)' } } }, true);
 paths['/api/auth/invite/info'] = {
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Team-Einladung ansehen (angemeldetes, eingeladenes Konto; auch ohne eigene Firma, nie per API-Token)',
+    tags: ['Team & companies'],
+    summary: 'View a team invitation (signed-in, invited account; also without a company of its own, never via API token)',
     requestBody: inviteToken,
     responses: {
       200: out('OK', { type: 'object', properties: { data: { type: 'object', properties: { company_id: { type: 'integer' }, company_name: { type: 'string' }, role: ref('Role'), role_label: { type: 'string' }, expires_at: { type: 'string', format: 'date-time' } } } } }),
-      401: ERR('Nicht angemeldet'),
-      403: ERR('Einladung gilt für eine andere E-Mail-Adresse oder API-Token'),
-      404: ERR('Nicht gefunden oder bereits angenommen'),
-      410: ERR('Abgelaufen'),
+      401: ERR('Not signed in'),
+      403: ERR('The invitation is for a different email address, or API token'),
+      404: ERR('Not found or already accepted'),
+      410: ERR('Expired'),
     },
   },
 };
 paths['/api/auth/invite/accept'] = {
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Team-Einladung annehmen (einmalig; die aktive Firma bleibt unverändert)',
+    tags: ['Team & companies'],
+    summary: 'Accept a team invitation (once; the active company stays unchanged)',
     requestBody: inviteToken,
     responses: {
       200: out('OK', { type: 'object', properties: { ok: { type: 'boolean' }, data: { type: 'object', properties: { company_id: { type: 'integer' }, company_name: { type: 'string' }, role: ref('Role') } } } }),
-      401: ERR('Nicht angemeldet'),
-      403: ERR('Einladung gilt für eine andere E-Mail-Adresse oder API-Token'),
-      404: ERR('Nicht gefunden oder bereits angenommen'),
-      410: ERR('Abgelaufen'),
+      401: ERR('Not signed in'),
+      403: ERR('The invitation is for a different email address, or API token'),
+      404: ERR('Not found or already accepted'),
+      410: ERR('Expired'),
     },
   },
 };
 paths['/api/auth/invite/preview'] = {
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Team-Einladung ohne Anmeldung ansehen (Annahme-Seite): Firma, Rolle, eingeladene Adresse, ob es dafür ein Konto gibt',
-    description: 'Mit `?optional=1` antwortet ein ungültiger oder abgelaufener Link mit `200 { data: null, error, status }` statt 404/410.',
+    tags: ['Team & companies'],
+    summary: 'View a team invitation without signing in (acceptance page): company, role, invited address, whether there is an account for it',
+    description: 'With `?optional=1` an invalid or expired link answers `200 { data: null, error, status }` instead of 404/410.',
     parameters: [{ name: 'optional', in: 'query', schema: { type: 'string', enum: ['1'] } }],
     requestBody: inviteToken,
     responses: {
@@ -2191,16 +2191,16 @@ paths['/api/auth/invite/preview'] = {
           },
         },
       }),
-      404: ERR('Nicht gefunden oder bereits angenommen'),
-      410: ERR('Abgelaufen'),
+      404: ERR('Not found or already accepted'),
+      410: ERR('Expired'),
     },
   },
 };
 paths['/api/auth/invite/register'] = {
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Konto über eine Team-Einladung anlegen (neue Adresse; eigenes Passwort; danach angemeldet und Mitglied)',
-    description: 'Gilt auch bei geschlossener Selbstregistrierung. Die Adresse kommt aus der Einladung; Admin-Adressen aus `BELEGBAUM_ADMIN_EMAILS` sind ausgeschlossen.',
+    tags: ['Team & companies'],
+    summary: 'Create an account via a team invitation (new address; password of your own; then signed in and a member)',
+    description: 'Also applies when self-registration is closed. The address comes from the invitation; admin addresses from `BELEGBAUM_ADMIN_EMAILS` are excluded.',
     requestBody: jsonBody(
       {
         type: 'object',
@@ -2210,7 +2210,7 @@ paths['/api/auth/invite/register'] = {
       true
     ),
     responses: {
-      201: out('Konto angelegt', {
+      201: out('Account created', {
         type: 'object',
         properties: {
           data: {
@@ -2219,175 +2219,175 @@ paths['/api/auth/invite/register'] = {
           },
         },
       }),
-      400: ERR('Passwort zu kurz oder zu schwach'),
-      403: ERR('Reservierte Admin-Adresse'),
-      404: ERR('Nicht gefunden oder bereits angenommen'),
-      409: ERR('Für die Adresse gibt es schon ein Konto (anmelden und annehmen)'),
-      410: ERR('Abgelaufen'),
+      400: ERR('Password too short or too weak'),
+      403: ERR('Reserved admin address'),
+      404: ERR('Not found or already accepted'),
+      409: ERR('There is already an account for the address (sign in and accept)'),
+      410: ERR('Expired'),
     },
   },
 };
 paths['/api/auth/email/confirm'] = {
   post: {
-    tags: ['Einstellungen'],
-    summary: 'Neue Profiladresse bestätigen (Link aus der Mail an die neue Adresse; nur das anfordernde Konto, angemeldet)',
-    description: 'Danach ist die neue Adresse die Anmeldeadresse; andere Sitzungen enden. Nie per API-Token.',
-    requestBody: jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string', description: 'Token aus #/email-confirm/<token>' } } }, true),
+    tags: ['Settings'],
+    summary: 'Confirm a new profile address (link from the mail to the new address; only the requesting account, signed in)',
+    description: 'After that the new address is the sign-in address; other sessions end. Never via API token.',
+    requestBody: jsonBody({ type: 'object', required: ['token'], properties: { token: { type: 'string', description: 'Token from #/email-confirm/<token>' } } }, true),
     responses: {
       200: out('OK', { type: 'object', properties: { data: { type: 'object', properties: { id: { type: 'integer' }, email: { type: 'string' }, name: { type: 'string' } } } } }),
-      400: ERR('Link ungültig, abgelaufen oder von einem anderen Konto'),
-      401: ERR('Nicht angemeldet'),
-      409: ERR('Adresse inzwischen vergeben'),
+      400: ERR('Link invalid, expired or from a different account'),
+      401: ERR('Not signed in'),
+      409: ERR('Address taken in the meantime'),
     },
   },
 };
 paths['/api/companies/users/{userId}'] = {
   put: {
-    tags: ['Team & Mandanten'],
-    summary: 'Rolle und/oder Rechte-Overrides ändern (nur Owner/Admin; Owner nur durch Owner; letzter Owner bleibt)',
-    parameters: [p('userId', 'Benutzer-ID')],
+    tags: ['Team & companies'],
+    summary: 'Change the role and/or rights overrides (owner/admin only; owners only by an owner; the last owner stays)',
+    parameters: [p('userId', 'User ID')],
     requestBody: jsonBody({
       type: 'object',
       properties: {
         role: ref('Role'),
-        permissions: { allOf: [ref('PermissionOverrides')], nullable: true, description: '`null` = Rollen-Preset' },
+        permissions: { allOf: [ref('PermissionOverrides')], nullable: true, description: '`null` = role preset' },
       },
     }),
-    responses: { 200: out('Geändert', { type: 'object', properties: { ok: { type: 'boolean' }, data: ref('TeamMember') } }), 400: ERR('Ungültig, Owner-Schutz oder letzter Owner'), 403: ERR('Keine Berechtigung'), 404: ERR('Mitglied nicht gefunden') },
+    responses: { 200: out('Changed', { type: 'object', properties: { ok: { type: 'boolean' }, data: ref('TeamMember') } }), 400: ERR('Invalid, owner protection or last owner'), 403: ERR('Not permitted'), 404: ERR('Member not found') },
   },
   delete: {
-    tags: ['Team & Mandanten'],
-    summary: 'Mitglied entfernen (nur Owner/Admin; Owner nur durch Owner; letzter Owner bleibt)',
-    parameters: [p('userId', 'Benutzer-ID')],
-    responses: { 200: out('Entfernt', ref('Ok')), 400: ERR('Owner-Schutz oder letzter Owner'), 403: ERR('Keine Berechtigung'), 404: ERR('Mitglied nicht gefunden') },
+    tags: ['Team & companies'],
+    summary: 'Remove a member (owner/admin only; owners only by an owner; the last owner stays)',
+    parameters: [p('userId', 'User ID')],
+    responses: { 200: out('Removed', ref('Ok')), 400: ERR('Owner protection or last owner'), 403: ERR('Not permitted'), 404: ERR('Member not found') },
   },
 };
 schemas.ApiTokenInput = {
   type: 'object',
   properties: {
-    name: { type: 'string', example: 'Buchhaltungs-Export' },
+    name: { type: 'string', example: 'Accounting export' },
     scopes: {
       description:
-        'Rechte des Tokens. Leer/„full“ = wie der Ersteller; „read“ = alle Module lesen, Verwaltung nicht; Objekt Modul → none/read/write (fehlende Module = none). Wirksam ist je Modul das Minimum aus Ersteller- und Token-Rechten.',
+        'Rights of the token. Empty/“full” = like the creator; “read” = read all modules, not administration; object module → none/read/write (missing modules = none). In effect is, per module, the minimum of the creator\'s and the token\'s rights.',
       oneOf: [{ type: 'string', enum: ['full', 'read'] }, { type: 'object', additionalProperties: { type: 'string', enum: ['none', 'read', 'write'] } }],
     },
   },
 };
 paths['/api/api-tokens'] = {
-  get: { tags: ['Team & Mandanten'], summary: 'API-Tokens auflisten (inkl. scopes; null = Rechte des Erstellers)', responses: { 200: out('OK') } },
+  get: { tags: ['Team & companies'], summary: 'List API tokens (incl. scopes; null = rights of the creator)', responses: { 200: out('OK') } },
   post: {
-    tags: ['Team & Mandanten'],
-    summary: 'API-Token erzeugen (nur mit echter Sitzung, nicht per API-Token)',
+    tags: ['Team & companies'],
+    summary: 'Create an API token (only with a real session, not via API token)',
     requestBody: jsonBody(ref('ApiTokenInput')),
-    responses: { 201: out('Erstellt'), 400: ERR('Ungültige Rechte'), 403: ERR('Per API-Token nicht erlaubt') },
+    responses: { 201: out('Created'), 400: ERR('Invalid rights'), 403: ERR('Not allowed via API token') },
   },
 };
-paths['/api/webhooks'] = { get: { tags: ['Team & Mandanten'], summary: 'Webhooks auflisten', responses: { 200: out('OK') } }, post: {
-    tags: ['Team & Mandanten'],
-    summary: 'Webhook anlegen (HMAC-signiert)',
+paths['/api/webhooks'] = { get: { tags: ['Team & companies'], summary: 'List webhooks', responses: { 200: out('OK') } }, post: {
+    tags: ['Team & companies'],
+    summary: 'Create a webhook (HMAC-signed)',
     description:
-      'Nur öffentliche http(s)-Ziele ohne Zugangsdaten; interne Adressen (localhost, private Netze, Link-Local) werden ' +
-      'abgelehnt und auch bei der Zustellung geprüft, Weiterleitungen nicht verfolgt. Freigabe interner Ziele: ' +
+      'Only public http(s) targets without credentials; internal addresses (localhost, private networks, link-local) are ' +
+      'rejected and also checked on delivery, redirects are not followed. Allowing internal targets: ' +
       '`BELEGBAUM_OUTBOUND_ALLOW`.',
-    responses: { 201: out('Erstellt'), 400: ERR('Ungültiges oder internes Ziel') },
+    responses: { 201: out('Created'), 400: ERR('Invalid or internal target') },
   } };
 
 /* --- GoBD archive & hash chain --- */
 paths['/api/audit'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Hash-Kette auflisten',
-    parameters: [q('entity', 'Objekttyp'), q('entity_id', 'Objekt-ID'), q('limit', 'Max. Einträge'), q('offset', 'Offset')],
+    tags: ['Archive & GoBD'],
+    summary: 'List the hash chain',
+    parameters: [q('entity', 'Object type'), q('entity_id', 'Object ID'), q('limit', 'Max. entries'), q('offset', 'Offset')],
     responses: { 200: out('OK') },
   },
 };
-paths['/api/audit/stats'] = { get: { tags: ['Archiv & GoBD'], summary: 'Kennzahlen der Kette/das Archivs', responses: { 200: out('OK') } } };
+paths['/api/audit/stats'] = { get: { tags: ['Archive & GoBD'], summary: 'Key figures of the chain and the archive', responses: { 200: out('OK') } } };
 paths['/api/audit/verify'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Integrität prüfen (Hash-Kette + Archiv)',
-    parameters: [q('deep', 'PDF-Tiefenprüfung (1/true)')],
-    responses: { 200: out('Prüfergebnis') },
+    tags: ['Archive & GoBD'],
+    summary: 'Verify integrity (hash chain + archive)',
+    parameters: [q('deep', 'Deep check of the PDFs (1/true)')],
+    responses: { 200: out('Verification result') },
   },
 };
 paths['/api/audit/export'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Vollständigen Audit-Export (JSON) herunterladen',
-    description: 'Archivierte Belege nur der Belegarten mit Leserecht (`invoices`/`quotes`); fehlende stehen in `archive_omitted`.',
+    tags: ['Archive & GoBD'],
+    summary: 'Download the complete audit export (JSON)',
+    description: 'Archived documents only of the document types with the read right (`invoices`/`quotes`); missing ones are listed in `archive_omitted`.',
     responses: { 200: { description: 'JSON-Export' } },
   },
 };
 paths['/api/audit/verfahrensdokumentation'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Firmenspezifische GoBD-Verfahrensdokumentation (Markdown)',
-    responses: { 200: { description: 'Markdown-Dokument', content: { 'text/markdown': { schema: { type: 'string' } } } } },
+    tags: ['Archive & GoBD'],
+    summary: 'GoBD procedure documentation for the company (Markdown)',
+    responses: { 200: { description: 'Markdown document', content: { 'text/markdown': { schema: { type: 'string' } } } } },
   },
 };
 paths['/api/audit/archive'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Archivierte Belege auflisten',
-    parameters: [q('entity', 'Objekttyp (invoice|quote)'), q('entity_id', 'Objekt-ID')],
+    tags: ['Archive & GoBD'],
+    summary: 'List archived documents',
+    parameters: [q('entity', 'Object type (invoice|quote)'), q('entity_id', 'Object ID')],
     responses: { 200: out('OK') },
   },
 };
 paths['/api/audit/archive/{entity}/{id}'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Alle Archivversionen eines Belegs',
-    description: 'Braucht zusätzlich Leserecht auf die Belegart (`invoices` bzw. `quotes`), sonst 403.',
+    tags: ['Archive & GoBD'],
+    summary: 'All archive versions of a document',
+    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
     parameters: [
       { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
       p('id'),
     ],
-    responses: { 200: out('OK'), 404: ERR('Nicht gefunden') },
+    responses: { 200: out('OK'), 404: ERR('Not found') },
   },
 };
 paths['/api/audit/archive/{entity}/{id}/{version}'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Eine Archivversion inkl. Inhalt',
-    description: 'Braucht zusätzlich Leserecht auf die Belegart (`invoices` bzw. `quotes`), sonst 403.',
+    tags: ['Archive & GoBD'],
+    summary: 'One archive version incl. its content',
+    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
     parameters: [
       { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
       p('id'),
       p('version'),
     ],
-    responses: { 200: out('OK'), 404: ERR('Nicht gefunden') },
+    responses: { 200: out('OK'), 404: ERR('Not found') },
   },
 };
 paths['/api/audit/archive/{entity}/{id}/{version}/pdf'] = {
   get: {
-    tags: ['Archiv & GoBD'],
-    summary: 'Archiviertes PDF einer Version',
-    description: 'Braucht zusätzlich Leserecht auf die Belegart (`invoices` bzw. `quotes`), sonst 403.',
+    tags: ['Archive & GoBD'],
+    summary: 'Archived PDF of a version',
+    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
     parameters: [
       { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
       p('id'),
       p('version'),
     ],
-    responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } }, 404: ERR('Kein PDF') },
+    responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } }, 404: ERR('No PDF') },
   },
 };
 
 /* --- Tasks & time tracking --- */
-crud('/api/tasks', 'Aufgaben', {
+crud('/api/tasks', 'Tasks', {
   input: 'TaskInput',
   model: 'Task',
   getOne: false,
   sync: true,
   query: [
-    { name: 'project_id', in: 'query', description: 'Nur Aufgaben dieses Projekts', schema: { type: 'integer' } },
-    { name: 'status', in: 'query', description: 'open, in_progress oder done', schema: { type: 'string' } },
-    { name: 'assigned', in: 'query', description: 'me = eigene, none = nicht zugewiesen, sonst Benutzer-ID', schema: { type: 'string' } },
+    { name: 'project_id', in: 'query', description: 'Only tasks of this project', schema: { type: 'integer' } },
+    { name: 'status', in: 'query', description: 'open, in_progress or done', schema: { type: 'string' } },
+    { name: 'assigned', in: 'query', description: 'me = your own, none = not assigned, otherwise a user ID', schema: { type: 'string' } },
   ],
 });
 paths['/api/tasks/reorder'] = {
   put: {
-    tags: ['Aufgaben'],
-    summary: 'Aufgaben-Board: Reihenfolge einer Spalte setzen (Status + sort_order je Index, eine Transaktion)',
+    tags: ['Tasks'],
+    summary: 'Task board: set the order of a column (status + sort_order per index, one transaction)',
     requestBody: jsonBody(
       {
         type: 'object',
@@ -2395,151 +2395,151 @@ paths['/api/tasks/reorder'] = {
         properties: {
           project_id: { type: 'integer' },
           status: { type: 'string', enum: ['open', 'in_progress', 'done'] },
-          ids: { type: 'array', items: { type: 'integer' }, description: 'Aufgaben-IDs in der neuen Reihenfolge' },
+          ids: { type: 'array', items: { type: 'integer' }, description: 'Task IDs in the new order' },
         },
       },
       true
     ),
-    responses: { 200: out('Aktualisierte Aufgaben in neuer Reihenfolge', { type: 'object', properties: { data: { type: 'array', items: ref('Task') } } }), 400: ERR('Ungültiger Status, fremde oder projektfremde Aufgabe') },
+    responses: { 200: out('Updated tasks in the new order', { type: 'object', properties: { data: { type: 'array', items: ref('Task') } } }), 400: ERR('Invalid status, task of another company or another project') },
   },
 };
-crud('/api/time', 'Zeiterfassung', {
+crud('/api/time', 'Time tracking', {
   input: 'TimeEntryInput',
   model: 'TimeEntry',
   getOne: false,
   sync: true,
   query: [
-    q('project_id', 'Nur Einträge dieses Projekts', { type: 'integer' }),
-    q('from', 'Datum von (YYYY-MM-DD)', { type: 'string', format: 'date' }),
-    q('to', 'Datum bis (YYYY-MM-DD)', { type: 'string', format: 'date' }),
+    q('project_id', 'Only entries of this project', { type: 'integer' }),
+    q('from', 'Date from (YYYY-MM-DD)', { type: 'string', format: 'date' }),
+    q('to', 'Date to (YYYY-MM-DD)', { type: 'string', format: 'date' }),
     q('billable', 'true/false'),
-    q('uninvoiced', 'true = nur nicht abgerechnete'),
-    q('limit', 'Seitengröße (ohne: alle Einträge); Antwort mit total/limit/offset, total_minutes und unbilled über alle Treffer', { type: 'integer' }),
-    q('offset', 'Versatz', { type: 'integer' }),
+    q('uninvoiced', 'true = only unbilled ones'),
+    q('limit', 'Page size (without it: all entries); response with total/limit/offset, total_minutes and unbilled across all matches', { type: 'integer' }),
+    q('offset', 'Offset', { type: 'integer' }),
   ],
   paged: true,
   listExtra: {
-    total_minutes: { type: 'integer', description: 'Summe der Minuten über alle Treffer' },
-    unbilled: { type: 'number', description: 'Noch nicht abgerechneter Betrag über alle Treffer' },
+    total_minutes: { type: 'integer', description: 'Sum of the minutes across all matches' },
+    unbilled: { type: 'number', description: 'Amount not billed yet across all matches' },
   },
 });
 paths['/api/time/invoice'] = {
-  post: { tags: ['Zeiterfassung'], summary: 'Abrechenbare Zeiten in eine Rechnung überführen', responses: { 201: out('Rechnung erstellt', one(ref('Invoice'))) } },
+  post: { tags: ['Time tracking'], summary: 'Transfer billable time into an invoice', responses: { 201: out('Invoice created', one(ref('Invoice'))) } },
 };
 
 paths['/api/time/timer'] = {
-  get: { tags: ['Zeiterfassung'], summary: 'Laufenden Timer abfragen (data ist null, wenn keiner läuft)', responses: { 200: out('Timer oder null', one({ nullable: true, allOf: [ref('Timer')] })) } },
-  delete: { tags: ['Zeiterfassung'], summary: 'Laufenden Timer verwerfen', responses: { 200: out('OK', ref('Ok')) } },
+  get: { tags: ['Time tracking'], summary: 'Get the running timer (data is null if none is running)', responses: { 200: out('Timer or null', one({ nullable: true, allOf: [ref('Timer')] })) } },
+  delete: { tags: ['Time tracking'], summary: 'Discard the running timer', responses: { 200: out('OK', ref('Ok')) } },
 };
 paths['/api/time/timer/start'] = {
   post: {
-    tags: ['Zeiterfassung'],
-    summary: 'Timer starten (je Benutzer und Firma höchstens einer; Stundensatz aus Aufgabe bzw. Projekt)',
+    tags: ['Time tracking'],
+    summary: 'Start a timer (at most one per user and company; hourly rate from the task or project)',
     requestBody: jsonBody({ type: 'object', properties: { project_id: { type: 'integer' }, task_id: { type: 'integer' }, description: { type: 'string' }, billable: { type: 'boolean' }, hourly_rate: { type: 'number' } } }),
-    responses: { 201: out('Timer gestartet', one(ref('Timer'))), 400: ERR('Fremde Referenz'), 409: ERR('Es läuft bereits ein Timer') },
+    responses: { 201: out('Timer started', one(ref('Timer'))), 400: ERR('Reference to another company'), 409: ERR('A timer is already running') },
   },
 };
 paths['/api/time/timer/stop'] = {
-  post: { tags: ['Zeiterfassung'], summary: 'Timer stoppen und als Zeiteintrag buchen (aufgerundet auf volle Minuten, mindestens 1)', responses: { 201: out('Zeiteintrag', one(ref('TimeEntry'))), 404: ERR('Kein Timer aktiv') } },
+  post: { tags: ['Time tracking'], summary: 'Stop the timer and record it as a time entry (rounded up to full minutes, at least 1)', responses: { 201: out('Time entry', one(ref('TimeEntry'))), 404: ERR('No timer active') } },
 };
 
 /* --- Attachments --- */
 paths['/api/attachments'] = {
-  get: { tags: ['Anhänge'], summary: 'Anhänge auflisten', parameters: [q('entity', 'Objekttyp'), q('entity_id', 'Objekt-ID')], responses: { 200: out('OK', list(ref('Attachment'))) } },
+  get: { tags: ['Attachments'], summary: 'List attachments', parameters: [q('entity', 'Object type'), q('entity_id', 'Object ID')], responses: { 200: out('OK', list(ref('Attachment'))) } },
   post: {
-    tags: ['Anhänge'],
-    summary: 'Anhang hochladen (multipart/form-data)',
+    tags: ['Attachments'],
+    summary: 'Upload an attachment (multipart/form-data)',
     requestBody: { content: { 'multipart/form-data': { schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' }, entity: { type: 'string' }, entity_id: { type: 'integer' } } } } } },
-    responses: { 201: out('Erstellt', one(ref('Attachment'))), 400: ERR('Datei fehlt, zu groß oder nicht erlaubt') },
+    responses: { 201: out('Created', one(ref('Attachment'))), 400: ERR('File missing, too large or not allowed') },
   },
 };
 paths['/api/attachments/{id}/download'] = {
-  get: { tags: ['Anhänge'], summary: 'Anhang herunterladen', parameters: [p('id')], responses: { 200: { description: 'Datei', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } } } },
+  get: { tags: ['Attachments'], summary: 'Download an attachment', parameters: [p('id')], responses: { 200: { description: 'File', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } } } },
 };
-paths['/api/attachments/{id}'] = { delete: { tags: ['Anhänge'], summary: 'Anhang löschen', parameters: [p('id')], responses: { 200: out('Gelöscht', ref('Ok')) } } };
+paths['/api/attachments/{id}'] = { delete: { tags: ['Attachments'], summary: 'Delete an attachment', parameters: [p('id')], responses: { 200: out('Deleted', ref('Ok')) } } };
 
 /* --- Custom fields --- */
-crud('/api/custom-fields', 'Zusatzfelder', { input: 'CustomField', model: 'CustomField', getOne: false });
+crud('/api/custom-fields', 'Custom fields', { input: 'CustomField', model: 'CustomField', getOne: false });
 
 /* --- Email --- */
 paths['/api/email/settings'] = {
   get: { tags: ['E-Mail'], summary: 'SMTP-Einstellungen', responses: { 200: out('OK') } },
-  put: { tags: ['E-Mail'], summary: 'SMTP-Einstellungen speichern', responses: { 200: out('OK') } },
+  put: { tags: ['E-Mail'], summary: 'Save the SMTP settings', responses: { 200: out('OK') } },
 };
 paths['/api/email/templates'] = {
-  get: { tags: ['E-Mail'], summary: 'Vorlagen inkl. Standard', responses: { 200: out('OK') } },
-  post: { tags: ['E-Mail'], summary: 'Vorlage anlegen', responses: { 201: out('Erstellt') } },
+  get: { tags: ['E-Mail'], summary: 'Templates incl. the default', responses: { 200: out('OK') } },
+  post: { tags: ['E-Mail'], summary: 'Create a template', responses: { 201: out('Created') } },
 };
 paths['/api/email/templates/{id}'] = {
-  put: { tags: ['E-Mail'], summary: 'Vorlage ändern', parameters: [p('id')], responses: { 200: out('OK') } },
-  delete: { tags: ['E-Mail'], summary: 'Vorlage löschen', parameters: [p('id')], responses: { 200: out('OK') } },
+  put: { tags: ['E-Mail'], summary: 'Change a template', parameters: [p('id')], responses: { 200: out('OK') } },
+  delete: { tags: ['E-Mail'], summary: 'Delete a template', parameters: [p('id')], responses: { 200: out('OK') } },
 };
 paths['/api/email/log'] = {
   get: {
     tags: ['E-Mail'],
-    summary: 'Versandprotokoll (mit Öffnungs-Tracking, falls aktiv)',
-    description: 'Liefert je Eintrag `tracked` (Tracking war aktiv), `opened_at` und `open_count`. Der Tracking-Token wird nie ausgeliefert. Öffnungen sind nur ein Hinweis („vermutlich geöffnet“).',
+    summary: 'Sending log (with open tracking if active)',
+    description: 'Returns per entry `tracked` (tracking was active), `opened_at` and `open_count`. The tracking token is never delivered. Openings are only an indication (“probably opened”).',
     parameters: [
-      { name: 'entity', in: 'query', schema: { type: 'string', example: 'invoice' }, description: 'Nur Einträge dieser Belegart' },
-      { name: 'entity_id', in: 'query', schema: { type: 'integer' }, description: 'Nur Einträge dieses Belegs' },
+      { name: 'entity', in: 'query', schema: { type: 'string', example: 'invoice' }, description: 'Only entries of this document type' },
+      { name: 'entity_id', in: 'query', schema: { type: 'integer' }, description: 'Only entries of this document' },
     ],
-    responses: { 200: out('OK'), 400: ERR('Ungültige entity_id') },
+    responses: { 200: out('OK'), 400: ERR('Invalid entity_id') },
   },
 };
 paths['/api/email/test'] = {
   post: {
     tags: ['E-Mail'],
-    summary: 'Testmail senden',
-    description: 'SMTP-Server im internen Netz werden nur mit Freigabe (`BELEGBAUM_OUTBOUND_ALLOW`) kontaktiert.',
+    summary: 'Send a test mail',
+    description: 'SMTP servers in the internal network are only contacted when allowed (`BELEGBAUM_OUTBOUND_ALLOW`).',
     responses: { 200: out('OK (Status sent/simulated/failed)') },
   },
 };
 
 /* --- Two-factor --- */
-paths['/api/2fa/status'] = { get: { tags: ['Sicherheit'], summary: '2FA-Status', responses: { 200: out('OK') } } };
+paths['/api/2fa/status'] = { get: { tags: ['Security'], summary: '2FA-Status', responses: { 200: out('OK') } } };
 paths['/api/2fa/setup'] = {
   post: {
-    tags: ['Sicherheit'],
-    summary: '2FA einrichten (QR/Secret)',
-    description: 'Ist 2FA bereits aktiv, nur mit gültigem aktuellem Code (`token`). Alle /api/2fa-Endpunkte: nicht per API-Token.',
-    responses: { 200: out('OK'), 400: ERR('Code fehlt oder ist ungültig'), 403: ERR('Per API-Token nicht erlaubt'), 429: ERR('Zu viele Fehlversuche') },
+    tags: ['Security'],
+    summary: 'Set up 2FA (QR/secret)',
+    description: 'If 2FA is already active, only with a valid current code (`token`). All /api/2fa endpoints: not via API token.',
+    responses: { 200: out('OK'), 400: ERR('Code missing or invalid'), 403: ERR('Not allowed via API token'), 429: ERR('Too many failed attempts') },
   },
 };
-paths['/api/2fa/enable'] = { post: { tags: ['Sicherheit'], summary: '2FA aktivieren', responses: { 200: out('OK') } } };
-paths['/api/2fa/disable'] = { post: { tags: ['Sicherheit'], summary: '2FA deaktivieren', responses: { 200: out('OK') } } };
+paths['/api/2fa/enable'] = { post: { tags: ['Security'], summary: 'Activate 2FA', responses: { 200: out('OK') } } };
+paths['/api/2fa/disable'] = { post: { tags: ['Security'], summary: 'Deactivate 2FA', responses: { 200: out('OK') } } };
 
 /* --- Exchange rates --- */
 paths['/api/exchange-rates'] = {
-  get: { tags: ['Finanzen'], summary: 'Wechselkurse auflisten', responses: { 200: out('OK') } },
-  post: { tags: ['Finanzen'], summary: 'Wechselkurs speichern', responses: { 201: out('Erstellt') } },
+  get: { tags: ['Finance'], summary: 'List exchange rates', responses: { 200: out('OK') } },
+  post: { tags: ['Finance'], summary: 'Save an exchange rate', responses: { 201: out('Created') } },
 };
 paths['/api/exchange-rates/{currency}'] = {
-  get: { tags: ['Finanzen'], summary: 'Kurs einer Währung', parameters: [{ name: 'currency', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK') } },
+  get: { tags: ['Finance'], summary: 'Rate of a currency', parameters: [{ name: 'currency', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK') } },
 };
-paths['/api/exchange-rates/{id}'] = { delete: { tags: ['Finanzen'], summary: 'Kurs löschen', parameters: [p('id')], responses: { 200: out('OK') } } };
+paths['/api/exchange-rates/{id}'] = { delete: { tags: ['Finance'], summary: 'Delete a rate', parameters: [p('id')], responses: { 200: out('OK') } } };
 
 /* --- Public document links (without login, token-based) --- */
 paths['/api/public/invoice/{token}'] = {
-  get: { tags: ['Öffentliche Belege'], summary: 'Rechnung über öffentlichen Link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK'), 404: ERR('Nicht gefunden') } },
+  get: { tags: ['Public documents'], summary: 'Invoice via a public link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK'), 404: ERR('Not found') } },
 };
 paths['/api/public/invoice/{token}/pdf'] = {
-  get: { tags: ['Öffentliche Belege'], summary: 'Rechnungs-PDF über öffentlichen Link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } } },
+  get: { tags: ['Public documents'], summary: 'Invoice PDF via a public link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } } },
 };
 paths['/api/public/quote/{token}'] = {
-  get: { tags: ['Öffentliche Belege'], summary: 'Angebot über öffentlichen Link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK'), 404: ERR('Nicht gefunden') } },
+  get: { tags: ['Public documents'], summary: 'Quote via a public link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('OK'), 404: ERR('Not found') } },
 };
 paths['/api/public/quote/{token}/pdf'] = {
-  get: { tags: ['Öffentliche Belege'], summary: 'Angebots-PDF über öffentlichen Link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } } },
+  get: { tags: ['Public documents'], summary: 'Quote PDF via a public link', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } } },
 };
 paths['/api/public/quote/{token}/approve'] = {
-  post: { tags: ['Öffentliche Belege'], summary: 'Angebot über öffentlichen Link annehmen (E-Signatur)', description: 'Nur aus Entwurf/versendet/angesehen, vor Ablauf von `valid_until`, nicht nach Umwandlung und nur einmal (sonst 400); protokolliert und archiviert.', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('Angenommen'), 400: ERR('Nicht (mehr) annehmbar') } },
+  post: { tags: ['Public documents'], summary: 'Accept a quote via a public link (e-signature)', description: 'Only from draft/sent/viewed, before `valid_until` has passed, not after conversion and only once (otherwise 400); logged and archived.', security: [], parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string' } }], responses: { 200: out('Accepted'), 400: ERR('Not acceptable (any more)') } },
 };
 
 paths['/api/public/track/{token}.gif'] = {
   get: {
-    tags: ['Öffentliche Belege'],
-    summary: 'Zähl-Pixel für das E-Mail-Öffnungs-Tracking',
-    description: 'Liefert immer dasselbe 1×1-GIF (auch bei unbekanntem Token). Bei bekanntem Token werden `opened_at` (einmalig) und `open_count` (max. 1000) im Versandprotokoll gesetzt. Speichert weder IP noch User-Agent und ändert nie den Belegstatus. Wird nur in Mails eingebettet, wenn `track_email_opens` aktiv und `BELEGBAUM_PUBLIC_URL` gesetzt ist.',
+    tags: ['Public documents'],
+    summary: 'Tracking pixel for email openings',
+    description: 'Always returns the same 1×1 GIF (also for an unknown token). For a known token, `opened_at` (once) and `open_count` (max. 1000) are set in the sending log. Stores neither IP nor user agent and never changes the document status. Only embedded in mails if `track_email_opens` is active and `BELEGBAUM_PUBLIC_URL` is set.',
     security: [],
     parameters: [{ name: 'token', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-f0-9]{32}$' } }],
     responses: { 200: { description: '1×1-GIF', content: { 'image/gif': { schema: { type: 'string', format: 'binary' } } } } },
@@ -2547,161 +2547,161 @@ paths['/api/public/track/{token}.gif'] = {
 };
 
 /* --- Operation: backups (instance admins only) --- */
-const backupName = { name: 'name', in: 'path', required: true, description: 'Dateiname, z. B. belegbaum-20260928-164500-manual.tar.gz', schema: { type: 'string' } };
+const backupName = { name: 'name', in: 'path', required: true, description: 'File name, e.g. belegbaum-20260928-164500-manual.tar.gz', schema: { type: 'string' } };
 const restoreConfirm = {
   type: 'object',
   required: ['password'],
-  properties: { password: { type: 'string', description: 'Passwort des angemeldeten Admins' }, totp: { type: 'string', description: '2FA-Code, falls aktiviert' } },
+  properties: { password: { type: 'string', description: 'Password of the signed-in admin' }, totp: { type: 'string', description: '2FA code if active' } },
 };
-const ADMIN_ONLY = ERR('Nur für Instanz-Administratoren');
+const ADMIN_ONLY = ERR('Only for instance administrators');
 paths['/api/backups'] = {
-  get: { tags: ['Betrieb'], summary: 'Backups auflisten (inkl. pg_dump-Versionsprüfung)', responses: { 200: out('Liste'), 403: ADMIN_ONLY } },
-  post: { tags: ['Betrieb'], summary: 'Backup jetzt erstellen (Datenbank + Anhänge)', responses: { 201: out('Erstellt'), 403: ADMIN_ONLY, 409: ERR('Es läuft bereits ein Backup/Restore') } },
+  get: { tags: ['Operation'], summary: 'List backups (incl. the pg_dump version check)', responses: { 200: out('List'), 403: ADMIN_ONLY } },
+  post: { tags: ['Operation'], summary: 'Create a backup now (database + attachments)', responses: { 201: out('Created'), 403: ADMIN_ONLY, 409: ERR('A backup/restore is already running') } },
 };
 paths['/api/backups/restores'] = {
-  get: { tags: ['Betrieb'], summary: 'Verlauf der Wiederherstellungen', responses: { 200: out('Liste'), 403: ADMIN_ONLY } },
+  get: { tags: ['Operation'], summary: 'History of restores', responses: { 200: out('List'), 403: ADMIN_ONLY } },
 };
 paths['/api/backups/restore-upload'] = {
   post: {
-    tags: ['Betrieb'],
-    summary: 'Instanz aus hochgeladener Backup-Datei wiederherstellen',
-    description: 'Überschreibt alle Mandanten. Vorher wird automatisch ein Sicherheits-Backup angelegt; während des Restores antwortet die API mit 503.',
+    tags: ['Operation'],
+    summary: 'Restore the instance from an uploaded backup file',
+    description: 'Overwrites all companies. A safety backup is created automatically beforehand; during the restore the API answers with 503.',
     requestBody: {
       required: true,
       content: { 'multipart/form-data': { schema: { type: 'object', required: ['file', 'password'], properties: { file: { type: 'string', format: 'binary' }, ...restoreConfirm.properties } } } },
     },
-    responses: { 200: out('Wiederhergestellt'), 400: ERR('Ungültiges Archiv'), 403: ERR('Passwort falsch / kein Admin'), 409: ERR('Backup aus neuerer Version oder Vorgang läuft'), 413: ERR('Datei zu groß') },
+    responses: { 200: out('Restored'), 400: ERR('Invalid archive'), 403: ERR('Password wrong / not an admin'), 409: ERR('Backup from a newer version, or an operation is running'), 413: ERR('File too large') },
   },
 };
 paths['/api/backups/{name}/download'] = {
-  get: { tags: ['Betrieb'], summary: 'Backup herunterladen', parameters: [backupName], responses: { 200: { description: 'tar.gz', content: { 'application/gzip': { schema: { type: 'string', format: 'binary' } } } }, 404: ERR('Nicht gefunden') } },
+  get: { tags: ['Operation'], summary: 'Download a backup', parameters: [backupName], responses: { 200: { description: 'tar.gz', content: { 'application/gzip': { schema: { type: 'string', format: 'binary' } } } }, 404: ERR('Not found') } },
 };
 paths['/api/backups/{name}/impact'] = {
   get: {
-    tags: ['Betrieb'],
-    summary: 'Was ein Zurückspielen dieser Sicherung verwerfen würde',
-    description: 'Je Firma die Kettenglieder und Archivversionen, die nach der Sicherung entstanden sind und beim Zurückspielen fehlen würden, dazu die Benutzer, die erst danach angelegt wurden (sie bleiben im Sicherheits-Backup). `abweichend: true` heißt: die Kette weicht von der der Sicherung ab, die Zahl ist eine Obergrenze. `lost` ist `null`, wenn die Sicherung keinen Kettenstand trägt (ältere Sicherungen).',
+    tags: ['Operation'],
+    summary: 'What restoring this backup would discard',
+    description: 'Per company, the chain links and archive versions that were created after the backup and would be missing after a restore, plus the users created only afterwards (they stay in the safety backup). `abweichend: true` means: the chain differs from that of the backup, the number is an upper limit. `lost` is `null` if the backup carries no chain state (older backups).',
     parameters: [backupName],
-    responses: { 200: out('{ data: { lost: { firmen: [{ company_id, name, chain_links, archive_versions, abweichend }], benutzer: [{ id, email }] } | null } }'), 403: ADMIN_ONLY, 404: ERR('Nicht gefunden') },
+    responses: { 200: out('{ data: { lost: { firmen: [{ company_id, name, chain_links, archive_versions, abweichend }], benutzer: [{ id, email }] } | null } }'), 403: ADMIN_ONLY, 404: ERR('Not found') },
   },
 };
 paths['/api/backups/{name}/restore'] = {
   post: {
-    tags: ['Betrieb'],
-    summary: 'Instanz aus vorhandenem Backup wiederherstellen',
-    description: 'Überschreibt alle Mandanten. Vorher wird automatisch ein Sicherheits-Backup angelegt; der Restore wird in der GoBD-Kette jeder Firma protokolliert.',
+    tags: ['Operation'],
+    summary: 'Restore the instance from an existing backup',
+    description: 'Overwrites all companies. A safety backup is created automatically beforehand; the restore is logged in the GoBD chain of every company.',
     parameters: [backupName],
     requestBody: jsonBody(restoreConfirm, true),
-    responses: { 200: out('Wiederhergestellt'), 400: ERR('Ungültiges Archiv'), 403: ERR('Passwort falsch / kein Admin'), 404: ERR('Nicht gefunden'), 409: ERR('Backup aus neuerer Version oder Vorgang läuft') },
+    responses: { 200: out('Restored'), 400: ERR('Invalid archive'), 403: ERR('Password wrong / not an admin'), 404: ERR('Not found'), 409: ERR('Backup from a newer version, or an operation is running') },
   },
 };
 paths['/api/monitoring/status'] = {
-  get: { tags: ['Betrieb'], summary: 'Systemstatus: Version, DB/Pool, Scheduler, letztes Backup, offene Fehler, Sentry', responses: { 200: out('OK'), 403: ADMIN_ONLY } },
+  get: { tags: ['Operation'], summary: 'System status: version, database/pool, scheduler, last backup, open errors, Sentry', responses: { 200: out('OK'), 403: ADMIN_ONLY } },
 };
 paths['/api/monitoring/errors'] = {
   get: {
-    tags: ['Betrieb'],
-    summary: 'Gruppierte Serverfehler (Fehler-Tracking)',
-    parameters: [q('resolved', '0 = offen (Standard), 1 = erledigt, all = alle'), q('limit', 'Seitengröße', { type: 'integer' }), q('offset', 'Versatz', { type: 'integer' })],
-    responses: { 200: out('Liste { data, total, limit, offset }'), 403: ADMIN_ONLY },
+    tags: ['Operation'],
+    summary: 'Grouped server errors (error tracking)',
+    parameters: [q('resolved', '0 = open (default), 1 = resolved, all = all'), q('limit', 'Page size', { type: 'integer' }), q('offset', 'Offset', { type: 'integer' })],
+    responses: { 200: out('List { data, total, limit, offset }'), 403: ADMIN_ONLY },
   },
-  delete: { tags: ['Betrieb'], summary: 'Erledigte Fehlereinträge löschen', responses: { 200: out('Gelöscht'), 403: ADMIN_ONLY } },
+  delete: { tags: ['Operation'], summary: 'Delete resolved error entries', responses: { 200: out('Deleted'), 403: ADMIN_ONLY } },
 };
 paths['/api/monitoring/errors/{id}'] = {
-  get: { tags: ['Betrieb'], summary: 'Fehlereintrag inkl. Stacktrace', parameters: [p('id')], responses: { 200: out('OK'), 404: ERR('Nicht gefunden') } },
+  get: { tags: ['Operation'], summary: 'Error entry incl. stack trace', parameters: [p('id')], responses: { 200: out('OK'), 404: ERR('Not found') } },
 };
 paths['/api/monitoring/errors/{id}/resolve'] = {
-  post: { tags: ['Betrieb'], summary: 'Fehlereintrag als erledigt markieren (tritt er erneut auf, wird er wieder geöffnet)', parameters: [p('id')], responses: { 200: out('OK'), 404: ERR('Nicht gefunden') } },
+  post: { tags: ['Operation'], summary: 'Mark an error entry as resolved (if it occurs again, it is reopened)', parameters: [p('id')], responses: { 200: out('OK'), 404: ERR('Not found') } },
 };
 paths['/api/backups/{name}'] = {
-  delete: { tags: ['Betrieb'], summary: 'Backup löschen (nicht bei Sicherheits-Backups vor einem Restore)', parameters: [backupName], responses: { 200: out('Gelöscht'), 404: ERR('Nicht gefunden'), 409: ERR('Nicht löschbar') } },
+  delete: { tags: ['Operation'], summary: 'Delete a backup (not for safety backups before a restore)', parameters: [backupName], responses: { 200: out('Deleted'), 404: ERR('Not found'), 409: ERR('Cannot be deleted') } },
 };
 
 /* --- Push devices of the mobile app (ADR-0012) --- */
 const PUSH_EVENTS = ['payment_received', 'quote_accepted', 'invoice_overdue', 'einvoice_received'];
 schemas.PushDevice = {
   type: 'object',
-  description: 'Registriertes Gerät einer App-Sitzung. Das Gerätetoken wird nie ausgeliefert.',
+  description: 'Registered device of an app session. The device token is never delivered.',
   properties: {
     id: { type: 'integer' },
     platform: { type: 'string', enum: ['android', 'ios'] },
     locale: { type: 'string', enum: ['de', 'en'] },
-    events: { type: 'array', items: { type: 'string', enum: PUSH_EVENTS }, description: 'Am Gerät eingeschaltete Ereignisse' },
+    events: { type: 'array', items: { type: 'string', enum: PUSH_EVENTS }, description: 'Events switched on for the device' },
     created_at: { type: 'string', format: 'date-time' },
     last_seen_at: { type: 'string', format: 'date-time' },
   },
 };
 const PUSH_NOTE =
-  'Nur mit App-Sitzung (Zugriffs-JWT der App, ADR-0010), nie per API-Token. Push läuft nur, wenn der Server `BELEGBAUM_FCM_CREDENTIALS` kennt; ' +
-  'ohne läuft die Registrierung trotzdem, es wird nur nichts gesendet. Empfänger sind Geräte aktiver Sitzungen von Mitgliedern mit Leserecht ' +
-  'auf das Modul des Ereignisses; die Nachricht enthält nur das Ereignis, die Firma und IDs (`event`, `company_id`, `entity`, `id`).';
+  'Only with an app session (access JWT of the app, ADR-0010), never via API token. Push only works if the server knows `BELEGBAUM_FCM_CREDENTIALS`; ' +
+  'without it the registration still works, only nothing is sent. Recipients are devices of active sessions of members with the read right ' +
+  'for the module of the event; the message contains only the event, the company and IDs (`event`, `company_id`, `entity`, `id`).';
 paths['/api/devices'] = {
   get: {
     tags: ['Push'],
-    summary: 'Gerät dieser App-Sitzung (ohne Token)',
+    summary: 'Device of this app session (without the token)',
     description: PUSH_NOTE,
-    responses: { 200: out('Geräte der Sitzung', list(ref('PushDevice'))), 403: ERR('Keine App-Sitzung oder API-Token') },
+    responses: { 200: out('Devices of the session', list(ref('PushDevice'))), 403: ERR('No app session, or API token') },
   },
   post: {
     tags: ['Push'],
-    summary: 'Gerät für Push registrieren oder das FCM-Token erneuern',
+    summary: 'Register the device for push or renew the FCM token',
     description:
       PUSH_NOTE +
-      ' Eine Sitzung hat höchstens ein Token; ein Token gehört immer nur einer Zeile (anderes Konto auf demselben Gerät übernimmt es). ' +
-      'Höchstens 10 Geräte je Konto, die am längsten ungenutzten fallen zuerst weg.',
+      ' A session has at most one token; a token always belongs to only one row (a different account on the same device takes it over). ' +
+      'At most 10 devices per account; those unused the longest are dropped first.',
     requestBody: jsonBody(
       {
         type: 'object',
         required: ['fcm_token'],
         properties: {
-          fcm_token: { type: 'string', description: 'FCM-Registrierungstoken des Geräts' },
+          fcm_token: { type: 'string', description: 'FCM registration token of the device' },
           platform: { type: 'string', enum: ['android', 'ios'], default: 'android' },
-          locale: { type: 'string', enum: ['de', 'en'], description: 'Sprache der Nachrichten; Standard: Sprache des Kontos' },
-          events: { type: 'array', items: { type: 'string', enum: PUSH_EVENTS }, description: 'Eingeschaltete Ereignisse; Standard: alle' },
+          locale: { type: 'string', enum: ['de', 'en'], description: 'Language of the messages; default: language of the account' },
+          events: { type: 'array', items: { type: 'string', enum: PUSH_EVENTS }, description: 'Events switched on; default: all' },
         },
       },
       true
     ),
-    responses: { 201: out('Registriert', one(ref('PushDevice'))), 400: ERR('Ungültiges Token, Ereignis, Sprache oder Plattform'), 403: ERR('Keine App-Sitzung oder API-Token') },
+    responses: { 201: out('Registered', one(ref('PushDevice'))), 400: ERR('Invalid token, event, language or platform'), 403: ERR('No app session, or API token') },
   },
 };
 paths['/api/devices/{id}'] = {
   put: {
     tags: ['Push'],
-    summary: 'Ereignisse und Sprache des eigenen Geräts ändern',
+    summary: 'Change events and language of your own device',
     description: PUSH_NOTE,
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { locale: { type: 'string', enum: ['de', 'en'] }, events: { type: 'array', items: { type: 'string', enum: PUSH_EVENTS } } } }),
-    responses: { 200: out('Geändert', one(ref('PushDevice'))), 400: ERR('Ungültiges Ereignis oder ungültige Sprache'), 404: ERR('Gerät nicht gefunden (oder zu einer anderen Sitzung)') },
+    responses: { 200: out('Changed', one(ref('PushDevice'))), 400: ERR('Invalid event or invalid language'), 404: ERR('Device not found (or belongs to a different session)') },
   },
   delete: {
     tags: ['Push'],
-    summary: 'Gerät abmelden',
+    summary: 'Sign out the device',
     description: PUSH_NOTE,
     parameters: [p('id')],
-    responses: { 200: out('Abgemeldet', ref('Ok')), 404: ERR('Gerät nicht gefunden (oder zu einer anderen Sitzung)') },
+    responses: { 200: out('Signed out', ref('Ok')), 404: ERR('Device not found (or belongs to a different session)') },
   },
 };
 
 /* --- Roles & rights --- */
 const PERM_MODULES = ['invoices', 'quotes', 'clients', 'products', 'payments', 'expenses', 'projects', 'reports', 'exports', 'audit', 'admin'];
 const LEVEL = { type: 'string', enum: ['none', 'read', 'write'] };
-schemas.Role = { type: 'string', enum: ['owner', 'admin', 'member', 'accountant', 'viewer'], description: 'Rolle in der Firma (Preset der Modulrechte)' };
+schemas.Role = { type: 'string', enum: ['owner', 'admin', 'member', 'accountant', 'viewer'], description: 'Role in the company (preset of the module rights)' };
 schemas.ModulePermissions = {
   type: 'object',
-  description: 'Effektive Rechte je Modul (none/read/write)',
+  description: 'Effective rights per module (none/read/write)',
   properties: Object.fromEntries(PERM_MODULES.map((m) => [m, LEVEL])),
 };
 schemas.PermissionOverrides = {
   type: 'object',
-  description: 'Abweichungen vom Rollen-Preset. Nicht erlaubt: Modul `admin`; bei `owner`/`admin` wirkungslos; `viewer` höchstens `read`.',
+  description: 'Deviations from the role preset. Not allowed: module `admin`; no effect for `owner`/`admin`; `viewer` at most `read`.',
   properties: Object.fromEntries(PERM_MODULES.filter((m) => m !== 'admin').map((m) => [m, LEVEL])),
   additionalProperties: false,
 };
 schemas.TeamMember = {
   type: 'object',
   properties: {
-    id: { type: 'integer', description: 'Benutzer-ID' },
+    id: { type: 'integer', description: 'User ID' },
     email: { type: 'string' },
     name: { type: 'string' },
     role: ref('Role'),
@@ -2741,7 +2741,7 @@ for (const [path, ops] of Object.entries(paths)) {
     if (!op || typeof op !== 'object' || !op.responses || (op.security && op.security.length === 0)) continue;
     const level = method === 'get' ? 'read' : 'write';
     if (hit && !op['x-required-permission'] && !(level === 'read' && READ_OPEN.includes(hit[0]))) op['x-required-permission'] = { module: hit[1], level };
-    if (!op.responses[403]) op.responses[403] = ERR('Keine Berechtigung (Rolle bzw. Modulrecht fehlt)');
+    if (!op.responses[403]) op.responses[403] = ERR('Not permitted (role or module right missing)');
   }
 }
 
@@ -2751,7 +2751,7 @@ for (const name of ['Client', 'Invoice', 'Quote', 'Expense', 'TimeEntry', 'Task'
   const target = schema.allOf ? schema.allOf[schema.allOf.length - 1] : schema;
   target.properties = {
     ...target.properties,
-    updated_at: { type: 'string', readOnly: true, description: 'Stand des Datensatzes; unverändert als `If-Match` bzw. `expected_updated_at` zurückschicken' },
+    updated_at: { type: 'string', readOnly: true, description: 'State of the record; send it back unchanged as `If-Match` or `expected_updated_at`' },
   };
 }
 
@@ -2761,51 +2761,51 @@ const spec = {
     title: 'Belegbaum API',
     version: '1.0.0',
     description:
-      'REST-API der Belegbaum Buchhaltungs- & Rechnungssoftware. Authentifizierung per JWT (HttpOnly-Cookie oder `Authorization: Bearer <token>`) oder API-Token (`X-Api-Token: blb_…`). Die aktive Firma kann über den Header `X-Company-Id` gewählt werden.\n\n' +
-      '**Periodensperre (GoBD):** Buchungen bis einschließlich `lock_date` der Firma sind unveränderlich – Änderungsversuche liefern HTTP 423.\n\n' +
-      '**Browser-Schutz:** Schreibende Anfragen mit Anmelde-Cookie, die ein Browser von einer fremden Website sendet (`Sec-Fetch-Site: cross-site`/`same-site`), ' +
-      'lehnt die API mit HTTP 403 ab (CSRF-Schutz); Anfragen mit API-Token oder `Authorization`-Header sind nicht betroffen. Schreibende Anfragen mit Körper ' +
-      'müssen JSON (`application/json`) oder `multipart/form-data` senden, sonst HTTP 415. Unerwartete Serverfehler ' +
-      'liefern nur `{ error: "Interner Serverfehler", request_id }`. Öffentliche Beleglinks (`/api/public`) sind je IP begrenzt (HTTP 429 mit `Retry-After`). ' +
-      'Diese Spezifikation ist in Produktion nur angemeldet abrufbar.\n\n' +
-      '**Rollen & Rechte:** Jede Mitgliedschaft hat eine Rolle (`owner`, `admin`, `member`, `accountant`, `viewer`) als Preset und optional ' +
-      'Overrides je Modul (`none`/`read`/`write`). Lesen (GET/HEAD) braucht `read`, alles andere `write`, sonst HTTP 403. ' +
-      'Operationen nennen ihr Modul in `x-required-permission`. Das Modul `admin` (Einstellungen, API, Webhooks, E-Mail, Zahlungsanbieter, ' +
-      'Zusatzfelder anlegen) haben nur `owner`/`admin`. Suche und Dashboard liefern nur Bereiche mit Leserecht; Anhänge folgen dem Modul ihrer Entität. ' +
-      'API-Tokens handeln mit der aktuellen Rolle und den Overrides ihres Erstellers in der Token-Firma (Herabstufung wirkt sofort; ' +
-      'ist der Ersteller kein Mitglied mehr, antwortet die API mit 401). Die Rolle `owner` wird per Token nie vergeben, Backups/Monitoring sind per Token gesperrt. ' +
-      '`viewer` kann keine neuen Firmen anlegen. Firmen ganz ohne Mitgliedschaftseinträge (Altdaten) gehören `companies.user_id` als `owner`. Rolle und Rechte liefert `GET /api/auth/me`.',
+      'REST API of the Belegbaum accounting and invoicing software. Authentication by JWT (HttpOnly cookie or `Authorization: Bearer <token>`) or API token (`X-Api-Token: blb_…`). The active company can be selected with the header `X-Company-Id`.\n\nError messages come in the language of the header `X-UI-Locale` (`de` or `en`), otherwise in the user\'s language; without either they are German.\n\n' +
+      '**Period lock (GoBD):** postings up to and including the company\'s `lock_date` cannot be changed – attempts return HTTP 423.\n\n' +
+      '**Browser protection:** writing requests with a sign-in cookie that a browser sends from a foreign website (`Sec-Fetch-Site: cross-site`/`same-site`) ' +
+      'are rejected by the API with HTTP 403 (CSRF protection); requests with an API token or `Authorization` header are not affected. Writing requests with a body ' +
+      'must send JSON (`application/json`) or `multipart/form-data`, otherwise HTTP 415. Unexpected server errors ' +
+      'only return `{ error, request_id }` with a general message. Public document links (`/api/public`) are limited per IP (HTTP 429 with `Retry-After`). ' +
+      'In production this specification is only available when signed in.\n\n' +
+      '**Roles & rights:** every membership has a role (`owner`, `admin`, `member`, `accountant`, `viewer`) as a preset and optional ' +
+      'overrides per module (`none`/`read`/`write`). Reading (GET/HEAD) needs `read`, everything else `write`, otherwise HTTP 403. ' +
+      'Operations name their module in `x-required-permission`. Only `owner`/`admin` have the module `admin` (settings, API, webhooks, email, payment providers, ' +
+      'creating custom fields). Search and dashboard only return areas with the read right; attachments follow the module of their entity. ' +
+      'API tokens act with the current role and the overrides of their creator in the token\'s company (a downgrade takes effect at once; ' +
+      'if the creator is no longer a member, the API answers with 401). The role `owner` is never granted via a token; backups/monitoring are blocked for tokens. ' +
+      '`viewer` cannot create new companies. Companies without any membership entries (old data) belong to `companies.user_id` as `owner`. `GET /api/auth/me` returns role and rights.',
   },
-  servers: [{ url: '/', description: 'Aktuelle Instanz' }],
+  servers: [{ url: '/', description: 'Current instance' }],
   tags: [
     { name: 'Auth' },
-    { name: 'Abgleich' },
+    { name: 'Sync' },
     { name: 'Push' },
-    { name: 'Kunden' },
-    { name: 'Produkte' },
-    { name: 'Rechnungen' },
-    { name: 'Angebote' },
-    { name: 'Zahlungen' },
-    { name: 'Zahlungsanbieter' },
-    { name: 'Ausgaben' },
-    { name: 'Projekte' },
-    { name: 'Lieferanten' },
-    { name: 'Kundenportal' },
-    { name: 'Auswertungen' },
-    { name: 'Automatisierung' },
-    { name: 'Einstellungen' },
-    { name: 'Export & Import' },
-    { name: 'Team & Mandanten' },
-    { name: 'Archiv & GoBD' },
-    { name: 'Anhänge' },
-    { name: 'Zusatzfelder' },
+    { name: 'Clients' },
+    { name: 'Products' },
+    { name: 'Invoices' },
+    { name: 'Quotes' },
+    { name: 'Payments' },
+    { name: 'Payment providers' },
+    { name: 'Expenses' },
+    { name: 'Projects' },
+    { name: 'Vendors' },
+    { name: 'Customer portal' },
+    { name: 'Reports' },
+    { name: 'Automation' },
+    { name: 'Settings' },
+    { name: 'Export & import' },
+    { name: 'Team & companies' },
+    { name: 'Archive & GoBD' },
+    { name: 'Attachments' },
+    { name: 'Custom fields' },
     { name: 'E-Mail' },
-    { name: 'Sicherheit' },
-    { name: 'Finanzen' },
-    { name: 'Aufgaben' },
-    { name: 'Zeiterfassung' },
-    { name: 'Öffentliche Belege' },
-    { name: 'Betrieb' },
+    { name: 'Security' },
+    { name: 'Finance' },
+    { name: 'Tasks' },
+    { name: 'Time tracking' },
+    { name: 'Public documents' },
+    { name: 'Operation' },
   ],
   security: [{ bearerAuth: [] }, { apiToken: [] }],
   paths,

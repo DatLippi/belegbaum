@@ -1,7 +1,7 @@
 # REST-API
 
 Alle Endpunkte liegen unter `/api` und sprechen JSON. Die maßgebliche Beschreibung jedes Pfads ist die
-OpenAPI-Spezifikation unter `GET /api/openapi.json` (Ansicht unter `/docs`; in Produktion nur angemeldet). Sie umfasst
+OpenAPI-Spezifikation unter `GET /api/openapi.json` (Ansicht unter `/docs`; in Produktion nur angemeldet). Ihre Texte sind englisch. Sie umfasst
 188 Pfade; `test/openapi.test.js` prüft, dass jeder eingehängte Router darin steht. Diese Seite beschreibt Anmeldung,
 Rechte und Konventionen.
 
