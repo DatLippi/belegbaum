@@ -1,9 +1,9 @@
-# Eine Belegbaum-Instanz: Anwendung und PostgreSQL, Daten in ${INSTANZ_DIR}. Angelegt von `belegbaum-host neu`.
-# Beide Netze sind intern: Die Instanz erreicht ihre Datenbank und den Proxy, aber weder das Internet noch andere
-# Instanzen (jede hat ihr eigenes Netz zum Proxy; belegbaum-host verbindet Caddy damit).
-# Alle Einstellungen stehen in ${INSTANZ_DIR}/instanz.env.
-# Die Anwendung verbindet sich mit der eingeschränkten Rolle PGUSER_APP (ohne Superuser, scripts/db-app-role.sql);
-# PGUSER/PGPASSWORD (Superuser) braucht nur der Betreiber für Sicherung, Rückweg und Einrichtung der Rolle.
+# One Belegbaum instance: application and PostgreSQL, data in ${INSTANZ_DIR}. Created by `belegbaum-host neu`.
+# Both networks are internal: the instance reaches its database and the proxy, but neither the internet nor other
+# instances (each has its own network to the proxy; belegbaum-host connects Caddy to it).
+# All settings are in ${INSTANZ_DIR}/instanz.env.
+# The application connects with the restricted role PGUSER_APP (no superuser, scripts/db-app-role.sql);
+# only the operator needs PGUSER/PGPASSWORD (superuser) for backup, way back and setting up the role.
 name: belegbaum-${INSTANZ}
 
 services:
@@ -12,7 +12,7 @@ services:
     environment:
       POSTGRES_DB: belegbaum
       POSTGRES_USER: belegbaum
-      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD fehlt in instanz.env}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?PGPASSWORD is missing in instanz.env}
     volumes:
       - ${INSTANZ_DIR}/pgdata:/var/lib/postgresql/data
     healthcheck:

@@ -154,7 +154,7 @@ async function runDue(company) {
           discount: it.discount,
         })),
       });
-      await archive.archiveDocument(company, 'quote', quote, null).catch((e) => console.error('GoBD-Archivierung:', e.message));
+      await archive.archiveDocument(company, 'quote', quote, null).catch((e) => console.error('GoBD archiving:', e.message));
       await log(company.id, null, 'recurring_quote', rec.id, 'generated', `Angebot ${quote.number} aus Vorlage erzeugt`);
       created.push({ recurring_id: rec.id, quote_id: quote.id, number: quote.number });
     } catch (e) {

@@ -119,7 +119,7 @@ test('1.8: SMTP – interner Server wird ohne Freigabe nicht kontaktiert', opts,
   assert.equal(blocked.data.data.status, 'failed');
   assert.match(blocked.data.data.error, /interne Adresse/);
   const { startupWarnings } = require('../../src/securityChecks');
-  assert.ok((await startupWarnings()).some((w) => w.startsWith('SMTP-Server') && w.includes(`#${company.id}`)), 'Startwarnung');
+  assert.ok((await startupWarnings()).some((w) => w.startsWith('SMTP servers') && w.includes(`#${company.id}`)), 'Startwarnung');
 
   process.env.BELEGBAUM_OUTBOUND_ALLOW = '127.0.0.1';
   try {
@@ -149,7 +149,7 @@ test('1.7: Firmenlogo – nur Bild-Data-URLs; Alt-Werte blockieren weder Speiche
   assert.equal(pdf.status, 200);
   assert.equal(pdf.data.subarray(0, 4).toString(), '%PDF');
   const { startupWarnings } = require('../../src/securityChecks');
-  assert.ok((await startupWarnings()).some((w) => w.includes(`#${company.id}`) && w.includes('Logo')), 'Startwarnung');
+  assert.ok((await startupWarnings()).some((w) => w.includes(`#${company.id}`) && w.includes('logo')), 'Startwarnung');
 
   await db.run('UPDATE companies SET logo=? WHERE id=?', `http://127.0.0.1:${port}/logo.png`, company.id);
   assert.equal((await owner.request('GET', '/api/settings/pdf-preview', { raw: true })).status, 200);

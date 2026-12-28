@@ -136,7 +136,7 @@ router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => 
   const mailLang = require('../errorMessages').errorLocale(req);
   // Do not wait: otherwise the response time would reveal whether the account exists. Errors end up in the log, never
   // at the client.
-  pr.requestReset(addr, base, mailLang).catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'Passwort vergessen: Versand fehlgeschlagen', error: e.message })));
+  pr.requestReset(addr, base, mailLang).catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'Forgot password: sending failed', error: e.message })));
   res.json({ ok: true });
 });
 

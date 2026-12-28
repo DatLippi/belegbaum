@@ -604,7 +604,7 @@ async function runDocuments(def, rows, ctx) {
       }
       const doc = await def.create(ctx.company, data);
       await log(ctx.company.id, ctx.user.id, def.entity, doc.id, 'created', `${def.entity === 'invoice' ? 'Rechnung' : 'Angebot'} ${doc.number} als Entwurf importiert (Ursprung: ${source})`);
-      await archive.archiveDocument(ctx.company, def.entity, doc, ctx.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+      await archive.archiveDocument(ctx.company, def.entity, doc, ctx.user.id).catch((e) => console.error('GoBD archiving:', e.message));
       res.created++;
       res.documents.push({ id: doc.id, number: doc.number, source });
     } catch (e) {

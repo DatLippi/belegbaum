@@ -240,8 +240,8 @@ async function start() {
     const host = process.env.PGHOST || '127.0.0.1';
     const name = process.env.PGDATABASE || 'belegbaum';
     // In the container PORT is the inner port; from outside the port mapping applies (BELEGBAUM_HOST_PORT)
-    console.log(`\n  Belegbaum läuft auf Port ${PORT}\n`);
-    console.log(`  Datenbank: PostgreSQL (${name} @ ${host})\n`);
+    console.log(`\n  Belegbaum is running on port ${PORT}\n`);
+    console.log(`  Database: PostgreSQL (${name} @ ${host})\n`);
     require('./scheduler').start();
   });
   return server;
@@ -249,7 +249,7 @@ async function start() {
 
 /** Shuts down scheduler, HTTP server and database pool in an orderly way. */
 async function shutdown(signal, exitCode = 0) {
-  console.log(`\n  ${signal} empfangen – fahre herunter …`);
+  console.log(`\n  ${signal} received – shutting down …`);
   try {
     require('./scheduler').stop();
   } catch (_) {
@@ -277,7 +277,7 @@ if (require.main === module) {
     monitoring.captureError(err, { source: 'uncaughtException' }).finally(() => shutdown('uncaughtException', 1));
   });
   start().catch((e) => {
-    console.error('Start fehlgeschlagen:', e.message);
+    console.error('Start failed:', e.message);
     process.exit(1);
   });
 }

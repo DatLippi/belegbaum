@@ -49,7 +49,7 @@ async function runMigrations(baseline, { logger = console } = {}) {
       await t.run('INSERT INTO schema_migrations (id) VALUES (?)', m.id);
     });
     newlyApplied.push(m.id);
-    logger.log(`  ✓ Migration angewendet: ${m.id}`);
+    logger.log(`  ✓ Migration applied: ${m.id}`);
   }
   return { applied: newlyApplied, total: migrations.length };
 }

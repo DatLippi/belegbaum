@@ -114,7 +114,7 @@ function createClient({ dsn = process.env.SENTRY_DSN, transport = (url, init) =>
         });
         return true;
       } catch (e) {
-        console.error('Sentry: Übertragung fehlgeschlagen:', e.message);
+        console.error('Sentry: transfer failed:', e.message);
         return false;
       }
     },

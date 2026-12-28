@@ -210,7 +210,7 @@ router.post('/demo-data', requireAuth, requireDemoRights, async (req, res) => {
   for (const p of created.products) await log(company.id, req.user.id, 'product', p.id, 'created', `Beispielprodukt ${p.name} angelegt`);
   for (const inv of created.invoices) {
     await log(company.id, req.user.id, 'invoice', inv.id, 'created', `Beispielrechnung ${inv.number} erstellt`);
-    await archive.archiveDocument(company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+    await archive.archiveDocument(company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   }
   for (const e of created.expenses) await log(company.id, req.user.id, 'expense', e.id, 'created', 'Beispielausgabe angelegt');
   res.json({ ok: true });

@@ -84,7 +84,7 @@ test('Startwarnung: ohne BELEGBAUM_ADMIN_EMAILS ist der erste Benutzer Instanz-A
   const saved = process.env.BELEGBAUM_ADMIN_EMAILS;
   delete process.env.BELEGBAUM_ADMIN_EMAILS;
   try {
-    assert.ok((await startupWarnings()).some((w) => w.includes('BELEGBAUM_ADMIN_EMAILS ist leer')));
+    assert.ok((await startupWarnings()).some((w) => w.includes('BELEGBAUM_ADMIN_EMAILS is empty')));
   } finally {
     process.env.BELEGBAUM_ADMIN_EMAILS = saved;
   }
@@ -93,7 +93,7 @@ test('Startwarnung: ohne BELEGBAUM_ADMIN_EMAILS ist der erste Benutzer Instanz-A
 test('Startwarnung: in Produktion ohne PGPASSWORD (Ersatzpasswort „belegbaum“)', opts, async () => {
   const { startupWarnings } = require('../../src/securityChecks');
   const saved = { NODE_ENV: process.env.NODE_ENV, PGPASSWORD: process.env.PGPASSWORD };
-  const has = async () => (await startupWarnings()).some((w) => w.startsWith('PGPASSWORD ist nicht gesetzt'));
+  const has = async () => (await startupWarnings()).some((w) => w.startsWith('PGPASSWORD is not set'));
   try {
     assert.equal(await has(), false);
     process.env.NODE_ENV = 'production';

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Prüft die erzeugten E-Rechnungen gegen die offiziellen Regeln:
-# - XRechnungen (*.xml): XSD (UBL 2.1), EN16931-Schematron (CEN) und XRechnung-3.0-Schematron (KoSIT),
-# - ZUGFeRD-PDFs (*.pdf): PDF/A-3b (veraPDF), Factur-X-Metadaten und das eingebettete CII-XML (XSD + EN16931-Schematron).
-# Alles bringt der Mustang-Validator (Apache-2.0, Maven Central) mit. Die Beispiele erzeugt scripts/einvoice-samples.js
-# aus src/exports.js bzw. src/zugferd.js – jede Änderung am Export wird so in der CI gegen die Regeln geprüft.
+# Checks the generated e-invoices against the official rules:
+# - XRechnung files (*.xml): XSD (UBL 2.1), EN16931 Schematron (CEN) and XRechnung 3.0 Schematron (KoSIT),
+# - ZUGFeRD PDFs (*.pdf): PDF/A-3b (veraPDF), Factur-X metadata and the embedded CII XML (XSD + EN16931 Schematron).
+# The Mustang validator (Apache-2.0, Maven Central) contains all of this. scripts/einvoice-samples.js generates the
+# samples from src/exports.js and src/zugferd.js – so CI checks every change to the export against the rules.
 #
-# Aufruf: bash scripts/validate-einvoice.sh [zielverzeichnis]   (Java ≥ 11 und curl nötig)
+# Usage: bash scripts/validate-einvoice.sh [target-folder]   (needs Java ≥ 11 and curl)
 set -euo pipefail
 
 VERSION="2.17.0"
@@ -18,10 +18,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 mkdir -p "$CACHE"
 if ! echo "${SHA256}  ${JAR}" | sha256sum -c --status 2>/dev/null; then
-  echo "Lade Mustang-Validator ${VERSION} …"
+  echo "Downloading Mustang validator ${VERSION} …"
   curl -fsSL -o "${JAR}.tmp" "$URL"
   if ! echo "${SHA256}  ${JAR}.tmp" | sha256sum -c --status; then
-    echo "Prüfsumme des Validators stimmt nicht – Abbruch." >&2
+    echo "Checksum of the validator does not match – aborting." >&2
     rm -f "${JAR}.tmp"
     exit 1
   fi
@@ -30,14 +30,14 @@ fi
 
 node "${ROOT}/scripts/einvoice-samples.js" "$OUT" >/dev/null
 
-# Jede Datei startet eine eigene JVM – daher parallel prüfen (BELEGBAUM_VALIDATE_JOBS, Standard 4).
+# Every file starts a JVM of its own – so check in parallel (BELEGBAUM_VALIDATE_JOBS, default 4).
 validate() {
   local f="$1" log="${1}.log" out
-  # Exit-Code 0 = gültig (Hinweise erlaubt), sonst ungültig; zusätzlich den Status im Bericht prüfen
+  # Exit code 0 = valid (notes allowed), otherwise invalid; also check the status in the report
   if java -jar "$JAR" --action validate --source "$f" --disable-file-logging >"$log" 2>&1 && grep -q '<summary status="valid"/>' "$log"; then
     echo "✓ $(basename "$f")"
   else
-    out="✗ $(basename "$f") – ungültig:"$'\n'"$(grep -E '<(error|warning) ' "$log" | sed -E 's/^\s+//' | cut -c1-400 || true)"
+    out="✗ $(basename "$f") – invalid:"$'\n'"$(grep -E '<(error|warning) ' "$log" | sed -E 's/^\s+//' | cut -c1-400 || true)"
     echo "$out"
     return 1
   fi

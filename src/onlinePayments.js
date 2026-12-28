@@ -204,7 +204,7 @@ async function afterSettle({ attempt, company, invoice, payment, amount, created
     await log(company.id, null, entity, entityId, 'paid_online', `Online-Zahlung ${payment.number} über ${amount} ${attempt.currency} für ${docRef} (${what})`);
     if (invoice) {
       const updated = await getInvoice(company.id, invoice.id);
-      await archive.archiveDocument(company, 'invoice', updated, null).catch((e) => console.error('GoBD-Archivierung:', e.message));
+      await archive.archiveDocument(company, 'invoice', updated, null).catch((e) => console.error('GoBD archiving:', e.message));
       webhooks.dispatch(company.id, 'invoice.paid', { invoice_id: invoice.id, number: invoice.number, amount, method: attempt.method }).catch(() => {});
     }
     push.notifyAsync(company.id, 'payment_received', invoice ? { entity: 'invoice', id: invoice.id } : undefined);

@@ -12,7 +12,7 @@ let warned = false;
 function warn(err) {
   if (warned) return;
   warned = true;
-  console.warn(JSON.stringify({ level: 'warn', msg: 'Login-Sperren: Datenbank-Ablage nicht verfügbar', error: err && err.message }));
+  console.warn(JSON.stringify({ level: 'warn', msg: 'Login locks: database store not available', error: err && err.message }));
 }
 
 const toDate = (ms) => (ms ? new Date(ms) : null);

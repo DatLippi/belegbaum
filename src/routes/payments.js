@@ -38,7 +38,7 @@ async function assertPayable(t, companyId, { invoiceId, clientId, amount, exclud
 async function archiveInvoices(req, ids) {
   for (const id of new Set(ids.filter(Boolean).map(Number))) {
     const inv = await getInvoice(req.company.id, id);
-    if (inv) await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+    if (inv) await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   }
 }
 const router = express.Router();

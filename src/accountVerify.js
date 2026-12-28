@@ -75,7 +75,7 @@ function systemMailConfigured(env = process.env) {
 async function sendSystemMail({ to, subject, text }) {
   const host = process.env.BELEGBAUM_SMTP_HOST;
   if (!host) {
-    console.log(JSON.stringify({ level: 'info', msg: 'Systemmail (kein BELEGBAUM_SMTP_HOST)', to, subject, text }));
+    console.log(JSON.stringify({ level: 'info', msg: 'System mail (no BELEGBAUM_SMTP_HOST)', to, subject, text }));
     return { status: 'simulated' };
   }
   const transport = nodemailer.createTransport({

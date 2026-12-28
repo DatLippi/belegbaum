@@ -113,7 +113,7 @@ async function emailInvoice(company, inv, user, opts = {}) {
   if (issued) {
     await archive
       .archiveDocument(company, 'invoice', await docs.getInvoice(company.id, inv.id), user && user.id)
-      .catch((e) => console.error('GoBD-Archivierung:', e.message));
+      .catch((e) => console.error('GoBD archiving:', e.message));
   }
   webhooks.dispatch(company.id, 'invoice.sent', { ...inv, to }).catch(() => {});
   return { ok: true, status: mail.status, error: mail.error, to };
@@ -216,13 +216,13 @@ router.post('/bulk', async (req, res) => {
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
-          .catch((e) => console.error('GoBD-Archivierung:', e.message));
+          .catch((e) => console.error('GoBD archiving:', e.message));
         await log(req.company.id, req.user.id, 'invoice', id, 'status', `Status ${inv.number} → ${status} (Sammelaktion)`);
       } else if (action === 'mark_paid') {
         const paid = await markInvoicePaid(req.company, id, payment);
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
-          .catch((e) => console.error('GoBD-Archivierung:', e.message));
+          .catch((e) => console.error('GoBD archiving:', e.message));
         await log(
           req.company.id,
           req.user.id,
@@ -276,7 +276,7 @@ router.post('/', async (req, res) => {
   await enforceLockedPrices(req, { items: b.items, clientId: b.client_id, body: b });
   const inv = await docs.createInvoice(req.company, b);
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'created', `Rechnung ${inv.number} erstellt`);
-  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   webhooks.dispatch(req.company.id, 'invoice.created', inv).catch(() => {});
   res.status(201).json({ data: inv });
 });
@@ -300,7 +300,7 @@ router.put('/:id', async (req, res) => {
   }
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'updated', `Rechnung ${inv.number} aktualisiert`);
-  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: inv });
 });
 
@@ -338,7 +338,7 @@ router.post('/:id/status', async (req, res) => {
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'status', `Status ${inv.number} → ${status}`);
   await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
   const updated = await docs.getInvoice(req.company.id, inv.id);
-  await archive.archiveDocument(req.company, 'invoice', updated, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', updated, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: updated });
 });
 
@@ -439,7 +439,7 @@ router.post('/:id/credit', async (req, res) => {
     })),
   }, { keepDepositLines: true });
   await log(req.company.id, req.user.id, 'invoice', credit.id, 'created', `Gutschrift ${credit.number} zu ${inv.number}`);
-  await archive.archiveDocument(req.company, 'invoice', credit, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', credit, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.status(201).json({ data: credit });
 });
 
@@ -452,7 +452,7 @@ router.post('/:id/apply-deposits', async (req, res) => {
   const inv = await docs.applyDeposits(req.company, req.params.id, b.deposit_ids);
   const ids = (inv.applied_deposits || []).map((d) => d.id).filter((id) => (b.deposit_ids || []).map(Number).includes(id));
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'updated', `Anzahlungen in Rechnung ${inv.number} angerechnet`);
-  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD-Archivierung:', e.message));
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   await docs.recordDepositChange(req.company, req.user.id, ids, (dep) => `Anzahlung ${dep.number} in Schlussrechnung ${inv.number} angerechnet`);
   inv.effective_status = deriveInvoiceStatus(inv);
   res.json({ data: inv });

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Startet den Belegbaum-Server sauber neu.
+# Restarts the Belegbaum server cleanly.
 set -e
 cd "$(dirname "$0")/.."
 for pid in $(pgrep -f "node src/server.js" || true); do
-  # nur echte node-Prozesse, nicht diese Shell
+  # only real node processes, not this shell
   if [ -r "/proc/$pid/comm" ] && [ "$(cat /proc/$pid/comm)" = "node" ]; then
     kill "$pid" 2>/dev/null || true
   fi
@@ -13,7 +13,7 @@ nohup node src/server.js > /tmp/belegbaum.log 2>&1 &
 disown
 sleep 2
 if curl -s -o /dev/null localhost:3000/; then
-  echo "Belegbaum läuft auf http://localhost:3000"
+  echo "Belegbaum is running at http://localhost:3000"
 else
-  echo "Serverstart fehlgeschlagen:"; tail -20 /tmp/belegbaum.log; exit 1
+  echo "Server start failed:"; tail -20 /tmp/belegbaum.log; exit 1
 fi

@@ -39,7 +39,7 @@ test('docker-db-init: ohne PGPASSWORD_APP bleibt die Datenbank unberührt', () =
   const r = runInit({ PGPASSWORD_APP: '' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.called, false);
-  assert.match(r.stdout, /Superuser/);
+  assert.match(r.stdout, /superuser/);
 });
 
 for (const rolle of ['Belegbaum', '1rolle', 'a;drop', 'a b', 'rolle-x', "a'b"]) {

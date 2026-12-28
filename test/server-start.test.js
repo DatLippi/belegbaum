@@ -22,6 +22,6 @@ for (const [name, secret] of [
     });
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /BELEGBAUM_SECRET/);
-    assert.doesNotMatch(result.stderr, /Start fehlgeschlagen: connect|PostgreSQL-Pool-Fehler/);
+    assert.doesNotMatch(result.stderr, /Start failed: connect|PostgreSQL pool error/);
   });
 }

@@ -48,7 +48,7 @@ async function bookTransaction(req, txn, inv, amount, notes) {
   );
   await archive
     .archiveDocument(req.company, 'invoice', await getInvoice(req.company.id, inv.id), req.user.id)
-    .catch((e) => console.error('GoBD-Archivierung:', e.message));
+    .catch((e) => console.error('GoBD archiving:', e.message));
   return pay;
 }
 

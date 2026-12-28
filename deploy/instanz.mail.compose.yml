@@ -1,6 +1,6 @@
-# Zusatz zu instanz.compose.yml, wenn instanz.env BELEGBAUM_MAILNETZ nennt: Die Anwendung hängt dann zusätzlich an
-# diesem internen Netz, an dem auch der Mailserver des Betreibers hängt (Systemmails, Feedback-Benachrichtigung).
-# Das Netz ist intern: Es führt nur zum Mailserver, nicht ins Internet. belegbaum-host legt es bei Bedarf an.
+# Addition to instanz.compose.yml if instanz.env names BELEGBAUM_MAILNETZ: the application is then also connected to
+# this internal network, to which the operator's mail server is connected too (system mails, feedback notification).
+# The network is internal: it only leads to the mail server, not to the internet. belegbaum-host creates it if needed.
 services:
   app:
     networks:

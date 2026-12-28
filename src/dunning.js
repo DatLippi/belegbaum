@@ -264,7 +264,7 @@ async function sendReminder(company, invoice, level) {
   await log(company.id, null, 'invoice', invoice.id, 'reminded', `Mahnstufe ${level.level} für ${invoice.number} versendet (${mail.status})`);
   if (fee > 0) {
     const archive = require('./archive');
-    await archive.archiveDocument(company, 'invoice', await getInvoice(company.id, invoice.id), null).catch((e) => console.error('GoBD-Archivierung:', e.message));
+    await archive.archiveDocument(company, 'invoice', await getInvoice(company.id, invoice.id), null).catch((e) => console.error('GoBD archiving:', e.message));
   }
   return { invoice_id: invoice.id, level: level.level, status: mail.status, fee, interest };
 }
