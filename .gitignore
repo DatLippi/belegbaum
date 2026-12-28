@@ -30,3 +30,6 @@ __MACOSX/
 work/
 # Session files of the tools stay outside the repository (half-finished *.tmp too)
 /sessions/
+
+# Built project page (npm run site:build)
+website/dist/
