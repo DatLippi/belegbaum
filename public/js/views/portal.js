@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, html, raw, money, date, statusBadge, toast, formToObject, quoteAcceptable, icon } from '../ui.js';
+import { $, $$, html, raw, money, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
 // Portal branding of the company: take only checked values into style/attributes
@@ -354,13 +354,13 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       const rows = (await api.get('/portal/invoices')).data;
       if (stale()) return;
       view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
-        <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('due_date')}</th><th>${t('status')}</th><th class="num">${t('total')}</th><th class="num">${t('balance')}</th><th></th></tr></thead>
+        <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('service_date')}</th><th>${t('due_date')}</th><th>${t('status')}</th><th class="num">${t('total')}</th><th class="num">${t('balance')}</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map((i) => html`<tr>
-          <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${date(i.due_date)}</td>
+          <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${i.service_from ? dateRange(i.service_from, i.service_to) : '–'}</td><td>${date(i.due_date)}</td>
           <td>${raw(statusBadge(i.effective_status))}</td>
           <td class="num">${money(i.total, i.currency || cur)}</td><td class="num">${money(i.balance, i.currency || cur)}</td>
           <td class="right"><button class="btn ghost sm" data-pdf="${i.id}">${icon('download', 'PDF')}</button>${i.balance > 0 && i.effective_status !== 'draft' ? html`<button class="btn primary sm" data-pay="${i.id}">${t('pay')}</button>` : ''}</td>
-        </tr>`) : html`<tr><td colspan="7" class="muted">${t('no_invoices')}</td></tr>`}</tbody>
+        </tr>`) : html`<tr><td colspan="8" class="muted">${t('no_invoices')}</td></tr>`}</tbody>
       </table></div></div>`;
       $$('[data-pdf]', view).forEach((b) => (b.onclick = () => download(`/portal/invoices/${b.dataset.pdf}/pdf`, `rechnung-${b.dataset.pdf}.pdf`)));
       $$('[data-pay]', view).forEach((b) => (b.onclick = () => payInvoice(b.dataset.pay)));

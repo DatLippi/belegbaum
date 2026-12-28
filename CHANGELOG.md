@@ -7,6 +7,11 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Added
 
+- Date of supply or service period as fields of the invoice (`service_from`, `service_to`): on the PDF, behind the public
+  link, in the portal and in XRechnung and ZUGFeRD. New invoices suggest the invoice date, issuing names a missing date.
+  Invoices from time entries use the first and last day worked, the CSV import reads "Leistung von" and "Leistung bis",
+  and templates for recurring invoices have a rule for the period. Existing templates show "Leistungszeitraum fehlt"
+  until you choose one.
 - Tutorial in eleven chapters with 35 steps (sidebar, Help menu, welcome screen): each step explains one task, "Show
   me" opens the right page and highlights the button or field, and steps tick themselves off from the company's own data
   (`GET /api/onboard/progress`, counts only for modules the user may read, sample data, blank documents and clients without an address left out).
@@ -34,6 +39,9 @@ Notable changes to Belegbaum. There are no release lines yet; `main` is the curr
 
 ### Changed
 
+- E-invoices for intra-Community supplies no longer name the invoice date as the delivery date. Without a date of supply
+  the check before the download reports an error, and a template without a service period leaves such invoices as drafts
+  even if they are to be marked as sent. Invoices issued before this change keep their e-invoice.
 - Comments, names, output and tests are now entirely in English. `npm run check` includes a language check
   (`npm run check:language`) that reports German in the code; exceptions with their reasons are in
   `scripts/language-check/exceptions.mjs`.

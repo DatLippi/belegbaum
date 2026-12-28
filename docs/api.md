@@ -187,6 +187,13 @@ Pflichtangaben (Firma über `PUT /api/settings/company`, Kunde über `POST`/`PUT
 | Kunde | `vat_number` bei `reverse_charge`/`intra_eu` | Pflicht | Pflicht |
 | Kunde | `buyer_reference` (Leitweg-ID; öffentliche Auftraggeber) | Hinweis, sonst „n/a“ | – |
 | Rechnung | `due_date` oder `terms` | Pflicht | Pflicht |
+| Rechnung | `service_from`, bei einem Zeitraum auch `service_to` | Hinweis, bei `intra_eu` Pflicht | Hinweis, bei `intra_eu` Pflicht |
+
+Ein einzelner Leistungstag steht in der E-Rechnung als Lieferdatum (BT-72), ein Zeitraum als Abrechnungszeitraum (BG-14).
+Fehlt die Angabe, setzt Belegbaum kein Ersatzdatum ein. Nur innergemeinschaftliche Rechnungen, die vor Einführung des
+Felds ausgestellt wurden, behalten ihr Rechnungsdatum als Lieferdatum. Vorlagen unter `/api/recurring` kennen
+`service_period`: `current` (Zeitraum ab dem Rechnungsdatum), `previous` (Zeitraum davor), `date` (nur das
+Rechnungsdatum) oder leer (keine Angabe).
 
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
 (Zusatz in `address2`) und ist keine Pflicht.

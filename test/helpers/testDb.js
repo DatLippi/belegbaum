@@ -49,6 +49,10 @@ function claimSlot() {
   throw new Error(`No free test database (${SLOTS} copies) – --test-concurrency must not exceed BELEGBAUM_TEST_DB_SLOTS.`);
 }
 
+// A pool that already exists points to the database of the environment, and reset() would empty that one
+if (require.cache[require.resolve('../../src/db')]) {
+  throw new Error('src/db.js was loaded before test/helpers/testDb.js – require modules from src/ only after startApp().');
+}
 process.env.PGDATABASE = SLOTS > 0 ? claimSlot() : BASE_DB;
 
 const db = require('../../src/db');

@@ -80,7 +80,8 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Englisch im Code | `scripts/language-check/` | Kommentare, Namen, Ausgaben, Logzeilen und Tests sind auf Englisch. `npm run check:language` (Teil von `npm run check`) meldet deutsche Stellen anhand von `german-words.txt`. Was deutsch bleiben muss, steht mit Grund in `exceptions.mjs`: gespeicherte Werte, Texte der Hash-Kette, frühere Befehlsnamen, amtliche Begriffe, Texte für Nutzer. Eine Ausnahme, die nichts mehr trifft, wird ebenfalls gemeldet. |
 | Sicherheitsprüfung von Pull Requests | `scripts/security-review/`, `.github/workflows/security-review.yml` | Zwei kostenlose Modelle, die nicht von Anthropic stammen, lesen Änderung und betroffene Dateien; daraus entsteht ein Kommentar mit Hinweisen; die Regeln dafür kommen aus `AGENTS.md`. Der Workflow läuft von `main` aus und führt nichts aus der Änderung aus. Hinweise zu Code außerhalb der Änderung werden nur gezählt. Blockiert nie (ADR-0014). |
 | Tutorial | `public/js/tutorial/` (`chapters.js`, `progress.js`, `guide.js`), `public/js/views/tutorial.js`, `GET /api/onboard/progress` | Haken folgen aus den Daten der Firma (ohne Beispieldaten, Kunden nur mit Anschrift, Belege nur mit beschriebener Position und Betrag, „gesendet“ nur nach echtem Mailversand); jeder Schritt nennt Modul und Stufe, ohne dieses Recht ist er gesperrt. Eigene Haken und zuletzt benutztes Kapitel liegen im Browser, je Benutzer und Firma. Die Regeln sind reine Funktionen in `progress.js`, geprüft in `test/tutorialProgress.test.js`. Pflege: [`tutorial.md`](tutorial.md#für-mitwirkende-tutorial-pflegen). |
-| Fehlende Angaben vor dem Ausstellen | `public/js/invoiceCheck.js`, `public/js/views/documents.js` | Reine Funktion nennt fehlende Angaben (Anschriften, Steuernummer, Fälligkeit); die Oberfläche fragt nach, der Server lehnt nicht ab. Für das Leistungsdatum gibt es kein Feld. Geprüft in `test/invoiceCheck.test.js`. |
+| Fehlende Angaben vor dem Ausstellen | `public/js/invoiceCheck.js`, `public/js/views/documents.js` | Reine Funktion nennt fehlende Angaben (Anschriften, Steuernummer, Leistungsdatum, Fälligkeit); die Oberfläche fragt nach, der Server lehnt nicht ab. Geprüft in `test/invoiceCheck.test.js`. |
+| Leistungsdatum | `src/serviceDate.js` | `invoices.service_from`/`service_to` (gleich = ein Tag, leer = keine Angabe) und die Regel `recurring_invoices.service_period`. `service_date_legacy` kennzeichnet Rechnungen, die vor dem Feld ausgestellt wurden; ihre E-Rechnung bleibt gleich. |
 | Listen auf schmalen Schirmen | `labelStackTables` (`public/js/ui.js`), `table.stack` | Unter 900 px wird jede Zeile eine Karte. Neue Listen bekommen `class="stack"` (in einer Karte mit Innenabstand `stack stack-full`), den Titel gibt `<strong>` oder `stack-title`. |
 | Frontend-Sicherheit | `public/js/ui.js` (`html`, `raw`), `scripts/ui-smoke.mjs` | HTML nur über den Template-Tag `html`, der automatisch maskiert. Der UI-Smoke prüft fehlende und doppelte Maskierung. |
 | Paginierung | `src/pagination.js` | Antwort `{ data, total, limit, offset }`. Ausnahme `/api/expenses`: `total` ist die Summe, `count` die Anzahl. |
@@ -127,10 +128,10 @@ Gestaltungsregeln: `DESIGN.md`.
 
 ## Datenbank
 
-Das Schema entsteht aus der Baseline und den Migrationen `0002` bis `0042` in `src/migrations/`.
+Das Schema entsteht aus der Baseline und den Migrationen `0002` bis `0049` in `src/migrations/`.
 
 ```sql
-SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0042_user_look
+SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0049_service_date
 ```
 
 | Gruppe | Tabellen |

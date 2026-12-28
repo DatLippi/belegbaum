@@ -261,7 +261,7 @@ test('XRechnung: check mandatory details, credit note as CreditNote 381, other c
   const noDueCheck = (await c.get(`/api/invoices/${noDue.id}/xrechnung/check`)).data.data;
   assert.ok(noDueCheck.issues.some((i) => i.level === 'error' && i.field === 'invoice.due_date'));
 
-  const inv = (await c.post('/api/invoices', { client_id: client.id, due_date: '2026-12-31', items: [item()] })).data.data;
+  const inv = (await c.post('/api/invoices', { client_id: client.id, service_from: '2026-11-30', due_date: '2026-12-31', items: [item()] })).data.data;
   // Without phone, address and tax identifier the XRechnung is invalid
   let check = (await c.get(`/api/invoices/${inv.id}/xrechnung/check`)).data.data;
   assert.equal(check.valid, false);
@@ -316,7 +316,7 @@ function embeddedXml(buf) {
 
 test('ZUGFeRD: PDF/A-3 with factur-x.xml for download, portal and public link; otherwise a normal PDF', opts, async () => {
   const client = (await c.post('/api/clients', { name: 'ZUGFeRD Kunde GmbH', email: 'zf@kunde.de', postal_code: '20095', city: 'Hamburg', vat_number: 'DE987654321' })).data.data;
-  const inv = (await c.post('/api/invoices', { client_id: client.id, due_date: '2026-12-31', terms: 'Zahlbar bis zum Fälligkeitsdatum.', items: [item()] })).data.data;
+  const inv = (await c.post('/api/invoices', { client_id: client.id, service_from: '2026-11-30', due_date: '2026-12-31', terms: 'Zahlbar bis zum Fälligkeitsdatum.', items: [item()] })).data.data;
   // Company without a phone number: incomplete for the XRechnung, not for ZUGFeRD (EN 16931)
   assert.equal((await c.put('/api/settings/company', {
     email: 'rechnung@test.de', phone: '', postal_code: '10115', city: 'Berlin', vat_number: 'DE123456789',
@@ -357,7 +357,7 @@ test('ZUGFeRD: PDF/A-3 with factur-x.xml for download, portal and public link; o
   assert.equal(verify.ok, true, JSON.stringify(verify));
 
   // Credit note without payment terms (the invoice had only a due date): invalid in CII → normal PDF + note
-  const onlyDue = (await c.post('/api/invoices', { client_id: client.id, due_date: '2026-12-31', items: [item()] })).data.data;
+  const onlyDue = (await c.post('/api/invoices', { client_id: client.id, service_from: '2026-11-30', due_date: '2026-12-31', items: [item()] })).data.data;
   await c.post(`/api/invoices/${onlyDue.id}/status`, { status: 'sent' });
   const credit2 = (await c.post(`/api/invoices/${onlyDue.id}/credit`, {})).data.data;
   assert.deepEqual((await c.get(`/api/invoices/${credit2.id}/xrechnung/check?format=zugferd`)).data.data.issues.map((i) => i.field), ['invoice.terms']);

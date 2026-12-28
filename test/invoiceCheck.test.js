@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'public/js/invoiceCheck.js')).href);
 const COMPANY = { address1: 'Weg 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE1', tax_number: '30/1' };
-const INVOICE = { due_date: '2026-03-15', client: { address1: 'Gasse 2', postal_code: '20095', city: 'Hamburg' } };
+const INVOICE = { service_from: '2026-03-01', due_date: '2026-03-15', client: { address1: 'Gasse 2', postal_code: '20095', city: 'Hamburg' } };
 
 test('complete invoice: nothing is missing', async () => {
   const { missingInvoiceDetails } = await load();
@@ -24,9 +24,12 @@ test('every empty detail is named, one by one and in the order of the document',
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, vat_number: empty }), []);
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, tax_number: empty }), []);
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, vat_number: empty, tax_number: empty }), ['company.tax']);
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty }, COMPANY), ['invoice.service_date']);
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty, is_deposit: true }, COMPANY), [], 'deposit: before the supply');
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty, is_deposit: true, tax_mode: 'intra_eu' }, COMPANY), ['invoice.service_date']);
     assert.deepEqual(missingInvoiceDetails({ ...INVOICE, due_date: empty }, COMPANY), ['invoice.due_date']);
   }
-  assert.deepEqual(missingInvoiceDetails({}, {}), ['company.address', 'company.tax', 'client.address', 'invoice.due_date']);
+  assert.deepEqual(missingInvoiceDetails({}, {}), ['company.address', 'company.tax', 'client.address', 'invoice.service_date', 'invoice.due_date']);
 });
 
 test('due date: invoice date plus payment term, across month and year boundaries and the clock change', async () => {

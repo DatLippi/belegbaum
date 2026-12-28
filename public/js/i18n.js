@@ -11,6 +11,8 @@ export const DICT = {
     // Metadata
     date: 'Datum',
     invoice_date: 'Rechnungsdatum',
+    service_date: 'Leistungsdatum',
+    service_period: 'Leistungszeitraum',
     due_date: 'Fällig',
     valid_until: 'Gültig bis',
     recipient: 'Empfänger',
@@ -142,6 +144,8 @@ export const DICT = {
     quote: 'Quote',
     date: 'Date',
     invoice_date: 'Invoice date',
+    service_date: 'Date of supply',
+    service_period: 'Service period',
     due_date: 'Due',
     valid_until: 'Valid until',
     recipient: 'Bill to',

@@ -15,6 +15,8 @@ const FREQS = Object.keys(FREQ);
 /** Label of the frequency (unknown values stay unchanged). */
 const freqLabel = (f) => (FREQ[f] ? at(FREQ[f]) : f);
 
+const SERVICE_PERIODS = ['current', 'previous', 'date', ''];
+
 /** Item rows as in the document editor: wrapped and labelled on phones (app.css, .item-row-short). */
 export function itemRows(items = []) {
   return html`${(items.length ? items : [{ description: '', quantity: 1, unit_price: 0, tax_rate: 19 }]).map(
@@ -53,6 +55,8 @@ function openRecurringModal(rec, clients, onSaved, kind = 'invoice') {
             : html`<div class="field"><label>${at('recurring.form.due_days')}</label><input type="number" name="due_days" value="${rec?.due_days ?? 14}"></div>`}
           <div class="field"><label>${at('recurring.form.cycles')}</label><input type="number" name="remaining_cycles" value="${rec?.remaining_cycles ?? 0}"></div>
         </div>
+        ${isQuote ? '' : html`<div class="field"><label for="rec-service">${at('recurring.form.service_period')}</label><select id="rec-service" name="service_period">${SERVICE_PERIODS
+          .map((v) => html`<option value="${v}" ${(rec ? rec.service_period : 'current') === v ? 'selected' : ''}>${at(`recurring.service.${v || 'none'}`)}</option>`)}</select></div>`}
         <div class="field"><label><input type="checkbox" name="${isQuote ? 'mark_sent' : 'auto_send'}" style="width:auto" ${(isQuote ? rec?.mark_sent : rec?.auto_send) ? 'checked' : ''}> ${at(isQuote ? 'recurring.form.mark_sent_quote' : 'recurring.form.mark_sent_invoice')}</label></div>
         <div class="section-title mt-16"><h3 style="margin:0">${at('recurring.form.items')}</h3><button type="button" class="btn sm" id="rec-add-item">${icon('plus')} ${at('recurring.form.add_item')}</button></div>
         <div id="rec-items">${itemRows(rec?.items)}</div>
@@ -126,7 +130,7 @@ export async function renderRecurring(container, ctx) {
           <td>${date(r.next_run_date)}</td>
           <td>${r.remaining_cycles > 0 ? at('recurring.list.cycles_open', { n: r.remaining_cycles }) : '∞'}</td>
           <td>${r.generated_count}</td>
-          <td>${statusBadge(r.status === 'active' ? 'sent' : 'cancelled')} ${r.auto_send ? html`<span class="badge neutral">${at('recurring.list.auto')}</span>` : ''}</td>
+          <td>${statusBadge(r.status === 'active' ? 'sent' : 'cancelled')} ${r.auto_send ? html`<span class="badge neutral">${at('recurring.list.auto')}</span>` : ''}${r.service_period ? '' : html` <span class="badge neutral" style="margin-left:8px">${at('recurring.list.no_service_period')}</span>`}</td>
           <td class="right"><button class="btn ghost sm" data-edit="${r.id}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-del="${r.id}">${icon('trash', at('common.action.delete'))}</button></td>
         </tr>`) : html`<tr><td colspan="7">${emptyState(at('recurring.list.empty'))}</td></tr>`}</tbody>
       </table></div></div>

@@ -97,7 +97,7 @@ registerMessages('tutorial', {
 
     'step.invoice_draft.title': 'Rechnung als Entwurf anlegen',
     'step.invoice_draft.text': 'Unter Verkauf → Rechnungen klickst du „Neue Rechnung“, wählst den Kunden und fügst Positionen hinzu. Summe und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein Entwurf, den du beliebig ändern kannst.',
-    'step.invoice_draft.show': 'Klick hier, wähle den Kunden und trag mindestens eine Position mit Menge und Preis ein. Wann du geleistet hast, gehört auch auf die Rechnung: in die Position oder unter „Hinweise“. „Speichern“ legt einen Entwurf an und hakt den Schritt ab; verschickt wird dabei nichts.',
+    'step.invoice_draft.show': 'Klick hier, wähle den Kunden und trag mindestens eine Position mit Menge und Preis ein. Prüf das Leistungsdatum: Es ist mit dem Rechnungsdatum vorbelegt, bei einem Zeitraum trägst du auch das Ende ein. „Speichern“ legt einen Entwurf an und hakt den Schritt ab; verschickt wird dabei nichts.',
     'step.invoice_issue.title': 'Rechnung ausstellen',
     'step.invoice_issue.text': 'Öffne den Entwurf und klicke „Ausstellen“. Ab jetzt ist die Rechnung gültig: Sie steht im unveränderbaren Archiv und lässt sich nicht mehr löschen. Hat der Kunde sie schon, korrigierst du sie mit einer Gutschrift; jede Änderung bleibt als neue Version im Archiv.',
     'step.invoice_issue.show': 'Das ist ein Entwurf. Klick ihn an, dann zeige ich dir „Ausstellen“.',
@@ -163,7 +163,7 @@ registerMessages('tutorial', {
 
     'step.recurring.title': 'Wiederkehrende Rechnung',
     'step.recurring.text': 'Unter Verkauf → Wiederkehrend legst du mit „Neue Vorlage“ Kunde, Positionen und Rhythmus fest (z. B. monatlich). Belegbaum erzeugt die Rechnungen zum Termin; „Fällige jetzt erzeugen“ stößt es von Hand an.',
-    'step.recurring.show': 'Klick hier, wähle Kunde und Positionen, dann Rhythmus und den ersten Termin. Nach „Anlegen“ schreibt Belegbaum die Rechnungen von selbst.',
+    'step.recurring.show': 'Klick hier, wähle Kunde und Positionen, dann Rhythmus, ersten Termin und Leistungszeitraum. Nach „Anlegen“ schreibt Belegbaum die Rechnungen von selbst.',
     'step.reminder_before.title': 'Erinnerung vor Fälligkeit',
     'step.reminder_before.text': 'In den Einstellungen unter „Zahlungserinnerungen“ schickt Belegbaum einige Tage vor Fälligkeit eine freundliche Erinnerung. Das spart oft die erste Mahnung.',
     'step.reminder_before.show': 'Setz diesen Haken, stell den Vorlauf ein (3 Tage sind üblich) und speichere. Ab dann gehen die Erinnerungen von selbst raus, sobald der Mailversand eingerichtet ist.',
@@ -311,7 +311,7 @@ registerMessages('tutorial', {
 
     'step.invoice_draft.title': 'Create an invoice draft',
     'step.invoice_draft.text': 'Under Sales → Invoices, click “New invoice”, pick the client and add items. Belegbaum calculates totals and tax. Saved, it is a draft you can change freely.',
-    'step.invoice_draft.show': 'Click here, pick the client and enter at least one item with quantity and price. The date of service belongs on the invoice too: in the item or under “Notes”. “Save” creates a draft and ticks the step; nothing is sent.',
+    'step.invoice_draft.show': 'Click here, pick the client and enter at least one item with quantity and price. Check the date of supply: it starts as the invoice date; for a period, enter the end too. “Save” creates a draft and ticks the step; nothing is sent.',
     'step.invoice_issue.title': 'Issue the invoice',
     'step.invoice_issue.text': 'Open the draft and click “Issue”. From then on the invoice is valid: it is in the unchangeable archive and cannot be deleted. Once the client has it, correct it with a credit note; every change stays in the archive as a new version.',
     'step.invoice_issue.show': 'This is a draft. Click it and I will show you “Issue”.',
@@ -377,7 +377,7 @@ registerMessages('tutorial', {
 
     'step.recurring.title': 'Recurring invoice',
     'step.recurring.text': 'Under Sales → Recurring, “New template” sets client, items and rhythm (e.g. monthly). Belegbaum creates the invoices on schedule; “Generate due now” triggers it by hand.',
-    'step.recurring.show': 'Click here, pick client and items, then the rhythm and the first date. Once created, Belegbaum writes the invoices by itself.',
+    'step.recurring.show': 'Click here, pick client and items, then the rhythm, the first date and the service period. Once created, Belegbaum writes the invoices by itself.',
     'step.reminder_before.title': 'Reminder before the due date',
     'step.reminder_before.text': 'In the settings under “Payment reminders”, Belegbaum sends a friendly reminder a few days before the due date. That often saves the first dunning letter.',
     'step.reminder_before.show': 'Tick this box, set the lead time (3 days is common) and save. From then on reminders go out by themselves once email delivery is set up.',

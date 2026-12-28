@@ -178,6 +178,8 @@ async function run() {
       client_id: clientIds[def.client],
       invoice_date: date,
       due_date: due,
+      service_from: daysFromNow(-def.daysAgo - 6),
+      service_to: date,
       status: def.status === 'draft' ? 'draft' : 'sent',
       notes: 'Vielen Dank für die angenehme Zusammenarbeit.',
       items,

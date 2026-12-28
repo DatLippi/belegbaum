@@ -119,10 +119,12 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
    ändern und auch löschen kannst. „Fällig am“ ist mit deinem Zahlungsziel vorbelegt (Einstellungen → Firma &
-   Nummern). Wann du geleistet hast, gehört auch auf die Rechnung: Schreib Leistungsdatum oder -zeitraum in die Position
-   oder unter „Hinweise“, Belegbaum hat dafür kein eigenes Feld.
+   Nummern). Wann du geleistet hast, muss auf der Rechnung stehen (§ 14 Abs. 4 Nr. 6 UStG). Belegbaum schlägt das
+   Rechnungsdatum als **Leistungsdatum** vor. Trag den richtigen Tag ein, bei einem Zeitraum Beginn und Ende. Die Angabe
+   steht auf dem PDF, in der E-Rechnung, im Kundenportal und in der Ansicht hinter dem öffentlichen Link. Entsteht der
+   Entwurf aus einem Angebot, ist das Feld leer.
 2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Fehlen deine Anschrift, deine Steuernummer,
-   die Anschrift des Kunden oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Ab jetzt ist die Rechnung
+   die Anschrift des Kunden, das Leistungsdatum oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Ab jetzt ist die Rechnung
    gültig: Sie steht im unveränderbaren Archiv und lässt sich nicht mehr löschen. Hat der Kunde sie schon, korrigierst
    du sie mit einer Gutschrift. Technisch lässt sie sich noch bearbeiten; jede Änderung bleibt als neue Version im Archiv.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
@@ -189,7 +191,10 @@ und – nur bei Entwürfen – Löschen.
 
 1. **Wiederkehrende Rechnung.** Verkauf → Wiederkehrend → „Neue Vorlage“: Kunde, Positionen, Rhythmus (z. B. monatlich).
    Belegbaum erzeugt die Rechnungen zum Termin; „Fällige jetzt erzeugen“ stößt es von Hand an. Dasselbe gibt es für
-   Angebote und Ausgaben.
+   Angebote und Ausgaben. „Leistungszeitraum auf der Rechnung“ legt fest, was jede Rechnung nennt: Bei monatlicher
+   Rechnung zum 1. März ergibt „Im Voraus“ den 01.03. bis 31.03., „Im Nachhinein“ den 01.02. bis 28.02. Ältere Vorlagen
+   tragen den Hinweis „Leistungszeitraum fehlt“, bis du ihn dort auswählst; Rechnungen für
+   innergemeinschaftliche Lieferungen bleiben so lange Entwürfe.
 2. **Erinnerung vor Fälligkeit.** Einstellungen → Firma & Nummern → Zahlungserinnerungen: eine freundliche Mail einige
    Tage vor Fälligkeit. Das spart oft die erste Mahnung.
 
@@ -202,7 +207,7 @@ und – nur bei Entwürfen – Löschen.
 2. **Zeit erfassen.** Arbeit → Zeiterfassung: Projekt und Beschreibung wählen, „Timer starten“; oder nachträglich mit
    „Zeit erfassen“.
 3. **Zeiten abrechnen.** Offene Einträge anhaken, „Auswahl abrechnen“: Daraus entsteht ein Rechnungsentwurf mit einer
-   Position je Eintrag.
+   Position je Eintrag. Der Leistungszeitraum reicht vom ersten bis zum letzten abgerechneten Tag.
 
 ## Kapitel 10: Monatsabschluss und GoBD
 

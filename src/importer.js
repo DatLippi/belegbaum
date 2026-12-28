@@ -25,6 +25,7 @@ const docs = require('./documents');
 const archive = require('./archive');
 const { parseCsv, numStrict, parseDate, parseBool, pick } = require('./csv');
 const { round, log, assertPeriodOpen, businessToday } = require('./utils');
+const { readServiceDates } = require('./serviceDate');
 const { METHODS, METHOD_LABEL } = require('./payments');
 
 const MAX_ROWS = 5000;
@@ -493,12 +494,14 @@ const DOC_KINDS = {
     numberKeys: ['rechnungsnummer', ...DOC_NUMBER_KEYS],
     dateKeys: ['datum', 'rechnungsdatum', 'invoice_date', 'date'],
     dueKeys: ['fällig', 'faellig', 'fälligkeit', 'faelligkeit', 'zahlungsziel', 'due_date'],
+    serviceFromKeys: ['leistung von', 'leistungsdatum', 'leistungsbeginn', 'service_from', 'service_date'],
+    serviceToKeys: ['leistung bis', 'leistungsende', 'service_to'],
     create: (company, data) => docs.createInvoice(company, data),
     template: {
-      header: ['Rechnungsnummer', 'Kunde', 'Datum', 'Fällig', 'Währung', 'Beschreibung', 'Menge', 'Einzelpreis', 'Steuersatz', 'Rabatt', 'Notiz'],
+      header: ['Rechnungsnummer', 'Kunde', 'Datum', 'Fällig', 'Leistung von', 'Leistung bis', 'Währung', 'Beschreibung', 'Menge', 'Einzelpreis', 'Steuersatz', 'Rabatt', 'Notiz'],
       examples: [
-        ['ALT-1001', 'Musterfirma GmbH', '2025-01-15', '2025-01-29', 'EUR', 'Webentwicklung', '10', '95', '19', '', 'Altbeleg aus Altsystem'],
-        ['ALT-1001', '', '', '', '', 'Hosting Januar', '1', '25', '19', '', ''],
+        ['ALT-1001', 'Musterfirma GmbH', '2025-01-15', '2025-01-29', '2025-01-02', '2025-01-14', 'EUR', 'Webentwicklung', '10', '95', '19', '', 'Altbeleg aus Altsystem'],
+        ['ALT-1001', '', '', '', '', '', '', 'Hosting Januar', '1', '25', '19', '', ''],
       ],
     },
   },
@@ -569,6 +572,12 @@ async function runDocuments(def, rows, ctx) {
         date,
         due: readDate(pick(head, ...def.dueKeys), 'Due date/validity'),
         notes: pick(head, 'notiz', 'notizen', 'notes'),
+        service: def.entity === 'invoice'
+          ? readServiceDates({
+              service_from: readDate(pick(head, ...def.serviceFromKeys), 'Date of supply'),
+              service_to: readDate(pick(head, ...def.serviceToKeys), 'Date of supply'),
+            })
+          : null,
         currency: def.entity === 'invoice' ? pick(head, 'währung', 'waehrung', 'currency') : '',
       };
     } catch (e) {
@@ -597,6 +606,8 @@ async function runDocuments(def, rows, ctx) {
       if (def.entity === 'invoice') {
         data.invoice_date = header.date;
         data.due_date = header.due;
+        data.service_from = header.service.from;
+        data.service_to = header.service.to;
         if (header.currency) data.currency = header.currency;
       } else {
         data.quote_date = header.date;

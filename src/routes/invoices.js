@@ -9,6 +9,7 @@ const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
 const { xrechnung, xrechnungIssues } = require('../exports');
+const { serviceDates } = require('../serviceDate');
 const archive = require('../archive');
 const webhooks = require('../webhooks');
 const { assertOwned, itemProducts } = require('../ownership');
@@ -414,11 +415,15 @@ router.post('/:id/credit', async (req, res) => {
   );
   if (prior) return res.status(409).json({ error: `Credit note ${prior.number} already exists for this invoice.` });
   await docs.assertDepositNotApplied(req.company.id, inv);
+  // The credit note corrects the original supply
+  const service = serviceDates(inv);
   const credit = await docs.createInvoice(req.company, {
     client_id: inv.client_id,
     invoice_type: 'credit',
     po_number: inv.number,
     invoice_date: businessToday(),
+    service_from: service && service.from,
+    service_to: service && service.to,
     status: 'draft',
     notes: (req.body && req.body.notes) || `Gutschrift zu Rechnung ${inv.number}`,
     terms: inv.terms,

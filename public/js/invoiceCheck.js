@@ -6,7 +6,7 @@ const blank = (v) => !String(v ?? '').trim();
 
 /**
  * Details still missing before issuing, in the order of the document. The due date is a recommendation, not mandatory.
- * `company.*` is completed in the settings, `client.address` at the client, `invoice.due_date` in the invoice.
+ * `company.*` is completed in the settings, `client.address` at the client, `invoice.*` in the invoice.
  * @param {Record<string, any>} invoice  invoice with `client`
  * @param {Record<string, any>} company
  * @returns {string[]}
@@ -17,6 +17,8 @@ export function missingInvoiceDetails(invoice, company) {
   if (blank(company.address1) || blank(company.postal_code) || blank(company.city)) missing.push('company.address');
   if (blank(company.vat_number) && blank(company.tax_number)) missing.push('company.tax');
   if (blank(client.address1) || blank(client.postal_code) || blank(client.city)) missing.push('client.address');
+  // A deposit invoice is issued before the supply; the e-invoice for an EU supply needs a date even then
+  if ((!invoice.is_deposit || invoice.tax_mode === 'intra_eu') && blank(invoice.service_from)) missing.push('invoice.service_date');
   if (blank(invoice.due_date)) missing.push('invoice.due_date');
   return missing;
 }

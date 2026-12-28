@@ -1,5 +1,5 @@
 import { api, downloadPdf } from '../api.js';
-import { html, raw, money, number, date, statusBadge, toast, quoteAcceptable, icon } from '../ui.js';
+import { html, raw, money, number, date, dateRange, statusBadge, toast, quoteAcceptable, icon } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
 /** Address lines, empty lines are dropped (`html` escapes the values). */
@@ -43,6 +43,7 @@ export async function renderPublicDocument(container, kind, token) {
           <div class="right">
             <h2 style="margin:0;color:var(--primary)">${docType} ${d.number}</h2>
             <div class="muted">${t('date')}: ${date(d[isQuote ? 'quote_date' : 'invoice_date'])}</div>
+            ${!isQuote && d.service_from ? html`<div class="muted">${t(d.service_to !== d.service_from ? 'service_period' : 'service_date')}: ${dateRange(d.service_from, d.service_to)}</div>` : ''}
             ${isQuote ? html`<div class="muted">${t('valid_until')}: ${date(d.valid_until)}</div>` : html`<div class="muted">${t('due_date')}: ${date(d.due_date)}</div>`}
             <div style="margin-top:6px">${raw(statusBadge(d.status))}</div>
           </div>

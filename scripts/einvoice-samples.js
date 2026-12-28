@@ -47,7 +47,7 @@ const client = {
 };
 // 2 × 2 pixels, RGBA (semi-transparent)
 const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAGUlEQVR4nGNQTX79XzX5dQODavJrByCDAQBIPgeMQ3uH8AAAAABJRU5ErkJggg==';
-const base = { invoice_date: '2026-09-01', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', tax_mode: 'standard' };
+const base = { invoice_date: '2026-09-01', service_from: '2026-08-28', service_to: '2026-08-28', due_date: '2026-09-15', currency: 'EUR', terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', tax_mode: 'standard' };
 const line = (description, quantity, unit_price, tax_rate, extra = {}) => ({
   description, quantity, unit_price, tax_rate, line_total: Math.round(quantity * unit_price * 100) / 100, ...extra,
 });
@@ -62,7 +62,9 @@ const cases = {
       { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
     ],
   },
-  anzahlung: { invoice: { ...base, number: 'RE-1003', is_deposit: true }, items: [line('Anzahlung 30 % auf Angebot AN-12', 1, 900, 19)] },
+  // Service period (BG-14) instead of a delivery date
+  leistungszeitraum: { invoice: { ...base, number: 'RE-1016', po_number: 'PO-4712', service_from: '2026-08-01', service_to: '2026-08-31', discount_total: 20 }, items: [line('Wartung August', 1, 250, 19)] },
+  anzahlung: { invoice: { ...base, service_from: null, service_to: null, number: 'RE-1003', is_deposit: true }, items: [line('Anzahlung 30 % auf Angebot AN-12', 1, 900, 19)] },
   schlussrechnung: {
     invoice: { ...base, number: 'RE-1004', applied_deposits: [{ number: 'RE-1003', invoice_date: '2026-08-01' }] },
     items: [
@@ -74,6 +76,10 @@ const cases = {
     // The document discount of 100 applies to the service only, not to the dunning fee
     invoice: { ...base, number: 'RE-1015', discount_total: 100 },
     items: [line('Beratung', 1, 1000, 19), line('Mahngebühr (15.10.2026)', 1, 5, 0, { discount_exempt: true })],
+  },
+  'gutschrift-zeitraum': {
+    invoice: { ...base, number: 'GS-1002', invoice_type: 'credit', service_from: '2026-08-01', service_to: '2026-08-31', due_date: null, credit_for: { number: 'RE-1016', invoice_date: '2026-09-01' } },
+    items: [line('Gutschrift Wartung August', 1, 250, 19)],
   },
   gutschrift: {
     invoice: { ...base, number: 'GS-1001', invoice_type: 'credit', po_number: 'RE-1001', due_date: null, credit_for: { number: 'RE-1001', invoice_date: '2026-09-01' } },
@@ -89,6 +95,11 @@ const cases = {
     invoice: { ...base, number: 'RE-1006', tax_mode: 'intra_eu' },
     client: { ...client, name: 'Client SARL', city: 'Paris', postal_code: '75001', country: 'Frankreich', vat_number: 'FR12345678901' },
     items: [line('Maschine', 1, 12000, 0)],
+  },
+  'innergemeinschaftlich-zeitraum': {
+    invoice: { ...base, number: 'RE-1017', tax_mode: 'intra_eu', service_from: '2026-08-03', service_to: '2026-08-21' },
+    client: { ...client, name: 'Client SARL', city: 'Paris', postal_code: '75001', country: 'Frankreich', vat_number: 'FR12345678901' },
+    items: [line('Ersatzteile in Teillieferungen', 3, 800, 0)],
   },
   ausfuhr: {
     invoice: { ...base, number: 'RE-1007', tax_mode: 'export' },

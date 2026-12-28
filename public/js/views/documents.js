@@ -1,6 +1,6 @@
 import { api, downloadPdf } from '../api.js';
 import { mountAttachments } from '../widgets.js';
-import { $, $$, money, number, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
+import { $, $$, money, number, date, dateRange, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
@@ -335,6 +335,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
           ${detailField(kt(kind, 'number'), d.number)}
           ${d.po_number ? detailField(at('documents.field.po_number'), d.po_number) : ''}
           ${detailField(at('common.field.date'), date(d[meta.dateField]))}
+          ${kind === 'invoice' && d.service_from ? detailField(at(d.service_to !== d.service_from ? 'documents.field.service_period' : 'documents.field.service_date'), dateRange(d.service_from, d.service_to)) : ''}
           ${kind === 'invoice' ? detailField(at('documents.field.due_on'), date(d.due_date)) : detailField(at('documents.field.valid_until'), date(d.valid_until))}
           ${detailField(at('documents.detail.created'), date(d.created_at))}
           ${kind === 'invoice' ? html`<div id="doc-mailstatus"></div>` : ''}
@@ -733,6 +734,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const draft = existing || {
     number: '',
     [meta.dateField]: today,
+    service_from: today,
     due_date: dueDateFor(today, ctx.company.payment_terms_days),
     valid_until: '',
     po_number: '',
@@ -773,18 +775,23 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       </div>
       <div class="form-row-3">
         <div class="field"><label>${kt(kind, 'date')}</label><input type="date" id="f-date" value="${(draft[meta.dateField] || today).slice(0, 10)}"></div>
+        ${kind === 'invoice' ? html`
+        <div class="field"><label for="f-service-from">${at('documents.editor.service_from')}</label><input type="date" id="f-service-from" value="${draft.service_from || ''}"></div>
+        <div class="field"><label for="f-service-to">${at('documents.editor.service_to')}</label><input type="date" id="f-service-to" value="${draft.service_to && draft.service_to !== draft.service_from ? draft.service_to : ''}"></div>
+      </div>
+      <div class="form-row-3">` : ''}
         <div class="field"><label>${kind === 'invoice' ? at('documents.field.due_on') : at('documents.field.valid_until')}</label><input type="date" id="f-due" value="${(kind === 'invoice' ? draft.due_date : draft.valid_until) || ''}"></div>
         <div class="field"><label>${at('common.field.status')}</label><select id="f-status">
           ${statusOptions(kind, draft.status)
             .map(([v, l]) => html`<option value="${v}" ${draft.status === v ? 'selected' : ''}>${l}</option>`)}
         </select></div>
-      </div>
-      <div class="form-row-3">
+        ${kind === 'invoice' ? '' : html`</div>
+      <div class="form-row-3">`}
         <div class="field"><label>${at('common.field.currency')}</label><select id="f-currency">
           ${['EUR', 'CHF', 'USD', 'GBP']
             .map((x) => html`<option value="${x}" ${(draft.currency || ctx.company.currency) === x ? 'selected' : ''}>${x}</option>`)}
         </select></div>
-        <div class="field"></div><div class="field"></div>
+        ${kind === 'invoice' ? '' : html`<div class="field"></div><div class="field"></div>`}
       </div>
     </div>
 
@@ -858,15 +865,25 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       void openClientModal(null, (/** @type {any} */ saved) =>
         renderDocumentEditor(container, ctx, kind, id, { ...(query || {}), client_id: saved && saved.id }));
   }
-  // New invoice: the due date follows the invoice date until someone changes it themselves
+  // New invoice: due date and date of supply follow the invoice date until someone changes them
   if (kind === 'invoice' && !existing) {
     const dateInput = /** @type {HTMLInputElement} */ ($('#f-date', container));
     const dueInput = /** @type {HTMLInputElement} */ ($('#f-due', container));
-    let auto = dueInput.value;
+    const serviceInput = /** @type {HTMLInputElement} */ ($('#f-service-from', container));
+    const serviceEnd = /** @type {HTMLInputElement} */ ($('#f-service-to', container));
+    const follow = (/** @type {HTMLInputElement} */ input, /** @type {() => string} */ suggest) => {
+      let auto = input.value;
+      return () => {
+        if (input.value !== auto) return;
+        auto = suggest();
+        input.value = auto;
+      };
+    };
+    const followDue = follow(dueInput, () => dueDateFor(dateInput.value, ctx.company.payment_terms_days));
+    const followService = follow(serviceInput, () => dateInput.value);
     dateInput.addEventListener('change', () => {
-      if (dueInput.value !== auto) return;
-      auto = dueDateFor(dateInput.value, ctx.company.payment_terms_days);
-      dueInput.value = auto;
+      followDue();
+      if (!serviceEnd.value) followService();
     });
   }
   $('#f-client', container).onchange = async (e) => {
@@ -998,6 +1015,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       po_number: $('#f-po', container).value,
       [meta.dateField]: $('#f-date', container).value,
       [kind === 'invoice' ? 'due_date' : 'valid_until']: $('#f-due', container).value,
+      ...(kind === 'invoice' ? { service_from: $('#f-service-from', container).value, service_to: $('#f-service-to', container).value } : {}),
       status: $('#f-status', container).value,
       notes: $('#f-notes', container).value,
       terms: $('#f-terms', container).value,
@@ -1016,7 +1034,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     // Saved as "Offen", the invoice is issued: on this way too, say beforehand what is missing
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
-      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, client }, ctx.company);
+      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, service_from: payload.service_from || payload.service_to, is_deposit: existing?.is_deposit, tax_mode: existing?.tax_mode, client }, ctx.company);
       const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }
