@@ -5,7 +5,8 @@
 //   … --all                                          also list hints about code outside the change (do not publish them)
 //   … --comment 12                                   write the result to pull request 12 (needs GITHUB_TOKEN)
 // Needs OPENROUTER_API_KEY. Models: REVIEW_MODELS (comma-separated, only ":free").
-// A model that cannot be reached is no error (exit 0): the review gives hints, it does not block.
+// Files without an answer are asked about again until --minutes are over (default 12). A model that cannot be reached is no
+// error (exit 0): the review gives hints, it does not block.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,7 +68,8 @@ const result = key
   })
   : { results: [{ units, models: [], inChange: [], elsewhere: 0, errors: ['no key'] }], skipped: [] };
 
-const text = report(result, { head });
+const merged = opt.comment ? (await github('GET', `/pulls/${opt.comment}`)).merged : false;
+const text = report(result, { head, base, merged });
 console.log(text);
 if (opt.all && !process.env.CI) {
   console.log('Hints about code outside the change (confidential, see SECURITY.md):');

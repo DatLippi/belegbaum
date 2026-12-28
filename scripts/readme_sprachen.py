@@ -11,7 +11,7 @@ Die README eines Repos ist englisch (`README.md`). Dazu gehört immer eine deuts
 Die Prüfsumme läuft über `README.md` ohne den Inhalt der automatischen Bereiche (`<!-- readme-ai:…:start/end -->`)
 und ohne die Sprachleiste. Ein neuer Badge oder Verzeichnisbaum macht eine Übersetzung also nicht veraltet.
 
-Der GitHub-Workflow `readme-uebersetzen.yml` prüft und stempelt damit.
+Der GitHub-Workflow `readme-translations.yml` prüft damit jeden Pull Request, der eine README ändert.
 """
 from __future__ import annotations
 

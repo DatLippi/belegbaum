@@ -95,6 +95,69 @@ test('security review: without a model the comment says "not reviewed"', async (
   assert.doesNotMatch(text, /no findings/);
 });
 
+test('security review: files without an answer get another round, sensitive ones first and one by one', async () => {
+  const { review } = await load();
+  const asked = [];
+  let busy = true;
+  const call = async (_model, prompt) => {
+    asked.push([...prompt.matchAll(/=== FILE (\S+)/g)].map((m) => m[1]).join('+'));
+    if (busy) {
+      busy = false;
+      throw Object.assign(new Error('busy'), { status: 429 });
+    }
+    return [];
+  };
+  const units = ['scripts/z.js', 'public/js/c.js', 'src/a.js'].map((f) => unit(f));
+  const options = { rules: '', models: ['x/a:free'], key: 'k', deadline: later(), tries: 1, pause: 0, roundPause: 0, call };
+  const r = await review(units, options);
+  assert.equal(asked[0], 'src/a.js+public/js/c.js+scripts/z.js');
+  assert.deepEqual(asked.slice(1), ['src/a.js', 'public/js/c.js', 'scripts/z.js']);
+  assert.deepEqual(r.skipped, []);
+  assert.equal(r.results.length, 3);
+});
+
+test('security review: further rounds end when no model accepts the request, and what stays open is named', async () => {
+  const { review, report } = await load();
+  const counting = (status) => {
+    const call = async () => { call.count += 1; throw Object.assign(new Error('no'), { status }); };
+    call.count = 0;
+    return call;
+  };
+  const run = (call) => review([unit('src/a.js')], { rules: '', models: ['x/a:free'], key: 'k', deadline: later(), tries: 1, rounds: 3, pause: 0, roundPause: 0, call });
+  const refused = counting(401);
+  await run(refused);
+  assert.equal(refused.count, 1);
+  const overloaded = counting(429);
+  const r = await run(overloaded);
+  assert.equal(overloaded.count, 3);
+  assert.deepEqual(r.skipped, ['src/a.js']);
+  assert.match(report(r, { head: 'abcdef123' }), /not reviewed/);
+});
+
+test('security review: a timeout while the answer is still loading is a timeout, not an empty answer', async (t) => {
+  const { ask } = await load();
+  t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
+    ok: true,
+    status: 200,
+    json: () => new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); }),
+  }));
+  const keepAlive = setTimeout(() => {}, 5_000);
+  try {
+    await assert.rejects(ask('x/a:free', 'p', { key: 'k', signal: AbortSignal.timeout(20) }), { name: 'TimeoutError' });
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});
+
+test('security review: findings are not published once the change is on main', async () => {
+  const { report } = await load();
+  const results = [{ units: [unit('src/a.js')], models: ['x/a:free'], inChange: [{ file: 'src/a.js', line: 12, severity: 'high', title: 'open hole', why: 'because', model: 'x/a:free' }], elsewhere: 0, errors: [] }];
+  const text = report({ results, skipped: [] }, { head: 'abcdef123', base: '1234567890', merged: true });
+  assert.match(text, /1 finding\(s\)/);
+  assert.match(text, /--base 1234567 --head abcdef1/);
+  assert.doesNotMatch(text, /open hole|because|src\/a\.js/);
+});
+
 test('security review: the evaluation cases fit the current code', async () => {
   const { cases, applyCase } = await load('cases.mjs');
   const { unitFromTexts } = await load();

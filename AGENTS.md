@@ -181,8 +181,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   because a skipped workflow stays pending forever.
 - Two free models that do not come from Anthropic review every pull request for security defects
   (`.github/workflows/security-review.yml`, `scripts/security-review/`, ADR-0014) and write one comment. Read it before
-  merging: fix every **high** finding or answer in the pull request why it does not apply. "Not reviewed" does not hold
-  anything up. The review never blocks and must not become a required check. The workflow runs with the key on
+  merging: fix every **high** finding or answer in the pull request why it does not apply. Files
+  without an answer are asked about again for up to 25 minutes, so wait until the check `second-model` has finished; what
+  is still "Not reviewed" then does not hold anything up. The review never blocks and must not become a required check. The workflow runs with the key on
   `pull_request_target`: it must never check out or execute the change. It takes the rules from the sections "GoBD",
   "Tenants and data", "Outbound connections" and "API and HTTP" of this file, so keep their headings. When code changes
   that a case in `cases.mjs` uses, adapt the case.
@@ -337,10 +338,9 @@ files or structure it is updated; `floorplan/.cache/` stays out of Git. After ev
 
 ## Languages
 
-`README.md` and `AGENTS.md` are written in English. `README.de.md` is the German translation of the README: whoever
-changes `README.md` updates the translations in the same commit. The stamp in their first line
-(`<!-- translated-from: README.md sha256:… -->`) marks the README version a translation follows; the maintainers
-refresh it. The code is English (rule 1); `docs/` stays German.
+`README.md` and `AGENTS.md` are written in English. `README.de.md`, `README.es.md` and `README.pt-BR.md` are translations of the README: whoever
+changes `README.md` updates all three translations in the same pull request and stamps them (see "README translations"). The
+stamp in their first line (`<!-- translated-from: README.md sha256:… -->`) marks the README version a translation follows. The code is English (rule 1); `docs/` stays German.
 
 ## README sections
 
@@ -353,7 +353,7 @@ replace it: GitHub does not count it for the pull request.
 
 ## README translations
 
-`.github/workflows/readme-uebersetzen.yml` runs when `README.md` changes on the main branch: if a translation
-(`README.de.md`, `README.es.md`, `README.pt-BR.md`) is stale, it opens an issue for the Copilot coding agent, which
-translates, stamps and opens a pull request; review it before merging. `scripts/readme_sprachen.py` stamps the
-translations (`python3 scripts/readme_sprachen.py stempeln .`).
+Translate what changed in `README.md` into `README.de.md`, `README.es.md` and `README.pt-BR.md`, then run
+`python3 scripts/readme_sprachen.py stempeln .` and commit everything together. Without the stamp, a finished translation
+counts as stale. `.github/workflows/readme-translations.yml` checks this in every pull request that changes a README; it is
+not a required check, because outside contributors may leave the translation to the maintainers.

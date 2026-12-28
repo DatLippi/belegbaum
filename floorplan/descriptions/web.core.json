@@ -22,7 +22,7 @@
     },
     "public/js/ui.js": {
       "name": "Bausteine der Bildschirme",
-      "description": "Gemeinsame Hilfen: Beträge und Daten formatieren, Statusschilder, Symbole, Hinweismeldungen (höchstens zwei, auf dem Handy eine), Pop-up-Fenster und Listen, die auf dem Handy zu Karten werden."
+      "description": "Gemeinsame Hilfen: Beträge, Daten und Zeiträume formatieren, Statusschilder, Symbole, Hinweismeldungen (höchstens zwei, auf dem Handy eine), Pop-up-Fenster und Listen, die auf dem Handy zu Karten werden."
     },
     "public/js/widgets.js": {
       "name": "Zusatzfelder und Anhänge",

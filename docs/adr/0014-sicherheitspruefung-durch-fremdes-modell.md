@@ -17,6 +17,11 @@ Kosten. Das Repo ist öffentlich, die Änderungen dürfen also an einen fremden 
 - **Nur Hinweise, keine Sperre.** Kostenlose Modelle sind oft überlastet oder verschwinden. Ohne Antwort steht im
   Kommentar „not reviewed“. Befunde der Stufe „high“ werden vor dem Merge behoben oder im Pull Request widerlegt
   (`AGENTS.md`).
+- **Ausgelassene Dateien werden nachgeholt.** Bekommt eine Datei von keinem Modell eine Antwort, fragt derselbe Lauf bis zu
+  25 Minuten lang erneut: `src/` zuerst, je Anfrage eine Datei, weil kleine Anfragen schneller beantwortet werden. Erst
+  danach ist die Prüfung `second-model` fertig. Bei PR #50 waren ohne Nachholen 13 von 23 Dateien offen geblieben.
+- **Nach dem Merge keine Einzelheiten.** Ist der Pull Request schon gemergt, wenn die Prüfung endet, nennt der Kommentar nur
+  die Zahl der Funde: Sie beschreiben dann die laufende Version (`SECURITY.md`).
 - **Die Regeln kommen aus `AGENTS.md`**, damit es keine zweite Fassung gibt.
 - **`pull_request_target`, ohne die Änderung auszuführen.** Workflow und Skripte laufen im Stand von `main`; die Änderung
   wird nur als Git-Objekt geholt und als Text gelesen. So sind auch Beiträge aus Forks geprüft, ohne dass sie an den

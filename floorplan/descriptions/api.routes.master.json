@@ -10,7 +10,7 @@
     },
     "src/routes/clients.js": {
       "name": "Kunden",
-      "description": "Verwaltet die Kunden: suchen, anlegen, ändern, löschen oder archivieren, dazu Portalzugang, Kontoauszug und eigene Preise je Kunde."
+      "description": "Verwaltet die Kunden: suchen, anlegen, ändern, löschen oder archivieren, dazu Portalzugang, Kontoauszug, eigene Preise und die Steuerart für neue Belege je Kunde."
     },
     "src/routes/customFields.js": {
       "name": "Zusatzfelder",

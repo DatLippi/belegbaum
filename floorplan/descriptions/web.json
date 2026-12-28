@@ -34,7 +34,7 @@
     },
     "public/js/invoiceCheck.js": {
       "name": "Pflichtangaben einer Rechnung",
-      "description": "Nennt, was vor dem Ausstellen noch fehlt (Anschriften, Steuernummer, Fälligkeit), und berechnet die vorbelegte Fälligkeit aus dem Zahlungsziel."
+      "description": "Nennt, was vor dem Ausstellen noch fehlt (Anschriften, Steuernummer, Leistungsdatum, Fälligkeit) oder nicht zur Kleinunternehmer-Regelung passt, und berechnet die vorbelegte Fälligkeit aus dem Zahlungsziel."
     }
   }
 }
