@@ -270,10 +270,13 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
         from: { name: String(fromName).replace(/[\r\n]/g, ' '), address: String(from).trim() },
         to,
         replyTo: replyTo || company.email || undefined,
-        subject,
-        text,
+        // Always plain text: nodemailer also takes objects that name a file or an address as the source of a text
+        subject: String(subject ?? ''),
+        text: String(text ?? ''),
         html: buildHtml(text, html, token),
         attachments,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
       let timer;
       const overall = new Promise((_, reject) => {

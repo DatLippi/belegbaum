@@ -88,7 +88,7 @@ async function sendSystemMail({ to, subject, text }) {
     socketTimeout: 30000,
   });
   try {
-    await transport.sendMail({ from: process.env.BELEGBAUM_SMTP_FROM || process.env.BELEGBAUM_SMTP_USER || 'belegbaum@localhost', to, subject, text });
+    await transport.sendMail({ from: process.env.BELEGBAUM_SMTP_FROM || process.env.BELEGBAUM_SMTP_USER || 'belegbaum@localhost', to, subject, text, disableFileAccess: true, disableUrlAccess: true });
     return { status: 'sent' };
   } catch (e) {
     return { status: 'failed', error: e.message };

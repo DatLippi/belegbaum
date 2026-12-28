@@ -367,7 +367,10 @@ router.post('/:id/email', async (req, res) => {
       return res.status(403).json({ error: 'Recipients other than the client address require administration rights.' });
     }
   }
-  if (typeof b.subject === 'string' && /[\r\n]/.test(b.subject)) return res.status(400).json({ error: 'Invalid subject' });
+  for (const field of ['subject', 'body']) {
+    if (b[field] !== undefined && b[field] !== null && typeof b[field] !== 'string') return res.status(400).json({ error: 'Subject and message must be text.' });
+  }
+  if (b.subject && /[\r\n]/.test(b.subject)) return res.status(400).json({ error: 'Invalid subject' });
   const r = await emailInvoice(req.company, inv, req.user, b);
   if (!r.ok) return res.status(r.status).json({ error: r.error });
   res.json({
