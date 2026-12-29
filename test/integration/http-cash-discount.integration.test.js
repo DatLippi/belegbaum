@@ -204,6 +204,10 @@ test('period lock: a discount in a locked period is refused; terms survive switc
   ok(await settings({ cash_discount_enabled: false }));
   assert.equal((await load(inv.id)).cash_discount.amount, 2.38);
   assert.equal((await pay(inv, 116.62, 2.38, { payment_date: '2026-06-05' })).status, 409);
+  // Switched off, a payment keeps its discount on its own invoice but does not take it to another one
+  const taken = await db.get('SELECT id, invoice_id FROM payments WHERE company_id=? AND cash_discount > 0 ORDER BY id DESC LIMIT 1', companyId);
+  ok(await a.put(`/api/payments/${taken.id}`, { notes: 'x' }));
+  assert.equal((await a.put(`/api/payments/${taken.id}`, { invoice_id: inv.id })).status, 409);
   ok(await settings({ cash_discount_enabled: true, lock_date: '2026-05-31' }));
   assert.equal((await pay(inv, 116.62, 2.38, { payment_date: '2026-05-31' })).status, 423);
   ok(await pay(inv, 116.62, 2.38, { payment_date: '2026-06-05' }), 201);
