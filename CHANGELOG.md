@@ -23,6 +23,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   browser. The API takes it as `mapping` and `header_row`; `…/columns` returns the suggestion.
 - Bank statements: dry run with the totals of money in and out, account details above the column names, and separate columns for
   money in and money out.
+- Guide in German: opening a CAMT.053 bank statement, getting the file from online banking and matching payments to invoices
+  (`docs/anleitungen/camt-053-oeffnen.md`).
 
 ### Changed
 

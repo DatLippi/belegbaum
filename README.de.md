@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d1efbceba740 -->
+<!-- translated-from: README.md sha256:a483acbcbedf -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -169,7 +169,7 @@ Belegbaum ist Software, keine Steuer- oder Rechtsberatung.
 | Datei | Inhalt |
 |---|---|
 | [`docs/tutorial.md`](docs/tutorial.md) | Anleitung in elf Kapiteln mit Bildern |
-| [`docs/anleitungen/`](docs/anleitungen/README.md) | Anleitungen: E-Rechnung ohne Abo, XRechnung öffnen, Kleinunternehmer |
+| [`docs/anleitungen/`](docs/anleitungen/README.md) | Anleitungen: E-Rechnung ohne Abo, XRechnung öffnen, Kleinunternehmer, CAMT.053-Kontoauszug öffnen |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md), [`docs/betrieb.md`](docs/betrieb.md) | Server einrichten; Betrieb, Einstellungen, Sicherung, Updates, Grenzen |
 | [`docs/api.md`](docs/api.md) | REST-API |
 | [`docs/architektur.md`](docs/architektur.md), [`docs/adr/`](docs/adr/README.md) | Aufbau und Architekturentscheidungen |
