@@ -113,6 +113,10 @@ router.get('/export', async (req, res) => {
     req.company.id,
     readable
   );
+  // Same rights as the page of the cash book
+  const cashEntries = req.can('payments', 'read') && req.can('expenses', 'read')
+    ? await db.all('SELECT * FROM cash_entries WHERE company_id=? ORDER BY seq', req.company.id)
+    : [];
   const verification = await archive.verify(req.company.id, { deep: false });
   // The export goes to German tax auditors: findings in German, whatever the language of the interface
   for (const part of [verification.chain, verification.archive]) if (part.reason) part.reason = String(translateError(part.reason, 'de'));
@@ -123,6 +127,7 @@ router.get('/export', async (req, res) => {
     generated_at: new Date().toISOString(),
     verification,
     chain,
+    cash_book: cashEntries,
     archive: docs,
     // document types without a read right are missing from the export
     archive_omitted: Object.keys(ARCHIVE_MODULE).filter((e) => !readable.includes(e)),

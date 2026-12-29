@@ -64,7 +64,7 @@ const ALL_TABLES = [
   'projects', 'tasks', 'time_entries', 'vendors', 'purchase_orders', 'purchase_order_items',
   'attachments', 'custom_fields', 'api_tokens', 'webhooks', 'webhook_deliveries',
   'bank_transactions', 'signatures', 'exchange_rates', 'text_snippets', 'recurring_expenses', 'client_product_prices',
-  'audit_chain', 'archive_documents', 'error_events', 'saved_reports',
+  'audit_chain', 'archive_documents', 'cash_entries', 'error_events', 'saved_reports',
 ].join(', ');
 
 async function init() {
@@ -76,14 +76,16 @@ async function init() {
 async function reset() {
   await db.exec(
     'ALTER TABLE audit_chain DISABLE TRIGGER belegbaum_worm_audit_chain;\n' +
-      'ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;'
+      'ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;\n' +
+      'ALTER TABLE cash_entries DISABLE TRIGGER belegbaum_worm_cash_entries;'
   );
   try {
     await db.exec(`TRUNCATE ${ALL_TABLES} RESTART IDENTITY CASCADE`);
   } finally {
     await db.exec(
       'ALTER TABLE audit_chain ENABLE TRIGGER belegbaum_worm_audit_chain;\n' +
-        'ALTER TABLE archive_documents ENABLE TRIGGER belegbaum_worm_archive_documents;'
+        'ALTER TABLE archive_documents ENABLE TRIGGER belegbaum_worm_archive_documents;\n' +
+        'ALTER TABLE cash_entries ENABLE TRIGGER belegbaum_worm_cash_entries;'
     );
   }
 }

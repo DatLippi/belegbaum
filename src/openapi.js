@@ -445,6 +445,11 @@ const schemas = {
       notes: { type: 'string' },
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
+      payment_method: {
+        type: 'string',
+        enum: ['', 'bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other'],
+        description: 'How it was paid, empty = not stated. `cash` books the paid expense into a started cash book',
+      },
       no_receipt: { type: 'boolean', description: 'The expense has no receipt of its own (e.g. rent under a contract); it is then not reported as missing' },
       vat_case: {
         type: 'string',
@@ -598,6 +603,8 @@ const schemas = {
       vat_on_receipts_from: { type: 'string', format: 'date', nullable: true, description: 'First day, null = always. Supplies before it keep the other method' },
       vat_on_receipts_until: { type: 'string', format: 'date', nullable: true, description: 'Last day, null = no end' },
       cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
+      cash_book: { type: 'boolean', description: 'Switches on the cash book (`/api/cash-book`), default false. Cannot be switched off once started. Preview, not reviewed by a tax adviser' },
+      cash_book_start: { type: 'string', format: 'date', nullable: true, readOnly: true, description: 'First day of the cash book, set by `POST /api/cash-book/start`' },
       cash_discount_enabled: { type: 'boolean', description: 'Cash discount (Skonto) on invoices and payments, default false. Preview, not reviewed by a tax adviser' },
       cash_discount_percent: { type: 'number', nullable: true, description: 'Usual cash discount in %, taken over into new invoices' },
       cash_discount_days: { type: 'integer', nullable: true, description: 'Usual period in days from the invoice date' },
@@ -1235,6 +1242,111 @@ paths['/api/payments'].post.description =
   'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
   '`GET /api/payments` returns the payments created.';
 paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
+
+/* --- Cash book --- */
+schemas.CashEntry = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer' },
+    seq: { type: 'integer', description: 'Consecutive number without gaps' },
+    entry_date: { type: 'string', format: 'date' },
+    recorded_on: { type: 'string', format: 'date', description: 'Day on which the entry was made' },
+    kind: { type: 'string', enum: ['opening', 'payment', 'expense', 'private_in', 'private_out', 'bank_in', 'bank_out', 'count'] },
+    amount: { type: 'number', description: 'Positive = into the box, negative = out of it. For `count` the difference' },
+    counted: { type: 'number', nullable: true, description: 'Counted amount, only for `count`' },
+    reference: { type: 'string' },
+    note: { type: 'string' },
+    payment_id: { type: 'integer', nullable: true },
+    expense_id: { type: 'integer', nullable: true },
+    reverses_id: { type: 'integer', nullable: true, description: 'Entry that this counter-entry reverses' },
+  },
+};
+const NO_CASH_BOOK = ERR('Cash book switched off or not started, or the cash would not suffice');
+paths['/api/cash-book'] = {
+  get: {
+    tags: ['Payments'],
+    summary: 'Cash book of a month or year with opening balance, running balance and closing balance',
+    description: 'Preview, not reviewed by a tax adviser; off by default (`cash_book` of the company). Not a till: Belegbaum has no certified security device (TSE, § 146a AO). Also requires the read right for expenses, like all paths of the cash book.',
+    parameters: [q('period', '`YYYY-MM` or `YYYY` (default: the current month)'), q('format', '`csv`: the entries as a file', { type: 'string', enum: ['csv'] })],
+    responses: {
+      200: out('Cash book', one({
+        type: 'object',
+        properties: {
+          period: { type: 'string' },
+          from: { type: 'string', format: 'date' },
+          to: { type: 'string', format: 'date' },
+          start: { type: 'string', format: 'date', nullable: true, description: 'null = not started yet' },
+          currency: { type: 'string' },
+          current_balance: { type: 'number', description: 'Balance over all entries, whatever the period' },
+          opening: { type: 'number' },
+          received: { type: 'number' },
+          paid_out: { type: 'number' },
+          closing: { type: 'number' },
+          entries: {
+            type: 'array',
+            items: {
+              allOf: [ref('CashEntry'), {
+                type: 'object',
+                properties: {
+                  balance: { type: 'number', description: 'Balance after this entry' },
+                  reverses_seq: { type: 'integer', nullable: true },
+                  reversed_by_seq: { type: 'integer', nullable: true },
+                  user_name: { type: 'string', nullable: true },
+                },
+              }],
+            },
+          },
+        },
+      })),
+      400: ERR('Invalid period'),
+      409: ERR('Switched off'),
+    },
+  },
+};
+paths['/api/cash-book/start'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Start the cash book with the opening balance (cannot be undone)',
+    description: 'Also requires the write right for the administration. Cash payments and expenses paid in cash from that day on are taken over; `skipped` names those in another currency or with a date in the future.',
+    requestBody: jsonBody({ type: 'object', required: ['amount'], properties: { date: { type: 'string', format: 'date', description: 'Default: today' }, amount: { type: 'number', minimum: 0 }, note: { type: 'string' } } }, true),
+    responses: { 201: out('Started: `start`, `taken_over`, `skipped`'), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/entries'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Record a private deposit or withdrawal or a transfer between bank and cash',
+    description: 'Income and purchases are not entered here: cash payments on invoices and expenses with `payment_method` `cash` are booked by themselves.',
+    requestBody: jsonBody({
+      type: 'object',
+      required: ['kind', 'amount'],
+      properties: { kind: { type: 'string', enum: ['private_in', 'private_out', 'bank_in', 'bank_out'] }, amount: { type: 'number', description: 'Always positive' }, date: { type: 'string', format: 'date' }, note: { type: 'string' } },
+    }, true),
+    responses: { 201: out('Entry', one(ref('CashEntry'))), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/count'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Record a cash count of today; a difference is booked with it',
+    requestBody: jsonBody({
+      type: 'object',
+      required: ['counted'],
+      properties: { counted: { type: 'number', minimum: 0 }, expected: { type: 'number', description: 'Balance that was shown while counting; 409 if it is no longer right' }, note: { type: 'string' } },
+    }, true),
+    responses: { 201: out('Entry', one(ref('CashEntry'))), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/entries/{id}/correct'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Correct an entry made by hand: counter-entry and, with `amount`, a new entry',
+    description: 'Entries are never changed. For the opening balance `amount` is mandatory. Entries from payments and expenses follow their source.',
+    parameters: [p('id')],
+    requestBody: jsonBody({ type: 'object', required: ['reason'], properties: { reason: { type: 'string' }, amount: { type: 'number', minimum: 0 } } }, true),
+    responses: { 201: out('New entries', one({ type: 'array', items: ref('CashEntry') })), 400: ERR('Invalid input'), 404: ERR('Not found'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
 
 /* --- Payment providers per company --- */
 const gatewayId = { name: 'gateway', in: 'path', required: true, description: 'Provider identifier (stripe, paypal, bank_transfer)', schema: { type: 'string' } };
@@ -3313,7 +3425,7 @@ schemas.TeamMemberInput = {
 const MODULE_BY_PREFIX = [
   ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
   ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/order-confirmations', 'quotes'], ['/api/delivery-notes', 'invoices'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
-  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
+  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/cash-book', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],
   ['/api/reports', 'reports'], ['/api/exports', 'exports'], ['/api/import', 'exports'], ['/api/audit', 'audit'],
   ['/api/gateways', 'admin'], ['/api/email', 'admin'], ['/api/api-tokens', 'admin'], ['/api/webhooks', 'admin'],

@@ -480,6 +480,7 @@ async function runPayments(rows, ctx) {
             transaction_reference: r.reference,
             notes: r.notes,
             cash_discount: discount,
+            user_id: ctx.user.id,
           })
         );
         await log(ctx.company.id, ctx.user.id, 'payment', pay.id, 'created', `Zahlung über ${amount} ${inv.currency || ctx.company.currency}${discount ? ` und Skonto ${discount} ${inv.currency || ctx.company.currency}` : ''} auf ${number} erfasst (CSV-Import)`);

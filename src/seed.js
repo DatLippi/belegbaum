@@ -65,16 +65,18 @@ async function run() {
     // The WORM triggers are briefly disabled for the controlled reset.
     await db.exec(
       `ALTER TABLE audit_chain DISABLE TRIGGER belegbaum_worm_audit_chain;
-       ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;`
+       ALTER TABLE archive_documents DISABLE TRIGGER belegbaum_worm_archive_documents;
+       ALTER TABLE cash_entries DISABLE TRIGGER belegbaum_worm_cash_entries;`
     );
     await db.exec(
       `TRUNCATE users, companies, clients, products, invoices, invoice_items, quotes, quote_items,
-       payments, expenses, activity_log, audit_chain, archive_documents, login_throttle, sync_tombstones RESTART IDENTITY CASCADE`
+       payments, expenses, activity_log, audit_chain, archive_documents, cash_entries, login_throttle, sync_tombstones RESTART IDENTITY CASCADE`
     );
     await require('./sync').markReset('seed_force');
     await db.exec(
       `ALTER TABLE audit_chain ENABLE TRIGGER belegbaum_worm_audit_chain;
-       ALTER TABLE archive_documents ENABLE TRIGGER belegbaum_worm_archive_documents;`
+       ALTER TABLE archive_documents ENABLE TRIGGER belegbaum_worm_archive_documents;
+       ALTER TABLE cash_entries ENABLE TRIGGER belegbaum_worm_cash_entries;`
     );
   }
 

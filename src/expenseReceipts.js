@@ -124,8 +124,8 @@ function load(companyId, expenseId, receiptId) {
 }
 
 /** Did the expense ever have an archived receipt? Then its deletion needs a note in the archive. */
-async function everArchived(companyId, expenseId) {
-  return !!(await db.get('SELECT 1 AS x FROM expense_receipts WHERE company_id=? AND expense_id=? LIMIT 1', companyId, expenseId));
+async function everArchived(companyId, expenseId, q = db) {
+  return !!(await q.get('SELECT 1 AS x FROM expense_receipts WHERE company_id=? AND expense_id=? LIMIT 1', companyId, expenseId));
 }
 
 module.exports = { MAX_RECEIPT_BYTES, MAX_RECEIPTS, touch, COUNT_SQL, MISSING_SQL, receiptType, describe, list, add, remove, load, everArchived };

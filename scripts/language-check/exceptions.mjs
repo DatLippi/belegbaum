@@ -236,6 +236,16 @@ export const exceptions = [
     reason: 'official name of the advance VAT return and of its field codes, and web addresses of the forms',
   },
   {
+    files: ['src/cashBook.js', 'src/routes/cashBook.js'],
+    kinds: ['string'],
+    reason: 'names of the entries in the hash chain, and columns and values of the CSV file for the German tax adviser',
+  },
+  {
+    files: ['src/cashBook.js', 'public/js/views/cashBook.js'],
+    words: ['im', 'teil', 'zweiter', 'abschnitt', 'erster', 'inhalt'],
+    reason: 'web addresses of the official sources for the cash book',
+  },
+  {
     files: ['src/cashDiscount.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'aktuell', 'tage', 'prozent'],
     reason: 'web addresses of the official sources and the official notation of a cash discount in the XRechnung (BR-DE-18)',

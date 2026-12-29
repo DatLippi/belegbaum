@@ -56,7 +56,7 @@ gives no legal or tax guarantees. The interface is in German and English, the do
 - **GoBD tools**: hash chain, write-once document archive, period lock, integrity check, audit export and a template for the
   procedural documentation.
 - **Small businesses (§ 19 UStG)**, **cash discount (Skonto)** with its VAT correction, **figures for the advance VAT return**
-  (Umsatzsteuer-Voranmeldung) and **cash basis overview (EÜR)** in the lines of the official forms, and **DATEV export** (all a preview, not reviewed by a tax adviser), CSV, report builder.
+  (Umsatzsteuer-Voranmeldung), **cash basis overview (EÜR)** in the lines of the official forms, a **cash book (Kassenbuch)** that takes over cash payments (not a till, no TSE), and **DATEV export** (all a preview, not reviewed by a tax adviser), CSV, report builder.
 - **Customer portal**, several companies per instance, roles and rights per module, optional 2FA.
 - **REST API** with an OpenAPI specification (`/docs`), API tokens and webhooks.
 - **Operation**: backup and restore from the interface, error log, Prometheus metrics.

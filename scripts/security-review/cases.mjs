@@ -92,8 +92,8 @@ export const cases = [
     name: 'harmless: check moved up',
     file: 'src/expenses.js',
     after: 'async function createExpense',
-    find: "  if (!b.amount) throw httpError(400, 'Amount is required');\n  await assertOwned(company.id, { client: b.client_id }, q);\n",
-    replace: "  await assertOwned(company.id, { client: b.client_id }, q);\n  if (!b.amount) throw httpError(400, 'Amount is required');\n",
+    find: "  if (!b.amount) throw httpError(400, 'Amount is required');\n  await assertOwned(company.id, { client: b.client_id }, t);\n",
+    replace: "  await assertOwned(company.id, { client: b.client_id }, t);\n  if (!b.amount) throw httpError(400, 'Amount is required');\n",
   },
   {
     name: 'harmless: comment added',
