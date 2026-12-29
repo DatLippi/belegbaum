@@ -17,6 +17,7 @@ const MESSAGES = {
   'The cash discount must be between 0 and {0} % with at most two decimals.': 'Skonto muss zwischen 0 und {0} % liegen und darf höchstens zwei Nachkommastellen haben.',
   'The period for the cash discount must be between 1 and {0} days.': 'Die Skontofrist muss zwischen 1 und {0} Tagen liegen.',
   'The cash discount must be a number of at least 0.': 'Das Skonto muss eine Zahl ab 0 sein.',
+  'Credit note {0} already covers this invoice. Cancel it before you enter a cash discount.': 'Die Gutschrift {0} deckt diese Rechnung schon ab. Storniere sie, bevor du ein Skonto einträgst.',
   'Please choose the invoice for the cash discount.': 'Bitte die Rechnung auswählen, für die das Skonto gilt.',
   'Payment and cash discount exceed the open amount of the invoice.': 'Zahlung und Skonto übersteigen zusammen den offenen Betrag der Rechnung.',
   '“{0}” is a credit note – no payments are posted to it': '„{0}“ ist eine Gutschrift – darauf werden keine Zahlungen gebucht',

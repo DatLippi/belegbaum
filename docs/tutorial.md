@@ -381,7 +381,9 @@ Skonto ist ein Abzug für schnelle Zahlung, zum Beispiel 2 % innerhalb von 10 Ta
   übernehmen neue Rechnungen beides, auch wiederkehrende und aus Angeboten erzeugte. Vorhandene Rechnungen bleiben, wie sie sind.
 - **Auf der Rechnung:** Satz (bis 50 %) und Frist in Tagen ab Rechnungsdatum änderst du je Rechnung; ein leerer Satz heißt kein Skonto. PDF,
   Kundenportal und öffentlicher Link nennen den letzten Tag und den ermäßigten Betrag. XRechnung und ZUGFeRD enthalten das Skonto
-  in der amtlichen Schreibweise, die Rechnungsprogramme auslesen können. Steht in deinen Zahlungsbedingungen „ohne Abzug“, warnt der Editor.
+  in der amtlichen Schreibweise, die Rechnungsprogramme auslesen können. Steht in deinen Zahlungsbedingungen „ohne Abzug“, warnt der
+  Editor. Rechnungen, die von selbst entstehen (wiederkehrende, aus Angeboten), bekommen mit diesem Text kein Skonto. Ändere ihn
+  also auch in den Vorlagen.
 - **Zahlung erfassen:** „Betrag“ ist das Geld, das ankam. Den Abzug trägst du bei „Abgezogenes Skonto“ ein; „Beträge mit Skonto
   eintragen“ füllt beides aus. Zusammen begleichen sie die Rechnung. Zieht ein Kunde zu spät oder zu viel ab, entscheidest du, ob
   du das annimmst. Ohne Eintrag bleibt der Rest offen und kommt ins Mahnwesen.
@@ -391,11 +393,12 @@ Skonto ist ein Abzug für schnelle Zahlung, zum Beispiel 2 % innerhalb von 10 Ta
   Umsatzsteuer-Bericht zieht beides dort ab und nennt den Betrag. Bei mehreren Steuersätzen verteilt sich das Skonto im
   Verhältnis der Rechnung. Eine berichtigte Rechnung brauchst du nicht. Die EÜR-Übersicht zählt nur das Geld, das ankam.
 - **Gutschrift:** Schreibst du eine Rechnung gut, bei der Skonto abgezogen wurde, zieht Belegbaum es in der Gutschrift ab. So
-  bekommt der Kunde nur zurück, was er gezahlt hat.
+  bekommt der Kunde nur zurück, was er gezahlt hat; durch das Runden der Steuer kann es einen Cent abweichen. Gibt es schon eine
+  Gutschrift über den ganzen Betrag, nimmt Belegbaum für die Rechnung kein Skonto mehr an.
 - **CSV-Import von Zahlungen:** Die Spalte „Skonto“ ist freiwillig.
 
 **Grenzen:** Es gibt eine Stufe je Rechnung, also nicht „3 % in 7 Tagen, 2 % in 14 Tagen“. Skonto gilt immer für den ganzen
-Rechnungsbetrag. Auf Anzahlungsrechnungen, Gutschriften und Proforma-Rechnungen gibt es keins. Online-Zahlungen über Stripe und
+Rechnungsbetrag, nur Mahngebühren bleiben außen vor. Auf Anzahlungsrechnungen, Gutschriften und Proforma-Rechnungen gibt es keins. Online-Zahlungen über Stripe und
 PayPal ziehen den vollen Betrag ein. Skonto, das du selbst bei Lieferanten abziehst, erfasst Belegbaum nicht.
 
 Durchgerechnet: Eine Rechnung vom 20.03. über 100 € netto lautet auf 119 €. Bei 2 % Skonto zahlt der Kunde am 02.04. nur

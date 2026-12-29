@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('../db');
 const { round, openAmount, log, assertPeriodOpen, businessToday } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
-const { recalcInvoicePayment, insertPayment } = require('../documents');
+const { recalcInvoicePayment, insertPayment, assertDiscountFitsCredit } = require('../documents');
 const { assertOwned } = require('../ownership');
 const { assertDiscountAllowed, readDiscount } = require('../cashDiscount');
 const { METHODS, METHOD_LABEL } = require('../payments');
@@ -35,6 +35,7 @@ async function assertPayable(t, company, { invoiceId, clientId, amount, discount
   );
   const open = round(inv.total - other.s);
   assertDiscountAllowed(company, inv, discount, previous ? previous.cash_discount : 0);
+  await assertDiscountFitsCredit(t, inv, round(discount - (previous && previous.invoice_id === inv.id ? previous.cash_discount : 0)));
   const settled = round(amount + discount);
   if (settled > open + 0.005) throw httpError(400, `Amount ${settled} exceeds the open amount ${open} of invoice “${inv.number}”`);
 }

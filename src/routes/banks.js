@@ -19,6 +19,9 @@ const { httpError } = require('../errorHandler');
 async function bookTransaction(req, txn, inv, amount, notes, discount = 0) {
   assertPeriodOpen(req.company, txn.booking_date);
   const pay = await db.tx(async (t) => {
+    // Locked first: a second run at the same time must see "matched" instead of failing on the open amount
+    const current = await t.get('SELECT status FROM bank_transactions WHERE id=? AND company_id=? FOR UPDATE', txn.id, req.company.id);
+    if (!current || current.status === 'matched') throw httpError(409, 'The transaction has already been matched.');
     const p = await insertPayment(req.company, t, {
       client_id: inv.client_id,
       invoice_id: inv.id,
@@ -185,7 +188,7 @@ router.post('/auto-match', async (req, res) => {
     if (!inv && req.company.cash_discount_enabled) {
       inv = await find(
         `i.balance = i.total AND NOT i.is_deposit AND ?::date <= i.invoice_date + i.cash_discount_days
-         AND ABS(i.total - round(i.total * i.cash_discount_percent / 100, 2) - ?) < 0.005`,
+         AND ABS(i.total - round((i.total - i.cash_discount_exempt) * i.cash_discount_percent / 100, 2) - ?) < 0.005`,
         [t.booking_date, round(t.amount)]
       );
       if (inv) discount = round(openAmount(inv) - t.amount);

@@ -15,11 +15,11 @@
  * - Notation in the e-invoice: XRechnung 3.0.2, BT-20 and rule BR-DE-18
  *   https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf
  *
- * The discount is a percentage of the invoice total and is taken with a payment (`payments.cash_discount`), which also sets
+ * The discount is a percentage of the invoice total without dunning fees and is taken with a payment (`payments.cash_discount`), which also sets
  * the day of the VAT correction. Whether a late or higher deduction is accepted is up to the user. Not available for deposit
  * invoices: the final invoice deducts the deposit in full.
  */
-const { addDays, businessToday, openAmount, round } = require('./utils');
+const { addDays, businessToday, isDepositDeduction, openAmount, round } = require('./utils');
 
 const MAX_PERCENT = 50;
 const MAX_DAYS = 365;
@@ -30,6 +30,17 @@ const switchedOff = () => fail(409, 'Cash discount is switched off. You can swit
 
 /** Only a regular invoice can carry a discount: no credit note, pro forma or deposit invoice. */
 const allowsDiscount = (invoice) => (invoice.invoice_type || 'invoice') === 'invoice' && !invoice.is_deposit;
+
+/** Percentage of an amount in whole cents: 2 % of 51.25 is 1.03 as in PostgreSQL, floats alone give 1.02. */
+const percentOf = (amount, percent) => Math.round((Math.round(amount * 100) * Math.round(percent * 100)) / 10000) / 100;
+
+/** Payment terms such as "ohne Abzug" rule out a discount. Same rule in public/js/cashDiscount.js. */
+const excludesDiscount = (terms) => /ohne\s+(jeden\s+)?abzug|rein\s+netto|without\s+(any\s+)?deduction|strictly\s+net/i.test(String(terms || ''));
+
+/** Dunning fees are due in full: neither the percentage nor the split into net and VAT includes them. */
+const isFee = (item) => item.discount_exempt === true && !isDepositDeduction(item);
+const withoutFees = (items) => items.filter((it) => !isFee(it));
+const feeTotal = (items) => round(items.filter(isFee).reduce((s, it) => s + Number(it.line_total) * (1 + Number(it.tax_rate) / 100), 0));
 
 /** Checked terms `{ percent, days }`; `null` for none (empty or 0 %). */
 function parseTerms(percent, days) {
@@ -49,7 +60,7 @@ const storedTerms = (row) => (row && !blank(row.cash_discount_percent) && !blank
 
 /**
  * Terms for saving an invoice. Fields missing in `data` keep the stored value; a new invoice takes the usual terms of the
- * company.
+ * company, unless its payment terms rule out a discount (a recurring invoice would be sent with both).
  * @param {Record<string, any>} company
  * @param {Record<string, any>} data  body with `cash_discount_percent` and `cash_discount_days`
  * @param {{ invoice: Record<string, any>, existing?: boolean }} context  type of the invoice, and its row when it exists
@@ -58,7 +69,8 @@ function readTerms(company, data, { invoice, existing = false }) {
   const before = existing ? storedTerms(invoice) : null;
   if (data.cash_discount_percent === undefined && data.cash_discount_days === undefined) {
     if (existing) return before;
-    return company.cash_discount_enabled && allowsDiscount(invoice) ? storedTerms(company) : null;
+    const wanted = company.cash_discount_enabled && allowsDiscount(invoice) && !excludesDiscount(data.terms || company.invoice_terms);
+    return wanted ? storedTerms(company) : null;
   }
   const either = (field) => (data[field] === undefined && existing ? invoice[field] : data[field]);
   const terms = parseTerms(either('cash_discount_percent'), either('cash_discount_days'));
@@ -76,7 +88,7 @@ function discountOffer(invoice) {
   const terms = storedTerms(invoice);
   if (!terms || !allowsDiscount(invoice)) return null;
   const total = Number(invoice.total) || 0;
-  const amount = round((total * terms.percent) / 100);
+  const amount = percentOf(total - (Number(invoice.cash_discount_exempt) || 0), terms.percent);
   if (!(amount > 0)) return null;
   return {
     ...terms,
@@ -105,14 +117,16 @@ function assertDiscountAllowed(company, invoice, discount, before = 0) {
 /**
  * Payment terms for the e-invoice (BT-20): the free text, then the discount in the notation of the XRechnung, which has to
  * end with a line break. The free text must not contain `#` then; a line in this notation typed by hand gives way to the
- * terms of the invoice.
+ * terms of the invoice. BASISBETRAG only when the discount does not apply to the whole total.
  */
 function einvoiceTerms(invoice) {
   const text = String(invoice.terms ?? '').trim() && String(invoice.terms);
   const offer = discountOffer(invoice);
   if (!offer) return text;
   const free = text.split(/\r?\n/).filter((l) => !/^\s*#SKONTO#/i.test(l)).join('\n').replace(/#/g, '').trim();
-  return `${free ? `${free}\n` : ''}#SKONTO#TAGE=${offer.days}#PROZENT=${offer.percent.toFixed(2)}#\n`;
+  const exempt = Number(invoice.cash_discount_exempt) || 0;
+  const base = exempt ? `BASISBETRAG=${round(Number(invoice.total) - exempt).toFixed(2)}#` : '';
+  return `${free ? `${free}\n` : ''}#SKONTO#TAGE=${offer.days}#PROZENT=${offer.percent.toFixed(2)}#${base}\n`;
 }
 
-module.exports = { MAX_PERCENT, MAX_DAYS, allowsDiscount, parseTerms, readTerms, discountOffer, readDiscount, assertDiscountAllowed, einvoiceTerms };
+module.exports = { MAX_PERCENT, MAX_DAYS, allowsDiscount, excludesDiscount, withoutFees, feeTotal, parseTerms, readTerms, discountOffer, readDiscount, assertDiscountAllowed, einvoiceTerms };

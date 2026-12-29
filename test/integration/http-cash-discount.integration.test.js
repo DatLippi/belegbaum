@@ -54,7 +54,7 @@ test('off by default: no terms, no discount on payments', opts, async () => {
   assert.equal((await a.post('/api/invoices', { client_id: client, cash_discount_percent: 2, cash_discount_days: 10, items: [] })).status, 409);
   assert.equal((await pay(inv, 116.62, 2.38)).status, 409);
   assert.equal((await settings({ cash_discount_enabled: true, cash_discount_percent: 2 })).status, 400);
-  ok(await settings({ cash_discount_enabled: true, cash_discount_percent: '2', cash_discount_days: '14' }));
+  ok(await settings({ cash_discount_enabled: true, cash_discount_percent: '2', cash_discount_days: '14', invoice_terms: 'Zahlbar innerhalb von 30 Tagen.' }));
   ok(await a.post(`/api/invoices/${inv.id}/status`, { status: 'cancelled' }));
 });
 
@@ -137,6 +137,45 @@ test('bank matching: reduced amount within the period, not after it; manually wi
   assert.equal((await load(late.id)).balance, 119);
   assert.equal((await a.post(`/api/banks/${open.id}/match`, { invoice_id: late.id, cash_discount: 2.38 })).status, 200);
   assert.equal((await load(late.id)).status, 'paid');
+});
+
+test('auto-match: half a cent, and two runs at once book each transaction once', opts, async () => {
+  // 43.07 + 8.18 = 51.25; 2 % = 1.025, rounded to 1.03
+  const inv = await invoice({ number: 'SK-400', items: [{ description: 'X', quantity: 1, unit_price: 43.07, tax_rate: 19 }] });
+  assert.deepEqual([inv.total, inv.cash_discount.payable], [51.25, 50.22]);
+  ok(await a.post('/api/banks/import', { csv: 'Datum;Betrag;Empfänger;Verwendungszweck\n2026-04-01;50,22;;SK-400' }), 201);
+  const runs = await Promise.all([a.post('/api/banks/auto-match'), a.post('/api/banks/auto-match'), a.post('/api/banks/auto-match')]);
+  assert.deepEqual(runs.map((r) => r.status), [200, 200, 200]);
+  assert.equal(runs.reduce((s, r) => s + r.data.data.matched_count, 0), 1);
+  const paid = await load(inv.id);
+  assert.deepEqual([paid.status, paid.payments.length, paid.cash_discount_taken], ['paid', 1, 1.03]);
+});
+
+test('dunning fee: no discount on it, also in the VAT', opts, async () => {
+  const inv = await invoice({ invoice_date: '2026-08-03' });
+  await require('../../src/dunning').addFee(inv.id, 5);
+  const reminded = await load(inv.id);
+  assert.deepEqual([reminded.total, reminded.cash_discount.amount, reminded.cash_discount.payable], [124, 2.38, 121.62]);
+  assert.equal(ok(await a.put(`/api/invoices/${inv.id}`, { items: reminded.items })).cash_discount.amount, 2.38);
+  ok(await pay(inv, 121.62, 2.38, { payment_date: '2026-09-02' }), 201);
+  assert.deepEqual((await vat('2026-09-01', '2026-09-30')).cash_discount, { net: 2, tax: 0.38 });
+});
+
+test('an existing credit note for everything rules out a discount; one for a part does not', opts, async () => {
+  const inv = await invoice({ invoice_date: '2026-08-04' });
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  assert.equal((await pay(inv, 116.62, 2.38)).status, 409);
+  ok(await a.put(`/api/invoices/${credit.id}`, { items: [{ description: 'Teil', quantity: 1, unit_price: 50, tax_rate: 19 }] }));
+  ok(await pay(inv, 116.62, 2.38), 201);
+});
+
+test('payment terms: emptied terms stay empty, company terms without deduction create no discount by themselves', opts, async () => {
+  ok(await settings({ invoice_terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.' }));
+  const plain = await invoice({ status: 'draft' });
+  assert.deepEqual([plain.cash_discount, plain.terms], [null, 'Zahlbar innerhalb von 14 Tagen ohne Abzug.']);
+  const chosen = await invoice({ status: 'draft', terms: '', cash_discount_percent: 2, cash_discount_days: 14 });
+  assert.deepEqual([chosen.cash_discount.amount, chosen.terms], [2.38, '']);
+  ok(await settings({ invoice_terms: 'Zahlbar innerhalb von 30 Tagen.' }));
 });
 
 test('CSV import takes the discount, imported invoices promise none', opts, async () => {

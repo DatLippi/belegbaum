@@ -226,7 +226,7 @@ export const exceptions = [
     reason: 'web addresses of the official sources and the official notation of a cash discount in the XRechnung (BR-DE-18)',
   },
   {
-    files: ['public/js/cashDiscount.js'],
+    files: ['public/js/cashDiscount.js', 'src/cashDiscount.js'],
     words: ['ohne', 'jeden', 'netto'],
     reason: 'finds payment terms written by the user that rule out a cash discount',
   },

@@ -1103,11 +1103,12 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     };
   }
 
-  function showDiscount(total, cur) {
+  function showDiscount(/** @type {ReturnType<typeof calc>} */ { total, items }, cur) {
     const hint = $('#cd-hint', container);
     if (!hint) return;
     const value = (/** @type {string} */ s) => /** @type {HTMLInputElement} */ ($(s, container)).value;
-    const offer = discountPreview({ percent: value('#f-cd-percent'), days: value('#f-cd-days'), total, invoiceDate: value('#f-date') });
+    const exempt = items.reduce((s, it) => s + (it.discount_exempt && !it.deposit_invoice_id ? it.line_total * (1 + it.tax_rate / 100) : 0), 0);
+    const offer = discountPreview({ percent: value('#f-cd-percent'), days: value('#f-cd-days'), total, exempt, invoiceDate: value('#f-date') });
     hint.textContent = !offer
       ? ''
       : `${at('discount.preview', { until: date(offer.until), payable: money(offer.payable, cur), total: money(total, cur) })}${excludesDiscount(value('#f-terms')) ? ` ${at('discount.contradiction')}` : ''}`;
@@ -1119,7 +1120,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     $('#t-subtotal', container).textContent = money(c.subtotal, cur);
     $('#t-tax', container).textContent = money(c.tax_total, cur);
     $('#t-total', container).textContent = money(c.total, cur);
-    showDiscount(c.total, cur);
+    showDiscount(c, cur);
     $$('.item-row', itemsRoot).forEach((row, i) => {
       row.querySelector('.line-total').textContent = money(c.items[i].line_total, cur);
     });

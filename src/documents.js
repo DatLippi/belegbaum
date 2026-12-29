@@ -9,7 +9,7 @@ const { clientWithoutSecrets } = require('./redact');
 const { translator } = require('./i18n');
 const { readServiceDates } = require('./serviceDate');
 const { DOCUMENT_TAX_MODES, ZERO_TAX_MODES, decisiveDate, defaultTaxMode } = require('./taxMode');
-const { assertDiscountAllowed, discountOffer, readTerms } = require('./cashDiscount');
+const { assertDiscountAllowed, discountOffer, excludesDiscount, feeTotal, readTerms, withoutFees } = require('./cashDiscount');
 const { addInvoice, splitAmount } = require('./taxReport');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
@@ -215,8 +215,8 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     `INSERT INTO invoices (company_id, client_id, number, po_number, invoice_date, due_date, status,
       notes, terms, footer, discount, is_amount_discount, subtotal, discount_total, tax_total, total,
       amount_paid, balance, public_token, invoice_type, currency, exchange_rate, custom, credit_for_invoice_id, tax_mode,
-      is_deposit, deposit_quote_id, service_from, service_to, cash_discount_percent, cash_discount_days)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      is_deposit, deposit_quote_id, service_from, service_to, cash_discount_percent, cash_discount_days, cash_discount_exempt)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     data.client_id,
     number,
@@ -225,7 +225,8 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     emptyToNull(data.due_date),
     data.status || 'draft',
     data.notes || '',
-    data.terms || company.invoice_terms || '',
+    // Terms left empty because of the discount must not come back as "without deduction"
+    data.terms || (terms && excludesDiscount(company.invoice_terms) ? '' : company.invoice_terms) || '',
     data.footer || company.invoice_footer || '',
     Number(data.discount) || 0,
     !!data.is_amount_discount,
@@ -247,7 +248,8 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     service.from,
     service.to,
     terms && terms.percent,
-    terms && terms.days
+    terms && terms.days,
+    feeTotal(calc.items)
   );
   await saveItems(t, 'invoice_items', 'invoice_id', info.lastInsertRowid, calc.items);
   if (kind === 'invoice') await stockMove(t, calc.items, -1, company.id);
@@ -327,7 +329,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       `UPDATE invoices SET client_id=?, number=?, po_number=?, invoice_date=?, due_date=?, status=?,
         notes=?, terms=?, footer=?, discount=?, is_amount_discount=?, subtotal=?, discount_total=?,
         tax_total=?, total=?, balance=?, currency=?, exchange_rate=?, custom=?, tax_mode=?, service_from=?,
-        service_to=?, cash_discount_percent=?, cash_discount_days=?, updated_at=now()
+        service_to=?, cash_discount_percent=?, cash_discount_days=?, cash_discount_exempt=?, updated_at=now()
         WHERE id=? AND company_id=?`,
       data.client_id ?? existing.client_id,
       data.number || existing.number,
@@ -353,6 +355,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       service.to,
       terms && terms.percent,
       terms && terms.days,
+      feeTotal(calc.items),
       id,
       company.id
     );
@@ -403,7 +406,9 @@ async function insertPayment(company, t, { client_id, invoice_id, date, amount, 
   if (cash_discount > 0) {
     const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoice_id, company.id);
     assertDiscountAllowed(company, inv, cash_discount);
-    if (round(amount + cash_discount) > openAmount(inv)) throw badInput('Payment and cash discount exceed the open amount of the invoice.');
+    await assertDiscountFitsCredit(t, inv, cash_discount);
+    // The caller has checked the amount; here only a payment booked in the meantime can still get in the way
+    if (round(amount + cash_discount) > openAmount(inv)) throw httpError(409, 'Payment and cash discount exceed the open amount of the invoice.');
   }
   const number = await nextNumber(company, 'payment', t);
   const info = await t.run(
@@ -657,14 +662,40 @@ async function depositDeductionLines(t, company, deposit) {
 }
 
 /**
+ * Discount and credit note together must not exceed the invoice, otherwise its VAT would be corrected twice. `added` is the
+ * discount on top of what is stored. The cent of tolerance is the rounding of `discountCreditLines()`.
+ */
+async function assertDiscountFitsCredit(t, invoice, added) {
+  if (!(added > 0)) return;
+  const credit = await t.get(
+    "SELECT COALESCE(SUM(total),0) AS total, MIN(number) AS number FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled'",
+    invoice.company_id,
+    invoice.id
+  );
+  if (!credit.number || round(credit.total + Number(invoice.cash_discount_taken) + added) <= round(Number(invoice.total) + 0.01)) return;
+  throw httpError(409, `Credit note ${credit.number} already covers this invoice. Cancel it before you enter a cash discount.`);
+}
+
+/**
  * Lines for the credit note of an invoice that was paid with a cash discount: the VAT on the discount is corrected already
- * (§ 17 (1) UStG), so the credit note must not take it back a second time.
+ * (§ 17 (1) UStG), so the credit note must not take it back a second time. The VAT of the credit note is calculated from its
+ * net amounts, so the net is shifted by a cent where needed to credit exactly what the client paid. For a few amounts no net
+ * gives that total; the credit note then differs by one cent.
  */
 function discountCreditLines(company, invoice) {
   if (!(Number(invoice.cash_discount_taken) > 0)) return [];
   const groups = new Map();
-  addInvoice(groups, { ...invoice, exchange_rate: 1 }, invoice.items);
-  const parts = splitAmount(groups, 1, invoice.cash_discount_taken).filter((p) => p.net);
+  const items = withoutFees(invoice.items);
+  addInvoice(groups, { ...invoice, exchange_rate: 1 }, items);
+  const split = splitAmount(groups, 1, invoice.cash_discount_taken).filter((p) => p.net);
+  const target = round(invoice.total - invoice.cash_discount_taken - feeTotal(invoice.items));
+  const totalWith = (parts) => calculateTotals(
+    items.concat(parts.map((p) => ({ quantity: -1, unit_price: p.net, tax_rate: p.rate || 0, discount: 0, discount_exempt: true }))),
+    invoice.discount,
+    invoice.is_amount_discount
+  ).total;
+  const shifted = [0, 0.01, -0.01, 0.02, -0.02].flatMap((d) => split.map((_, i) => split.map((p, j) => (i === j ? { ...p, net: round(p.net + d) } : p))));
+  const parts = (shifted.find((candidate) => totalWith(candidate) === target) || split).filter((p) => p.net);
   const tr = translator(company.locale);
   const label = tr('cash_discount_deduction', { number: invoice.number });
   return parts.map((p) => ({
@@ -952,6 +983,7 @@ module.exports = {
   assertDepositStatusChange,
   recordDepositChange,
   discountCreditLines,
+  assertDiscountFitsCredit,
   recalcInvoicePayment,
   insertPayment,
   loadItems,

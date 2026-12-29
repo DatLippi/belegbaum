@@ -9,17 +9,21 @@ const cents = (n) => Math.round((Number(n) || 0) * 100) / 100;
 /** Percentage without superfluous decimals, in the number format of the interface. */
 const percentText = (n) => Number(n).toLocaleString(at('discount.number_locale'), { maximumFractionDigits: 2 });
 
-/** Preview of the terms in the editor: last day, discount and reduced amount; `null` while something is missing. */
-export function discountPreview({ percent, days, total, invoiceDate }) {
+/**
+ * Preview of the terms in the editor: last day, discount and reduced amount; `null` while something is missing. `exempt` is
+ * the part of the total without a discount (dunning fees).
+ */
+export function discountPreview({ percent, days, total, exempt = 0, invoiceDate }) {
   const p = Number(percent);
   const d = Number(days);
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(invoiceDate || ''));
   if (!m || !(p > 0) || !Number.isInteger(d) || d < 1) return null;
-  const amount = cents((Number(total) * p) / 100);
+  // In whole cents like the server, floats alone round 1.025 down
+  const amount = Math.round((Math.round((Number(total) - exempt) * 100) * Math.round(p * 100)) / 10000) / 100;
   return { percent: p, until: todayIso(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + d)), amount, payable: cents(total - amount) };
 }
 
-/** Payment terms such as "ohne Abzug" contradict a discount on the same invoice. */
+/** Payment terms such as "ohne Abzug" contradict a discount on the same invoice. Same rule in src/cashDiscount.js. */
 export const excludesDiscount = (terms) => /ohne\s+(jeden\s+)?abzug|rein\s+netto|without\s+(any\s+)?deduction|strictly\s+net/i.test(String(terms || ''));
 
 /** "2 % bis 07.01.2027: 116,62 € statt 119,00 €" */

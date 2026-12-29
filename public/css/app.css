@@ -256,6 +256,7 @@ h2, h3 { letter-spacing: -0.01em; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { background: var(--primary-soft); }
+.btn[hidden] { display: none; }
 .btn.sm { padding: 6px 10px; font-size: 12px; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }

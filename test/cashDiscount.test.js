@@ -8,7 +8,7 @@ const cd = require('../src/cashDiscount');
 const datev = require('../src/datev');
 const docs = require('../src/documents');
 const { addInvoice, splitAmount } = require('../src/taxReport');
-const { deriveInvoiceStatus } = require('../src/utils');
+const { calculateTotals, deriveInvoiceStatus } = require('../src/utils');
 const { xrechnung } = require('../src/exports');
 const { facturxXml } = require('../src/zugferd');
 const { toDocShape } = require('../src/pdfService');
@@ -58,6 +58,28 @@ test('terms: company default on creation, stored value on change, limits, switch
   assert.deepEqual(change({ cash_discount_percent: '2', cash_discount_days: '10' }), { percent: 2, days: 10 });
   assert.equal(change({ cash_discount_percent: '' }), null);
   assert.throws(() => change({ cash_discount_percent: 3 }), { status: 409 });
+});
+
+test('half a cent is rounded up as in the database; dunning fees stay without a discount', () => {
+  assert.deepEqual([cd.discountOffer(invoice({ total: 51.25 })).amount, cd.discountOffer(invoice({ total: 51.25 })).payable], [1.03, 50.22]);
+  const reminded = invoice({ total: 124, cash_discount_exempt: 5, terms: '' });
+  const { amount, payable } = cd.discountOffer(reminded);
+  assert.deepEqual([amount, payable], [2.38, 121.62]);
+  assert.equal(cd.einvoiceTerms(reminded), '#SKONTO#TAGE=10#PROZENT=2.00#BASISBETRAG=119.00#\n');
+  const items = [item(100, 19), item(5, 0, { discount_exempt: true }), item(-10, 19, { discount_exempt: true, deposit_invoice_id: 7 })];
+  assert.equal(cd.feeTotal(items), 5);
+  assert.equal(cd.withoutFees(items).length, 2);
+});
+
+test('payment terms without deduction: no usual discount, an explicit one is kept; same rule and amounts in the browser', async () => {
+  const fresh = (data, company = {}) => cd.readTerms({ ...on, ...company }, data, { invoice: { invoice_type: 'invoice' } });
+  assert.equal(fresh({ terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.' }), null);
+  assert.equal(fresh({}, { invoice_terms: 'Payable within 14 days without deduction.' }), null);
+  assert.deepEqual(fresh({ terms: 'Zahlbar in 30 Tagen' }, { invoice_terms: 'ohne Abzug' }), { percent: 2, days: 10 });
+  assert.deepEqual(fresh({ terms: 'ohne Abzug', cash_discount_percent: 2, cash_discount_days: 10 }), { percent: 2, days: 10 });
+
+  const source = require('node:fs').readFileSync(require.resolve('../public/js/cashDiscount.js'), 'utf8');
+  assert.ok(source.includes(String(cd.excludesDiscount).split('=> ')[1]), 'both files need the same expression');
 });
 
 test('split into net and VAT (UStAE 10.3 (1)): one rate, two rates, document discount, foreign currency, exempt', () => {
@@ -127,4 +149,20 @@ test('credit note: the discount taken is left out, so that its VAT is not correc
   assert.deepEqual([one.quantity, one.unit_price, one.tax_rate, one.discount_exempt, rest.length], [-1, 2, 19, true, 0]);
   assert.equal(one.description, 'abzgl. Skonto zu Rechnung RE-1');
   assert.deepEqual(lines(25.94, [item(1000, 19), item(100, 7)]).map((l) => [l.unit_price, l.tax_rate]), [[20, 19], [2, 7]]);
+
+  // 4.33 + 0.82 = 5.15 less 0.10: the credit note is over the 5.05 paid
+  let off = 0;
+  let count = 0;
+  for (let cents = 100; cents <= 100000; cents += 37) {
+    const items = [item(cents / 100, 19)];
+    const { total } = calculateTotals(items);
+    const taken = cd.discountOffer(invoice({ total })).amount;
+    const credit = calculateTotals([...items, ...docs.discountCreditLines({ locale: 'de' }, { ...invoice({ total }), cash_discount_taken: taken, items })]).total;
+    const diff = Math.round((credit - (total - taken)) * 100);
+    assert.ok(Math.abs(diff) <= 1, `${total}: ${credit}`);
+    if (diff) off++;
+    count++;
+  }
+  // At 19 % no net amount leads to 19 of 119 totals; there the cent remains
+  assert.ok(off / count < 0.18, `${off} of ${count}`);
 });

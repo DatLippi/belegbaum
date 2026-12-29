@@ -2,6 +2,7 @@
 
 const db = require('./db');
 const { calculateTotals, round } = require('./utils');
+const { withoutFees } = require('./cashDiscount');
 
 /** Invoices per query: keeps memory flat for companies with many documents. */
 const BATCH = 2000;
@@ -113,7 +114,7 @@ async function cashDiscounts(companyId, from, to) {
   );
   return rows.map((r) => {
     const groups = new Map();
-    addInvoice(groups, r, r.items || []);
+    addInvoice(groups, r, withoutFees(r.items || []));
     return { ...r, parts: splitAmount(groups, Number(r.exchange_rate), r.cash_discount) };
   });
 }
