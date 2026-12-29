@@ -76,7 +76,7 @@ const EN = {
   fields: {
     number: 'Number', client_name: 'Client', status: 'Status', invoice_type: 'Document type', currency: 'Currency',
     invoice_date: 'Invoice date', due_date: 'Due date', subtotal: 'Net', discount_total: 'Discount', tax_total: 'VAT',
-    total: 'Gross', amount_paid: 'Paid', balance: 'Open', quote_date: 'Quote date', valid_until: 'Valid until',
+    total: 'Gross', amount_paid: 'Paid', cash_discount_taken: 'Cash discount', cash_discount: 'Cash discount', balance: 'Open', quote_date: 'Quote date', valid_until: 'Valid until',
     invoice_number: 'Invoice', method: 'Payment method', gateway: 'Provider', transaction_reference: 'Reference',
     payment_date: 'Payment date', amount: 'Amount', vendor: 'Vendor', category: 'Category', notes: 'Note', billable: 'Billable',
     expense_date: 'Expense date', tax_amount: 'Input VAT', project_name: 'Project', description: 'Description',
@@ -175,6 +175,7 @@ const ENTITIES = {
       tax_total: { label: 'Umsatzsteuer', type: 'number', unit: 'money', expr: invMoney('tax_total') },
       total: { label: 'Brutto', type: 'number', unit: 'money', expr: invMoney('total') },
       amount_paid: { label: 'Bezahlt', type: 'number', unit: 'money', expr: invMoney('amount_paid') },
+      cash_discount_taken: { label: 'Skonto', type: 'number', unit: 'money', expr: invMoney('cash_discount_taken') },
       balance: { label: 'Offen', type: 'number', unit: 'money', expr: invMoney('balance') },
     },
   },
@@ -257,6 +258,7 @@ const ENTITIES = {
       transaction_reference: { label: 'Referenz', type: 'text', expr: 'p.transaction_reference' },
       payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'p.payment_date' },
       amount: { label: 'Betrag', type: 'number', unit: 'money', expr: 'p.amount' },
+      cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: 'p.cash_discount' },
     },
   },
   expenses: {

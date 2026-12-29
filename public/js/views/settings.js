@@ -182,6 +182,20 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.discount.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.discount.preview')}</p>
+      <form id="discount-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="cash_discount_enabled" style="width:auto" ${c.cash_discount_enabled ? 'checked' : ''}> ${at('settings.discount.enabled')}</label></div>
+        <div class="form-row" id="discount-terms" ${c.cash_discount_enabled ? '' : 'hidden'}>
+          <div class="field"><label for="cd-percent">${at('settings.discount.percent')}</label><input type="number" step="0.01" min="0" max="50" id="cd-percent" name="cash_discount_percent" value="${c.cash_discount_percent ?? ''}"></div>
+          <div class="field"><label for="cd-days">${at('settings.discount.days')}</label><input type="number" step="1" min="1" max="365" id="cd-days" name="cash_discount_days" value="${c.cash_discount_days ?? ''}"></div>
+        </div>
+        <p class="muted" style="max-width:75ch">${at('settings.discount.effect')} ${at('settings.discount.terms_hint')}</p>
+        <p class="muted">${at('settings.small.sources')} <a href="https://www.gesetze-im-internet.de/ustg_1980/__14.html" target="_blank" rel="noopener noreferrer">§ 14 UStG</a>, <a href="https://www.gesetze-im-internet.de/ustg_1980/__17.html" target="_blank" rel="noopener noreferrer">§ 17 UStG</a></p>
+        <button class="btn primary" type="submit">${at('common.action.save')}</button>
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.einvoice.title')}</h2></div>
       <p class="muted">${at('settings.einvoice.intro_a')} <code>factur-x.xml</code>${at('settings.einvoice.intro_b')}</p>
       <form id="einvoice-form">
@@ -354,6 +368,18 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { cash_basis_report: enabled });
       ctx.company.cash_basis_report = enabled;
       toast(at(enabled ? 'settings.cash.toast.on' : 'settings.cash.toast.off'), 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const discountSwitch = /** @type {HTMLInputElement} */ ($('#discount-form [name=cash_discount_enabled]', body));
+  discountSwitch.onchange = () => { $('#discount-terms', body).hidden = !discountSwitch.checked; };
+  $('#discount-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put('/settings/company', { ...formToObject(e.target), cash_discount_enabled: discountSwitch.checked });
+      toast(at(discountSwitch.checked ? 'settings.discount.toast.on' : 'settings.discount.toast.off'), 'success');
+      renderCompany(body, ctx);
     } catch (err) {
       toast(err.message, 'error');
     }

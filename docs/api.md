@@ -72,8 +72,8 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/products` | CRUD, Lagerbuchung `/:id/stock` |
 | `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
-| `/api/payments` | CRUD, `meta` |
-| `/api/banks` | Umsätze: `import` (CSV), `auto-match`, `/:id/match`, `/:id/ignore` |
+| `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`), `meta` |
+| `/api/banks` | Umsätze: `import` (CSV), `auto-match`, `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
 | `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original) |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
 | `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |

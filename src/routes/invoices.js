@@ -4,13 +4,14 @@ const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
 const docs = require('../documents');
-const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, round, businessToday, isIsoDate } = require('../utils');
+const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, openAmount, businessToday, isIsoDate } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
 const { BUILTIN, getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
 const { xrechnung, xrechnungIssues } = require('../exports');
 const { serviceDates } = require('../serviceDate');
 const { schemeConflict } = require('../taxMode');
+const { discountOffer } = require('../cashDiscount');
 const archive = require('../archive');
 const webhooks = require('../webhooks');
 const { assertOwned, itemProducts } = require('../ownership');
@@ -34,7 +35,7 @@ async function markInvoicePaid(company, invoiceId, { date, method }) {
     if (inv.status === 'draft' || inv.status === 'cancelled') {
       throw new Error('Drafts and cancelled invoices cannot be marked as paid');
     }
-    const amount = round(inv.total - inv.amount_paid);
+    const amount = openAmount(inv);
     if (amount <= 0) throw new Error('No open amount');
     const number = await nextNumber(company, 'payment', t);
     const info = await t.run(
@@ -160,7 +161,10 @@ router.get('/', async (req, res) => {
   const base = `SELECT i.*, c.name AS client_name FROM invoices i JOIN clients c ON c.id = i.client_id WHERE ${where} ORDER BY i.${s} ${d}, i.id DESC`;
   const count = `SELECT COUNT(*) AS n FROM invoices i JOIN clients c ON c.id = i.client_id WHERE ${where}`;
   const { rows, total, limit, offset } = await fetchPage(base, count, params, pagination);
-  for (const r of rows) r.effective_status = deriveInvoiceStatus(r);
+  for (const r of rows) {
+    r.effective_status = deriveInvoiceStatus(r);
+    r.cash_discount = discountOffer(r);
+  }
   res.json({ data: rows, total, limit, offset, ...serverTimeField(since) });
 });
 
@@ -468,7 +472,7 @@ router.post('/:id/credit', async (req, res) => {
       // Deduction lines of a final invoice are kept as such (discount base as in the original)
       deposit_invoice_id: it.deposit_invoice_id || null,
       discount_exempt: it.discount_exempt,
-    })),
+    })).concat(docs.discountCreditLines(req.company, inv)),
   }, { keepDepositLines: true });
   await log(req.company.id, req.user.id, 'invoice', credit.id, 'created', `Gutschrift ${credit.number} zu ${inv.number}`);
   await archive.archiveDocument(req.company, 'invoice', credit, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));

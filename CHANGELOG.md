@@ -6,6 +6,13 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- Cash discount (Skonto): rate and period on the invoice, in the PDF, the portal and the e-invoice (XRechnung notation). Enter
+  the deduction with the payment or let bank matching find the reduced amount; the invoice is then paid. The VAT report and the
+  DATEV export correct the VAT in the period of the payment (§ 17 (1) UStG). Preview, not reviewed by a tax adviser, off by
+  default (Settings → Company & numbering; `cash_discount` in `/api/payments`).
+
 ## 0.11.0 – beta (2026-12-29)
 
 ### Added

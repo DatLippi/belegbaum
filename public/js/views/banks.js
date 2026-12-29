@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
+import { offerText } from '../cashDiscount.js';
 import '../i18n/locales/banks.js';
 
 /** Label of the transaction status (`open`/`matched`/`ignored` are API values); unknown values stay unchanged. */
@@ -81,13 +82,32 @@ export async function renderBanks(container, ctx) {
           title: at('banks.match.title'),
           bodyHtml: html`<p>${at('banks.match.amount')} <strong>${money(t.amount, cur)}</strong> · ${t.counterparty}</p>
             <div class="field"><label>${at('banks.match.invoice')}</label><select id="match-inv">${invoices
-              .map((i) => html`<option value="${i.id}">${at('banks.match.option', { number: i.number, client: i.client_name, amount: money(i.balance, cur) })}</option>`)}</select></div>`,
+              .map((i) => html`<option value="${i.id}">${at('banks.match.option', { number: i.number, client: i.client_name, amount: money(i.balance, cur) })}</option>`)}</select></div>
+            <div class="field" id="match-discount" hidden><label class="inline"><input type="checkbox" id="match-cd" style="width:auto"> <span id="match-cd-label"></span></label>
+              <p class="muted mt-8 mb-0" id="match-cd-hint"></p></div>`,
           footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('banks.action.match')}</button>`,
           onMount({ el, close }) {
             el.querySelector('[data-cancel]').onclick = close;
+            const select = el.querySelector('#match-inv');
+            const useDiscount = el.querySelector('#match-cd');
+            let rest = 0;
+            // Less money than open on an invoice with a cash discount: offer to settle the rest with it
+            const showDiscount = () => {
+              const inv = invoices.find((i) => String(i.id) === select.value);
+              const offer = inv && inv.cash_discount;
+              rest = inv ? Math.round((inv.balance - t.amount) * 100) / 100 : 0;
+              const usable = !!ctx.company.cash_discount_enabled && !!offer && offer.available && rest > 0;
+              el.querySelector('#match-discount').hidden = !usable;
+              useDiscount.checked = usable && Math.abs(rest - offer.amount) < 0.005 && t.booking_date <= offer.until;
+              if (!usable) return;
+              el.querySelector('#match-cd-label').textContent = at('discount.match_rest', { amount: money(rest, inv.currency || cur) });
+              el.querySelector('#match-cd-hint').textContent = `${offerText(offer, inv.total, inv.currency || cur)}${t.booking_date > offer.until ? ` ${at('discount.late')}` : ''}`;
+            };
+            select.onchange = showDiscount;
+            showDiscount();
             el.querySelector('[data-save]').onclick = async () => {
-              const invoice_id = Number(el.querySelector('#match-inv').value);
-              await api.post(`/banks/${t.id}/match`, { invoice_id });
+              const invoice_id = Number(select.value);
+              await api.post(`/banks/${t.id}/match`, { invoice_id, ...(useDiscount.checked ? { cash_discount: rest } : {}) });
               toast(at('banks.toast.matched'), 'success');
               close();
               draw();

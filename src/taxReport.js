@@ -2,6 +2,7 @@
 
 const db = require('./db');
 const { calculateTotals, round } = require('./utils');
+const { withoutFees } = require('./cashDiscount');
 
 /** Invoices per query: keeps memory flat for companies with many documents. */
 const BATCH = 2000;
@@ -31,6 +32,22 @@ function addInvoice(groups, invoice, items) {
     sum.tax += g.tax * factor;
     groups.set(g.rate, sum);
   }
+}
+
+/**
+ * What `paid` (in the currency of the invoice) consists of: net and VAT per tax rate in the company currency, in the
+ * proportions of the invoice. Also splits a cash discount (UStAE 10.3 (1)). The parts add up to the payment to the cent; the rounding goes to the largest net amount.
+ */
+function splitAmount(groups, factor, paid) {
+  const total = round(paid * factor);
+  const sum = [...groups.values()].reduce((s, g) => s + g.net + g.tax, 0);
+  if (Math.abs(sum) < 0.005) return [{ rate: null, net: total, tax: 0 }];
+  const share = total / sum;
+  const parts = [...groups].map(([rate, g]) => ({ rate: Number(rate), net: round(g.net * share), tax: round(g.tax * share) }));
+  const rest = round(total - parts.reduce((s, p) => s + p.net + p.tax, 0));
+  const largest = parts.reduce((a, b) => (Math.abs(b.net) > Math.abs(a.net) ? b : a));
+  largest.net = round(largest.net + rest);
+  return parts;
 }
 
 /** Sums per tax rate as rows, ascending by rate, rounded to cents. */
@@ -74,4 +91,46 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
   return toRows(groups);
 }
 
-module.exports = { addInvoice, toRows, vatByRate };
+/**
+ * Cash discounts taken with the payments dated `from` to `to`, each with its net amount and VAT per tax rate in the company
+ * currency. They reduce the VAT in the period of the payment (§ 17 (1) UStG), also when the invoice is from an earlier one.
+ */
+async function cashDiscounts(companyId, from, to) {
+  const rows = await db.all(
+    `SELECT p.id, p.number, p.payment_date, p.cash_discount, i.id AS invoice_id, i.number AS invoice_number, i.invoice_type,
+            i.exchange_rate, i.discount_total, i.tax_mode, i.currency,
+            c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
+            (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
+                      'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
+             FROM invoice_items ii WHERE ii.invoice_id=i.id) AS items
+     FROM payments p
+     JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+     JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+     WHERE p.company_id=? AND p.cash_discount > 0 AND p.payment_date BETWEEN ? AND ? AND i.status NOT IN ('cancelled','draft')
+     ORDER BY p.payment_date, p.id`,
+    companyId,
+    from,
+    to
+  );
+  return rows.map((r) => {
+    const groups = new Map();
+    addInvoice(groups, r, withoutFees(r.items || []));
+    return { ...r, parts: splitAmount(groups, Number(r.exchange_rate), r.cash_discount) };
+  });
+}
+
+/** VAT per tax rate less the cash discounts of the period; `cash_discount` is the part already deducted from `rows`. */
+async function vatSummary(companyId, from, to) {
+  const groups = new Map((await vatByRate(companyId, from, to)).map((r) => [Number(r.tax_rate), { net: r.net, tax: r.tax }]));
+  const sum = { net: 0, tax: 0 };
+  for (const p of (await cashDiscounts(companyId, from, to)).flatMap((d) => d.parts)) {
+    const rate = p.rate || 0;
+    const g = groups.get(rate) || { net: 0, tax: 0 };
+    groups.set(rate, { net: g.net - p.net, tax: g.tax - p.tax });
+    sum.net = round(sum.net + p.net);
+    sum.tax = round(sum.tax + p.tax);
+  }
+  return { rows: toRows(groups), cash_discount: sum };
+}
+
+module.exports = { addInvoice, splitAmount, toRows, vatByRate, cashDiscounts, vatSummary };

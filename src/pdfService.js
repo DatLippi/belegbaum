@@ -1,7 +1,8 @@
 'use strict';
 
 const { buildPdfBuffer, isHexColor, isDesign, DEFAULT_DESIGN } = require('./pdf');
-const { calculateTotals } = require('./utils');
+const { calculateTotals, openAmount } = require('./utils');
+const { discountOffer } = require('./cashDiscount');
 const { serviceDates } = require('./serviceDate');
 const { facturxXml, facturxIssues, facturxXmp, zugferdApplies, FACTURX_FILENAME } = require('./zugferd');
 
@@ -97,12 +98,14 @@ function toDocShape(record, kind) {
     tax_total: record.tax_total,
     total: record.total,
     amount_paid: record.amount_paid || 0,
+    cash_discount: isQuote ? null : discountOffer(record),
+    cash_discount_taken: record.cash_discount_taken || 0,
     balance:
       kind === 'quote'
         ? record.total
         : record.balance != null
           ? record.balance
-          : record.total - (record.amount_paid || 0),
+          : openAmount(record),
     items: record.items || [],
     // Tax per rate (only for the breakdown in the totals block when there are several rates)
     tax_breakdown: calculateTotals(record.items || [], record.discount, record.is_amount_discount).tax_breakdown,

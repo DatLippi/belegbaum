@@ -24,8 +24,9 @@ const db = require('./db');
 const docs = require('./documents');
 const archive = require('./archive');
 const { parseCsv, numStrict, parseDate, parseBool, pick } = require('./csv');
-const { round, log, assertPeriodOpen, businessToday } = require('./utils');
+const { round, openAmount, log, assertPeriodOpen, businessToday } = require('./utils');
 const { readServiceDates } = require('./serviceDate');
+const { assertDiscountAllowed, readDiscount } = require('./cashDiscount');
 const { METHODS, METHOD_LABEL } = require('./payments');
 
 const MAX_ROWS = 5000;
@@ -462,10 +463,13 @@ async function runPayments(rows, ctx) {
       const date = readDate(pick(r, 'datum', 'date', 'payment_date', 'zahldatum'), 'Date', today());
       assertPeriodOpen(ctx.company, date);
       const method = readMethod(pick(r, 'methode', 'zahlungsart', 'method'));
-      const open = round(inv.total - inv.amount_paid - (pending.get(inv.id) || 0));
-      if (amount > open + 0.005) throw new Error(`Amount ${amount} exceeds the open amount ${open} of invoice “${number}”`);
+      const open = round(openAmount(inv) - (pending.get(inv.id) || 0));
+      const discount = readDiscount(readNumber(pick(r, 'skonto', 'cash_discount'), 'Cash discount'));
+      assertDiscountAllowed(ctx.company, inv, discount);
+      const settled = round(amount + discount);
+      if (settled > open + 0.005) throw new Error(`Amount ${settled} exceeds the open amount ${open} of invoice “${number}”`);
       if (ctx.dryRun) {
-        pending.set(inv.id, round((pending.get(inv.id) || 0) + amount));
+        pending.set(inv.id, round((pending.get(inv.id) || 0) + settled));
       } else {
         const pay = await db.tx((t) =>
           docs.insertPayment(ctx.company, t, {
@@ -476,9 +480,10 @@ async function runPayments(rows, ctx) {
             method,
             transaction_reference: pick(r, 'referenz', 'transaktion', 'verwendungszweck', 'transaction_reference'),
             notes: pick(r, 'notiz', 'notizen', 'notes'),
+            cash_discount: discount,
           })
         );
-        await log(ctx.company.id, ctx.user.id, 'payment', pay.id, 'created', `Zahlung über ${amount} ${inv.currency || ctx.company.currency} auf ${number} erfasst (CSV-Import)`);
+        await log(ctx.company.id, ctx.user.id, 'payment', pay.id, 'created', `Zahlung über ${amount} ${inv.currency || ctx.company.currency}${discount ? ` und Skonto ${discount} ${inv.currency || ctx.company.currency}` : ''} auf ${number} erfasst (CSV-Import)`);
       }
       res.created++;
     } catch (e) {
@@ -624,6 +629,8 @@ async function runDocuments(def, rows, ctx) {
         data.due_date = header.due;
         data.service_from = header.service.from;
         data.service_to = header.service.to;
+        // The file knows no cash discount: do not promise one that the original did not offer
+        data.cash_discount_percent = null;
         if (header.currency) data.currency = header.currency;
       } else {
         data.quote_date = header.date;
@@ -653,8 +660,8 @@ async function runDocuments(def, rows, ctx) {
 const KIND_NAMES = ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices'];
 
 const paymentTemplate = {
-  header: ['Rechnungsnummer', 'Betrag', 'Datum', 'Methode', 'Referenz', 'Notiz'],
-  example: ['RE-2025-0001', '119,00', '2025-02-01', 'bank_transfer', 'Überweisung 4711', ''],
+  header: ['Rechnungsnummer', 'Betrag', 'Datum', 'Methode', 'Referenz', 'Notiz', 'Skonto'],
+  example: ['RE-2025-0001', '119,00', '2025-02-01', 'bank_transfer', 'Überweisung 4711', '', ''],
 };
 
 const isKind = (kind) => KIND_NAMES.includes(kind);

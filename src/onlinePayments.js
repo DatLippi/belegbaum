@@ -15,7 +15,7 @@ const gateways = require('./integrations');
 const gatewayConfig = require('./gatewayConfig');
 const { METHOD_LABEL } = require('./payments');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
-const { nextNumber, round, log, assertPeriodOpen, businessToday } = require('./utils');
+const { nextNumber, round, openAmount, log, assertPeriodOpen, businessToday } = require('./utils');
 const archive = require('./archive');
 const webhooks = require('./webhooks');
 const push = require('./push');
@@ -52,7 +52,7 @@ const invoiceCurrency = (company, invoice) => String(invoice.currency || company
 
 /** Payment methods for this invoice: [{ method, gateway, label }] – per method the first provider wins. */
 async function availableMethods(company, invoice) {
-  const balance = round(invoice.balance != null ? invoice.balance : invoice.total - invoice.amount_paid);
+  const balance = round(invoice.balance != null ? invoice.balance : openAmount(invoice));
   const currency = invoiceCurrency(company, invoice);
   const out = [];
   for (const entry of await gatewayConfig.load(company)) {

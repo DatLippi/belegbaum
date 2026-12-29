@@ -69,12 +69,13 @@ export async function renderPublicDocument(container, kind, token) {
           ${d.discount_total > 0 ? html`<div class="row"><span>${t('discount')}</span><span>- ${money(d.discount_total, cur)}</span></div>` : ''}
           ${noVat ? '' : html`<div class="row"><span>${t('tax')}</span><span>${money(d.tax_total, cur)}</span></div>`}
           <div class="row total"><span>${t('total')}</span><span>${money(d.total, cur)}</span></div>
-          ${!isQuote && d.amount_paid > 0 ? html`<div class="row"><span>${t('amount_paid')}</span><span>- ${money(d.amount_paid, cur)}</span></div><div class="row total"><span>${t('balance')}</span><span>${money(d.balance, cur)}</span></div>` : ''}
+          ${!isQuote && d.amount_paid > 0 ? html`<div class="row"><span>${t('amount_paid')}</span><span>- ${money(d.amount_paid, cur)}</span></div>${d.cash_discount_taken > 0 ? html`<div class="row"><span>${t('cash_discount')}</span><span>- ${money(d.cash_discount_taken, cur)}</span></div>` : ''}<div class="row total"><span>${t('balance')}</span><span>${money(d.balance, cur)}</span></div>` : ''}
         </div>
 
         ${noVat ? html`<p class="mt-24 mb-0">${t('tax_small_business')}</p>` : ''}
         ${d.notes ? html`<div class="mt-24"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('notes')}</div>${d.notes}</div>` : ''}
         ${d.terms ? html`<div class="mt-16"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('terms')}</div>${d.terms}</div>` : ''}
+        ${!isQuote && d.cash_discount ? html`<div class="mt-16"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('cash_discount')}</div>${t('cash_discount_terms', { percent: d.cash_discount.percent, date: date(d.cash_discount.until), payable: money(d.cash_discount.payable, cur), total: money(d.total, cur) })}</div>` : ''}
 
         <div class="btn-group mt-24">
           <button class="btn primary" id="pub-pdf">${icon('download')} ${t('download_pdf')}</button>

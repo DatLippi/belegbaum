@@ -7,6 +7,7 @@ import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
 import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
+import { bindDiscount, discountField, discountPreview, excludesDiscount, offerText } from '../cashDiscount.js';
 import '../i18n/locales/documents.js';
 
 const KIND = {
@@ -255,7 +256,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
 
   const payments = (d.payments || [])
     .map(
-      (p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}</td></tr>`
+      (p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${METHOD_LABEL[p.method] || p.method}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${at('discount.taken', { amount: money(p.cash_discount, cur) })}</div>` : ''}</td></tr>`
     );
 
   const publicUrl = `${location.origin}/#/public/${kind}/${d.public_token}`;
@@ -339,6 +340,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
           ${kind === 'invoice' && d.service_from ? detailField(at(d.service_to !== d.service_from ? 'documents.field.service_period' : 'documents.field.service_date'), dateRange(d.service_from, d.service_to)) : ''}
           ${d.tax_mode && d.tax_mode !== 'standard' ? detailField(at('documents.field.tax_mode'), at(`clients.tax_mode.${d.tax_mode}`)) : ''}
           ${kind === 'invoice' ? detailField(at('documents.field.due_on'), date(d.due_date)) : detailField(at('documents.field.valid_until'), date(d.valid_until))}
+          ${kind === 'invoice' && d.cash_discount ? detailField(at('discount.detail'), offerText(d.cash_discount, d.total, cur)) : ''}
           ${detailField(at('documents.detail.created'), date(d.created_at))}
           ${kind === 'invoice' ? html`<div id="doc-mailstatus"></div>` : ''}
         </div>
@@ -526,7 +528,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const applyBtn = $('#btn-apply-deposits', container);
   if (applyBtn) applyBtn.onclick = () => openApplyDepositsModal(d, cur, () => renderDocumentDetail(container, ctx, kind, id));
   const payBtn = $('#btn-pay', container);
-  if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency }, () => renderDocumentDetail(container, ctx, kind, id));
+  if (payBtn) payBtn.onclick = () => openPaymentModal(ctx, { client_id: d.client_id, invoice_id: d.id, balance: d.balance, currency: d.currency, invoice: d }, () => renderDocumentDetail(container, ctx, kind, id));
   // Status actions: issuing cannot be undone (GoBD), hence with a question
   const statusAction = (selector, status, question, okLabel, done, ask = () => confirmDialog(question, { danger: false, okLabel })) => {
     const btn = $(selector, container);
@@ -816,6 +818,10 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     ? editable.map((it) => ({ ...it }))
     : [{ description: '', quantity: 1, unit_price: 0, tax_rate: 19, discount: 0 }];
 
+  // The switch of the company; terms already on an invoice stay visible after switching it off
+  const withDiscount = kind === 'invoice' && (ctx.company.cash_discount_enabled || existing?.cash_discount_percent) &&
+    (existing?.invoice_type || 'invoice') === 'invoice' && !existing?.is_deposit;
+
   const today = todayIso();
   const draft = existing || {
     number: '',
@@ -828,6 +834,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     notes: '',
     terms: ctx.company.invoice_terms,
     footer: ctx.company.invoice_footer,
+    cash_discount_percent: ctx.company.cash_discount_percent,
+    cash_discount_days: ctx.company.cash_discount_days,
     discount: 0,
     is_amount_discount: 0,
   };
@@ -889,6 +897,11 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
         </select></div>
         <div class="field" style="${kind === 'invoice' ? 'grid-column:span 2' : ''}"><p class="muted" id="tax-mode-hint" role="status" style="margin:0"></p></div>
       </div>
+      ${withDiscount ? html`<div class="form-row-3">
+        <div class="field"><label for="f-cd-percent">${at('discount.percent')}</label><input type="number" step="0.01" min="0" max="50" id="f-cd-percent" value="${draft.cash_discount_percent ?? ''}" aria-describedby="cd-hint"></div>
+        <div class="field"><label for="f-cd-days">${at('discount.days')}</label><input type="number" step="1" min="1" max="365" id="f-cd-days" value="${draft.cash_discount_days ?? ''}" aria-describedby="cd-hint"></div>
+        <div class="field"><p class="muted" id="cd-hint" role="status" style="margin:0"></p></div>
+      </div>` : ''}
     </div>
 
     <div class="card card-pad mt-16">
@@ -1090,12 +1103,24 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     };
   }
 
+  function showDiscount(/** @type {ReturnType<typeof calc>} */ { total, items }, cur) {
+    const hint = $('#cd-hint', container);
+    if (!hint) return;
+    const value = (/** @type {string} */ s) => /** @type {HTMLInputElement} */ ($(s, container)).value;
+    const exempt = items.reduce((s, it) => s + (it.discount_exempt && !it.deposit_invoice_id ? it.line_total * (1 + it.tax_rate / 100) : 0), 0);
+    const offer = discountPreview({ percent: value('#f-cd-percent'), days: value('#f-cd-days'), total, exempt, invoiceDate: value('#f-date') });
+    hint.textContent = !offer
+      ? ''
+      : `${at('discount.preview', { until: date(offer.until), payable: money(offer.payable, cur), total: money(total, cur) })}${excludesDiscount(value('#f-terms')) ? ` ${at('discount.contradiction')}` : ''}`;
+  }
+
   function refresh() {
     const cur = /** @type {HTMLSelectElement} */ ($('#f-currency', container)).value;
     const c = calc(readItems());
     $('#t-subtotal', container).textContent = money(c.subtotal, cur);
     $('#t-tax', container).textContent = money(c.tax_total, cur);
     $('#t-total', container).textContent = money(c.total, cur);
+    showDiscount(c, cur);
     $$('.item-row', itemsRoot).forEach((row, i) => {
       row.querySelector('.line-total').textContent = money(c.items[i].line_total, cur);
     });
@@ -1159,7 +1184,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   let autoModeLoaded = loadAutoMode();
   // Client prices already when opening (until now only after a change of client); existing items stay unchanged
   if (draft.client_id) loadProducts(draft.client_id).catch(() => {});
-  ['#f-discount', '#f-disc-type', '#f-currency'].forEach((s) => {
+  ['#f-discount', '#f-disc-type', '#f-currency', ...(withDiscount ? ['#f-cd-percent', '#f-cd-days', '#f-date', '#f-terms'] : [])].forEach((s) => {
     $(s, container).addEventListener('input', refresh);
     $(s, container).addEventListener('change', refresh);
   });
@@ -1176,6 +1201,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       [meta.dateField]: $('#f-date', container).value,
       [kind === 'invoice' ? 'due_date' : 'valid_until']: $('#f-due', container).value,
       ...(kind === 'invoice' ? { service_from: $('#f-service-from', container).value, service_to: $('#f-service-to', container).value } : {}),
+      ...(withDiscount ? { cash_discount_percent: $('#f-cd-percent', container).value, cash_discount_days: $('#f-cd-days', container).value } : {}),
       status: $('#f-status', container).value,
       notes: $('#f-notes', container).value,
       terms: $('#f-terms', container).value,
@@ -1218,6 +1244,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
 
 export function openPaymentModal(ctx, preset = {}, onSaved) {
   const cur = preset.currency || ctx.company.currency;
+  const withDiscount = !!ctx.company.cash_discount_enabled && !!preset.invoice && (preset.invoice.invoice_type || 'invoice') === 'invoice' && !preset.invoice.is_deposit;
   const methods = Object.entries(METHOD_LABEL).map(([v, l]) => html`<option value="${v}">${l}</option>`);
   openModal({
     title: at('documents.pay.title'),
@@ -1231,11 +1258,13 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
           <div class="field"><label>${at('documents.pay.method')}</label><select name="method">${methods}</select></div>
           <div class="field"><label>${at('documents.pay.reference')}</label><input name="transaction_reference" placeholder="${at('documents.pay.reference_ph')}"></div>
         </div>
+        ${withDiscount ? discountField() : ''}
         <div class="field"><label>${at('documents.pay.notes')}</label><textarea name="notes"></textarea></div>
         <p class="muted mb-0">${preset.invoice_id ? at('documents.pay.hint_invoice') : at('documents.pay.hint_client')}</p>
       </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('documents.pay.submit')}</button>`,
     onMount({ el, close, body }) {
+      if (withDiscount) bindDiscount(body, cur)(preset.invoice);
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');

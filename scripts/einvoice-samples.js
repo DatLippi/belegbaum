@@ -112,6 +112,15 @@ const cases = {
     client: { ...client, buyer_reference: '04011000-12345-34' },
     items: [line('Reinigung', 4, 45.5, 19)],
   },
+  // Cash discount in the notation of BT-20 (BR-DE-18), after free text with a # and as the only entry
+  skonto: {
+    invoice: { ...base, number: 'RE-1021', terms: 'Bestellung #4711, zahlbar in 30 Tagen', cash_discount_percent: 2.5, cash_discount_days: 10, total: 1184 },
+    items: [line('Beratung', 10, 95, 19), line('Fachbuch', 1, 50, 7)],
+  },
+  'skonto-ohne-text': {
+    invoice: { ...base, number: 'RE-1022', terms: '', cash_discount_percent: 3, cash_discount_days: 7, total: 476 },
+    items: [line('Montage', 1, 400, 19)],
+  },
   // § 19 UStG: category E with the reason as text; no VAT ID, no date of supply, document discount 10 %
   kleinunternehmer: {
     invoice: { ...base, number: 'RE-1018', tax_mode: 'small_business', service_from: null, service_to: null, discount_total: 50 },

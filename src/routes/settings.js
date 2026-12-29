@@ -11,6 +11,7 @@ const { sealText } = require('../secretBox');
 const { isDesign, listDesigns, DEFAULT_DESIGN } = require('../pdf');
 const { generatePdf, isValidLogo } = require('../pdfService');
 const { requireModule } = require('../permissions');
+const { parseTerms } = require('../cashDiscount');
 const { TAX_MODES, isSmallBusiness } = require('../taxMode');
 const { ACCOUNTS: DATEV_ACCOUNTS, CHARTS: DATEV_CHARTS, isAccount: isDatevAccount } = require('../datev');
 const router = express.Router();
@@ -35,7 +36,7 @@ const COMPANY_FIELDS = [
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
   'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
-  'cash_basis_report',
+  'cash_basis_report', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days',
 ];
 
 router.get('/company', (req, res) =>
@@ -76,6 +77,13 @@ router.put('/company', adminWrite, async (req, res) => {
   if (limit('small_business_from') && limit('small_business_until') && limit('small_business_from') > limit('small_business_until')) {
     return res.status(400).json({ error: 'The exemption for small businesses must not end before it starts.' });
   }
+  // Usual terms of the cash discount: both values or none
+  if (b.cash_discount_percent !== undefined || b.cash_discount_days !== undefined) {
+    const value = (f) => (b[f] === undefined ? req.company[f] : b[f]);
+    const terms = parseTerms(value('cash_discount_percent'), value('cash_discount_days'));
+    b.cash_discount_percent = terms && terms.percent;
+    b.cash_discount_days = terms && terms.days;
+  }
   // Period lock only forwards (GoBD finalisation): check before any writing, so that nothing is half saved
   const lockPlan = b.lock_date === undefined
     ? { changed: false }
@@ -91,7 +99,7 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'cash_discount_enabled') {
         return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
       }
       if (f === 'small_business_from' || f === 'small_business_until') return b[f] || null;

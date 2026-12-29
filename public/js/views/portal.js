@@ -382,7 +382,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       if (stale()) return;
       view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('invoices')}</th><th class="num">${t('amount')}</th><th>${t('method')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map((p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}</td><td>${p.method}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
+        <tbody>${rows.length ? rows.map((p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${t('cash_discount')} ${money(p.cash_discount, cur)}</div>` : ''}</td><td>${p.method}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
       </table></div></div>`;
     } else {
       const c = state.me.client;

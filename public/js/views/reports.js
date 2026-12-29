@@ -131,6 +131,7 @@ export async function renderReports(container, ctx) {
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.tax_rate}%</td><td class="num">${money(r.net, cur)}</td><td class="num">${money(r.tax, cur)}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('common.state.no_data')}</td></tr>`}</tbody>
               <tfoot>
                 <tr class="total-row"><td>${at('common.word.total')}</td><td class="num">${money(d.totals.net, cur)}</td><td class="num">${money(d.totals.tax, cur)}</td></tr>
+                ${d.cash_discount.net || d.cash_discount.tax ? html`<tr class="muted"><td>${at('reports.tax.cash_discount')}</td><td class="num">${money(-d.cash_discount.net, cur)}</td><td class="num">${money(-d.cash_discount.tax, cur)}</td></tr>` : ''}
                 <tr><td colspan="2">${at('reports.tax.input_vat')}</td><td class="num">${money(d.expenseTax, cur)}</td></tr>
                 <tr style="font-weight:700"><td colspan="2">${at('reports.tax.payable')}</td><td class="num">${money(d.totals.tax - d.expenseTax, cur)}</td></tr>
               </tfoot>

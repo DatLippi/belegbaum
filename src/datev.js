@@ -7,6 +7,7 @@
  * - Format: https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch, header and
  *   character set on the pages next to it (read 2026-12-28)
  * - Accounts: DATEV charts SKR 03 (Art.-Nr. 11174) and SKR 04 (Art.-Nr. 11175), edition 2026-01-01
+ * - Cash discounts granted (DISCOUNT_ACCOUNTS): the same charts
  * - 8192/4184 (small business, § 19 UStG): new in both charts for 2025, replaces 8195/4185
  * - Tax keys 8 and 9 (input tax 7 % and 19 %): DATEV tax key table SKR03/SKR04, document 0907049
  *
@@ -14,7 +15,7 @@
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
-const { addInvoice } = require('./taxReport');
+const { addInvoice, cashDiscounts } = require('./taxReport');
 const { countryCode, datevText } = require('./exports');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
@@ -35,6 +36,18 @@ const ACCOUNTS = {
   datev_account_expense: { '03': '4900', '04': '6300' },
   datev_account_payables: { '03': '1610', '04': '3310' },
 };
+/**
+ * "Gewährte Skonti": one account per revenue account. They are fixed, because DATEV corrects the VAT through their
+ * automatic function (8736/4736 = 19 %, 8731/4731 = 7 %). 8730/4730 has no VAT.
+ */
+const DISCOUNT_ACCOUNTS = {
+  datev_account_revenue: { '03': '8736', '04': '4736' },
+  datev_account_revenue_reduced: { '03': '8731', '04': '4731' },
+  datev_account_reverse_charge: { '03': '8741', '04': '4741' },
+  datev_account_eu_services: { '03': '8742', '04': '4742' },
+  datev_account_intra_eu: { '03': '8743', '04': '4743' },
+};
+const DISCOUNT_ACCOUNT_NO_VAT = { '03': '8730', '04': '4730' };
 const CHARTS = ['03', '04'];
 /** These two may also be personal accounts, which are one digit longer than general ledger accounts. */
 const MAY_BE_PERSONAL = ['datev_account_debit', 'datev_account_payables'];
@@ -132,6 +145,9 @@ function revenueKey(invoice, rate) {
   return { key: 'datev_account_revenue_zero' };
 }
 
+/** Accounts whose bookings carry the VAT ID of the client. */
+const NEEDS_VAT_ID = ['datev_account_eu_services', 'datev_account_intra_eu'];
+
 /**
  * Bookings of an invoice: receivables to revenue, one gross amount per tax rate in the company currency.
  * The rounding difference between the rates and the invoice total goes to the largest amount, so that receivables match
@@ -150,7 +166,6 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   // A cent per rate (in the document currency) is rounding; more means that total and items do not belong together
   if (Math.abs(difference) > 0.01 * (parts.length + 1) * Math.max(1, Number(invoice.exchange_rate)) + 0.001) return { reason: 'total' };
   if (difference && parts.length) parts.reduce((a, b) => (Math.abs(b.gross) > Math.abs(a.gross) ? b : a)).gross += difference;
-  const needsVatId = ['datev_account_eu_services', 'datev_account_intra_eu'];
   return {
     bookings: parts.map((p) => ({
       gross: round(p.gross),
@@ -160,8 +175,31 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
       date: invoice.invoice_date,
       document: invoice.number,
       text: invoice.client_name,
-      vatId: needsVatId.includes(p.key) ? euVatId(invoice.client_vat_number) : '',
+      vatId: NEEDS_VAT_ID.includes(p.key) ? euVatId(invoice.client_vat_number) : '',
     })).filter((b) => b.gross),
+  };
+}
+
+/**
+ * Bookings of a cash discount taken with a payment: "Gewährte Skonti" to receivables on the day of the payment, one gross
+ * amount per tax rate. The payment itself is not part of the batch.
+ */
+function discountBookings(discount, { chart, length, accounts }, currency = 'EUR') {
+  if (discount.currency && discount.currency !== currency && Number(discount.exchange_rate) === 1) return { reason: 'currency' };
+  const parts = discount.parts.map((p) => ({ ...revenueKey(discount, Number(p.rate)), gross: round(p.net + p.tax) })).filter((p) => p.gross);
+  const blocked = parts.find((p) => p.reason);
+  if (blocked) return { reason: blocked.reason };
+  return {
+    bookings: parts.map((p) => ({
+      gross: -p.gross,
+      account: accounts.datev_account_debit,
+      contra: (DISCOUNT_ACCOUNTS[p.key] || DISCOUNT_ACCOUNT_NO_VAT)[chart].padEnd(length, '0'),
+      key: '',
+      date: discount.payment_date,
+      document: discount.invoice_number,
+      text: `Skonto ${discount.client_name}`,
+      vatId: NEEDS_VAT_ID.includes(p.key) ? euVatId(discount.client_vat_number) : '',
+    })),
   };
 }
 
@@ -273,6 +311,7 @@ async function collect(company, query) {
   };
   const currency = company.currency || 'EUR';
   for (const { invoice, items } of invoices.values()) add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
+  for (const d of await cashDiscounts(company.id, period.from, period.to)) add('payment', d.id, d.number, discountBookings(d, settings, currency));
   for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency, isSmallBusiness(company, e.expense_date)));
   return { period, settings, bookings, skipped, review };
 }
@@ -299,4 +338,4 @@ async function checkBatch(company, query = {}) {
   };
 }
 
-module.exports = { ACCOUNTS, CHARTS, COLUMNS, accountsOf, isAccount, batchPeriod, bookingLine, bookingBatch, checkBatch, expenseBookings, headerLine, invoiceBookings };
+module.exports = { ACCOUNTS, CHARTS, COLUMNS, accountsOf, isAccount, batchPeriod, bookingLine, bookingBatch, checkBatch, discountBookings, expenseBookings, headerLine, invoiceBookings };

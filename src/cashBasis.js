@@ -26,7 +26,7 @@
  * calendar years.
  */
 const db = require('./db');
-const { addInvoice } = require('./taxReport');
+const { addInvoice, splitAmount } = require('./taxReport');
 const { isSmallBusiness, decisiveDate } = require('./taxMode');
 const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { round } = require('./utils');
@@ -78,22 +78,6 @@ const MAY_BE_ASSET = ['Bürobedarf', 'Software/Abos', 'Sonstiges'];
 const LOW_VALUE = 800;
 /** Deductible share of business entertainment. */
 const ENTERTAINMENT = 0.7;
-
-/**
- * What `paid` (in the currency of the invoice) consists of: net and VAT per tax rate in the company currency, in the
- * proportions of the invoice. The parts add up to the payment to the cent; the rounding goes to the largest net amount.
- */
-function splitAmount(groups, factor, paid) {
-  const total = round(paid * factor);
-  const sum = [...groups.values()].reduce((s, g) => s + g.net + g.tax, 0);
-  if (Math.abs(sum) < 0.005) return [{ rate: null, net: total, tax: 0 }];
-  const share = total / sum;
-  const parts = [...groups].map(([rate, g]) => ({ rate: Number(rate), net: round(g.net * share), tax: round(g.tax * share) }));
-  const rest = round(total - parts.reduce((s, p) => s + p.net + p.tax, 0));
-  const largest = parts.reduce((a, b) => (Math.abs(b.net) > Math.abs(a.net) ? b : a));
-  largest.net = round(largest.net + rest);
-  return parts;
-}
 
 /**
  * Parts of one payment. Calculated as the difference between everything paid after and before it, so that several part

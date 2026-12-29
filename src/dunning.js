@@ -1,7 +1,8 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, round, businessToday, addDays, periodLocked } = require('./utils');
+const { calculateTotals, round, openAmount, businessToday, addDays, periodLocked } = require('./utils');
+const { feeTotal } = require('./cashDiscount');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLocale } = require('./mailer');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
 const { log } = require('./utils');
@@ -189,12 +190,13 @@ async function addFee(invoiceId, fee, locale = 'de') {
   mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0, discount_exempt: true });
   const calc = calculateTotals(mapped, inv.discount, inv.is_amount_discount);
   await db.run(
-    `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, updated_at=now() WHERE id=?`,
+    `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, cash_discount_exempt=?, updated_at=now() WHERE id=?`,
     calc.subtotal,
     calc.discount_total,
     calc.tax_total,
     calc.total,
-    round(calc.total - inv.amount_paid),
+    openAmount({ ...inv, total: calc.total }),
+    feeTotal(calc.items),
     invoiceId
   );
   await db.run(`DELETE FROM invoice_items WHERE invoice_id=?`, invoiceId);
