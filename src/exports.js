@@ -3,6 +3,7 @@
 const db = require('./db');
 const { isDiscountExempt } = require('./utils');
 const { serviceDates } = require('./serviceDate');
+const { einvoiceTerms } = require('./cashDiscount');
 
 /*
  * Formula injection: Excel/LibreOffice evaluate cells that start with = + - @ tab or CR as a formula (=HYPERLINK(…),
@@ -69,6 +70,7 @@ async function invoiceList(company, { from = "", to = "" }) {
       { label: 'Bezahlt', key: 'amount_paid' },
       { label: 'Offen', key: 'balance' },
       { label: 'Währung', key: 'currency' },
+      { label: 'Skonto gezogen', key: 'cash_discount_taken' },
     ],
     rows
   );
@@ -116,6 +118,7 @@ async function paymentList(company, { from = "", to = "" }) {
       { label: 'Betrag', key: 'amount' },
       { label: 'Methode', key: 'method' },
       { label: 'Referenz', key: 'transaction_reference' },
+      { label: 'Skonto', key: 'cash_discount' },
     ],
     rows
   );
@@ -483,7 +486,8 @@ function xrechnung(invoice, company, client, items) {
     }</cac:PayeeFinancialAccount>
   </cac:PaymentMeans>`
       : `<cac:PaymentMeans><cbc:PaymentMeansCode>1</cbc:PaymentMeansCode></cac:PaymentMeans>`;
-  const paymentTerms = has(invoice.terms) ? `<cac:PaymentTerms><cbc:Note>${xmlEscape(invoice.terms)}</cbc:Note></cac:PaymentTerms>` : '';
+  const terms = einvoiceTerms(invoice);
+  const paymentTerms = terms ? `<cac:PaymentTerms><cbc:Note>${xmlEscape(terms)}</cbc:Note></cac:PaymentTerms>` : '';
 
   // Date of supply: a single day as the delivery date (BT-72), a period as the invoicing period (BG-14)
   const service = serviceDates(invoice);

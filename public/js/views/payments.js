@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, METHOD_LABEL, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
+import { bindDiscount, discountField } from '../cashDiscount.js';
 import '../i18n/locales/payments.js';
 
 export async function renderPayments(container, ctx) {
@@ -34,7 +35,7 @@ export async function renderPayments(container, ctx) {
               <td>${date(p.payment_date)}</td>
               <td>${METHOD_LABEL[p.method] || p.method}</td>
               <td class="muted">${p.transaction_reference || ''}</td>
-              <td class="num">${money(p.amount, cur)}</td>
+              <td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${at('discount.taken', { amount: money(p.cash_discount, cur) })}</div>` : ''}</td>
               <td class="right"><button class="btn ghost sm" data-del="${p.id}">${icon('trash', at('common.action.delete'))}</button></td>
             </tr>`) : html`<tr><td colspan="8">${emptyState(at('payments.list.empty'))}</td></tr>`}
         </tbody>
@@ -45,7 +46,7 @@ export async function renderPayments(container, ctx) {
       clearTimeout(window.__payT);
       window.__payT = setTimeout(draw, 350);
     };
-    $('#new-payment', container).onclick = () => openPaymentCreate(clients.data, cur, draw);
+    $('#new-payment', container).onclick = () => openPaymentCreate(clients.data, cur, draw, { discount: !!ctx.company.cash_discount_enabled });
     $$('[data-del]', container).forEach((b) => {
       b.onclick = async () => {
         const p = rows.find((r) => r.id === Number(b.dataset.del));
@@ -79,6 +80,7 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
           <div class="field"><label>${at('payments.create.method')}</label><select name="method">${methods}</select></div>
         </div>
         <div class="field"><label>${at('payments.create.invoice')}</label><select name="invoice_id" id="pay-invoice"><option value="">${at('payments.create.invoice_auto')}</option></select></div>
+        ${preset.discount ? discountField() : ''}
         <div class="field"><label>${at('payments.create.reference')}</label><input name="transaction_reference"></div>
         <div class="field"><label>${at('payments.create.notes')}</label><textarea name="notes"></textarea></div>
       </form>`,
@@ -86,14 +88,20 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
     onMount({ el, close, body }) {
       const clientSel = body.querySelector('#pay-client');
       const invoiceSel = body.querySelector('#pay-invoice');
+      const showDiscount = preset.discount ? bindDiscount(body, cur) : null;
+      /** @type {any[]} */
+      let invs = [];
+      const pickInvoice = () => showDiscount?.(invs.find((i) => String(i.id) === invoiceSel.value) || null);
       const loadInvoices = async () => {
         const cid = clientSel.value;
         if (!cid) return;
-        const invs = (await api.get(`/invoices?client_id=${cid}&status=unpaid`)).data;
+        invs = (await api.get(`/invoices?client_id=${cid}&status=unpaid`)).data;
         invoiceSel.innerHTML = String(html`<option value="">${at('payments.create.invoice_auto')}</option>${invs.map(
           (i) => html`<option value="${i.id}">${at('payments.create.invoice_option', { number: i.number, amount: money(i.balance, i.currency || cur) })}</option>`
         )}`);
+        pickInvoice();
       };
+      invoiceSel.onchange = pickInvoice;
       clientSel.onchange = loadInvoices;
       loadInvoices();
 

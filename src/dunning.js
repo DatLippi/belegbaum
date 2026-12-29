@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, round, businessToday, addDays, periodLocked } = require('./utils');
+const { calculateTotals, round, openAmount, businessToday, addDays, periodLocked } = require('./utils');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLocale } = require('./mailer');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
 const { log } = require('./utils');
@@ -194,7 +194,7 @@ async function addFee(invoiceId, fee, locale = 'de') {
     calc.discount_total,
     calc.tax_total,
     calc.total,
-    round(calc.total - inv.amount_paid),
+    openAmount({ ...inv, total: calc.total }),
     invoiceId
   );
   await db.run(`DELETE FROM invoice_items WHERE invoice_id=?`, invoiceId);

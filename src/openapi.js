@@ -275,6 +275,8 @@ const schemas = {
       service_from: { type: 'string', format: 'date', nullable: true, description: 'Date of supply or start of the service period; one of the two fields alone means a single day' },
       service_to: { type: 'string', format: 'date', nullable: true, description: 'End of the service period (equal to service_from for a single day)' },
       due_date: { type: 'string', format: 'date', nullable: true },
+      cash_discount_percent: { type: 'number', nullable: true, minimum: 0, maximum: 50, description: 'Cash discount (Skonto) in % of the total; needs `cash_discount_enabled` of the company. If both fields are missing: the usual terms of the company on creation, otherwise unchanged. null or 0 = none. Not for deposit invoices, credit notes and pro forma invoices' },
+      cash_discount_days: { type: 'integer', nullable: true, minimum: 1, maximum: 365, description: 'Period for the cash discount in days from `invoice_date`' },
       status: { type: 'string', enum: ['draft', 'sent', 'viewed', 'partial', 'paid', 'overdue', 'cancelled'] },
       invoice_type: { type: 'string', enum: ['invoice', 'credit', 'proforma'] },
       currency: { type: 'string' },
@@ -302,6 +304,21 @@ const schemas = {
           tax_total: { type: 'number', readOnly: true },
           total: { type: 'number', readOnly: true },
           amount_paid: { type: 'number', readOnly: true },
+          cash_discount_taken: { type: 'number', readOnly: true, description: 'Cash discount taken with the payments; `balance` = `total` − `amount_paid` − `cash_discount_taken`' },
+          cash_discount: {
+            type: 'object',
+            nullable: true,
+            readOnly: true,
+            description: 'What the client may deduct, null without terms',
+            properties: {
+              percent: { type: 'number' },
+              days: { type: 'integer' },
+              until: { type: 'string', format: 'date', description: 'Last day' },
+              amount: { type: 'number', description: 'Discount' },
+              payable: { type: 'number', description: 'Reduced amount' },
+              available: { type: 'boolean', description: 'Issued and nothing paid yet (the period is not considered)' },
+            },
+          },
           balance: { type: 'number', readOnly: true },
           public_token: { type: 'string', readOnly: true },
           effective_status: { type: 'string', readOnly: true },
@@ -397,6 +414,7 @@ const schemas = {
       invoice_id: { type: 'integer', nullable: true, description: 'Allocated automatically if not given' },
       payment_date: { type: 'string', format: 'date' },
       amount: { type: 'number', example: 50 },
+      cash_discount: { type: 'number', minimum: 0, description: 'Cash discount taken on top of `amount`, only with `invoice_id` and `cash_discount_enabled` of the company. Both together settle the invoice; the VAT is reduced in the period of `payment_date` (§ 17 (1) UStG)' },
       method: {
         type: 'string',
         enum: ['bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other'],
@@ -561,6 +579,9 @@ const schemas = {
       small_business_from: { type: 'string', format: 'date', nullable: true, description: 'First day of the exemption (empty = always); the date of supply decides' },
       small_business_until: { type: 'string', format: 'date', nullable: true, description: 'Last day of the exemption (empty = no end)' },
       cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
+      cash_discount_enabled: { type: 'boolean', description: 'Cash discount (Skonto) on invoices and payments, default false. Preview, not reviewed by a tax adviser' },
+      cash_discount_percent: { type: 'number', nullable: true, description: 'Usual cash discount in %, taken over into new invoices' },
+      cash_discount_days: { type: 'integer', nullable: true, description: 'Usual period in days from the invoice date' },
       currency: { type: 'string' },
       locale: { type: 'string', enum: ['de', 'en'] },
       brand_color: { type: 'string', description: 'White-label brand colour' },
@@ -614,6 +635,7 @@ const schemas = {
             payment_id: { type: 'integer' },
             invoice_id: { type: 'integer' },
             amount: { type: 'number' },
+            cash_discount: { type: 'number', description: 'Only for a payment with `invoice_id`' },
           },
         },
       },
@@ -1809,7 +1831,7 @@ for (const [ep, summary] of [
   };
 }
 paths['/api/reports/tax-summary'].get.description =
-  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. `expenseTax` is the input VAT of the expenses in the period.';
+  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period.';
 paths['/api/reports/aged-receivables'].get.description =
   'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
@@ -1987,7 +2009,7 @@ paths['/api/banks/import'] = {
     responses: { 200: out('Imported') },
   },
 };
-paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Posts matching incoming payments (with a log entry and an archive snapshot of the invoice). Transactions in a locked period or matched in parallel are listed in `skipped`.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
+paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Posts matching incoming payments (with a log entry and an archive snapshot of the invoice). Transactions in a locked period or matched in parallel are listed in `skipped`. With `cash_discount_enabled`, an unpaid invoice also matches with the amount less its cash discount when the booking date is within the period.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
 
 /* --- Settings --- */
 paths['/api/settings/company'] = {  get: { tags: ['Settings'], summary: 'Company settings incl. logo, brand colour, period lock', responses: { 200: out('OK', ref('Company')) } },
@@ -2139,7 +2161,7 @@ paths['/api/exports/datev.csv'] = {
   get: {
     tags: ['Export & import'],
     summary: 'DATEV posting batch (EXTF 700, category 21, version 13)',
-    description: 'Issued invoices, credit notes and expenses with gross amounts in the company currency. Not reviewed by a tax adviser. Documents that cannot be posted are missing from the file; `/api/exports/datev/check` lists them.',
+    description: 'Issued invoices, credit notes, expenses and cash discounts taken (by payment date) with gross amounts in the company currency. Not reviewed by a tax adviser. Documents that cannot be posted are missing from the file; `/api/exports/datev/check` lists them.',
     parameters: DATEV_RANGE,
     responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } }, 400: ERR('Invalid period or more than one calendar year') },
   },

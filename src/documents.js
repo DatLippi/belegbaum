@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, nextNumber, token, round, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
+const { calculateTotals, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
 const archive = require('./archive');
 const push = require('./push');
 const { fillProductDefaults } = require('./pricing');
@@ -9,6 +9,8 @@ const { clientWithoutSecrets } = require('./redact');
 const { translator } = require('./i18n');
 const { readServiceDates } = require('./serviceDate');
 const { DOCUMENT_TAX_MODES, ZERO_TAX_MODES, decisiveDate, defaultTaxMode } = require('./taxMode');
+const { assertDiscountAllowed, discountOffer, readTerms } = require('./cashDiscount');
+const { addInvoice, splitAmount } = require('./taxReport');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
@@ -53,7 +55,8 @@ async function getInvoice(companyId, id, q = db) {
   inv.items = await loadItems(q, 'invoice_items', 'invoice_id', id);
   // Load the client only from the same company (tenant separation, also for old data)
   inv.client = clientWithoutSecrets(await q.get('SELECT * FROM clients WHERE id = ? AND company_id = ?', inv.client_id, companyId)) || null;
-  inv.balance = round(inv.total - inv.amount_paid);
+  inv.balance = openAmount(inv);
+  inv.cash_discount = discountOffer(inv);
   await attachDepositInfo(companyId, inv, q);
   return inv;
 }
@@ -205,14 +208,15 @@ async function createInvoiceTx(t, company, data, opts = {}) {
   const taxMode = await resolveTaxMode(t, company, { ...data, service_from: service.from, service_to: service.to });
   const items = await fillProductDefaults(t, company.id, data.client_id, opts.keepDepositLines ? data.items : stripDepositLines(data.items));
   const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
+  const terms = readTerms(company, data, { invoice: { invoice_type: type, is_deposit: !!opts.depositQuoteId } });
   const number =
     data.number && data.number.trim() ? data.number.trim() : await nextNumber(company, kind, t);
   const info = await t.run(
     `INSERT INTO invoices (company_id, client_id, number, po_number, invoice_date, due_date, status,
       notes, terms, footer, discount, is_amount_discount, subtotal, discount_total, tax_total, total,
       amount_paid, balance, public_token, invoice_type, currency, exchange_rate, custom, credit_for_invoice_id, tax_mode,
-      is_deposit, deposit_quote_id, service_from, service_to)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      is_deposit, deposit_quote_id, service_from, service_to, cash_discount_percent, cash_discount_days)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     data.client_id,
     number,
@@ -241,7 +245,9 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     !!opts.depositQuoteId,
     opts.depositQuoteId || null,
     service.from,
-    service.to
+    service.to,
+    terms && terms.percent,
+    terms && terms.days
   );
   await saveItems(t, 'invoice_items', 'invoice_id', info.lastInsertRowid, calc.items);
   if (kind === 'invoice') await stockMove(t, calc.items, -1, company.id);
@@ -282,6 +288,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     assertPeriodOpen(company, data.invoice_date);
     await assertDepositNotApplied(company.id, existing, t);
     const service = readServiceDates(data, existing);
+    const terms = readTerms(company, data, { invoice: existing, existing: true });
     // The number of an issued invoice is fixed (GoBD: without gaps, unique)
     if (existing.status !== 'draft' && data.number && String(data.number).trim() !== existing.number) {
       throw badInput('The number of an issued invoice cannot be changed.');
@@ -320,7 +327,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       `UPDATE invoices SET client_id=?, number=?, po_number=?, invoice_date=?, due_date=?, status=?,
         notes=?, terms=?, footer=?, discount=?, is_amount_discount=?, subtotal=?, discount_total=?,
         tax_total=?, total=?, balance=?, currency=?, exchange_rate=?, custom=?, tax_mode=?, service_from=?,
-        service_to=?, updated_at=now()
+        service_to=?, cash_discount_percent=?, cash_discount_days=?, updated_at=now()
         WHERE id=? AND company_id=?`,
       data.client_id ?? existing.client_id,
       data.number || existing.number,
@@ -337,13 +344,15 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
       calc.discount_total,
       calc.tax_total,
       calc.total,
-      round(calc.total - existing.amount_paid),
+      openAmount({ ...existing, total: calc.total }),
       data.currency || existing.currency || company.currency || 'EUR',
       Number(data.exchange_rate) || existing.exchange_rate || 1,
       JSON.stringify(data.custom || existing.custom || {}),
       taxMode,
       service.from,
       service.to,
+      terms && terms.percent,
+      terms && terms.days,
       id,
       company.id
     );
@@ -360,15 +369,20 @@ async function recalcInvoicePayment(invoiceId, q = db) {
   const inv = await q.get('SELECT * FROM invoices WHERE id = ?', invoiceId);
   if (!inv) return;
   // Count only payments of the same company – foreign bookings must never change the state
-  const paid = (await q.get('SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id = ? AND company_id = ?', invoiceId, inv.company_id)).s;
-  const balance = round(inv.total - paid);
+  const { paid, discount } = await q.get(
+    'SELECT COALESCE(SUM(amount),0) AS paid, COALESCE(SUM(cash_discount),0) AS discount FROM payments WHERE invoice_id = ? AND company_id = ?',
+    invoiceId,
+    inv.company_id
+  );
+  const taken = round(discount);
+  const balance = openAmount({ total: inv.total, amount_paid: paid, cash_discount_taken: taken });
   let status = inv.status;
   // Cancelled invoices keep their status (a later payment does not "reactivate" them)
   if (status === 'cancelled') {
-    await q.run(`UPDATE invoices SET amount_paid=?, balance=?, updated_at=now() WHERE id=?`, round(paid), balance, invoiceId);
+    await q.run(`UPDATE invoices SET amount_paid=?, cash_discount_taken=?, balance=?, updated_at=now() WHERE id=?`, round(paid), taken, balance, invoiceId);
     return;
   }
-  if (paid >= inv.total - 0.005 && inv.total > 0) {
+  if (balance <= 0 && inv.total > 0) {
     status = 'paid';
     await q.run(`UPDATE invoices SET paid_at = COALESCE(paid_at, now()) WHERE id = ?`, invoiceId);
   } else if (paid > 0) {
@@ -376,19 +390,25 @@ async function recalcInvoicePayment(invoiceId, q = db) {
   } else if (status === 'paid' || status === 'partial') {
     status = inv.due_date && String(inv.due_date).slice(0, 10) < businessToday() ? 'overdue' : 'sent';
   }
-  await q.run(`UPDATE invoices SET amount_paid=?, balance=?, status=?, updated_at=now() WHERE id=?`, round(paid), balance, status, invoiceId);
+  await q.run(`UPDATE invoices SET amount_paid=?, cash_discount_taken=?, balance=?, status=?, updated_at=now() WHERE id=?`, round(paid), taken, balance, status, invoiceId);
 }
 
 /**
  * Books a payment on an invoice (number from the number range, create the payment,
  * recalculate the invoice state). Must run in a transaction `t`; the caller checks the
- * period lock beforehand. Shared by the payment route and the CSV import.
+ * period lock beforehand. Shared by the payment route, the bank matching and the CSV import.
+ * `cash_discount` is what the client deducted on top of `amount`; together they must not exceed the open amount.
  */
-async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes }) {
+async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes, cash_discount = 0 }) {
+  if (cash_discount > 0) {
+    const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoice_id, company.id);
+    assertDiscountAllowed(company, inv, cash_discount);
+    if (round(amount + cash_discount) > openAmount(inv)) throw badInput('Payment and cash discount exceed the open amount of the invoice.');
+  }
   const number = await nextNumber(company, 'payment', t);
   const info = await t.run(
-    `INSERT INTO payments (company_id, client_id, invoice_id, number, payment_date, amount, method, transaction_reference, notes)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO payments (company_id, client_id, invoice_id, number, payment_date, amount, method, transaction_reference, notes, cash_discount)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     client_id,
     invoice_id,
@@ -397,7 +417,8 @@ async function insertPayment(company, t, { client_id, invoice_id, date, amount, 
     amount,
     method,
     transaction_reference || '',
-    notes || ''
+    notes || '',
+    cash_discount
   );
   await recalcInvoicePayment(invoice_id, t);
   return { id: info.lastInsertRowid, number };
@@ -635,6 +656,27 @@ async function depositDeductionLines(t, company, deposit) {
   }));
 }
 
+/**
+ * Lines for the credit note of an invoice that was paid with a cash discount: the VAT on the discount is corrected already
+ * (§ 17 (1) UStG), so the credit note must not take it back a second time.
+ */
+function discountCreditLines(company, invoice) {
+  if (!(Number(invoice.cash_discount_taken) > 0)) return [];
+  const groups = new Map();
+  addInvoice(groups, { ...invoice, exchange_rate: 1 }, invoice.items);
+  const parts = splitAmount(groups, 1, invoice.cash_discount_taken).filter((p) => p.net);
+  const tr = translator(company.locale);
+  const label = tr('cash_discount_deduction', { number: invoice.number });
+  return parts.map((p) => ({
+    description: parts.length > 1 ? label + tr('deposit_rate_suffix', { rate: fmtNum(company, p.rate, 3) }) : label,
+    quantity: p.net > 0 ? -1 : 1,
+    unit_price: Math.abs(p.net),
+    tax_rate: p.rate || 0,
+    discount: 0,
+    discount_exempt: true,
+  }));
+}
+
 /** Checks whether a (locked) deposit invoice may be applied; returns the error message or null. */
 function depositApplyError(deposit, final) {
   if (!deposit.is_deposit) return `${deposit.number} is not a deposit invoice.`;
@@ -742,7 +784,7 @@ async function applyDeposits(company, invoiceId, depositIds) {
       calc.discount_total,
       calc.tax_total,
       calc.total,
-      round(calc.total - (Number(final.amount_paid) || 0)),
+      openAmount({ ...final, total: calc.total }),
       final.id,
       company.id
     );
@@ -909,6 +951,7 @@ module.exports = {
   assertDepositNotApplied,
   assertDepositStatusChange,
   recordDepositChange,
+  discountCreditLines,
   recalcInvoicePayment,
   insertPayment,
   loadItems,

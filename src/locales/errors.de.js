@@ -12,6 +12,13 @@
 
 /** @type {Record<string, string>} */
 const MESSAGES = {
+  'Cash discount is switched off. You can switch it on in the settings of the company.': 'Skonto ist ausgeschaltet. Du kannst es in den Einstellungen der Firma einschalten.',
+  'Cash discount is only possible on regular invoices, not on deposit invoices, credit notes or pro forma invoices.': 'Skonto gibt es nur auf normalen Rechnungen, nicht auf Anzahlungsrechnungen, Gutschriften oder Proforma-Rechnungen.',
+  'The cash discount must be between 0 and {0} % with at most two decimals.': 'Skonto muss zwischen 0 und {0} % liegen und darf höchstens zwei Nachkommastellen haben.',
+  'The period for the cash discount must be between 1 and {0} days.': 'Die Skontofrist muss zwischen 1 und {0} Tagen liegen.',
+  'The cash discount must be a number of at least 0.': 'Das Skonto muss eine Zahl ab 0 sein.',
+  'Please choose the invoice for the cash discount.': 'Bitte die Rechnung auswählen, für die das Skonto gilt.',
+  'Payment and cash discount exceed the open amount of the invoice.': 'Zahlung und Skonto übersteigen zusammen den offenen Betrag der Rechnung.',
   '“{0}” is a credit note – no payments are posted to it': '„{0}“ ist eine Gutschrift – darauf werden keine Zahlungen gebucht',
   '“{0}” must be a list.': '„{0}“ muss eine Liste sein.',
   '“{0}”: at most {1} entries allowed.': '„{0}“: höchstens {1} Einträge erlaubt.',
@@ -653,6 +660,7 @@ const MESSAGES = {
 
 /** Terms that the code inserts into messages (modules, reference types, import fields …). @type {Record<string, string>} */
 const TERMS = {
+  'Cash discount': 'Skonto',
   'write access': 'Schreibrecht',
   'read access': 'Leserecht',
   'a draft': 'ein Entwurf',

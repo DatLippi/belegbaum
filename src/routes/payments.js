@@ -2,10 +2,11 @@
 
 const express = require('express');
 const db = require('../db');
-const { round, log, assertPeriodOpen, businessToday } = require('../utils');
+const { round, openAmount, log, assertPeriodOpen, businessToday } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { recalcInvoicePayment, insertPayment } = require('../documents');
 const { assertOwned } = require('../ownership');
+const { assertDiscountAllowed, readDiscount } = require('../cashDiscount');
 const { METHODS, METHOD_LABEL } = require('../payments');
 const archive = require('../archive');
 const push = require('../push');
@@ -15,9 +16,11 @@ const { httpError } = require('../errorHandler');
 
 /**
  * Check an invoice for a manual payment (in the transaction, row locked): it belongs to the client, is issued
- * (no draft/cancellation) and the amount does not exceed the open rest – not counting the payment being changed.
+ * (no draft/cancellation) and the amount with the cash discount does not exceed the open rest – not counting the payment
+ * being changed (`previous`).
  */
-async function assertPayable(t, companyId, { invoiceId, clientId, amount, excludePaymentId = 0 }) {
+async function assertPayable(t, company, { invoiceId, clientId, amount, discount = 0, previous = null }) {
+  const companyId = company.id;
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, companyId);
   if (!inv) throw httpError(400, 'Invoice not found.');
   if (Number(inv.client_id) !== Number(clientId)) throw httpError(400, 'The invoice belongs to a different client.');
@@ -25,13 +28,15 @@ async function assertPayable(t, companyId, { invoiceId, clientId, amount, exclud
     throw httpError(400, `Invoice “${inv.number}” is ${inv.status === 'draft' ? 'a draft' : 'cancelled'} – payments only on sent invoices`);
   }
   const other = await t.get(
-    'SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE invoice_id=? AND company_id=? AND id<>?',
+    'SELECT COALESCE(SUM(amount + cash_discount),0) AS s FROM payments WHERE invoice_id=? AND company_id=? AND id<>?',
     invoiceId,
     companyId,
-    excludePaymentId
+    previous ? previous.id : 0
   );
   const open = round(inv.total - other.s);
-  if (amount > open + 0.005) throw httpError(400, `Amount ${amount} exceeds the open amount ${open} of invoice “${inv.number}”`);
+  assertDiscountAllowed(company, inv, discount, previous ? previous.cash_discount : 0);
+  const settled = round(amount + discount);
+  if (settled > open + 0.005) throw httpError(400, `Amount ${settled} exceeds the open amount ${open} of invoice “${inv.number}”`);
 }
 
 /** After changes to payments a new archive version of the invoices concerned (state paid/open, GoBD). */
@@ -96,13 +101,15 @@ router.post('/', async (req, res) => {
   await assertOwned(req.company.id, { client: b.client_id, invoice: b.invoice_id });
   const amount = round(b.amount);
   if (amount <= 0) return res.status(400).json({ error: 'Amount must be greater than 0' });
+  const discount = readDiscount(b.cash_discount);
+  if (!b.invoice_id) assertDiscountAllowed(req.company, null, discount);
   const date = b.payment_date || businessToday();
   assertPeriodOpen(req.company, date);
   const method = METHODS.includes(b.method) ? b.method : 'bank_transfer';
 
   const result = await db.tx(async (t) => {
     if (b.invoice_id) {
-      await assertPayable(t, req.company.id, { invoiceId: b.invoice_id, clientId: b.client_id, amount });
+      await assertPayable(t, req.company, { invoiceId: b.invoice_id, clientId: b.client_id, amount, discount });
       const pay = await insertPayment(req.company, t, {
         client_id: b.client_id,
         invoice_id: b.invoice_id,
@@ -111,8 +118,9 @@ router.post('/', async (req, res) => {
         method,
         transaction_reference: b.transaction_reference,
         notes: b.notes,
+        cash_discount: discount,
       });
-      return { payment_id: pay.id, applied: [{ invoice_id: Number(b.invoice_id), amount }] };
+      return { payment_id: pay.id, applied: [{ invoice_id: Number(b.invoice_id), amount, cash_discount: discount }] };
     }
 
     const applied = [];
@@ -126,7 +134,7 @@ router.post('/', async (req, res) => {
     );
     for (const inv of open) {
       if (remaining <= 0) break;
-      const balance = round(inv.total - inv.amount_paid);
+      const balance = openAmount(inv);
       if (balance <= 0) continue;
       const use = Math.min(balance, remaining);
       const pay = await insertPayment(req.company, t, {
@@ -144,7 +152,7 @@ router.post('/', async (req, res) => {
     return { applied, remaining };
   });
 
-  await log(req.company.id, req.user.id, 'payment', null, 'created', `Zahlung über ${amount} ${req.company.currency} erfasst`);
+  await log(req.company.id, req.user.id, 'payment', null, 'created', `Zahlung über ${amount} ${req.company.currency}${discount ? ` und Skonto ${discount} ${req.company.currency}` : ''} erfasst`);
   await archiveInvoices(req, result.applied.map((a) => a.invoice_id));
   if (result.applied.length) {
     push.notifyAsync(req.company.id, 'payment_received', result.applied.length === 1 ? { entity: 'invoice', id: Number(result.applied[0].invoice_id) } : { entity: 'invoices' });
@@ -165,20 +173,22 @@ router.put('/:id', async (req, res) => {
     method: b.method !== undefined ? b.method : p.method,
     invoice_id: b.invoice_id !== undefined ? b.invoice_id || null : p.invoice_id,
     client_id: b.client_id !== undefined ? b.client_id : p.client_id,
+    cash_discount: b.cash_discount !== undefined ? readDiscount(b.cash_discount) : Number(p.cash_discount),
   };
   if (!(next.amount > 0)) return res.status(400).json({ error: 'Amount must be greater than 0' });
   if (!METHODS.includes(next.method)) return res.status(400).json({ error: 'Unknown payment method' });
+  if (!next.invoice_id) assertDiscountAllowed(req.company, null, next.cash_discount);
   const cols = [];
   const vals = [];
-  for (const f of ['payment_date', 'amount', 'method', 'transaction_reference', 'notes', 'invoice_id', 'client_id']) {
+  for (const f of ['payment_date', 'amount', 'method', 'transaction_reference', 'notes', 'invoice_id', 'client_id', 'cash_discount']) {
     if (b[f] !== undefined) {
       cols.push(`${f}=?`);
-      vals.push(f === 'amount' ? next.amount : f === 'invoice_id' ? next.invoice_id : b[f]);
+      vals.push(['amount', 'invoice_id', 'cash_discount'].includes(f) ? next[f] : b[f]);
     }
   }
   await db.tx(async (t) => {
     if (next.invoice_id) {
-      await assertPayable(t, req.company.id, { invoiceId: next.invoice_id, clientId: next.client_id, amount: next.amount, excludePaymentId: p.id });
+      await assertPayable(t, req.company, { invoiceId: next.invoice_id, clientId: next.client_id, amount: next.amount, discount: next.cash_discount, previous: p });
     }
     if (cols.length) await t.run(`UPDATE payments SET ${cols.join(',')} WHERE id=? AND company_id=?`, ...vals, p.id, req.company.id);
     const affected = new Set([p.invoice_id, next.invoice_id]);

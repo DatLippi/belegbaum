@@ -10,6 +10,7 @@
  */
 const { xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory, TAX_EXEMPTION } = require('./exports');
 const { serviceDates } = require('./serviceDate');
+const { einvoiceTerms } = require('./cashDiscount');
 
 /** Identifier of the profile EN 16931 (BT-24) and name of the embedded file according to Factur-X 1.0 / ZUGFeRD 2.3. */
 const FACTURX_GUIDELINE = 'urn:cen.eu:en16931:2017';
@@ -144,10 +145,11 @@ function facturxXml(invoice, company, client, items) {
         bank.bic ? `<ram:PayeeSpecifiedCreditorFinancialInstitution><ram:BICID>${bank.bic}</ram:BICID></ram:PayeeSpecifiedCreditorFinancialInstitution>` : ''
       }</ram:SpecifiedTradeSettlementPaymentMeans>`
       : '';
+  const termsText = einvoiceTerms(invoice);
   const terms =
-    has(invoice.terms) || invoice.due_date
+    termsText || invoice.due_date
       ? `
-      <ram:SpecifiedTradePaymentTerms>${has(invoice.terms) ? `<ram:Description>${xmlEscape(invoice.terms)}</ram:Description>` : ''}${
+      <ram:SpecifiedTradePaymentTerms>${termsText ? `<ram:Description>${xmlEscape(termsText)}</ram:Description>` : ''}${
         invoice.due_date ? dateTime('DueDateDateTime', invoice.due_date) : ''
       }</ram:SpecifiedTradePaymentTerms>`
       : '';

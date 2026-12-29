@@ -30,6 +30,8 @@ export const DICT = {
     tax_small_business: 'Steuerbefreiung für Kleinunternehmer nach § 19 UStG. Es wird keine Umsatzsteuer berechnet.',
     total: 'Gesamt',
     amount_paid: 'Bereits bezahlt',
+    cash_discount: 'Skonto',
+    cash_discount_terms: '{percent} % Skonto bei Zahlung bis {date}: {payable} statt {total}.',
     balance: 'Offen',
     // Blocks
     notes: 'Hinweise',
@@ -162,6 +164,8 @@ export const DICT = {
     tax_small_business: 'VAT exemption for small businesses (section 19 of the German VAT Act, UStG). No VAT is charged.',
     total: 'Total',
     amount_paid: 'Amount paid',
+    cash_discount: 'Cash discount',
+    cash_discount_terms: '{percent} % cash discount for payment by {date}: {payable} instead of {total}.',
     balance: 'Balance',
     notes: 'Notes',
     terms: 'Payment terms',

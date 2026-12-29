@@ -279,7 +279,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
     req.company.id
   );
   const payments = await db.all(
-    `SELECT p.number, p.payment_date, p.amount, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.number, p.payment_date, p.amount, p.cash_discount, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date`,
     c.id,
     req.company.id

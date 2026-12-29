@@ -172,6 +172,8 @@ und – nur bei Entwürfen – Löschen.
 3. **Umsätze zuordnen.** „Automatisch zuordnen“ sucht Rechnungsnummer und Betrag im Verwendungszweck und bucht passende
    Zahlungen. Den Rest ordnest du je Zeile von Hand zu.
 
+Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt zum Skonto](#skonto-im-einzelnen).
+
 ## Kapitel 6: Mahnwesen
 
 ![Mahnwesen: fällige Mahnungen mit Tagen über Fälligkeit und nächster Stufe](media/tutorial/10-mahnwesen.png)
@@ -244,8 +246,9 @@ und – nur bei Entwürfen – Löschen.
 
 **Vorschau, nicht steuerlich geprüft.** Sprich Konten und den ersten Import mit deiner Steuerberatung ab.
 
-- **Enthalten** sind ausgestellte Rechnungen, Gutschriften und Ausgaben des Zeitraums. Entwürfe, Proforma-Rechnungen und
-  stornierte Rechnungen fehlen, Zahlungen ebenso. Fremdwährungsrechnungen rechnet Belegbaum mit dem Kurs der Rechnung um.
+- **Enthalten** sind ausgestellte Rechnungen, Gutschriften, Ausgaben und gewährtes Skonto des Zeitraums. Entwürfe,
+  Proforma-Rechnungen und stornierte Rechnungen fehlen, Zahlungen ebenso. Fremdwährungsrechnungen rechnet Belegbaum mit dem
+  Kurs der Rechnung um.
 - **Bruttobeträge:** Jede Rechnung ergibt eine Buchung je Steuersatz, Forderungen an Erlöse. DATEV rechnet die
   Umsatzsteuer über das Automatikkonto selbst heraus. Bei Ausgaben steht dafür der Steuerschlüssel 9 (19 %) oder
   8 (7 %) in der Buchung.
@@ -258,6 +261,9 @@ und – nur bei Entwürfen – Löschen.
 - **Kleinunternehmer:** Rechnungen nach § 19 UStG laufen auf 8192 (SKR 03) oder 4184 (SKR 04), Ausgaben ohne Steuerschlüssel.
 - **Konten:** Unter „DATEV-Konten“ wählst du SKR 03 oder SKR 04. Leere Felder nutzen das graue Standardkonto. Alle Ausgaben
   laufen auf ein Konto; Lieferant und Kategorie stehen im Buchungstext, damit die Kanzlei umbuchen kann.
+- **Skonto** bucht Belegbaum am Tag der Zahlung auf die Konten für gewährte Skonti: 8736 (19 %), 8731 (7 %) und 8730 (ohne
+  Steuer) im SKR 03, 4736, 4731 und 4730 im SKR 04; Reverse Charge und EU-Umsätze haben eigene. Diese Konten sind fest. Die Zahlung selbst fehlt im
+  Stapel. Sag deiner Steuerberatung, dass das Skonto schon gebucht ist, sonst zieht sie es beim Buchen des Kontoauszugs ein zweites Mal ab.
 - **Zeitraum:** höchstens ein Kalenderjahr je Datei, weil die Buchungszeilen nur Tag und Monat enthalten. Ein abweichendes
   Wirtschaftsjahr wird nicht unterstützt.
 - **Nicht buchbare Belege** nennt Belegbaum nach dem Laden mit Grund: andere Steuersätze als 19 %, 7 % und 0 %, Belege in
@@ -365,6 +371,44 @@ Vordruck und Anleitung zur Anlage EÜR
 [2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2025-08-29-anlage-EUER-2025.pdf?__blob=publicationFile&v=3)
 (BMF-Schreiben vom 29.08.2025), gelesen am 28.12.2026.
 
+### Skonto im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Sprich die Zahlen mit deiner Steuerberatung ab.
+
+Skonto ist ein Abzug für schnelle Zahlung, zum Beispiel 2 % innerhalb von 10 Tagen.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Skonto. Ab Werk ist der Schalter aus. Trägst du dort Satz und Frist ein,
+  übernehmen neue Rechnungen beides, auch wiederkehrende und aus Angeboten erzeugte. Vorhandene Rechnungen bleiben, wie sie sind.
+- **Auf der Rechnung:** Satz (bis 50 %) und Frist in Tagen ab Rechnungsdatum änderst du je Rechnung; ein leerer Satz heißt kein Skonto. PDF,
+  Kundenportal und öffentlicher Link nennen den letzten Tag und den ermäßigten Betrag. XRechnung und ZUGFeRD enthalten das Skonto
+  in der amtlichen Schreibweise, die Rechnungsprogramme auslesen können. Steht in deinen Zahlungsbedingungen „ohne Abzug“, warnt der Editor.
+- **Zahlung erfassen:** „Betrag“ ist das Geld, das ankam. Den Abzug trägst du bei „Abgezogenes Skonto“ ein; „Beträge mit Skonto
+  eintragen“ füllt beides aus. Zusammen begleichen sie die Rechnung. Zieht ein Kunde zu spät oder zu viel ab, entscheidest du, ob
+  du das annimmst. Ohne Eintrag bleibt der Rest offen und kommt ins Mahnwesen.
+- **Bankabgleich:** „Automatisch zuordnen“ erkennt den ermäßigten Betrag, wenn er innerhalb der Frist eingeht und vorher
+  nichts gezahlt wurde. Bei allen anderen Umsätzen kannst du den Rest beim Zuordnen von Hand als Skonto buchen.
+- **Umsatzsteuer:** Mit dem Skonto sinkt auch die Umsatzsteuer, und zwar im Zeitraum der Zahlung, nicht in dem der Rechnung. Der
+  Umsatzsteuer-Bericht zieht beides dort ab und nennt den Betrag. Bei mehreren Steuersätzen verteilt sich das Skonto im
+  Verhältnis der Rechnung. Eine berichtigte Rechnung brauchst du nicht. Die EÜR-Übersicht zählt nur das Geld, das ankam.
+- **Gutschrift:** Schreibst du eine Rechnung gut, bei der Skonto abgezogen wurde, zieht Belegbaum es in der Gutschrift ab. So
+  bekommt der Kunde nur zurück, was er gezahlt hat.
+- **CSV-Import von Zahlungen:** Die Spalte „Skonto“ ist freiwillig.
+
+**Grenzen:** Es gibt eine Stufe je Rechnung, also nicht „3 % in 7 Tagen, 2 % in 14 Tagen“. Skonto gilt immer für den ganzen
+Rechnungsbetrag. Auf Anzahlungsrechnungen, Gutschriften und Proforma-Rechnungen gibt es keins. Online-Zahlungen über Stripe und
+PayPal ziehen den vollen Betrag ein. Skonto, das du selbst bei Lieferanten abziehst, erfasst Belegbaum nicht.
+
+Durchgerechnet: Eine Rechnung vom 20.03. über 100 € netto lautet auf 119 €. Bei 2 % Skonto zahlt der Kunde am 02.04. nur
+116,62 €. Die 2,38 € Abzug sind 2,00 € netto und 0,38 € Umsatzsteuer. Im März stehen 19,00 € Umsatzsteuer im Bericht, im April
+werden 0,38 € abgezogen.
+
+Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.html) und
+[§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html), der
+[Umsatzsteuer-Anwendungserlass](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf)
+(Stand 13.11.2026, Abschnitte 10.3, 14.5 und 17.1), die
+[XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
+DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
+
 ## Kapitel 11: Team und Zugänge
 
 1. **Teammitglied einladen.** Einstellungen → Team & Mandanten → „Mitglied“: E-Mail-Adresse und Rolle (Admin,
@@ -397,6 +441,10 @@ Testzugängen ausprobieren, siehe [`zahlungen.md`](zahlungen.md).
 **Ich bin Kleinunternehmer (§ 19 UStG).** Schalte es unter Einstellungen → Firma & Nummern → Kleinunternehmer ein. Ab dann
 haben neue Belege keine Umsatzsteuer, und der Hinweis auf die Steuerbefreiung steht von selbst darauf. Was dabei zu
 beachten ist, steht im [Abschnitt für Kleinunternehmer](#kleinunternehmer-im-einzelnen).
+
+**Mein Kunde hat Skonto abgezogen, jetzt ist ein Rest offen.** Schalte Skonto unter Einstellungen → Firma & Nummern ein. Lösch
+dann die Zahlung unter Finanzen → Zahlungen und erfass sie neu, diesmal mit dem Abzug bei „Abgezogenes Skonto“. Mehr dazu
+steht im [Abschnitt zum Skonto](#skonto-im-einzelnen).
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen

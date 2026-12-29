@@ -3,7 +3,8 @@
 const express = require('express');
 const db = require('../db');
 const { generateInvoicePdf, generateQuotePdf, createPdfCache } = require('../pdfService');
-const { deriveInvoiceStatus } = require('../utils');
+const { deriveInvoiceStatus, openAmount } = require('../utils');
+const { discountOffer } = require('../cashDiscount');
 const { acceptQuote, getInvoiceForEinvoice } = require('../documents');
 const { publicCompany, publicClient, customerDocument, customerItem } = require('../redact');
 const { rateLimit, limitKeyIp, contentDisposition } = require('../http');
@@ -57,7 +58,8 @@ router.get('/invoice/:token', async (req, res) => {
     // conditional: do not overwrite a parallel cancellation or the like
     await db.run(`UPDATE invoices SET status='viewed' WHERE id=? AND status='sent'`, inv.id);
   }
-  inv.balance = Math.round((inv.total - inv.amount_paid) * 100) / 100;
+  inv.balance = openAmount(inv);
+  inv.cash_discount = discountOffer(inv);
   inv.effective_status = deriveInvoiceStatus(inv);
   res.json({ data: { invoice: customerDocument(inv), company: publicCompany(company), client: publicClient(client), items: items.map(customerItem) } });
 });

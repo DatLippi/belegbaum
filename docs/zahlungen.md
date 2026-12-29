@@ -14,6 +14,7 @@ abgenommen. Diese Anleitung beschreibt den Test mit Sandbox-Zugängen auf einer 
   `bank_transfer`; dort fehlen Stripe und PayPal ganz.
 - Die Anbieter stellen Webhooks an `POST /api/pay/webhook/<id>/<schlüssel>` zu, ohne Anmeldung. Belegbaum prüft den
   zufälligen Schlüssel in der URL und zusätzlich die Stripe-Signatur bzw. die PayPal-Webhook-Verifikation.
+- Online-Zahlungen ziehen immer den vollen offenen Betrag ein, auch wenn auf der Rechnung Skonto vereinbart ist.
 - Webhook-Adressen und Anbieter-Geheimnisse sind vertraulich. Sie erscheinen nur für Eigentümer und Admins unter
   *Einstellungen → Zahlungen & Bank → Zahlungsanbieter*, nicht in Logs oder Token-Antworten. Gespeichert werden sie
   verschlüsselt.

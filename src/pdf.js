@@ -135,6 +135,7 @@ function createContext(pdf, doc, { company, client, items, logo, accent: accentO
     theme: THEMES[isDesign(design) ? design : DEFAULT_DESIGN],
     isQuote: doc.kind === 'quote',
     tr: translator(locale),
+    percent: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 2 }),
     num: (n) => (Number(n) || 0).toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     dfmt: (d) => {
       if (!d) return '';
@@ -336,6 +337,7 @@ function drawTotals(ctx) {
   }
   if (!isQuote && doc.amount_paid > 0) {
     line(tr('amount_paid'), `- ${num(doc.amount_paid)} ${currency}`);
+    if (doc.cash_discount_taken > 0) line(tr('cash_discount'), `- ${num(doc.cash_discount_taken)} ${currency}`);
     line(tr('balance'), `${num(doc.balance)} ${currency}`, { bold: true, color: dark, gap: t.totalGap });
   }
   y += 12;
@@ -344,7 +346,7 @@ function drawTotals(ctx) {
 
 /** Text blocks: terms, bank details, tax note, notes, footer text. */
 function drawTextBlocks(ctx) {
-  const { pdf, doc, company, theme, tr, gray, dark } = ctx;
+  const { pdf, doc, company, theme, tr, num, gray, dark, currency } = ctx;
   const { regular, bold } = theme.fonts;
   const size = theme.text.size;
   const textBlock = (label, value) => {
@@ -358,6 +360,11 @@ function drawTextBlocks(ctx) {
     ctx.y += 12 + pdf.heightOfString(value, { width: 495 }) + 10;
   };
   textBlock(tr('terms'), doc.terms);
+  // Stated on the document because it was agreed in advance (§ 14 Abs. 4 Nr. 7 UStG)
+  if (doc.cash_discount) {
+    const { percent, until, payable } = doc.cash_discount;
+    textBlock(tr('cash_discount'), tr('cash_discount_terms', { percent: ctx.percent(percent), date: ctx.dfmt(until), payable: `${num(payable)} ${currency}`, total: `${num(doc.total)} ${currency}` }));
+  }
   if (company.bank_details) textBlock(tr('bank_details'), company.bank_details);
   const taxKey = { reverse_charge: 'tax_reverse_charge', intra_eu: 'tax_intra_eu', export: 'tax_export', small_business: 'tax_small_business' }[doc.tax_mode];
   if (taxKey) textBlock(tr('tax_notice'), tr(taxKey));

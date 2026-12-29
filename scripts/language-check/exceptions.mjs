@@ -220,6 +220,16 @@ export const exceptions = [
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
     reason: 'web addresses of the official sources for § 19 UStG',
   },
+  {
+    files: ['src/cashDiscount.js'],
+    words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'aktuell', 'tage', 'prozent'],
+    reason: 'web addresses of the official sources and the official notation of a cash discount in the XRechnung (BR-DE-18)',
+  },
+  {
+    files: ['public/js/cashDiscount.js'],
+    words: ['ohne', 'jeden', 'netto'],
+    reason: 'finds payment terms written by the user that rule out a cash discount',
+  },
   // --- Scripts for checks ---
   {
     files: ['scripts/einvoice-samples.js', 'scripts/perf-seed.js', 'scripts/ui-smoke.mjs', 'scripts/loadtest.mjs'],

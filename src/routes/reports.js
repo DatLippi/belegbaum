@@ -6,7 +6,7 @@ const { round, log, businessToday } = require('../utils');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
-const { vatByRate } = require('../taxReport');
+const { vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
 const { assertCan } = require('../permissions');
 const router = express.Router();
@@ -255,7 +255,7 @@ router.get('/tax-summary', async (req, res) => {
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const { from, to } = dateRange(req.query);
-  const rows = await vatByRate(cid, from, to);
+  const { rows, cash_discount } = await vatSummary(cid, from, to);
   const expenseTax = round(
     (await db.get(
       // No input tax for the time as a small business (§ 19, § 15 (2) UStG)
@@ -270,7 +270,7 @@ router.get('/tax-summary', async (req, res) => {
     )).v
   );
   const totals = rows.reduce((a, r) => ({ net: round(a.net + r.net), tax: round(a.tax + r.tax) }), { net: 0, tax: 0 });
-  res.json({ data: { from, to, rows, totals, expenseTax, currency: req.company.currency } });
+  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, currency: req.company.currency } });
 });
 
 /** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */

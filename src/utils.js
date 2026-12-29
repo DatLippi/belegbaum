@@ -5,6 +5,10 @@ const db = require('./db');
 
 const round = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+/** Open amount of an invoice row: total less the payments and the cash discount taken with them. */
+const openAmount = (invoice) =>
+  round((Number(invoice.total) || 0) - (Number(invoice.amount_paid) || 0) - (Number(invoice.cash_discount_taken) || 0)) + 0; // + 0 turns -0 into 0
+
 /** Normalise an email address (trimmed, lower case) – the basis for login, duplicates and matching admins. */
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
@@ -313,7 +317,7 @@ function planLockChange(company, requested, { isOwner = false, viaApiToken = fal
 function deriveInvoiceStatus(invoice) {
   if (invoice.status === 'draft') return 'draft';
   if (invoice.status === 'cancelled') return 'cancelled';
-  if (invoice.amount_paid >= invoice.total - 0.005 && invoice.total > 0) return 'paid';
+  if (openAmount(invoice) <= 0 && invoice.total > 0) return 'paid';
   if (invoice.amount_paid > 0) return 'partial';
   if (invoice.status === 'viewed') return 'viewed';
   if (invoice.due_date && String(invoice.due_date).slice(0, 10) < businessToday()) return 'overdue';
@@ -350,6 +354,7 @@ function isIsoDate(s) {
 module.exports = {
   isIsoDate,
   round,
+  openAmount,
   normalizeEmail,
   emptyToNull,
   calculateTotals,

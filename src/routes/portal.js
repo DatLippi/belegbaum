@@ -8,7 +8,8 @@ const { requirePortalAuth, revokePortalSession, signPortalToken, bumpTokenVersio
 const totp = require('../totp');
 const { publicCompany, customerDocument } = require('../redact');
 const { generateInvoicePdf, generateQuotePdf } = require('../pdfService');
-const { deriveInvoiceStatus, round, log } = require('../utils');
+const { deriveInvoiceStatus, openAmount, round, log } = require('../utils');
+const { discountOffer } = require('../cashDiscount');
 const { acceptQuote, getInvoiceForEinvoice } = require('../documents');
 const payments = require('../payments');
 const onlinePayments = require('../onlinePayments');
@@ -326,7 +327,7 @@ router.get('/summary', requirePortalAuth, async (req, res) => {
 
 router.get('/invoices', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, balance, currency, invoice_type
+    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type
      FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC`,
     req.portalClient.id
   );
@@ -343,7 +344,8 @@ async function ownInvoice(req, id) {
   const inv = await db.get("SELECT * FROM invoices WHERE id=? AND client_id=? AND status NOT IN ('draft','cancelled')", id, req.portalClient.id);
   if (!inv) return null;
   inv.items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
-  inv.balance = round(inv.total - inv.amount_paid);
+  inv.balance = openAmount(inv);
+  inv.cash_discount = discountOffer(inv);
   inv.effective_status = deriveInvoiceStatus(inv);
   return inv;
 }
@@ -351,7 +353,7 @@ async function ownInvoice(req, id) {
 router.get('/invoices/:id', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-  inv.payments = await db.all('SELECT number, payment_date, amount, method FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, inv.company_id);
+  inv.payments = await db.all('SELECT number, payment_date, amount, cash_discount, method FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, inv.company_id);
   inv.payment_pending = (await onlinePayments.pendingByInvoice(inv.company_id, [inv.id])).has(inv.id);
   res.json({ data: customerDocument(inv) });
 });
@@ -468,7 +470,7 @@ router.put('/profile', requirePortalAuth, async (req, res) => {
 
 router.get('/payments', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT p.number, p.payment_date, p.amount, p.method, i.number AS invoice_number
+    `SELECT p.number, p.payment_date, p.amount, p.cash_discount, p.method, i.number AS invoice_number
      FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id WHERE p.client_id=? ORDER BY p.payment_date DESC`,
     req.portalClient.id
   );
