@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:a483acbcbedf -->
+<!-- translated-from: README.md sha256:eaf77c1d96aa -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -50,7 +50,8 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
   sugestões de conciliação que indicam o motivo) e on-line por
   Stripe ou PayPal (**experimental**).
 - **Cobrança de inadimplência** com níveis, taxas e juros de mora.
-- **Despesas e fornecedores**, também recorrentes. **Projetos, tarefas e registro de horas**, faturáveis.
+- **Despesas e fornecedores**, também recorrentes. Fotografe os recibos com o celular ou receba-os de uma caixa de correio; uma
+  lista mostra quais ainda faltam. **Projetos, tarefas e registro de horas**, faturáveis.
 - **Ferramentas GoBD**: cadeia de hashes, arquivo de documentos de gravação única, bloqueio de período, verificação de
   integridade, exportação de auditoria e um modelo para a documentação do procedimento.
 - **Pequenas empresas (§ 19 UStG)**, **desconto por pagamento antecipado (Skonto)** com a correção do IVA, **resumo de receitas e despesas por data de pagamento (EÜR)** nas linhas do formulário

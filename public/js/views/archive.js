@@ -13,7 +13,7 @@ const statusLabel = (s) => STATUS_LABEL[s] || s;
 /** Time stamp in the notation of the interface language. */
 const dateTime = (v) => new Date(v).toLocaleString(getAdminLocale() === 'en' ? 'en-GB' : 'de-DE');
 const downloadArchived = (key) =>
-  downloadPdf(`/audit/archive/${key}/pdf`, (blob) => `${at('archive.file.download_name', { key: key.replace(/\//g, '-') })}.${/xml/.test(blob.type) ? 'xml' : 'pdf'}`).catch((e) => toast(e.message, 'error'));
+  downloadPdf(`/audit/archive/${key}/pdf`, (blob) => `${at('archive.file.download_name', { key: key.replace(/\//g, '-') })}.${/xml|jpeg|png|webp/.exec(blob.type)?.[0] || 'pdf'}`).catch((e) => toast(e.message, 'error'));
 
 export async function renderArchive(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;

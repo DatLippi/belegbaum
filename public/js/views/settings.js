@@ -659,6 +659,8 @@ async function renderEinvoiceInbox(body) {
             <div class="field"><label>${cfg.password_set ? at('settings.inbox.password_set') : at('settings.inbox.password')}</label><input type="password" name="password" placeholder="••••••" autocomplete="off"></div>
           </div>
           <div class="field"><label>${at('settings.inbox.folder')}</label><input name="folder" value="${cfg.folder}" placeholder="${at('settings.inbox.folder_ph')}"></div>
+          <div class="field"><label class="inline"><input type="checkbox" name="receipt_drafts" style="width:auto" aria-describedby="inbox-drafts-hint" ${cfg.receipt_drafts ? 'checked' : ''}> ${at('settings.inbox.receipt_drafts')}</label>
+            <small class="muted" id="inbox-drafts-hint">${at('settings.inbox.receipt_drafts_hint')}</small></div>
           <div class="btn-group">
             <button class="btn primary" type="submit">${at('common.action.save')}</button>
             <button class="btn" type="button" id="inbox-test">${at('settings.inbox.test')}</button>
@@ -692,6 +694,7 @@ async function renderEinvoiceInbox(body) {
     const data = formToObject(e.target);
     data.enabled = e.target.elements.namedItem('enabled').checked;
     data.secure = e.target.elements.namedItem('secure').checked;
+    data.receipt_drafts = e.target.elements.namedItem('receipt_drafts').checked;
     try {
       await api.put('/einvoice-inbox', data);
       toast(at('settings.inbox.toast.saved'), 'success');
@@ -707,7 +710,7 @@ async function renderEinvoiceInbox(body) {
   $('#inbox-run', body).onclick = async () => {
     try {
       const res = (await api.post('/einvoice-inbox/run', {})).data;
-      toast(at('settings.inbox.toast.run_result', { imported: res.imported, duplicates: res.duplicates, skipped: res.skipped, failed: res.failed }), res.failed ? 'error' : 'success');
+      toast(at('settings.inbox.toast.run_result', { imported: res.imported, drafts: res.drafts, duplicates: res.duplicates, skipped: res.skipped, failed: res.failed }), res.failed ? 'error' : 'success');
     } catch (err) {
       toast(err.message, 'error');
     } finally {

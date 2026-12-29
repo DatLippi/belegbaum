@@ -62,13 +62,14 @@ function plainMessage(uid) {
  * running: `download()` in the middle of the fetch loop fails (on a real mailbox with "Connection not available").
  * Returns a function for resetting.
  */
-function stubImap(messages, { uidValidity = 1 } = {}) {
+function stubImap(messages, { uidValidity = 1, breakAt = 0 } = {}) {
   // For the test only: imitate the library's method signatures loosely (`any`), check our own logic, not its types.
   const proto = /** @type {any} */ (require('imapflow').ImapFlow.prototype);
   const originals = { connect: proto.connect, getMailboxLock: proto.getMailboxLock, fetch: proto.fetch, download: proto.download, logout: proto.logout, close: proto.close };
   proto.connect = async function () {};
   proto.getMailboxLock = async function (path) {
-    this.mailbox = { path, exists: messages.length, uidValidity };
+    this.usable = true;
+    this.mailbox = { path, exists: messages.length, uidValidity, uidNext: Math.max(0, ...messages.map((m) => m.uid)) + 1 };
     return { release() {} };
   };
   let fetching = false;
@@ -82,6 +83,10 @@ function stubImap(messages, { uidValidity = 1 } = {}) {
   };
   proto.download = async function (uid, part) {
     if (fetching) throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' });
+    if (uid === breakAt) {
+      this.usable = false;
+      throw new Error('Connection not available');
+    }
     const msg = messages.find((m) => m.uid === uid);
     const buf = (msg && msg.attachments[part]) || Buffer.alloc(0);
     return { meta: {}, content: Readable.from([buf]) };
@@ -216,6 +221,70 @@ test('POST /run: mail with an attachment that cannot be read counts as a failure
   assert.equal(cfg.recent_failures.length, 1);
   assert.equal(cfg.recent_failures[0].subject, 'Kaputte Rechnung');
   assert.ok(cfg.recent_failures[0].error);
+});
+
+test('POST /run: PDFs and pictures without an e-invoice become a draft, only if switched on', opts, async () => {
+  const mail = (uid, files, internalDate = new Date()) => ({
+    uid,
+    internalDate,
+    envelope: { subject: 'Quittung', from: [{ name: 'Baumarkt', address: 'kasse@baumarkt.example' }], date: new Date('2026-10-01T08:00:00Z'), messageId: `<${uid}@baumarkt.example>` },
+    bodyStructure: { type: 'multipart/mixed', childNodes: files.map((f, i) => ({ part: String(i + 1), disposition: 'attachment', size: 50000, type: f.type, dispositionParameters: { filename: f.name } })) },
+    attachments: Object.fromEntries(files.map((f, i) => [i + 1, f.content])),
+  });
+  const pdf = { type: 'application/pdf', name: 'quittung.pdf', content: Buffer.from('%PDF-1.4 receipt') };
+  const photo = { type: 'image/jpeg', name: 'foto.jpg', content: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]) };
+  const brokenXml = { type: 'application/xml', name: 'kaputt.xml', content: Buffer.from('<nicht-xrechnung/>') };
+  const xml = { type: 'application/xml', name: 'rechnung.xml', content: Buffer.from(xrechnung({ number: 'BB-2026-501', invoice_date: '2026-09-21', due_date: '2026-10-04', currency: 'EUR', tax_mode: 'standard' }, seller, buyer, items)) };
+  const run = async (messages, uidValidity, more = {}) => {
+    const restore = stubImap(messages, { uidValidity, ...more });
+    try {
+      const res = await owner.post('/api/einvoice-inbox/run');
+      return res.data.data || res.status;
+    } finally {
+      restore();
+    }
+  };
+  const expenses = async () => (await owner.get('/api/expenses')).data.count;
+  const before = await expenses();
+
+  await owner.put('/api/einvoice-inbox', { receipt_drafts: false });
+  const off = await run([mail(1, [pdf]), mail(2, [photo])], 10);
+  assert.deepEqual([off.drafts, off.failed, off.skipped], [0, 1, 1], 'as before');
+
+  await owner.put('/api/einvoice-inbox', { receipt_drafts: true });
+  const on = await run([mail(1, [pdf, photo]), mail(2, [photo, xml]), mail(3, [brokenXml, { ...pdf, content: Buffer.from('%PDF-1.4 other') }])], 11);
+  assert.deepEqual([on.drafts, on.imported, on.failed], [2, 1, 0]);
+  assert.match(on.config.recent_failures.at(-1).subject, /Quittung/, 'the unreadable e-invoice is reported although the PDF is a draft');
+  assert.equal(await expenses(), before + 1, 'only the e-invoice is booked');
+  const drafts = (await owner.get('/api/expenses/drafts')).data.data;
+  assert.deepEqual(drafts.map((d) => d.files.map((f) => f.filename)), [['quittung.pdf', 'foto.jpg'], ['quittung.pdf']]);
+  assert.equal(drafts[0].sender_name, 'Baumarkt');
+
+  const again = await run([mail(1, [pdf, photo])], 12);
+  assert.deepEqual([again.drafts, again.duplicates], [0, 1]);
+
+  const receipt = (n) => ({ ...pdf, content: Buffer.from(`%PDF-1.4 receipt ${n}`) });
+  const old = await run([mail(20, [receipt(20)], new Date('2020-01-01T00:00:00Z'))], 13);
+  assert.deepEqual([old.drafts, old.failed], [0, 1], 'mail from before is no draft');
+  const moved = await run([mail(21, [receipt(21)], new Date('2020-01-01T00:00:00Z'))], 13);
+  assert.equal(moved.drafts, 1, 'an old mail moved into the folder later is');
+
+  const cursor = async () => (await db.get('SELECT last_uid::int AS uid FROM einvoice_inboxes WHERE company_id=?', company.id)).uid;
+  const three = [22, 23, 24].map((n) => mail(n, [receipt(n)]));
+  assert.equal(await run(three, 13, { breakAt: 23 }), 502);
+  assert.equal(await cursor(), 22, 'a broken connection loses no mail');
+  assert.equal((await run(three, 13)).drafts, 2);
+
+  await db.run(`INSERT INTO expense_drafts (company_id, message_id) SELECT ?::int, 'full-' || n FROM generate_series(1, 200) n`, company.id);
+  const late = { ...xml, content: Buffer.from(xml.content.toString().replaceAll('BB-2026-501', 'BB-2026-502')) };
+  const full = await run([mail(30, [receipt(30)]), mail(31, [late])], 13);
+  assert.deepEqual([full.drafts, full.failed, full.imported], [0, 1, 1], 'the e-invoice does not wait');
+  assert.match(full.config.last_error, /Entwürfe/);
+  assert.equal(await cursor(), 24, 'the mail stays in line');
+  await db.run(`DELETE FROM expense_drafts WHERE company_id=? AND message_id LIKE 'full-%'`, company.id);
+  const room = await run([mail(30, [receipt(30)]), mail(31, [late])], 13);
+  assert.deepEqual([room.drafts, room.duplicates, room.config.last_error], [1, 1, '']);
+  assert.equal(await cursor(), 31);
 });
 
 test('POST /run: a connection error is reported and stored in the status, the cursor stays unchanged', opts, async () => {

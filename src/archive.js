@@ -162,6 +162,9 @@ function archiveOriginal(company, entity, record, original, userId, executor) {
   return storeVersion(company, entity, record, original, userId, executor);
 }
 
+/** Writers of the archive wait for each other per company. Transactions that also write the log take this lock first. */
+const lockArchive = (t, companyId) => t.query('SELECT pg_advisory_xact_lock(?, ?)', [companyId, 2]);
+
 function storeVersion(company, entity, record, pdf, userId, executor) {
   const content = snapshot(record);
   const content_hash = hashPayload(content);
@@ -169,7 +172,7 @@ function storeVersion(company, entity, record, pdf, userId, executor) {
   const document_date = record[DOCUMENT_DATE[entity] || 'invoice_date'];
   const number = record.number || record.document_number || '';
   const work = async (t) => {
-    await t.query('SELECT pg_advisory_xact_lock(?, ?)', [company.id, 2]);
+    await lockArchive(t, company.id);
     const lastVersion = await t.get(
       'SELECT version, hash FROM archive_documents WHERE company_id=? AND entity=? AND entity_id=? ORDER BY version DESC LIMIT 1',
       company.id,
@@ -360,6 +363,7 @@ module.exports = {
   archiveDocument,
   archiveDeletion,
   archiveOriginal,
+  lockArchive,
   verifyChain,
   verifyArchive,
   verify,

@@ -11,6 +11,7 @@ const db = require('../db');
 const { MODULE_IDS, forbidden } = require('../permissions');
 const { assertOwned } = require('../ownership');
 const { assertPeriodOpen, log } = require('../utils');
+const receipts = require('../expenseReceipts');
 
 /** Documents whose attachments belong to the accounts: create/delete only in an open period (GoBD). */
 const DOC_DATE = {
@@ -19,6 +20,11 @@ const DOC_DATE = {
   payment: ['payments', 'payment_date'],
   expense: ['expenses', 'expense_date'],
 };
+
+/** Attachments of an expense count as receipts: apps that sync must see the change. */
+async function touchExpense(req, entity, entityId) {
+  if (ownedKind(entity) === 'expense' && entityId) await receipts.touch(db, req.company, entityId);
+}
 
 async function assertDocumentOpen(req, entity, entityId) {
   const d = DOC_DATE[ownedKind(entity)];
@@ -132,6 +138,7 @@ router.post('/', upload.single('file'), async (req, res) => {
       throw e;
     });
   await log(req.company.id, req.user.id, ownedKind(entity) || 'attachment', entityId, 'attachment_added', `Anhang „${req.file.originalname}“ hinzugefügt`);
+  await touchExpense(req, entity, entityId);
   res.status(201).json({ data: await db.get('SELECT * FROM attachments WHERE id=?', info.lastInsertRowid) });
 });
 
@@ -164,6 +171,7 @@ router.delete('/:id', async (req, res) => {
   const filePath = path.join(UPLOAD_DIR, a.filename);
   await db.run('DELETE FROM attachments WHERE id=? AND company_id=?', a.id, req.company.id);
   await log(req.company.id, req.user.id, ownedKind(a.entity) || 'attachment', a.entity_id, 'attachment_deleted', `Anhang „${a.original_name}“ gelöscht`);
+  await touchExpense(req, a.entity, a.entity_id);
   await fs.promises.unlink(filePath).catch(() => {}); // already removed: does not matter
   res.json({ ok: true });
 });

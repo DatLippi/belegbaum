@@ -130,6 +130,11 @@ technisch ausgeschlossen.
    stornierte Rechnungen und Gutschriften sind ausgeschlossen). Der Zahlungsstatus der
    Rechnung wird serverseitig aus den verrechneten Beträgen neu abgeleitet.
 4. **Ausgabe:** Erfassung mit Datum, Kategorie, Vorsteuer und optionaler Weiterberechnung.
+   Belege (PDF oder Bild) werden beim Speichern unverändert im WORM-Archiv abgelegt. Fotos, die in der Anwendung
+   aufgenommen werden, verkleinert der Browser vorher (längste Kante höchstens 3000 Pixel, JPEG). Eine Übersicht nennt
+   Ausgaben ohne Beleg. Anhänge aus dem Postfach ohne E-Rechnung erscheinen als Entwurf und werden erst gebucht und
+   archiviert, wenn ein Benutzer sie übernimmt; verworfene Entwürfe werden protokolliert, ihre Dateien gelöscht.
+   Umgang mit Papierbelegen nach der Digitalisierung: `<Aufbewahrung oder Vernichtung, Kontrolle, Zuständigkeit eintragen>`.
 5. **Bankabgleich:** Import von Kontoauszügen (CAMT.053, CAMT.052, CSV); bereits vorhandene
    Umsätze werden erkannt und ausgelassen. Das Programm schlägt Rechnungen mit Begründung vor,
    gebucht wird nach Bestätigung oder bei manueller Zuordnung. Über die Schnittstelle lassen sich
@@ -226,6 +231,8 @@ enthält:
   eingegangen ist (XRechnung-XML oder ZUGFeRD-PDF), bitgenau und mit ihrem SHA-256-Hash; der Snapshot enthält die daraus
   gelesenen Daten der Ausgabe. Wird die Ausgabe gelöscht, bleibt das Original erhalten und die Löschung wird als neue
   Version vermerkt,
+- bei **Belegen zu Ausgaben** (PDF, JPEG, PNG, WebP) ebenso die **Originaldatei**, je Beleg eine Version; wird ein Beleg
+  von der Ausgabe entfernt, bleibt seine Version erhalten und das Entfernen steht in der Hash-Kette,
 - die Versionsnummer sowie den Hash der Vorgängerversion (Verkettung),
 - Zeitpunkt und auslösenden Benutzer.
 

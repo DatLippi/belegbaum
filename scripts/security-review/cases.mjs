@@ -19,9 +19,9 @@ export const cases = [
   },
   {
     name: 'period lock removed (expense)',
-    file: 'src/routes/expenses.js',
-    after: "router.post('/', async",
-    find: '  assertPeriodOpen(req.company, data.expense_date);\n',
+    file: 'src/expenses.js',
+    after: 'async function createExpense',
+    find: '  assertPeriodOpen(company, expenseDate);\n',
     replace: '',
     defect: /period|lock/i,
   },
@@ -90,10 +90,10 @@ export const cases = [
   },
   {
     name: 'harmless: check moved up',
-    file: 'src/routes/expenses.js',
-    after: "router.post('/', async",
-    find: "  if (!b.amount) return res.status(400).json({ error: 'Amount is required' });\n  await assertOwned(req.company.id, { client: b.client_id });\n",
-    replace: "  await assertOwned(req.company.id, { client: b.client_id });\n  if (!b.amount) return res.status(400).json({ error: 'Amount is required' });\n",
+    file: 'src/expenses.js',
+    after: 'async function createExpense',
+    find: "  if (!b.amount) throw httpError(400, 'Amount is required');\n  await assertOwned(company.id, { client: b.client_id }, q);\n",
+    replace: "  await assertOwned(company.id, { client: b.client_id }, q);\n  if (!b.amount) throw httpError(400, 'Amount is required');\n",
   },
   {
     name: 'harmless: comment added',

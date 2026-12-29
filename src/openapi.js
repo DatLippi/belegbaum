@@ -443,6 +443,7 @@ const schemas = {
       notes: { type: 'string' },
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
+      no_receipt: { type: 'boolean', description: 'The expense has no receipt of its own (e.g. rent under a contract); it is then not reported as missing' },
       payment_date: {
         type: 'string',
         format: 'date',
@@ -460,6 +461,8 @@ const schemas = {
           id: { type: 'integer', readOnly: true },
           vendor_id: { type: 'integer', nullable: true, readOnly: true },
           payment_open: { type: 'boolean', readOnly: true, description: 'Not paid yet' },
+          receipt_count: { type: 'integer', readOnly: true, description: 'Number of attached receipts (without the e-invoice)' },
+          receipt_missing: { type: 'boolean', readOnly: true, description: 'Neither receipt nor e-invoice, and `no_receipt` is not set' },
           einvoice: {
             type: 'object',
             nullable: true,
@@ -668,6 +671,33 @@ const schemas = {
       mime: { type: 'string' },
       size: { type: 'integer', description: 'Bytes (upload at most 15 MB)' },
       created_at: { type: 'string' },
+    },
+  },
+  Receipt: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer' },
+      filename: { type: 'string' },
+      mime: { type: 'string', enum: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], description: 'By content of the file' },
+      size: { type: 'integer', description: 'Bytes (upload at most 15 MB)' },
+      sha256: { type: 'string' },
+      created_at: { type: 'string' },
+      source: { type: 'string', enum: ['archive', 'attachment'], description: '`attachment`: uploaded through `/api/attachments`, download and delete it there' },
+    },
+  },
+  ExpenseDraft: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer' },
+      sender_name: { type: 'string' },
+      sender_address: { type: 'string' },
+      subject: { type: 'string' },
+      received_at: { type: 'string', nullable: true },
+      created_at: { type: 'string' },
+      files: {
+        type: 'array',
+        items: { type: 'object', properties: { id: { type: 'integer' }, filename: { type: 'string' }, mime: { type: 'string' }, size: { type: 'integer' } } },
+      },
     },
   },
   CompanySummary: {
@@ -1278,7 +1308,7 @@ paths['/api/pay/webhook/{id}/{key}'] = {
 crud('/api/expenses', 'Expenses', {
   input: 'ExpenseInput',
   model: 'Expense',
-  query: [...listParams, q('category', 'Category'), q('billable', 'Billable (true/false)')],
+  query: [...listParams, q('category', 'Category'), q('billable', 'Billable (true/false)'), q('receipt', '`missing`: only expenses without a receipt', { type: 'string', enum: ['missing'] })],
   paged: true,
   getOne: false,
   sync: true,
@@ -1334,6 +1364,70 @@ paths['/api/expenses/{id}/einvoice'] = {
     },
   },
 };
+const receiptFile = {
+  200: {
+    description: 'File, shown in the browser',
+    content: Object.fromEntries(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].map((mime) => [mime, { schema: { type: 'string', format: 'binary' } }])),
+  },
+  404: ERR('Not found'),
+};
+paths['/api/expenses/{id}/receipts'] = {
+  get: { tags: ['Expenses'], summary: 'Receipts of an expense', parameters: [p('id')], responses: { 200: out('OK', list(ref('Receipt'))) } },
+  post: {
+    tags: ['Expenses'],
+    summary: 'Attach a receipt (PDF, JPEG, PNG or WebP)',
+    description: 'The file is stored unchanged in the GoBD archive and cannot be deleted from there. The period lock applies to the document date.',
+    parameters: [p('id')],
+    requestBody: { content: { 'multipart/form-data': { schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } } } },
+    responses: {
+      201: out('Attached', one(ref('Receipt'))),
+      400: ERR('No file, another file type or too many receipts'),
+      404: ERR('Expense not found'),
+      409: ERR('This file is already attached'),
+      413: ERR('Larger than 15 MB'),
+      423: ERR('Period locked'),
+    },
+  },
+};
+paths['/api/expenses/{id}/receipts/{receiptId}'] = {
+  get: { tags: ['Expenses'], summary: 'File of a receipt', parameters: [p('id'), p('receiptId')], responses: receiptFile },
+  delete: {
+    tags: ['Expenses'],
+    summary: 'Take a receipt off the expense (the file stays in the GoBD archive)',
+    parameters: [p('id'), p('receiptId')],
+    responses: { 200: out('Removed', ref('Ok')), 404: ERR('Not found'), 423: ERR('Period locked') },
+  },
+};
+paths['/api/expenses/drafts'] = {
+  get: {
+    tags: ['Expenses'],
+    summary: 'Open drafts from the mailbox: PDFs and pictures that are no e-invoice',
+    responses: { 200: out('OK', list(ref('ExpenseDraft'))) },
+  },
+};
+paths['/api/expenses/drafts/{id}'] = {
+  delete: { tags: ['Expenses'], summary: 'Dismiss a draft and delete its files', parameters: [p('id')], responses: { 200: out('Dismissed', ref('Ok')), 404: ERR('Not found or already processed') } },
+};
+paths['/api/expenses/drafts/{id}/files/{fileId}'] = {
+  get: { tags: ['Expenses'], summary: 'File of a draft', parameters: [p('id'), p('fileId')], responses: receiptFile },
+};
+paths['/api/expenses/drafts/{id}/accept'] = {
+  post: {
+    tags: ['Expenses'],
+    summary: 'Record the expense and archive the files of the draft as its receipts',
+    parameters: [p('id')],
+    requestBody: jsonBody(
+      {
+        allOf: [
+          ref('ExpenseInput'),
+          { type: 'object', properties: { file_ids: { type: 'array', items: { type: 'integer' }, description: 'Files to keep; missing = all. The others are deleted' } } },
+        ],
+      },
+      true
+    ),
+    responses: { 201: out('Recorded', one(ref('Expense'))), 400: ERR('Amount missing or no file selected'), 404: ERR('Not found or already processed'), 423: ERR('Period locked') },
+  },
+};
 paths['/api/einvoice-inbox'] = {
   get: {
     tags: ['Expenses'],
@@ -1346,6 +1440,7 @@ paths['/api/einvoice-inbox'] = {
     description:
       'One IMAP mailbox per company from which the scheduler regularly fetches new mails with an XRechnung XML or ZUGFeRD PDF attachment and records them as ' +
       'an expense like an upload (`src/expenseEinvoice.js`). An empty password leaves the stored one unchanged; encrypted via `src/secretBox.js`. ' +
+      'With `receipt_drafts`, PDFs and pictures without an e-invoice become a draft (`/api/expenses/drafts`). ' +
       'Mails without a suitable attachment are skipped; mails WITH an attachment that cannot be read or posted are listed in `recent_failures`.',
     requestBody: jsonBody(
       {
@@ -1358,6 +1453,7 @@ paths['/api/einvoice-inbox'] = {
           username: { type: 'string' },
           password: { type: 'string', description: 'Empty = stored password unchanged' },
           folder: { type: 'string', description: 'Default INBOX' },
+          receipt_drafts: { type: 'boolean', description: 'Take over PDFs and pictures as drafts; on for a new mailbox' },
         },
       },
       true
@@ -1377,7 +1473,7 @@ paths['/api/einvoice-inbox/run'] = {
     tags: ['Expenses'],
     summary: 'Fetch the mailbox now (otherwise only via the scheduler)',
     responses: {
-      200: out('Result ({ imported, duplicates, skipped, failed, config })'),
+      200: out('Result ({ imported, drafts, duplicates, skipped, failed, config })'),
       400: ERR('Mailbox not activated'),
       502: ERR('Connection to the mailbox failed'),
     },
