@@ -40,7 +40,7 @@ Funktionen bleiben sichtbar und zeigen ein Pop-up.
 
 ## Brand Commitments
 
-Name „Belegbaum“. Logo: ein Beleg, der wie ein Baum auf festem Boden steht, einfarbig in Waldgrün oder Weiß. Slogan:
+Name „Belegbaum“. Logo: ein Beleg, der wie ein Baum auf festem Boden steht, einfarbig in Nachtblau oder Weiß. Slogan:
 „Alle Belege, ein Baum.“ / “All your paperwork on one tree.” Schrift: Archivo. Regeln, Dateien und Tonfall stehen in
 `docs/marke.md` (Entscheidung der Maintainer, 2026-12-28). Richtung der
 Oberfläche (Entscheidung der Maintainer, 2026-12-07): warm und eigenständig, eigene Identität.

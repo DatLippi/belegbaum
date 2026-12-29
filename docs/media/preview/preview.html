@@ -6,24 +6,24 @@
 <style>
   @font-face { font-family: Archivo; src: url("../../../public/fonts/archivo-latin.woff2"); font-weight: 100 900; }
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1280px; height: 640px; overflow: hidden; background: #1d5b3e; color: #fff; font-family: Archivo, sans-serif; position: relative; }
+  body { width: 1280px; height: 640px; overflow: hidden; background: #0f1728; color: #fff; font-family: Archivo, sans-serif; position: relative; }
   .text { position: absolute; left: 64px; top: 72px; width: 520px; }
   .brand img { display: block; height: 72px; }
   h1 { margin-top: 44px; font-size: 46px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
   p { margin-top: 18px; font-size: 25px; line-height: 1.35; }
-  ul { margin-top: 28px; padding: 0; list-style: none; font-size: 25px; line-height: 1.7; color: #d6e6db; }
-  li::before { content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 16px; background: var(--c); }
-  .shot { position: absolute; left: 632px; top: 72px; width: 960px; border-radius: 4px; }
+  ul { margin-top: 28px; padding: 0; list-style: none; font-size: 25px; line-height: 1.7; color: #cdd5e5; }
+  li::before { content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 16px; background: #ffc48a; }
+  .shot { position: absolute; left: 632px; top: 72px; width: 960px; border: 1px solid #33405c; border-radius: 12px; }
 </style>
 <div class="text">
   <div class="brand"><img src="../logo/belegbaum-logo-dark.svg" alt="Belegbaum"></div>
   <h1>All your paperwork on one tree.</h1>
   <p>Self-hosted invoicing for small businesses in Germany</p>
   <ul>
-    <li style="--c:#5cb874">XRechnung and ZUGFeRD</li>
-    <li style="--c:#4aa3d8">Payments, dunning, DATEV export</li>
-    <li style="--c:#f2c230">Archive with a hash chain</li>
-    <li style="--c:#c9ccc4">Docker, PostgreSQL, MIT license</li>
+    <li>XRechnung and ZUGFeRD</li>
+    <li>Payments, dunning, DATEV export</li>
+    <li>Archive with a hash chain</li>
+    <li>Docker, PostgreSQL, MIT license</li>
   </ul>
 </div>
 <img class="shot" src="../invoice.png" alt="">
