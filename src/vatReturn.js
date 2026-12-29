@@ -26,11 +26,11 @@
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
-const { addInvoice, splitAmount } = require('./taxReport');
+const { FEE, documentGroups, splitAmount } = require('./taxReport');
 const { revenueKey } = require('./datev');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
-const { isDepositDeduction, addDays, round } = require('./utils');
+const { addDays, round } = require('./utils');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -81,8 +81,6 @@ const UNCLEAR = 'unclear';
 const BY_SUPPLY = ['21', '41'];
 /** Payments before the supply count when they arrive, for all others with the supply. */
 const ADVANCE_COUNTS = ['81', '86', '35', '60'];
-/** Key for dunning fees in the groups per tax rate: they are damages, not a consideration, and not part of the return. */
-const FEE = -1;
 
 const day = (v) => (v ? String(v).slice(0, 10) : '');
 const later = (a, b) => (a > b ? a : b);
@@ -130,19 +128,6 @@ function fieldCode(company, invoice, rate) {
   if ((invoice.tax_mode || 'standard') === 'standard' && isSmallBusiness(company, supplyDay(invoice) || day(invoice.invoice_date))) return { code: '48' };
   const { key, reason } = revenueKey(invoice, 0);
   return reason ? { reason } : { code: ZERO_CODE[key] || UNCLEAR };
-}
-
-/** Net amount and tax per rate of the whole document, dunning fees apart. */
-function documentGroups(invoice, items) {
-  const groups = new Map();
-  addInvoice(groups, invoice, items);
-  const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
-  const fees = factor * items.reduce((s, it) => s + (it.discount_exempt && !isDepositDeduction(it) && !Number(it.tax_rate) && Number(it.line_total) > 0 ? Number(it.line_total) : 0), 0);
-  if (Math.abs(fees) >= 0.005) {
-    groups.get(0).net -= fees;
-    groups.set(FEE, { net: fees, tax: 0 });
-  }
-  return { groups, factor };
 }
 
 /**

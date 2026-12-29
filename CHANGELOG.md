@@ -79,6 +79,11 @@ Notable changes to Belegbaum. Every version has a tag and a
   automatic matching found nothing.
 - CSV imports read `1,234.56` as 1.23 instead of 1234.56.
 - Umlauts in CSV files from older programs (Windows-1252) are read correctly.
+- DATEV export: a dunning fee on a tax-free invoice (reverse charge, EU, export, small business) was posted to the revenue account of
+  that invoice, for EU clients with their VAT ID. It now goes to the account for 0 %. If you have already handed over a period
+  with such a fee, tell your tax adviser.
+- A dunning fee on a deposit invoice was deducted from the final invoice together with the deposit, so the client got it back. The
+  final invoice now deducts the deposit only. Invoices that already exist stay as they are.
 
 ## 0.11.0 – beta (2026-12-29)
 

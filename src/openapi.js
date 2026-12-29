@@ -241,7 +241,7 @@ const schemas = {
       discount: { type: 'number', description: 'Discount in percent', example: 0 },
       discount_exempt: {
         type: 'boolean',
-        description: 'Invoices only: the document discount does not apply to this line. Set for dunning fees. If it is missing in an update, the stored line with the same description keeps its value',
+        description: 'Invoices only: for dunning fees. The document discount does not apply to this line, and at 0 % it counts as a dunning fee, not as a supply: it is left out of the VAT return and of the deduction of a deposit, and the DATEV export posts it to the account for 0 %. If it is missing in an update, the stored line with the same description keeps its value',
       },
     },
   },

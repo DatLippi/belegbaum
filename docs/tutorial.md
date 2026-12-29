@@ -326,8 +326,12 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
   Wirtschaftsjahr wird nicht unterstützt.
 - **Nicht buchbare Belege** nennt Belegbaum nach dem Laden mit Grund: andere Steuersätze als 19 %, 7 % und 0 %, Belege in
   Fremdwährung ohne Kurs (Ausgaben haben nie einen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr., außerdem Umsatzsteuer ans Finanzamt. Gib sie gesondert an die Steuerberatung.
-- **Prüfen lassen:** Anzahlungsrechnungen werden wie normale Rechnungen gebucht, Mahngebühren wie Erlöse mit 0 %,
-  bei steuerfreien Auslandsrechnungen also auf dem Konto dieser Rechnung.
+- **Mahngebühren** laufen immer auf das Konto „Erlöse 0 %“ (8200 im SKR 03, 4200 im SKR 04), auch bei steuerfreien
+  Auslandsrechnungen und bei Kleinunternehmern. Gebühren, die vor Version 0.10 entstanden sind, erkennt Belegbaum nicht;
+  sie laufen weiter auf das Konto der Rechnung.
+  Die Gebühr zu einer Anzahlungsrechnung zieht die Schlussrechnung nicht ab, sie bleibt dort geschuldet.
+- **Prüfen lassen:** Anzahlungsrechnungen werden wie normale Rechnungen gebucht. Kläre auch, ob deine Steuerberatung für
+  Mahngebühren ein eigenes Konto führt.
 
 Grundlage sind die [Formatbeschreibung von DATEV](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)
 (Buchungsstapel, Version 13), die DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026) und die Steuerschlüssel-Tabelle von
