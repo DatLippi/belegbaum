@@ -1,7 +1,7 @@
 # Projektseite
 
-Die Projektseite stellt Belegbaum vor und beantwortet Fragen, nach denen Leute suchen. Sie liegt in `website/` und ist für
-<https://datlippi.github.io/belegbaum/> vorgesehen.
+Die Projektseite stellt Belegbaum vor und beantwortet Fragen, nach denen Leute suchen. Sie liegt in `website/` und steht unter
+<https://datlippi.github.io/belegbaum/>.
 
 ## Entwurf ansehen
 
