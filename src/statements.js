@@ -54,7 +54,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     pdf.font('Helvetica').fontSize(9);
     const entries = [
       // Amounts in the currency of the respective document (not in the company currency across the board)
-      ...invoices.map((i) => ({ date: i.invoice_date, number: i.number, type: i.invoice_type === 'credit' ? 'Gutschrift' : 'Rechnung', amount: i.total, balance: i.balance, cur: i.currency || cur })),
+      ...invoices.map((i) => ({ date: i.invoice_date, number: i.number, type: { credit: 'Gutschrift', proforma: 'Proforma-Rechnung' }[i.invoice_type] || 'Rechnung', amount: i.total, balance: i.balance, cur: i.currency || cur })),
       ...payments.flatMap((p) => {
         const entry = { date: p.payment_date, number: p.number, balance: 0, cur: p.currency || cur };
         return [{ ...entry, type: 'Zahlung', amount: -p.amount }, ...(p.cash_discount > 0 ? [{ ...entry, type: 'Skonto', amount: -p.cash_discount }] : [])];

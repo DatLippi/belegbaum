@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, businessToday, lastMonths } = require('../utils');
+const { invMoney, NOT_PROFORMA, ISSUED, OPEN_ITEMS } = require('../invoiceAmounts');
 const recurring = require('../recurring');
 const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
@@ -40,20 +41,24 @@ router.get('/', async (req, res) => {
   const windowStart = `${months[0]}-01`;
   const none = async () => null;
 
-  // Independent queries in parallel. Invoices: status overview and all invoice key figures from one grouped
-  // query (the subtotals per status, from them the key figures) instead of a pass of its own per key figure.
-  const [byStatus, expRows, clientRow, revByMonth, recentRows, topClients, recentPayments] = await Promise.all([
+  // Independent queries in parallel. Invoices: status overview, revenue and drafts from one grouped query (the
+  // subtotals per status, from them the key figures); open and overdue amounts from the open items.
+  // Money received on a pro forma invoice is revenue received, its total is not a claim.
+  const [byStatus, openSums, expRows, clientRow, revByMonth, recentRows, topClients, recentPayments] = await Promise.all([
     !canInv ? none() : db.all(
-      `SELECT status, COUNT(*) AS count,
-              COALESCE(SUM(total * exchange_rate),0) AS total,
-              COALESCE(SUM(amount_paid * exchange_rate),0) AS paid,
-              COALESCE(SUM(balance * exchange_rate),0) AS balance,
-              COALESCE(SUM(balance * exchange_rate) FILTER (WHERE due_date < ?),0) AS overdue,
-              COALESCE(SUM(amount_paid * exchange_rate) FILTER (WHERE to_char(paid_at,'YYYY-MM') = ?),0) AS paid_month
-       FROM invoices WHERE company_id=? GROUP BY status`,
-      today,
+      `SELECT i.status, COUNT(*) AS count,
+              COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total,
+              COALESCE(SUM(${invMoney('amount_paid')}),0) AS paid,
+              COALESCE(SUM(${invMoney('amount_paid')}) FILTER (WHERE to_char(i.paid_at,'YYYY-MM') = ?),0) AS paid_month
+       FROM invoices i WHERE i.company_id=? GROUP BY i.status`,
       thisMonth,
       cid
+    ),
+    !canInv ? none() : db.get(
+      `WITH ${OPEN_ITEMS}
+       SELECT COALESCE(SUM(amount),0) AS balance, COALESCE(SUM(amount) FILTER (WHERE due_date < ?),0) AS overdue FROM open_items`,
+      cid,
+      today
     ),
     // Expenses per month from the start of the window: yields year, month and chart series from one query
     !canExp ? none() : db.all(
@@ -64,8 +69,8 @@ router.get('/', async (req, res) => {
     ),
     !canCli ? none() : db.get('SELECT COUNT(*) c FROM clients WHERE company_id=? AND archived=false', cid),
     !(canRep && canInv) ? [] : db.all(
-      `SELECT to_char(paid_at,'YYYY-MM') AS m, COALESCE(SUM(amount_paid * exchange_rate),0) AS v
-       FROM invoices WHERE company_id=? AND paid_at >= ? GROUP BY 1`,
+      `SELECT to_char(i.paid_at,'YYYY-MM') AS m, COALESCE(SUM(${invMoney('amount_paid')}),0) AS v
+       FROM invoices i WHERE i.company_id=? AND i.paid_at >= ? GROUP BY 1`,
       cid,
       windowStart
     ),
@@ -77,8 +82,9 @@ router.get('/', async (req, res) => {
     // First sum up per client (index on invoices.company_id), then join only the five largest with names
     !(canRep && canInv && canCli) ? [] : db.all(
       `SELECT c.id, c.name, t.total
-       FROM (SELECT client_id, SUM(total * exchange_rate) AS total FROM invoices
-             WHERE company_id=? AND status <> 'cancelled' GROUP BY client_id ORDER BY total DESC, client_id LIMIT 5) t
+       FROM (SELECT i.client_id, SUM(${invMoney('total')}) AS total FROM invoices i
+             WHERE i.company_id=? AND ${ISSUED} GROUP BY i.client_id HAVING SUM(${invMoney('total')}) > 0
+             ORDER BY 2 DESC, i.client_id LIMIT 5) t
        JOIN clients c ON c.id=t.client_id AND c.company_id=?
        ORDER BY t.total DESC, c.id`,
       cid,
@@ -101,7 +107,6 @@ router.get('/', async (req, res) => {
     expenses: round((showExpenses && expMap[m]) || 0),
   }));
   const statusCounts = (byStatus || []).map(({ status, count, total }) => ({ status, count, total }));
-  const OPEN = (s) => !['draft', 'cancelled', 'paid'].includes(s);
   /** Sum of the column `col` over the statuses for which `where(status)` holds; `null` without a read right. */
   const kpi = (col, where) => (byStatus ? round(byStatus.filter((r) => where(r.status)).reduce((s, r) => s + Number(r[col]), 0)) : null);
 
@@ -120,8 +125,8 @@ router.get('/', async (req, res) => {
       currency: req.company.currency,
       kpis: {
         totalRevenue: kpi('paid', (s) => s !== 'cancelled'),
-        openBalance: kpi('balance', OPEN),
-        overdue: kpi('overdue', OPEN),
+        openBalance: openSums ? round(openSums.balance) : null,
+        overdue: openSums ? round(openSums.overdue) : null,
         draftTotal: kpi('total', (s) => s === 'draft'),
         expensesYear: expRows ? expSum(thisYear) : null,
         expensesMonth: expRows ? expSum(thisMonth) : null,
