@@ -127,6 +127,9 @@ Notable changes to Belegbaum. Every version has a tag and a
   the app. Reminders, dunning letters and online payments in the customer portal now ask only for what is left after issued
   credit notes, and for nothing if the credit note covers the invoice. Stored documents stay as they are.
 - The customer portal showed “Pay” on credit notes and pro forma invoices, although they cannot be paid.
+- The customer portal had no menu on phones and tablets: clients saw only the overview and could not reach invoices, quotes,
+  payments or the sign-out. The areas can now also be opened with the keyboard, and the tables appear as cards on narrow screens.
+- On phones and tablets, a tap beside the menu or Esc now closes it, in the administration too.
 - The invoice lists on the client page and in the customer portal show credit notes with negative amounts, like the totals.
 - Drafts and pro forma invoices no longer count as sales by client, top clients or open amounts. Invoices in a foreign currency are
   converted in the sums on the client page, in the list of clients and in the customer portal.

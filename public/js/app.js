@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { mountNotice, mountFeedbackMenuItem } from './instance.js';
-import { $, $$, html, toast, icon, labelStackTables, confirmDialog } from './ui.js';
+import { $, $$, html, toast, icon, labelStackTables, wireDrawer, closeDrawer, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, initDemoButtons } from './onboard.js';
 import { renderDashboard } from './views/dashboard.js';
@@ -243,7 +243,7 @@ async function route() {
   $('#page-title', app).textContent = at(matched.route.titleKey);
   setActiveNav(path);
   $('.layout', app).dataset.area = areaOf(path);
-  $('#sidebar', app)?.classList.remove('open');
+  closeDrawer($('.layout', app));
   view.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   // `data-path` names the route that has been drawn completely (the tutorial waits for it before it highlights a
   // target)
@@ -438,7 +438,7 @@ function renderShell() {
       </aside>
       <div class="main">
         <header class="topbar">
-          <button class="menu-toggle" id="menu-toggle" aria-label="${at('app.topbar.menu')}">${icon('menu')}</button>
+          <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="sidebar" aria-label="${at('app.topbar.menu')}">${icon('menu')}</button>
           <h1 id="page-title">${at('app.nav.dashboard')}</h1>
           <input class="search" id="global-search" type="search" placeholder="${at('app.topbar.search')}" aria-label="${at('app.topbar.search')}">
           <div class="topbar-actions">
@@ -493,7 +493,7 @@ function renderShell() {
   view.addEventListener('input', (e) => {
     if (/** @type {Element} */ (e.target).closest('form') || $('#save-doc', view)) view.dataset.dirty = '1';
   });
-  $('#menu-toggle', app).onclick = () => $('#sidebar', app).classList.toggle('open');
+  wireDrawer($('.layout', app));
   const globalSearch = $('#global-search', app);
   if (globalSearch)
     globalSearch.onkeydown = (e) => {
