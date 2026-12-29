@@ -121,6 +121,7 @@ export default {
     'anleitungen/camt-053-oeffnen/': { title: 'CAMT.053 öffnen und Zahlungen den Rechnungen zuordnen', description: 'Was in einer CAMT.053-Datei steht, wie du sie aus dem Onlinebanking bekommst und Zahlungseingänge kostenlos mit deinen Rechnungen abgleichst.' },
     'handbuch/': { title: 'Handbuch: Belegbaum Schritt für Schritt', description: 'Belegbaum in elf Kapiteln mit Bildern: Firma einrichten, Rechnungen schreiben, Zahlungen zuordnen, mahnen, Monat abschließen.' },
     'selbst-hosten/': { title: 'Belegbaum auf dem eigenen Server einrichten', description: 'Belegbaum auf einem Linux-Server einrichten: Voraussetzungen, ein Befehl für Programm und HTTPS, Updates, Sicherung, Fehlersuche.' },
+    'nas-coolify/': { title: 'Belegbaum auf Synology, Unraid oder Coolify installieren', description: 'Rechnungsprogramm auf dem eigenen NAS: fertige Vorlagen für Synology Container Manager, Unraid und Coolify, mit HTTPS, Updates und Sicherung.' },
   },
   legal: {
     'impressum/': { title: 'Impressum', draft: 'Entwurf: Name, Anschrift und E-Mail-Adresse kommen vor der Veröffentlichung hierher.', contact: 'E-Mail', responsible: 'Angaben gemäß § 5 DDG' },

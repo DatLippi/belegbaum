@@ -22,6 +22,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `docs/architektur.md` | structure, request path, mechanisms, modules, database, typical changes, troubleshooting |
 | `docs/api.md` | REST API: sign-in, rights, resources, conventions |
 | `docs/selbst-hosten.md` | server operation with `deploy/belegbaum-host` (Caddy, one instance per company, internal networks) |
+| `docs/nas-coolify.md` | installation with the templates for Synology, Unraid and Coolify (`deploy/synology`, `deploy/unraid`, `deploy/coolify`) |
 | `docs/betrieb.md` | operation: proxy, database role, secret, environment variables, backup, updates, limits |
 | `docs/zahlungen.md` | Stripe and PayPal in test mode (experimental) |
 | `docs/GoBD-Verfahrensdokumentation.md` | template; filled with company data by `GET /api/audit/verfahrensdokumentation` |
@@ -187,7 +188,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   `einvoice` are green on the current state of `main`; a workflow with a path filter must not become a required check,
   because a skipped workflow stays pending forever.
 - `.github/workflows/install.yml` installs on an empty system with the commands from the README ("Quick start with
-  Docker", first code block) and with `deploy/belegbaum-host`. It runs when files of the installation change and weekly.
+  Docker", first code block), with `deploy/belegbaum-host` and with the templates for Synology, Unraid and Coolify. It runs when
+  files of the installation change and weekly.
   Wait for it before merging such a change; it is not a required check because of its path filter.
 - Two free models that do not come from Anthropic review every pull request for security defects
   (`.github/workflows/security-review.yml`, `scripts/security-review/`, ADR-0014) and write one comment. Read it before

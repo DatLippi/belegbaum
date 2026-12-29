@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d54494d23cec -->
+<!-- translated-from: README.md sha256:a10ca954ca8c -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -109,6 +109,9 @@ deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Requisitos, varias instancias y resolución de problemas: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
+
+Synology, Unraid o Coolify: hay [plantillas con una guía en alemán](docs/nas-coolify.md). Están probadas con Docker
+normal, no en los propios dispositivos.
 
 ## Sin Docker
 

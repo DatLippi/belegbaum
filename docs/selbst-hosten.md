@@ -10,6 +10,9 @@ können mehrere Instanzen laufen, zum Beispiel eine je Firma; sie sehen sich geg
 Befehle und Ausgaben sind seit dem 28.12.2026 englisch. Die früheren deutschen Namen gelten weiter, zum Beispiel in
 Timern ([Liste](betrieb.md#frühere-namen)).
 
+Du hast ein Synology-NAS, einen Unraid-Server oder Coolify? Dafür gibt es
+[eigene Vorlagen](nas-coolify.md).
+
 ## Was du brauchst
 
 - Einen Linux-Server mit öffentlicher IP-Adresse, 1 GB RAM reichen für eine Instanz (je weitere etwa 150 MB), z. B.

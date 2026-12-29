@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d54494d23cec -->
+<!-- translated-from: README.md sha256:a10ca954ca8c -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -107,6 +107,9 @@ deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
 Voraussetzungen, mehrere Instanzen und Fehlersuche: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
+
+Synology, Unraid oder Coolify: Dafür gibt es [Vorlagen mit Anleitung](docs/nas-coolify.md). Geprüft sind sie mit
+gewöhnlichem Docker, nicht auf den Geräten selbst.
 
 ## Ohne Docker
 

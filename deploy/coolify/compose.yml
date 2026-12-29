@@ -1,0 +1,71 @@
+# Belegbaum for Coolify (resource "Docker Compose Empty"). Guide: docs/nas-coolify.md
+#
+# Coolify creates every SERVICE_… value itself and shows it under "Environment Variables". Set an https:// domain for
+# the service `belegbaum` before the first deployment.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: belegbaum
+      POSTGRES_USER: belegbaum
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_DBADMIN}
+    volumes:
+      - belegbaum-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U belegbaum -d belegbaum"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Runs once per deployment and ends: creates the database role of the application, which has no superuser rights.
+  db-role:
+    image: ghcr.io/datlippi/belegbaum:${BELEGBAUM_VERSION:-latest}
+    entrypoint: ["sh", "/app/scripts/docker-db-init.sh"]
+    environment:
+      PGHOST: db
+      POSTGRES_DB: belegbaum
+      POSTGRES_USER: belegbaum
+      PGPASSWORD: ${SERVICE_PASSWORD_DBADMIN}
+      PGPASSWORD_APP: ${SERVICE_PASSWORD_DBAPP}
+      BELEGBAUM_APP_ROLE_SQL: /app/scripts/db-app-role.sql
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    exclude_from_hc: true
+
+  belegbaum:
+    image: ghcr.io/datlippi/belegbaum:${BELEGBAUM_VERSION:-latest}
+    depends_on:
+      db-role:
+        condition: service_completed_successfully
+    environment:
+      # Tells the proxy of Coolify to forward the domain to port 3000; no port is published on the server
+      - SERVICE_URL_BELEGBAUM_3000
+      - BELEGBAUM_PUBLIC_URL=${SERVICE_URL_BELEGBAUM}
+      - BELEGBAUM_TRUST_PROXY=1
+      - PGHOST=db
+      - PGDATABASE=belegbaum
+      - PGUSER=belegbaum_app
+      - PGPASSWORD=${SERVICE_PASSWORD_DBAPP}
+      # Encrypts stored access data: never change it later
+      - BELEGBAUM_SECRET=${SERVICE_PASSWORD_64_SECRET}
+      # The first account needs the setup code; everybody else joins by invitation
+      - BELEGBAUM_REGISTRATION=closed
+      - BELEGBAUM_SETUP_CODE=${SERVICE_PASSWORD_SETUPCODE}
+      - BELEGBAUM_BACKUP_INTERVAL_H=24
+      # Stripe/PayPal are experimental: only test keys and sandbox
+      - BELEGBAUM_SANDBOX_ONLY=1
+      # Add further settings from docs/betrieb.md here, one line each
+    volumes:
+      - belegbaum-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  belegbaum-pgdata:
+  belegbaum-data:

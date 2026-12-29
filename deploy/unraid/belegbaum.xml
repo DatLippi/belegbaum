@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>belegbaum</Name>
+  <Repository>ghcr.io/datlippi/belegbaum:latest</Repository>
+  <Registry>https://github.com/DatLippi/belegbaum/pkgs/container/belegbaum</Registry>
+  <Network>belegbaum</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/DatLippi/belegbaum/issues</Support>
+  <Project>https://github.com/DatLippi/belegbaum</Project>
+  <Overview>Self-hosted invoicing for small businesses in Germany: quotes, invoices, e-invoices (XRechnung, ZUGFeRD), dunning, DATEV export. Needs the container belegbaum-db and an HTTPS address from a reverse proxy; signing in over plain HTTP does not work. Guide (German): https://github.com/DatLippi/belegbaum/blob/main/docs/nas-coolify.md</Overview>
+  <Category>Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:3000]</WebUI>
+  <Requires>The container belegbaum-db, the Docker network "belegbaum" and a reverse proxy with HTTPS</Requires>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Port" Target="3000" Default="3000" Mode="tcp" Description="The reverse proxy forwards to this port" Type="Port" Display="always" Required="true" Mask="false"/>
+  <Config Name="Data folder" Target="/app/data" Default="/mnt/user/appdata/belegbaum/data" Mode="rw" Description="Attachments and daily backups" Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Public address" Target="BELEGBAUM_PUBLIC_URL" Default="" Mode="" Description="Address in the browser, with https://" Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Application password" Target="PGPASSWORD" Default="" Mode="" Description="The application password from belegbaum-db" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Secret" Target="BELEGBAUM_SECRET" Default="" Mode="" Description="Encrypts stored access data: 64 random letters and digits. Keep a copy elsewhere and never change it later." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Setup code" Target="BELEGBAUM_SETUP_CODE" Default="" Mode="" Description="About 20 letters and digits. You type it once, when you create the first account." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Registration" Target="BELEGBAUM_REGISTRATION" Default="closed" Mode="" Description="closed: first account with the setup code, everybody else by invitation" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Trust the proxy" Target="BELEGBAUM_TRUST_PROXY" Default="" Mode="" Description="1 only if nothing but the reverse proxy can reach the port; Belegbaum then counts failed sign-ins per device" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Backup interval" Target="BELEGBAUM_BACKUP_INTERVAL_H" Default="24" Mode="" Description="Hours between automatic backups" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Payment providers only in test mode" Target="BELEGBAUM_SANDBOX_ONLY" Default="1" Mode="" Description="Stripe and PayPal are experimental: 1 accepts only test keys and the sandbox" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Database host" Target="PGHOST" Default="belegbaum-db" Mode="" Description="Name of the database container" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Database" Target="PGDATABASE" Default="belegbaum" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Database role" Target="PGUSER" Default="belegbaum_app" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+</Container>
