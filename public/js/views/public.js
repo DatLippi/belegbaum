@@ -5,6 +5,16 @@ import { t, setLocale } from '../i18n.js';
 /** Address lines, empty lines are dropped (`html` escapes the values). */
 const lines = (parts) => parts.filter(Boolean).map((line, i) => html`${i ? raw('<br>') : ''}${line}`);
 
+/** Small business (§ 19 UStG): no VAT on the document. */
+export const withoutVat = (d) => d.tax_mode === 'small_business';
+
+/** How the total of a document comes about, for the public link and the customer portal. */
+export const totalRows = (d, cur) => html`
+          <div class="row"><span>${t('subtotal')}</span><span>${money(d.subtotal, cur)}</span></div>
+          ${d.discount_total > 0 ? html`<div class="row"><span>${t('discount')}</span><span>- ${money(d.discount_total, cur)}</span></div>` : ''}
+          ${withoutVat(d) ? '' : html`<div class="row"><span>${t('tax')}</span><span>${money(d.tax_total, cur)}</span></div>`}
+          <div class="row total"><span>${t('total')}</span><span>${money(d.total, cur)}</span></div>`;
+
 export async function renderPublicDocument(container, kind, token) {
   container.innerHTML = `<div class="boot"><span class="spinner"></span></div>`;
   let payload;
@@ -20,7 +30,7 @@ export async function renderPublicDocument(container, kind, token) {
   const cur = d.currency || company.currency;
   const isQuote = kind === 'quote';
   // Small business (§ 19 UStG): one sum and the note, like the PDF
-  const noVat = d.tax_mode === 'small_business';
+  const noVat = withoutVat(d);
   const docType = isQuote ? t('quote') : t('invoice');
 
   // Public view that can be reached anonymously: all values go through `html` (escaped automatically)
@@ -65,10 +75,7 @@ export async function renderPublicDocument(container, kind, token) {
         </table></div>
 
         <div class="totals-box">
-          <div class="row"><span>${t('subtotal')}</span><span>${money(d.subtotal, cur)}</span></div>
-          ${d.discount_total > 0 ? html`<div class="row"><span>${t('discount')}</span><span>- ${money(d.discount_total, cur)}</span></div>` : ''}
-          ${noVat ? '' : html`<div class="row"><span>${t('tax')}</span><span>${money(d.tax_total, cur)}</span></div>`}
-          <div class="row total"><span>${t('total')}</span><span>${money(d.total, cur)}</span></div>
+          ${totalRows(d, cur)}
           ${!isQuote && d.amount_paid > 0 ? html`<div class="row"><span>${t('amount_paid')}</span><span>- ${money(d.amount_paid, cur)}</span></div>${d.cash_discount_taken > 0 ? html`<div class="row"><span>${t('cash_discount')}</span><span>- ${money(d.cash_discount_taken, cur)}</span></div>` : ''}<div class="row total"><span>${t('balance')}</span><span>${money(d.balance, cur)}</span></div>` : ''}
         </div>
 

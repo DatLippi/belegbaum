@@ -1,12 +1,19 @@
 import { api } from '../api.js';
-import { $, $$, html, raw, money, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon, labelStackTables, wireDrawer } from '../ui.js';
+import { $, $$, html, raw, money, number, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon, labelStackTables, wireDrawer } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
+import { totalRows, withoutVat } from './public.js';
 
 // Portal branding of the company: take only checked values into style/attributes
 const safeColor = (c) => (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(c || '')) ? String(c) : '');
 const safeLogo = (l) => {
   const v = String(l || '');
   return /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(v) || /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : '';
+};
+/** Payment method in the client's language; an unknown value stays as it is. */
+const methodName = (method) => {
+  const key = `method_${method}`;
+  const text = t(key);
+  return text === key ? method : text;
 };
 const brandStyle = (company) => {
   const c = safeColor(company && company.brand_color);
@@ -397,7 +404,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       if (stale()) return;
       view.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('invoices')}</th><th class="num">${t('amount')}</th><th>${t('method')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map((p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${t('cash_discount')} ${money(p.cash_discount, cur)}</div>` : ''}</td><td>${p.method}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
+        <tbody>${rows.length ? rows.map((p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${t('cash_discount')} ${money(p.cash_discount, cur)}</div>` : ''}</td><td>${methodName(p.method)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
       </table></div></div>`;
     } else {
       const c = state.me.client;
@@ -585,14 +592,16 @@ export async function renderPortal(container, query = {}, path = '/portal') {
 
   const openQuote = async (id) => {
     const q = (await api.get(`/portal/quotes/${id}`)).data;
-    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td class="stack-title">${it.description}</td><td class="num">${it.quantity}</td><td class="num">${money(it.unit_price, q.currency)}</td><td class="num">${money(it.line_total, q.currency)}</td></tr>`);
+    const noVat = withoutVat(q);
+    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td class="stack-title">${it.description}</td><td class="num">${number(it.quantity, 2)}</td><td class="num">${money(it.unit_price, q.currency)}</td>${noVat ? '' : html`<td class="num">${it.tax_rate}%</td>`}<td class="num">${money(it.line_total, q.currency)}</td></tr>`);
     const { openModal } = await import('../ui.js');
     openModal({
       title: `${t('quote')} ${q.number}`,
       wide: true,
       bodyHtml: html`
-        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th><th class="num">${t('amount')}</th></tr></thead><tbody>${items}</tbody></table></div>
-        <div class="totals-box"><div class="row total"><span>${t('total')}</span><span>${money(q.total, q.currency)}</span></div></div>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th>${noVat ? '' : html`<th class="num">${t('vat')}</th>`}<th class="num">${t('amount')}</th></tr></thead><tbody>${items}</tbody></table></div>
+        <div class="totals-box">${totalRows(q, q.currency)}</div>
+        ${noVat ? html`<p class="mt-16 mb-0">${t('tax_small_business')}</p>` : ''}
         ${q.status === 'approved' ? html`<p class="mt-16"><span class="badge paid">${t('accepted')}</span> ${date(q.created_at)}</p>` : !quoteAcceptable(q) ? html`<p class="mt-16 muted">${t('quote_not_acceptable')}</p>` : html`
         <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
         <h3 style="font-size:14px">${t('accept_quote')}</h3>
