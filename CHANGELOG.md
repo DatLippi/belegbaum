@@ -36,6 +36,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- Project page (draft): night blue, white and apricot, with a drawn tree whose leaves are documents.
 - “Match automatically” in the interface is now “Review suggestions”. `POST /api/banks/auto-match` books clear matches only: when
   just the name and the amount fit and several invoices qualify, it no longer takes the oldest one but leaves the transaction open.
   Invoices in another currency than the company's are no longer matched.

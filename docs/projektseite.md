@@ -18,7 +18,8 @@ Danach `website/dist/index.html` im Browser öffnen. Ein Server ist nicht nötig
 |---|---|
 | Startseite, Impressum, Datenschutz | `website/texts/de.mjs` und `en.mjs`, Aufbau in `website/layout.mjs` |
 | Anleitungen, Handbuch, Server einrichten | `docs/anleitungen/`, `docs/tutorial.md`, `docs/selbst-hosten.md` |
-| Aussehen | `website/site.css`, Farben und Schrift nach `DESIGN.md` und [`marke.md`](marke.md) |
+| Aussehen | `website/site.css`: Nachtblau, Weiß und Apricot, Schrift nach [`marke.md`](marke.md) |
+| Gezeichneter Baum | `website/tree.mjs`, Namen und Beträge der Belege unter `hero.tree` in den Texten |
 | Bilder der Startseite | `website/images/`, aufgenommen mit `website/take-pictures.mjs` |
 | Versionsnummer | `package.json` |
 
