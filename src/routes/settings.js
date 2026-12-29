@@ -15,6 +15,7 @@ const { requireModule } = require('../permissions');
 const { parseTerms } = require('../cashDiscount');
 const { TAX_MODES, isSmallBusiness } = require('../taxMode');
 const { ACCOUNTS: DATEV_ACCOUNTS, CHARTS: DATEV_CHARTS, isAccount: isDatevAccount } = require('../datev');
+const assets = require('../assets');
 const router = express.Router();
 // Changing company data and starting background jobs belongs to the administration (owner/admin);
 // reading the company data and one's own profile/password stay open to every user.
@@ -38,7 +39,7 @@ const COMPANY_FIELDS = [
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
   'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
-  'cash_basis_report', 'vat_return_report', 'cash_book', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
+  'cash_basis_report', 'vat_return_report', 'cash_book', 'asset_register', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
 ];
 
 /** Value of a switch from JSON or a form. */
@@ -108,7 +109,7 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'cash_book' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'cash_book' || f === 'asset_register' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
         return isOn(b[f]);
       }
       if (['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].includes(f)) return b[f] || null;
@@ -134,6 +135,11 @@ router.put('/company', adminWrite, async (req, res) => {
       if (receipts(after) !== receipts(before)) {
         await log(req.company.id, req.user.id, 'company', req.company.id, 'vat_on_receipts', `Umsatzsteuer nach vereinnahmten Entgelten (§ 20 UStG): ${receipts(before)} → ${receipts(after)}`, t);
       }
+      if (after.asset_register !== before.asset_register) {
+        const state = (c) => (c.asset_register ? 'an' : 'aus');
+        await log(req.company.id, req.user.id, 'company', req.company.id, 'asset_register', `Anlagenverzeichnis: ${state(before)} → ${state(after)}`, t);
+      }
+      if (scheme(after) !== scheme(before) || after.currency !== before.currency) await assets.assertAllCovered(t, after);
       if (scheme(after) === scheme(before)) return;
       await log(req.company.id, req.user.id, 'company', req.company.id, 'small_business', `Kleinunternehmer-Regelung (§ 19 UStG): ${scheme(before)} → ${scheme(after)}`, t);
     });

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:e43c8591db63 -->
+<!-- translated-from: README.md sha256:d2922a9f1356 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -59,7 +59,7 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
   integridad, exportación de auditoría y una plantilla para la documentación del procedimiento.
 - **Pequeñas empresas (§ 19 UStG)**, **descuento por pronto pago (Skonto)** con la corrección del IVA, **cifras para la declaración previa del IVA**
   (Umsatzsteuer-Voranmeldung), **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas de los formularios
-  oficiales, **libro de caja (Kassenbuch)** que recoge por sí solo los pagos en efectivo (no es una caja registradora, sin TSE) y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
+  oficiales, **registro de activos con amortización**, **libro de caja (Kassenbuch)** que recoge por sí solo los pagos en efectivo (no es una caja registradora, sin TSE) y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
   CSV, generador de informes.
 - **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional, inicio de sesión con passkeys.
 - **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.

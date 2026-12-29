@@ -223,6 +223,13 @@ antwortet der Endpunkt mit 409. `vat_on_receipts` stellt auf Ist-Versteuerung um
 die Periodensperre. `tax-summary` bleibt beim Rechnungsdatum und nennt Abweichungen in `other_period`. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
 `import_vat` oder leer) und `vat_case_rate` (19 oder 7). Bei den ersten drei muss `tax_amount` 0 sein.
 
+Anlagenverzeichnis (Vorschau, nicht steuerlich geprüft): `asset_register: true` in den Firmeneinstellungen, dann
+`GET /api/assets?year=2026` für das Verzeichnis mit den Zeilen der Anlage AVEÜR; `format=csv` liefert eine Datei. `POST /api/assets` legt eine
+Anlage an, `POST /api/assets/preview` rechnet dieselben Angaben nur durch. `method` ist `linear`, `declining`, `electric`,
+`immediate`, `pool` oder `digital`; `linear` und `declining` brauchen `useful_life` in Jahren. `expense_id` verbindet die Anlage mit
+ihrer Ausgabe, `GET /api/assets/candidates` nennt passende Ausgaben. Ein Abgang steht in `disposed_on` und `disposal_kind` (`sold`,
+`scrapped`, `withdrawn`). Ändert eine Eingabe Beträge eines ganz gesperrten Jahres, antwortet der Aufruf mit 423, ausgeschaltet mit 409.
+
 Kassenbuch (Vorschau, nicht steuerlich geprüft): `cash_book: true` in den Firmeneinstellungen, dann einmalig
 `POST /api/cash-book/start` mit `amount` und `date`. `GET /api/cash-book?period=2026-12` oder `period=2026` liefert Einträge und
 Bestand, `format=csv` eine Datei. `POST /api/cash-book/entries` bucht Einlagen, Entnahmen und Bankwege (`kind`: `private_in`,

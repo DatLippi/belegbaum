@@ -246,6 +246,21 @@ export const exceptions = [
     reason: 'web addresses of the official sources for the cash book',
   },
   {
+    files: ['src/assets.js', 'src/routes/assets.js'],
+    kinds: ['string'],
+    reason: 'values in the hash chain, and columns and values of the asset register as a CSV file for the German tax adviser',
+  },
+  {
+    files: ['src/depreciation.js', 'src/assets.js', 'public/js/views/assets.js'],
+    words: ['im', 'gewinn', 'steuern', 'weitere', 'tabellen', 'tabelle'],
+    reason: 'web addresses of the official sources for depreciation',
+  },
+  {
+    files: ['src/openapi.js', 'test/assets.test.js', 'CHANGELOG.md'],
+    words: ['aveür'],
+    reason: 'official name of the form for the asset register',
+  },
+  {
     files: ['src/cashDiscount.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'aktuell', 'tage', 'prozent'],
     reason: 'web addresses of the official sources and the official notation of a cash discount in the XRechnung (BR-DE-18)',

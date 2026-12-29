@@ -20,6 +20,8 @@ wird nicht umgeschrieben, sondern durch einen neuen ADR mit Status *Ersetzt durc
 | [0013](0013-update-prozedur-mit-kettennachweis.md) | Update-Prozedur mit Nachweis der Kette: Vorprüfung, Sicherung, Migrationen, Nachprüfung, Glied `system.update`; Serverstart migriert nur darüber | Angenommen |
 | [0014](0014-sicherheitspruefung-durch-fremdes-modell.md) | Sicherheitsprüfung jedes Pull Requests durch ein Modell, das nicht von Anthropic stammt; nur Hinweise, keine Sperre | Angenommen |
 | [0015](0015-kassenbuch-nur-anfuegbar.md) | Kassenbuch als nur anfügbare Tabelle, die Zahlungen und Ausgaben folgt; keine Registrierkasse | Angenommen |
+| [0016](0016-anmeldung-per-passkey.md) | Anmeldung per Passkey als weiterer Weg neben dem Passwort, ohne neue Abhängigkeit | Angenommen |
+| [0017](0017-abschreibung-berechnet.md) | Abschreibungen werden berechnet und nicht gespeichert; ganz gesperrte Jahre behalten ihre Beträge | Angenommen |
 
 Neue ADRs: nächste freie Nummer, Vorlage siehe unten, Eintrag in dieser Tabelle ergänzen.
 

@@ -284,7 +284,7 @@ router.get('/tax-summary', async (req, res) => {
 /** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */
 const CASH_BASIS_COLUMNS = [
   { de: 'Zahlungsdatum', en: 'Payment date', key: 'date' },
-  { de: 'Art', en: 'Type', value: (r, en) => (r.type === 'payment' ? (en ? 'Receipt' : 'Einnahme') : en ? 'Expense' : 'Ausgabe') },
+  { de: 'Art', en: 'Type', value: (r, en) => (r.type === 'payment' ? (en ? 'Receipt' : 'Einnahme') : r.type === 'asset' ? (en ? 'Asset' : 'Anlage') : en ? 'Expense' : 'Ausgabe') },
   { de: 'Beleg', en: 'Document', key: 'number' },
   { de: 'Name', en: 'Name', key: 'name' },
   { de: 'Kategorie', en: 'Category', key: 'category' },

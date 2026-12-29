@@ -604,6 +604,7 @@ const schemas = {
       vat_on_receipts_until: { type: 'string', format: 'date', nullable: true, description: 'Last day, null = no end' },
       cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
       cash_book: { type: 'boolean', description: 'Switches on the cash book (`/api/cash-book`), default false. Cannot be switched off once started. Preview, not reviewed by a tax adviser' },
+      asset_register: { type: 'boolean', description: 'Switches on the asset register (`/api/assets`); the cash basis report then counts depreciation instead of the purchase. Default false. Preview, not reviewed by a tax adviser' },
       cash_book_start: { type: 'string', format: 'date', nullable: true, readOnly: true, description: 'First day of the cash book, set by `POST /api/cash-book/start`' },
       cash_discount_enabled: { type: 'boolean', description: 'Cash discount (Skonto) on invoices and payments, default false. Preview, not reviewed by a tax adviser' },
       cash_discount_percent: { type: 'number', nullable: true, description: 'Usual cash discount in %, taken over into new invoices' },
@@ -1388,6 +1389,102 @@ paths['/api/cash-book/entries/{id}/correct'] = {
     requestBody: jsonBody({ type: 'object', required: ['reason'], properties: { reason: { type: 'string' }, amount: { type: 'number', minimum: 0 } } }, true),
     responses: { 201: out('New entries', one({ type: 'array', items: ref('CashEntry') })), 400: ERR('Invalid input'), 404: ERR('Not found'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
   },
+};
+
+/* --- Asset register --- */
+const amount = (description) => ({ type: 'number', description });
+schemas.AssetInput = {
+  type: 'object',
+  required: ['name', 'kind', 'acquired_on', 'cost', 'method'],
+  properties: {
+    name: { type: 'string' },
+    kind: { type: 'string', enum: ['vehicle', 'office', 'other', 'intangible'], description: 'Group of the form "Anlage AVEÜR"' },
+    acquired_on: { type: 'string', format: 'date', description: 'Day of delivery' },
+    cost: amount('Amount to depreciate: without deductible input tax, with VAT for a small business'),
+    vat_included: amount('VAT in `cost` that cannot be deducted; the limits for low-value assets are net. Default 0'),
+    method: { type: 'string', enum: ['linear', 'declining', 'electric', 'immediate', 'pool', 'digital'], description: 'Equal amounts; declining amounts (§ 7 (2) EStG); electric vehicle (§ 7 (2a)); low-value asset at once (§ 6 (2)); collective item (§ 6 (2a)); computer or software in full in the year of purchase' },
+    useful_life: { type: 'integer', nullable: true, minimum: 1, maximum: 50, description: 'Years; for `linear` and `declining`' },
+    special: { type: 'object', additionalProperties: { type: 'number' }, description: 'Special depreciation (§ 7g (5) EStG) per year, e.g. `{ "2026": 1000 }`' },
+    opening_year: { type: 'integer', nullable: true, description: 'First year Belegbaum calculates, with the book value of an earlier register' },
+    opening_value: { type: 'number', nullable: true, description: 'Book value on 1 January of `opening_year`; only for `linear` and `declining`, otherwise it follows from the cost' },
+    expense_id: { type: 'integer', nullable: true, description: 'The purchase. The cash basis report takes the cost of the asset out of this expense' },
+    disposed_on: { type: 'string', format: 'date', nullable: true },
+    disposal_kind: { type: 'string', nullable: true, enum: ['sold', 'withdrawn', 'scrapped', null] },
+    disposal_value: { type: 'number', nullable: true, description: 'Value on the day of withdrawal for private use' },
+    disposal_invoice_id: { type: 'integer', nullable: true, description: 'Invoice of the sale: payments on it count as proceeds of a sold asset' },
+    notes: { type: 'string' },
+  },
+};
+schemas.AssetYear = {
+  type: 'object',
+  properties: {
+    year: { type: 'integer' },
+    book_start: { type: 'number' },
+    additions: { type: 'number' },
+    special: { type: 'number' },
+    depreciation: { type: 'number' },
+    disposal: amount('Remaining book value when the asset leaves'),
+    book_end: { type: 'number' },
+  },
+};
+schemas.AssetSchedule = {
+  type: 'object',
+  properties: {
+    rows: { type: 'array', items: ref('AssetYear') },
+    switched: { type: 'integer', nullable: true, description: 'Year in which declining amounts turn into equal ones' },
+    rate: { type: 'number', nullable: true, description: 'Fixed rate of declining amounts, between 0 and 1' },
+  },
+};
+schemas.Asset = { allOf: [ref('AssetInput'), { type: 'object', properties: { id: { type: 'integer' }, expense_vendor: { type: 'string', nullable: true }, expense_number: { type: 'string', nullable: true }, disposal_invoice_number: { type: 'string', nullable: true }, schedule: ref('AssetSchedule') } }] };
+const ASSET_ERRORS = { 400: ERR('Invalid input'), 409: ERR('Asset register switched off, or conflict with the expense or another asset'), 423: ERR('A locked year would change') };
+paths['/api/assets'] = {
+  get: {
+    tags: ['Expenses'],
+    summary: 'Asset register of a year with the sums for the form "Anlage AVEÜR"',
+    description: 'Preview, not reviewed by a tax adviser; off by default (`asset_register` of the company). Buildings, land and investment deductions are not included.',
+    parameters: [q('year', '`YYYY` (default: the current year)'), q('format', '`csv`: the assets as a file', { type: 'string', enum: ['csv'] })],
+    responses: {
+      200: out('Register', one({
+        type: 'object',
+        properties: {
+          first_year: { type: 'integer', description: 'First year with an entry in the register' },
+          year: { type: 'integer' },
+          form: { type: 'boolean', description: 'Line numbers of the form are known for this year' },
+          currency: { type: 'string' },
+          assets: { type: 'array', items: { allOf: [ref('Asset'), ref('AssetYear'), { type: 'object', properties: { acquisition_cost: { type: 'number' } } }] } },
+          groups: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                key: { type: 'string', description: 'Kind of asset, `pool_<year>` or `immediate`' },
+                amounts: { type: 'array', items: { type: 'object', properties: { field: { type: 'string' }, amount: { type: 'number' }, line: { type: 'integer', nullable: true }, code: { type: 'string', nullable: true } } } },
+              },
+            },
+          },
+        },
+      })),
+      400: ERR('Invalid year'),
+      409: ERR('Switched off'),
+    },
+  },
+  post: { tags: ['Expenses'], summary: 'Enter an asset', requestBody: jsonBody(ref('AssetInput'), true), responses: { 201: out('Asset', one(ref('Asset'))), ...ASSET_ERRORS } },
+};
+paths['/api/assets/candidates'] = {
+  get: {
+    tags: ['Expenses'],
+    summary: 'Expenses over 250 euros that no asset covers yet',
+    parameters: [q('include', 'ID of an expense that is listed in any case', { type: 'integer' })],
+    responses: { 200: out('Expenses with `available` (cost without deductible VAT and other assets) and `vat_included`'), 409: ERR('Switched off') },
+  },
+};
+paths['/api/assets/preview'] = {
+  post: { tags: ['Expenses'], summary: 'Calculate the years of an asset without saving it', requestBody: jsonBody(ref('AssetInput'), true), responses: { 200: out('Years', one(ref('AssetSchedule'))), 400: ERR('Invalid input'), 409: ERR('Switched off') } },
+};
+paths['/api/assets/{id}'] = {
+  get: { tags: ['Expenses'], summary: 'Asset with all years', parameters: [p('id')], responses: { 200: out('Asset', one(ref('Asset'))), 404: ERR('Not found'), 409: ERR('Switched off') } },
+  put: { tags: ['Expenses'], summary: 'Change an asset; fields that are not sent stay', description: 'Years that are locked as a whole (`lock_date` on or after 31 December) keep their figures: a change that would touch them gets 423.', parameters: [p('id')], requestBody: jsonBody(ref('AssetInput'), true), responses: { 200: out('Asset', one(ref('Asset'))), 404: ERR('Not found'), ...ASSET_ERRORS } },
+  delete: { tags: ['Expenses'], summary: 'Delete an asset entered by mistake; its content stays in the log', parameters: [p('id')], responses: { 200: out('Deleted'), 404: ERR('Not found'), 409: ERR('Switched off'), 423: ERR('A locked year would change') } },
 };
 
 /* --- Payment providers per company --- */
@@ -2220,7 +2317,7 @@ paths['/api/reports/cash-basis'] = {
     summary: 'Cash basis accounting (EÜR): receipts and expenses of a calendar year by payment date and line of the Anlage EÜR',
     description:
       'Preview, not reviewed by a tax adviser; off by default (`cash_basis_report` of the company). Net amounts, with VAT received and input tax paid as lines of their own; gross for a small business (§ 19 UStG). ' +
-      'Part payments are split in the proportions of the invoice. VAT paid to the tax office from 1 to 10 January belongs to the year before (§ 11 EStG). Depreciation, private use and allowances are not included. ' +
+      'Part payments are split in the proportions of the invoice. VAT paid to the tax office from 1 to 10 January belongs to the year before (§ 11 EStG). Assets count with their depreciation once the asset register is on (`/api/assets`). Private use and allowances are not included. ' +
       'Requires the read right for invoices, payments and expenses. `format=csv` returns the single amounts.',
     parameters: [q('year', 'Calendar year (default: the current one)', { type: 'integer' }), q('format', '`csv`: single amounts as a file', { type: 'string', enum: ['csv'] })],
     responses: {
@@ -2241,8 +2338,11 @@ paths['/api/reports/cash-basis'] = {
               possible_assets: { type: 'integer', description: 'Expenses over 800 euros net that may have to be depreciated' },
               vat_shifted: { type: 'array', items: { type: 'object' }, description: 'VAT payments from the first ten days of the following January' },
               vat_payments_missing: { type: 'boolean', description: 'VAT was received, but no payment to the tax office is recorded' },
+              sold_without_invoice: { type: 'array', items: { type: 'string' }, description: 'Assets sold in the year without a linked invoice: their proceeds are missing or in another line' },
+              withdrawn: { type: 'array', items: { type: 'string' }, description: 'Assets withdrawn for private use: VAT on them is not included' },
             },
           },
+          asset_register: { type: 'boolean', description: 'Assets are counted with their depreciation' },
           skipped: { type: 'array', items: { type: 'object' }, description: 'Not counted: foreign currency without an exchange rate' },
           currency: { type: 'string' },
         },
@@ -3544,7 +3644,7 @@ schemas.TeamMemberInput = {
 const MODULE_BY_PREFIX = [
   ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
   ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/order-confirmations', 'quotes'], ['/api/delivery-notes', 'invoices'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
-  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/cash-book', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
+  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/cash-book', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'], ['/api/assets', 'expenses'],
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],
   ['/api/reports', 'reports'], ['/api/exports', 'exports'], ['/api/import', 'exports'], ['/api/audit', 'audit'],
   ['/api/gateways', 'admin'], ['/api/email', 'admin'], ['/api/api-tokens', 'admin'], ['/api/webhooks', 'admin'],

@@ -251,7 +251,9 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   for (const id of await demoIds(company.id, 'expense')) {
     const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', id, company.id);
     if (!e) { await forget('expense', id); continue; }
-    if (e.einvoice || (await everArchived(company.id, e.id)) || !isOpen(e.expense_date) || (e.payment_date && !isOpen(e.payment_date))) { kept++; continue; }
+    // An expense that somebody has entered as an asset is no longer just a sample
+    const isAsset = await db.get('SELECT id FROM assets WHERE company_id=? AND expense_id=? LIMIT 1', company.id, e.id);
+    if (isAsset || e.einvoice || (await everArchived(company.id, e.id)) || !isOpen(e.expense_date) || (e.payment_date && !isOpen(e.payment_date))) { kept++; continue; }
     await db.tx(async (t) => {
       await t.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, company.id);
       await cashBook.syncExpense(t, company.id, req.user.id, e.id); // somebody may have marked it as paid in cash

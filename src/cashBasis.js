@@ -15,6 +15,7 @@
  *   https://www.gesetze-im-internet.de/estg/__9b.html
  * - § 6 (2) EStG: assets up to 800 euros net can be written off at once
  *   https://www.gesetze-im-internet.de/estg/__6.html
+ * - § 4 (3) sentence 3 EStG: assets are not deducted when paid but depreciated (src/depreciation.js), once the asset register is on
  * - Form and instructions 2026: Federal Ministry of Finance, letter of 2026-09-01, IV C 6 - S 2142/00024/010/001; 2025: letter
  *   of 2025-08-29 (FORMS below). Line numbers move from year to year, the field codes stay.
  *
@@ -22,7 +23,10 @@
  * of its own (line 58 in 2026), all other amounts are net. A small business (§ 19 UStG) enters gross amounts and line 12.
  * VAT paid to or refunded by the tax office within the first ten days of January belongs to the year before (lines 18, 59).
  *
- * Not included: depreciation, private use, withdrawals, mileage and home office allowances, financial years that are not
+ * The proceeds of a sold asset have a line of their own (line 19, also for a small business: instructions for line 12), and so has
+ * its remaining book value (line 39 in 2026). VAT stays in line 17.
+ *
+ * Not included: private use, withdrawals, mileage and home office allowances, financial years that are not
  * calendar years.
  */
 const db = require('./db');
@@ -30,6 +34,8 @@ const { addInvoice, splitAmount } = require('./taxReport');
 const { isSmallBusiness, decisiveDate } = require('./taxMode');
 const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { round } = require('./utils');
+const assetRegister = require('./assets');
+const { inYear, yearOf } = require('./depreciation');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/';
 
@@ -38,24 +44,24 @@ const FORMS = {
   2025: {
     source: `${BMF}2025-08-29-anlage-EUER-2025.pdf?__blob=publicationFile&v=3`,
     lines: {
-      111: 12, 119: 13, 112: 15, 103: 16, 140: 17, 141: 18,
-      100: 27, 110: 29, 150: 39, 280: 43, 221: 44, 281: 45, 194: 46, 223: 49, 228: 50, 229: 51, 224: 54, 185: 57, 186: 58, 183: 60,
+      111: 12, 119: 13, 112: 15, 103: 16, 140: 17, 141: 18, 102: 19,
+      100: 27, 110: 29, 131: 32, 130: 33, 134: 34, 132: 36, 137: 37, 135: 38, 150: 39, 280: 43, 221: 44, 281: 45, 194: 46, 223: 49, 228: 50, 229: 51, 224: 54, 185: 57, 186: 58, 183: 60,
       175: 63, 146: 70,
     },
   },
   2026: {
     source: `${BMF}2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=4`,
     lines: {
-      111: 12, 119: 13, 112: 15, 103: 16, 140: 17, 141: 18,
-      100: 29, 110: 30, 150: 40, 280: 44, 221: 45, 281: 46, 194: 47, 223: 50, 228: 51, 229: 52, 224: 55, 185: 58, 186: 59, 183: 61,
+      111: 12, 119: 13, 112: 15, 103: 16, 140: 17, 141: 18, 102: 19,
+      100: 29, 110: 30, 131: 33, 130: 34, 134: 35, 132: 37, 137: 38, 135: 39, 150: 40, 280: 44, 221: 45, 281: 46, 194: 47, 223: 50, 228: 51, 229: 52, 224: 55, 185: 58, 186: 59, 183: 61,
       175: 64, 146: 71,
     },
   },
 };
 
 /** Field codes in the order of the form. `unassigned`: a payment without an invoice, so nobody knows its VAT. */
-const INCOME_CODES = ['111', '112', '103', '140', '141', 'unassigned'];
-const EXPENSE_CODES = ['100', '110', '150', '280', '221', '281', '194', '223', '228', '229', '224', '185', '186', '183', '175', '146'];
+const INCOME_CODES = ['111', '112', '103', '140', '141', '102', 'unassigned'];
+const EXPENSE_CODES = ['100', '110', '131', '130', '134', '132', '137', '135', '150', '280', '221', '281', '194', '223', '228', '229', '224', '185', '186', '183', '175', '146'];
 
 const CATEGORY_CODE = {
   'Bürobedarf': '229',
@@ -111,13 +117,39 @@ function incomeEntries(company, payment, before = 0) {
   }).filter((e) => e.amount);
 }
 
-/** Entries of an expense; `non_deductible` is the part that the form asks for but does not subtract. */
-function expenseEntries(company, expense) {
+/** A sale of assets: everything except the VAT belongs in the line for sold assets. */
+function saleEntries(entries) {
+  const vat = entries.filter((e) => e.code === '140');
+  const amount = round(entries.reduce((s, e) => s + (e.code === '140' ? 0 : e.amount), 0));
+  return [{ code: '102', amount }, ...vat].filter((e) => e.amount);
+}
+
+/**
+ * Entries of an asset in one year.
+ * @returns {any[]}
+ */
+function assetEntries(asset, year) {
+  const row = inYear(asset, year);
+  if (!row) return [];
+  const doc = { type: 'asset', id: asset.id, date: `${year}-12-31`, number: '', name: asset.name, category: '' };
+  const left = { ...doc, date: asset.disposed_on };
+  return [
+    { ...doc, code: assetRegister.depreciationCode(asset), amount: row.depreciation },
+    { ...doc, code: '134', amount: row.special },
+    { ...left, code: '135', amount: row.disposal },
+  ].filter((e) => e.amount);
+}
+
+/**
+ * Entries of an expense; `non_deductible` is the part that the form asks for but does not subtract.
+ * `assetCost`: what the asset register depreciates instead.
+ */
+function expenseEntries(company, expense, assetCost = 0) {
   const gross = round(expense.amount);
   if (expense.category === VAT_PAYMENT) return gross < 0 ? [{ code: '141', amount: -gross }] : [{ code: '186', amount: gross }];
   // No input tax for the time as a small business (§ 19, § 15 (2) UStG)
   const tax = isSmallBusiness(company, expense.expense_date) ? 0 : round(expense.tax_amount);
-  const net = round(gross - tax);
+  const net = round(gross - tax - assetCost);
   const code = Object.hasOwn(CATEGORY_CODE, expense.category || '') ? CATEGORY_CODE[expense.category] : '183';
   const deductible = code === '175' ? round(net * ENTERTAINMENT) : net;
   return [
@@ -141,10 +173,10 @@ const foreign = (company, currency, rate = 1) => !!currency && currency !== (com
  * The report from payments and expenses that are already loaded.
  * @param {any} company
  * @param {number} year
- * @param {{ payments: any[], expenses: any[] }} data  payments in the order of the payment date, including the earlier ones
- *   of the same invoices
+ * @param {{ payments: any[], expenses: any[], assets?: any[] }} data  payments in the order of the payment date, including the earlier ones
+ *   of the same invoices; assets only if the asset register is on
  */
-function buildReport(company, year, { payments, expenses }) {
+function buildReport(company, year, { payments, expenses, assets = [] }) {
   const form = FORMS[year] || null;
   const entries = [];
   const skipped = [];
@@ -155,7 +187,13 @@ function buildReport(company, year, { payments, expenses }) {
     possible_assets: 0,
     vat_shifted: [],
     vat_payments_missing: false,
+    sold_without_invoice: [],
+    withdrawn: [],
   };
+
+  const assetCost = new Map();
+  for (const a of assets) if (a.expense_id) assetCost.set(a.expense_id, round((assetCost.get(a.expense_id) || 0) + a.cost));
+  const sales = new Set(assets.map((a) => a.disposal_invoice_id).filter(Boolean));
 
   const paidBefore = new Map();
   for (const p of payments) {
@@ -168,7 +206,10 @@ function buildReport(company, year, { payments, expenses }) {
       skipped.push({ type: 'payment', id: p.id, number: doc.number, reason: 'currency' });
       continue;
     }
-    for (const e of incomeEntries(company, { ...p, amount: Number(p.amount) }, before)) entries.push({ ...doc, ...e });
+    // A deposit or credit note belongs to the sale as well
+    const sold = p.invoice && [id, p.invoice.deposit_applied_to, p.invoice.credit_for_invoice_id].some((x) => x && sales.has(x));
+    const received = incomeEntries(company, { ...p, amount: Number(p.amount) }, before);
+    for (const e of sold ? saleEntries(received) : received) entries.push({ ...doc, ...e });
   }
 
   for (const e of expenses) {
@@ -184,7 +225,8 @@ function buildReport(company, year, { payments, expenses }) {
       continue;
     }
     const date = paidOn(e);
-    const booked = expenseEntries(company, e);
+    const covered = assetCost.get(e.id) || 0;
+    const booked = expenseEntries(company, e, covered);
     if (!e.payment_date) {
       notices.payment_assumed.count++;
       notices.payment_assumed.total = round(notices.payment_assumed.total + Number(e.amount));
@@ -193,8 +235,18 @@ function buildReport(company, year, { payments, expenses }) {
     // Imports and the API accept any text as a category; what the form has no line for lands in "other"
     const known = e.category === VAT_PAYMENT || Object.hasOwn(CATEGORY_CODE, e.category || '');
     if (!known) notices.without_category++;
-    if ((!known || MAY_BE_ASSET.includes(e.category)) && round(e.amount - e.tax_amount) > LOW_VALUE) notices.possible_assets++;
+    if ((!known || MAY_BE_ASSET.includes(e.category)) && round(e.amount - e.tax_amount - covered) > LOW_VALUE) notices.possible_assets++;
     for (const b of booked) entries.push({ type: 'expense', id: e.id, date, number, name: e.vendor || '', category: e.category || '', ...b });
+  }
+
+  for (const a of assets) {
+    entries.push(...assetEntries(a, year));
+    // Nothing to report for the years before the book value was taken over: readAsset() refuses to let the asset leave there
+    if (!a.disposed_on || yearOf(a.disposed_on) !== year) continue;
+    if (a.disposal_kind === 'sold' && !a.disposal_invoice_id) notices.sold_without_invoice.push(a.name);
+    if (a.disposal_kind !== 'withdrawn') continue;
+    notices.withdrawn.push(a.name);
+    if (a.disposal_value) entries.push({ type: 'asset', id: a.id, date: a.disposed_on, number: '', name: a.name, category: '', code: '102', amount: a.disposal_value });
   }
 
   const sums = new Map();
@@ -235,7 +287,7 @@ async function cashBasis(company, year) {
   const rows = await db.all(
     `SELECT p.id, p.number, p.payment_date, p.amount, c.name AS client_name,
             i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.exchange_rate, i.discount_total, i.currency, i.tax_mode,
-            i.invoice_date, i.service_from, i.service_to,
+            i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
              FROM invoice_items ii WHERE ii.invoice_id=i.id) AS items
@@ -264,7 +316,8 @@ async function cashBasis(company, year) {
      ORDER BY COALESCE(payment_date, expense_date), id`,
     company.id, to, from, `${year + 1}-01-10`
   );
-  return buildReport(company, year, { payments, expenses });
+  const assets = company.asset_register ? await assetRegister.load(company.id) : [];
+  return { ...buildReport(company, year, { payments, expenses, assets }), asset_register: !!company.asset_register };
 }
 
-module.exports = { FORMS, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, paymentParts };
+module.exports = { FORMS, assetEntries, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, paymentParts };

@@ -17,7 +17,7 @@ const TABS = [
 ];
 
 /** Official sources of the cash basis report besides the form of the year (src/cashBasis.js). */
-const ESTG = [['§ 4', '4'], ['§ 6', '6'], ['§ 9b', '9b'], ['§ 11', '11']];
+const ESTG = [['§ 4', '4'], ['§ 6', '6'], ['§ 7', '7'], ['§ 9b', '9b'], ['§ 11', '11']];
 
 /** Cash basis report (EÜR): receipts and expenses of a year in the lines of the official form. */
 async function renderCashBasis(body, cur, year) {
@@ -43,7 +43,9 @@ async function renderCashBasis(body, cur, year) {
     n.vat_payments_missing && at('reports.cash.note.vat_missing'),
     n.vat_shifted.length && at('reports.cash.note.vat_shifted', { total: money(n.vat_shifted.reduce((s, v) => s + v.amount, 0), cur), year: d.year + 1 }),
     n.without_category && at('reports.cash.note.no_category', { count: n.without_category }),
-    n.possible_assets && at('reports.cash.note.assets', { count: n.possible_assets }),
+    n.possible_assets && html`${at('reports.cash.note.assets', { count: n.possible_assets })} ${d.asset_register ? html`<a href="#/assets">${at('reports.cash.note.assets_enter')}</a>` : at('reports.cash.note.assets_off')}`,
+    n.sold_without_invoice.length && at('reports.cash.note.sold', { list: n.sold_without_invoice.join(', ') }),
+    n.withdrawn.length && at('reports.cash.note.withdrawn', { list: n.withdrawn.join(', ') }),
     d.income.some((r) => r.code === 'unassigned') && at('reports.cash.note.unassigned', { currency: cur }),
     d.expenses.some((r) => r.code === '221') && at('reports.cash.note.travel'),
     !d.form && at('reports.cash.note.no_form', { year: d.year }),
@@ -62,7 +64,7 @@ async function renderCashBasis(body, cur, year) {
       ${notes.length ? html`<div class="export-note"><p><strong>${at('reports.cash.note.title')}</strong></p><ul>${notes.map((t) => html`<li>${t}</li>`)}</ul></div>` : ''}
       ${table(at('reports.cash.income'), d.income, at('reports.cash.no_income'), at('reports.cash.sum_income'), d.totals.income)}
       ${table(at('reports.cash.expenses'), d.expenses, at('reports.cash.no_expenses'), at('reports.cash.sum_expenses'), d.totals.expenses)}
-      <p class="muted mt-16" style="max-width:75ch">${at('reports.cash.missing')}</p>
+      <p class="muted mt-16" style="max-width:75ch">${at(d.asset_register ? 'reports.cash.missing_assets_on' : 'reports.cash.missing')}</p>
       <p class="muted mb-0">${at('reports.cash.sources')} ${d.form ? html`${link(d.form.source, at('reports.cash.source_form', { year: d.form.year }))}, ` : ''}${ESTG.map(([label, file], i) => html`${i ? ', ' : ''}${link(`https://www.gesetze-im-internet.de/estg/__${file}.html`, `${label} EStG`)}`)}</p>
     </div>`;
   /** @type {HTMLSelectElement} */ ($('#cash-year', body)).onchange = (e) => {
