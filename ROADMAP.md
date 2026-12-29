@@ -23,7 +23,7 @@ willkommen, siehe [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Import von Altbeständen mit Originalnummer und Status.** Heute kommen importierte Rechnungen als Entwurf mit neuer
   Nummer. Vorher klären, wie solche Belege in DATEV-Export, Umsatzsteuer-Auswertung, Nummernkreis und Archiv zählen,
   damit nichts doppelt gebucht wird (etwa als eigene Belegart nur für Kundensaldo und Mahnwesen).
-- Spaltenzuordnung beim CSV-Import in der Oberfläche; Import von Positionen mit Produktbezug.
+- Import von Positionen mit Produktbezug.
 - Rechte je Datensatz (etwa nur eigene Projekte oder Aufgaben).
 - Weitere Zahlungsanbieter (zum Beispiel Mollie) und Bank-Anbindung statt CSV-Import.
 - Eigene Schriften und Layouts für PDFs je Firma; eigene Domain und eigenes CSS für das Kundenportal.

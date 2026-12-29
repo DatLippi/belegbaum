@@ -2001,12 +2001,65 @@ paths['/api/dunning/run-reminders'] = {
 };
 paths['/api/recurring/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring invoices', responses: { 200: out('Result') } } };
 paths['/api/recurring-expenses/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring expenses', responses: { 200: out('Result') } } };
+const columnMapping = {
+  type: 'object',
+  additionalProperties: { type: 'integer', nullable: true },
+  description: 'Assigned columns: field → index of the column (0 = first), `null` = not taken over. The fields come from `…/columns`',
+};
+const headerRowInput = { type: 'integer', description: 'Index of the row with the column names (0 = first non-empty one); without it Belegbaum looks for it in the first 30 rows' };
+schemas.ImportColumns = {
+  type: 'object',
+  properties: {
+    data: {
+      type: 'object',
+      properties: {
+        header_row: { type: 'integer', description: 'Index of the row with the column names' },
+        lines: { type: 'array', items: { type: 'string' }, description: 'First rows of the file, shortened, to choose another header row' },
+        row_count: { type: 'integer', description: 'Data rows below the header row' },
+        columns: {
+          type: 'array',
+          items: { type: 'object', properties: { index: { type: 'integer' }, name: { type: 'string' }, samples: { type: 'array', items: { type: 'string' } } } },
+        },
+        fields: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              key: { type: 'string' },
+              required_any: { type: 'array', nullable: true, items: { type: 'string' }, description: 'One of these fields needs a column; `null` = optional' },
+            },
+          },
+        },
+        mapping: { type: 'object', additionalProperties: { type: 'integer' }, description: 'Suggested assignment: field → index of the column' },
+      },
+    },
+  },
+};
+const columnsBody = jsonBody({ type: 'object', required: ['csv'], properties: { csv: { type: 'string' }, header_row: headerRowInput } }, true);
 paths['/api/banks/import'] = {
   post: {
     tags: ['Automation'],
     summary: 'Import a bank statement CSV',
-    requestBody: jsonBody({ type: 'object', properties: { csv: { type: 'string' }, content: { type: 'string' } } }),
-    responses: { 200: out('Imported') },
+    description:
+      'Without `mapping` the suggested columns count; if date or amount is not recognised, the answer is 400. Rows that cannot be read appear in `errors` and are not imported.',
+    parameters: [q('dry_run', 'Dry run (1/true): check without writing (alternatively the body field dry_run)')],
+    requestBody: jsonBody(
+      { type: 'object', required: ['csv'], properties: { csv: { type: 'string' }, mapping: columnMapping, header_row: headerRowInput, dry_run: { type: 'boolean' } } },
+      true
+    ),
+    responses: {
+      200: out('Dry run: result as with 201, nothing stored'),
+      201: out('Imported (`imported`, `skipped`, `total_in`, `total_out`, `errors`, `warnings`)'),
+      400: ERR('Column not assigned, invalid assignment or more than 5000 transactions'),
+    },
+  },
+};
+paths['/api/banks/import/columns'] = {
+  post: {
+    tags: ['Automation'],
+    summary: 'Columns of a bank statement with a suggested assignment (stores nothing)',
+    requestBody: columnsBody,
+    responses: { 200: out('Columns', ref('ImportColumns')), 400: ERR('Empty or too large file') },
   },
 };
 paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Posts matching incoming payments (with a log entry and an archive snapshot of the invoice). Transactions in a locked period or matched in parallel are listed in `skipped`. With `cash_discount_enabled`, an unpaid invoice also matches with the amount less its cash discount when the booking date is within the period.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
@@ -2227,13 +2280,21 @@ for (const [kind, label, note] of IMPORT_KINDS) {
     post: {
       tags: ['Export & import'],
       summary: `${label}: import from CSV`,
-      description: `${note} At most 5000 rows (otherwise 400). Faulty rows do not abort the import but appear in \`errors\`.`,
+      description: `${note} At most 5000 rows (otherwise 400). Faulty rows do not abort the import but appear in \`errors\`. Without \`mapping\` columns are recognised by their known names only.`,
       parameters: [q('dry_run', 'Dry run (1/true): validate without writing (alternatively the body field dry_run)')],
       requestBody: jsonBody(
-        { type: 'object', required: ['csv'], properties: { csv: { type: 'string', description: 'CSV content incl. header row (semicolon or comma)' }, dry_run: { type: 'boolean' } } },
+        { type: 'object', required: ['csv'], properties: { csv: { type: 'string', description: 'CSV content incl. header row (semicolon or comma)' }, mapping: columnMapping, header_row: headerRowInput, dry_run: { type: 'boolean' } } },
         true
       ),
-      responses: { 200: out('Import result', ref('ImportResult')), 400: ERR('Invalid request or more than 5000 rows') },
+      responses: { 200: out('Import result', ref('ImportResult')), 400: ERR('Invalid request, column not assigned or more than 5000 rows') },
+    },
+  };
+  paths[`/api/import/${kind}/columns`] = {
+    post: {
+      tags: ['Export & import'],
+      summary: `${label}: columns of a CSV with a suggested assignment (stores nothing)`,
+      requestBody: columnsBody,
+      responses: { 200: out('Columns', ref('ImportColumns')), 400: ERR('Empty or too large file') },
     },
   };
 }

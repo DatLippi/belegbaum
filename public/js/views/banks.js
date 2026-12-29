@@ -1,7 +1,8 @@
 import { api } from '../api.js';
-import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, icon } from '../ui.js';
+import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, icon, debounce } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { offerText } from '../cashDiscount.js';
+import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.js';
 import '../i18n/locales/banks.js';
 
 /** Label of the transaction status (`open`/`matched`/`ignored` are API values); unknown values stay unchanged. */
@@ -49,23 +50,55 @@ export async function renderBanks(container, ctx) {
       openModal({
         title: at('banks.import.title'),
         wide: true,
-        bodyHtml: html`<div class="field"><label>${at('banks.import.csv_label')}</label><textarea id="bank-csv" rows="12" placeholder="${at('banks.import.csv_ph')}"></textarea></div>
-          <p class="muted">${at('banks.import.file_hint')} <input type="file" id="bank-file" accept=".csv,.txt" style="width:auto"></p>`,
-        footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('common.action.import')}</button>`,
+        bodyHtml: html`<div class="field"><label for="bank-file">${at('banks.import.file')}</label><input type="file" id="bank-file" accept=".csv,.txt"></div>
+          <div class="field"><label for="bank-csv">${at('banks.import.csv_label')}</label><textarea id="bank-csv" rows="4" placeholder="${at('banks.import.csv_ph')}"></textarea></div>
+          <div id="bank-columns"></div>
+          <div id="bank-result" role="status"></div>`,
+        footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn" data-run data-dry="1">${at('banks.import.dry_run')}</button><button class="btn primary" data-run>${at('common.action.import')}</button>`,
         onMount({ el, close }) {
+          const content = el.querySelector('#bank-csv');
+          const result = el.querySelector('#bank-result');
+          const buttons = $$('[data-run]', el);
+          const columns = columnAssignment({ host: el.querySelector('#bank-columns'), kind: 'bank', url: '/banks/import/columns' });
+          const load = () => {
+            result.replaceChildren();
+            return columns.load(content.value);
+          };
           el.querySelector('[data-cancel]').onclick = close;
           el.querySelector('#bank-file').onchange = async (e) => {
             const f = e.target.files[0];
-            if (f) el.querySelector('#bank-csv').value = await f.text();
+            if (!f) return;
+            content.value = await readCsvFile(f);
+            await load();
           };
-          el.querySelector('[data-save]').onclick = async () => {
-            const csv = el.querySelector('#bank-csv').value;
-            if (!csv.trim()) return toast(at('banks.toast.no_content'), 'error');
-            const res = await api.post('/banks/import', { csv });
-            toast(at('banks.toast.imported', { n: res.data.imported }), 'success');
-            close();
-            draw();
+          content.oninput = debounce(() => { if (!columns.shows(content.value)) load(); });
+          const run = async (dry) => {
+            if (!content.value.trim()) return toast(at('banks.toast.no_content'), 'error');
+            buttons.forEach((b) => (b.disabled = true));
+            try {
+              const input = await columns.input(content.value);
+              if (!input) return;
+              const res = (await api.post(`/banks/import${dry ? '?dry_run=1' : ''}`, input)).data;
+              if (!dry && res.imported) {
+                columns.remember();
+                toast(at('banks.toast.imported', { n: res.imported }), 'success');
+                draw();
+                if (!res.errors.length) return close();
+                // Some rows were not imported: show them, but do not offer the same file again
+                buttons.forEach((b) => (b.hidden = true));
+                el.querySelector('[data-cancel]').textContent = at('common.action.close');
+                delete el.dataset.dirty;
+              }
+              const totals = at('csv.result.totals', { in: money(res.total_in, cur), out: money(res.total_out, cur) });
+              result.innerHTML = importResultHtml(res, at('banks.import.label'), totals);
+              result.scrollIntoView({ block: 'nearest' });
+            } catch (e) {
+              toast(e.message, 'error');
+            } finally {
+              buttons.forEach((b) => (b.disabled = false));
+            }
           };
+          buttons.forEach((b) => (b.onclick = () => run(!!b.dataset.dry)));
         },
       });
 

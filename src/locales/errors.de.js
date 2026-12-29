@@ -12,9 +12,15 @@
 
 /** @type {Record<string, string>} */
 const MESSAGES = {
+  'Booking date missing': 'Buchungsdatum fehlt',
   'Cash discount is switched off. You can switch it on in the settings of the company.': 'Skonto ist ausgeschaltet. Du kannst es in den Einstellungen der Firma einschalten.',
   'Cash discount is only possible on regular invoices, not on deposit invoices, credit notes or pro forma invoices.': 'Skonto gibt es nur auf normalen Rechnungen, nicht auf Anzahlungsrechnungen, Gutschriften oder Proforma-Rechnungen.',
+  'Invalid column assignment': 'Ungültige Spaltenzuordnung',
+  'Invalid header row': 'Ungültige Kopfzeile',
+  'Please assign a column to “{0}”.': 'Bitte ordne „{0t}“ eine Spalte zu.',
+  'Row without an amount skipped': 'Zeile ohne Betrag übersprungen',
   'The cash discount must be between 0 and {0} % with at most two decimals.': 'Skonto muss zwischen 0 und {0} % liegen und darf höchstens zwei Nachkommastellen haben.',
+  'The file contains no rows.': 'Die Datei enthält keine Zeilen.',
   'The period for the cash discount must be between 1 and {0} days.': 'Die Skontofrist muss zwischen 1 und {0} Tagen liegen.',
   'The cash discount must be a number of at least 0.': 'Das Skonto muss eine Zahl ab 0 sein.',
   'Credit note {0} already covers this invoice. Cancel it before you enter a cash discount.': 'Die Gutschrift {0} deckt diese Rechnung schon ab. Storniere sie, bevor du ein Skonto einträgst.',
@@ -59,6 +65,7 @@ const MESSAGES = {
   'A backup or restore is already running.': 'Es läuft bereits eine Sicherung oder Wiederherstellung.',
   'A cancelled final invoice with deposit deductions cannot be reactivated – please create a new final invoice.':
     'Eine stornierte Schlussrechnung mit Anzahlungsabzügen kann nicht reaktiviert werden – bitte eine neue Schlussrechnung erstellen.',
+  'A quotation mark in the file is not closed.': 'Ein Anführungszeichen in der Datei wird nicht geschlossen.',
   'A cell is longer than {0} characters.': 'Eine Zelle ist länger als {0} Zeichen.',
   'A client group with this name already exists.': 'Eine Kundengruppe mit diesem Namen existiert bereits.',
   'A credit note is only possible for an issued invoice.': 'Eine Gutschrift ist nur zu einer ausgestellten Rechnung möglich.',
@@ -274,7 +281,6 @@ const MESSAGES = {
   'Invalid subject': 'Ungültiger Betreff',
   'Subject and message must be text.': 'Betreff und Nachricht müssen Text sein.',
   'Invalid tax rate': 'Ungültiger Steuersatz',
-  'Invalid transactions (date YYYY-MM-DD and amount required)': 'Ungültige Umsätze (Datum JJJJ-MM-TT und Betrag erforderlich)',
   'Invalid two-factor code': 'Ungültiger Zwei-Faktor-Code',
   'Invalid two-factor code.': 'Ungültiger Zwei-Faktor-Code.',
   'Invalid URL': 'Ungültige URL',
@@ -691,6 +697,11 @@ const TERMS = {
   'Time entry': 'Zeiteintrag',
   'Team member': 'Teammitglied',
   Amount: 'Betrag',
+  'Booking date': 'Buchungsdatum',
+  'Document number': 'Belegnummer',
+  'Invoice number': 'Rechnungsnummer',
+  Description: 'Beschreibung',
+  Name: 'Name',
   Budget: 'Budget',
   Date: 'Datum',
   Duration: 'Dauer',

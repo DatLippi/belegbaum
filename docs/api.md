@@ -73,7 +73,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
 | `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`), `meta` |
-| `/api/banks` | Umsätze: `import` (CSV), `auto-match`, `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
+| `/api/banks` | Umsätze: `import` (CSV), `import/columns` (Spalten mit Vorschlag), `auto-match`, `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
 | `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original) |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
 | `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |
@@ -128,7 +128,10 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
   (`BELEGBAUM_SMTP_HOST`); `mailed` sagt, ob sie zugestellt wurde.
 - **Eigene E-Mail-Adresse:** Mit Mail-Bestätigung gilt eine neue Adresse aus `PUT /api/settings/profile` erst nach dem
   Link an diese Adresse (`email_pending`, Einlösen mit `POST /api/auth/email/confirm`, angemeldet als dasselbe Konto).
-- **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400).
+- **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400). `POST /api/import/<art>/columns` und
+  `POST /api/banks/import/columns` nennen Spalten, Felder und eine vorgeschlagene Zuordnung und speichern nichts. Der Import
+  nimmt sie als `mapping` (Feld → Index der Spalte ab 0) und `header_row` entgegen. Ohne `mapping` zählen bei `/api/import`
+  nur die bekannten Spaltennamen, beim Kontoauszug gilt der Vorschlag; fehlen Datum oder Betrag, kommt 400.
 - **CSRF:** Schreibende Anfragen mit Cookie müssen vom selben Ursprung kommen; API-Tokens sind davon nicht betroffen.
 - **Rate-Limits:** 429 mit `Retry-After`; die Grenzen stehen in [`betrieb.md`](betrieb.md#umgebungsvariablen).
 - **Datumsangaben** sind `YYYY-MM-DD` im Geschäftsdatum der Instanz (`BELEGBAUM_TIMEZONE`).

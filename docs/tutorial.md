@@ -167,8 +167,9 @@ und – nur bei Entwürfen – Löschen.
 
 1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „Zahlung erfassen“.
    Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
-2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: eine CSV aus dem Onlinebanking mit
-   Spalten wie Datum, Betrag, Empfänger, Verwendungszweck (Semikolon oder Komma).
+2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: die CSV aus dem Onlinebanking wählen.
+   Belegbaum schlägt vor, welche Spalte Datum, Betrag, Empfänger und Verwendungszweck enthält. Prüfen, bei Bedarf ändern,
+   importieren. Mehr dazu im [Abschnitt zum CSV-Import](#csv-import-im-einzelnen).
 3. **Umsätze zuordnen.** „Automatisch zuordnen“ sucht Rechnungsnummer und Betrag im Verwendungszweck und bucht passende
    Zahlungen. Den Rest ordnest du je Zeile von Hand zu.
 
@@ -411,6 +412,27 @@ Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.
 (Stand 13.11.2026, Abschnitte 10.3, 14.5 und 17.1), die
 [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
 DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
+
+### CSV-Import im Einzelnen
+
+Kunden, Produkte, Projekte, Aufgaben, Zeiten, Lieferanten, Ausgaben, Angebote, Rechnungen und Zahlungen liest du unter
+Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Beides läuft gleich ab:
+
+1. **Datei wählen** oder den Inhalt einfügen. Trennzeichen (Semikolon, Komma, Tabulator) und Umlaute aus älteren Programmen
+   erkennt Belegbaum.
+2. **Spalten zuordnen.** Zu jedem Feld siehst du die vorgeschlagene Spalte und Beispielwerte aus deiner Datei. Pflichtfelder
+   sind gekennzeichnet. Unten steht, welche Spalten nicht übernommen werden.
+3. **Prüfen (Trockenlauf).** Zeigt Fehler je Zeile, ohne etwas zu speichern. Beim Kontoauszug stehen auch die Summen der
+   Ein- und Ausgänge da; vergleiche sie mit deinem Auszug.
+4. **Importieren.** Beim nächsten Mal schlägt Belegbaum für Dateien mit denselben Spaltennamen deine Zuordnung wieder vor. Sie
+   wird nur in diesem Browser gemerkt.
+
+- **Zeilen über den Spaltennamen:** Viele Banken schreiben erst Kontonummer und Kontostand in die Datei. Belegbaum sucht die
+  Zeile mit den Spaltennamen selbst. Liegt es daneben, wählst du sie unter „Spaltennamen stehen in“.
+- **Ein- und Ausgänge in getrennten Spalten:** Ordne sie „Eingang (Haben)“ und „Ausgang (Soll)“ zu und lass „Betrag“ frei.
+- **Unlesbares Datum oder unlesbarer Betrag:** Belegbaum meldet die Zeile und lässt sie aus, die übrigen werden eingelesen.
+- **Derselbe Kontoauszug zweimal:** Doppelte Umsätze erkennt Belegbaum noch nicht. Achte darauf, dass sich die Zeiträume
+  deiner Dateien nicht überschneiden.
 
 ## Kapitel 11: Team und Zugänge
 

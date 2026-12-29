@@ -367,3 +367,52 @@ test('permission, limit and dry run through the body', opts, async () => {
   // empty input is not an error
   assert.equal((await imp(a, 'clients', '')).data.data.created, 0);
 });
+
+test('column assignment: suggestion, own assignment, dry run and import', opts, async () => {
+  const csv = 'Liste der Kontakte\nKd-Nr;Wer;Wohnt in\n7;Assigned GmbH;Mainz';
+  const described = await a.post('/api/import/clients/columns', { csv, header_row: 1 });
+  assert.equal(described.status, 200, JSON.stringify(described.data));
+  assert.deepEqual(described.data.data.columns.map((c) => c.name), ['Kd-Nr', 'Wer', 'Wohnt in']);
+  assert.deepEqual(described.data.data.mapping, {}, 'nothing guessed');
+
+  const input = { csv, header_row: 1, mapping: { name: 1, city: 2, email: null } };
+  const before = await count('clients');
+  const dry = await a.post('/api/import/clients?dry_run=1', input);
+  assert.equal(dry.data.data.created, 1);
+  assert.equal(await count('clients'), before, 'a dry run writes nothing');
+  assert.equal((await a.post('/api/import/clients', input)).data.data.created, 1);
+  const row = await db.get("SELECT city, email FROM clients WHERE company_id=? AND name='Assigned GmbH'", companyA.id);
+  assert.deepEqual([row.city, row.email], ['Mainz', '']);
+
+  const missing = await a.post('/api/import/clients', { csv, header_row: 1, mapping: { city: 2 } });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.data.error, 'Bitte ordne „Name“ eine Spalte zu.');
+  assert.equal((await a.post('/api/import/clients', { csv, mapping: { name: 99 } })).status, 400);
+  const titled = await a.post('/api/import/clients?dry_run=1', { csv: 'Kunden 2026;\nName;Ort\nTitled GmbH;Bonn', header_row: 1 });
+  assert.equal(titled.data.data.created, 1, 'a header row also works without an assignment');
+  assert.equal((await a.post('/api/import/unbekannt/columns', { csv })).status, 404);
+});
+
+test('column assignment: needs the same right as the import', opts, async () => {
+  const viewer = app.client();
+  await viewer.login('viewer@test.de');
+  assert.equal((await viewer.post('/api/import/clients/columns', { csv: 'Name\nX' })).status, 403);
+  assert.equal((await viewer.post('/api/banks/import/columns', { csv: 'Datum;Betrag\n05.01.2026;1' })).status, 403);
+});
+
+test('bank statement: dry run stores nothing, unreadable rows are reported and not stored', opts, async () => {
+  const csv = 'Girokonto;DE02120300000000202051\nTag;Summe;Wer\n05.01.2026;119,00;Alpha\nmorgen;5;Beta\n06.01.2026;-20,00;Gamma';
+  assert.equal((await a.post('/api/banks/import', { csv })).status, 400, 'date and amount are not recognised');
+  const input = { csv, header_row: 1, mapping: { booking_date: 0, amount: 1, counterparty: 2 } };
+  const before = await count('bank_transactions');
+  const dry = await a.post('/api/banks/import?dry_run=1', input);
+  assert.equal(dry.status, 200);
+  assert.deepEqual([dry.data.data.created, dry.data.data.imported, dry.data.data.total_in, dry.data.data.total_out], [2, 0, 119, 20]);
+  assert.equal(dry.data.data.errors[0].message, 'Buchungsdatum „morgen“ ist kein gültiges Datum (erlaubt: JJJJ-MM-TT oder TT.MM.JJJJ)');
+  assert.equal(await count('bank_transactions'), before);
+  const res = await a.post('/api/banks/import', input);
+  assert.equal(res.status, 201);
+  assert.equal(res.data.data.imported, 2);
+  assert.equal(await count('bank_transactions'), before + 2);
+  assert.equal((await b.get('/api/banks')).data.data.length, 0, 'other companies see nothing');
+});
