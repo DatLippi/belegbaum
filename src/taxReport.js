@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, round } = require('./utils');
+const { calculateTotals, isDepositDeduction, round } = require('./utils');
 const { withoutFees } = require('./cashDiscount');
 
 /** Invoices per query: keeps memory flat for companies with many documents. */
@@ -32,6 +32,28 @@ function addInvoice(groups, invoice, items) {
     sum.tax += g.tax * factor;
     groups.set(g.rate, sum);
   }
+}
+
+/** Key of the dunning fees in `documentGroups()`, next to the tax rates: they are damages, not a consideration. */
+const FEE = -1;
+
+/**
+ * true for a dunning fee as `addFee()` stores it. A discount taken back by a credit note is exempt from the document
+ * discount too, but negative.
+ */
+const isDunningFee = (it) => it.discount_exempt === true && !isDepositDeduction(it) && !Number(it.tax_rate) && Number(it.line_total) > 0;
+
+/** Net amount and tax per rate of the whole document. Dunning fees stand apart under `FEE`. */
+function documentGroups(invoice, items) {
+  const groups = new Map();
+  addInvoice(groups, invoice, items);
+  const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
+  const fees = factor * items.filter(isDunningFee).reduce((s, it) => s + Number(it.line_total), 0);
+  if (Math.abs(fees) >= 0.005) {
+    groups.get(0).net -= fees;
+    groups.set(FEE, { net: fees, tax: 0 });
+  }
+  return { groups, factor };
 }
 
 /**
@@ -133,4 +155,4 @@ async function vatSummary(companyId, from, to) {
   return { rows: toRows(groups), cash_discount: sum };
 }
 
-module.exports = { addInvoice, splitAmount, toRows, vatByRate, cashDiscounts, vatSummary };
+module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, toRows, vatByRate, cashDiscounts, vatSummary };

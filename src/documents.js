@@ -10,7 +10,7 @@ const { translator } = require('./i18n');
 const { readServiceDates } = require('./serviceDate');
 const { DOCUMENT_TAX_MODES, ZERO_TAX_MODES, decisiveDate, defaultTaxMode } = require('./taxMode');
 const { assertDiscountAllowed, discountOffer, excludesDiscount, feeTotal, readTerms, withoutFees } = require('./cashDiscount');
-const { addInvoice, splitAmount } = require('./taxReport');
+const { addInvoice, isDunningFee, splitAmount } = require('./taxReport');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
 const { httpError } = require('./errorHandler');
@@ -648,10 +648,14 @@ async function createDepositInvoice(company, quoteId, body = {}) {
   });
 }
 
-/** Deduction lines (negative quantity, positive price – EN16931 BR-27) for a deposit invoice. */
+/**
+ * Deduction lines (negative quantity, positive price – EN16931 BR-27) for a deposit invoice. A dunning fee on the deposit is
+ * no advance payment for the supply: deducting it would give it back to the client.
+ */
 async function depositDeductionLines(t, company, deposit) {
   const items = await loadItems(t, 'invoice_items', 'invoice_id', deposit.id);
-  const calc = calculateTotals(items, deposit.discount, deposit.is_amount_discount);
+  const supplies = items.filter((it) => !isDunningFee(it));
+  const calc = calculateTotals(supplies, deposit.discount, deposit.is_amount_discount);
   const groups = calc.tax_breakdown.filter((g) => g.net !== 0);
   const tr = translator(company.locale);
   const label = tr('deposit_deduction', { number: deposit.number, date: fmtDocDate(company, deposit.invoice_date) });

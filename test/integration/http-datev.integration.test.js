@@ -95,13 +95,26 @@ test('dunning fee on a final invoice: the discount still leaves the deposit dedu
   const quote = (await a.post('/api/quotes', { client_id: client, discount: 100, is_amount_discount: true, items: [line(1000, 19)] })).data.data;
   const deposit = (await a.post(`/api/quotes/${quote.id}/deposit`, { percent: 50 })).data.data;
   await a.post(`/api/invoices/${deposit.id}/status`, { status: 'sent' });
+  await addFee(deposit.id, 7);
   const final = (await a.post(`/api/quotes/${quote.id}/convert`)).data.data;
   const deductions = () => db.all('SELECT deposit_invoice_id, line_total FROM invoice_items WHERE invoice_id=? AND deposit_invoice_id IS NOT NULL ORDER BY sort_order', final.id);
   const before = await deductions();
-  assert.ok(before.length, 'the final invoice deducts the deposit');
+  // 1,000 less 100 = 900, half of it is the deposit; its own fee of 7 stays owed there and is not deducted
+  assert.deepEqual(before.map((d) => Number(d.line_total)), [-450]);
+  assert.equal(Number(final.total), 535.5);
   await addFee(final.id, 5);
   assert.deepEqual(await deductions(), before);
   const after = await db.get('SELECT subtotal, discount_total FROM invoices WHERE id=? AND company_id=?', final.id, company.id);
   assert.equal(Number(after.discount_total), 100);
   assert.equal(Number(after.subtotal), Number(final.subtotal) + 5);
+});
+
+test('dunning fee on a reverse charge invoice: posted to the account for 0 %, not as an EU service', opts, async () => {
+  const { addFee } = require('../../src/dunning');
+  const eu = (await a.post('/api/clients', { name: 'EU Kunde', country: 'AT', vat_number: 'ATU12345678' })).data.data.id;
+  const inv = await post({ client_id: eu, invoice_date: '2026-04-10', tax_mode: 'reverse_charge', discount: 10, items: [line(1000, 0)] });
+  await addFee(inv.id, 5);
+  const { lines } = await batch('2026-04-01', '2026-04-30');
+  // Chart 04 since the settings test; 1,000 less 10 % = 900
+  assert.deepEqual(lines.map((f) => [f[0], f[1], f[7], f[39]]), [['900,00', '"S"', '4336', '"ATU12345678"'], ['5,00', '"S"', '4200', '']]);
 });

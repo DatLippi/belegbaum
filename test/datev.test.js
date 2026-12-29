@@ -75,6 +75,26 @@ test('0 %: the account depends on the tax mode; EU revenue carries the VAT ID', 
   assert.deepEqual(zero({ tax_mode: 'intra_eu', client_vat_number: 'fr12345678901' }), ['8125', 'FR12345678901']);
 });
 
+test('dunning fee: always on the account for 0 %, without the VAT ID', () => {
+  const fee = (amount) => item(amount, 0, { discount_exempt: true });
+  const post = (total, items, extra) => datev.invoiceBookings(invoice(total, extra), items, accounts).bookings.map((b) => [b.gross, b.contra, b.vatId]);
+  // 1,000 for the service and a fee of 5
+  const lines = [item(1000, 0), fee(5)];
+  assert.deepEqual(post(1005, lines, { tax_mode: 'reverse_charge', client_vat_number: 'ATU12345678' }), [[1000, '8336', 'ATU12345678'], [5, '8200', '']]);
+  assert.deepEqual(post(1005, lines, { tax_mode: 'intra_eu', client_vat_number: 'FR12345678901' }), [[1000, '8125', 'FR12345678901'], [5, '8200', '']]);
+  assert.deepEqual(post(1005, lines, { tax_mode: 'export' }), [[1000, '8120', ''], [5, '8200', '']]);
+  assert.deepEqual(post(1005, lines, { tax_mode: 'small_business' }), [[1000, '8192', ''], [5, '8200', '']]);
+  // Discount of 10 % on the service only: 900 + 5
+  assert.deepEqual(post(905, lines, { tax_mode: 'export', discount_total: 100 }), [[900, '8120', ''], [5, '8200', '']]);
+  // 1,000 x 0.5 = 500 and 5 x 0.5 = 2.50; the credit note takes both back
+  assert.deepEqual(post(1005, lines, { tax_mode: 'export', exchange_rate: 0.5, invoice_type: 'credit' }), [[-500, '8120', ''], [-2.5, '8200', '']]);
+  // Domestic: 1,190 at 19 %; a line at 0 % shares the account and the booking with the fee
+  assert.deepEqual(post(1195, [item(1000, 19), fee(5)]), [[1190, '8400', ''], [5, '8200', '']]);
+  assert.deepEqual(post(105, [item(100, 0), fee(5)]), [[105, '8200', '']]);
+  // The invoice itself still needs its VAT ID
+  assert.deepEqual(datev.invoiceBookings(invoice(1005, { tax_mode: 'intra_eu' }), lines, accounts), { reason: 'vat_id' });
+});
+
 test('invoices that cannot be posted are named, not guessed', () => {
   assert.deepEqual(datev.invoiceBookings(invoice(120), [item(100, 20)], accounts), { reason: 'tax_rate' });
   assert.deepEqual(datev.invoiceBookings(invoice(500), [item(100, 19)], accounts), { reason: 'total' });

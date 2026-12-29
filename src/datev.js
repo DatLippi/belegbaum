@@ -15,7 +15,7 @@
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
-const { addInvoice, cashDiscounts } = require('./taxReport');
+const { FEE, cashDiscounts, documentGroups } = require('./taxReport');
 const { countryCode, datevText } = require('./exports');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
@@ -150,16 +150,23 @@ function revenueKey(invoice, rate) {
 const NEEDS_VAT_ID = ['datev_account_eu_services', 'datev_account_intra_eu'];
 
 /**
- * Bookings of an invoice: receivables to revenue, one gross amount per tax rate in the company currency.
+ * Bookings of an invoice: receivables to revenue, one gross amount per account in the company currency. A dunning fee is
+ * no supply: it goes to the account for 0 %, not to the one for tax-free supplies abroad or for a small business.
  * The rounding difference between the rates and the invoice total goes to the largest amount, so that receivables match
  * the document. Returns `{ reason }` when the invoice cannot be posted.
  */
 function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   // The API stores 1 when no rate was given: a foreign amount would be posted as if it were the company currency
   if (invoice.currency && invoice.currency !== currency && Number(invoice.exchange_rate) === 1) return { reason: 'currency' };
-  const groups = new Map();
-  addInvoice(groups, invoice, items);
-  const parts = [...groups].map(([rate, g]) => ({ ...revenueKey(invoice, Number(rate)), gross: round(g.net + g.tax) }));
+  const { groups } = documentGroups(invoice, items);
+  const parts = [];
+  for (const [rate, g] of groups) {
+    const target = rate === FEE ? { key: 'datev_account_revenue_zero' } : revenueKey(invoice, Number(rate));
+    const gross = round(g.net + g.tax);
+    const same = target.key && parts.find((p) => p.key === target.key);
+    if (same) same.gross = round(same.gross + gross);
+    else parts.push({ ...target, gross });
+  }
   const blocked = parts.find((p) => p.reason && p.gross);
   if (blocked) return { reason: blocked.reason };
   const total = round(Number(invoice.total) * Number(invoice.exchange_rate) * (invoice.invoice_type === 'credit' ? -1 : 1));
