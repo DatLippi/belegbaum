@@ -347,12 +347,16 @@ tfoot td { border-top: 1px solid var(--text); }
 
 /* Long words (variable names, addresses) wrap instead of making the page wider */
 .card p { overflow-wrap: break-word; }
-/* Lists as cards on phone and tablet: column names come from data-label (labelStackTables in ui.js) */
-@media (max-width: 900px) {
+.perm-list { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+@media (min-width: 901px) { .hook-url { max-width: 220px; overflow: hidden; text-overflow: ellipsis; } }
+/* Lists as cards on phone and tablet: column names come from data-label (labelStackTables in ui.js).
+   Only on screen: an A4 page is narrower than 900 px too, and a printed list stays a table */
+@media screen and (max-width: 900px) {
   table.stack thead { display: none; }
-  table.stack, table.stack tbody, table.stack td { display: block; width: 100%; }
+  table.stack, table.stack tbody, table.stack tfoot, table.stack td { display: block; width: 100%; }
   table.stack tbody tr { display: flex; flex-direction: column; position: relative; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   table.stack tbody tr:last-child { border-bottom: 0; }
+  table.stack tfoot tr { display: flex; flex-direction: column; padding: 12px 16px; background: none; border-top: 1px solid var(--text); }
   /* Compact in cards (dashboard; `stack-full` keeps the labels): title and amount at the top, the rest below without
      a label */
   .card-pad table.stack:not(.stack-full) tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-inline: 0; }
@@ -367,10 +371,14 @@ tfoot td { border-top: 1px solid var(--text); }
     padding: 3px 0; border: 0; white-space: normal; text-align: end; overflow-wrap: anywhere;
   }
   table.stack .stack-val { min-width: 0; }
+  table.stack .perm-list { justify-content: flex-end; }
   table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 12px; text-align: start; flex: none; }
   table.stack td:not([data-label])::before, table.stack td[data-label=""]::before { content: none; }
   table.stack td.stack-title { order: -1; font-size: 15px; font-weight: 700; justify-content: flex-start; text-align: start; padding-bottom: 6px; }
-  table.stack tr:has(td.right:not(.stack-foot)) td.stack-title { padding-inline-end: 120px; }
+  table.stack td.stack-title .muted { font-size: 13px; font-weight: 400; }
+  table.stack td.stack-title .badge { overflow-wrap: normal; }
+  table.stack tr:has(td.right:not(.stack-foot):not(:empty)) td.stack-title { padding-inline-end: 120px; }
+  table.stack tr:not(:has(.stack-check)):has(td.right:not(.stack-foot) > .btn:only-child) td.stack-title { padding-inline-end: 60px; }
   table.stack td.stack-check { position: absolute; top: 3px; inset-inline-end: 5px; width: auto; padding: 0; }
   table.stack td:empty, table.stack td[data-label=""]:not(:has(*)) { display: none; }
   /* Buttons of the row (PDF, edit) sit at the top right in the header line of the card */
@@ -379,13 +387,13 @@ tfoot td { border-top: 1px solid var(--text); }
   table.stack td[colspan] { display: block; text-align: center; }
   /* Buttons with text: a line of their own at the bottom of the card */
   .table-wrap table.stack td.right.stack-foot { position: static; justify-content: flex-end; flex-wrap: wrap; width: 100%; gap: 6px; padding-top: 8px; }
-  .card-pad table.stack-full tbody tr { padding-inline: 0; }
+  .card-pad table.stack-full tr, .modal table.stack-full tr { padding-inline: 0; }
 }
 /* Narrow cards: tables in them have less padding, so that no column is cut off */
 @media (min-width: 901px) and (max-width: 1100px) { .card-pad .table-wrap th, .card-pad .table-wrap td { padding-inline: 4px; } }
 @media (max-width: 380px) { .card-pad .table-wrap table:not(.stack) th, .card-pad .table-wrap table:not(.stack) td { padding-inline: 2px; letter-spacing: 0; font-size: 12px; } }
 /* Tablet: the same cards, the details in two columns */
-@media (min-width: 601px) and (max-width: 900px) {
+@media screen and (min-width: 601px) and (max-width: 900px) {
   table.stack:not(.stack-full) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
   table.stack td.stack-title, table.stack td.stack-foot, table.stack td[colspan] { grid-column: 1 / -1; }
 }
@@ -1348,9 +1356,10 @@ input[type="file"]::file-selector-button:hover { border-color: var(--primary); b
 @media (max-width: 700px) {
   .pill-tabs { flex-wrap: wrap; }
   #report-body .card-pad { padding-inline: 10px; }
-  #report-body .table-wrap th, #report-body .table-wrap td { padding-inline: 4px; font-size: 12px; }
-  #report-body .table-wrap th { letter-spacing: 0; }
+  #report-body table:not(.stack) th, #report-body table:not(.stack) td { padding-inline: 4px; font-size: 12px; }
+  #report-body table:not(.stack) th { letter-spacing: 0; }
 }
+@media (max-width: 380px) { #report-body table:not(.stack) th, #report-body table:not(.stack) td { padding-inline: 2px; } }
 @media (max-width: 600px), (max-height: 500px) {
   .guide-pill { inset-inline: 12px; transform: none; max-width: none; bottom: 12px; }
   .guide-pill > .icon, .guide-pill-text span, .guide-pill-back { display: none; }

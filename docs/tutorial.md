@@ -62,6 +62,7 @@ Am Handy steht „Als Nächstes“ oben, alle Kapitel liegen in einer aufklappba
 Unter „Übersicht“ stehen Dashboard und Tutorial; die Zahl am Tutorial ist dein Fortschritt in Prozent. Wer das
 Tutorial nicht mehr braucht, nimmt es unten auf der Tutorial-Seite mit „Aus der Seitenleiste nehmen“ heraus; über das
 Hilfe-Menü bleibt es erreichbar. Auf Tablets und Handys klappt die Seitenleiste über das Menüsymbol oben links auf.
+Breite Listen erscheinen dort als Karten, eine je Eintrag.
 
 **Kopfzeile.** Oben stehen der Titel der Seite, die Suche (auf Handy und Tablet als Lupe), das Hilfe-Menü (Fragezeichen) und dein Benutzermenü.
 Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens zwei Zeichen eintippen, Enter drücken.

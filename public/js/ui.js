@@ -493,18 +493,19 @@ export function enableKanbanDnD(root, onDrop) {
  * Lists as cards on phones (CSS `table.stack`, app.css): writes the column heading to every cell as
  * data-label, so that it stays readable without a header row. The first cell with <strong> becomes the card title, a
  * cell
- * with a checkbox moves to the corner. Rows with colspan (empty list) stay as they are.
+ * with a checkbox moves to the corner. A total row (tfoot) becomes the last card. Rows with colspan (empty list) stay as they are.
  * @param {ParentNode} root
  */
 export function labelStackTables(root) {
   for (const table of root.querySelectorAll('table.stack')) {
     const heads = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.trim());
-    for (const tr of /** @type {NodeListOf<HTMLTableRowElement>} */ (table.querySelectorAll('tbody tr'))) {
+    for (const tr of /** @type {NodeListOf<HTMLTableRowElement>} */ (table.querySelectorAll('tbody tr, tfoot tr'))) {
       const cells = /** @type {HTMLElement[]} */ (Array.from(tr.children));
       if (tr.dataset.stacked || cells.length !== heads.length) continue;
       tr.dataset.stacked = '1';
       let titled = cells.some((td) => td.classList.contains('stack-title'));
       cells.forEach((td, i) => {
+        if (tr.parentElement?.tagName === 'TFOOT' && !td.textContent.trim()) return; // column without a total: hidden by CSS
         if (td.querySelector('input[type="checkbox"]')) td.classList.add('stack-check');
         else if (td.classList.contains('stack-title')) return;
         else if (!titled && td.querySelector('strong')) { td.classList.add('stack-title'); titled = true; }

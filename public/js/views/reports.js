@@ -116,7 +116,7 @@ export async function renderReports(container, ctx) {
           <div class="card card-pad mt-16">
             <div class="section-title"><h2>${at('reports.aged.title')}</h2><span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div>
             ${d.truncated ? html`<p class="muted">${at('reports.aged.truncated', { shown: d.rows.length, count: d.count })}</p>` : ''}
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('reports.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('reports.col.days_overdue')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr class="row-link" data-href="#/invoices/${r.id}"><td><strong>${r.number}</strong></td><td>${r.client_name}</td><td>${date(r.due_date)}</td><td class="num">${r.days_overdue || '–'}</td><td class="num">${money(r.balance, r.currency || cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.aged.empty')}</td></tr>`}</tbody>
             </table></div>
@@ -143,9 +143,9 @@ export async function renderReports(container, ctx) {
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.sales.title', { from: date(d.from), to: date(d.to) })}</h2></div>
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('common.field.client')}</th><th class="num">${at('reports.sales.col.invoices')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('common.status.paid')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
-              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.name}</td><td class="num">${r.invoice_count}</td><td class="num">${money(r.total, cur)}</td><td class="num">${money(r.paid, cur)}</td><td class="num">${money(r.balance, cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.sales.empty')}</td></tr>`}</tbody>
+              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td class="stack-title">${r.name}</td><td class="num">${r.invoice_count}</td><td class="num">${money(r.total, cur)}</td><td class="num">${money(r.paid, cur)}</td><td class="num">${money(r.balance, cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.sales.empty')}</td></tr>`}</tbody>
             </table></div>
           </div>`;
       } else if (tab === 'expenses-by-category') {
@@ -162,9 +162,9 @@ export async function renderReports(container, ctx) {
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.activity.title')}</h2></div>
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('reports.activity.col.time')}</th><th>${at('reports.activity.col.action')}</th><th>${at('common.field.description')}</th></tr></thead>
-              <tbody>${d.length ? d.map((a) => html`<tr><td class="muted">${date(a.created_at)} ${String(a.created_at).slice(11, 16)}</td><td>${icons[a.action] ? icon(icons[a.action]) : ''} ${a.action}</td><td>${a.message}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('reports.activity.empty')}</td></tr>`}</tbody>
+              <tbody>${d.length ? d.map((a) => html`<tr><td class="muted">${date(a.created_at)} ${String(a.created_at).slice(11, 16)}</td><td>${icons[a.action] ? icon(icons[a.action]) : ''} ${a.action}</td><td class="stack-title">${a.message}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('reports.activity.empty')}</td></tr>`}</tbody>
             </table></div>
           </div>`;
       }
@@ -229,6 +229,8 @@ async function renderBuilder(body, ctx) {
   const field = (k) => ent().fields.find((f) => f.key === k);
   const fieldOpts = (list, cur_) => list.map((f) => opt(f.key, f.label, f.key === cur_));
   const numCls = (c) => (c.type === 'number' ? 'num' : '');
+  /** Body and total cells: on phones a first column with text is the title of the card; a number or date there keeps its label. */
+  const cellCls = (c, i) => [numCls(c), i === 0 && c.type === 'text' ? 'stack-title' : ''].filter(Boolean).join(' ');
 
   /** Definition for the API (leave out empty values). */
   const payload = () => ({
@@ -361,10 +363,10 @@ async function renderBuilder(body, ctx) {
     box.innerHTML = html`
       <div class="card card-pad">
         <div class="section-title"><h2>${at('reports.builder.rows', { n: last.total })}</h2>${last.truncated ? html`<span class="chip">${at('reports.builder.truncated')}</span>` : ''}</div>
-        <div class="table-wrap"><table>
+        <div class="table-wrap"><table class="${cols.length > 2 ? 'stack stack-full' : ''}">
           <thead><tr>${cols.map((c) => html`<th class="${numCls(c)}">${c.label}</th>`)}</tr></thead>
-          <tbody>${rows.length ? rows.map((r) => html`<tr>${cols.map((c) => html`<td class="${numCls(c)}">${formatCell(c, r[c.key], cur)}</td>`)}</tr>`) : html`<tr><td colspan="${cols.length}" class="muted">${at('reports.builder.empty')}</td></tr>`}</tbody>
-          ${last.totals ? html`<tfoot><tr class="total-row">${cols.map((c, i) => html`<td class="${numCls(c)}">${c.role === 'metric' ? formatCell(c, last.totals[c.key], cur) : i === 0 ? at('common.word.total') : ''}</td>`)}</tr></tfoot>` : ''}
+          <tbody>${rows.length ? rows.map((r) => html`<tr>${cols.map((c, i) => html`<td class="${cellCls(c, i)}">${formatCell(c, r[c.key], cur)}</td>`)}</tr>`) : html`<tr><td colspan="${cols.length}" class="muted">${at('reports.builder.empty')}</td></tr>`}</tbody>
+          ${last.totals ? html`<tfoot><tr class="total-row">${cols.map((c, i) => html`<td class="${cellCls(c, i)}">${c.role === 'metric' ? formatCell(c, last.totals[c.key], cur) : i === 0 ? at('common.word.total') : ''}</td>`)}</tr></tfoot>` : ''}
         </table></div>
       </div>`;
   }

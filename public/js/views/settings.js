@@ -463,8 +463,8 @@ async function renderCompany(body, ctx) {
   const drawRates = async () => {
     const rates = (await api.get('/exchange-rates')).data;
     $('#rates-list', body).innerHTML = rates.length
-      ? html`<div class="table-wrap"><table><thead><tr><th>${at('common.field.currency')}</th><th class="num">${at('settings.rates.th_rate')}</th><th>${at('common.field.date')}</th><th></th></tr></thead><tbody>${rates
-          .map((r) => html`<tr><td>${r.currency}</td><td class="num">${r.rate}</td><td>${date(r.rate_date)}</td><td class="right"><button class="btn ghost sm" data-delrate="${r.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
+      ? html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('common.field.currency')}</th><th class="num">${at('settings.rates.th_rate')}</th><th>${at('common.field.date')}</th><th></th></tr></thead><tbody>${rates
+          .map((r) => html`<tr><td class="stack-title">${r.currency}</td><td class="num">${r.rate}</td><td>${date(r.rate_date)}</td><td class="right"><button class="btn ghost sm" data-delrate="${r.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
       : html`<p class="muted">${at('settings.rates.empty')}</p>`;
     $$('[data-delrate]', body).forEach((b) => (b.onclick = async () => { await api.del(`/exchange-rates/${b.dataset.delrate}`); drawRates(); }));
   };
@@ -530,7 +530,7 @@ async function renderEmail(body, ctx) {
       </div>
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.email.log_title')}</h2></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('settings.email.log_time')}</th><th>${at('settings.email.log_to')}</th><th>${at('settings.field.subject')}</th><th>${at('common.field.status')}</th><th>${at('settings.email.log_opened')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.email.log_time')}</th><th>${at('settings.email.log_to')}</th><th>${at('settings.field.subject')}</th><th>${at('common.field.status')}</th><th>${at('settings.email.log_opened')}</th></tr></thead>
         <tbody id="mail-log"></tbody></table></div>
       </div>
     </div>
@@ -550,7 +550,7 @@ async function renderEmail(body, ctx) {
   const loadLog = async () => {
     const log = (await api.get('/email/log')).data;
     $('#mail-log', body).innerHTML = log.length
-      ? log.map((l) => html`<tr><td class="muted">${date(l.created_at)}</td><td>${l.to_email}</td><td>${(l.subject || '').slice(0, 30)}</td><td><span class="badge ${l.status === 'sent' ? 'paid' : l.status === 'failed' ? 'overdue' : 'neutral'}">${l.status}</span></td><td class="muted">${l.opened_at ? `${date(l.opened_at)}${l.open_count > 1 ? ` (${l.open_count}×)` : ''}` : l.tracked ? at('settings.email.log_not_yet') : '–'}</td></tr>`).join('')
+      ? log.map((l) => html`<tr><td class="muted">${date(l.created_at)}</td><td>${l.to_email}</td><td class="stack-title">${(l.subject || '–').slice(0, 30)}</td><td><span class="badge ${l.status === 'sent' ? 'paid' : l.status === 'failed' ? 'overdue' : 'neutral'}">${l.status}</span></td><td class="muted">${l.opened_at ? `${date(l.opened_at)}${l.open_count > 1 ? ` (${l.open_count}×)` : ''}` : l.tracked ? at('settings.email.log_not_yet') : '–'}</td></tr>`).join('')
       : html`<tr><td colspan="5" class="muted">${at('settings.email.log_empty')}</td></tr>`;
   };
   await loadLog();
@@ -686,11 +686,11 @@ async function renderEinvoiceInbox(body) {
     <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.inbox.failures_title')}</h2></div>
       <p class="muted">${at('settings.inbox.failures_hint')}</p>
-      <div class="table-wrap"><table><thead><tr>
+      <div class="table-wrap"><table class="stack stack-full"><thead><tr>
         <th>${at('settings.inbox.failures.at')}</th><th>${at('settings.inbox.failures.subject')}</th><th>${at('settings.inbox.failures.from')}</th><th>${at('settings.inbox.failures.error')}</th>
       </tr></thead><tbody>
         ${cfg.recent_failures.length
-          ? [...cfg.recent_failures].reverse().map((f) => html`<tr><td class="muted">${f.at ? date(f.at) : '–'}</td><td>${f.subject || '–'}</td><td>${f.from || '–'}</td><td>${f.error}</td></tr>`)
+          ? [...cfg.recent_failures].reverse().map((f) => html`<tr><td class="muted">${f.at ? date(f.at) : '–'}</td><td class="stack-title">${f.subject || '–'}</td><td>${f.from || '–'}</td><td>${f.error}</td></tr>`)
           : html`<tr><td colspan="4" class="muted">${at('settings.inbox.failures_empty')}</td></tr>`}
       </tbody></table></div>
     </div>`;
@@ -888,8 +888,8 @@ function permSummary(u, modules) {
   const eff = u.effective_permissions || {};
   const parts = modules
     .filter((m) => m.id !== 'admin')
-    .map((m) => html`<span title="${m.label}: ${levelLabel(eff[m.id]) || eff[m.id]}" class="badge ${eff[m.id] === 'write' ? 'paid' : eff[m.id] === 'read' ? 'neutral' : 'draft'}" style="margin:1px">${m.label}${eff[m.id] === 'read' ? ` ${at('settings.team.flag_read')}` : eff[m.id] === 'none' ? ' ✕' : ''}</span>`);
-  return html`${parts}${u.permissions ? html` <span class="muted">${at('settings.team.customised')}</span>` : ''}`;
+    .map((m) => html`<span title="${m.label}: ${levelLabel(eff[m.id]) || eff[m.id]}" class="badge ${eff[m.id] === 'write' ? 'paid' : eff[m.id] === 'read' ? 'neutral' : 'draft'}">${m.label}${eff[m.id] === 'read' ? ` ${at('settings.team.flag_read')}` : eff[m.id] === 'none' ? ' ✕' : ''}</span>`);
+  return html`<span class="perm-list">${parts}</span>${u.permissions ? html` <span class="muted">${at('settings.team.customised')}</span>` : ''}`;
 }
 
 async function renderTeam(body, ctx, container) {
@@ -910,23 +910,23 @@ async function renderTeam(body, ctx, container) {
     <div class="grid cols-2">
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.team.companies_title')}</h2><button class="btn sm" id="new-company">${icon('plus')} ${at('settings.team.add_company')}</button></div>
-        <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_company')}</th><th>${at('settings.team.th_role')}</th><th></th></tr></thead>
-        <tbody>${list.map((c) => html`<tr><td>${c.name} ${c.id === ctx.company.id ? html`<span class="badge paid">${at('settings.state.active')}</span>` : ''}</td><td>${roleLabel(c.role)}</td>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.team.th_company')}</th><th>${at('settings.team.th_role')}</th><th></th></tr></thead>
+        <tbody>${list.map((c) => html`<tr><td class="stack-title"><div>${c.name} ${c.id === ctx.company.id ? html`<span class="badge paid">${at('settings.state.active')}</span>` : ''}</div></td><td>${roleLabel(c.role)}</td>
         <td class="right">${c.id === ctx.company.id ? '' : html`<button class="btn sm" data-switch="${c.id}">${at('settings.team.switch')}</button>`}</td></tr>`)}</tbody></table></div>
       </div>
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.team.team_title')}</h2>${canManage ? html`<button class="btn sm" id="add-user">${icon('plus')} ${at('settings.team.add_member')}</button>` : ''}</div>
-        <div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_user')}</th><th>${at('settings.team.th_role_perms')}</th><th></th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.team.th_user')}</th><th>${at('settings.team.th_role_perms')}</th><th></th></tr></thead>
         <tbody>${users.map((u) => {
           const editable = canManage && (u.role !== 'owner' || myRole === 'owner');
           // Without team administration the API returns only name and role (no email, no rights)
-          return html`<tr><td>${u.name || u.email || at('settings.team.member_default')}${u.email ? html`<br><span class="muted">${u.email}</span>` : ''}</td>
+          return html`<tr><td class="stack-title"><div>${u.name || u.email || at('settings.team.member_default')}${u.email ? html`<br><span class="muted">${u.email}</span>` : ''}</div></td>
           <td><strong>${roleLabel(u.role)}</strong>${u.effective_permissions || u.role === 'owner' || u.role === 'admin' ? html`<br>${permSummary(u, modules)}` : ''}</td>
           <td class="right" style="white-space:nowrap">${editable ? html`<button class="btn ghost sm" data-edituser="${u.id}" title="${at('settings.team.edit_title')}">${icon('edit', at('common.action.edit'))}</button><button class="btn ghost sm" data-deluser="${u.id}" title="${at('common.action.remove')}">${icon('trash', at('common.action.delete'))}</button>` : ''}</td></tr>`;
         })}</tbody></table></div>
         ${canManage && invites.length
           ? html`<h3 class="mt-16">${at('settings.team.invites_title')}</h3>
-        <div class="table-wrap"><table><tbody>${invites.map((i) => html`<tr><td>${i.email}<br><span class="muted">${roleLabel(i.role)}</span></td>
+        <div class="table-wrap"><table class="stack stack-full"><tbody>${invites.map((i) => html`<tr><td class="stack-title"><div>${i.email}<br><span class="muted">${roleLabel(i.role)}</span></div></td>
           <td>${i.expired ? html`<span class="badge draft">${at('settings.team.invite_expired')}</span>` : html`<span class="muted">${at('settings.team.invite_until', { date: date(i.expires_at) })}</span>`}</td>
           <td class="right"><button class="btn ghost sm" data-revoke="${i.id}" title="${at('settings.team.invite_revoke')}">${icon('trash', at('common.action.delete'))}</button></td></tr>`)}</tbody></table></div>`
           : ''}
@@ -982,10 +982,10 @@ async function renderTeam(body, ctx, container) {
       .map((m) => {
         const cur = overrides && overrides[m.id] ? overrides[m.id] : 'preset';
         const opts = [['preset', at('settings.team.preset', { level: levelLabel(preset[m.id]) || '–' })], ...levels.map((l) => [l, levelLabel(l)])];
-        return html`<tr><td>${m.label}<br><span class="muted" style="font-size:11px">${m.hint || ''}</span></td>
-          <td><select data-perm="${m.id}">${opts.map(([v, l]) => html`<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`)}</select></td></tr>`;
+        return html`<tr><td class="stack-title"><div>${m.label}<br><span class="muted" style="font-size:11px">${m.hint || ''}</span></div></td>
+          <td><select data-perm="${m.id}" aria-label="${m.label}">${opts.map(([v, l]) => html`<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`)}</select></td></tr>`;
       });
-    return html`<div class="table-wrap"><table><thead><tr><th>${at('settings.team.th_module')}</th><th>${at('settings.team.th_permission')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    return html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.team.th_module')}</th><th>${at('settings.team.th_permission')}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted" style="font-size:12px">${at('settings.team.matrix_note')}${role === 'viewer' ? ` ${at('settings.team.matrix_note_viewer')}` : ''}</p>`;
   };
   const readOverrides = (root) => {
@@ -1109,14 +1109,14 @@ async function renderApi(body, ctx, container) {
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.api.tokens_title')}</h2><button class="btn sm" id="new-token">${icon('plus')} ${at('settings.api.new_token')}</button></div>
         <p class="muted">${at('settings.api.tokens_hint_a')} <code>Authorization: Bearer &lt;token&gt;</code> ${at('settings.api.tokens_hint_b')} <code>/api/…</code></p>
-        <div class="table-wrap"><table><thead><tr><th>${at('common.field.name')}</th><th>${at('settings.api.th_rights')}</th><th>${at('settings.api.last_used')}</th><th></th></tr></thead>
-        <tbody>${tokens.length ? tokens.map((t) => html`<tr><td>${t.name}</td><td class="muted">${scopeLabel(t.scopes, modules)}</td><td class="muted">${t.last_used_at ? date(t.last_used_at) : '–'}</td>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('common.field.name')}</th><th>${at('settings.api.th_rights')}</th><th>${at('settings.api.last_used')}</th><th></th></tr></thead>
+        <tbody>${tokens.length ? tokens.map((t) => html`<tr><td class="stack-title">${t.name}</td><td class="muted">${scopeLabel(t.scopes, modules)}</td><td class="muted">${t.last_used_at ? date(t.last_used_at) : '–'}</td>
         <td class="right"><button class="btn ghost sm" data-deltok="${t.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('settings.api.tokens_empty')}</td></tr>`}</tbody></table></div>
       </div>
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.api.hooks_title')}</h2><button class="btn sm" id="new-hook">${icon('plus')} ${at('settings.api.new_hook')}</button></div>
-        <div class="table-wrap"><table><thead><tr><th>URL</th><th>Event</th><th></th></tr></thead>
-        <tbody>${hooks.length ? hooks.map((h) => html`<tr><td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${h.url}</td><td>${h.event}</td>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>URL</th><th>Event</th><th></th></tr></thead>
+        <tbody>${hooks.length ? hooks.map((h) => html`<tr><td class="muted stack-title hook-url">${h.url}</td><td>${h.event}</td>
         <td class="right"><button class="btn ghost sm" data-delhook="${h.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="3" class="muted">${at('settings.api.hooks_empty')}</td></tr>`}</tbody></table></div>
       </div>
     </div>`;
@@ -1214,8 +1214,8 @@ async function renderCustom(body, ctx, container) {
   body.innerHTML = html`
     <div class="card card-pad">
       <div class="section-title"><h2>${at('settings.custom.title')}</h2><button class="btn sm" id="new-cf">${icon('plus')} ${at('settings.custom.add')}</button></div>
-      <div class="table-wrap"><table><thead><tr><th>${at('settings.custom.th_entity')}</th><th>${at('common.field.name')}</th><th>${at('settings.custom.th_label')}</th><th>${at('settings.field.type')}</th><th></th></tr></thead>
-      <tbody>${fields.length ? fields.map((f) => html`<tr><td>${f.entity}</td><td>${f.name}</td><td>${f.label}</td><td>${f.field_type}</td>
+      <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.custom.th_entity')}</th><th>${at('common.field.name')}</th><th>${at('settings.custom.th_label')}</th><th>${at('settings.field.type')}</th><th></th></tr></thead>
+      <tbody>${fields.length ? fields.map((f) => html`<tr><td>${f.entity}</td><td>${f.name}</td><td class="stack-title">${f.label}</td><td>${f.field_type}</td>
       <td class="right"><button class="btn ghost sm" data-delcf="${f.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="5" class="muted">${at('settings.custom.empty')}</td></tr>`}</tbody></table></div>
     </div>`;
   $('#new-cf', body).onclick = () =>
@@ -1570,10 +1570,10 @@ async function renderBackup(body, ctx) {
       <div class="section-title"><h2>${at('settings.backup.restores_title')}</h2></div>
       ${
         restores.length
-          ? html`<div class="table-wrap"><table><thead><tr><th>${at('settings.backup.th_time')}</th><th>${at('settings.backup.th_source')}</th><th>${at('settings.backup.th_safety')}</th><th>${at('settings.backup.th_result')}</th></tr></thead><tbody>
+          ? html`<div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.backup.th_time')}</th><th>${at('settings.backup.th_source')}</th><th>${at('settings.backup.th_safety')}</th><th>${at('settings.backup.th_result')}</th></tr></thead><tbody>
         ${restores
           .map(
-            (r) => html`<tr><td>${dateTime(r.at)}</td><td>${r.backup || ''}</td><td class="muted" style="font-size:12px">${r.pre_restore_backup || '–'}</td>
+            (r) => html`<tr><td class="stack-title">${dateTime(r.at)}</td><td>${r.backup || ''}</td><td class="muted" style="font-size:12px">${r.pre_restore_backup || '–'}</td>
           <td>${r.ok ? html`<span class="badge paid">${at('settings.backup.result_ok')}</span>` : html`<span class="badge overdue">${at('settings.backup.result_failed')}</span> <span class="muted">${r.error || ''}</span>`}</td></tr>`
           )}
       </tbody></table></div>`
@@ -1760,7 +1760,7 @@ async function renderSystem(body, filter = '0') {
           <button class="btn sm" id="err-clear">${at('settings.system.clear_resolved')}</button>
         </div>
       </div>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="stack stack-full">
         <thead><tr><th>${at('settings.system.th_last')}</th><th class="num">${at('settings.system.th_count')}</th><th>${at('settings.system.th_source')}</th><th>${at('settings.system.th_error')}</th><th>${at('settings.system.th_path')}</th><th>${at('settings.system.th_request_id')}</th><th></th></tr></thead>
         <tbody>${
           errs.data.length
@@ -1770,7 +1770,7 @@ async function renderSystem(body, filter = '0') {
           <td style="white-space:nowrap">${dbTime(e.last_seen)}</td>
           <td class="num">${e.count}</td>
           <td><span class="badge neutral">${e.source}</span></td>
-          <td>${e.name}: ${e.message}</td>
+          <td class="stack-title">${e.name}: ${e.message}</td>
           <td class="muted" style="font-size:12px">${e.last_method || ''} ${e.last_path || ''}</td>
           <td class="muted" style="font-size:11px">${e.last_request_id || '–'}</td>
           <td class="right" style="white-space:nowrap"><button class="btn sm" data-err-show="${e.id}">${at('common.action.details')}</button>
