@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:eaf77c1d96aa -->
+<!-- translated-from: README.md sha256:d053742327bb -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -12,6 +12,8 @@
   </picture>
   <br>
   <strong>Todos os seus documentos em uma só árvore.</strong>
+  <br>
+  <a href="https://datlippi.github.io/belegbaum/en/">Página do projeto (em inglês)</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guias (em alemão)</a>
 </p>
 
 <p align="center">
