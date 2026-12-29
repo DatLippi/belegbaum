@@ -6,6 +6,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Changed
+
+- The film at the top of the README shows the program in its current night-blue look.
+
 ## 0.12.0 – beta (2026-12-29)
 
 ### Added
