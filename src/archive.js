@@ -110,7 +110,7 @@ async function appendAuditEntry(companyId, entry, executor) {
  * WORM document archive (versioned snapshots including PDF)
  * ------------------------------------------------------------------ */
 
-async function loadPdf(company, entity, record) {
+async function loadPdf(company, entity, record, executor) {
   // Lazy require, to avoid cycles.
   const { generateInvoicePdf, generateQuotePdf, generateOrderDocumentPdf } = require('./pdfService');
   if (entity === 'quote') return generateQuotePdf(record, company);
@@ -119,7 +119,7 @@ async function loadPdf(company, entity, record) {
   // The PDF is archived as it goes to customers: with ZUGFeRD switched on it has the e-invoice embedded, whose XML part
   // is authoritative. A copy, so that the reference to the original invoice does not end up in the record.
   const { attachCreditFor } = require('./documents');
-  return generateInvoicePdf(await attachCreditFor(company.id, { ...record }), company, { einvoice: true });
+  return generateInvoicePdf(await attachCreditFor(company.id, { ...record }, executor), company, { einvoice: true });
 }
 
 // Credentials do not belong in the undeletable archive: public document links (whoever knows them sees/pays the
@@ -146,7 +146,7 @@ const DOCUMENT_DATE = { quote: 'quote_date', expense: 'expense_date', order_conf
 async function archiveDocument(company, entity, record, userId, executor) {
   let pdf;
   try {
-    pdf = await loadPdf(company, entity, record);
+    pdf = await loadPdf(company, entity, record, executor);
   } catch (_) {
     pdf = null;
   }

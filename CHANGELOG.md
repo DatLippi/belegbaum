@@ -8,6 +8,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- GiroCode on invoice PDFs: your client scans the QR code with a banking app, and payee, IBAN, open amount and invoice number are
+  filled in. It appears on open invoices in euro when the bank details contain a valid IBAN. On by default; switch it off under
+  Settings → Payments & bank (`girocode` in `/api/settings/company`). Archived PDFs stay as they are.
 - Order confirmations from an accepted quote and delivery notes from a quote or an invoice, each with its own number range and a
   PDF in German or English. Delivery notes show no prices, take a delivery address and have a line for the signature. For partial
   deliveries, the next delivery note suggests what is still missing. Stock still falls with the invoice only

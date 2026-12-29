@@ -33,6 +33,7 @@ const company = {
   tax_number: '30/123/45678',
   currency: 'EUR',
   bank_details: 'Musterbank Berlin · IBAN DE89 3704 0044 0532 0130 00 · BIC COBADEFFXXX',
+  girocode: true, // the QR code must keep the PDF valid as PDF/A-3
 };
 const client = {
   name: 'Kunde & Partner GmbH',

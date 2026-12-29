@@ -92,6 +92,10 @@ async function attachCreditFor(companyId, inv, q = db) {
   if (inv && inv.invoice_type === 'credit' && inv.credit_for_invoice_id && !inv.credit_for) {
     inv.credit_for = (await q.get('SELECT number, invoice_date FROM invoices WHERE id=? AND company_id=?', inv.credit_for_invoice_id, companyId)) || null;
   }
+  // The open amount does not include credit notes: a credited invoice must not ask for a transfer (src/girocode.js)
+  if (inv && (inv.invoice_type || 'invoice') === 'invoice') {
+    inv.credited = !!(await q.get("SELECT 1 AS found FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled' LIMIT 1", companyId, inv.id));
+  }
   return inv;
 }
 

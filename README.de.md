@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:8f86971f5533 -->
+<!-- translated-from: README.md sha256:e3d35401f115 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -45,7 +45,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
 ## Was Belegbaum kann
 
 - **Angebote und Rechnungen**: Rabatte, Steuermodi, Gutschriften, Anzahlungs- und Schlussrechnungen, wiederkehrende Belege,
-  Online-Annahme von Angeboten mit Unterschrift, Auftragsbestätigungen, Lieferscheine ohne Preise, PDF.
+  Online-Annahme von Angeboten mit Unterschrift, Auftragsbestätigungen, Lieferscheine ohne Preise, PDF mit **GiroCode** (QR-Code,
+  der die Überweisung in der Banking-App des Kunden ausfüllt).
 - **E-Rechnungen**: ausgehend XRechnung 3.0 und ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), eingehend per Upload oder aus einem
   IMAP-Postfach. Die Originaldatei wird unverändert archiviert.
 - **Zahlungen**: manuell, als Teilzahlung, aus Kontoauszügen (CAMT.053 oder CSV, mit begründeten

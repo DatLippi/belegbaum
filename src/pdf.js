@@ -3,6 +3,7 @@
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const { translator } = require('./i18n');
+const { qrModules } = require('./girocode');
 
 const fmt = (n) =>
   (Number(n) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -399,12 +400,59 @@ function drawTextBlocks(ctx) {
     const { percent, until, payable } = doc.cash_discount;
     textBlock(tr('cash_discount'), tr('cash_discount_terms', { percent: ctx.percent(percent), date: ctx.dfmt(until), payable: `${num(payable)} ${currency}`, total: `${num(doc.total)} ${currency}` }));
   }
-  if (company.bank_details) textBlock(tr('bank_details'), company.bank_details);
+  if (doc.girocode) drawBankDetails(ctx);
+  else if (company.bank_details) textBlock(tr('bank_details'), company.bank_details);
   const taxKey = { reverse_charge: 'tax_reverse_charge', intra_eu: 'tax_intra_eu', export: 'tax_export', small_business: 'tax_small_business' }[doc.tax_mode];
   if (taxKey) textBlock(tr('tax_notice'), tr(taxKey));
   // Shows VAT separately, so it says what it is not (§ 14c UStG)
   textBlock(tr('notes'), doc.kind === 'order_confirmation' ? [doc.notes, tr('not_an_invoice')].filter(Boolean).join('\n') : doc.notes);
   textBlock(tr('footer'), doc.footer || company.invoice_footer);
+}
+
+const QR_SIDE = 80; // points, about 28 mm
+const QR_QUIET = 4; // modules of white around the code (ISO/IEC 18004)
+
+/** Bank details with the GiroCode on the right. Everything in the code is also there as text (EPC069-12). */
+function drawBankDetails(ctx) {
+  const { pdf, doc, company, theme, tr, num, gray, dark, rightEdge } = ctx;
+  const { regular, bold } = theme.fonts;
+  const { name, amount, reference, payload } = doc.girocode;
+  const { size, isDark } = qrModules(payload);
+  const module = QR_SIDE / size;
+  const quiet = QR_QUIET * module;
+  const width = rightEdge - QR_SIDE - 2 * quiet - 50;
+  const textOptions = { width, lineGap: 2 };
+  const hint = [
+    tr('girocode_hint', { amount: `${num(amount)} EUR`, name, reference }),
+    doc.cash_discount && amount === Number(doc.total) ? tr('girocode_cash_discount') : '',
+  ].filter(Boolean).join(' ');
+
+  pdf.font(regular).fontSize(theme.text.size);
+  const bankHeight = pdf.heightOfString(company.bank_details, textOptions);
+  const height = Math.max(12 + bankHeight + 6 + pdf.heightOfString(hint, textOptions), QR_SIDE + quiet);
+  // Beyond maxY() pdfkit breaks the text itself and would tear the block apart
+  const limit = Math.min(theme.footer.y - 20, pdf.page.maxY());
+  if (ctx.y > theme.text.limit || (ctx.y + height > limit && ctx.y > theme.rows.top)) {
+    pdf.addPage();
+    ctx.y = theme.rows.top;
+  }
+  const top = ctx.y;
+  pdf.font(bold).fontSize(theme.text.size).fillColor(gray).text(tr('bank_details'), 50, top, { width });
+  pdf.font(regular).fillColor(dark).text(company.bank_details, 50, top + 12, textOptions);
+  pdf.fillColor(gray).text(hint, 50, top + 12 + bankHeight + 6, textOptions);
+
+  // One path for all modules: filled one by one, viewers show hairlines between them
+  const left = rightEdge - QR_SIDE;
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      if (!isDark(row, col)) continue;
+      const start = col;
+      while (col + 1 < size && isDark(row, col + 1)) col++;
+      pdf.rect(left + start * module, top + row * module, (col - start + 1) * module, module);
+    }
+  }
+  pdf.fill('#000000');
+  ctx.y = top + height + 10;
 }
 
 /** Delivery note: line for the signature of the person who receives the goods. */

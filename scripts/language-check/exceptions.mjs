@@ -117,6 +117,11 @@ export const exceptions = [
     reason: 'umlauts and words in names and purposes on German bank statements',
   },
   {
+    files: ['src/girocode.js'],
+    words: ['konto'],
+    reason: 'label after the account holder in German bank details',
+  },
+  {
     files: ['src/datev.js'],
     kinds: ['string'],
     reason: 'column names, format name and file name of the DATEV format, default posting text for the German tax adviser',
