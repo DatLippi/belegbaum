@@ -185,7 +185,7 @@ Das Zeichen `public/img/belegbaum-mark.svg` ist einfarbig, in der Seitenleiste w
 - **Offen-Orange** (`warning`, Füllung `warning-fill`, Fläche `warning-soft`): teilweise bezahlt, überfällig, offene Forderungen.
 - **Gesendet-Blau** (`info`, Füllung `info-fill`, Fläche `info-soft`): gesendet, angesehen, umgewandelt.
 - **Fehlerrot** (`danger`, Fläche `danger-soft`): Löschknopf, Fehlermeldung, gescheiterte Prüfung.
-- Diagramme: Umsatz in Königsblau, Ausgaben in Apricot (`--chart-a`, `--chart-b`).
+- Diagramme: Umsatz in Königsblau, Ausgaben in Apricot mit dunklerer Kante (`--chart-a`, `--chart-b`, `--chart-b-line`).
 
 ### Neutral
 - **Nebel** (`bg`): Seitengrund, hell und kühl.

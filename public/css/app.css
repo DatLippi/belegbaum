@@ -68,6 +68,7 @@
   --logo: #0f1728;
   --chart-a: #24407f;
   --chart-b: #ffc48a;
+  --chart-b-line: #b8742f;
   /* Marks of the areas in the sidebar: quiet and equal; only the open page is marked in --accent */
   --area-overview: #5b6a8a;
   --area-sales: #5b6a8a;
@@ -125,6 +126,7 @@
   --auth-bg: radial-gradient(1200px 600px at 20% 0%, #1e3a8a, #0f172a);
   --chart-a: #2563eb;
   --chart-b: #fca5a5;
+  --chart-b-line: transparent;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -277,7 +279,7 @@ textarea { resize: vertical; min-height: 72px; }
 .receipt-tile { position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); min-width: 0; }
 .receipt-tile a { display: block; color: var(--text); text-decoration: none; font-size: 12px; }
 .receipt-tile a:hover .receipt-name { text-decoration: underline; }
-.receipt-tile img, .receipt-pdf { display: flex; align-items: center; justify-content: center; width: 100%; height: 104px; object-fit: cover; object-position: top; background: var(--panel-soft); color: var(--muted); font-weight: 700; }
+.receipt-tile img, .receipt-pdf { display: flex; align-items: center; justify-content: center; width: 100%; height: 104px; object-fit: cover; object-position: top; background: var(--panel-soft); color: var(--muted); font-weight: 700; border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0; }
 .receipt-name { display: block; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .receipt-tile .btn { position: absolute; top: 4px; inset-inline-end: 4px; justify-content: center; padding: 6px; background: var(--panel); border-color: var(--border); }
 .receipts small { display: block; margin-top: 8px; }
@@ -324,6 +326,8 @@ textarea { resize: vertical; min-height: 72px; }
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; position: relative; }
+/* Header and row backgrounds stay inside the round corners of the card */
+.card > .table-wrap { border-radius: inherit; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th {
   text-align: start; padding: 10px 14px; border-bottom: 1px solid var(--text); color: var(--muted);
@@ -527,12 +531,13 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 10px; }
 .bars .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
 .bars .bar { width: 100%; max-width: 34px; background: var(--chart-a); border-radius: min(var(--radius-sm), 4px) min(var(--radius-sm), 4px) 0 0; min-height: 2px; transition: height .3s; }
-.bars .bar.exp { background: var(--chart-b); }
+/* The second series is light; its edge keeps it visible on white */
+.bars .bar.exp { background: var(--chart-b); box-shadow: inset 0 0 0 1px var(--chart-b-line); }
 .bars .lbl { font-size: 11px; color: var(--muted); }
 @media (max-width: 420px) { .bars { gap: 2px; } .bars .bar-col { min-width: 0; } }
 .bar-legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .bar-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-sm); margin-inline-end: 5px; background: var(--chart-a); }
-.bar-legend .dot.exp { background: var(--chart-b); }
+.bar-legend .dot.exp { background: var(--chart-b); box-shadow: inset 0 0 0 1px var(--chart-b-line); }
 .hbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .hbar .name { width: 150px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hbar .track { flex: 1; background: var(--panel-soft); border: 1px solid var(--line); border-radius: var(--radius-sm); height: 22px; overflow: hidden; }
@@ -1072,6 +1077,7 @@ body.has-instance-notice #toast-root { bottom: 54px; }
 /* Sidebar: tutorial progress at the menu item */
 .nav a .nav-label { flex: 1; min-width: 0; }
 .nav-badge { font-size: 11px; font-weight: 700; padding: 1px 6px; background: var(--primary); color: #fff; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+.nav a.active .nav-badge { background: var(--sidebar); }
 .nav-badge:empty { display: none; }
 
 @media (max-width: 900px) {
