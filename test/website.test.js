@@ -98,6 +98,19 @@ test('release: refused without imprint details, otherwise with addresses, langua
   assert.match(fs.readFileSync(path.join(out, 'datenschutz/index.html'), 'utf8'), /Example Hosting/);
 });
 
+test('release: SITE_IMPRINT holds name, address and email in one value', async () => {
+  const { build } = await load('build.mjs');
+  const out = path.join(tmp, 'imprint');
+  const env = { SITE_URL: owner.SITE_URL, SITE_HOST: owner.SITE_HOST };
+  build({ out, release: true, env: { ...env, SITE_IMPRINT: 'Erika Beispiel; Musterweg 1\n12345 Musterstadt; erika@example.org\n' } });
+  const html = fs.readFileSync(path.join(out, 'impressum/index.html'), 'utf8');
+  assert.ok(html.includes('<p>Erika Beispiel<br>Musterweg 1<br>12345 Musterstadt</p>'));
+  assert.ok(html.includes('href="mailto:erika@example.org"'));
+  for (const wrong of ['Erika Beispiel; erika@example.org', 'Erika Beispiel; Musterweg 1; 12345 Musterstadt']) {
+    assert.throws(() => build({ out: path.join(tmp, 'wrong'), release: true, env: { ...env, SITE_IMPRINT: wrong } }), /SITE_IMPRINT must read/);
+  }
+});
+
 test('the build never empties a folder it did not create', async () => {
   const { build } = await load('build.mjs');
   const out = path.join(tmp, 'foreign');

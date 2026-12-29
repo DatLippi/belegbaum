@@ -1,7 +1,7 @@
 # Projektseite
 
-Die Projektseite stellt Belegbaum vor und beantwortet Fragen, nach denen Leute suchen. Sie liegt in `website/` und ist
-**noch nicht veröffentlicht**: Impressum und Datenschutzseite brauchen vorher Namen und Anschrift des Betreibers.
+Die Projektseite stellt Belegbaum vor und beantwortet Fragen, nach denen Leute suchen. Sie liegt in `website/` und ist für
+<https://datlippi.github.io/belegbaum/> vorgesehen.
 
 ## Entwurf ansehen
 
@@ -38,20 +38,28 @@ PLAYWRIGHT=/pfad/zu/playwright/index.mjs BELEGBAUM_URL=http://127.0.0.1:3000 nod
 
 ## Veröffentlichen
 
-Erst nach Zustimmung des Betreibers. Der Bau bricht ab, wenn eine dieser Angaben fehlt. Sie kommen als Umgebungsvariablen
-und stehen nicht im Repository:
+Die Seite geht über GitHub Pages online. `.github/workflows/site.yml` baut sie nach jeder Änderung an `website/`, `docs/` oder der
+Versionsnummer auf `main` neu; von Hand geht es unter Actions → „Project page“. Einmalig einrichten:
 
-| Variable | Inhalt |
-|---|---|
-| `SITE_URL` | Adresse der Seite mit `https://`, auch mit Unterordner |
-| `SITE_OWNER` | Name für das Impressum |
-| `SITE_ADDRESS` | Anschrift, Zeilen mit `;` getrennt |
-| `SITE_EMAIL` | E-Mail-Adresse für das Impressum |
-| `SITE_HOST` | Name und Anschrift des Hosting-Anbieters für die Datenschutzseite, Zeilen mit `;` getrennt |
+1. Settings → Pages → Source: **GitHub Actions**
+2. Settings → Secrets and variables → Actions → „New repository secret“: Name `SITE_IMPRINT`, Inhalt
+   `Name; Straße Hausnummer; PLZ Ort; E-Mail-Adresse`
+
+Die Angaben erscheinen in Impressum und Datenschutzseite. Sie stehen im Secret und nicht im Repository, weil sie sonst für immer
+in der Git-Historie blieben. Ohne das Secret veröffentlicht der Ablauf nichts.
+
+Für einen anderen Webserver baust du die Seite selbst und lädst den Inhalt von `website/dist/` hoch:
 
 ```bash
 npm run site:build -- --release
 ```
 
-Der Inhalt von `website/dist/` lässt sich auf jeden Webserver legen. Die Seite lädt nichts von anderen Servern und setzt
-keine Cookies. Kommt eine Besucherzählung oder ein fremder Dienst dazu, muss die Datenschutzseite vorher angepasst werden.
+| Variable | Inhalt |
+|---|---|
+| `SITE_URL` | Adresse der Seite mit `https://`, auch mit Unterordner |
+| `SITE_IMPRINT` | wie oben, oder einzeln als `SITE_OWNER`, `SITE_ADDRESS` (Zeilen mit `;` getrennt) und `SITE_EMAIL` |
+| `SITE_HOST` | Name und Anschrift des Hosting-Anbieters für die Datenschutzseite, Zeilen mit `;` getrennt |
+
+Der Bau bricht ab, wenn eine Angabe fehlt. Die Datenschutzseite nennt GitHub als Anbieter: Bei einem anderen Webserver muss dieser
+Text angepasst werden, ebenso wenn eine Besucherzählung oder ein fremder Dienst dazukommt. Die Seite lädt nichts von anderen
+Servern und setzt keine Cookies.
