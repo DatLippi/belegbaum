@@ -92,6 +92,14 @@ test('credit note and payments without an issued invoice', opts, async () => {
   assert.deepEqual([figures(july), july.notices.open_payments], [{ 81: [-1000, -190] }, { count: 1, total: 50 }]);
 });
 
+test('credit note in a foreign currency counts at the exchange rate of its invoice', opts, async () => {
+  const inv = await issue({ invoice_date: '2026-10-01', currency: 'USD', exchange_rate: 0.5 });
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  await db.run("UPDATE invoices SET invoice_date='2026-11-01', status='sent' WHERE id=?", credit.id);
+  const november = await report('2026-11');
+  assert.deepEqual([figures(november), november.skipped], [{ 81: [-500, -95] }, []]);
+});
+
 test('expenses: VAT case on create, change, recurring; the wrong combination is refused', opts, async () => {
   const make = async (body, status = 201) => ok(await a.post('/api/expenses', { expense_date: '2026-08-03', ...body }), status);
   assert.equal((await a.post('/api/expenses', { amount: 119, tax_amount: 19, vat_case: 'eu_service' })).status, 400);

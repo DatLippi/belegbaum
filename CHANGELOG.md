@@ -110,6 +110,26 @@ Notable changes to Belegbaum. Every version has a tag and a
   with such a fee, tell your tax adviser.
 - A dunning fee on a deposit invoice was deducted from the final invoice together with the deposit, so the client got it back. The
   final invoice now deducts the deposit only. Invoices that already exist stay as they are.
+- A credit note for an invoice in a foreign currency got the exchange rate 1 instead of the rate of the invoice. The dashboard, the
+  VAT report and the report builder then counted it with a wrong amount; the DATEV export, the advance VAT return and the cash
+  basis overview left it out and named it. New credit notes take the rate of the invoice. Existing ones stay as they are: the DATEV
+  check lists them under “foreign currency without an exchange rate”. If you have already handed over such a period, tell your
+  tax adviser.
+- Changing the currency of an invoice or credit note kept the exchange rate of the old currency. Without a new rate it is now 1.
+- Credit notes were added to revenue and open amounts instead of being deducted: on the dashboard, in the reports “Profit and loss”,
+  “Open items” and “Sales by client”, on the client page, in the customer portal and on the account statement (PDF). An invoice
+  with a full credit note now counts as 0. In the open items, a credit note settles its invoice in the same age bracket;
+  what you owe the client beyond that is shown as a negative amount and is never overdue. VAT report, DATEV export and
+  report builder were not affected. Stored documents stay as they are; account statements you have already sent may show a
+  wrong balance.
+- Reminders before the due date also went out for credit notes and pro forma invoices.
+- Invoices with a credit note were still dunned for the full amount, with default interest on it, and reported as overdue in
+  the app. Reminders, dunning letters and online payments in the customer portal now ask only for what is left after issued
+  credit notes, and for nothing if the credit note covers the invoice. Stored documents stay as they are.
+- The customer portal showed “Pay” on credit notes and pro forma invoices, although they cannot be paid.
+- The invoice lists on the client page and in the customer portal show credit notes with negative amounts, like the totals.
+- Drafts and pro forma invoices no longer count as sales by client, top clients or open amounts. Invoices in a foreign currency are
+  converted in the sums on the client page, in the list of clients and in the customer portal.
 
 ## 0.11.0 – beta (2026-12-29)
 

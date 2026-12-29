@@ -3,6 +3,7 @@
 const express = require('express');
 const { setCookie, clearCookie } = require('../sessionCookies');
 const db = require('../db');
+const { SUMS, PAYABLE } = require('../invoiceAmounts');
 const QRCode = require('qrcode');
 const { requirePortalAuth, revokePortalSession, signPortalToken, bumpTokenVersion, sealTotpSecret, consumePortalTotp, COOKIE } = require('../portalAuth');
 const totp = require('../totp');
@@ -312,28 +313,28 @@ router.post('/2fa/disable', requirePortalAuth, async (req, res) => {
 router.get('/summary', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   const cur = req.portalCompany.currency;
-  const open = round((await db.get(
-    `SELECT COALESCE(SUM(balance),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled','paid')`,
+  const sums = await db.get(
+    `SELECT ${SUMS} FROM invoices i WHERE i.client_id=? AND i.status NOT IN ('draft','cancelled')`,
     c.id
-  )).v);
-  const total = round((await db.get(`SELECT COALESCE(SUM(total),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`, c.id)).v);
-  const paid = round((await db.get(`SELECT COALESCE(SUM(amount_paid),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`, c.id)).v);
+  );
   const counts = await db.get(
     `SELECT COUNT(*) AS invoices FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`,
     c.id
   );
-  res.json({ data: { open, total, paid, invoice_count: counts.invoices, currency: cur } });
+  res.json({ data: { open: round(sums.balance), total: round(sums.total), paid: round(sums.paid), invoice_count: counts.invoices, currency: cur } });
 });
 
 router.get('/invoices', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type
-     FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC`,
+    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type, ${PAYABLE} AS payable
+     FROM invoices i WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC`,
     req.portalClient.id
   );
   const pending = await onlinePayments.pendingByInvoice(req.portalCompany.id, rows.map((r) => r.id));
   for (const r of rows) {
     r.effective_status = deriveInvoiceStatus(r);
+    // Nothing left to pay (credit note, or an invoice covered by one): not overdue
+    if (r.effective_status === 'overdue' && r.payable <= 0) r.effective_status = 'sent';
     r.payment_pending = pending.has(r.id);
   }
   res.json({ data: rows });
@@ -341,7 +342,7 @@ router.get('/invoices', requirePortalAuth, async (req, res) => {
 
 async function ownInvoice(req, id) {
   // The list does not show drafts and cancellations – nor are they available by ID (not for paying either)
-  const inv = await db.get("SELECT * FROM invoices WHERE id=? AND client_id=? AND status NOT IN ('draft','cancelled')", id, req.portalClient.id);
+  const inv = await db.get(`SELECT i.*, ${PAYABLE} AS payable FROM invoices i WHERE id=? AND client_id=? AND status NOT IN ('draft','cancelled')`, id, req.portalClient.id);
   if (!inv) return null;
   inv.items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
   inv.balance = openAmount(inv);
@@ -379,6 +380,9 @@ router.post('/invoices/:id/pay', requirePortalAuth, async (req, res) => {
   if (inv.balance <= 0) return res.status(400).json({ error: 'This invoice has already been paid.' });
   // Pro forma invoices and credit notes are not payable
   if ((inv.invoice_type || 'invoice') !== 'invoice') return res.status(400).json({ error: 'This invoice cannot be paid online.' });
+  if (inv.payable <= 0) return res.status(400).json({ error: 'A credit note already covers this invoice.' });
+  // The client pays what is left after credit notes
+  inv.balance = inv.payable;
   const company = req.portalCompany;
   const methods = await onlinePayments.availableMethods(company, inv);
   const bank = methods.some((m) => m.method === 'bank_transfer') ? payments.bankInstructions(company, inv) : null;

@@ -287,6 +287,20 @@ test('overdue: at most once per invoice, one invoice with a reference, several a
   assert.deepEqual(sent[0].message.data, { event: 'invoice_overdue', company_id: String(company.id), entity: 'invoices' });
 });
 
+test('overdue: a credited invoice is not reported, a partly credited one is', opts, async () => {
+  await db.run(`UPDATE invoices SET status='paid', balance=0 WHERE company_id=? AND due_date < ?::date`, company.id, utils.businessToday());
+  const credited = await newInvoice({ due_date: yesterday() });
+  const partly = await newInvoice({ due_date: yesterday() });
+  for (const inv of [credited, partly]) {
+    const note = (await owner.post(`/api/invoices/${inv.id}/credit`, {})).data.data;
+    assert.equal((await owner.post(`/api/invoices/${note.id}/status`, { status: 'sent' })).status, 200);
+    if (inv === partly) await db.run('UPDATE invoices SET balance=balance-1 WHERE id=?', note.id);
+  }
+  assert.equal(await push.notifyOverdue(company), 1);
+  await push.idle();
+  assert.equal(sent[0].message.data.id, String(partly.id));
+});
+
 test('overdue: parallel runs report the same invoice only once', opts, async () => {
   await db.run(`UPDATE invoices SET status='paid', balance=0 WHERE company_id=? AND due_date < ?::date`, company.id, utils.businessToday());
   const inv = await newInvoice({ due_date: yesterday() });

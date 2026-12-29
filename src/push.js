@@ -19,6 +19,7 @@ const db = require('./db');
 const permissions = require('./permissions');
 const monitoring = require('./monitoring');
 const { businessToday } = require('./utils');
+const { PAYABLE } = require('./invoiceAmounts');
 const { MAX_AGE_DAYS } = require('./appSessions');
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -324,11 +325,10 @@ async function notifyOverdue(company) {
   if (!isEnabled()) return 0;
   const today = businessToday();
   const open = await db.all(
-    `SELECT id FROM invoices
-     WHERE company_id=? AND COALESCE(invoice_type,'invoice')='invoice' AND status NOT IN ('draft','cancelled','paid')
-       AND balance > 0 AND due_date < ?::date
-       AND NOT EXISTS (SELECT 1 FROM push_sent p WHERE p.company_id = invoices.company_id AND p.event = 'invoice_overdue' AND p.entity_id = invoices.id)
-     ORDER BY id LIMIT ?`,
+    `SELECT i.id FROM invoices i
+     WHERE i.company_id=? AND i.balance > 0 AND i.due_date < ?::date AND ${PAYABLE} > 0
+       AND NOT EXISTS (SELECT 1 FROM push_sent p WHERE p.company_id = i.company_id AND p.event = 'invoice_overdue' AND p.entity_id = i.id)
+     ORDER BY i.id LIMIT ?`,
     company.id,
     today,
     OVERDUE_BATCH

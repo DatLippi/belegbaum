@@ -21,6 +21,7 @@
  * and drafts for quotes. It has no effect on payments, expenses and times.
  */
 
+const { INV_SIGN, invMoney } = require('./invoiceAmounts');
 const db = require('./db');
 const { round } = require('./utils');
 
@@ -131,10 +132,6 @@ const OPS_BY_TYPE = {
   date: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between', 'is_null'],
   bool: ['eq', 'neq'],
 };
-
-/** Evaluate credit notes as negative (see the comment at the top). */
-const INV_SIGN = "(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END)";
-const invMoney = (col) => `(${INV_SIGN} * i.${col} * i.exchange_rate)`;
 
 /**
  * Share of an item after the document discount – like `calculateTotals()`: the document discount is spread
