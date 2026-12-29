@@ -1,10 +1,11 @@
 import { api, downloadPdf, downloadFile } from '../api.js';
-import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, todayIso, icon, labelStackTables } from '../ui.js';
+import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, todayIso, icon, labelStackTables, debounce } from '../ui.js';
 import { at, getAdminLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n/admin.js';
 import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
 import { DATEV_ACCOUNTS } from '../datevAccounts.js';
 import { SNIPPET_FIELDS } from '../snippets.js';
+import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
 /** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
@@ -1247,19 +1248,6 @@ const IMPORT_KINDS = [
   { kind: 'payments', labelKey: 'settings.import.kind.payments', hintKey: 'settings.import.hint.payments', file: 'zahlungen-vorlage.csv' },
 ];
 
-function importResultHtml(res, label) {
-  const rows = (list) => list.map((e) => html`<tr><td style="width:70px">${at('settings.import.result.row', { row: e.row })}</td><td>${e.message}</td></tr>`);
-  const line = { created: res.created, label, skipped: res.skipped, errors: res.errors.length };
-  return html`
-    <div class="${res.errors.length ? 'muted' : ''}" style="margin-top:8px">
-      <strong>${res.dry_run ? at('settings.import.result.dry') : at('settings.import.result.done')}</strong>
-      ${res.dry_run ? at('settings.import.result.line_dry', line) : at('settings.import.result.line_done', line)}
-      ${res.dry_run ? html`<br><em>${at('settings.import.result.nothing_saved')}</em>` : ''}
-    </div>
-    ${res.errors.length ? html`<table class="table" style="margin-top:6px"><thead><tr><th colspan="2">${at('settings.import.result.th_errors')}</th></tr></thead><tbody>${rows(res.errors)}</tbody></table>` : ''}
-    ${res.warnings && res.warnings.length ? html`<table class="table" style="margin-top:6px"><thead><tr><th colspan="2">${at('settings.import.result.th_notes')}</th></tr></thead><tbody>${rows(res.warnings)}</tbody></table>` : ''}`;
-}
-
 async function renderImport(body, container) {
   body.innerHTML = html`
     <div class="card card-pad" style="margin-bottom:16px">
@@ -1267,6 +1255,7 @@ async function renderImport(body, container) {
       <ul style="margin:6px 0 0 18px">
         <li>${at('settings.import.intro_1')}</li>
         <li>${at('settings.import.intro_2')}</li>
+        <li>${at('settings.import.intro_columns')}</li>
         <li>${at('settings.import.intro_3_a')} <em>${at('settings.import.dry_run')}</em>${at('settings.import.intro_3_b')}</li>
         <li>${at('settings.import.intro_4_a')} <strong>${at('settings.import.intro_4_draft')}</strong> ${at('settings.import.intro_4_b')}</li>
       </ul>
@@ -1276,9 +1265,10 @@ async function renderImport(body, container) {
         <div class="card card-pad">
           <div class="section-title"><h2>${at('settings.import.card_title', { label: at(k.labelKey) })}</h2><button class="btn sm" data-tpl="${k.kind}">${at('settings.import.template')}</button></div>
           <p class="muted" style="margin:0 0 8px">${at(k.hintKey)}</p>
-          <div class="field"><label>${at('settings.import.csv_content')}</label><textarea id="imp-${k.kind}" rows="6"></textarea></div>
+          <div class="field"><label for="imp-file-${k.kind}">${at('settings.import.file')}</label><input type="file" id="imp-file-${k.kind}" data-file="${k.kind}" accept=".csv,.txt"></div>
+          <div class="field"><label for="imp-${k.kind}">${at('settings.import.csv_content')}</label><textarea id="imp-${k.kind}" rows="4"></textarea></div>
+          <div id="imp-columns-${k.kind}"></div>
           <div class="inline">
-            <input type="file" data-file="${k.kind}" accept=".csv,.txt" style="width:auto">
             <button class="btn" data-run="${k.kind}" data-dry="1">${at('settings.import.dry_run')}</button>
             <button class="btn primary" data-run="${k.kind}">${at('common.action.import')}</button>
           </div>
@@ -1286,20 +1276,34 @@ async function renderImport(body, container) {
         </div>`)}
     </div>`;
   IMPORT_KINDS.forEach((k) => {
+    const content = $(`#imp-${k.kind}`, body);
+    const columns = columnAssignment({ host: $(`#imp-columns-${k.kind}`, body), kind: k.kind, url: `/import/${k.kind}/columns` });
+    const clearResult = () => $(`#imp-result-${k.kind}`, body).replaceChildren();
     $(`[data-tpl="${k.kind}"]`, body).onclick = () =>
       downloadPdf(`/import/templates/${k.kind}`, k.file).catch((e) => toast(e.message, 'error'));
     $(`[data-file="${k.kind}"]`, body).onchange = async (e) => {
       const f = e.target.files[0];
-      if (f) $(`#imp-${k.kind}`, body).value = await f.text();
+      if (!f) return;
+      content.value = await readCsvFile(f);
+      clearResult();
+      await columns.load(content.value);
     };
+    content.oninput = debounce(() => {
+      if (columns.shows(content.value)) return;
+      clearResult();
+      columns.load(content.value);
+    });
     $$(`[data-run="${k.kind}"]`, body).forEach((btn) => (btn.onclick = async () => {
-      const csv = $(`#imp-${k.kind}`, body).value;
+      const csv = content.value;
       if (!csv.trim()) return toast(at('settings.import.toast.empty'), 'error');
       const dry = !!btn.dataset.dry;
       const buttons = $$(`[data-run="${k.kind}"]`, body);
       buttons.forEach((b) => (b.disabled = true));
       try {
-        const res = (await api.post(`/import/${k.kind}${dry ? '?dry_run=1' : ''}`, { csv })).data;
+        const input = await columns.input(csv);
+        if (!input) return;
+        const res = (await api.post(`/import/${k.kind}${dry ? '?dry_run=1' : ''}`, input)).data;
+        if (!dry && res.created) columns.remember();
         const label = at(k.labelKey);
         $(`#imp-result-${k.kind}`, body).innerHTML = importResultHtml(res, label);
         toast(dry ? at('settings.import.toast.dry', { created: res.created, label, skipped: res.skipped }) : at('settings.import.toast.done', { created: res.created, label, skipped: res.skipped }), res.errors.length ? 'info' : 'success');

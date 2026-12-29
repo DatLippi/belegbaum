@@ -23,7 +23,9 @@
 const db = require('./db');
 const docs = require('./documents');
 const archive = require('./archive');
-const { parseCsv, numStrict, parseDate, parseBool, pick } = require('./csv');
+const { parseCsv, numStrict, parseDate, parseBool } = require('./csv');
+const { FIELDS, REQUIRED } = require('./importFields');
+const { byAlias, describeTable, mapTable } = require('./csvTable');
 const { round, openAmount, log, assertPeriodOpen, businessToday } = require('./utils');
 const { readServiceDates } = require('./serviceDate');
 const { assertDiscountAllowed, readDiscount } = require('./cashDiscount');
@@ -102,12 +104,12 @@ async function findTask(ctx, projectId, description) {
 
 /** Duration in minutes: column "Minuten", or "Dauer"/"Stunden" as decimal hours (1,5) or H:MM (1:30). */
 function readDuration(r) {
-  const minutes = pick(r, 'minuten', 'minutes');
+  const minutes = r.minutes;
   let m;
   if (minutes !== '') {
     m = readNumber(minutes, 'Minutes');
   } else {
-    const raw = String(pick(r, 'dauer', 'stunden', 'duration', 'hours')).trim();
+    const raw = String(r.duration).trim();
     if (!raw) throw new Error('Duration missing (column “Dauer” in hours, e.g. 1.5 or 1:30)');
     const hm = /^(\d+):([0-5]\d)$/.exec(raw);
     m = hm ? Number(hm[1]) * 60 + Number(hm[2]) : readNumber(raw, 'Duration') * 60;
@@ -118,10 +120,7 @@ function readDuration(r) {
   return m;
 }
 
-const clientRef = (r) => ({
-  name: pick(r, 'kunde', 'kundenname', 'client', 'client_name'),
-  email: pick(r, 'kunden-email', 'kunden_email', 'kunde_email', 'client_email'),
-});
+const clientRef = (r) => ({ name: r.client, email: r.client_email });
 
 /** Payment method from the technical value or the German label; empty → bank transfer. */
 function readMethod(value) {
@@ -145,9 +144,9 @@ const simple = {
     entity: 'client',
     label: 'Kunden',
     async prepare(r, ctx) {
-      const name = pick(r, 'name', 'firma', 'kunde');
+      const name = r.name;
       if (!name) throw new Error('Name missing');
-      const email = pick(r, 'email', 'e-mail');
+      const email = r.email;
       const dup = await ctx.q.get(
         'SELECT id FROM clients WHERE company_id=? AND lower(name)=lower(?) AND lower(email)=lower(?)',
         ctx.company.id,
@@ -157,15 +156,15 @@ const simple = {
       if (dup) return { duplicate: email ? `Client “${name}” (${email}) already exists` : `Client “${name}” already exists` };
       return {
         name,
-        contact_name: pick(r, 'ansprechpartner', 'contact', 'contact_name'),
+        contact_name: r.contact_name,
         email,
-        phone: pick(r, 'telefon', 'phone'),
-        address1: pick(r, 'straße', 'strasse', 'address', 'adresse'),
-        postal_code: pick(r, 'plz', 'postal_code', 'zip'),
-        city: pick(r, 'ort', 'city', 'stadt'),
-        country: pick(r, 'land', 'country'),
-        vat_number: pick(r, 'ust-idnr', 'ust-idnr.', 'ust-id', 'ust_id', 'vat', 'vat_number'),
-        currency: pick(r, 'währung', 'waehrung', 'currency'),
+        phone: r.phone,
+        address1: r.address1,
+        postal_code: r.postal_code,
+        city: r.city,
+        country: r.country,
+        vat_number: r.vat_number,
+        currency: r.currency,
       };
     },
     async insert(rec, ctx) {
@@ -185,16 +184,16 @@ const simple = {
     entity: 'product',
     label: 'Produkte',
     async prepare(r, ctx) {
-      const name = pick(r, 'bezeichnung', 'name', 'artikel', 'produkt');
+      const name = r.name;
       if (!name) throw new Error('Label missing');
       const dup = await ctx.q.get('SELECT id FROM products WHERE company_id=? AND lower(name)=lower(?)', ctx.company.id, name);
       if (dup) return { duplicate: `Product “${name}” already exists` };
       return {
         name,
-        description: pick(r, 'beschreibung', 'description'),
-        price: readNumber(pick(r, 'preis', 'price', 'einzelpreis'), 'Price'),
-        unit: pick(r, 'einheit', 'unit') || 'Stk.',
-        tax_rate: readTaxRate(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate')),
+        description: r.description,
+        price: readNumber(r.price, 'Price'),
+        unit: r.unit || 'Stk.',
+        tax_rate: readTaxRate(r.tax_rate),
       };
     },
     async insert(rec, ctx) {
@@ -213,28 +212,28 @@ const simple = {
     entity: 'expense',
     label: 'Ausgaben',
     async prepare(r, ctx) {
-      const amount = readNumber(pick(r, 'betrag', 'amount', 'brutto'), 'Amount', null);
+      const amount = readNumber(r.amount, 'Amount', null);
       if (amount === null) throw new Error('Amount missing');
       if (amount === 0) throw new Error('Amount must not be 0');
-      const date = readDate(pick(r, 'datum', 'date', 'expense_date'), 'Date', today());
+      const date = readDate(r.date, 'Date', today());
       assertPeriodOpen(ctx.company, date);
       // Day of payment, "offen" for not paid yet; without a value the document date counts (see src/expensePayment.js)
-      const payment = pick(r, 'bezahlt am', 'bezahlt_am', 'zahlungsdatum', 'payment_date', 'paid on');
+      const payment = r.payment_date;
       const open = /^(offen|open)$/i.test(String(payment || '').trim());
       const paid = open ? null : readDate(payment, 'Payment date', null);
       if (paid) assertPeriodOpen(ctx.company, paid);
       const c = clientRef(r);
-      const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
+      const billable = parseBool(r.billable);
       if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
       return {
         client_id: c.name ? await findClient(ctx, c.name, c.email) : null,
-        vendor: pick(r, 'lieferant', 'vendor', 'händler', 'haendler'),
-        category: pick(r, 'kategorie', 'category'),
+        vendor: r.vendor,
+        category: r.category,
         amount: round(amount),
-        tax_amount: round(readNumber(pick(r, 'steuerbetrag', 'steuer', 'mwst', 'tax_amount'), 'Tax amount')),
+        tax_amount: round(readNumber(r.tax_amount, 'Tax amount')),
         expense_date: date,
-        currency: pick(r, 'währung', 'waehrung', 'currency') || ctx.company.currency || 'EUR',
-        notes: pick(r, 'notiz', 'notizen', 'notes'),
+        currency: r.currency || ctx.company.currency || 'EUR',
+        notes: r.notes,
         billable: !!billable,
         payment_date: paid,
         payment_open: open,
@@ -258,19 +257,19 @@ const simple = {
     entity: 'project',
     label: 'Projekte',
     async prepare(r, ctx) {
-      const name = pick(r, 'name', 'projekt', 'projektname');
+      const name = r.name;
       if (!name) throw new Error('Project name missing');
       const c = clientRef(r);
-      const status = (pick(r, 'status') || 'active').toLowerCase();
+      const status = (r.status || 'active').toLowerCase();
       if (!['active', 'completed', 'archived'].includes(status)) throw new Error(`Status “${status}” unknown (active, completed, archived)`);
       return {
         client_id: c.name ? await findClient(ctx, c.name, c.email) : null,
         name,
-        description: pick(r, 'beschreibung', 'description'),
-        budget: round(readNumber(pick(r, 'budget'), 'Budget')),
-        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Hourly rate')),
-        start_date: readDate(pick(r, 'start', 'startdatum', 'start_date'), 'Start'),
-        due_date: readDate(pick(r, 'fällig', 'faellig', 'ende', 'due_date'), 'Due'),
+        description: r.description,
+        budget: round(readNumber(r.budget, 'Budget')),
+        hourly_rate: round(readNumber(r.hourly_rate, 'Hourly rate')),
+        start_date: readDate(r.start_date, 'Start'),
+        due_date: readDate(r.due_date, 'Due'),
         status,
       };
     },
@@ -291,18 +290,18 @@ const simple = {
     entity: 'task',
     label: 'Aufgaben',
     async prepare(r, ctx) {
-      const project = pick(r, 'projekt', 'project', 'projektname');
+      const project = r.project;
       if (!project) throw new Error('Project missing');
-      const description = pick(r, 'beschreibung', 'aufgabe', 'description', 'name');
+      const description = r.description;
       if (!description) throw new Error('Description missing');
-      const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
+      const billable = parseBool(r.billable);
       if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
       return {
         project_id: await findProject(ctx, project),
         description,
         billable: billable === null ? true : billable,
-        hourly_rate: round(readNumber(pick(r, 'stundensatz', 'hourly_rate'), 'Hourly rate')),
-        status: pick(r, 'status') || 'open',
+        hourly_rate: round(readNumber(r.hourly_rate, 'Hourly rate')),
+        status: r.status || 'open',
       };
     },
     async insert(rec, ctx) {
@@ -321,22 +320,22 @@ const simple = {
     entity: 'vendor',
     label: 'Lieferanten',
     async prepare(r, ctx) {
-      const name = pick(r, 'name', 'firma', 'lieferant');
+      const name = r.name;
       if (!name) throw new Error('Name missing');
       const dup = await ctx.q.get('SELECT id FROM vendors WHERE company_id=? AND lower(name)=lower(?)', ctx.company.id, name);
       if (dup) return { duplicate: `Vendor “${name}” already exists` };
       return {
         name,
-        contact_name: pick(r, 'ansprechpartner', 'contact', 'contact_name'),
-        email: pick(r, 'email', 'e-mail'),
-        phone: pick(r, 'telefon', 'phone'),
-        address1: pick(r, 'straße', 'strasse', 'address', 'adresse'),
-        postal_code: pick(r, 'plz', 'postal_code', 'zip'),
-        city: pick(r, 'ort', 'city', 'stadt'),
-        country: pick(r, 'land', 'country'),
-        vat_number: pick(r, 'ust-idnr', 'ust-idnr.', 'ust-id', 'ust_id', 'vat', 'vat_number'),
-        iban: String(pick(r, 'iban')).replace(/\s+/g, '').toUpperCase(),
-        notes: pick(r, 'notiz', 'notizen', 'notes'),
+        contact_name: r.contact_name,
+        email: r.email,
+        phone: r.phone,
+        address1: r.address1,
+        postal_code: r.postal_code,
+        city: r.city,
+        country: r.country,
+        vat_number: r.vat_number,
+        iban: String(r.iban).replace(/\s+/g, '').toUpperCase(),
+        notes: r.notes,
       };
     },
     async insert(rec, ctx) {
@@ -356,16 +355,16 @@ const simple = {
     entity: 'time_entry',
     label: 'Zeiteinträge',
     async prepare(r, ctx) {
-      const entry_date = readDate(pick(r, 'datum', 'date', 'entry_date'), 'Date', today());
+      const entry_date = readDate(r.date, 'Date', today());
       const minutes = readDuration(r);
-      const project = pick(r, 'projekt', 'project', 'projektname');
-      const task = pick(r, 'aufgabe', 'task');
+      const project = r.project;
+      const task = r.task;
       if (task && !project) throw new Error('Task given but no project');
       const project_id = project ? await findProject(ctx, project) : null;
       const task_id = task ? await findTask(ctx, project_id, task) : null;
-      const billable = parseBool(pick(r, 'abrechenbar', 'billable'));
+      const billable = parseBool(r.billable);
       if (billable === undefined) throw new Error('Billable: please enter “yes” or “no”');
-      const rateRaw = pick(r, 'stundensatz', 'hourly_rate');
+      const rateRaw = r.hourly_rate;
       let hourly_rate;
       if (rateRaw !== '') {
         hourly_rate = round(readNumber(rateRaw, 'Hourly rate'));
@@ -375,7 +374,7 @@ const simple = {
         const p = project_id ? await ctx.q.get('SELECT hourly_rate FROM projects WHERE id=?', project_id) : null;
         hourly_rate = round(Number(t && t.hourly_rate) || Number(p && p.hourly_rate) || 0);
       }
-      const description = pick(r, 'beschreibung', 'tätigkeit', 'taetigkeit', 'description');
+      const description = r.description;
       const dup = await ctx.q.get(
         `SELECT id FROM time_entries WHERE company_id=? AND user_id=? AND entry_date=? AND minutes=? AND description=?
            AND project_id IS NOT DISTINCT FROM ?::int AND task_id IS NOT DISTINCT FROM ?::int`,
@@ -448,7 +447,7 @@ async function runPayments(rows, ctx) {
     const n = i + 1;
     const r = rows[i];
     try {
-      const number = pick(r, 'rechnungsnummer', 'rechnung', 'invoice', 'invoice_number', 'belegnummer');
+      const number = r.invoice_number;
       if (!number) throw new Error('Invoice number missing');
       const found = await db.all('SELECT * FROM invoices WHERE company_id=? AND number=? LIMIT 2', ctx.company.id, number);
       if (!found.length) throw new Error(`Invoice “${number}” not found`);
@@ -458,13 +457,13 @@ async function runPayments(rows, ctx) {
       if (['draft', 'cancelled'].includes(inv.status)) {
         throw new Error(`Invoice “${number}” is ${inv.status === 'draft' ? 'a draft' : 'cancelled'} – payments only on sent invoices`);
       }
-      const amount = round(readNumber(pick(r, 'betrag', 'amount'), 'Amount', null));
-      if (!(amount > 0)) throw new Error(pick(r, 'betrag', 'amount') === '' ? 'Amount missing' : 'Amount must be greater than 0');
-      const date = readDate(pick(r, 'datum', 'date', 'payment_date', 'zahldatum'), 'Date', today());
+      const amount = round(readNumber(r.amount, 'Amount', null));
+      if (!(amount > 0)) throw new Error(r.amount === '' ? 'Amount missing' : 'Amount must be greater than 0');
+      const date = readDate(r.date, 'Date', today());
       assertPeriodOpen(ctx.company, date);
-      const method = readMethod(pick(r, 'methode', 'zahlungsart', 'method'));
+      const method = readMethod(r.method);
       const open = round(openAmount(inv) - (pending.get(inv.id) || 0));
-      const discount = readDiscount(readNumber(pick(r, 'skonto', 'cash_discount'), 'Cash discount'));
+      const discount = readDiscount(readNumber(r.cash_discount, 'Cash discount'));
       assertDiscountAllowed(ctx.company, inv, discount);
       const settled = round(amount + discount);
       if (settled > open + 0.005) throw new Error(`Amount ${settled} exceeds the open amount ${open} of invoice “${number}”`);
@@ -478,8 +477,8 @@ async function runPayments(rows, ctx) {
             date,
             amount,
             method,
-            transaction_reference: pick(r, 'referenz', 'transaktion', 'verwendungszweck', 'transaction_reference'),
-            notes: pick(r, 'notiz', 'notizen', 'notes'),
+            transaction_reference: r.reference,
+            notes: r.notes,
             cash_discount: discount,
           })
         );
@@ -498,17 +497,10 @@ async function runPayments(rows, ctx) {
  * Documents (invoices/quotes): several rows with the same number = one document
  * ------------------------------------------------------------------ */
 
-const DOC_NUMBER_KEYS = ['belegnummer', 'nummer', 'number', 'referenz', 'reference'];
-
 const DOC_KINDS = {
   invoices: {
     entity: 'invoice',
     label: 'Rechnungen',
-    numberKeys: ['rechnungsnummer', ...DOC_NUMBER_KEYS],
-    dateKeys: ['datum', 'rechnungsdatum', 'invoice_date', 'date'],
-    dueKeys: ['fällig', 'faellig', 'fälligkeit', 'faelligkeit', 'zahlungsziel', 'due_date'],
-    serviceFromKeys: ['leistung von', 'leistungsdatum', 'leistungsbeginn', 'service_from', 'service_date'],
-    serviceToKeys: ['leistung bis', 'leistungsende', 'service_to'],
     create: (company, data) => docs.createInvoice(company, data),
     template: {
       header: ['Rechnungsnummer', 'Kunde', 'Datum', 'Fällig', 'Leistung von', 'Leistung bis', 'Währung', 'Beschreibung', 'Menge', 'Einzelpreis', 'Steuersatz', 'Rabatt', 'Notiz'],
@@ -521,9 +513,6 @@ const DOC_KINDS = {
   quotes: {
     entity: 'quote',
     label: 'Angebote',
-    numberKeys: ['angebotsnummer', ...DOC_NUMBER_KEYS],
-    dateKeys: ['datum', 'angebotsdatum', 'quote_date', 'date'],
-    dueKeys: ['gültig bis', 'gueltig bis', 'gültig_bis', 'gueltig_bis', 'valid_until'],
     create: (company, data) => docs.createQuote(company, data),
     template: {
       header: ['Angebotsnummer', 'Kunde', 'Datum', 'Gültig bis', 'Beschreibung', 'Menge', 'Einzelpreis', 'Steuersatz', 'Rabatt', 'Notiz'],
@@ -537,19 +526,19 @@ const DOC_KINDS = {
 
 /** Check an item row → item for calculateTotals. */
 function readLine(r) {
-  const description = pick(r, 'beschreibung', 'position', 'bezeichnung', 'description');
+  const description = r.description;
   if (!description) throw new Error('Line description missing');
-  const quantity = readNumber(pick(r, 'menge', 'anzahl', 'quantity'), 'Quantity', 1);
+  const quantity = readNumber(r.quantity, 'Quantity', 1);
   if (quantity === 0) throw new Error('Quantity must not be 0');
-  const discount = readNumber(pick(r, 'rabatt', 'discount'), 'Discount');
+  const discount = readNumber(r.discount, 'Discount');
   if (discount < 0 || discount > 100) throw new Error(`Discount ${discount} is outside 0–100`);
   return {
     description,
     quantity,
-    unit_price: readNumber(pick(r, 'einzelpreis', 'preis', 'price', 'unit_price'), 'Unit price'),
-    tax_rate: readTaxRate(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate')),
+    unit_price: readNumber(r.unit_price, 'Unit price'),
+    tax_rate: readTaxRate(r.tax_rate),
     discount,
-    taxed: readNumber(pick(r, 'steuersatz', 'ust', 'tax', 'tax_rate'), 'Tax rate', 0) > 0,
+    taxed: readNumber(r.tax_rate, 'Tax rate', 0) > 0,
   };
 }
 
@@ -562,7 +551,7 @@ async function runDocuments(def, rows, ctx) {
   res.documents = [];
   const groups = new Map();
   rows.forEach((r, i) => {
-    const key = pick(r, ...def.numberKeys);
+    const key = r.number;
     if (!key) {
       res.skipped++;
       res.errors.push({ row: i + 1, message: 'Document number/reference missing (same number = same document)' });
@@ -579,20 +568,20 @@ async function runDocuments(def, rows, ctx) {
     try {
       const c = clientRef(head);
       if (!c.name) throw new Error('Client missing');
-      const date = readDate(pick(head, ...def.dateKeys), 'Date', today());
+      const date = readDate(head.date, 'Date', today());
       assertPeriodOpen(ctx.company, date);
       header = {
         client_id: await findClient(ctx, c.name, c.email),
         date,
-        due: readDate(pick(head, ...def.dueKeys), 'Due date/validity'),
-        notes: pick(head, 'notiz', 'notizen', 'notes'),
+        due: readDate(head.due_date, 'Due date/validity'),
+        notes: head.notes,
         service: def.entity === 'invoice'
           ? readServiceDates({
-              service_from: readDate(pick(head, ...def.serviceFromKeys), 'Date of supply'),
-              service_to: readDate(pick(head, ...def.serviceToKeys), 'Date of supply'),
+              service_from: readDate(head.service_from, 'Date of supply'),
+              service_to: readDate(head.service_to, 'Date of supply'),
             })
           : null,
-        currency: def.entity === 'invoice' ? pick(head, 'währung', 'waehrung', 'currency') : '',
+        currency: def.entity === 'invoice' ? head.currency : '',
       };
     } catch (e) {
       errs.push({ row: lines[0].n, message: e.message });
@@ -678,14 +667,32 @@ function templateCsv(kind) {
 }
 
 /**
+ * Columns of a file with a suggestion which field each one belongs to (for the assignment in the interface).
+ * @param {string} kind one of `KIND_NAMES`
+ * @param {string} csv
+ * @param {unknown} [headerRow] record with the column names; without it Belegbaum looks for it
+ */
+const describeImport = (kind, csv, headerRow) => describeTable(csv, FIELDS[kind], { required: REQUIRED[kind], headerRow });
+
+/**
+ * Rows as `{ field: value }`: with a `mapping` from the assigned columns, otherwise by the known column names.
+ */
+function readRows(kind, { csv, mapping, headerRow }) {
+  const given = (v) => v !== undefined && v !== null;
+  if (!given(mapping) && !given(headerRow)) return parseCsv(csv).map((row) => byAlias(row, FIELDS[kind]));
+  return mapTable(csv, FIELDS[kind], { mapping, headerRow, required: REQUIRED[kind] }).rows;
+}
+
+/**
  * Runs an import.
  * @param {string} kind one of `KIND_NAMES`
- * @param {{ csv: string, dryRun: boolean, company: any, user: any }} opts
+ * @param {{ csv: string, dryRun: boolean, company: any, user: any, mapping?: unknown, headerRow?: unknown }} opts
+ *   `mapping`: field → index of the column (0 = first)
  * @returns {Promise<{created:number, skipped:number, errors:{row:number,message:string}[],
  *   warnings:{row:number,message:string}[], dry_run:boolean, documents?:any[]}>}
  */
-async function runImport(kind, { csv, dryRun, company, user }) {
-  const rows = parseCsv(csv);
+async function runImport(kind, { csv, dryRun, company, user, mapping, headerRow }) {
+  const rows = readRows(kind, { csv, mapping, headerRow });
   if (rows.length > MAX_ROWS) {
     throw Object.assign(new Error(`At most ${MAX_ROWS} rows per import allowed (found: ${rows.length}). Please split the file.`), { status: 400 });
   }
@@ -695,4 +702,4 @@ async function runImport(kind, { csv, dryRun, company, user }) {
   return runDocuments(DOC_KINDS[kind], rows, ctx);
 }
 
-module.exports = { runImport, templateCsv, isKind, KIND_NAMES, MAX_ROWS };
+module.exports = { runImport, describeImport, templateCsv, isKind, KIND_NAMES, MAX_ROWS };

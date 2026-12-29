@@ -344,4 +344,7 @@ function exclusive({ max, message }) {
   };
 }
 
-module.exports = { exclusive, RateLimiter, rateLimit, LoginThrottle, requestId, requestLogger, clientIp, logIp, limitKeyIp, safePath, contentDisposition, wellFormed, sanitizeJson, sanitizeBody };
+/** Switch in a query or body: `true`, `1`, `true`, `ja`, `yes`. */
+const truthy = (v) => v === true || ['1', 'true', 'ja', 'yes'].includes(String(v || '').toLowerCase());
+
+module.exports = { truthy, exclusive, RateLimiter, rateLimit, LoginThrottle, requestId, requestLogger, clientIp, logIp, limitKeyIp, safePath, contentDisposition, wellFormed, sanitizeJson, sanitizeBody };

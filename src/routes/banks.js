@@ -2,9 +2,11 @@
 
 const express = require('express');
 const db = require('../db');
-const { round, openAmount, log, assertPeriodOpen, businessToday } = require('../utils');
+const { round, openAmount, log, assertPeriodOpen } = require('../utils');
 const { insertPayment, getInvoice } = require('../documents');
 const { readDiscount } = require('../cashDiscount');
+const { describeBankCsv, readBankCsv } = require('../bankStatement');
+const { truthy } = require('../http');
 const archive = require('../archive');
 const webhooks = require('../webhooks');
 const router = express.Router();
@@ -57,64 +59,6 @@ async function bookTransaction(req, txn, inv, amount, notes, discount = 0) {
   return pay;
 }
 
-/** Very tolerant CSV parser for account statements (; or ,). */
-function parseBankCsv(text) {
-  const lines = String(text || '').split(/\r?\n/).filter((l) => l.trim());
-  if (!lines.length) return [];
-  const delim = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
-  const split = (line) => {
-    const out = [];
-    let cur = '';
-    let q = false;
-    for (const ch of line) {
-      if (ch === '"') q = !q;
-      else if (ch === delim && !q) {
-        out.push(cur);
-        cur = '';
-      } else cur += ch;
-    }
-    out.push(cur);
-    return out.map((s) => s.trim());
-  };
-  const header = split(lines[0]).map((h) => h.toLowerCase());
-  const idx = (...keys) => header.findIndex((h) => keys.some((k) => h.includes(k)));
-  const iDate = idx('datum', 'date', 'buchungstag');
-  const iAmount = idx('betrag', 'amount', 'umsatz');
-  const iParty = idx('empfänger', 'empfaenger', 'name', 'auftraggeber', 'counterparty', 'beguenstigter');
-  const iRef = idx('verwendungszweck', 'reference', 'betreff', 'buchungstext', 'text');
-
-  const parseAmount = (v) => {
-    if (!v) return 0;
-    let s = String(v).replace(/\s/g, '').replace(/€/g, '');
-    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
-    else if (s.includes(',')) s = s.replace(',', '.');
-    return parseFloat(s) || 0;
-  };
-  const parseDate = (v) => {
-    const s = String(v || '').trim();
-    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-    m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);
-    if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    return businessToday();
-  };
-
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const c = split(lines[i]);
-    const amount = parseAmount(iAmount >= 0 ? c[iAmount] : 0);
-    if (!amount) continue;
-    rows.push({
-      booking_date: parseDate(iDate >= 0 ? c[iDate] : ''),
-      amount,
-      counterparty: iParty >= 0 ? c[iParty] || '' : '',
-      reference: iRef >= 0 ? c[iRef] || '' : '',
-      raw: lines[i],
-    });
-  }
-  return rows;
-}
-
 router.get('/', async (req, res) => {
   const params = [req.company.id];
   let where = 'company_id=?';
@@ -126,29 +70,47 @@ router.get('/', async (req, res) => {
   res.json({ data: rows });
 });
 
+/** Columns of a statement with a suggestion which field each one belongs to; stores nothing. */
+router.post('/import/columns', (req, res) => {
+  const body = req.body || {};
+  res.json({ data: describeBankCsv(body.csv, body.header_row) });
+});
+
+/** Import a statement; `mapping` assigns the columns, `dry_run` only checks. Rows that cannot be read are reported. */
 router.post('/import', async (req, res) => {
-  const rows = parseBankCsv((req.body || {}).csv);
-  // Limits on quantity and value: an import is an account statement, not a mass file
-  if (rows.length > 5000) return res.status(400).json({ error: 'At most 5000 transactions per import' });
-  if (rows.some((r) => !/^\d{4}-\d{2}-\d{2}$/.test(String(r.booking_date)) || !Number.isFinite(Number(r.amount)))) {
-    return res.status(400).json({ error: 'Invalid transactions (date YYYY-MM-DD and amount required)' });
+  const body = req.body || {};
+  const dryRun = truthy(req.query.dry_run) || truthy(body.dry_run);
+  const { rows, errors, warnings } = readBankCsv(body.csv, { mapping: body.mapping, headerRow: body.header_row });
+  if (!dryRun && rows.length) {
+    await db.tx(async (t) => {
+      for (const r of rows) {
+        await t.run(
+          `INSERT INTO bank_transactions (company_id, booking_date, amount, counterparty, reference, raw)
+           VALUES (?,?,?,?,?,?)`,
+          req.company.id,
+          r.booking_date,
+          r.amount,
+          r.counterparty,
+          r.reference,
+          r.raw
+        );
+      }
+    });
+    await log(req.company.id, req.user.id, 'bank', null, 'imported', `${rows.length} Bankumsätze importiert`);
   }
-  let imported = 0;
-  for (const r of rows) {
-    await db.run(
-      `INSERT INTO bank_transactions (company_id, booking_date, amount, counterparty, reference, raw)
-       VALUES (?,?,?,?,?,?)`,
-      req.company.id,
-      r.booking_date,
-      r.amount,
-      r.counterparty,
-      r.reference,
-      r.raw
-    );
-    imported++;
-  }
-  await log(req.company.id, req.user.id, 'bank', null, 'imported', `${imported} Bankumsätze importiert`);
-  res.status(201).json({ data: { imported } });
+  const total = (sign) => round(rows.reduce((sum, r) => (r.amount * sign > 0 ? sum + r.amount * sign : sum), 0));
+  res.status(dryRun ? 200 : 201).json({
+    data: {
+      imported: dryRun ? 0 : rows.length,
+      created: rows.length,
+      skipped: errors.length + warnings.length,
+      total_in: total(1),
+      total_out: total(-1),
+      errors,
+      warnings,
+      dry_run: dryRun,
+    },
+  });
 });
 
 /**
@@ -240,4 +202,4 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = Object.assign(router, { parseBankCsv });
+module.exports = router;

@@ -282,6 +282,21 @@ textarea { resize: vertical; min-height: 72px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inline input[type="file"] { max-width: 100%; }
 
+/* Assigning the columns of a CSV file: field, column, sample value */
+.csv-columns { margin-bottom: 16px; }
+.csv-columns-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+.csv-columns-head h3 { margin: 0; font-size: 14px; }
+.csv-columns > p { margin: 10px 0; overflow-wrap: anywhere; }
+.csv-columns > p:empty { display: none; }
+.csv-missing { color: var(--danger); font-weight: 600; }
+.csv-map { border-top: 1px solid var(--line); }
+.csv-map-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 2px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.csv-map-row label { font-weight: 600; font-size: 13px; }
+.csv-required { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.csv-map-row select[aria-invalid="true"] { border-color: var(--danger); }
+.csv-sample { grid-column: 2; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csv-sample:empty { display: none; }
+
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; position: relative; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }

@@ -12,6 +12,20 @@ Notable changes to Belegbaum. Every version has a tag and a
   the deduction with the payment or let bank matching find the reduced amount; the invoice is then paid. The VAT report and the
   DATEV export correct the VAT in the period of the payment (§ 17 (1) UStG). Preview, not reviewed by a tax adviser, off by
   default (Settings → Company & numbering; `cash_discount` in `/api/payments`).
+- CSV import with your own column names, in the settings and for bank statements: Belegbaum suggests a column for each field, shows
+  sample values and names the columns it leaves out. It remembers your assignment for the next file of the same kind in this
+  browser. The API takes it as `mapping` and `header_row`; `…/columns` returns the suggestion.
+- Bank statements: dry run with the totals of money in and out, account details above the column names, and separate columns for
+  money in and money out.
+
+### Fixed
+
+- Bank statement import: a row with an unreadable date was stored with today's date. It is now reported and left out. Without a
+  recognised date or amount column the import stops with a message (`POST /api/banks/import` then answers 400).
+- Bank statement import: the booking text could end up as the reference and the name of the bank as the counterparty, so that
+  automatic matching found nothing.
+- CSV imports read `1,234.56` as 1.23 instead of 1234.56.
+- Umlauts in CSV files from older programs (Windows-1252) are read correctly.
 
 ## 0.11.0 – beta (2026-12-29)
 
