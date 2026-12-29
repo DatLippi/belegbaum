@@ -43,6 +43,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- Settings and reports on the phone: wide tables are now cards, one per entry, instead of tables you push sideways. This covers
+  exchange rates, mail log, e-invoice mailbox, team, API tokens, webhooks, custom fields, restores, error log, open items, sales
+  by client, activity log and your own reports with three or more columns. In the dialog for roles and rights, the choice of
+  permission is now visible right away.
 - Project page (draft): night blue, white and apricot, with a drawn tree whose leaves are documents.
 - Project page: a bar at the top switches between DatLippi, Belegbaum and seamwalk.
 - The project page can be published on GitHub Pages (`.github/workflows/site.yml`). Name and address for the imprint come from a
