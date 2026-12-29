@@ -55,16 +55,17 @@ gives no legal or tax guarantees. The interface is in German and English, the do
   shows what is still missing. **Projects, tasks and time tracking**, billable on invoices.
 - **GoBD tools**: hash chain, write-once document archive, period lock, integrity check, audit export and a template for the
   procedural documentation.
-- **Small businesses (§ 19 UStG)**, **cash discount (Skonto)** with its VAT correction, **cash basis overview (EÜR)** in the
-  lines of the official form, and **DATEV export** (all a preview, not reviewed by a tax adviser), CSV, report builder.
+- **Small businesses (§ 19 UStG)**, **cash discount (Skonto)** with its VAT correction, **figures for the advance VAT return**
+  (Umsatzsteuer-Voranmeldung) and **cash basis overview (EÜR)** in the lines of the official forms, and **DATEV export** (all a preview, not reviewed by a tax adviser), CSV, report builder.
 - **Customer portal**, several companies per instance, roles and rights per module, optional 2FA.
 - **REST API** with an OpenAPI specification (`/docs`), API tokens and webhooks.
 - **Operation**: backup and restore from the interface, error log, Prometheus metrics.
 
 ## What Belegbaum is not
 
-- **Not financial accounting.** There is no double-entry bookkeeping, no EÜR (cash-basis profit statement), no VAT advance
-  return and no annual financial statement. An accounting program or the tax adviser does that work.
+- **Not financial accounting.** There is no double-entry bookkeeping, no finished EÜR (cash-basis profit statement) and
+  no annual financial statement, and nothing is sent to the tax office. You type the figures for the advance VAT return into ELSTER
+  yourself. An accounting program or the tax adviser does the rest.
 - **No PEPPOL**: e-invoices travel by file, email or mailbox.
 - **No certified or audited procedure**, see [Legal notice](#legal-notice).
 

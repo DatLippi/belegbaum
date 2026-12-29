@@ -446,6 +446,12 @@ const schemas = {
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
       no_receipt: { type: 'boolean', description: 'The expense has no receipt of its own (e.g. rent under a contract); it is then not reported as missing' },
+      vat_case: {
+        type: 'string',
+        enum: ['', 'eu_service', 'reverse_charge', 'eu_goods', 'import_vat'],
+        description: 'For the advance VAT return. `eu_service`, `reverse_charge` (§ 13b UStG) and `eu_goods` (intra-Community acquisition): you owe the VAT, `amount` is net and `tax_amount` must be 0. `import_vat`: `tax_amount` is import VAT. Empty: ordinary receipt',
+      },
+      vat_case_rate: { type: 'integer', enum: [19, 7, null], nullable: true, description: 'German VAT rate for a case in which you owe the VAT, default 19' },
       payment_date: {
         type: 'string',
         format: 'date',
@@ -587,6 +593,10 @@ const schemas = {
       },
       small_business_from: { type: 'string', format: 'date', nullable: true, description: 'First day of the exemption (empty = always); the date of supply decides' },
       small_business_until: { type: 'string', format: 'date', nullable: true, description: 'Last day of the exemption (empty = no end)' },
+      vat_return_report: { type: 'boolean', description: 'Switches on `/api/reports/vat-return` (figures for the advance VAT return), default false. Preview, not reviewed by a tax adviser' },
+      vat_on_receipts: { type: 'boolean', description: 'VAT is calculated on payments received (§ 20 UStG) instead of on supplies carried out, default false. Only for `/api/reports/vat-return`' },
+      vat_on_receipts_from: { type: 'string', format: 'date', nullable: true, description: 'First day, null = always. Supplies before it keep the other method' },
+      vat_on_receipts_until: { type: 'string', format: 'date', nullable: true, description: 'Last day, null = no end' },
       cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
       cash_discount_enabled: { type: 'boolean', description: 'Cash discount (Skonto) on invoices and payments, default false. Preview, not reviewed by a tax adviser' },
       cash_discount_percent: { type: 'number', nullable: true, description: 'Usual cash discount in %, taken over into new invoices' },
@@ -2090,6 +2100,69 @@ paths['/api/reports/cash-basis'] = {
   },
 };
 
+paths['/api/reports/vat-return'] = {
+  get: {
+    tags: ['Reports'],
+    summary: 'Figures for the advance VAT return (Umsatzsteuer-Voranmeldung) of a month or quarter by field code',
+    description:
+      'Preview, not reviewed by a tax adviser; off by default (`vat_return_report` of the company). For copying by hand, nothing is sent to the tax office. ' +
+      'Supplies count on the last day of the service period (otherwise the invoice date), with `vat_on_receipts` on the day of the payment; deposits always with the payment. Expenses count by document date. ' +
+      'Tax bases are in whole euros as in the form. Not included: special advance payment (39), VAT stated wrongly (69), corrections under § 15a UStG and private use. ' +
+      'Requires the read right for invoices, payments and expenses. `format=csv` returns the single documents.',
+    parameters: [q('period', '`YYYY-MM` or `YYYY-Q1` to `YYYY-Q4` (default: the current month); 2026 and 2027'), q('format', '`csv`: single documents as a file', { type: 'string', enum: ['csv'] })],
+    responses: {
+      200: out('Figures', {
+        type: 'object',
+        properties: {
+          period: { type: 'string' },
+          from: { type: 'string', format: 'date' },
+          to: { type: 'string', format: 'date' },
+          form: { type: 'object', properties: { year: { type: 'integer' }, source: { type: 'string', description: 'Official form and instructions' } } },
+          method: { type: 'string', enum: ['supplies', 'receipts', 'changed'], description: 'How the VAT is calculated; `changed`: the method changes within the period' },
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                code: { type: 'string', description: 'Field code (Kennzahl)' },
+                line: { type: 'integer' },
+                section: { type: 'string', enum: ['taxable', 'exempt', 'acquisitions', 'recipient', 'other', 'input'] },
+                base: { type: 'integer', nullable: true, description: 'Tax base in whole euros; null for input tax' },
+                net: { type: 'number', nullable: true, description: 'Tax base with cents' },
+                tax_code: { type: 'string', nullable: true, description: 'Field code of the tax, if it has one of its own' },
+                tax: { type: 'number', nullable: true, description: 'Tax; for 19 % and 7 % calculated from `base` as the form does' },
+              },
+            },
+          },
+          totals: {
+            type: 'object',
+            properties: {
+              output_tax: { type: 'number' }, output_tax_line: { type: 'integer' }, input_tax: { type: 'number' },
+              payable: { type: 'number', description: 'Advance payment, negative: refund' }, payable_code: { type: 'string' }, payable_line: { type: 'integer' },
+            },
+          },
+          notices: {
+            type: 'object',
+            properties: {
+              unclear_zero: { type: 'object', description: 'Items at 0 % on ordinary invoices, not contained in `rows`: `net` and invoice `numbers`' },
+              open_payments: { type: 'object', description: 'Payments of the period without an issued invoice, not counted: `count` and `total`' },
+              invoiced_later: { type: 'integer', description: 'Supplies of the period with an invoice date after its end' },
+              credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
+              reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
+              small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
+            },
+          },
+          skipped: { type: 'array', items: { type: 'object' }, description: 'Not counted, with `type`, `id`, `number` and `reason`: `currency` no exchange rate, `vat_id` EU client without a VAT ID, `country` unknown country' },
+          currency: { type: 'string' },
+        },
+      }),
+      400: ERR('Invalid period or no form for the year'),
+      403: ERR('No read right for invoices, payments or expenses'),
+      409: ERR('Switched off, or the currency of the company is not the euro'),
+    },
+  },
+};
+
 /* --- Report builder (custom reports) --- */
 const ReportFilter = {
   type: 'object',
@@ -2480,8 +2553,8 @@ paths['/api/exports/datev/check'] = {
           from: { type: 'string', format: 'date' },
           to: { type: 'string', format: 'date' },
           bookings: { type: 'integer' },
-          skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'country', 'total']),
-          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax', ['split']),
+          skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `import_vat`: import VAT; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'import_vat', 'country', 'total']),
+          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key', ['split', 'recipient_owes']),
           numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
         },
       }),

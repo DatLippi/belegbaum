@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:e3d35401f115 -->
+<!-- translated-from: README.md sha256:aaf9ab91df8f -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -57,8 +57,9 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
   lista mostra quais ainda faltam. **Projetos, tarefas e registro de horas**, faturáveis.
 - **Ferramentas GoBD**: cadeia de hashes, arquivo de documentos de gravação única, bloqueio de período, verificação de
   integridade, exportação de auditoria e um modelo para a documentação do procedimento.
-- **Pequenas empresas (§ 19 UStG)**, **desconto por pagamento antecipado (Skonto)** com a correção do IVA, **resumo de receitas e despesas por data de pagamento (EÜR)** nas linhas do formulário
-  oficial e **exportação DATEV** (tudo em versão preliminar, não revisado por consultor fiscal),
+- **Pequenas empresas (§ 19 UStG)**, **desconto por pagamento antecipado (Skonto)** com a correção do IVA, **valores para a declaração prévia do IVA**
+  (Umsatzsteuer-Voranmeldung) e **resumo de receitas e despesas por data de pagamento (EÜR)** nas linhas dos formulários
+  oficiais e **exportação DATEV** (tudo em versão preliminar, não revisado por consultor fiscal),
   CSV, construtor de relatórios.
 - **Portal do cliente**, várias empresas por instância, papéis e permissões por módulo, 2FA opcional.
 - **API REST** com especificação OpenAPI (`/docs`), tokens de API e webhooks.
@@ -66,9 +67,9 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
 
 ## O que o Belegbaum não é
 
-- **Não é contabilidade financeira.** Não há contabilidade por partidas dobradas, EÜR (demonstração de resultado pelo regime
-  de caixa), declaração prévia do IVA nem demonstrações financeiras anuais. Esse trabalho é feito por um programa de
-  contabilidade ou pela assessoria fiscal.
+- **Não é contabilidade financeira.** Não há contabilidade por partidas dobradas, EÜR pronta (demonstração de resultado pelo
+  regime de caixa) nem demonstrações financeiras anuais, e nada é enviado ao fisco. Os valores da declaração prévia do IVA você
+  mesmo digita no ELSTER. O resto fica com um programa de contabilidade ou com a assessoria fiscal.
 - **Sem PEPPOL**: as faturas eletrônicas circulam por arquivo, e-mail ou caixa de correio.
 - **Nenhum procedimento certificado ou auditado**, veja [Aviso legal](#aviso-legal).
 

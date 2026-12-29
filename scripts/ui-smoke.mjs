@@ -121,7 +121,7 @@ try {
   // Report builder: name and filter value of a saved report end up in <option> or value attributes
   probe.snippet = await api('POST', '/text-snippets', { name: XSS, body: XSS });
   probe.template = await api('POST', '/email/templates', { kind: 'invoice', name: XSS, subject: XSS, body: XSS, is_default: false });
-  await api('PUT', '/settings/company', { cash_basis_report: true });
+  await api('PUT', '/settings/company', { cash_basis_report: true, vat_return_report: true });
   probe.report = await api('POST', '/reports/saved', {
     name: 'XSS-Auswertung ' + XSS,
     definition: { entity: 'expenses', filters: [{ field: 'category', op: 'eq', value: XSS }], group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] },
@@ -221,6 +221,9 @@ try {
   document.querySelector('#report-tabs [data-tab="cash-basis"]')?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   await wait(650);
   judge('/reports#cash-basis', document.querySelectorAll('table.cash-basis').length !== 2);
+  document.querySelector('#report-tabs [data-tab="vat-return"]')?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+  await wait(650);
+  judge('/reports#vat-return', document.querySelectorAll('table.vat-return').length !== 1);
 
   // Report builder (tab without a route of its own, before "/portal", which replaces the app shell): load the saved XSS
   // report – that also runs it

@@ -37,7 +37,7 @@ const COMPANY_FIELDS = [
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
   'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
-  'cash_basis_report', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
+  'cash_basis_report', 'vat_return_report', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
 ];
 
 router.get('/company', (req, res) =>
@@ -62,7 +62,7 @@ router.put('/company', adminWrite, async (req, res) => {
     ...['datev_consultant_number', 'datev_client_number'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
     ...Object.keys(DATEV_ACCOUNTS).filter((f) => isSet(f) && !isDatevAccount(f, b[f])),
     ...(b.datev_chart !== undefined && !DATEV_CHARTS.includes(b.datev_chart) ? ['datev_chart'] : []),
-    ...['small_business_from', 'small_business_until'].filter((f) => isSet(f) && !isIsoDate(b[f])),
+    ...['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].filter((f) => isSet(f) && !isIsoDate(b[f])),
     ...(isSet('default_tax_mode') && !TAX_MODES.includes(b.default_tax_mode) ? ['default_tax_mode'] : []),
     ...(isSet('currency') && !/^[A-Za-z]{3}$/.test(String(b.currency)) ? ['currency'] : []),
   ];
@@ -78,6 +78,9 @@ router.put('/company', adminWrite, async (req, res) => {
   const limit = (f) => (b[f] === undefined ? req.company[f] : b[f]) || '';
   if (limit('small_business_from') && limit('small_business_until') && limit('small_business_from') > limit('small_business_until')) {
     return res.status(400).json({ error: 'The exemption for small businesses must not end before it starts.' });
+  }
+  if (limit('vat_on_receipts_from') && limit('vat_on_receipts_until') && limit('vat_on_receipts_from') > limit('vat_on_receipts_until')) {
+    return res.status(400).json({ error: 'VAT on payments received must not end before it starts.' });
   }
   // Usual terms of the cash discount: both values or none
   if (b.cash_discount_percent !== undefined || b.cash_discount_days !== undefined) {
@@ -101,20 +104,25 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'cash_discount_enabled' || f === 'girocode') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
         return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
       }
-      if (f === 'small_business_from' || f === 'small_business_until') return b[f] || null;
+      if (['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].includes(f)) return b[f] || null;
       if (f === 'dunning_interest_rate') return Math.min(100, Math.max(0, Number(b[f]) || 0));
       if (SECRET_FIELDS.includes(f)) return sealText(b[f]); // store only encrypted
       return b[f];
     });
     // Decides about VAT on new documents: setting and entry in the hash chain are written together or not at all
-    const scheme = (c) => (c.small_business ? `an (ab ${c.small_business_from || 'unbegrenzt'}, bis ${c.small_business_until || 'unbegrenzt'})` : 'aus');
+    const span = (on, from, until) => (on ? `an (ab ${from || 'unbegrenzt'}, bis ${until || 'unbegrenzt'})` : 'aus');
+    const scheme = (c) => span(c.small_business, c.small_business_from, c.small_business_until);
+    const receipts = (c) => span(c.vat_on_receipts, c.vat_on_receipts_from, c.vat_on_receipts_until);
     await db.tx(async (t) => {
       const before = await t.get('SELECT * FROM companies WHERE id=? FOR UPDATE', req.company.id);
       await t.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
       const after = await t.get('SELECT * FROM companies WHERE id=?', req.company.id);
+      if (receipts(after) !== receipts(before)) {
+        await log(req.company.id, req.user.id, 'company', req.company.id, 'vat_on_receipts', `Umsatzsteuer nach vereinnahmten Entgelten (§ 20 UStG): ${receipts(before)} → ${receipts(after)}`, t);
+      }
       if (scheme(after) === scheme(before)) return;
       await log(req.company.id, req.user.id, 'company', req.company.id, 'small_business', `Kleinunternehmer-Regelung (§ 19 UStG): ${scheme(before)} → ${scheme(after)}`, t);
     });

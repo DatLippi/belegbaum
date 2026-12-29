@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:e3d35401f115 -->
+<!-- translated-from: README.md sha256:aaf9ab91df8f -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -57,16 +57,17 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   zeigt, welche noch fehlen. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.
 - **GoBD-Werkzeuge**: Hash-Kette, unveränderbares Belegarchiv, Periodensperre, Integritätsprüfung, Prüfer-Export und eine
   Vorlage für die Verfahrensdokumentation.
-- **Kleinunternehmer (§ 19 UStG)**, **Skonto** mit Berichtigung der Umsatzsteuer, **EÜR-Übersicht** nach den Zeilen des
-  amtlichen Vordrucks und **DATEV-Export** (alles Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
+- **Kleinunternehmer (§ 19 UStG)**, **Skonto** mit Berichtigung der Umsatzsteuer, **Kennzahlen für die
+  Umsatzsteuer-Voranmeldung** und **EÜR-Übersicht** nach den Zeilen der amtlichen Vordrucke und **DATEV-Export** (alles Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
 - **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch.
 - **REST-API** mit OpenAPI-Beschreibung (`/docs`), API-Tokens und Webhooks.
 - **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken.
 
 ## Was Belegbaum nicht ist
 
-- **Keine Finanzbuchhaltung.** Es gibt keine doppelte Buchführung, keine EÜR, keine Umsatzsteuer-Voranmeldung und keinen
-  Jahresabschluss. Diese Arbeit erledigt ein Buchhaltungsprogramm oder die Steuerberatung.
+- **Keine Finanzbuchhaltung.** Es gibt keine doppelte Buchführung, keine fertige EÜR und keinen
+  Jahresabschluss, und ans Finanzamt geht nichts. Die Kennzahlen der Umsatzsteuer-Voranmeldung tippst du selbst bei ELSTER ein. Den Rest
+  erledigt ein Buchhaltungsprogramm oder die Steuerberatung.
 - **Kein PEPPOL**: E-Rechnungen laufen per Datei, Mail oder Postfach.
 - **Kein zertifiziertes oder geprüftes Verfahren**, siehe [Rechtlicher Hinweis](#rechtlicher-hinweis).
 

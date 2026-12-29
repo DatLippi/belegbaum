@@ -19,6 +19,7 @@ const { addInvoice, cashDiscounts } = require('./taxReport');
 const { countryCode, datevText } = require('./exports');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
+const { SELF_ASSESSED } = require('./vatCase');
 const { businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
@@ -208,12 +209,15 @@ function discountBookings(discount, { chart, length, accounts }, currency = 'EUR
  * or 7 %, the whole amount gets that key. Otherwise (several rates on one receipt) the part that yields exactly this tax
  * at 19 % gets the key and the rest none, so that input tax and total are right. `review: 'split'` asks the user to check
  * this: foreign VAT below 19 % looks the same and is not German input tax.
+ * VAT that the company owes as the recipient or paid at import (`vat_case`) needs tax keys or accounts that Belegbaum does not
+ * set: the first goes without a key and is named for review, the second is left out.
  * A small business (§ 19 UStG) cannot deduct input tax (§ 15 (2) UStG): the whole amount without a key.
  */
 function expenseBookings(expense, accounts, currency, smallBusiness = false) {
   if ((expense.currency || currency) !== currency) return { reason: 'currency' };
   // A tax payment is no cost; the tax adviser posts it from the advance VAT return
   if (expense.category === VAT_PAYMENT) return { reason: 'vat_payment' };
+  if (expense.vat_case === 'import_vat') return { reason: 'import_vat' };
   const gross = Number(expense.amount);
   const tax = Number(expense.tax_amount);
   const base = {
@@ -226,6 +230,7 @@ function expenseBookings(expense, accounts, currency, smallBusiness = false) {
   };
   // Payables are credited: the sign is the other way round than for receivables
   const booking = (value, key) => ({ ...base, gross: round(-value), key });
+  if (gross && SELF_ASSESSED.includes(expense.vat_case)) return { bookings: [booking(gross, '')], review: 'recipient_owes' };
   if (!tax || smallBusiness) return { bookings: [booking(gross, '')].filter((b) => b.gross) };
   const fits = (rate) => Math.abs((gross * rate) / (100 + rate) - tax) < 0.015;
   if (fits(19)) return { bookings: [booking(gross, '9')] };
@@ -273,7 +278,7 @@ function headerLine(company, period, { chart, length }) {
 /**
  * Bookings of the period and the documents that cannot be posted: `skipped` with `type`, `id`, `number` and `reason`
  * (`tax_rate` no DATEV account for the rate, `currency` foreign currency without a rate, `vat_id` EU client without a VAT ID,
- * `country` unknown country of the client, `vat_payment` VAT paid to the tax office, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
+ * `country` unknown country of the client, `vat_payment` VAT paid to the tax office, `import_vat` import VAT, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
  */
 async function collect(company, query) {
   const period = batchPeriod(query);
@@ -291,7 +296,7 @@ async function collect(company, query) {
     company.id, period.from, period.to
   );
   const expenses = await db.all(
-    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number FROM expenses
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number, vat_case FROM expenses
      WHERE company_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date, id`,
     company.id, period.from, period.to
   );
@@ -338,4 +343,4 @@ async function checkBatch(company, query = {}) {
   };
 }
 
-module.exports = { ACCOUNTS, CHARTS, COLUMNS, accountsOf, isAccount, batchPeriod, bookingLine, bookingBatch, checkBatch, discountBookings, expenseBookings, headerLine, invoiceBookings };
+module.exports = { ACCOUNTS, CHARTS, COLUMNS, accountsOf, isAccount, batchPeriod, bookingLine, bookingBatch, checkBatch, discountBookings, expenseBookings, headerLine, invoiceBookings, revenueKey };

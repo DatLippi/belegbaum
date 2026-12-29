@@ -51,3 +51,13 @@ test('Cards: a second pass and the row of an empty list change nothing', async (
   assert.equal(document.body.innerHTML, once);
   assert.match(once, /<td colspan="2">Nothing here<\/td>/);
 });
+
+test('Cards: with stack-sparse, empty cells of a row stay empty and group headings stay as they are', async () => {
+  const { labelStackTables } = await load();
+  document.body.innerHTML = `<table class="stack stack-sparse"><thead><tr><th>Name</th><th>Base</th><th>Tax</th></tr></thead>
+    <tbody><tr class="group-row"><th colspan="3">Input tax</th></tr><tr><td class="stack-title">From invoices</td><td></td><td>38</td></tr></tbody></table>`;
+  labelStackTables(document.body);
+  assert.deepEqual(labels('tbody'), [null, null, 'Tax']);
+  assert.equal(document.querySelectorAll('tbody td')[1].childNodes.length, 0);
+  assert.equal(document.querySelector('.group-row')?.innerHTML, '<th colspan="3">Input tax</th>');
+});

@@ -1,0 +1,388 @@
+'use strict';
+
+/**
+ * Figures for the German advance VAT return (Umsatzsteuer-Voranmeldung, form USt 1 A) of a month or quarter, by field code
+ * (Kennzahl). For copying by hand; nothing is sent to the tax office. Off by default (companies.vat_return_report).
+ *
+ * Preview, not reviewed by a tax adviser. Sources (read 2026-12-29):
+ * - Form USt 1 A and instructions USt 1 E: Federal Ministry of Finance, letters of 2025-12-29 (III C 3 - S 7344/00039/007/036)
+ *   for 2026 and of 2026-12-18 (III C 3 - S 7344/00039/008/033) for 2027, see FORMS
+ * - § 13 (1) no. 1 UStG: the VAT arises with the supply (a) or, when calculated on receipts (§ 20), with the payment (b);
+ *   a payment received before the supply is taxed when it arrives (a, sentence 4)
+ *   https://www.gesetze-im-internet.de/ustg_1980/__13.html, https://www.gesetze-im-internet.de/ustg_1980/__20.html
+ * - § 18b UStG: intra-Community supplies belong to the period of the invoice, at the latest to that in which the month after the
+ *   supply ends; services taxable in another EU country to the period of the supply. Both regardless of § 20
+ *   https://www.gesetze-im-internet.de/ustg_1980/__18b.html
+ * - Instructions, lines 19 to 23 and 35: advance payments for exempt supplies and for services taxed in another EU country are
+ *   not entered; the whole amount follows with the supply
+ * - § 17 (1) sentence 8, (2) no. 2 UStG: reductions count in the period in which they occur; a deposit without a supply is
+ *   corrected when it is paid back https://www.gesetze-im-internet.de/ustg_1980/__17.html
+ * - § 13b (1), (2), (5) UStG: the recipient owes the VAT https://www.gesetze-im-internet.de/ustg_1980/__13b.html
+ * - § 15 (1) UStG: input tax with supply and invoice, whenever the invoice is paid. From 2028 that changes for suppliers who
+ *   calculate on receipts, so FORMS must not get a year 2028 without a new rule here
+ *   https://www.gesetze-im-internet.de/ustg_1980/__15.html
+ *
+ * The day of a supply is the end of the service period, without one the invoice date. The day of an expense is the date of
+ * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
+ */
+const db = require('./db');
+const { addInvoice, splitAmount } = require('./taxReport');
+const { revenueKey } = require('./datev');
+const { isSmallBusiness } = require('./taxMode');
+const { VAT_PAYMENT } = require('./expensePayment');
+const { isDepositDeduction, addDays, round } = require('./utils');
+
+const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
+
+/** Official form per year. Codes and line numbers (CODES) are the same in all years listed; check that before adding one. */
+const FORMS = {
+  2026: `${BMF}2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7`,
+  2027: `${BMF}2026-12-22-vordruckmuster-USt-voranmeldung-2027.pdf?__blob=publicationFile&v=5`,
+};
+
+/**
+ * Field codes in the order of the form. `rate`: the form calculates the tax from the base. `tax_code`: the tax has a code of
+ * its own. Input tax has no base.
+ */
+const CODES = [
+  { code: '81', line: 13, section: 'taxable', rate: 19 },
+  { code: '86', line: 14, section: 'taxable', rate: 7 },
+  { code: '35', line: 16, section: 'taxable', tax_code: '36' },
+  { code: '41', line: 19, section: 'exempt' },
+  { code: '43', line: 22, section: 'exempt' },
+  { code: '48', line: 23, section: 'exempt' },
+  { code: '89', line: 25, section: 'acquisitions', rate: 19 },
+  { code: '93', line: 26, section: 'acquisitions', rate: 7 },
+  { code: '46', line: 30, section: 'recipient', tax_code: '47' },
+  { code: '84', line: 32, section: 'recipient', tax_code: '85' },
+  { code: '60', line: 34, section: 'other' },
+  { code: '21', line: 35, section: 'other' },
+  { code: '45', line: 36, section: 'other' },
+  { code: '66', line: 38, section: 'input' },
+  { code: '61', line: 39, section: 'input' },
+  { code: '62', line: 40, section: 'input' },
+  { code: '67', line: 41, section: 'input' },
+];
+const OUTPUT_TAX_LINE = 37;
+const PAYABLE = { code: '83', line: 50 };
+
+/** Code for a client's document without VAT, by the account that DATEV uses for the same case (src/datev.js). */
+const ZERO_CODE = {
+  datev_account_reverse_charge: '60',
+  datev_account_eu_services: '21',
+  datev_account_foreign_services: '45',
+  datev_account_intra_eu: '41',
+  datev_account_export: '43',
+  datev_account_small_business: '48',
+};
+/** 0 % on an ordinary invoice: zero rate (87), exempt (43, 48) or not taxable (45), only the user knows. */
+const UNCLEAR = 'unclear';
+/** Declared with the supply even if the VAT is calculated on receipts (§ 18b UStG). */
+const BY_SUPPLY = ['21', '41'];
+/** Payments before the supply count when they arrive, for all others with the supply. */
+const ADVANCE_COUNTS = ['81', '86', '35', '60'];
+/** Key for dunning fees in the groups per tax rate: they are damages, not a consideration, and not part of the return. */
+const FEE = -1;
+
+const day = (v) => (v ? String(v).slice(0, 10) : '');
+const later = (a, b) => (a > b ? a : b);
+const foreign = (company, currency, rate = 1) => !!currency && currency !== (company.currency || 'EUR') && Number(rate) === 1;
+const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
+
+/** `2026-03` or `2026-Q1` as first and last day. */
+function returnPeriod(value) {
+  const m = /^(20\d\d)-(?:(0[1-9]|1[0-2])|Q([1-4]))$/.exec(String(value || ''));
+  if (!m) throw badRequest('Invalid period (format: YYYY-MM or YYYY-Q1).');
+  const year = Number(m[1]);
+  if (!FORMS[year]) throw badRequest(`The form for the advance VAT return is available for these years: ${Object.keys(FORMS).join(', ')}.`);
+  const last = m[2] ? Number(m[2]) : Number(m[3]) * 3;
+  const first = m[2] ? last : last - 2;
+  const pad = (n) => String(n).padStart(2, '0');
+  return { period: m[0], year, from: `${m[1]}-${pad(first)}-01`, to: `${m[1]}-${pad(last)}-${pad(new Date(Date.UTC(year, last, 0)).getUTCDate())}` };
+}
+
+/** Is the VAT on a supply of this day calculated on receipts (§ 20 UStG)? */
+function onReceipts(company, date) {
+  if (!company.vat_on_receipts) return false;
+  const from = day(company.vat_on_receipts_from);
+  const until = day(company.vat_on_receipts_until);
+  return (!from || date >= from) && (!until || date <= until);
+}
+
+/** Last day of the month after `date`. */
+function endOfNextMonth(date) {
+  const [y, m] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+}
+
+/**
+ * Day of the supply. A deposit invoice has none until the final invoice (`final`: its dates) deducts it. The credit note
+ * carries the dates of the invoice that it corrects.
+ */
+function supplyDay(invoice) {
+  const doc = invoice.is_deposit ? invoice.final : invoice;
+  return doc ? day(doc.service_to || doc.service_from || doc.invoice_date) : '';
+}
+
+/** Field code for a tax rate of an invoice, or the `reason` why there is none. */
+function fieldCode(company, invoice, rate) {
+  if (rate > 0) return { code: rate === 19 ? '81' : rate === 7 ? '86' : '35' };
+  if ((invoice.tax_mode || 'standard') === 'standard' && isSmallBusiness(company, supplyDay(invoice) || day(invoice.invoice_date))) return { code: '48' };
+  const { key, reason } = revenueKey(invoice, 0);
+  return reason ? { reason } : { code: ZERO_CODE[key] || UNCLEAR };
+}
+
+/** Net amount and tax per rate of the whole document, dunning fees apart. */
+function documentGroups(invoice, items) {
+  const groups = new Map();
+  addInvoice(groups, invoice, items);
+  const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
+  const fees = factor * items.reduce((s, it) => s + (it.discount_exempt && !isDepositDeduction(it) && !Number(it.tax_rate) && Number(it.line_total) > 0 ? Number(it.line_total) : 0), 0);
+  if (Math.abs(fees) >= 0.005) {
+    groups.get(0).net -= fees;
+    groups.set(FEE, { net: fees, tax: 0 });
+  }
+  return { groups, factor };
+}
+
+/**
+ * What `paid` consists of. It covers the supplies first and a dunning fee last: a fee that is added later must not change
+ * the figures of a period that has been filed.
+ */
+function splitPaid(groups, factor, paid) {
+  const supplies = new Map([...groups].filter(([rate]) => rate !== FEE));
+  const owed = [...supplies.values()].reduce((s, g) => s + g.net + g.tax, 0);
+  const amount = paid * factor;
+  if (supplies.size === groups.size || owed < 0.005 || amount > owed + groups.get(FEE).net + 0.005) return splitAmount(groups, factor, paid);
+  if (amount <= owed) return splitAmount(supplies, factor, paid);
+  return [...splitAmount(supplies, 1, owed), { rate: FEE, net: round(amount - owed), tax: 0 }];
+}
+
+/** Share of every rate in the payments, as the difference between everything paid after and before each one. */
+function paymentShares(groups, factor, payments) {
+  let paid = 0;
+  let before = new Map();
+  return payments.map((p) => {
+    paid = round(paid + Number(p.amount));
+    const after = new Map(splitPaid(groups, factor, paid).map((s) => [s.rate || 0, s]));
+    const shares = new Map([...after].map(([rate, s]) => {
+      const b = before.get(rate) || { net: 0, tax: 0 };
+      return [rate, { net: round(s.net - b.net), tax: round(s.tax - b.tax) }];
+    }));
+    before = after;
+    return { date: day(p.payment_date), shares };
+  });
+}
+
+/**
+ * All entries of one invoice or credit note, each with the day that decides about the period.
+ * @param {any} company
+ * @param {any} invoice  with `items`, `payments` (by date), for a deposit `final`, for a credit note `credit_for`
+ * @returns {{ code?: string, reason?: string, date: string, rate: number, net: number, tax: number }[]}
+ */
+function invoiceEntries(company, invoice) {
+  const { items = [], payments = [] } = invoice;
+  const credit = invoice.invoice_type === 'credit';
+  const original = credit && invoice.credit_for ? invoice.credit_for : null;
+  const issued = day(invoice.invoice_date);
+  const supply = supplyDay(invoice);
+  // A method that ended or began in between: a supply is taxed under the method of its own day, never twice (§ 20 sentence 3)
+  const methodDay = (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
+  const { groups, factor } = documentGroups(invoice, items);
+  const paid = paymentShares(groups, factor, payments);
+  const noDiscount = new Map([...groups].filter(([rate]) => rate !== FEE));
+  const unusable = foreign(company, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
+
+  const entries = [];
+  for (const [rate, total] of groups) {
+    if (rate === FEE) continue;
+    const known = fieldCode(company, invoice, Number(rate));
+    const field = unusable || known;
+    // Without a code the document is only named, in the period where it is missing: a reason exists for EU supplies only
+    const code = known.code || (invoice.tax_mode === 'intra_eu' ? '41' : '21');
+    const add = (date, net, tax) => { if (round(net) || round(tax)) entries.push({ ...field, date, rate: Number(rate), net: round(net), tax: round(tax) }); };
+    const advances = ADVANCE_COUNTS.includes(code);
+    // Money back for a deposit counts when it is paid out: until then the VAT on the deposit stays owed
+    const received = (onReceipts(company, methodDay) && !BY_SUPPLY.includes(code)) || !!(original && original.is_deposit);
+    if (received) {
+      for (const p of paid) {
+        const share = p.shares.get(rate);
+        if (share && (advances || supply)) add(advances ? p.date : later(p.date, supply), share.net, share.tax);
+      }
+      continue;
+    }
+    let due = supply;
+    if (credit) due = later(issued, supply);
+    else if (code === '41' && supply && issued > supply) due = issued < endOfNextMonth(supply) ? issued : endOfNextMonth(supply);
+    const rest = { net: total.net, tax: total.tax };
+    if (advances && !credit) {
+      for (const p of paid) {
+        const share = p.shares.get(rate);
+        if (!share || (due && p.date >= due)) continue;
+        add(p.date, share.net, share.tax);
+        rest.net -= share.net;
+        rest.tax -= share.tax;
+      }
+    }
+    if (!due) continue;
+    add(due, rest.net, rest.tax);
+    for (const p of payments) {
+      if (!(Number(p.cash_discount) > 0)) continue;
+      const part = splitAmount(noDiscount, factor, p.cash_discount).find((s) => (s.rate || 0) === rate);
+      if (part) add(later(day(p.payment_date), due), -part.net, -part.tax);
+    }
+  }
+  return entries;
+}
+
+/** Entries of an expense by field code. `net` is null for input tax, which has no base in the form. */
+function expenseEntries(company, expense) {
+  const amount = round(expense.amount);
+  const tax = round(expense.tax_amount);
+  // No input tax for the time as a small business (§ 19, § 15 (2) UStG); the VAT as a recipient is owed all the same
+  const input = (code, value) => (value && !isSmallBusiness(company, expense.expense_date) ? [{ code, net: null, tax: value, rate: null }] : []);
+  const rate = Number(expense.vat_case_rate) || 19;
+  const owed = round((amount * rate) / 100);
+  switch (expense.vat_case) {
+    case 'eu_service': return [{ code: '46', net: amount, tax: owed, rate }, ...input('67', owed)];
+    case 'reverse_charge': return [{ code: '84', net: amount, tax: owed, rate }, ...input('67', owed)];
+    case 'eu_goods': return [{ code: rate === 7 ? '93' : '89', net: amount, tax: owed, rate }, ...input('61', owed)];
+    case 'import_vat': return input('62', tax);
+    default: return input('66', tax);
+  }
+}
+
+/**
+ * E-invoice on which the supplier states that the recipient owes the VAT (categories AE and K). Small ZUGFeRD profiles have no
+ * lines, only the tax breakdown.
+ */
+const statesReverseCharge = ({ einvoice_lines: lines, einvoice_taxes: taxes }) =>
+  [...(Array.isArray(lines) ? lines : []).map((l) => l?.tax_category), ...(Array.isArray(taxes) ? taxes : []).map((t) => t?.category)].some((c) => c === 'AE' || c === 'K');
+
+/**
+ * The return from documents that are already loaded.
+ * @param {any} company
+ * @param {ReturnType<typeof returnPeriod>} period
+ * @param {{ invoices: any[], expenses: any[], payments?: any[] }} data  `payments`: those of the period that belong to no issued invoice
+ */
+function buildReturn(company, period, { invoices, expenses, payments = [] }) {
+  const { from, to } = period;
+  const within = (date) => date >= from && date <= to;
+  const entries = [];
+  const skipped = [];
+  const lateInvoices = new Set();
+  const unpaidCredits = [];
+
+  for (const invoice of invoices) {
+    const doc = { type: invoice.invoice_type === 'credit' ? 'credit' : 'invoice', id: invoice.id, number: invoice.number, name: invoice.client_name || '' };
+    const own = invoiceEntries(company, invoice);
+    if (doc.type === 'credit' && !own.length && !invoice.payments.length && within(day(invoice.invoice_date))) unpaidCredits.push(doc.number);
+    for (const e of own) {
+      if (!within(e.date)) continue;
+      if (e.reason) {
+        if (!skipped.some((s) => s.type === doc.type && s.id === doc.id)) skipped.push({ type: doc.type, id: doc.id, number: doc.number, reason: e.reason });
+        continue;
+      }
+      if (day(invoice.invoice_date) > to) lateInvoices.add(invoice.id);
+      entries.push({ ...doc, ...e });
+    }
+  }
+
+  let unmarked = 0;
+  for (const e of expenses) {
+    const date = day(e.expense_date);
+    if (!within(date) || e.category === VAT_PAYMENT) continue;
+    const number = e.document_number || e.vendor || String(e.id);
+    if (!e.vat_case && statesReverseCharge(e)) unmarked++;
+    if (foreign(company, e.currency)) {
+      if (Number(e.tax_amount) || e.vat_case) skipped.push({ type: 'expense', id: e.id, number, reason: 'currency' });
+      continue;
+    }
+    for (const x of expenseEntries(company, e)) entries.push({ type: 'expense', id: e.id, number: e.document_number || '', name: e.vendor || '', date, ...x });
+  }
+
+  const sums = new Map();
+  for (const e of entries) {
+    const s = sums.get(e.code) || { net: 0, tax: 0 };
+    sums.set(e.code, { net: round(s.net + (e.net || 0)), tax: round(s.tax + e.tax) });
+  }
+  // Entries that cancel each other out leave no line
+  const filled = (code) => { const s = sums.get(code); return !!s && (s.net !== 0 || s.tax !== 0); };
+  const rows = CODES.filter((c) => filled(c.code)).map(({ code, line, section, rate, tax_code }) => {
+    const { net, tax } = sums.get(code);
+    // `+ 0` turns -0 into 0
+    const base = section === 'input' ? null : Math.trunc(net) + 0;
+    return { code, line, section, base, net: base === null ? null : net, tax_code: tax_code || null, tax: rate ? round((base * rate) / 100) : section === 'input' || tax_code ? tax : null };
+  });
+  const add = (list) => round(list.reduce((s, r) => s + (r.tax || 0), 0));
+  const outputTax = add(rows.filter((r) => r.section !== 'input'));
+  const inputTax = add(rows.filter((r) => r.section === 'input'));
+  const unclear = entries.filter((e) => e.code === UNCLEAR);
+  const methods = [onReceipts(company, from), onReceipts(company, to)];
+  entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return {
+    period: period.period,
+    from,
+    to,
+    form: { year: period.year, source: FORMS[period.year] },
+    method: methods[0] === methods[1] ? (methods[0] ? 'receipts' : 'supplies') : 'changed',
+    rows,
+    totals: { output_tax: outputTax, output_tax_line: OUTPUT_TAX_LINE, input_tax: inputTax, payable: round(outputTax - inputTax), payable_code: PAYABLE.code, payable_line: PAYABLE.line },
+    notices: {
+      unclear_zero: { net: round(unclear.reduce((s, e) => s + e.net, 0)), numbers: [...new Set(unclear.map((e) => e.number))] },
+      open_payments: { count: payments.length, total: round(payments.reduce((s, p) => s + Number(p.amount), 0)) },
+      invoiced_later: lateInvoices.size,
+      credits_not_paid_out: unpaidCredits,
+      reverse_charge_unmarked: unmarked,
+      small_business: isSmallBusiness(company, from) || isSmallBusiness(company, to),
+    },
+    skipped,
+    entries,
+  };
+}
+
+/** Loads the documents that can matter for the period and builds the return. */
+async function vatReturn(company, value) {
+  if ((company.currency || 'EUR') !== 'EUR') throw Object.assign(new Error('The advance VAT return needs the euro as the currency of the company.'), { status: 409 });
+  const period = returnPeriod(value);
+  const { from, to } = period;
+  // Invoice, items and payments in one statement: an edit saved in between must not mix old and new amounts.
+  // An intra-Community supply can be declared up to the end of the following month, hence the 62 days
+  const invoices = await db.all(
+    `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total,
+            i.currency, i.tax_mode, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
+            CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
+            CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
+            COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
+                      'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
+             FROM invoice_items ii WHERE ii.invoice_id=i.id), '[]'::json) AS items,
+            COALESCE((SELECT json_agg(json_build_object('payment_date', p.payment_date, 'amount', p.amount, 'cash_discount', p.cash_discount)
+                      ORDER BY p.payment_date, p.id)
+             FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id), '[]'::json) AS payments
+     FROM invoices i
+     LEFT JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+     LEFT JOIN invoices f ON f.id=i.deposit_applied_to AND f.company_id=i.company_id AND f.status NOT IN ('draft','cancelled')
+     LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id
+     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND COALESCE(i.invoice_type,'invoice') <> 'proforma'
+       AND (i.invoice_date BETWEEN ? AND ?
+         OR COALESCE(i.service_to, i.service_from, i.invoice_date) BETWEEN ? AND ?
+         OR COALESCE(f.service_to, f.service_from, f.invoice_date) BETWEEN ? AND ?
+         OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?))
+     ORDER BY i.invoice_date, i.id`,
+    company.id, from, to, addDays(from, -62), to, from, to, from, to
+  );
+  const expenses = await db.all(
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
+     FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date, id`,
+    company.id, from, to
+  );
+  const payments = await db.all(
+    `SELECT p.id, p.amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+     WHERE p.company_id=? AND p.payment_date BETWEEN ? AND ?
+       AND (i.id IS NULL OR i.status IN ('draft','cancelled') OR i.invoice_type='proforma')`,
+    company.id, from, to
+  );
+  return buildReturn(company, period, { invoices, expenses, payments });
+}
+
+module.exports = { CODES, FORMS, UNCLEAR, buildReturn, expenseEntries, invoiceEntries, returnPeriod, vatReturn };

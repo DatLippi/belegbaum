@@ -12,6 +12,7 @@ const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
 const { CATEGORIES, paymentColumns, paidOn } = require('../expensePayment');
 const { createExpense } = require('../expenses');
+const { readVatCase } = require('../vatCase');
 const receipts = require('../expenseReceipts');
 const drafts = require('../expenseDrafts');
 const router = express.Router();
@@ -184,6 +185,7 @@ router.put('/:id', async (req, res) => {
   const b = req.body || {};
   await assertOwned(req.company.id, { client: b.client_id });
   const payment = paymentColumns(b.payment_date);
+  const vat = readVatCase(b, e);
   const map = {
     client_id: () => b.client_id || null,
     vendor: () => b.vendor,
@@ -196,8 +198,12 @@ router.put('/:id', async (req, res) => {
     billable: () => !!b.billable,
     no_receipt: () => !!b.no_receipt,
     document_number: () => String(b.document_number ?? '').trim(),
+    vat_case: () => vat.vat_case,
+    vat_case_rate: () => vat.vat_case_rate,
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
+  // Both columns belong together: a new case brings its rate, an ordinary receipt has none
+  if (b.vat_case !== undefined && b.vat_case_rate === undefined) cols.push('vat_case_rate');
   // Paying an open document is a posting of its own, like a payment on an invoice: only the day of payment must be open
   if (cols.length || !payment) {
     assertPeriodOpen(req.company, e.expense_date);
