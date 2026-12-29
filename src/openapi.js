@@ -107,7 +107,7 @@ const schemas = {
       },
       invoice_count: { type: 'integer', readOnly: true, description: 'Only in the list, only with read right for invoices: number of invoices and credit notes (without drafts, cancelled and pro forma invoices)' },
       total_invoiced: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total of all invoices less credit notes in the company currency (without drafts, cancelled and pro forma invoices)' },
-      total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid less refunds on credit notes in the company currency (same invoices as `total_invoiced`)' },
+      total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid less refunds on credit notes in the company currency (without drafts and cancelled invoices; includes payments on pro forma invoices)' },
       invoices: {
         type: 'array',
         readOnly: true,

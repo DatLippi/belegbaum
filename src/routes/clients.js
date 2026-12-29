@@ -3,7 +3,7 @@
 const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
-const { INV_SIGN, invMoney, ISSUED } = require('../invoiceAmounts');
+const { INV_SIGN, invMoney, ISSUED, SUMS } = require('../invoiceAmounts');
 const { log, isIsoDate } = require('../utils');
 const { TAX_MODES, defaultTaxMode } = require('../taxMode');
 const { parsePagination, fetchPage } = require('../pagination');
@@ -101,10 +101,8 @@ router.get('/:id', async (req, res) => {
       req.company.id
     );
     const agg = await db.get(
-      `SELECT ROUND(COALESCE(SUM(${invMoney('balance')}),0),2) AS open_balance,
-              ROUND(COALESCE(SUM(${invMoney('total')}),0),2) AS total_invoiced,
-              ROUND(COALESCE(SUM(${invMoney('amount_paid')}),0),2) AS total_paid
-       FROM invoices i WHERE i.client_id=? AND i.company_id=? AND ${ISSUED}`,
+      `SELECT ROUND(balance,2) AS open_balance, ROUND(total,2) AS total_invoiced, ROUND(paid,2) AS total_paid
+       FROM (SELECT ${SUMS} FROM invoices i WHERE i.client_id=? AND i.company_id=? AND i.status NOT IN ('draft','cancelled')) s`,
       client.id,
       req.company.id
     );
@@ -275,9 +273,12 @@ router.get('/:id/statement.pdf', async (req, res) => {
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!c) return res.status(404).json({ error: 'Client not found' });
   const invoices = await db.all(
-    // Credit notes negative, and a payment on one is a refund to the client
-    `SELECT i.number, i.invoice_date, i.invoice_type, ${INV_SIGN} * i.total AS total, ${INV_SIGN} * i.balance AS balance, i.currency
-     FROM invoices i WHERE i.client_id=? AND i.company_id=? AND ${ISSUED} ORDER BY i.invoice_date`,
+    // Credit notes negative, and a payment on one is a refund to the client. A pro forma invoice only explains its payment
+    // and is never an open balance.
+    `SELECT i.number, i.invoice_date, i.invoice_type, ${INV_SIGN} * i.total AS total,
+            CASE WHEN i.invoice_type='proforma' THEN 0 ELSE ${INV_SIGN} * i.balance END AS balance, i.currency
+     FROM invoices i WHERE i.client_id=? AND i.company_id=? AND i.status NOT IN ('draft','cancelled')
+       AND (i.invoice_type IS DISTINCT FROM 'proforma' OR i.amount_paid <> 0) ORDER BY i.invoice_date`,
     c.id,
     req.company.id
   );

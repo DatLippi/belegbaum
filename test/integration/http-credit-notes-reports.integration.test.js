@@ -169,3 +169,43 @@ test('a paid out credit note reduces the revenue received', opts, async () => {
   const { paid } = await db.get("SELECT COUNT(*)::int AS paid FROM invoices WHERE status='paid'");
   assert.equal(paid, 2, 'the stored documents keep their positive amounts');
 });
+
+test('several credit notes for one invoice settle it only once', opts, async () => {
+  clients.Twice = ok(await a.post('/api/clients', { name: 'Twice' }), 201).id;
+  const before = await dashboard();
+  const inv = await invoice('Twice', 1000, { due_date: addDays(today, -70) });
+  const first = await credit(inv);
+  ok(await a.post(`/api/invoices/${first.id}/status`, { status: 'cancelled' }), 200);
+  await credit(inv);
+  ok(await a.post(`/api/invoices/${first.id}/status`, { status: 'sent' }), 200);
+  const after = await dashboard();
+  assert.equal(after.kpis.overdue, before.kpis.overdue);
+  assert.equal(after.kpis.openBalance, before.kpis.openBalance - 1000);
+  const { buckets } = await report('aged-receivables');
+  assert.equal(buckets.d61_90, 0);
+});
+
+test('an invoice with a negative total and its credit note cancel out', opts, async () => {
+  clients.Negative = ok(await a.post('/api/clients', { name: 'Negative' }), 201).id;
+  const before = await report('aged-receivables');
+  const inv = await invoice('Negative', -100, { due_date: addDays(today, -40) });
+  const doc = await credit(inv);
+  await db.run('UPDATE invoices SET due_date=? WHERE id=?', addDays(today, -40), doc.id);
+  const after = await report('aged-receivables');
+  assert.deepEqual(after.buckets, before.buckets);
+  assert.equal(after.rows.find((r) => r.id === doc.id).days_overdue, 0);
+});
+
+test('money received on a pro forma invoice counts as paid, its total not as a claim', opts, async () => {
+  clients.Pro = ok(await a.post('/api/clients', { name: 'Pro' }), 201).id;
+  const doc = await invoice('Pro', 1000, { invoice_type: 'proforma' });
+  assert.equal((await report('sales-by-client')).rows.some((r) => r.name === 'Pro'), false);
+  await pay('Pro', doc, 400);
+  const d = ok(await a.get(`/api/clients/${clients.Pro}`), 200);
+  assert.deepEqual([d.open_balance, d.total_invoiced, d.total_paid].map(Number), [0, 0, 400]);
+  const row = (await report('sales-by-client')).rows.find((r) => r.name === 'Pro');
+  assert.deepEqual([Number(row.invoice_count), row.total, row.paid, row.balance], [0, 0, 400, 0]);
+  const pdf = await statement('Pro');
+  assert.ok(pdf.includes('Proforma-Rechnung'));
+  assert.equal(pdf[pdf.indexOf('Offener Saldo') + 1], '0,00 EUR');
+});

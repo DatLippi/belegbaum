@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
-const { INV_SIGN, invMoney, ISSUED, OPEN_ITEMS } = require('../invoiceAmounts');
+const { INV_SIGN, invMoney, SUMS, OPEN_ITEMS } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
@@ -226,10 +226,9 @@ router.get('/aged-receivables', async (req, res) => {
     `WITH ${OPEN_ITEMS}
      SELECT i.id, i.number, i.client_id, i.invoice_type, i.invoice_date, i.due_date, i.status, ${INV_SIGN} * i.total AS total,
             ${INV_SIGN} * i.balance AS balance, i.currency, i.exchange_rate, c.name AS client_name,
-            d.amount > 0 AS receivable, ?::date - CASE WHEN d.amount > 0 THEN d.age_from ELSE o.age_from END AS age_days
-     FROM open_docs d JOIN invoices i ON i.id=d.id JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
-     LEFT JOIN open_docs o ON d.amount < 0 AND o.id=d.credit_for_invoice_id AND o.amount > 0
-     ORDER BY CASE WHEN d.amount > 0 THEN i.due_date ELSE o.due_date END NULLS LAST, COALESCE(o.id, i.id), i.id LIMIT ?`,
+            d.amount > 0 AS receivable, ?::date - CASE WHEN d.settled <> 0 THEN d.settles_from ELSE d.age_from END AS age_days
+     FROM allocated d JOIN invoices i ON i.id=d.id JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+     ORDER BY CASE WHEN d.settled <> 0 THEN d.settles_due ELSE d.due_date END NULLS LAST, COALESCE(d.settles_id, i.id), i.id LIMIT ?`,
     cid,
     today,
     limit
@@ -361,10 +360,12 @@ router.get('/sales-by-client', async (req, res) => {
   const { from, to } = dateRange(req.query);
   const rows = (
     await db.all(
-      `SELECT c.id, c.name, COUNT(*) FILTER (WHERE i.invoice_type IS DISTINCT FROM 'credit') AS invoice_count,
-              SUM(${invMoney('total')}) AS total, SUM(${invMoney('amount_paid')}) AS paid, SUM(${invMoney('balance')}) AS balance
-       FROM clients c JOIN invoices i ON i.client_id=c.id AND i.company_id=c.company_id AND ${ISSUED} AND i.invoice_date BETWEEN ? AND ?
-       WHERE c.company_id=? GROUP BY c.id, c.name ORDER BY 4 DESC, c.id`,
+      `SELECT c.id, c.name, COUNT(*) FILTER (WHERE COALESCE(i.invoice_type,'invoice')='invoice') AS invoice_count, ${SUMS}
+       FROM clients c JOIN invoices i ON i.client_id=c.id AND i.company_id=c.company_id AND i.status NOT IN ('draft','cancelled')
+         AND i.invoice_date BETWEEN ? AND ?
+       WHERE c.company_id=? GROUP BY c.id, c.name
+       HAVING COUNT(*) FILTER (WHERE i.invoice_type IS DISTINCT FROM 'proforma') > 0 OR SUM(i.amount_paid) <> 0
+       ORDER BY total DESC, c.id`,
       from,
       to,
       cid
