@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:eaf77c1d96aa -->
+<!-- translated-from: README.md sha256:396651cabe19 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -43,7 +43,7 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
 ## O que o Belegbaum faz
 
 - **Orçamentos e faturas**: descontos, modos de imposto, notas de crédito, faturas de adiantamento e finais, documentos
-  recorrentes, aceitação on-line de orçamentos com assinatura, PDF.
+  recorrentes, aceitação on-line de orçamentos com assinatura, confirmações de pedido, guias de entrega sem preços, PDF.
 - **Faturas eletrônicas**: de saída em XRechnung 3.0 e ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), de entrada por upload ou de uma
   caixa de correio IMAP. O arquivo original é arquivado sem alterações.
 - **Pagamentos**: manuais, parciais, a partir de extratos bancários (CAMT.053 ou CSV, com

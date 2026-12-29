@@ -15,7 +15,7 @@ const router = express.Router();
  * Archived document type → module: the module `audit` shows the log and hash chain, but complete document
  * contents and PDFs only with a read right for the document type itself (as with attachments).
  */
-const ARCHIVE_MODULE = { invoice: 'invoices', quote: 'quotes', expense: 'expenses' };
+const ARCHIVE_MODULE = { invoice: 'invoices', quote: 'quotes', expense: 'expenses', order_confirmation: 'quotes', delivery_note: 'invoices' };
 const archiveModule = (entity) => ARCHIVE_MODULE[entity] || 'admin';
 const readableEntities = (req) => Object.keys(ARCHIVE_MODULE).filter((e) => req.can(archiveModule(e), 'read'));
 function assertArchiveAccess(req, entity) {

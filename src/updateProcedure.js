@@ -231,6 +231,7 @@ const COUNT_TABLES = [
   ['clients', 'client', 'clients'],
   ['invoices', 'invoice', 'invoices'],
   ['quotes', 'quote', 'quotes'],
+  ['order_documents', 'order document', 'order documents'],
   ['payments', 'payment', 'payments'],
   ['expenses', 'expense', 'expenses'],
 ];

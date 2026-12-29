@@ -116,12 +116,15 @@ function toDocShape(record, kind) {
 const resolveDesign = (company) => (company && isDesign(company.pdf_design) ? company.pdf_design : DEFAULT_DESIGN);
 
 /** @param {{ einvoice?: { xml: string, filename: string, xmp: string } }} [extra] */
-async function generatePdf(record, company, kind, extra = {}) {
+const generatePdf = (record, company, kind, extra = {}) => drawShape(toDocShape(record, kind), record.client, company, extra);
+
+/** @param {{ einvoice?: { xml: string, filename: string, xmp: string } }} [extra] */
+async function drawShape(shape, client, company, extra = {}) {
   const logo = await resolveLogo(company);
-  return buildPdfBuffer(toDocShape(record, kind), {
+  return buildPdfBuffer(shape, {
     company,
-    client: record.client || {},
-    items: record.items || [],
+    client: client || {},
+    items: shape.items,
     logo,
     accent: isHexColor(company && company.brand_color) ? company.brand_color : '#2563eb',
     design: resolveDesign(company),
@@ -157,6 +160,23 @@ const generateInvoicePdf = async (invoice, company, opts = {}) =>
   opts.einvoice ? (await buildInvoicePdf(invoice, company)).buffer : generatePdf(invoice, company, 'invoice');
 const generateQuotePdf = (quote, company) => generatePdf(quote, company, 'quote');
 
+/** Order confirmation or delivery note (`src/orderDocuments.js`); items with the quantity 0 are not part of the delivery. */
+function generateOrderDocumentPdf(record, company) {
+  const shape = {
+    ...toDocShape(record, record.kind),
+    document_date: record.document_date,
+    due_date: null,
+    // An issued document carries no status, only a draft and a cancelled one do
+    status: record.status === 'issued' ? '' : record.status,
+    source: { kind: record.source_kind, number: record.source_number, date: record.source_date },
+    delivery_date: record.delivery_date,
+    delivery_address: record.delivery_address,
+    cash_discount: null,
+    items: (record.items || []).filter((it) => record.kind !== 'delivery_note' || Number(it.quantity) !== 0),
+  };
+  return drawShape(shape, record.client, company);
+}
+
 /**
  * Short-lived PDF cache: generating PDFs is the most expensive operation behind public document links.
  * Identical keys are served from memory for `ttlMs` – simultaneous requests share one generation too. At most `max`
@@ -181,4 +201,4 @@ function createPdfCache({ ttlMs = 60 * 1000, max = 50, now = Date.now } = {}) {
   };
 }
 
-module.exports = { generatePdf, generateInvoicePdf, buildInvoicePdf, generateQuotePdf, toDocShape, resolveLogo, resolveDesign, isValidLogo, createPdfCache };
+module.exports = { generatePdf, generateInvoicePdf, buildInvoicePdf, generateQuotePdf, generateOrderDocumentPdf, toDocShape, resolveLogo, resolveDesign, isValidLogo, createPdfCache };

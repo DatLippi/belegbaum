@@ -4,7 +4,7 @@ import { at, getAdminLocale } from '../i18n/admin.js';
 import '../i18n/locales/archive.js';
 
 const short = (h) => (h ? String(h).slice(0, 16) + '…' : '–');
-const ENTITY_LABEL = { invoice: 'archive.entity.invoice', quote: 'archive.entity.quote', expense: 'archive.entity.expense' };
+const ENTITY_LABEL = { invoice: 'archive.entity.invoice', quote: 'archive.entity.quote', expense: 'archive.entity.expense', order_confirmation: 'archive.entity.order_confirmation', delivery_note: 'archive.entity.delivery_note' };
 const entityLabel = (entity) => (ENTITY_LABEL[entity] ? at(ENTITY_LABEL[entity]) : entity);
 // Incoming invoices are stored in the original (XML or PDF), invoices/quotes as a generated PDF
 const fileLabel = (entity) => (entity === 'expense' ? at('archive.file.original') : 'PDF');

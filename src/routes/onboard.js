@@ -272,8 +272,9 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
     const used = await db.get(
       `SELECT EXISTS (SELECT 1 FROM invoices WHERE client_id=? AND company_id=?)
            OR EXISTS (SELECT 1 FROM quotes WHERE client_id=? AND company_id=?)
-           OR EXISTS (SELECT 1 FROM payments WHERE client_id=? AND company_id=?) AS used`,
-      c.id, company.id, c.id, company.id, c.id, company.id
+           OR EXISTS (SELECT 1 FROM payments WHERE client_id=? AND company_id=?)
+           OR EXISTS (SELECT 1 FROM order_documents WHERE client_id=? AND company_id=?) AS used`,
+      c.id, company.id, c.id, company.id, c.id, company.id, c.id, company.id
     );
     if (used.used) { kept++; continue; }
     await db.run('DELETE FROM clients WHERE id=? AND company_id=?', c.id, company.id);

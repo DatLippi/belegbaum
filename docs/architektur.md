@@ -102,6 +102,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | `db.js` | Pool, Query-Helfer `all/get/run/tx/exec`, Baseline-Schema |
 | `auth.js` | Login, Registrierung, JWT, `requireAuth`, `attachRole`, `weakPassword()` |
 | `documents.js` | Rechnungen und Angebote: Summen, Lager, Nummern, Annahme |
+| `orderDocuments.js`, `orderDocumentRoutes.js` | Auftragsbestätigungen und Lieferscheine: Übernahme aus Angebot oder Rechnung, offene Mengen, Status |
 | `archive.js` | Hash-Kette, WORM-Archiv, Verifikation, Audit-Export |
 | `utils.js` | `calculateTotals`, `nextNumber`, `log()`, `assertPeriodOpen`, Geschäftsdatum |
 | `ownership.js` | `assertOwned()`: Firmenzugehörigkeit referenzierter IDs |

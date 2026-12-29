@@ -147,7 +147,7 @@ test('3.11: archive contents only with the read right for the kind of document, 
   assert.ok(list.length > 0 && list.every((r) => r.entity !== 'invoice'), 'list without invoices');
   const exp = (await m.get('/api/audit/export')).data;
   assert.ok(exp.archive.every((r) => r.entity !== 'invoice'));
-  assert.deepEqual(exp.archive_omitted, ['invoice']);
+  assert.deepEqual(exp.archive_omitted, ['invoice', 'delivery_note']);
   assert.equal((await m.get('/api/audit/verify')).status, 200, 'log/chain stay readable');
 
   const team = (await m.get('/api/companies/users')).data.data;

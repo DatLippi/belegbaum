@@ -160,6 +160,28 @@ und – nur bei Entwürfen – Löschen.
    wählst du „Weitere“ → „Als angenommen markieren“.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
    „Weitere“ legst du stattdessen eine Anzahlungsrechnung an.
+4. **Auftrag bestätigen.** Im Angebot „Weitere“ → „Auftragsbestätigung erstellen“. Ist das Angebot noch offen, fragt
+   Belegbaum nach und markiert es zuerst als angenommen. Positionen und Preise kommen aus dem Angebot; Liefertermin und
+   Texte ergänzt du im Entwurf. Dann „Ausstellen“ und das PDF an den Kunden schicken.
+5. **Lieferschein schreiben.** In der Rechnung oder im angenommenen Angebot „Weitere“ → „Lieferschein erstellen“. Er
+   zeigt keine Preise und hat unten eine Zeile für die Unterschrift. Geht die Ware an einen anderen Ort, trag die
+   Lieferanschrift ein.
+
+### Auftragsbestätigungen und Lieferscheine im Einzelnen
+
+- **Teillieferung:** Trag im Entwurf ein, was du jetzt lieferst. Der nächste Lieferschein schlägt den Rest vor, auch wenn
+  du den ersten aus dem Angebot und den zweiten aus der Rechnung erstellst. Positionen mit Menge 0 fehlen im PDF.
+  Änderst du nach einer Lieferung den Text einer Position, erkennt Belegbaum sie nur wieder, wenn ein Artikel hinterlegt
+  ist. Sonst schlägt der nächste Lieferschein wieder die volle Menge vor. Prüf dann die Mengen im Entwurf.
+- **Lagerbestand:** Er sinkt mit der Rechnung. Der Lieferschein ändert ihn nicht, sonst ginge die Ware zweimal ab.
+- **Ändern:** Nur Entwürfe lassen sich ändern oder löschen. Einen ausgestellten Beleg stornierst du und erstellst einen
+  neuen. Je Angebot gibt es eine gültige Auftragsbestätigung. Liegt ein Entwurf in einem gesperrten Monat, gib ihm zuerst
+  ein Datum danach.
+- **Finden:** Die Liste der Auftragsbestätigungen öffnest du über Angebote, die der Lieferscheine über Rechnungen. Angebot
+  und Rechnung zeigen unter „Auftrag und Lieferung“ alles, was dazugehört.
+- **Rechte:** Auftragsbestätigungen gehören zum Bereich Angebote, Lieferscheine zum Bereich Rechnungen. Wer einen
+  Lieferschein aus einem Angebot erstellt, braucht dafür auch das Leserecht für Angebote.
+- **Nummern:** Eigene Nummernkreise, voreingestellt `AB-` und `LS-` (Einstellungen → Firma & Nummern).
 
 ## Kapitel 5: Geld kommt rein
 

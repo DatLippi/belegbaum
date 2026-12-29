@@ -49,7 +49,7 @@ export const api = {
   get: (url) => request('GET', url),
   post: (url, body) => request('POST', url, body ?? {}),
   put: (url, body) => request('PUT', url, body ?? {}),
-  del: (url) => request('DELETE', url),
+  del: (url, body = undefined) => request('DELETE', url, body),
   blob: (url) => request('GET', url, undefined, { raw: true }),
   upload: (url, formData) => request('POST', url, undefined, { form: formData }),
 };

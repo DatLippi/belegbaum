@@ -8,6 +8,7 @@ import { openClientModal } from './clients.js';
 import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 import { bindDiscount, discountField, discountPreview, excludesDiscount, offerText } from '../cashDiscount.js';
+import { orderActions, bindOrderActions, orderCard, orderListLink } from './orderDocuments.js';
 import '../i18n/locales/documents.js';
 
 const KIND = {
@@ -114,6 +115,7 @@ export async function renderDocuments(container, ctx, kind) {
           ${statusTabs.map(([v, l]) => html`<button data-status="${v}" class="${state.status === v ? 'active' : ''}">${l}</button>`)}
         </div>
         <div style="flex:1"></div>
+        ${orderListLink(ctx, kind)}
         <a class="btn primary" href="#${meta.base}/new">${icon('plus')} ${kt(kind, 'new')}</a>
       </div>
       <div class="card"><div class="table-wrap"><table class="stack">
@@ -275,6 +277,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     canPay ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
     canIssue ? html`<button class="dropdown-item" role="menuitem" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : '',
     kind === 'quote' && ['draft', 'sent'].includes(d.status) ? html`<button class="dropdown-item" role="menuitem" id="btn-accept">${icon('check')} ${at('documents.detail.accept')}</button>` : '',
+    ...orderActions(ctx, kind, d),
     d.public_token ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
     kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
     kind === 'quote' && d.status !== 'converted' ? html`<button class="dropdown-item" role="menuitem" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : '',
@@ -349,6 +352,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
           ${d.notes ? html`<h3 style="font-size:13px">${at('documents.detail.notes')}</h3><p class="muted">${d.notes}</p>` : ''}
           ${d.terms ? html`<h3 style="font-size:13px">${at('documents.field.terms')}</h3><p class="muted">${d.terms}</p>` : ''}
         </div>` : ''}
+        ${orderCard(d)}
         ${kind === 'quote' && (d.deposits || []).length ? quoteDepositsCard(d, cur) : ''}
         ${kind === 'invoice' && payments.length ? html`
         <div class="card card-pad mt-16">
@@ -370,6 +374,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   if (zugferd) showZugferdHint($('#einvoice-hint', container), d.id);
   mountAttachments($('#doc-attachments', container), kind, d.id).catch(() => {});
   if (kind === 'invoice') loadMailStatus($('#doc-mailstatus', container), d.id);
+  bindOrderActions(container, kind, d, () => renderDocumentDetail(container, ctx, kind, id));
   const copyLink = $('#btn-copy-link', container);
   if (copyLink) copyLink.onclick = () => {
     navigator.clipboard?.writeText(publicUrl).then(

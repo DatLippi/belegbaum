@@ -87,6 +87,12 @@ try {
   probe.product = await api('POST', '/products', { name: 'XSS-Produkt ' + XSS, description: XSS, price: 1 });
   probe.invoice = await api('POST', '/invoices', { client_id: probe.client.id, status: 'sent', items: [item], notes: XSS, terms: XSS });
   probe.quote = await api('POST', '/quotes', { client_id: probe.client.id, items: [item], notes: XSS });
+  const accepted = await api('POST', '/quotes', { client_id: probe.client.id, items: [item], notes: XSS });
+  await api('POST', `/quotes/${accepted.id}/status`, { status: 'approved' });
+  probe.confirmation = await api('POST', '/order-confirmations', { quote_id: accepted.id });
+  probe.accepted = accepted;
+  probe.delivery = await api('POST', '/delivery-notes', { invoice_id: probe.invoice.id });
+  await api('PUT', `/delivery-notes/${probe.delivery.id}`, { delivery_address: XSS, notes: XSS, po_number: XSS });
   probe.vendor = await api('POST', '/vendors', { name: 'XSS-Lieferant ' + XSS, contact_name: XSS, notes: XSS });
   probe.expense = await api('POST', '/expenses', { amount: 1, vendor: XSS, category: XSS, notes: XSS });
   probe.project = await api('POST', '/projects', { name: 'XSS-Projekt ' + XSS, description: XSS, client_id: probe.client.id });
@@ -126,14 +132,14 @@ try {
 
   const ROUTES = [
     '/dashboard', '/invoices', '/invoices/new', '/invoices/1', '/invoices/1/edit',
-    '/quotes', '/quotes/new', '/quotes/1', '/clients', '/clients/1',
+    '/quotes', '/quotes/new', '/quotes/1', '/order-confirmations', '/delivery-notes', '/clients', '/clients/1',
     '/products', '/payments', '/banks', '/expenses', '/reports', '/archive', '/search', '/settings',
     '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
     // Settings tabs that load data of their own (instance admin: demo user = first user)
     '/settings?tab=payments', '/settings?tab=snippets', '/settings?tab=email', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
     // Detail pages of the XSS probe
     `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`,
-    `/quotes/${probe.quote.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
+    `/quotes/${probe.quote.id}`, `/quotes/${probe.accepted.id}`, `/order-confirmations/${probe.confirmation.id}`, `/delivery-notes/${probe.delivery.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
     // Pages before the sign-in (they replace the app shell, hence at the end)
     '/password-forgot', '/password-reset/ungueltiger-token-fuer-den-smoke-test',
     '/portal',
@@ -238,7 +244,7 @@ try {
 
   // Clean up the XSS probe (without influence on the result)
   for (const [url, id] of [
-    ['/payments', probe.payment.payment_id], ['/invoices', probe.invoice.id], ['/quotes', probe.quote.id], ['/tasks', probe.task.id],
+    ['/delivery-notes', probe.delivery.id], ['/order-confirmations', probe.confirmation.id], ['/quotes', probe.accepted.id], ['/payments', probe.payment.payment_id], ['/invoices', probe.invoice.id], ['/quotes', probe.quote.id], ['/tasks', probe.task.id],
     ['/projects', probe.project.id], ['/expenses', probe.expense.id], ['/vendors', probe.vendor.id],
     ['/expenses', probe.einvoice.id], ['/vendors', probe.einvoice.vendor_id],
     ['/products', probe.product.id], ['/clients', probe.client.id],

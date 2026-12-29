@@ -5,6 +5,9 @@ const db = require('../db');
 const { deriveInvoiceStatus } = require('../utils');
 const router = express.Router();
 
+/** Groups that belong to the module of another document type. */
+const GROUP_MODULE = { order_confirmations: 'quotes', delivery_notes: 'invoices' };
+
 /** Global search across the most important entities (grouped result). */
 router.get('/', async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 100);
@@ -14,7 +17,16 @@ router.get('/', async (req, res) => {
   const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const cid = req.company.id;
 
-  // Search only groups for which there is a read right (group name = module name).
+  const orderDocuments = (kind) =>
+    db.all(
+      `SELECT d.id, d.number, d.status, d.document_date, c.name AS client_name
+       FROM order_documents d JOIN clients c ON c.id=d.client_id
+       WHERE d.company_id=? AND d.kind=? AND (d.number ILIKE ? OR d.source_number ILIKE ? OR c.name ILIKE ?)
+       ORDER BY d.document_date DESC, d.id DESC LIMIT ?`,
+      cid, kind, like, like, like, per
+    );
+
+  // Search only groups for which there is a read right (group name = module name, apart from GROUP_MODULE).
   const queries = {
     clients: () =>
       db.all(
@@ -38,6 +50,8 @@ router.get('/', async (req, res) => {
          ORDER BY qt.quote_date DESC, qt.id DESC LIMIT ?`,
         cid, like, like, per
       ),
+    order_confirmations: () => orderDocuments('order_confirmation'),
+    delivery_notes: () => orderDocuments('delivery_note'),
     payments: () =>
       db.all(
         `SELECT p.id, p.number, p.payment_date, p.amount, c.name AS client_name
@@ -60,7 +74,7 @@ router.get('/', async (req, res) => {
         cid, like, like, per
       ),
   };
-  const groups = Object.keys(queries).filter((g) => req.can(g, 'read'));
+  const groups = Object.keys(queries).filter((g) => req.can(GROUP_MODULE[g] || g, 'read'));
   const rows = await Promise.all(groups.map((g) => queries[g]()));
   const results = Object.fromEntries(groups.map((g, i) => [g, rows[i]]));
   if (results.invoices) for (const r of results.invoices) r.effective_status = deriveInvoiceStatus(r);

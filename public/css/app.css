@@ -438,7 +438,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .badge.draft::before { background: transparent; border: 1.5px dashed var(--mark); }
 .badge.sent, .badge.viewed { color: var(--info); --mark: var(--info-fill); }
 .badge.sent::before, .badge.viewed::before { background: transparent; border: 2px solid var(--mark); }
-.badge.paid, .badge.approved { color: var(--success); --mark: var(--success-fill); }
+.badge.paid, .badge.approved, .badge.issued { color: var(--success); --mark: var(--success-fill); }
 .badge.partial { color: var(--warning); --mark: var(--warning-fill); }
 .badge.partial::before { background: linear-gradient(90deg, var(--mark) 50%, transparent 50%); border: 2px solid var(--mark); }
 .badge.overdue { color: var(--warning); --mark: var(--warning-fill); }
@@ -452,7 +452,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 :root[data-look="klassisch"] .badge::before { display: none; }
 :root[data-look="klassisch"] .badge.draft { background: #e2e8f0; color: #475569; }
 :root[data-look="klassisch"] .badge.sent, :root[data-look="klassisch"] .badge.viewed { background: var(--info-soft); color: var(--info); }
-:root[data-look="klassisch"] .badge.paid, :root[data-look="klassisch"] .badge.approved { background: var(--success-soft); color: var(--success); }
+:root[data-look="klassisch"] .badge.paid, :root[data-look="klassisch"] .badge.approved, :root[data-look="klassisch"] .badge.issued { background: var(--success-soft); color: var(--success); }
 :root[data-look="klassisch"] .badge.partial { background: var(--warning-soft); color: var(--warning); }
 :root[data-look="klassisch"] .badge.overdue { background: var(--danger-soft); color: var(--danger); }
 :root[data-look="klassisch"] .badge.cancelled, :root[data-look="klassisch"] .badge.expired { background: #f1f5f9; color: #64748b; }

@@ -778,6 +778,8 @@ async function convertQuoteToInvoice(company, quoteId) {
       await t.run('UPDATE invoices SET deposit_applied_to=?, updated_at=now() WHERE id=? AND company_id=?', inv.id, d.id, company.id);
     }
     await t.run(`UPDATE quotes SET status='converted', converted_invoice_id=? WHERE id=? AND company_id=?`, inv.id, quoteId, company.id);
+    // Deliveries made from the quote belong to the invoice too, even if the quote is deleted later
+    await t.run('UPDATE order_documents SET invoice_id=? WHERE quote_id=? AND company_id=?', inv.id, quoteId, company.id);
     return getInvoice(company.id, inv.id, t);
   });
 }

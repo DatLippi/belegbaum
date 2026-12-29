@@ -29,7 +29,8 @@ const COMPANY_FIELDS = [
   'country', 'vat_number', 'tax_number', 'currency', 'locale', 'logo', 'invoice_prefix', 'invoice_next_number',
   'quote_prefix', 'quote_next_number', 'payment_prefix', 'payment_next_number', 'invoice_terms',
   'invoice_footer', 'payment_terms_days', 'tax_label', 'credit_prefix', 'credit_next_number',
-  'proforma_prefix', 'proforma_next_number', 'datev_consultant_number', 'datev_client_number',
+  'proforma_prefix', 'proforma_next_number', 'order_confirmation_prefix', 'order_confirmation_next_number',
+  'delivery_note_prefix', 'delivery_note_next_number', 'order_confirmation_number_pattern', 'delivery_note_number_pattern', 'datev_consultant_number', 'datev_client_number',
   'datev_chart', ...Object.keys(DATEV_ACCOUNTS), 'invoice_number_pattern', 'quote_number_pattern',
   'credit_number_pattern', 'proforma_number_pattern', 'payment_number_pattern', 'bank_details',
   'default_tax_mode', 'stripe_secret', 'stripe_publishable', 'stripe_webhook_secret', 'portal_welcome',
@@ -53,9 +54,10 @@ router.put('/company', adminWrite, async (req, res) => {
   // Number counters positive integers; patterns/prefixes short; DATEV accounts digits only; currency ISO code
   const isSet = (f) => b[f] !== undefined && b[f] !== null && b[f] !== '';
   const badField = [
-    ...['invoice_next_number', 'quote_next_number', 'payment_next_number', 'credit_next_number', 'proforma_next_number']
+    ...['invoice_next_number', 'quote_next_number', 'payment_next_number', 'credit_next_number', 'proforma_next_number', 'order_confirmation_next_number', 'delivery_note_next_number']
       .filter((f) => isSet(f) && !(Number.isInteger(Number(b[f])) && Number(b[f]) >= 1 && Number(b[f]) < 1e9)),
-    ...['invoice_prefix', 'quote_prefix', 'payment_prefix', 'credit_prefix', 'proforma_prefix', 'invoice_number_pattern', 'quote_number_pattern']
+    ...['invoice_prefix', 'quote_prefix', 'payment_prefix', 'credit_prefix', 'proforma_prefix', 'order_confirmation_prefix', 'delivery_note_prefix',
+      'invoice_number_pattern', 'quote_number_pattern', 'order_confirmation_number_pattern', 'delivery_note_number_pattern']
       .filter((f) => isSet(f) && String(b[f]).length > 50),
     ...['datev_consultant_number', 'datev_client_number'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
     ...Object.keys(DATEV_ACCOUNTS).filter((f) => isSet(f) && !isDatevAccount(f, b[f])),

@@ -82,7 +82,7 @@ export const exceptions = [
     reason: 'field names and values of the update log, the seals, `--json` and API responses: written on servers and read by clients',
   },
   {
-    files: ['src/updateProcedure.js', 'src/backup.js'],
+    files: ['src/updateProcedure.js', 'src/backup.js', 'src/orderDocuments.js'],
     kinds: ['string'],
     reason: 'texts for the hash chain that are put together before `log`, the German version of what a restore loses, and findings of older versions to compare with',
   },
