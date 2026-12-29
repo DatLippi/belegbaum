@@ -18,6 +18,7 @@ const webhooks = require('../webhooks');
 const { assertOwned, itemProducts } = require('../ownership');
 const { enforceLockedPrices } = require('../pricing');
 const { METHODS } = require('../payments');
+const cashBook = require('../cashBook');
 const { itemError } = require('../errorHandler');
 const { assertCan } = require('../permissions');
 const router = express.Router();
@@ -28,7 +29,7 @@ const { expectedVersion, conflict } = require('../concurrency');
  * Books a payment for the open amount. The invoice row is locked (FOR UPDATE),
  * so that parallel calls do not record the same amount twice.
  */
-async function markInvoicePaid(company, invoiceId, { date, method }) {
+async function markInvoicePaid(company, userId, invoiceId, { date, method }) {
   return db.tx(async (t) => {
     const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoiceId, company.id);
     if (!inv) throw new Error('not found');
@@ -53,6 +54,7 @@ async function markInvoicePaid(company, invoiceId, { date, method }) {
       'Als bezahlt markiert (Sammelaktion)'
     );
     await docs.recalcInvoicePayment(inv.id, t);
+    await cashBook.syncPayment(t, company.id, userId, info.lastInsertRowid);
     return { payment_id: info.lastInsertRowid, number, amount };
   });
 }
@@ -235,7 +237,7 @@ router.post('/bulk', async (req, res) => {
           .catch((e) => console.error('GoBD archiving:', e.message));
         await log(req.company.id, req.user.id, 'invoice', id, 'status', `Status ${inv.number} → ${status} (Sammelaktion)`);
       } else if (action === 'mark_paid') {
-        const paid = await markInvoicePaid(req.company, id, payment);
+        const paid = await markInvoicePaid(req.company, req.user.id, id, payment);
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
           .catch((e) => console.error('GoBD archiving:', e.message));
@@ -310,7 +312,7 @@ router.put('/:id', async (req, res) => {
   }
   let inv;
   try {
-    inv = await docs.updateInvoice(req.company, req.params.id, b, { expectedVersion: expectedVersion(req) });
+    inv = await docs.updateInvoice(req.company, req.params.id, b, { expectedVersion: expectedVersion(req), userId: req.user.id });
   } catch (e) {
     // Outdated state (ADR-0011): 409 with the current document
     if (e && e.stale) throw conflict(await docs.getInvoice(req.company.id, req.params.id));

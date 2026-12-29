@@ -23,7 +23,7 @@ Express 5 (src/server.js)
   ├─ SPA aus public/, API-Ansicht /docs
   └─ errorHandler → 4xx oder maskierte 5xx mit request_id → error_events
   ▼
-PostgreSQL — WORM-Trigger auf audit_chain und archive_documents
+PostgreSQL — WORM-Trigger auf audit_chain, archive_documents und cash_entries
   ▲
 Scheduler (im Serverprozess): wiederkehrende Belege und Ausgaben, Mahnwesen, E-Rechnungs-Postfach, Backups, Aufräumen
   ▲
@@ -87,6 +87,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | EÜR-Übersicht | `src/cashBasis.js`, `src/expensePayment.js` | Zahlungen und Ausgaben eines Kalenderjahrs nach Zahlungsdatum, je Kennzahl der Anlage EÜR. Zeilennummern stehen je Jahr in `FORMS`: Erscheint ein neuer Vordruck, kommt dort ein Eintrag dazu. Teilzahlungen teilt `paymentParts()` im Verhältnis der Rechnung auf. `expenses.payment_date`/`payment_open` kennen drei Zustände: bezahlt, offen, nicht angegeben (dann zählt das Belegdatum). Schalter: `companies.cash_basis_report`. |
 | Umsatzsteuer-Voranmeldung | `src/vatReturn.js`, `src/vatCase.js`, `public/js/vatCase.js` | Kennzahlen des Vordrucks USt 1 A je Monat oder Quartal. `invoiceEntries()` und `expenseEntries()` machen aus jedem Beleg Einträge mit Tag, Kennzahl und Betrag, `buildReturn()` summiert und rundet wie der Vordruck. Welche Kennzahl ein Umsatz ohne Steuer bekommt, folgt aus `revenueKey()` (`src/datev.js`). Soll oder Ist bestimmt der Leistungstag, damit bei einem Wechsel nichts doppelt oder gar nicht zählt. Vordrucke stehen je Jahr in `FORMS`; ab 2028 ändert sich der Vorsteuerabzug aus Rechnungen von Ist-Versteuerern, das Jahr braucht also eine neue Regel. `expenses.vat_case` nennt Ausgaben, bei denen der Empfänger die Steuer schuldet. Schalter: `companies.vat_return_report`. |
 | Skonto | `src/cashDiscount.js`, `public/js/cashDiscount.js` | `invoices.cash_discount_percent`/`_days` (Vorgabe aus `companies`), der Abzug steht an der Zahlung (`payments.cash_discount`) und summiert in `invoices.cash_discount_taken`. `payments.amount` bleibt das eingegangene Geld; den offenen Betrag rechnet nur `openAmount()` (`src/utils.js`). `cashDiscounts()` (`src/taxReport.js`) teilt den Abzug je Steuersatz auf, für Umsatzsteuer-Bericht und DATEV nach Zahlungsdatum. Schalter: `companies.cash_discount_enabled`. |
+| Kassenbuch | `src/cashBook.js`, `src/routes/cashBook.js`, `public/js/views/cashBook.js` | `cash_entries` ist nur anfügbar (Trigger), jede Zeile steht mit Betrag in der Hash-Kette. `syncPayment()` und `syncExpense()` vergleichen eine Zahlung oder Ausgabe mit ihrem gültigen Eintrag und buchen den Unterschied als Gegenbuchung und neuen Eintrag. Wer Zahlungen oder Ausgaben schreibt, ruft sie in derselben Transaktion auf (`insertPayment()` und `createExpense()` tun es). Reihenfolge der Sperren: Firmenzeile, Archiv, Protokoll. Schalter: `companies.cash_book`, Beginn: `cash_book_start`. ADR-0015. |
 | GiroCode | `src/girocode.js`, `drawBankDetails()` in `src/pdf.js` | QR-Code nach EPC069-12 im Rechnungs-PDF. `girocode()` entscheidet, ob er erscheint, und liest IBAN, BIC und Kontoinhaber aus dem Freitext `companies.bank_details`; Betrag ist der offene Rest. Gezeichnet als ein Vektorpfad, damit das PDF/A-3 gültig bleibt. `attachCreditFor()` meldet mit `credited`, dass es eine Gutschrift gibt. Schalter: `companies.girocode`. |
 | Listen auf schmalen Schirmen | `labelStackTables` (`public/js/ui.js`), `table.stack` | Unter 900 px wird jede Zeile eine Karte. Neue Listen bekommen `class="stack"` (in einer Karte mit Innenabstand `stack stack-full`), den Titel gibt `<strong>` oder `stack-title`. Eine Summenzeile (`tfoot`) wird zur letzten Karte, `stack-sparse` lässt leere Spalten auch in den übrigen Karten weg. Schmale Zahlentabellen, die man spaltenweise vergleicht (Gewinn und Verlust, EÜR, Umsatzsteuer), bleiben Tabellen. |
 | Frontend-Sicherheit | `public/js/ui.js` (`html`, `raw`), `scripts/ui-smoke.mjs` | HTML nur über den Template-Tag `html`, der automatisch maskiert. Der UI-Smoke prüft fehlende und doppelte Maskierung. |
@@ -157,7 +158,7 @@ SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0049_servic
 | E-Rechnung und Auswertungen | `einvoice_inboxes`, `saved_reports` |
 | Dateien, Felder, API | `attachments`, `custom_fields`, `api_tokens`, `webhooks`, `webhook_deliveries`, `activity_log` |
 | Abgleich und Push | `sync_tombstones`, `sync_resets`, `push_devices`, `push_sent` |
-| **GoBD (WORM)** | `audit_chain`, `archive_documents`: Trigger `belegbaum_worm_*` verbieten `UPDATE`, `DELETE` und `TRUNCATE` |
+| **GoBD (WORM)** | `audit_chain`, `archive_documents`, `cash_entries`: Trigger `belegbaum_worm_*` verbieten `UPDATE`, `DELETE` und `TRUNCATE` |
 | Betrieb | `error_events`, `schema_migrations` |
 
 Das SQL im Code nennt keine Schemanamen. Belegbaum arbeitet deshalb in jedem Schema, das der `search_path` seiner

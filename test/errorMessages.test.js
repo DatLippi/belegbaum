@@ -6,7 +6,7 @@ const { translateError, errorLocale, localizeErrors } = require('../src/errorMes
 const { MESSAGES, ENGLISH } = require('../src/locales/errors.de');
 const { scanMessages, allTexts } = require('./helpers/errorScan');
 
-const placeholders = (s) => [...s.matchAll(/\{(\d+)t?\}/g)].map((m) => m[1]).sort().join(',');
+const placeholders = (s) => [...s.matchAll(/\{(\d+)[tdn]?\}/g)].map((m) => m[1]).sort().join(',');
 
 /** Texts that the scan finds but users of the interface never see as a message: file → why. */
 const NOT_IN_CATALOGUE = {
@@ -145,6 +145,13 @@ test('translateError: empty values and terms with two German names', () => {
     const definition = { entity, columns: ['billable'], filters: [{ field: 'billable', op: 'contains', value: 'x' }] };
     assert.throws(() => normalizeDefinition(definition), (/** @type {any} */ e) => String(translateError(e.message, 'de')).includes(`„${label}“`));
   }
+});
+
+test('translateError: dates and amounts the German way', () => {
+  const message = 'Not enough cash: on 2026-12-29 the cash book would show -99903.50 EUR. Is a deposit missing, or was it not paid in cash?';
+  assert.match(String(translateError(message, 'de')), /^Zu wenig Bargeld: Am 29\.12\.2026 stünden im Kassenbuch -99\.903,50 EUR\./);
+  assert.equal(translateError(message, 'en'), message);
+  assert.match(String(translateError('The cash book starts on soon. Earlier days are not possible.', 'de')), /beginnt am soon\./, 'anything else unchanged');
 });
 
 test('translateError: long values without backtracking (ReDoS)', () => {

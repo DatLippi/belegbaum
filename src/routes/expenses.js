@@ -8,9 +8,10 @@ const { parsePagination, fetchPage } = require('../pagination');
 const { assertOwned } = require('../ownership');
 const { contentDisposition } = require('../http');
 const archive = require('../archive');
+const cashBook = require('../cashBook');
 const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
-const { CATEGORIES, paymentColumns, paidOn } = require('../expensePayment');
+const { CATEGORIES, paymentColumns, paymentMethod, paidOn } = require('../expensePayment');
 const { createExpense } = require('../expenses');
 const { readVatCase } = require('../vatCase');
 const receipts = require('../expenseReceipts');
@@ -175,7 +176,7 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const id = await createExpense(db, req.company, req.user.id, req.body || {});
+  const id = await db.tx((t) => createExpense(t, req.company, req.user.id, req.body || {}));
   res.status(201).json({ data: await loadExpense(req, id) });
 });
 
@@ -186,6 +187,7 @@ router.put('/:id', async (req, res) => {
   await assertOwned(req.company.id, { client: b.client_id });
   const payment = paymentColumns(b.payment_date);
   const vat = readVatCase(b, e);
+  const method = paymentMethod(b.payment_method);
   const map = {
     client_id: () => b.client_id || null,
     vendor: () => b.vendor,
@@ -212,6 +214,11 @@ router.put('/:id', async (req, res) => {
   // The day that counts so far, without a statement the document date: a payment never leaves the locked period
   const paidBefore = paidOn(e);
   if (paidBefore) assertPeriodOpen(req.company, paidBefore);
+  // Belongs to the payment, like its day
+  if (b.payment_method !== undefined) {
+    map.payment_method = () => method;
+    cols.push('payment_method');
+  }
   if (payment) {
     if (payment.payment_date) assertPeriodOpen(req.company, payment.payment_date);
     map.payment_date = () => payment.payment_date;
@@ -221,17 +228,20 @@ router.put('/:id', async (req, res) => {
   if (cols.length) {
     // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
-    const result = await db.run(
-      `UPDATE expenses SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
-      ...cols.map((c) => map[c]()),
-      e.id,
-      req.company.id,
-      ...ver.params
-    );
-    if (!result.changes) {
-      await resolveStaleUpdate(() => db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id), 'Expense not found');
-    }
-    await log(req.company.id, req.user.id, 'expense', e.id, 'updated', `Ausgabe geändert (${cols.join(', ')})`);
+    await db.tx(async (t) => {
+      const result = await t.run(
+        `UPDATE expenses SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
+        ...cols.map((c) => map[c]()),
+        e.id,
+        req.company.id,
+        ...ver.params
+      );
+      if (!result.changes) {
+        await resolveStaleUpdate(() => t.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id), 'Expense not found');
+      }
+      await cashBook.syncExpense(t, req.company.id, req.user.id, e.id, e);
+      await log(req.company.id, req.user.id, 'expense', e.id, 'updated', `Ausgabe geändert (${cols.join(', ')})`, t);
+    });
   } else {
     assertVersion(req, e);
   }
@@ -243,11 +253,17 @@ router.delete('/:id', async (req, res) => {
   if (!e) return res.status(404).json({ error: 'Expense not found' });
   assertPeriodOpen(req.company, e.expense_date);
   if (e.payment_date) assertPeriodOpen(req.company, e.payment_date);
-  // Incoming invoice or receipt in the archive: note the deletion beforehand as an archive version of its own (the
-  // original stays in the archive); if the note fails, nothing is deleted
-  if (e.einvoice || (await receipts.everArchived(req.company.id, e.id))) await archive.archiveDeletion(req.company, 'expense', e, req.user.id);
-  await db.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id);
-  await log(req.company.id, req.user.id, 'expense', e.id, 'deleted', `Ausgabe gelöscht`);
+  await db.tx(async (t) => {
+    // Expense, company, archive, log: the order everywhere (src/cashBook.js, src/expenseReceipts.js)
+    await t.get('SELECT id FROM expenses WHERE id=? AND company_id=? FOR UPDATE', e.id, req.company.id);
+    await cashBook.lockCompany(t, req.company.id);
+    // Incoming invoice or receipt in the archive: note the deletion as an archive version of its own (the original stays in
+    // the archive); if the note fails, nothing is deleted
+    if (e.einvoice || (await receipts.everArchived(req.company.id, e.id, t))) await archive.archiveDeletion(req.company, 'expense', e, req.user.id, t);
+    await t.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id);
+    await cashBook.syncExpense(t, req.company.id, req.user.id, e.id);
+    await log(req.company.id, req.user.id, 'expense', e.id, 'deleted', `Ausgabe gelöscht`, t);
+  });
   res.json({ ok: true });
 });
 

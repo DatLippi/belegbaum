@@ -228,6 +228,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum und der Beleg als
    PDF oder Bild, am Handy mit „Foto aufnehmen“. Mehr dazu unter [Belege im Einzelnen](#belege-im-einzelnen).
    „Bezahlt am“ ist mit dem Belegdatum vorbelegt; leer heißt, die Ausgabe ist noch offen.
+   Bar bezahlt? Dann hilft das [Kassenbuch](#kassenbuch-im-einzelnen).
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
    aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
@@ -536,6 +537,49 @@ Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.
 (Stand 13.11.2026, Abschnitte 10.3, 14.5 und 17.1), die
 [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
 DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
+
+### Kassenbuch im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Klär mit deiner Steuerberatung, ob dieses Kassenbuch für deine Barzahlungen reicht.
+
+**Belegbaum ist keine Registrierkasse** und hat keine technische Sicherheitseinrichtung (TSE). Für den Verkauf an der Theke
+ist es nicht geeignet. Elektronische Systeme, die Verkäufe abrechnen und bare Zahlungen erfassen, brauchen nach § 146a AO in der
+Regel eine TSE. Ob das auch für einzelne Barzahlungen auf Rechnungen gilt, sagt der Erlass nicht ausdrücklich. Frag danach,
+bevor du das Kassenbuch einsetzt.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Kassenbuch. Danach steht es unter Finanzen. Wer in deinem Team Zahlungen
+  und Ausgaben lesen darf, sieht es.
+- **Beginnen:** Zähl das Geld in der Kasse und trag Betrag und ersten Tag ein. Bare Zahlungen, die du ab diesem Tag schon
+  erfasst hast, übernimmt Belegbaum. Danach lässt sich das Kassenbuch nicht mehr ausschalten, denn es muss lückenlos sein.
+- **Was von selbst hineinkommt:** Zahlungen auf Rechnungen mit der Zahlungsart „Bar“, auch aus der Sammelaktion „als bezahlt
+  markieren“ und dem CSV-Import, und Ausgaben, bei denen du unter „Bezahlt mit“ „Bar“ wählst. Es zählt der Tag der Zahlung.
+- **Was du einträgst:** Unter „Einlage oder Entnahme“ eigenes Geld, das du hineinlegst oder herausnimmst, und Geld, das du
+  von der Bank holst oder dorthin bringst.
+- **Korrigieren:** Einträge lassen sich weder ändern noch löschen. Der Stift hebt einen eigenen Eintrag mit einer
+  Gegenbuchung auf und trägt den richtigen Betrag neu ein, mit Grund. Änderst oder löschst du eine Zahlung oder Ausgabe,
+  bucht Belegbaum die Korrektur selbst. Gegenbuchungen tragen den Tag des ursprünglichen Eintrags. Ist er gesperrt, gilt bei
+  eigenen Einträgen der heutige Tag.
+- **Nie unter null:** Eine Ausgabe, für die an dem Tag zu wenig Geld in der Kasse war, lehnt Belegbaum ab. Meist fehlt dann
+  eine Einlage, oder du hast nicht bar bezahlt.
+- **Kassensturz:** Trag ein, was du gezählt hast. Eine Differenz bucht Belegbaum mit dem heutigen Datum. In die EÜR-Übersicht
+  kommt sie nicht von selbst; besprich sie mit deiner Steuerberatung.
+- **Täglich eintragen:** Das Gesetz verlangt, Einnahmen und Ausgaben der Kasse täglich festzuhalten. Trägst du etwas später ein, zeigt
+  das Kassenbuch den Tag der Erfassung.
+- **Exportieren:** „CSV“ lädt den gewählten Monat oder das Jahr. Der Prüfer-Export unter Archiv & GoBD enthält das ganze Kassenbuch.
+
+**Grenzen:** Es gibt eine Kasse je Firma, geführt in der Währung der Firma. Der DATEV-Export enthält das Kassenbuch nicht.
+Einnahmen ohne Rechnung kannst du nicht eintragen; stell dafür eine Rechnung.
+
+Durchgerechnet: Du beginnst mit 100,00 €. Ein Kunde zahlt eine Rechnung über 59,50 € bar, du kaufst für 12,90 € Porto und
+bringst 100,00 € zur Bank. In der Kasse liegen 100,00 + 59,50 − 12,90 − 100,00 = 46,60 €. Zählst du 46,00 €, bucht der
+Kassensturz −0,60 €.
+
+Quellen: [§ 146 Abs. 1 und 4 AO](https://www.gesetze-im-internet.de/ao_1977/__146.html),
+[§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html),
+[§ 1 KassenSichV](https://www.gesetze-im-internet.de/kassensichv/__1.html) und der Anwendungserlass zur Abgabenordnung
+[zu § 146](https://ao.bundesfinanzministerium.de/ao/2026/Abgabenordnung/Vierter-Teil/Zweiter-Abschnitt/Erster-Unterabschnitt/Paragraf-146/inhalt.html)
+und [zu § 146a](https://ao.bundesfinanzministerium.de/ao/2026/Abgabenordnung/Vierter-Teil/Zweiter-Abschnitt/Erster-Unterabschnitt/Paragraf-146a/inhalt.html)
+(Nr. 1.2), gelesen am 29.12.2026.
 
 ### Kontoauszüge im Einzelnen
 

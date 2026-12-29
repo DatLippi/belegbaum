@@ -76,6 +76,16 @@ function term(v) {
   return toGerman(v);
 }
 
+/** `{0d}`: an ISO date the German way; anything else stays as it is. */
+const germanDate = (v) => v.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1');
+
+/** `{0n}`: an amount with two decimals the German way (`-1234.50` → `-1.234,50`); anything else stays as it is. */
+const germanAmount = (v) => (/^-?\d{1,15}\.\d{2}$/.test(v)
+  ? `${v.slice(0, -3).replace(/\B(?=(\d{3})+$)/g, '.')},${v.slice(-2)}`
+  : v);
+
+const FORMATS = { t: term, d: germanDate, n: germanAmount };
+
 /** @param {string} message */
 function toGerman(message) {
   if (has(MESSAGES, message)) return MESSAGES[message];
@@ -83,9 +93,9 @@ function toGerman(message) {
     const m = matchPattern(p, message);
     if (!m) continue;
     // One pass over the template: a value that itself contains `{1}` is not filled in again
-    const out = p.de.replace(/\{(\d+)(t?)\}/g, (_, n, isTerm) => {
+    const out = p.de.replace(/\{(\d+)([tdn]?)\}/g, (_, n, format) => {
       const value = m.values[p.order.indexOf(Number(n))];
-      return isTerm ? term(value) : value;
+      return format ? FORMATS[format](value) : value;
     });
     return p.prefix ? out + m.rest : out;
   }

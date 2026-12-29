@@ -6,6 +6,7 @@ const db = require('../db');
 const { hashPassword, verifyPassword, denyApiToken, isAdminEmail, bumpTokenVersion, renewSession, MIN_PASSWORD, weakPassword } = require('../auth');
 const { throttle, accountThrottle } = require('../security');
 const { normalizeEmail, log, planLockChange, businessToday, addDays, isIsoDate } = require('../utils');
+const { httpError } = require('../errorHandler');
 const { SECRET_FIELDS, withoutSecrets } = require('../redact');
 const { sealText } = require('../secretBox');
 const { isDesign, listDesigns, DEFAULT_DESIGN } = require('../pdf');
@@ -37,8 +38,11 @@ const COMPANY_FIELDS = [
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
   'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
-  'cash_basis_report', 'vat_return_report', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
+  'cash_basis_report', 'vat_return_report', 'cash_book', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
 ];
+
+/** Value of a switch from JSON or a form. */
+const isOn = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
 
 router.get('/company', (req, res) =>
   res.json({ data: req.can('admin', 'read') ? withoutSecrets(req.company) : require('../redact').companyForMember(req.company) })
@@ -104,8 +108,8 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
-        return b[f] === true || b[f] === 'true' || b[f] === 'on' || b[f] === 1 || b[f] === '1';
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'cash_book' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
+        return isOn(b[f]);
       }
       if (['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].includes(f)) return b[f] || null;
       if (f === 'dunning_interest_rate') return Math.min(100, Math.max(0, Number(b[f]) || 0));
@@ -118,6 +122,13 @@ router.put('/company', adminWrite, async (req, res) => {
     const receipts = (c) => span(c.vat_on_receipts, c.vat_on_receipts_from, c.vat_on_receipts_until);
     await db.tx(async (t) => {
       const before = await t.get('SELECT * FROM companies WHERE id=? FOR UPDATE', req.company.id);
+      // A started cash book must be complete: it stays on and keeps its currency
+      if (before.cash_book_start) {
+        if (b.cash_book !== undefined && !isOn(b.cash_book)) throw httpError(409, 'A cash book that has been started cannot be switched off.');
+        if (b.currency !== undefined && String(b.currency ?? '').toUpperCase() !== String(before.currency).toUpperCase()) {
+          throw httpError(409, 'The currency cannot be changed, because the cash book is kept in it.');
+        }
+      }
       await t.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
       const after = await t.get('SELECT * FROM companies WHERE id=?', req.company.id);
       if (receipts(after) !== receipts(before)) {
