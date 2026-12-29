@@ -1343,6 +1343,8 @@ async function renderPaymentsSettings(body, container) {
         <form id="bank-form">
           <div class="field"><label>${at('settings.payments.bank_details')}</label><textarea name="bank_details" placeholder="${at('settings.payments.bank_details_ph')}">${c.bank_details}</textarea>
             <small class="muted">${at('settings.payments.bank_details_hint')}</small></div>
+          <div class="field"><label class="inline"><input type="checkbox" name="girocode" style="width:auto" ${c.girocode ? 'checked' : ''}> ${at('settings.payments.girocode')}</label>
+            <small class="muted">${at('settings.payments.girocode_hint')}</small></div>
           <div class="field"><label>${at('settings.payments.tax_mode')}</label><select name="default_tax_mode">
             ${[['standard', 'settings.payments.tax_mode.standard'], ['reverse_charge', 'settings.payments.tax_mode.reverse_charge'], ['intra_eu', 'settings.payments.tax_mode.intra_eu'], ['export', 'settings.payments.tax_mode.export']]
               .map(([v, labelKey]) => html`<option value="${v}" ${c.default_tax_mode === v ? 'selected' : ''}>${at(labelKey)}</option>`)}
@@ -1380,8 +1382,13 @@ async function renderPaymentsSettings(body, container) {
       </div>`)}</div>`;
   $('#bank-form', body).onsubmit = async (e) => {
     e.preventDefault();
-    await api.put('/settings/company', formToObject(e.target));
-    toast(at('common.state.saved'), 'success');
+    const girocode = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=girocode]')).checked;
+    try {
+      await api.put('/settings/company', { ...formToObject(e.target), girocode });
+      toast(at('common.state.saved'), 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
   };
   $$('.gateway-form', body).forEach((form) => {
     const id = form.dataset.gateway;

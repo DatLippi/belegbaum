@@ -67,11 +67,12 @@ router.get('/invoice/:token', async (req, res) => {
 router.get('/invoice/:token/pdf', async (req, res) => {
   const inv = await db.get("SELECT * FROM invoices WHERE public_token=? AND status <> 'draft'", req.params.token);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-  const buffer = await cachedPdf(pdfKey('invoice', inv), async () => {
-    // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
-    const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
-    return generateInvoicePdf(full, await companyFor(inv.company_id), { einvoice: true });
-  });
+  // Load completely (deposits, original invoice) – with ZUGFeRD switched on the e-invoice is embedded
+  const full = await getInvoiceForEinvoice(inv.company_id, inv.id);
+  const company = await companyFor(inv.company_id);
+  // A credit note or new bank details do not change the invoice row, but the old GiroCode must not be served any more
+  const key = [pdfKey('invoice', inv), full.credited, company.girocode, company.bank_details].join('|');
+  const buffer = await cachedPdf(key, () => generateInvoicePdf(full, company, { einvoice: true }));
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', contentDisposition('inline', `${inv.number}.pdf`));
   res.send(buffer);

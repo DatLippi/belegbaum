@@ -4,6 +4,7 @@ const { buildPdfBuffer, isHexColor, isDesign, DEFAULT_DESIGN } = require('./pdf'
 const { calculateTotals, openAmount } = require('./utils');
 const { discountOffer } = require('./cashDiscount');
 const { serviceDates } = require('./serviceDate');
+const { girocode } = require('./girocode');
 const { facturxXml, facturxIssues, facturxXmp, zugferdApplies, FACTURX_FILENAME } = require('./zugferd');
 
 function dataUrlToBuffer(dataUrl) {
@@ -81,6 +82,7 @@ function toDocShape(record, kind) {
     kind,
     invoice_type: record.invoice_type || 'invoice',
     is_deposit: !isQuote && !!record.is_deposit,
+    credited: !!record.credited,
     number: record.number,
     status: record.status,
     document_date: isQuote ? record.quote_date : record.invoice_date,
@@ -116,7 +118,10 @@ function toDocShape(record, kind) {
 const resolveDesign = (company) => (company && isDesign(company.pdf_design) ? company.pdf_design : DEFAULT_DESIGN);
 
 /** @param {{ einvoice?: { xml: string, filename: string, xmp: string } }} [extra] */
-const generatePdf = (record, company, kind, extra = {}) => drawShape(toDocShape(record, kind), record.client, company, extra);
+function generatePdf(record, company, kind, extra = {}) {
+  const shape = toDocShape(record, kind);
+  return drawShape({ ...shape, girocode: girocode(shape, company) }, record.client, company, extra);
+}
 
 /** @param {{ einvoice?: { xml: string, filename: string, xmp: string } }} [extra] */
 async function drawShape(shape, client, company, extra = {}) {

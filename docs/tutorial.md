@@ -135,6 +135,19 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    verwendet, zum Beispiel beim Mahnlauf. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
    mit einem echten Versand.
 
+**GiroCode.** Neben der Bankverbindung druckt Belegbaum einen QR-Code auf die Rechnung. Dein Kunde scannt ihn mit der
+Banking-App, und Empfänger, IBAN, offener Betrag und Rechnungsnummer sind ausgefüllt. So kommt auch die richtige
+Rechnungsnummer auf deinem Kontoauszug an.
+
+- **Voraussetzung:** Unter Einstellungen → Zahlungen & Bank steht eine gültige IBAN, und die Rechnung lautet auf Euro. Bei einem Konto
+  außerhalb des Europäischen Wirtschaftsraums, etwa in der Schweiz, muss auch die BIC dabeistehen.
+- **Kein Code** steht auf Gutschriften, Proforma-Rechnungen und Angeboten, ebenso wenig auf Rechnungen, die bezahlt, storniert oder
+  gutgeschrieben sind. Nach einer Teilzahlung enthält ein neu geladenes PDF den Rest.
+- **Empfänger** ist deine Firma. Läuft das Konto auf einen anderen Namen, schreib „Kontoinhaber: Erika Muster“ in die
+  Bankverbindung, sonst warnt die Bank deinen Kunden womöglich vor einem falschen Namen.
+- **Skonto:** Der Code enthält den vollen Betrag. Wer Skonto abzieht, ändert ihn in der App; der Hinweis steht auf der Rechnung.
+- **Ausschalten:** Einstellungen → Zahlungen & Bank → „GiroCode auf Rechnungen drucken“.
+
 **Textbausteine.** Texte, die du immer wieder brauchst, legst du unter Einstellungen → Textbausteine an, zum Beispiel
 Zahlungsbedingungen für Neukunden. Danach steht in Rechnungen, Angeboten, wiederkehrenden Vorlagen und im Mailfenster neben dem
 Textfeld die Liste „Textbaustein einfügen“. Der Text landet dort, wo der Cursor steht, und du kannst ihn weiter ändern.
@@ -528,6 +541,9 @@ Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 
 
 **Die E-Rechnung fehlt im PDF.** Die Rechnungsansicht nennt fehlende Pflichtangaben (meist Anschrift oder Steuernummer
 von Firma oder Kunde). Sind sie ergänzt, enthält das nächste PDF die E-Rechnung.
+
+**Auf der Rechnung fehlt der GiroCode.** Meist steht in der Bankverbindung keine gültige IBAN, oder die Rechnung lautet nicht auf
+Euro. Alle Bedingungen stehen in [Kapitel 3](#kapitel-3-die-erste-rechnung) unter „GiroCode“.
 
 **Können Kunden online bezahlen?** Ja, über Stripe und PayPal (Einstellungen → Zahlungen & Bank), beides ist aber
 experimentell: mit nachgebildeten Anbieterantworten getestet, nicht mit echten Konten abgenommen. Vorerst nur mit

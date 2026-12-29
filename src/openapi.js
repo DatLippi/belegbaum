@@ -573,6 +573,10 @@ const schemas = {
       vat_number: { type: 'string', description: 'USt-IdNr.' },
       tax_number: { type: 'string', description: 'Tax number (on documents and in the XRechnung as BT-32)' },
       bank_details: { type: 'string', description: 'Bank details as free text; a valid IBAN (and BIC) in it is used in the XRechnung' },
+      girocode: {
+        type: 'boolean',
+        description: 'GiroCode (EPC QR code for a SEPA transfer) with the open amount on invoice PDFs, default true. Appears only on open invoices in euro and with a valid IBAN in `bank_details`; an account outside the EEA also needs a BIC there',
+      },
       zugferd: {
         type: 'boolean',
         description: 'Invoice PDFs as ZUGFeRD/Factur-X (PDF/A-3b with an embedded e-invoice `factur-x.xml`, profile EN 16931) – applies to download, email, customer portal and public link',
