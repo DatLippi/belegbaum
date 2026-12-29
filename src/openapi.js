@@ -981,6 +981,48 @@ paths['/api/auth/login'] = {
     },
   },
 };
+paths['/api/auth/passkey/options'] = {
+  post: {
+    tags: ['Auth'],
+    summary: 'Sign in with a passkey: request a challenge',
+    description:
+      'Returns the options for `navigator.credentials.get()` (binary values as base64url). The challenge is valid for 5 minutes and once. ' +
+      'Names no accounts: the device offers its own passkeys. `GET /api/instance` returns the address passkeys are valid for (`passkey_origin`), ' +
+      'empty as long as there are none.',
+    security: [],
+    responses: { 200: out('Options', { type: 'object', properties: { data: { type: 'object' } } }), 404: ERR('No fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`)'), 429: ERR('Too many requests') },
+  },
+};
+paths['/api/auth/passkey/login'] = {
+  post: {
+    tags: ['Auth'],
+    summary: 'Sign in with a passkey (session in an HttpOnly cookie)',
+    description:
+      'Checks the response of the device (binary values as base64url). Asks neither for the password nor for a 2FA code, because the device must ' +
+      'be unlocked with PIN, fingerprint or face. After 5 failed attempts per passkey and IP this way in is locked; the password sign-in stays open.',
+    security: [],
+    requestBody: jsonBody(
+      {
+        type: 'object',
+        required: ['id', 'clientDataJSON', 'authenticatorData', 'signature', 'userHandle'],
+        properties: {
+          id: { type: 'string' },
+          clientDataJSON: { type: 'string' },
+          authenticatorData: { type: 'string' },
+          signature: { type: 'string' },
+          userHandle: { type: 'string' },
+        },
+      },
+      true
+    ),
+    responses: {
+      200: out('Signed in', { type: 'object', properties: { user: { type: 'object' } } }),
+      401: ERR('Passkey unknown or invalid, or the challenge has expired'),
+      404: ERR('No fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`)'),
+      429: ERR('Too many failed attempts'),
+    },
+  },
+};
 paths['/api/auth/app/login'] = {
   post: {
     tags: ['Auth'],
@@ -1004,7 +1046,7 @@ paths['/api/auth/app/refresh'] = {
     description:
       'Every refresh token is valid exactly once. If a token that was already replaced is presented again, the server locks the whole ' +
       'session (stolen token). The app must therefore run renewals one after the other. Sessions expire after 30 days ' +
-      'without use or 180 days after signing in, and end when password, email or 2FA change and with “sign out everywhere”.',
+      'without use or 180 days after signing in, and end when password, email, 2FA or passkeys change and with “sign out everywhere”.',
     security: [],
     requestBody: jsonBody({ type: 'object', required: ['refresh_token'], properties: { refresh_token: { type: 'string' } } }, true),
     responses: { 200: out('New pair of tokens', ref('AppTokens')), 401: ERR('Session expired or locked') },
@@ -3209,6 +3251,81 @@ paths['/api/2fa/setup'] = {
 };
 paths['/api/2fa/enable'] = { post: { tags: ['Security'], summary: 'Activate 2FA', responses: { 200: out('OK') } } };
 paths['/api/2fa/disable'] = { post: { tags: ['Security'], summary: 'Deactivate 2FA', responses: { 200: out('OK') } } };
+
+/* --- Passkeys --- */
+paths['/api/passkeys'] = {
+  get: {
+    tags: ['Security'],
+    summary: 'Own passkeys',
+    description: '`origin` is the address new passkeys are valid for, empty without a fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`). `usable` is false for passkeys of a former address. All /api/passkeys endpoints: not via API token.',
+    responses: {
+      200: out('Passkeys', {
+        type: 'object',
+        properties: {
+          origin: { type: 'string' },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'integer' },
+                name: { type: 'string' },
+                rp_id: { type: 'string', description: 'Host name the passkey is valid for' },
+                created_at: { type: 'string', format: 'date-time' },
+                last_used_at: { type: 'string', format: 'date-time', nullable: true },
+                usable: { type: 'boolean' },
+              },
+            },
+          },
+        },
+      }),
+      403: ERR('Not allowed via API token'),
+    },
+  },
+  post: {
+    tags: ['Security'],
+    summary: 'Add a passkey (second step)',
+    description: 'Stores the passkey created by the device (binary values as base64url). Needs an open challenge from `POST /api/passkeys/options`. Ends all other sessions of the account.',
+    requestBody: jsonBody(
+      {
+        type: 'object',
+        required: ['id', 'clientDataJSON', 'authenticatorData', 'publicKey'],
+        properties: {
+          name: { type: 'string', maxLength: 60 },
+          id: { type: 'string' },
+          clientDataJSON: { type: 'string' },
+          authenticatorData: { type: 'string' },
+          publicKey: { type: 'string', description: 'SPKI from `getPublicKey()`' },
+        },
+      },
+      true
+    ),
+    responses: { 201: out('Added'), 400: ERR('Response invalid or challenge expired'), 403: ERR('Not allowed via API token'), 409: ERR('Already added') },
+  },
+};
+paths['/api/passkeys/options'] = {
+  post: {
+    tags: ['Security'],
+    summary: 'Add a passkey (first step): confirm the password and get the options',
+    description: 'Returns the options for `navigator.credentials.create()`. With 2FA on, the current code is needed too (`totp`).',
+    requestBody: jsonBody({ type: 'object', required: ['password'], properties: { password: { type: 'string', format: 'password' }, totp: { type: 'string' } } }, true),
+    responses: {
+      200: out('Options'),
+      400: ERR('Password or 2FA code wrong (`totp_required`), or too many passkeys'),
+      403: ERR('Not allowed via API token'),
+      404: ERR('No fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`)'),
+      429: ERR('Too many failed attempts'),
+    },
+  },
+};
+paths['/api/passkeys/{id}'] = {
+  delete: {
+    tags: ['Security'],
+    summary: 'Remove a passkey (ends all other sessions of the account)',
+    parameters: [p('id')],
+    responses: { 200: out('Removed', ref('Ok')), 403: ERR('Not allowed via API token'), 404: ERR('Not found') },
+  },
+};
 
 /* --- Exchange rates --- */
 paths['/api/exchange-rates'] = {

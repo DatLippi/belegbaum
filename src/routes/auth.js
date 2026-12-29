@@ -23,12 +23,13 @@ const {
   MIN_PASSWORD,
   weakPassword,
 } = require('../auth');
-const { loginThrottle, recordLoginFailure, clearLoginFailure } = require('../security');
+const { loginThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure } = require('../security');
 const { rateLimit } = require('../http');
 const { withoutSecrets } = require('../redact');
 const { setCookie, clearCookie } = require('../sessionCookies');
 const { normalizeEmail, log } = require('../utils');
 const appSessions = require('../appSessions');
+const passkeys = require('../passkeys');
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
@@ -218,6 +219,24 @@ router.post('/login', loginThrottle, async (req, res) => {
   const token = signToken(user);
   setCookie(res, COOKIE, token, SESSION_MAX_AGE);
   res.json({ user: publicUser(user), token });
+});
+
+/* --- Passkey (ADR-0016): the device proves itself with a signature, neither password nor 2FA code are asked for --- */
+
+router.post('/passkey/options', async (req, res) => {
+  res.json({ data: await passkeys.signInOptions() });
+});
+
+router.post('/passkey/login', passkeyThrottle, async (req, res) => {
+  const { user, error } = await passkeys.signIn(req.body);
+  if (!user) {
+    // An expired request is no attempt to guess something
+    if (error !== 'expired') recordLoginFailure(req);
+    return res.status(401).json({ error: error === 'expired' ? passkeys.EXPIRED_TEXT : passkeys.FAILED_TEXT });
+  }
+  clearLoginFailure(req);
+  setCookie(res, COOKIE, signToken(user), SESSION_MAX_AGE);
+  res.json({ user: publicUser(user) });
 });
 
 /* --- Mobile app (ADR-0010): access token + rotating refresh token, no cookie --- */

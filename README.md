@@ -57,7 +57,7 @@ gives no legal or tax guarantees. The interface is in German and English, the do
   procedural documentation.
 - **Small businesses (§ 19 UStG)**, **cash discount (Skonto)** with its VAT correction, **figures for the advance VAT return**
   (Umsatzsteuer-Voranmeldung), **cash basis overview (EÜR)** in the lines of the official forms, a **cash book (Kassenbuch)** that takes over cash payments (not a till, no TSE), and **DATEV export** (all a preview, not reviewed by a tax adviser), CSV, report builder.
-- **Customer portal**, several companies per instance, roles and rights per module, optional 2FA.
+- **Customer portal**, several companies per instance, roles and rights per module, optional 2FA, sign-in with passkeys.
 - **REST API** with an OpenAPI specification (`/docs`), API tokens and webhooks.
 - **Operation**: backup and restore from the interface, error log, Prometheus metrics.
 

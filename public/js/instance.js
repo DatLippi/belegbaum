@@ -24,6 +24,9 @@ export function loadInstance() {
   return info;
 }
 
+/** Ask again next time, e.g. after the first passkey has been added or the last one removed. */
+export const forgetInstance = () => cached.clear();
+
 /** Pop-up for a blocked function. */
 export async function showBlocked(text = '') {
   const info = await loadInstance();

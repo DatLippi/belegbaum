@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:a10ca954ca8c -->
+<!-- translated-from: README.md sha256:e43c8591db63 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -59,7 +59,7 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   Vorlage für die Verfahrensdokumentation.
 - **Kleinunternehmer (§ 19 UStG)**, **Skonto** mit Berichtigung der Umsatzsteuer, **Kennzahlen für die
   Umsatzsteuer-Voranmeldung** und **EÜR-Übersicht** nach den Zeilen der amtlichen Vordrucke, **Kassenbuch**, das bare Zahlungen von selbst übernimmt (keine Registrierkasse, keine TSE), und **DATEV-Export** (alles Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
-- **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch.
+- **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch, Anmeldung per Passkey.
 - **REST-API** mit OpenAPI-Beschreibung (`/docs`), API-Tokens und Webhooks.
 - **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken.
 

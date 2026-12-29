@@ -8,6 +8,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Sign in with a passkey: fingerprint, face or device PIN instead of password and 2FA code. The password keeps working. You add
+  passkeys under Settings → Account & 2FA, confirmed with your password and, if it is on, the 2FA code. Adding or removing one signs
+  out other devices. Needs a fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`). For a lost device, the operator can remove all passkeys of an
+  account with `scripts/reset-2fa.js <email> --passkeys` (`/api/passkeys`, `/api/auth/passkey`).
 - Installation templates for Synology Container Manager, Unraid and Coolify with a guide in German
   (`docs/nas-coolify.md`). The CI starts them with plain Docker; they have not been tried on the devices themselves.
 - Cash book (Kassenbuch) with consecutive numbers and a running balance. Cash payments on invoices and expenses paid in cash

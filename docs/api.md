@@ -2,7 +2,7 @@
 
 Alle Endpunkte liegen unter `/api` und sprechen JSON. Die maßgebliche Beschreibung jedes Pfads ist die
 OpenAPI-Spezifikation unter `GET /api/openapi.json` (Ansicht unter `/docs`; in Produktion nur angemeldet). Ihre Texte sind englisch. Sie umfasst
-188 Pfade; `test/openapi.test.js` prüft, dass jeder eingehängte Router darin steht. Diese Seite beschreibt Anmeldung,
+241 Pfade; `test/openapi.test.js` prüft, dass jeder eingehängte Router darin steht. Diese Seite beschreibt Anmeldung,
 Rechte und Konventionen.
 
 ## Anmeldung
@@ -10,6 +10,7 @@ Rechte und Konventionen.
 | Weg | Für | Wie |
 |---|---|---|
 | Sitzungs-Cookie | Browser | `POST /api/auth/login` mit `{ "email", "password" }` (bei 2FA zusätzlich `code`) setzt ein HttpOnly-Cookie; `POST /api/auth/logout` beendet die Sitzung. |
+| Passkey | Browser | `POST /api/auth/passkey/options` liefert die Anfrage für das Gerät, `POST /api/auth/passkey/login` prüft die Antwort und setzt dasselbe Cookie (ADR-0016). |
 | API-Token | Integrationen, Skripte | Unter *Einstellungen → API* anlegen (`POST /api/api-tokens`); Kopfzeile `Authorization: Bearer blb_…`. |
 | App-Sitzung | Begleit-App | `POST /api/auth/app/login` liefert ein Zugriffs-Token (15 Minuten) und ein Refresh-Token `blr_…`; `POST /api/auth/app/refresh` erneuert und ersetzt es (ADR-0010). |
 | Portal-Cookie | Kundenportal | `POST /api/portal/login` oder Einmal-Link (`/api/portal/magic-link/request`, eingelöst per `consume`). |
@@ -33,7 +34,7 @@ bestehen. Beide laufen auch mit `BELEGBAUM_OFFLINE=1`.
 
 - Ein Token handelt mit der Rolle seines Erstellers, auf Wunsch enger: `scopes` ist `full`, `read` oder je Modul eine
   Stufe, zum Beispiel `{ "invoices": "write", "clients": "read" }`. Es gilt das Minimum aus beidem.
-- Per Token gesperrt sind Konto-Aktionen (Passwort, E-Mail, 2FA, neue Tokens), Portalzugänge von Kunden (Passwort,
+- Per Token gesperrt sind Konto-Aktionen (Passwort, E-Mail, 2FA, Passkeys, neue Tokens), Portalzugänge von Kunden (Passwort,
   2FA-Reset, Einladung, neue Anmeldeadresse eines Portal-Kunden) und instanzweite Funktionen (Backups, Überwachung).
 - Gespeichert ist nur ein Hash des Tokens; der Klartext erscheint einmal beim Anlegen.
 
@@ -57,7 +58,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/custom-fields` / `/api/exchange-rates` | Schreibrecht `admin` / `invoices` |
 | `/api/reports` | Modul `reports`, zusätzlich Leserecht der Quellmodule (z. B. `invoices` und `clients` für offene Posten) |
 | `/api/exports`, `/api/audit` | Module `exports` bzw. `audit` |
-| `/api/settings`, `/api/companies`, `/api/attachments`, `/api/email`, `/api/2fa`, `/api/import`, `/api/search`, `/api/sync` | Prüfung im Router je Endpunkt |
+| `/api/settings`, `/api/companies`, `/api/attachments`, `/api/email`, `/api/2fa`, `/api/passkeys`, `/api/import`, `/api/search`, `/api/sync` | Prüfung im Router je Endpunkt |
 | `/api/devices` | nur App-Sitzung |
 | `/api/backups`, `/api/monitoring` | nur Instanz-Admin, nie per API-Token |
 
@@ -93,6 +94,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/custom-fields`, `/api/exchange-rates` | Zusatzfelder, Wechselkurse |
 | `/api/api-tokens`, `/api/webhooks` | Tokens; Webhooks mit `events` und Zustellprotokoll `/:id/deliveries` |
 | `/api/2fa` | `status`, `setup`, `enable`, `disable` |
+| `/api/passkeys` | eigene Passkeys: Liste, `options` (mit Passwort), hinzufügen, `/:id` löschen |
 | `/api/audit` | Protokoll, `stats`, `verify?deep=1`, `export`, `verfahrensdokumentation`, Archiv `archive[/:entity/:id[/:version[/pdf]]]` |
 | `/api/search` | globale Suche, gruppiert nach Art |
 | `/api/sync` | `deleted?since=`: gelöschte IDs seit einem Zeitpunkt (ADR-0011) |

@@ -6,6 +6,8 @@ import { LOOKS, normalizeLook } from '../look.js';
 import { DATEV_ACCOUNTS } from '../datevAccounts.js';
 import { SNIPPET_FIELDS } from '../snippets.js';
 import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.js';
+import { addPasskey, passkeyCancelled, passkeysSupported, passkeysUsable } from '../passkeys.js';
+import { forgetInstance } from '../instance.js';
 import { startsApplyingToPast } from '../smallBusiness.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
@@ -847,6 +849,10 @@ async function renderAccount(body, ctx) {
         <div class="section-title"><h2>${at('settings.account.tfa.title')}</h2></div>
         <p class="muted">${at('settings.account.tfa.status')} ${status.enabled ? html`<span class="badge paid">${at('settings.account.tfa.enabled')}</span>` : html`<span class="badge neutral">${at('settings.account.tfa.disabled')}</span>`}</p>
         <div id="tfa-box"></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+        <div class="section-title"><h2>${at('settings.account.passkey.title')}</h2></div>
+        <p class="muted">${at('settings.account.passkey.intro')}</p>
+        <div id="passkey-box"></div>
       </div>
     </div>`;
 
@@ -923,6 +929,81 @@ async function renderAccount(body, ctx) {
     }
   };
   await render2fa();
+  await renderPasskeys($('#passkey-box', body));
+}
+
+/** Passkeys of the account: list, add (with password and, if used, 2FA code) and remove. */
+async function renderPasskeys(/** @type {any} */ box) {
+  const { data, origin } = await api.get('/passkeys');
+  const obstacle = !origin
+    ? at('settings.account.passkey.no_address')
+    : origin !== location.origin
+      ? at('settings.account.passkey.other_address', { origin })
+      : !passkeysSupported()
+        ? at('settings.account.passkey.unsupported')
+        : '';
+  box.innerHTML = html`
+    ${data.length
+      ? html`<div class="table-wrap"><table class="stack stack-full"><tbody>${data.map((/** @type {any} */ k) => html`<tr>
+          <td class="stack-title"><div>${k.name}<br><span class="muted">${at('settings.account.passkey.created', { date: date(k.created_at) })}, ${k.last_used_at ? at('settings.account.passkey.last_used', { date: date(k.last_used_at) }) : at('settings.account.passkey.never_used')}</span>
+          ${origin && !k.usable ? html`<br><span class="muted">${at('settings.account.passkey.old_address', { host: k.rp_id })}</span>` : ''}</div></td>
+          <td class="right"><button class="btn ghost sm" data-passkey="${k.id}" title="${at('common.action.remove')}">${icon('trash', at('common.action.remove'))}</button></td></tr>`)}</tbody></table></div>`
+      : obstacle ? '' : html`<p>${at('settings.account.passkey.none')}</p>`}
+    ${obstacle ? html`<p class="muted mb-0">${obstacle}</p>` : html`<button class="btn mt-16" id="passkey-add">${at('settings.account.passkey.add')}</button>`}`;
+
+  $$('[data-passkey]', box).forEach((b) => {
+    b.onclick = async () => {
+      const key = data.find((/** @type {any} */ k) => String(k.id) === b.dataset.passkey);
+      if (!(await confirmDialog(at('settings.account.passkey.confirm_remove', { name: key.name }), { okLabel: at('common.action.remove') }))) return;
+      try {
+        await api.del(`/passkeys/${key.id}`);
+        forgetInstance();
+        toast(at('settings.account.passkey.toast.removed'), 'success');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+      renderPasskeys(box);
+    };
+  });
+
+  const addBtn = $('#passkey-add', box);
+  if (addBtn && passkeysUsable(origin)) addBtn.onclick = async () => {
+    const { enabled } = await api.get('/2fa/status');
+    const form = /** @type {any} */ (document.createElement('form'));
+    form.className = 'mt-16';
+    form.innerHTML = String(html`
+      <div class="field"><label for="passkey-name">${at('settings.account.passkey.name')}</label><input id="passkey-name" name="name" maxlength="60" placeholder="${at('settings.account.passkey.name_ph')}" autocomplete="off"></div>
+      <div class="field"><label for="passkey-password">${at('settings.api.confirm_password')}</label><input id="passkey-password" type="password" name="password" required autocomplete="current-password"></div>
+      ${enabled ? html`<div class="field"><label for="passkey-totp">${at('settings.restore.totp')}</label><input id="passkey-totp" name="totp" required inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>` : ''}
+      <div class="btn-group"><button class="btn primary" type="submit">${at('settings.account.passkey.create')}</button>
+      <button class="btn" type="button" data-cancel>${at('common.action.cancel')}</button></div>`);
+    addBtn.replaceWith(form);
+    /** @type {HTMLInputElement} */ ($('#passkey-name', form)).focus();
+    $('[data-cancel]', form).onclick = () => renderPasskeys(box);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const submit = /** @type {HTMLButtonElement} */ ($('button[type=submit]', form));
+      submit.disabled = true;
+      const values = Object.fromEntries(new FormData(form));
+      try {
+        await addPasskey(/** @type {any} */ (values));
+        forgetInstance();
+        toast(at('settings.account.passkey.toast.added'), 'success');
+        renderPasskeys(box);
+      } catch (err) {
+        if (passkeyCancelled(err)) toast(at('settings.account.passkey.cancelled'));
+        else if (err.name === 'InvalidStateError') toast(at('settings.account.passkey.exists'), 'error');
+        else toast(err.message, 'error');
+        submit.disabled = false;
+        // The code is used up once the server has accepted it: the next attempt needs a new one
+        const code = /** @type {HTMLInputElement | null} */ ($('#passkey-totp', form));
+        if (code) {
+          code.value = '';
+          code.focus();
+        }
+      }
+    };
+  };
 }
 
 // [role, key of the label, key of the short description] – the text is resolved only when rendering

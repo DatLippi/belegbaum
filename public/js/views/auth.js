@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { $, toast, html } from '../ui.js';
 import { loadInstance, showBlocked } from '../instance.js';
 import { at, getAdminLocale, setAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '../i18n/admin.js';
+import { passkeysUsable, passkeyCancelled, signInWithPasskey } from '../passkeys.js';
 import '../i18n/locales/auth.js';
 
 // Show the demo credentials (npm run seed) only in local development, never on a public instance.
@@ -36,6 +37,7 @@ export function renderAuth(container, onSuccess) {
             ${setup ? html`<div class="field"><label>${at('auth.setup.code')}</label><input name="setup_code" required autocomplete="off" spellcheck="false">
               <small class="muted">${at('auth.setup.code_hint')}</small></div>` : ''}
             <button class="btn primary" style="width:100%;justify-content:center" type="submit" ${needsHttps(info) ? 'disabled' : ''}>${at(mode === 'login' ? 'auth.submit.login' : 'auth.submit.register')}</button>
+            ${mode === 'login' ? html`<button type="button" class="btn auth-passkey" id="auth-passkey" ${passkeysUsable(info.passkey_origin) ? '' : 'hidden'}>${at('auth.passkey.submit')}</button>` : ''}
           </form>
           ${setup ? '' : html`<div class="auth-switch">
             ${mode === 'login'
@@ -75,6 +77,20 @@ export function renderAuth(container, onSuccess) {
       /** @type {HTMLInputElement} */ (f.elements.namedItem('email')).value = 'demo@example.org';
       /** @type {HTMLInputElement} */ (f.elements.namedItem('password')).value = 'demo1234';
       /** @type {HTMLButtonElement} */ (f.querySelector('button[type=submit]')).focus();
+    };
+    const passkeyBtn = /** @type {HTMLButtonElement | null} */ ($('#auth-passkey', container));
+    if (passkeyBtn) passkeyBtn.onclick = async () => {
+      passkeyBtn.disabled = true;
+      try {
+        const user = await signInWithPasskey();
+        if (user.locale) setAdminLocale(user.locale);
+        toast(at('auth.toast.welcome_back'), 'success');
+        onSuccess(user);
+      } catch (err) {
+        if (passkeyCancelled(err)) toast(at('auth.passkey.cancelled'));
+        else toast(err.message, 'error');
+        passkeyBtn.disabled = false;
+      }
     };
     $('#auth-form', container).onsubmit = async (e) => {
       e.preventDefault();
@@ -116,6 +132,9 @@ export function renderAuth(container, onSuccess) {
   loadInstance().then((/** @type {any} */ d) => {
     info = d || {};
     if (needsHttps(info)) return draw();
+    // Without redrawing the form: a password manager may already have filled it in
+    const passkeyBtn = container.querySelector('#auth-passkey');
+    if (passkeyBtn) passkeyBtn.hidden = !passkeysUsable(info.passkey_origin);
     // Empty instance: begin with the first setup right away, as long as nothing has been typed yet
     const form = container.querySelector('#auth-form');
     if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
