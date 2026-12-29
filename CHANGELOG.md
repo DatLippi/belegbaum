@@ -37,6 +37,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 ### Changed
 
 - Project page (draft): night blue, white and apricot, with a drawn tree whose leaves are documents.
+- New look of the administration: night-blue sidebar, white header, light cool ground, rounder cards and buttons. Apricot marks the
+  open page; the areas no longer have their own colours. The look is called "Night blue" and replaces "Wayfinding" for everyone
+  who used that. "Classic" stays available. Logo, browser icon and the pictures in README and guide follow.
 - “Match automatically” in the interface is now “Review suggestions”. `POST /api/banks/auto-match` books clear matches only: when
   just the name and the amount fit and several invoices qualify, it no longer takes the oldest one but leaves the transaction open.
   Invoices in another currency than the company's are no longer matched.

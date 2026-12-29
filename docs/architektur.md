@@ -126,10 +126,10 @@ Die Oberfläche liegt in `public/js/`: `app.js` (Shell, `NAV`, `ROUTES`, delegie
 `ui.js`, `widgets.js` und je Seite eine Datei in `public/js/views/`.
 
 Das Aussehen steht in `public/css/app.css`, gesteuert über Variablen am Dateianfang. Zwei Optiken je Benutzer
-(`users.look`, `PUT /api/settings/profile`): „leitsystem“ (Standard, `:root`) und „klassisch“
+(`users.look`, `PUT /api/settings/profile`): „leitsystem“ (Standard, `:root`, in der Oberfläche „Nachtblau“) und „klassisch“
 (`:root[data-look="klassisch"]`). `public/js/look.js` setzt `data-look` und merkt sich die Wahl im Browser.
 `app.js` ordnet jede Route über die Gruppen von `NAV` einem Bereich zu (`.layout[data-area]`: overview, sales,
-finance, work, system); daraus folgen Kopfband- und Markenfarbe. Symbole kommen aus `icon()` in `ui.js`
+finance, work, system); daran hängen die Marken in der Seitenleiste. Symbole kommen aus `icon()` in `ui.js`
 (SVG als CSS-Maske), die Schrift Archivo liegt in `public/fonts/`, das Zeichen in
 `public/img/belegbaum-mark.svg` (Maske, Farbe `--logo`) und als Kachel für den Browser-Tab in `belegbaum-icon.svg`.
 Gestaltungsregeln: `DESIGN.md`, Logo und Tonfall: `docs/marke.md`.

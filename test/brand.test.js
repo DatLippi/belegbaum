@@ -18,8 +18,8 @@ test('brand: the browser tab uses the icon, the app colours the mark via --logo'
 
 test('brand: the mark has one colour, the icon adds only white', () => {
   const colours = (/** @type {string} */ file) => [...new Set([...read(file).matchAll(/fill="(#[0-9a-f]+)"/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(colours('public/img/belegbaum-mark.svg'), ['#1d5b3e']);
-  assert.deepEqual(colours('public/img/belegbaum-icon.svg'), ['#1d5b3e', '#fff']);
+  assert.deepEqual(colours('public/img/belegbaum-mark.svg'), ['#0f1728']);
+  assert.deepEqual(colours('public/img/belegbaum-icon.svg'), ['#0f1728', '#fff']);
 });
 
 test('brand: every README shows the logo for light and dark pages and the slogan', () => {
