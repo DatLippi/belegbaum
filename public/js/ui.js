@@ -527,3 +527,43 @@ export function labelStackTables(root) {
     }
   }
 }
+
+/** @param {HTMLElement} layout */
+const drawerParts = (layout) => ({
+  sidebar: /** @type {HTMLElement | null} */ (layout.querySelector('.sidebar')),
+  toggle: /** @type {HTMLElement | null} */ (layout.querySelector('.menu-toggle')),
+});
+
+/** Closes the menu; the focus returns to the button if it was in the menu. @param {HTMLElement | null} layout */
+export function closeDrawer(layout) {
+  if (!layout) return;
+  const { sidebar, toggle } = drawerParts(layout);
+  if (!sidebar?.classList.contains('open')) return;
+  if (sidebar.contains(document.activeElement)) toggle?.focus();
+  sidebar.classList.remove('open');
+  toggle?.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * Menu on narrow screens (CSS below 1200 px): the button `.menu-toggle` opens the `.sidebar` of the same layout.
+ * Opening moves the focus into the menu, because the sidebar comes before the button in the page. Esc, a click beside
+ * the menu and a menu entry close it. The listeners sit on the layout and disappear with it.
+ * @param {HTMLElement} layout
+ */
+export function wireDrawer(layout) {
+  const { sidebar, toggle } = drawerParts(layout);
+  if (!sidebar || !toggle) return;
+  layout.addEventListener('click', (e) => {
+    const target = /** @type {Element} */ (e.target);
+    if (toggle.contains(target)) {
+      if (sidebar.classList.contains('open')) return closeDrawer(layout);
+      sidebar.classList.add('open');
+      toggle.setAttribute('aria-expanded', 'true');
+      const first = sidebar.querySelector('.nav a.active') || sidebar.querySelector('.nav a');
+      /** @type {HTMLElement | null} */ (first)?.focus();
+    } else if (!sidebar.contains(target) || target.closest('a')) closeDrawer(layout);
+  });
+  layout.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDrawer(layout);
+  });
+}

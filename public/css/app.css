@@ -682,7 +682,8 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 @media (max-width: 1199px) {
   /* A closed menu is gone for keyboard and screen reader too (visibility), not only moved out of the picture */
   .sidebar { transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
-  .sidebar.open { transform: translateX(0); visibility: visible; }
+  /* Visible at once when opening: the focus moves into the menu straight away */
+  .sidebar.open { transform: translateX(0); visibility: visible; transition: transform .2s; }
   .main { margin-inline-start: 0; }
   .menu-toggle { display: inline-flex; align-items: center; justify-content: center; }
 }
