@@ -461,6 +461,8 @@ router.post('/:id/credit', async (req, res) => {
     terms: inv.terms,
     footer: inv.footer,
     currency: inv.currency,
+    // The rate of the invoice: with another one, invoice and credit note would not cancel out in the company currency
+    exchange_rate: inv.exchange_rate,
     // Also after a change of the scheme, the credit note corrects the invoice as it was issued
     tax_mode: inv.tax_mode,
     discount: inv.discount,

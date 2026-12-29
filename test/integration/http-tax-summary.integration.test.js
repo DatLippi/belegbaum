@@ -133,6 +133,46 @@ test('dunning fee: not discounted, also after editing and in the credit note; re
   assert.deepEqual(amounts((await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data), [100, 171, 1086]);
 });
 
+test('a credit note takes the exchange rate of its invoice: both cancel out in the report, DATEV and report builder', opts, async () => {
+  const { db } = require('../helpers/testDb');
+  const inv = await post({ invoice_date: '2025-06-10', currency: 'USD', exchange_rate: 0.854321, items: [line(200, 19)] });
+  const credit = (await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data;
+  assert.deepEqual([credit.currency, Number(credit.exchange_rate), credit.total], ['USD', 0.854321, 238]);
+  await db.run("UPDATE invoices SET invoice_date='2025-06-20', status='sent' WHERE id=?", credit.id);
+
+  assert.deepEqual(rowsOf(await summary('2025-06-01', '2025-06-30')), [[19, 0, 0]]);
+  // 238 x 0.854321 = 203.33
+  const range = 'from=2025-06-01&to=2025-06-30';
+  const datev = (await a.get(`/api/exports/datev.csv?${range}`)).data.trim().split('\r\n').slice(2).map((l) => l.split(';'));
+  assert.deepEqual(datev.map((f) => [f[0], f[1], f[10]]), [['203,33', '"S"', `"${inv.number}"`], ['203,33', '"H"', `"${credit.number}"`]]);
+  assert.deepEqual((await a.get(`/api/exports/datev/check?${range}`)).data.data.skipped, []);
+  const built = await a.post('/api/reports/builder/run', {
+    definition: { entity: 'invoice_items', group_by: ['tax_rate'], metrics: [{ fn: 'sum', field: 'net' }], from: '2025-06-01', to: '2025-06-30' },
+  });
+  assert.deepEqual(built.data.data.map((r) => Number(r.sum_net)), [0]);
+
+  // Without a rate on the invoice the credit note has none either, and DATEV names both
+  const bare = await post({ invoice_date: '2025-07-10', currency: 'USD', items: [line(200, 19)] });
+  const bareCredit = (await a.post(`/api/invoices/${bare.id}/credit`, {})).data.data;
+  await db.run("UPDATE invoices SET invoice_date='2025-07-20', status='sent' WHERE id=?", bareCredit.id);
+  const { skipped } = (await a.get('/api/exports/datev/check?from=2025-07-01&to=2025-07-31')).data.data;
+  assert.deepEqual(skipped.map((s) => [s.number, s.reason]), [[bare.number, 'currency'], [bareCredit.number, 'currency']]);
+});
+
+test('changing the currency without a new rate drops the old exchange rate; other changes keep it', opts, async () => {
+  const inv = await post({ invoice_date: '2025-08-10', currency: 'USD', exchange_rate: 0.5, items: [line(200, 19)] });
+  const credit = (await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data;
+  const put = async (body) => {
+    const res = await a.put(`/api/invoices/${credit.id}`, { items: [line(200, 19)], ...body });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    return [res.data.data.currency, Number(res.data.data.exchange_rate)];
+  };
+  assert.deepEqual(await put({}), ['USD', 0.5]);
+  assert.deepEqual(await put({ currency: 'USD' }), ['USD', 0.5]);
+  assert.deepEqual(await put({ currency: 'CHF', exchange_rate: 0.9 }), ['CHF', 0.9]);
+  assert.deepEqual(await put({ currency: 'EUR' }), ['EUR', 1]);
+});
+
 test('quotes do not know lines without the document discount', opts, async () => {
   const res = await a.post('/api/quotes', { client_id: client, discount: 10, items: [line(1000, 19, { discount_exempt: true })] });
   assert.equal(res.data.data.discount_total, 100);

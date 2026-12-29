@@ -323,6 +323,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     }
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
+    const currencyChanged = !!data.currency && String(data.currency).toUpperCase() !== String(existing.currency || '').toUpperCase();
     // Book back the stock of the old items
     if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);
     else if (existing.invoice_type === 'credit') await stockMove(t, oldItems, -1, company.id);
@@ -353,7 +354,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       calc.total,
       openAmount({ ...existing, total: calc.total }),
       data.currency || existing.currency || company.currency || 'EUR',
-      Number(data.exchange_rate) || existing.exchange_rate || 1,
+      // The stored rate belongs to the stored currency: after a change without a new rate it would convert wrongly
+      Number(data.exchange_rate) || (currencyChanged ? 1 : existing.exchange_rate) || 1,
       JSON.stringify(data.custom || existing.custom || {}),
       taxMode,
       service.from,

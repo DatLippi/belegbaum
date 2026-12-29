@@ -243,7 +243,8 @@ in der Oberfläche `state.limit/offset` wie in `public/js/views/documents.js`.
   neuen Rechnung) brauchen `assertOwned()`.
 - Nummernkreise nur über `nextNumber(company, kind, t)`.
 - `status` und `effective_status` unterscheiden: `effective_status` leitet der Server aus Zahlungen und Fälligkeit ab.
-- Beträge bleiben in Belegwährung, der Kurs steht als `exchange_rate` am Beleg.
+- Beträge bleiben in Belegwährung, der Kurs steht als `exchange_rate` am Beleg. Eine Gutschrift
+  übernimmt den Kurs ihrer Rechnung.
 - CSS-IDs beginnen mit einem Buchstaben (`#2fa-box` wirft in `querySelector`).
 - Portal-Kunden nie allein über die E-Mail auflösen: Dieselbe Adresse kann in mehreren Firmen vorkommen.
 - Sammelaktionen (`/api/invoices/bulk`, `/api/quotes/bulk`) verarbeiten jeden Beleg einzeln und melden Fehler je Beleg
