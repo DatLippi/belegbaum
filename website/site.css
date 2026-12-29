@@ -34,6 +34,16 @@ img { display: block; max-width: 100%; height: auto; }
 
 .together { white-space: nowrap; }
 
+/* Product bar: the same strip as on datlippi.de. Height, spacing and typeface have to match there, otherwise the tabs jump when
+   switching. The active tab takes the colour of the header below. */
+.products { background: #0d0d10; }
+.products ul { display: flex; gap: 2px; margin: 0; padding: 6px 16px 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.products li { flex: none; }
+.products a { display: block; padding: 9px 18px 10px; border-radius: 8px 8px 0 0; color: #a3a3ab; font: 500 12px/17px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .02em; text-decoration: none; }
+.products a:hover { color: #e4e4e0; background: #1c1c21; }
+.products a[aria-current] { color: var(--white); background: var(--night); }
+.products a:focus-visible { outline-color: var(--apricot); outline-offset: -3px; }
+
 /* Header */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 32px var(--edge); background: var(--night); }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 32px; }

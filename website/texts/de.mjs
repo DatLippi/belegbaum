@@ -6,6 +6,7 @@ export default {
   description:
     'Kostenloses Rechnungsprogramm für kleine Unternehmen: Angebote, Rechnungen, XRechnung und ZUGFeRD. Läuft auf deinem Server, ohne Abo, mit offenem Quellcode.',
   skip: 'Zum Inhalt',
+  products: 'DatLippi und Produkte',
   copy: 'Kopieren',
   copied: 'Kopiert',
   nav: { label: 'Hauptmenü', features: 'Funktionen', guides: 'Anleitungen', manual: 'Handbuch', other: 'EN', otherLabel: 'English version' },

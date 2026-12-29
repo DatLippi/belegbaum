@@ -37,6 +37,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 ### Changed
 
 - Project page (draft): night blue, white and apricot, with a drawn tree whose leaves are documents.
+- Project page: a bar at the top switches between DatLippi, Belegbaum and seamwalk.
 - The project page can be published on GitHub Pages (`.github/workflows/site.yml`). Name and address for the imprint come from a
   repository secret; without it nothing is published. The privacy page names GitHub as the provider.
 - New look of the administration: night-blue sidebar, white header, light cool ground, rounder cards and buttons. Apricot marks the

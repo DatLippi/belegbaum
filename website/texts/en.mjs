@@ -5,6 +5,7 @@ export default {
   description:
     'Free, open source invoicing for small businesses in Germany: quotes, invoices, XRechnung and ZUGFeRD e-invoices. Runs on your own server, no subscription.',
   skip: 'Skip to content',
+  products: 'DatLippi and products',
   copy: 'Copy',
   copied: 'Copied',
   nav: { label: 'Main menu', features: 'Features', guides: 'Guides (German)', manual: 'Manual (German)', other: 'DE', otherLabel: 'Deutsche Version' },

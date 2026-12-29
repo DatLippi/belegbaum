@@ -38,6 +38,11 @@ ${published}
 </head>
 <body>
 <a class="skip" href="#content">${t.skip}</a>
+<nav class="products" aria-label="${t.products}"><ul>
+<li><a href="https://datlippi.de/">DatLippi</a></li>
+<li><a href="${link(home)}" aria-current="true">Belegbaum</a></li>
+<li><a href="https://github.com/DatLippi/seamwalk">seamwalk</a></li>
+</ul></nav>
 <header class="top">
 <a class="logo" href="${link(home)}"><img src="${link('assets/logo.svg')}" alt="Belegbaum" width="241" height="40"></a>
 <nav aria-label="${t.nav.label}">
