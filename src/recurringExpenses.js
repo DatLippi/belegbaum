@@ -60,8 +60,8 @@ async function runDue(company) {
         if (!claimed.changes) return null;
         assertPeriodOpen(company, r.next_run_date);
         const info = await t.run(
-          `INSERT INTO expenses (company_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable)
-           VALUES (?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO expenses (company_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, vat_case, vat_case_rate)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
           company.id,
           r.vendor,
           r.category,
@@ -70,7 +70,9 @@ async function runDue(company) {
           r.next_run_date,
           r.currency,
           r.notes,
-          false
+          false,
+          r.vat_case,
+          r.vat_case_rate
         );
         await log(company.id, null, 'expense', info.lastInsertRowid, 'created', `Wiederkehrende Ausgabe ${r.vendor} erzeugt`, t);
         return info.lastInsertRowid;

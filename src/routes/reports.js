@@ -8,6 +8,7 @@ const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
 const { vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
+const { vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 
@@ -308,6 +309,40 @@ router.get('/cash-basis', async (req, res) => {
     return res.send(toCsv(columns, entries));
   }
   res.json({ data: { ...report, currency: req.company.currency } });
+});
+
+/** CSV columns of the figures for the advance VAT return: one row per document and field code. */
+const VAT_RETURN_TYPES = { invoice: ['Rechnung', 'Invoice'], credit: ['Gutschrift', 'Credit note'], expense: ['Ausgabe', 'Expense'] };
+const VAT_RETURN_COLUMNS = [
+  { de: 'Datum', en: 'Date', key: 'date' },
+  { de: 'Art', en: 'Type', value: (r, en) => VAT_RETURN_TYPES[r.type][en ? 1 : 0] },
+  { de: 'Beleg', en: 'Document', key: 'number' },
+  { de: 'Name', en: 'Name', key: 'name' },
+  { de: 'Kennzahl', en: 'Field code', value: (r, en) => (r.code !== UNCLEAR ? r.code : en ? 'unclear' : 'offen') },
+  { de: 'Steuersatz', en: 'VAT rate', value: (r) => (r.rate === null ? '' : r.rate) },
+  { de: 'Bemessungsgrundlage', en: 'Tax base', value: (r) => (r.net === null ? '' : r.net.toFixed(2)) },
+  { de: 'Steuer', en: 'Tax', value: (r) => r.tax.toFixed(2) },
+];
+
+/**
+ * Figures for the advance VAT return of a month or quarter (`src/vatReturn.js`). Only when switched on in the settings.
+ * `?format=csv` lists the single documents.
+ */
+router.get('/vat-return', async (req, res) => {
+  // Fixed reports read other modules: their read right applies in addition to "reports"
+  assertCan(req, 'invoices', 'read');
+  assertCan(req, 'payments', 'read');
+  assertCan(req, 'expenses', 'read');
+  if (!req.company.vat_return_report) return res.status(409).json({ error: 'The figures for the advance VAT return are switched off. You can switch them on in the settings of the company.' });
+  const { entries, ...report } = await vatReturn(req.company, req.query.period || businessToday().slice(0, 7));
+  if (req.query.format === 'csv') {
+    const en = uiLocale(req) === 'en';
+    const columns = VAT_RETURN_COLUMNS.map((c) => ({ label: en ? c.en : c.de, value: (r) => (c.key ? r[c.key] : c.value(r, en)) }));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', contentDisposition('attachment', en ? `vat-return-${report.period}.csv` : `voranmeldung-${report.period}.csv`));
+    return res.send(toCsv(columns, entries));
+  }
+  res.json({ data: { ...report, currency: 'EUR' } });
 });
 
 /** Revenue per client. */

@@ -4,6 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/recurring.js';
 import { isSmallBusiness } from '../invoiceCheck.js';
 import { CATEGORIES, categoryLabel } from './expenses.js';
+import { bindVatCase, showsVatCase, vatCaseFields } from '../vatCase.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 
 const FREQ = {
@@ -179,11 +180,13 @@ export async function renderRecurring(container, ctx) {
             <div class="form-row-3"><div class="field"><label>${at('recurring.expenses.amount')}</label><input type="number" step="0.01" name="amount"></div>
             <div class="field"><label>${at('recurring.expenses.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="0"></div>
             <div class="field"><label>${at('recurring.form.frequency')}</label><select name="frequency">${FREQS.map((v) => html`<option value="${v}" ${v === 'monthly' ? 'selected' : ''}>${freqLabel(v)}</option>`)}</select></div></div>
+            ${showsVatCase(ctx.company) ? vatCaseFields() : ''}
             <div class="field"><label>${at('recurring.list.col.next_run')}</label><input type="date" name="next_run_date" value="${todayIso()}"></div>
           </form>`,
           footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('recurring.form.create')}</button>`,
           onMount({ el, body, close }) {
             el.querySelector('[data-cancel]').onclick = close;
+            bindVatCase(body.querySelector('form'));
             el.querySelector('[data-save]').onclick = async () => {
               await api.post('/recurring-expenses', formToObject(body.querySelector('form')));
               toast(at('recurring.toast.created'), 'success');

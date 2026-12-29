@@ -282,7 +282,8 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
    eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
-   wie deine Rechnungen, Rabatte sind abgezogen. Sie ist eine Übersicht, keine fertige Umsatzsteuer-Voranmeldung.
+   wie deine Rechnungen, Rabatte sind abgezogen. Die Kennzahlen für das
+   Finanzamt nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
@@ -313,6 +314,8 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
   19 % sieht genauso aus, ist aber keine deutsche Vorsteuer.
 - **Reverse Charge:** Das Konto richtet sich nach USt-IdNr. und Land des Kunden (Inland, EU, Drittland). Ohne beides gilt der
   Kunde als deutsch.
+- **Umsatzsteuer-Fall der Ausgabe:** Ausgaben, bei denen du die Steuer selbst schuldest (§ 13b, Waren aus der EU), bucht Belegbaum
+  ohne Steuerschlüssel und nennt sie zum Prüfen. Einfuhrumsatzsteuer fehlt im Stapel und wird ebenfalls genannt.
 - **Kleinunternehmer:** Rechnungen nach § 19 UStG laufen auf 8192 (SKR 03) oder 4184 (SKR 04), Ausgaben ohne Steuerschlüssel.
 - **Konten:** Unter „DATEV-Konten“ wählst du SKR 03 oder SKR 04. Leere Felder nutzen das graue Standardkonto. Alle Ausgaben
   laufen auf ein Konto; Lieferant und Kategorie stehen im Buchungstext, damit die Kanzlei umbuchen kann.
@@ -425,6 +428,69 @@ Vordruck und Anleitung zur Anlage EÜR
 (BMF-Schreiben vom 01.09.2026) und
 [2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2025-08-29-anlage-EUER-2025.pdf?__blob=publicationFile&v=3)
 (BMF-Schreiben vom 29.08.2025), gelesen am 28.12.2026.
+
+### Umsatzsteuer-Voranmeldung im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Sprich die Zahlen mit deiner Steuerberatung ab, bevor du sie abgibst.
+
+Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen Vordrucks. Du tippst sie bei ELSTER ab, Belegbaum
+übermittelt nichts. Es gibt ihn für 2026 und 2027 und nur für Firmen, deren Währung der Euro ist.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Umsatzsteuer-Voranmeldung. Danach gibt es unter Berichte den Reiter
+  „Voranmeldung“ und bei Ausgaben das Feld „Umsatzsteuer-Fall“. „Einzelne Belege (CSV)“ zeigt, woraus sich jede Zahl zusammensetzt.
+- **Soll-Versteuerung (Normalfall):** Es zählt der letzte Tag der Leistung, ohne Angabe das Rechnungsdatum. Eine Leistung vom
+  28.11. gehört in den November, auch wenn du die Rechnung erst im Dezember schreibst. Zahlt der Kunde vor der Leistung,
+  zählt das Geld an dem Tag, an dem es ankommt.
+- **Ist-Versteuerung:** Hat dein Finanzamt sie genehmigt, setz den Haken „Ich versteuere nach Zahlungseingang“. Dann zählt der Tag, an dem
+  dein Kunde bezahlt, bei Teilzahlungen jeder Teil für sich. Hast du gewechselt, trag das Datum ein: Leistungen davor
+  zählen weiter nach der alten Regel. Den Wechsel hält Belegbaum im Protokoll fest.
+- **EU-Kunden:** Lieferungen (41) zählen mit dem Rechnungsdatum, spätestens im Monat nach der Lieferung, Leistungen (21) mit dem
+  Leistungsdatum. Das gilt auch bei Ist-Versteuerung.
+- **Gutschriften und Skonto** mindern die Umsatzsteuer in dem Zeitraum, in dem sie anfallen. Der frühere Zeitraum bleibt, wie er war. Bei
+  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast.
+- **Vorsteuer:** Es zählt das Datum der Ausgabe, auch wenn du noch nicht bezahlt hast.
+- **Umsatzsteuer-Fall der Ausgabe:** Bei Leistungen aus dem Ausland, etwa Hosting oder Software, steht oft keine Umsatzsteuer auf der
+  Rechnung. Du schuldest sie dann selbst und ziehst sie meist im selben Zug als Vorsteuer ab. Wähl den passenden Fall, dann trägt
+  Belegbaum beides ein. Empfangene E-Rechnungen setzen den Fall nicht von selbst; der Bericht nennt, wie viele fehlen.
+- **Kleinunternehmer:** Vorsteuer zählt nicht. Steuer, die du als Leistungsempfänger schuldest, steht trotzdem im Bericht.
+
+| Kennzahl | Woher die Zahl kommt |
+|---|---|
+| 81, 86, 35/36 | Rechnungen mit 19 %, 7 % und anderen Sätzen |
+| 41 | innergemeinschaftliche Lieferungen |
+| 21 | Reverse Charge an Unternehmen in der EU |
+| 60 | Reverse Charge an Kunden in Deutschland |
+| 45 | Reverse Charge an Kunden außerhalb der EU |
+| 43, 48 | Ausfuhren; steuerfreie Umsätze als Kleinunternehmer |
+| 46/47, 84/85 | Ausgaben mit § 13b: aus der EU, alle anderen |
+| 89, 93 | Waren aus der EU zu 19 % und 7 % |
+| 66 | Vorsteuer aus gewöhnlichen Ausgaben |
+| 61, 62, 67 | Vorsteuer aus EU-Waren, Einfuhr und § 13b |
+| 83 | was du zahlst; mit Minus bekommst du es zurück |
+
+**Bitte prüfen:** Über der Tabelle nennt der Bericht, was er nicht zuordnen kann. Bei Positionen mit 0 % auf einer gewöhnlichen
+Rechnung kennt er den Grund nicht (etwa Photovoltaik, Kennzahl 87) und lässt sie weg. Ebenso nennt er Zahlungen ohne ausgestellte Rechnung und
+Belege ohne Wechselkurs.
+
+**Nicht enthalten:** Sondervorauszahlung (39), falsch ausgewiesene Steuer (69), private Nutzung, Forderungsausfälle und
+Berichtigungen nach § 15a UStG. Mahngebühren zählen nicht als Umsatz. Ob eine Vorsteuer abziehbar ist, prüft Belegbaum nicht.
+
+Durchgerechnet für November, Soll-Versteuerung: Du stellst 1.000 € netto mit 19 % in Rechnung (81: 1.000 €, Steuer 190,00 €). Ein
+Hoster aus Irland berechnet dir 60 € ohne Umsatzsteuer (46: 60 €, 47: 11,40 €, 67: 11,40 €). Papier kostet 119 €, davon 19 €
+Vorsteuer (66: 19,00 €). In Kennzahl 83 stehen 190,00 € + 11,40 € − 11,40 € − 19,00 € = 171,00 €. Bei Ist-Versteuerung
+stünden die 190 € erst in dem Monat, in dem dein Kunde bezahlt.
+
+Der Vordruck will die Bemessungsgrundlage in vollen Euro und rechnet die Steuer für 19 % und 7 % daraus. Ein paar Cent Abstand
+zum Umsatzsteuer-Bericht sind deshalb richtig.
+
+Quellen: [§ 13](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 13b](https://www.gesetze-im-internet.de/ustg_1980/__13b.html),
+[§ 15](https://www.gesetze-im-internet.de/ustg_1980/__15.html), [§ 17](https://www.gesetze-im-internet.de/ustg_1980/__17.html),
+[§ 18b](https://www.gesetze-im-internet.de/ustg_1980/__18b.html) und [§ 20 UStG](https://www.gesetze-im-internet.de/ustg_1980/__20.html),
+Vordruck USt 1 A mit Anleitung USt 1 E für
+[2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7)
+(BMF-Schreiben vom 29.12.2025) und
+[2027](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2026-12-22-vordruckmuster-USt-voranmeldung-2027.pdf?__blob=publicationFile&v=5)
+(BMF-Schreiben vom 18.12.2026), gelesen am 29.12.2026.
 
 ### Skonto im Einzelnen
 

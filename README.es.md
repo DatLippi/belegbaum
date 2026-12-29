@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:e3d35401f115 -->
+<!-- translated-from: README.md sha256:aaf9ab91df8f -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -57,8 +57,9 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
   cuáles faltan. **Proyectos, tareas y registro de tiempo**, facturables.
 - **Herramientas GoBD**: cadena de hashes, archivo de documentos de escritura única, bloqueo de períodos, comprobación de
   integridad, exportación de auditoría y una plantilla para la documentación del procedimiento.
-- **Pequeñas empresas (§ 19 UStG)**, **descuento por pronto pago (Skonto)** con la corrección del IVA, **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas del formulario
-  oficial y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
+- **Pequeñas empresas (§ 19 UStG)**, **descuento por pronto pago (Skonto)** con la corrección del IVA, **cifras para la declaración previa del IVA**
+  (Umsatzsteuer-Voranmeldung) y **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas de los formularios
+  oficiales y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
   CSV, generador de informes.
 - **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional.
 - **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.
@@ -66,9 +67,9 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
 
 ## Qué no es Belegbaum
 
-- **No es contabilidad financiera.** No hay contabilidad por partida doble, ni EÜR (cuenta de resultados por criterio de
-  caja), ni declaración previa del IVA, ni cuentas anuales. Ese trabajo lo hace un programa de contabilidad o la asesoría
-  fiscal.
+- **No es contabilidad financiera.** No hay contabilidad por partida doble, ni EÜR terminada (cuenta de resultados por
+  criterio de caja), ni cuentas anuales, y no se envía nada a Hacienda. Las cifras de la declaración previa del IVA las introduces
+  tú en ELSTER. Del resto se encarga un programa de contabilidad o la asesoría fiscal.
 - **Sin PEPPOL**: las facturas electrónicas circulan por archivo, correo o buzón.
 - **Ningún procedimiento certificado ni auditado**, véase [Aviso legal](#aviso-legal).
 

@@ -492,8 +492,8 @@ export function enableKanbanDnD(root, onDrop) {
 /**
  * Lists as cards on phones (CSS `table.stack`, app.css): writes the column heading to every cell as
  * data-label, so that it stays readable without a header row. The first cell with <strong> becomes the card title, a
- * cell
- * with a checkbox moves to the corner. A total row (tfoot) becomes the last card. Rows with colspan (empty list) stay as they are.
+ * cell with a checkbox moves to the corner. A total row (tfoot) becomes the last card and shows no empty columns; with
+ * `stack-sparse` no card does. Rows with colspan (empty list) stay as they are.
  * @param {ParentNode} root
  */
 export function labelStackTables(root) {
@@ -505,7 +505,7 @@ export function labelStackTables(root) {
       tr.dataset.stacked = '1';
       let titled = cells.some((td) => td.classList.contains('stack-title'));
       cells.forEach((td, i) => {
-        if (tr.parentElement?.tagName === 'TFOOT' && !td.textContent.trim()) return; // column without a total: hidden by CSS
+        if ((tr.parentElement?.tagName === 'TFOOT' || table.classList.contains('stack-sparse')) && !td.textContent.trim()) return; // column without a value: hidden by CSS
         if (td.querySelector('input[type="checkbox"]')) td.classList.add('stack-check');
         else if (td.classList.contains('stack-title')) return;
         else if (!titled && td.querySelector('strong')) { td.classList.add('stack-title'); titled = true; }

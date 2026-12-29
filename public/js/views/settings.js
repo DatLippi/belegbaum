@@ -183,6 +183,22 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.vat_return.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.vat_return.preview')}</p>
+      <form id="vat-return-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="vat_return_report" style="width:auto" ${c.vat_return_report ? 'checked' : ''}> ${at('settings.vat_return.enabled')}</label></div>
+        <p class="muted" style="max-width:75ch">${at('settings.vat_return.effect')}</p>
+        <div class="field"><label class="inline"><input type="checkbox" name="vat_on_receipts" style="width:auto" ${c.vat_on_receipts ? 'checked' : ''}> ${at('settings.vat_return.receipts')}</label></div>
+        <div class="form-row" id="vat-receipts-period" ${c.vat_on_receipts ? '' : 'hidden'}>
+          <div class="field"><label for="vat-receipts-from">${at('settings.small.from')}</label><input type="date" id="vat-receipts-from" name="vat_on_receipts_from" value="${c.vat_on_receipts_from || ''}"></div>
+          <div class="field"><label for="vat-receipts-until">${at('settings.small.until')}</label><input type="date" id="vat-receipts-until" name="vat_on_receipts_until" value="${c.vat_on_receipts_until || ''}"></div>
+        </div>
+        <p class="muted" style="max-width:75ch">${at('settings.vat_return.receipts_hint')}</p>
+        <p class="muted">${at('settings.small.sources')} <a href="https://www.gesetze-im-internet.de/ustg_1980/__13.html" target="_blank" rel="noopener noreferrer">§ 13 UStG</a>, <a href="https://www.gesetze-im-internet.de/ustg_1980/__20.html" target="_blank" rel="noopener noreferrer">§ 20 UStG</a></p>
+        <button class="btn primary" type="submit">${at('common.action.save')}</button>
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.discount.title')}</h2></div>
       <p class="muted" style="max-width:75ch">${at('settings.discount.preview')}</p>
       <form id="discount-form">
@@ -375,6 +391,20 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { cash_basis_report: enabled });
       ctx.company.cash_basis_report = enabled;
       toast(at(enabled ? 'settings.cash.toast.on' : 'settings.cash.toast.off'), 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  const receiptsSwitch = /** @type {HTMLInputElement} */ ($('#vat-return-form [name=vat_on_receipts]', body));
+  receiptsSwitch.onchange = () => { $('#vat-receipts-period', body).hidden = !receiptsSwitch.checked; };
+  $('#vat-return-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    const enabled = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=vat_return_report]')).checked;
+    try {
+      await api.put('/settings/company', { ...formToObject(e.target), vat_return_report: enabled, vat_on_receipts: receiptsSwitch.checked });
+      ctx.company.vat_return_report = enabled;
+      toast(at(enabled ? 'settings.vat_return.toast.on' : 'settings.vat_return.toast.off'), 'success');
+      renderCompany(body, ctx);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -1432,7 +1462,7 @@ async function renderPaymentsSettings(body, container) {
   });
 }
 
-const DATEV_REASONS = { tax_rate: 'settings.export.datev_skip.tax_rate', currency: 'settings.export.datev_skip.currency', vat_id: 'settings.export.datev_skip.vat_id', vat_payment: 'settings.export.datev_skip.vat_payment', country: 'settings.export.datev_skip.country', split: 'settings.export.datev_skip.split', total: 'settings.export.datev_skip.total' };
+const DATEV_REASONS = { tax_rate: 'settings.export.datev_skip.tax_rate', currency: 'settings.export.datev_skip.currency', vat_id: 'settings.export.datev_skip.vat_id', vat_payment: 'settings.export.datev_skip.vat_payment', country: 'settings.export.datev_skip.country', split: 'settings.export.datev_skip.split', import_vat: 'settings.export.datev_skip.import_vat', recipient_owes: 'settings.export.datev_skip.recipient_owes', total: 'settings.export.datev_skip.total' };
 
 /** What the downloaded DATEV batch contains, and which documents are missing from it and why. */
 function datevResult(check) {

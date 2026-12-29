@@ -214,6 +214,12 @@ EÜR-Übersicht (Vorschau, nicht steuerlich geprüft): `cash_basis_report: true`
 Ausgaben haben dafür `payment_date`: ein Datum = bezahlt, `null` = offen (`payment_open: true`). Fehlt das Feld beim Anlegen,
 zählt das Belegdatum, und die Übersicht weist darauf hin.
 
+Umsatzsteuer-Voranmeldung (Vorschau, nicht steuerlich geprüft): `vat_return_report: true` in den Firmeneinstellungen, dann
+`GET /api/reports/vat-return?period=2026-11` oder `period=2026-Q4`; `format=csv` liefert die einzelnen Belege. Ausgeschaltet
+antwortet der Endpunkt mit 409. `vat_on_receipts` stellt auf Ist-Versteuerung um, bei Bedarf mit `vat_on_receipts_from` und
+`vat_on_receipts_until`. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
+`import_vat` oder leer) und `vat_case_rate` (19 oder 7). Bei den ersten drei muss `tax_amount` 0 sein.
+
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
 (Zusatz in `address2`) und ist keine Pflicht.
 

@@ -7,6 +7,7 @@ import { categoryLabel } from './expenses.js';
 const TABS = [
   ['profit-loss', 'reports.tabs.profit_loss'],
   ['cash-basis', 'reports.tabs.cash'],
+  ['vat-return', 'reports.tabs.vat_return'],
   ['aged-receivables', 'reports.tabs.aged'],
   ['tax-summary', 'reports.tabs.tax'],
   ['sales-by-client', 'reports.tabs.sales'],
@@ -70,6 +71,91 @@ async function renderCashBasis(body, cur, year) {
   $('#cash-csv', body).onclick = () => downloadFile(`/reports/cash-basis?year=${d.year}&format=csv`, at('reports.cash.csv_name', { year: d.year })).catch((err) => toast(err.message, 'error'));
 }
 
+/** Years with a stored form for the advance VAT return, and the sources besides the form (src/vatReturn.js). */
+const VAT_RETURN_YEARS = [2026, 2027];
+const USTG = [['§ 13', '13'], ['§ 13b', '13b'], ['§ 15', '15'], ['§ 17', '17'], ['§ 18b', '18b'], ['§ 20', '20']];
+const VAT_SECTIONS = ['taxable', 'exempt', 'acquisitions', 'recipient', 'other', 'input'];
+/** Chosen period, kept while the app is open: whoever files quarterly does not want to choose the quarter again every time. */
+let vatPeriod = '';
+
+/** Months and quarters with a form up to the current one, newest first. */
+function vatPeriods() {
+  const [year, month] = todayIso().split('-').map(Number);
+  const months = [];
+  const quarters = [];
+  for (const y of VAT_RETURN_YEARS.filter((x) => x <= year).reverse()) {
+    for (let m = y === year ? month : 12; m >= 1; m--) {
+      months.push(`${y}-${String(m).padStart(2, '0')}`);
+      if (m % 3 === 1) quarters.push(`${y}-Q${(m + 2) / 3}`);
+    }
+  }
+  return { months, quarters };
+}
+
+/** Figures for the advance VAT return by field code of the official form, for copying by hand. */
+async function renderVatReturn(body) {
+  const { months, quarters } = vatPeriods();
+  const label = (p) => (p.includes('Q') ? at('reports.vat.quarter', { n: p.slice(6), year: p.slice(0, 4) }) : monthLabel(p));
+  // The return is due after the end of the period, so the last complete month comes first
+  if (!vatPeriod) vatPeriod = months.find((m) => m < todayIso().slice(0, 7)) || months[0];
+  const wanted = vatPeriod;
+  const d = (await api.get(`/reports/vat-return?period=${wanted}`)).data;
+  // Another period or tab was chosen while this one was loading
+  if (wanted !== vatPeriod || !$('#report-tabs [data-tab="vat-return"].active')) return;
+  const n = d.notices;
+  const list = (numbers) => numbers.slice(0, 10).join(', ') + (numbers.length > 10 ? ' …' : '');
+  const code = (c) => html`<strong>${c}</strong>`;
+  const row = (r) => html`<tr><td class="num">${r.line}</td><td class="stack-title">${at(`reports.vat.code.${r.code}`)}</td>
+    <td class="num">${r.base === null ? '' : code(r.code)}</td><td class="num">${r.base === null ? '' : number(r.base, 0)}</td>
+    <td class="num">${r.base === null ? code(r.code) : r.tax_code ? code(r.tax_code) : ''}</td><td class="num">${r.tax === null ? '' : money(r.tax, d.currency)}</td></tr>`;
+  const sum = (line, text, field, amount) => html`<tr class="total-row"><td class="num">${line}</td><td class="stack-title">${text}</td><td></td><td></td><td class="num">${field}</td><td class="num">${money(amount, d.currency)}</td></tr>`;
+  const t = d.totals;
+  const REASON = { currency: 'reports.vat.skip.currency', vat_id: 'reports.vat.skip.vat_id', country: 'reports.vat.skip.country' };
+  const notes = [
+    n.small_business && at('reports.vat.note.small'),
+    d.method === 'changed' && at('reports.vat.note.changed'),
+    n.unclear_zero.numbers.length && at('reports.vat.note.unclear', { total: money(n.unclear_zero.net, d.currency), list: list(n.unclear_zero.numbers) }),
+    ...Object.keys(REASON).map((reason) => {
+      const numbers = d.skipped.filter((s) => s.reason === reason).map((s) => s.number);
+      return numbers.length && at(REASON[reason], { list: list(numbers) });
+    }),
+    n.reverse_charge_unmarked && at('reports.vat.note.unmarked', { count: n.reverse_charge_unmarked }),
+    n.open_payments.count && at('reports.vat.note.payments', { count: n.open_payments.count, total: money(n.open_payments.total, d.currency) }),
+    n.credits_not_paid_out.length && at('reports.vat.note.credits', { list: list(n.credits_not_paid_out) }),
+    n.invoiced_later && at('reports.vat.note.later', { count: n.invoiced_later }),
+  ].filter(Boolean);
+  const link = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const options = (values) => values.map((p) => html`<option value="${p}" ${p === d.period ? 'selected' : ''}>${label(p)}</option>`);
+  body.innerHTML = html`
+    <div class="card card-pad">
+      <div class="section-title"><h2>${at('reports.vat.title', { period: label(d.period) })}</h2>
+        <div class="btn-group">
+          <select id="vat-period" style="width:auto" aria-label="${at('reports.vat.period')}"><optgroup label="${at('reports.vat.months')}">${options(months)}</optgroup><optgroup label="${at('reports.vat.quarters')}">${options(quarters)}</optgroup></select>
+          <button class="btn" id="vat-csv">${at('reports.vat.csv')}</button>
+        </div>
+      </div>
+      <p class="muted" style="max-width:75ch">${at('reports.vat.preview')} ${at(d.method === 'supplies' ? 'reports.vat.by_supplies' : 'reports.vat.by_receipts')}</p>
+      <p><span class="chip">${at(t.payable < 0 ? 'reports.vat.refund' : 'reports.vat.payable')} <strong>${money(Math.abs(t.payable), d.currency)}</strong></span></p>
+      ${notes.length ? html`<div class="export-note"><p><strong>${at('reports.cash.note.title')}</strong></p><ul>${notes.map((x) => html`<li>${x}</li>`)}</ul></div>` : ''}
+      <div class="table-wrap mt-24"><table class="vat-return stack stack-full stack-sparse">
+        <thead><tr><th class="num">${at('reports.cash.col.line')}</th><th>${at('reports.cash.col.name')}</th><th class="num">${at('reports.vat.col.code')}</th><th class="num">${at('reports.vat.col.base')}</th><th class="num">${at('reports.vat.col.code')}</th><th class="num">${at('reports.tax.col.tax')}</th></tr></thead>
+        ${VAT_SECTIONS.map((s) => [s, d.rows.filter((r) => r.section === s)]).filter(([, rows]) => rows.length).map(([s, rows]) => html`<tbody>
+          <tr class="group-row"><th colspan="6" scope="rowgroup">${at(`reports.vat.section.${s}`)}</th></tr>${rows.map(row)}</tbody>`)}
+        <tfoot>
+          ${sum(t.output_tax_line, at('reports.vat.sum_output'), '', t.output_tax)}
+          ${sum(t.payable_line, at('reports.vat.sum_payable'), t.payable_code, t.payable)}
+        </tfoot>
+      </table></div>
+      <p class="muted mt-16" style="max-width:75ch">${at('reports.vat.rounding')} ${at('reports.vat.missing')}</p>
+      <p class="muted mb-0">${at('reports.cash.sources')} ${link(d.form.source, at('reports.vat.source_form', { year: d.form.year }))}, ${USTG.map(([name, file], i) => html`${i ? ', ' : ''}${link(`https://www.gesetze-im-internet.de/ustg_1980/__${file}.html`, `${name} UStG`)}`)}</p>
+    </div>`;
+  /** @type {HTMLSelectElement} */ ($('#vat-period', body)).onchange = (e) => {
+    vatPeriod = /** @type {HTMLSelectElement} */ (e.target).value;
+    renderVatReturn(body).catch((err) => toast(err.message, 'error'));
+  };
+  $('#vat-csv', body).onclick = () => downloadFile(`/reports/vat-return?period=${d.period}&format=csv`, at('reports.vat.csv_name', { period: d.period })).catch((err) => toast(err.message, 'error'));
+}
+
 export async function renderReports(container, ctx) {
   let tab = 'profit-loss';
   const year = new Date().getFullYear();
@@ -79,7 +165,7 @@ export async function renderReports(container, ctx) {
 
   container.innerHTML = html`
     <div class="pill-tabs mb-0" id="report-tabs">
-      ${TABS.filter(([v]) => (v !== 'activity' || ctx.can('audit')) && (v !== 'cash-basis' || ctx.company.cash_basis_report)).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
+      ${TABS.filter(([v]) => (v !== 'activity' || ctx.can('audit')) && (v !== 'cash-basis' || ctx.company.cash_basis_report) && (v !== 'vat-return' || ctx.company.vat_return_report)).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
     </div>
     <div id="report-body" class="mt-16"></div>`;
 
@@ -92,6 +178,8 @@ export async function renderReports(container, ctx) {
         await renderBuilder(body, ctx);
       } else if (tab === 'cash-basis') {
         await renderCashBasis(body, cur, year);
+      } else if (tab === 'vat-return') {
+        await renderVatReturn(body);
       } else if (tab === 'profit-loss') {
         const d = (await api.get(`/reports/profit-loss?year=${year}`)).data;
         body.innerHTML = html`
@@ -136,7 +224,7 @@ export async function renderReports(container, ctx) {
                 <tr style="font-weight:700"><td colspan="2">${at('reports.tax.payable')}</td><td class="num">${money(d.totals.tax - d.expenseTax, cur)}</td></tr>
               </tfoot>
             </table></div>
-            <p class="muted mt-16 mb-0">${at('reports.tax.hint')}</p>
+            <p class="muted mt-16 mb-0" style="max-width:75ch">${at('reports.tax.hint')} ${at(ctx.company.vat_return_report ? 'reports.tax.hint_on' : 'reports.tax.hint_off')}</p>
           </div>`;
       } else if (tab === 'sales-by-client') {
         const d = (await api.get(`/reports/sales-by-client?from=${from}&to=${to}`)).data;

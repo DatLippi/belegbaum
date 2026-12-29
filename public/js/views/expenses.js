@@ -3,6 +3,7 @@ import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, empt
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { mountReceipts } from '../receipts.js';
+import { bindVatCase, showsVatCase, vatCaseFields } from '../vatCase.js';
 import '../i18n/locales/expenses.js';
 
 // Categories are stored as German values (API/database); only the display is translated.
@@ -55,7 +56,7 @@ function dayAfter(iso) {
   return todayIso(new Date(y, m - 1, d + 1));
 }
 
-function expenseForm(e = {}, clients = []) {
+function expenseForm(e = {}, clients = [], company = {}) {
   const catOptions = CATEGORIES.map((c) => html`<option value="${c}" ${e.category === c ? 'selected' : ''}>${categoryLabel(c)}</option>`);
   const clientOptions = clients.map((c) => html`<option value="${c.id}" ${String(c.id) === String(e.client_id) ? 'selected' : ''}>${c.name}</option>`);
   return html`
@@ -66,6 +67,7 @@ function expenseForm(e = {}, clients = []) {
         <div class="field"><label>${at('expenses.form.amount')}</label><input type="number" step="0.01" name="amount" value="${e.amount ?? ''}" required></div>
         <div class="field"><label>${at('expenses.form.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="${e.tax_amount ?? 0}"></div>
       </div>
+      ${showsVatCase(company, e) ? vatCaseFields(e) : ''}
       <div class="field"><label for="exp-paid">${at('expenses.form.paid')}</label><input type="date" id="exp-paid" name="payment_date" aria-describedby="exp-paid-hint" value="${paidValue(e)}">
         <small class="muted" id="exp-paid-hint">${at(e.id && !e.payment_date && !e.payment_open ? 'expenses.form.paid_assumed' : 'expenses.form.paid_hint')}</small></div>
       <div class="form-row-3">
@@ -98,7 +100,7 @@ export async function renderExpenses(container, ctx) {
       api.get('/expenses/drafts'),
     ]);
     const rows = res.data;
-    const open = (expense, opts = {}) => openExpenseModal(expense, clients, draw, { lock, ...opts });
+    const open = (expense, opts = {}) => openExpenseModal(expense, clients, draw, { lock, company: ctx.company, ...opts });
 
     container.innerHTML = html`
       <div class="toolbar">
@@ -310,16 +312,17 @@ function showEinvoice(expense) {
 /** What the mail says about the expense; the amount is on the receipt. Like an e-invoice it is unpaid until somebody says so. */
 const fromDraft = (d) => ({ vendor: d.sender_name || d.sender_address, notes: d.subject, expense_date: d.received_at ? todayIso(new Date(d.received_at)) : todayIso(), payment_open: true });
 
-function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null } = {}) {
+function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, company = {} } = {}) {
   const isEdit = !!expense;
   let saved = expense; // set as soon as the server knows the expense: another try only sends what is missing
   openModal({
     title: at(isEdit ? 'expenses.modal.edit_title' : draft ? 'expenses.modal.draft_title' : 'expenses.modal.new_title'),
     wide: true,
-    bodyHtml: expenseForm(expense || (draft ? fromDraft(draft) : {}), clients),
+    bodyHtml: expenseForm(expense || (draft ? fromDraft(draft) : {}), clients, company),
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'expenses.modal.create')}</button>`,
     onMount({ el, close, body }) {
       el.querySelector('[data-cancel]').onclick = close;
+      bindVatCase(body.querySelector('form'));
       const day = /** @type {HTMLInputElement} */ (body.querySelector('[name=expense_date]'));
       const paid = /** @type {HTMLInputElement} */ (body.querySelector('[name=payment_date]'));
       const noReceipt = /** @type {HTMLElement} */ (body.querySelector('#exp-no-receipt'));
@@ -343,6 +346,7 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null }
         data.tax_amount = Number(data.tax_amount) || 0;
         data.billable = form.querySelector('[name=billable]').checked;
         data.no_receipt = form.querySelector('[name=no_receipt]').checked;
+        if (data.vat_case_rate) data.vat_case_rate = Number(data.vat_case_rate);
         if (!data.client_id) data.client_id = null;
         if (!data.payment_date) data.payment_date = null;
         save.disabled = true;

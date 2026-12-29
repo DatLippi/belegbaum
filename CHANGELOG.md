@@ -8,6 +8,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Figures for the advance VAT return (Umsatzsteuer-Voranmeldung) by month or quarter, with the line numbers and field codes of the
+  official form for 2026 and 2027. You type them into ELSTER yourself; Belegbaum sends nothing. VAT is calculated on supplies or on
+  payments received (§ 20 UStG), also when you change the method during the year. Reverse charge, supplies within the EU
+  and exports have their own codes. The report names what it cannot assign, and a CSV lists the documents behind every figure.
+  Preview, not reviewed by a tax adviser, off by default (Settings → Company & numbering; `GET /api/reports/vat-return`).
+- VAT case on expenses and recurring expenses: services and goods from abroad for which you owe the VAT yourself, and import VAT
+  (`vat_case`, `vat_case_rate`). The field appears once the advance VAT return is switched on. The DATEV export posts such
+  expenses without a tax key, leaves out import VAT and names both.
 - GiroCode on invoice PDFs: your client scans the QR code with a banking app, and payee, IBAN, open amount and invoice number are
   filled in. It appears on open invoices in euro when the bank details contain a valid IBAN. On by default; switch it off under
   Settings → Payments & bank (`girocode` in `/api/settings/company`). Archived PDFs stay as they are.

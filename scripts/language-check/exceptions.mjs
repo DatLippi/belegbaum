@@ -226,9 +226,14 @@ export const exceptions = [
   },
 
   {
-    files: ['src/taxMode.js', 'src/cashBasis.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
+    files: ['src/taxMode.js', 'src/cashBasis.js', 'src/vatReturn.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
     reason: 'web addresses of the official sources for § 19 UStG',
+  },
+  {
+    files: ['src/vatReturn.js', 'src/migrations/0058_vat_return.js', 'src/openapi.js', 'README.md', 'CHANGELOG.md'],
+    words: ['umsatzsteuer', 'voranmeldung', 'kennzahl'],
+    reason: 'official name of the advance VAT return and of its field codes, and web addresses of the forms',
   },
   {
     files: ['src/cashDiscount.js'],
