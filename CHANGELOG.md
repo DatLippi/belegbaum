@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.12.0 – beta (2026-12-29)
+
 ### Added
 
 - Asset register (Anlagenverzeichnis) with depreciation: equal or declining amounts, at once up to €800 net, collective item
