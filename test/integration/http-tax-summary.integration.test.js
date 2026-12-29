@@ -159,6 +159,20 @@ test('a credit note takes the exchange rate of its invoice: both cancel out in t
   assert.deepEqual(skipped.map((s) => [s.number, s.reason]), [[bare.number, 'currency'], [bareCredit.number, 'currency']]);
 });
 
+test('changing the currency without a new rate drops the old exchange rate; other changes keep it', opts, async () => {
+  const inv = await post({ invoice_date: '2025-08-10', currency: 'USD', exchange_rate: 0.5, items: [line(200, 19)] });
+  const credit = (await a.post(`/api/invoices/${inv.id}/credit`, {})).data.data;
+  const put = async (body) => {
+    const res = await a.put(`/api/invoices/${credit.id}`, { items: [line(200, 19)], ...body });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    return [res.data.data.currency, Number(res.data.data.exchange_rate)];
+  };
+  assert.deepEqual(await put({}), ['USD', 0.5]);
+  assert.deepEqual(await put({ currency: 'USD' }), ['USD', 0.5]);
+  assert.deepEqual(await put({ currency: 'CHF', exchange_rate: 0.9 }), ['CHF', 0.9]);
+  assert.deepEqual(await put({ currency: 'EUR' }), ['EUR', 1]);
+});
+
 test('quotes do not know lines without the document discount', opts, async () => {
   const res = await a.post('/api/quotes', { client_id: client, discount: 10, items: [line(1000, 19, { discount_exempt: true })] });
   assert.equal(res.data.data.discount_total, 100);

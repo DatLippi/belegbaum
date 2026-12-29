@@ -109,6 +109,7 @@ Notable changes to Belegbaum. Every version has a tag and a
   basis overview left it out and named it. New credit notes take the rate of the invoice. Existing ones stay as they are: the DATEV
   check lists them under “foreign currency without an exchange rate”. If you have already handed over such a period, tell your
   tax adviser.
+- Changing the currency of an invoice or credit note kept the exchange rate of the old currency. Without a new rate it is now 1.
 
 ## 0.11.0 – beta (2026-12-29)
 
