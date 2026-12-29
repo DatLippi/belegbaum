@@ -104,6 +104,11 @@ Notable changes to Belegbaum. Every version has a tag and a
   with such a fee, tell your tax adviser.
 - A dunning fee on a deposit invoice was deducted from the final invoice together with the deposit, so the client got it back. The
   final invoice now deducts the deposit only. Invoices that already exist stay as they are.
+- A credit note for an invoice in a foreign currency got the exchange rate 1 instead of the rate of the invoice. The dashboard, the
+  VAT report and the report builder then counted it with a wrong amount; the DATEV export, the advance VAT return and the cash
+  basis overview left it out and named it. New credit notes take the rate of the invoice. Existing ones stay as they are: the DATEV
+  check lists them under “foreign currency without an exchange rate”. If you have already handed over such a period, tell your
+  tax adviser.
 
 ## 0.11.0 – beta (2026-12-29)
 
