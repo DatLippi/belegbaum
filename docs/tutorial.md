@@ -9,7 +9,7 @@ richtige Seite und hebt den passenden Knopf hervor. Solange du an einem gezeigte
 Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
 zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
 „Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
-Fragen rund um die E-Rechnung beantworten die [Anleitungen](anleitungen/README.md).
+Fragen rund um E-Rechnung und Kontoauszug beantworten die [Anleitungen](anleitungen/README.md).
 
 In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 5 Schritten**
 (Firmendaten, Kunde, Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
@@ -415,7 +415,8 @@ DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
 
 ### Kontoauszüge im Einzelnen
 
-Belegbaum liest Kontoauszüge unter Finanzen → Bankabgleich → „Umsätze importieren“.
+Belegbaum liest Kontoauszüge unter Finanzen → Bankabgleich → „Umsätze importieren“. Wie du die Datei von deiner Bank bekommst,
+steht in der Anleitung [CAMT.053 öffnen](anleitungen/camt-053-oeffnen.md).
 
 - **CAMT.053 (XML):** Dieses Format hat feste Felder. Du ordnest keine Spalten zu und siehst nach der Dateiauswahl sofort Anzahl und
   Summen. In vielen Onlinebankings heißt es „CAMT“ oder „XML-Kontoauszug“. CAMT.052 (Umsätze des Tages) geht auch. Lädt deine Bank ein
