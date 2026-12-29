@@ -6,6 +6,7 @@ import { LOOKS, normalizeLook } from '../look.js';
 import { DATEV_ACCOUNTS } from '../datevAccounts.js';
 import { SNIPPET_FIELDS } from '../snippets.js';
 import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.js';
+import { startsApplyingToPast } from '../smallBusiness.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
 /** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
@@ -374,6 +375,11 @@ async function renderCompany(body, ctx) {
       smallSwitch.checked = true;
       smallSwitch.onchange?.(new Event('change'));
       /** @type {HTMLInputElement} */ ($('#small-until', body)).focus();
+      return;
+    }
+    const from = /** @type {HTMLInputElement} */ ($('#small-from', body));
+    if (startsApplyingToPast(c, { small_business: smallSwitch.checked, small_business_from: from.value }) && !(await confirmDialog(at('settings.small.past.question'), { danger: false, okLabel: at('settings.small.past.ok'), title: at('settings.small.past.title') }))) {
+      from.focus();
       return;
     }
     try {

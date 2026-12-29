@@ -51,6 +51,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- Small business (§ 19 UStG): if you switch the exemption on without a date under “Applies from”, or clear that date later,
+  Belegbaum asks before saving. The exemption then covers the past too, and the VAT report and the DATEV export leave out the
+  input tax of all earlier years. The API still accepts an empty date.
 - Settings and reports on the phone: wide tables are now cards, one per entry, instead of tables you push sideways. This covers
   exchange rates, mail log, e-invoice mailbox, team, API tokens, webhooks, custom fields, restores, error log, open items, sales
   by client, activity log and your own reports with three or more columns. In the dialog for roles and rights, the choice of
