@@ -13,27 +13,28 @@ Server.
 | Datei | Wofür |
 |---|---|
 | `docs/media/logo/belegbaum-logo-light.svg` | Zeichen mit Schriftzug auf hellem Grund |
-| `docs/media/logo/belegbaum-logo-dark.svg` | Zeichen mit Schriftzug auf Waldgrün und anderem dunklen Grund |
+| `docs/media/logo/belegbaum-logo-dark.svg` | Zeichen mit Schriftzug auf Nachtblau und anderem dunklen Grund |
 | `public/img/belegbaum-mark.svg` | Zeichen allein; die App färbt es über `--logo` in `public/css/app.css` |
-| `public/img/belegbaum-icon.svg` | weißes Zeichen auf grüner Kachel, für den Browser-Tab und quadratische Flächen |
+| `public/img/belegbaum-icon.svg` | weißes Zeichen auf nachtblauer Kachel, für den Browser-Tab und quadratische Flächen |
 
 - **Abstand:** Ringsum bleibt mindestens ein Viertel der Zeichenhöhe frei. Bei 32 px Höhe sind das 8 px.
 - **Kleinste Größe:** Kachel 16 px, Zeichen allein 16 px, Logo mit Schriftzug 20 px hoch. In 16, 32, 48 und 64 px sitzen die
   Kanten genau auf den Pixeln.
-- **Einfarbig:** Das Zeichen hat immer nur eine Farbe: Waldgrün auf hellem, Weiß auf dunklem Grund. Im Druck geht auch
+- **Einfarbig:** Das Zeichen hat immer nur eine Farbe: Nachtblau auf hellem, Weiß auf dunklem Grund. Im Druck geht auch
   Schwarz.
 
 ## Farben
 
 | Farbe | Wert | Wofür |
 |---|---|---|
-| Waldgrün | `#1d5b3e` | Zeichen, Flächen, Hauptknopf |
-| Tinte | `#1e2a24` | Schriftzug und Text auf hellem Grund |
-| Stein | `#f1efea` | heller Grund |
-| Weiß | `#ffffff` | Karten, Zeichen und Text auf Waldgrün |
+| Nachtblau | `#0f1728` | Zeichen, Schriftzug, Text, dunkle Flächen |
+| Königsblau | `#24407f` | Knöpfe und Links auf hellem Grund |
+| Apricot | `#ffc48a` | einzelne Hervorhebung, Knopf auf Nachtblau |
+| Nebel | `#f1f4f9` | heller Grund |
+| Weiß | `#ffffff` | Karten, Zeichen und Text auf Nachtblau |
 
-Grün, Blau, Gelb und Silbergrau stehen in der App für die Bereiche Verkauf, Finanzen, Arbeit und System. Das Logo trägt sie
-nicht. Orange bleibt offenen und überfälligen Beträgen vorbehalten.
+Apricot steht sparsam: in der App markiert es die offene Seite, auf der Projektseite den wichtigsten Knopf und einzelne Belege am
+Baum. Orange bleibt offenen und überfälligen Beträgen vorbehalten.
 
 ## Schrift
 
@@ -65,7 +66,7 @@ Belege und Mails an Kunden bleiben beim „Sie“.
 
 - Das Zeichen verzerren, drehen, umranden, mit Schatten oder Verlauf versehen oder mehrfarbig machen.
 - Das Zeichen ohne Boden oder ohne Stamm zeigen.
-- Das grüne Zeichen auf dunklen oder bunten Grund setzen; dort steht das weiße oder die Kachel.
+- Das nachtblaue Zeichen auf dunklen oder bunten Grund setzen; dort steht das weiße oder die Kachel.
 - Eine Zertifizierung, Rechtssicherheit, Nutzerzahlen oder Kundenstimmen nennen, die es nicht gibt.
 - Das Logo auf Rechnungen, PDFs oder im Kundenportal an die Stelle des Firmenlogos setzen. Dort steht das Logo der Firma, die
   Belegbaum benutzt.

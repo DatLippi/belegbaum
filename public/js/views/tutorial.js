@@ -183,7 +183,7 @@ async function latestIssued() {
 const stepT = (id, part) => at(`tutorial.step.${id}.${part}`);
 const chT = (id, part) => at(`tutorial.ch.${id}.${part}`);
 
-/** Square state marker of a step (Leitsystem: filled = done). */
+/** Square state marker of a step (filled = done). */
 function marker(state, n) {
   if (state === 'done') return html`<span class="tut-mark done" aria-label="${at('tutorial.state.done')}">${icon('check')}</span>`;
   if (state === 'locked') return html`<span class="tut-mark locked" aria-label="${at('tutorial.state.locked')}">${icon('lock')}</span>`;

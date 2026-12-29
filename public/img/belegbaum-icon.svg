@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Belegbaum icon (browser tab): the mark in white on forest green, redrawn so that it stays sharp at 16 px -->
-  <path fill="#1d5b3e" d="M0 0h32v32H0z"/>
+  <!-- Belegbaum icon (browser tab): the mark in white on night blue, redrawn so that it stays sharp at 16 px -->
+  <path fill="#0f1728" d="M0 0h32v32H0z"/>
   <path fill="#fff" fill-rule="evenodd" d="M8 4h10l6 6v10h-6v4h10v4H4v-4h10v-4H8zM12 10v2h8v-2zM16 14v2h4v-2z"/>
 </svg>

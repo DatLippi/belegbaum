@@ -50,15 +50,14 @@ Am Handy steht „Als Nächstes“ oben, alle Kapitel liegen in einer aufklappba
 
 ![Dashboard mit Kennzahlen, Diagramm und der Karte „Als Nächstes“](media/tutorial/01-dashboard.png)
 
-**Seitenleiste.** Links stehen alle Bereiche in vier Gruppen. In der Optik „Leitsystem“ hat jede Gruppe eine Farbe,
-die oben im Kopfband der Seite wiederkehrt:
+**Seitenleiste.** Das Quadrat in Apricot zeigt, wo du gerade bist. Die Bereiche stehen in vier Gruppen:
 
-| Gruppe | Farbe | Was drin ist |
-|---|---|---|
-| Verkauf | Grün | Rechnungen, Angebote, Wiederkehrend, Kunden, Produkte |
-| Finanzen | Blau | Zahlungen, Bankabgleich, Ausgaben, Mahnwesen |
-| Arbeit | Gelb | Projekte, Aufgaben, Zeiterfassung, Lieferanten |
-| System | Grau | Berichte, Archiv & GoBD, Einstellungen |
+| Gruppe | Was drin ist |
+|---|---|
+| Verkauf | Rechnungen, Angebote, Wiederkehrend, Kunden, Produkte |
+| Finanzen | Zahlungen, Bankabgleich, Ausgaben, Mahnwesen |
+| Arbeit | Projekte, Aufgaben, Zeiterfassung, Lieferanten |
+| System | Berichte, Archiv & GoBD, Einstellungen |
 
 Unter „Übersicht“ stehen Dashboard und Tutorial; die Zahl am Tutorial ist dein Fortschritt in Prozent. Wer das
 Tutorial nicht mehr braucht, nimmt es unten auf der Tutorial-Seite mit „Aus der Seitenleiste nehmen“ heraus; über das
@@ -69,7 +68,7 @@ Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens z
 
 ![Benutzermenü mit Sprache, Optik, Kundenportal, API-Dokumentation und Abmelden](media/tutorial/14-benutzermenue.png)
 
-**Benutzermenü** (Klick auf deinen Namen): Konto und Sicherheit, Sprache (Deutsch/English), Optik (Leitsystem oder
+**Benutzermenü** (Klick auf deinen Namen): Konto und Sicherheit, Sprache (Deutsch/English), Optik (Nachtblau oder
 Klassisch), Kundenportal, API-Dokumentation und Abmelden. Sprache und Optik gelten für dein Konto auf jedem Gerät.
 
 **Hilfe-Menü** (Fragezeichen): „Hilfe zu dieser Seite“ springt ins Tutorial-Kapitel, das die offene Seite erklärt.
@@ -535,7 +534,7 @@ Rechte unter Einstellungen → Team & Mandanten ändern.
 **Ich habe einen Schritt von Hand abgehakt und will ihn zurück.** Im Schritt „Wieder öffnen“ oder unten auf der
 Tutorial-Seite „Eigene Haken zurücksetzen“. Haken aus deinen Daten bleiben, weil sie aus den Daten kommen.
 
-**Die Oberfläche in einer anderen Optik.** Benutzermenü → Optik: „Leitsystem“ mit Bereichsfarben oder „Klassisch“.
+**Die Oberfläche in einer anderen Optik.** Benutzermenü → Optik: „Nachtblau“ oder „Klassisch“ mit kräftigerem Blau und Symbolen im Menü.
 
 ![Tutorial in der Optik „Klassisch“](media/tutorial/16-klassisch-tutorial.png)
 
