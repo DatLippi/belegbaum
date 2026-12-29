@@ -7,6 +7,7 @@ const path = require('path');
 const db = require('../db');
 const archive = require('../archive');
 const { forbidden } = require('../permissions');
+const { receiptType } = require('../expenseReceipts');
 const { translateError } = require('../errorMessages');
 const router = express.Router();
 
@@ -193,10 +194,10 @@ router.get('/archive/:entity/:id/:version/pdf', async (req, res) => {
   );
   if (!row) return res.status(404).json({ error: 'Archive version not found' });
   if (!row.pdf) return res.status(404).json({ error: 'No PDF is archived for this version' });
-  // Incoming invoices are stored in the original – as XML (XRechnung) or PDF (ZUGFeRD)
-  const isPdf = row.pdf.subarray(0, 1024).toString('latin1').includes('%PDF-');
-  res.setHeader('Content-Type', isPdf ? 'application/pdf' : 'application/xml; charset=utf-8');
-  res.setHeader('Content-Disposition', contentDisposition('attachment', `${row.number || 'beleg'}-v${row.version}.${isPdf ? 'pdf' : 'xml'}`));
+  // Incoming invoices and receipts are stored in the original – as XML (XRechnung), PDF or picture
+  const mime = receiptType(row.pdf);
+  res.setHeader('Content-Type', mime || 'application/xml; charset=utf-8');
+  res.setHeader('Content-Disposition', contentDisposition('attachment', `${row.number || 'beleg'}-v${row.version}.${mime ? mime.split('/')[1] : 'xml'}`));
   res.send(row.pdf);
 });
 

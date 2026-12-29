@@ -2,6 +2,7 @@ import { api, downloadFile } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
+import { mountReceipts } from '../receipts.js';
 import '../i18n/locales/expenses.js';
 
 // Categories are stored as German values (API/database); only the display is translated.
@@ -48,11 +49,18 @@ function changedFields(expense, data) {
   return Object.fromEntries(Object.entries(data).filter(([key]) => !same(key) || (key === 'payment_date' && !data[key] && !expense.payment_open)));
 }
 
+/** The day after an ISO date, in calendar days. */
+function dayAfter(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return todayIso(new Date(y, m - 1, d + 1));
+}
+
 function expenseForm(e = {}, clients = []) {
   const catOptions = CATEGORIES.map((c) => html`<option value="${c}" ${e.category === c ? 'selected' : ''}>${categoryLabel(c)}</option>`);
   const clientOptions = clients.map((c) => html`<option value="${c.id}" ${String(c.id) === String(e.client_id) ? 'selected' : ''}>${c.name}</option>`);
   return html`
     <form id="expense-form">
+      <div class="field receipts" id="exp-receipts"></div>
       <div class="form-row-3">
         <div class="field"><label>${at('common.field.date')}</label><input type="date" name="expense_date" value="${(e.expense_date || todayIso()).slice(0, 10)}"></div>
         <div class="field"><label>${at('expenses.form.amount')}</label><input type="number" step="0.01" name="amount" value="${e.amount ?? ''}" required></div>
@@ -67,37 +75,64 @@ function expenseForm(e = {}, clients = []) {
       </div>
       <div class="field"><label>${at('expenses.form.client')}</label><select name="client_id"><option value="">${at('expenses.form.none_client')}</option>${clientOptions}</select></div>
       <div class="field"><label class="inline"><input type="checkbox" name="billable" style="width:auto" ${e.billable ? 'checked' : ''}> ${at('expenses.form.billable')}</label></div>
+      <div class="field" id="exp-no-receipt"><label class="inline"><input type="checkbox" name="no_receipt" style="width:auto" ${e.no_receipt ? 'checked' : ''}> ${at('expenses.form.no_receipt')}</label></div>
       <div class="field"><label>${at('expenses.form.notes')}</label><textarea name="notes">${e.notes}</textarea></div>
     </form>`;
 }
 
 export async function renderExpenses(container, ctx) {
   const cur = ctx.company.currency;
+  const lock = ctx.company.lock_date ? String(ctx.company.lock_date).slice(0, 10) : '';
+  // Receipts can only be added after the lock date, so only those are listed as missing
+  const missingFilter = `receipt=missing${lock ? `&from=${dayAfter(lock)}` : ''}`;
   let q = '';
+  let onlyMissing = false;
   const clients = (await api.get('/clients')).data;
 
   const draw = async () => {
     container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
-    const res = await api.get(`/expenses${q ? '?q=' + encodeURIComponent(q) : ''}`);
+    const query = [q ? `q=${encodeURIComponent(q)}` : '', onlyMissing ? missingFilter : ''].filter(Boolean).join('&');
+    const [res, missing, drafts] = await Promise.all([
+      api.get(`/expenses${query ? `?${query}` : ''}`),
+      api.get(`/expenses?${missingFilter}&limit=1`),
+      api.get('/expenses/drafts'),
+    ]);
     const rows = res.data;
+    const open = (expense, opts = {}) => openExpenseModal(expense, clients, draw, { lock, ...opts });
 
     container.innerHTML = html`
       <div class="toolbar">
         <input class="search" id="exp-search" placeholder="${at('expenses.list.search_ph')}" value="${q}">
+        <div class="pill-tabs">
+          <button data-receipts="all" class="${onlyMissing ? '' : 'active'}" aria-pressed="${!onlyMissing}">${at('expenses.list.all')}</button>
+          <button data-receipts="missing" class="${onlyMissing ? 'active' : ''}" aria-pressed="${onlyMissing}">${at('expenses.list.missing', { count: missing.count })}</button>
+        </div>
         <div style="flex:1"></div>
         <span class="chip">${at('expenses.list.total')} <strong>${money(res.total, cur)}</strong></span>
         <button class="btn" id="import-einvoice" title="${at('expenses.list.import_title')}">${at('expenses.list.import')}</button>
         <input type="file" id="einvoice-file" accept=".xml,.pdf,application/xml,text/xml,application/pdf" hidden>
         <button class="btn primary" id="new-exp">${icon('plus')} ${at('expenses.list.new')}</button>
       </div>
-      <div class="card"><div class="table-wrap"><table class="stack">
+      ${drafts.data.length ? html`<div class="card card-pad" id="exp-drafts">
+        <div class="section-title"><h2>${at('expenses.drafts.title', { count: drafts.data.length })}</h2></div>
+        <p class="muted mt-0">${at('expenses.drafts.intro')}</p>
+        <ul class="expense-drafts">${drafts.data.map((d) => html`<li>
+          <div><strong>${d.subject || d.files[0].filename}</strong><br>
+            <span class="muted">${[d.sender_name || d.sender_address, date(d.received_at || d.created_at), at(d.files.length === 1 ? 'expenses.drafts.file' : 'expenses.drafts.files', { count: d.files.length })].filter(Boolean).join(' · ')}</span></div>
+          <div class="btn-group"><button class="btn" data-dismiss="${d.id}">${at('expenses.drafts.dismiss')}</button><button class="btn primary" data-draft="${d.id}">${at('expenses.drafts.accept')}</button></div>
+        </li>`)}</ul>
+      </div>` : ''}
+      ${onlyMissing && lock ? html`<p class="muted">${at('expenses.list.missing_locked', { date: date(lock) })}</p>` : ''}
+      <div class="card" id="exp-list"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('common.field.date')}</th><th>${at('common.field.vendor')}</th><th>${at('common.field.category')}</th><th>${at('common.field.client')}</th><th class="num">${at('expenses.list.col.tax')}</th><th class="num">${at('common.field.amount')}</th><th></th></tr></thead>
         <tbody>
           ${rows.length ? rows.map((e) => html`
             <tr>
               <td>${date(e.expense_date)}${e.payment_open ? html` <span class="badge sent" style="margin-inline-start:6px">${at('expenses.list.open')}</span>` : ''}</td>
               <td><strong>${e.vendor || '–'}</strong>${e.document_number ? html` <span class="muted">${e.document_number}</span>` : ''}
-                ${e.einvoice ? html` <button class="badge converted" data-einvoice="${e.id}" title="${at('expenses.list.einvoice_show')}">${at('expenses.list.einvoice')}</button>` : ''}</td>
+                ${e.einvoice ? html` <button class="badge converted" data-einvoice="${e.id}" title="${at('expenses.list.einvoice_show')}">${at('expenses.list.einvoice')}</button>` : ''}
+                ${e.receipt_count ? html` <button class="badge neutral" data-receipt="${e.id}" title="${at('expenses.list.receipt_show')}">${at(e.receipt_count === 1 ? 'expenses.list.receipt' : 'expenses.list.receipts', { count: e.receipt_count })}</button>` : ''}
+                ${e.receipt_missing && onlyMissing ? html` <button class="badge draft" data-receipt="${e.id}">${at('expenses.list.receipt_add')}</button>` : ''}</td>
               <td>${e.category ? html`<span class="badge neutral">${categoryLabel(e.category)}</span>` : ''}</td>
               <td>${e.client_name || '–'}</td>
               <td class="num">${money(e.tax_amount, cur)}</td>
@@ -106,7 +141,7 @@ export async function renderExpenses(container, ctx) {
                 <button class="btn ghost sm" data-edit="${e.id}">${icon('edit', at('common.action.edit'))}</button>
                 <button class="btn ghost sm" data-del="${e.id}">${icon('trash', at('common.action.delete'))}</button>
               </td>
-            </tr>`) : html`<tr><td colspan="7">${emptyState(at('expenses.list.empty'), {
+            </tr>`) : html`<tr><td colspan="7">${onlyMissing ? emptyState(at('expenses.list.missing_none')) : emptyState(at('expenses.list.empty'), {
             illustration: 'expense',
             valueProp: at('common.empty.value.expenses'),
             actionHtml: html`<button class="btn primary" id="new-exp-empty">${icon('plus')} ${at('expenses.list.new')}</button>`,
@@ -120,7 +155,27 @@ export async function renderExpenses(container, ctx) {
       clearTimeout(window.__expT);
       window.__expT = setTimeout(draw, 350);
     };
-    $('#new-exp', container).onclick = () => openExpenseModal(null, clients, draw);
+    $('#new-exp', container).onclick = () => open(null);
+    $$('[data-receipts]', container).forEach((b) => {
+      b.onclick = () => {
+        onlyMissing = b.dataset.receipts === 'missing';
+        draw();
+      };
+    });
+    $$('[data-draft]', container).forEach((b) => {
+      b.onclick = () => open(null, { draft: drafts.data.find((d) => d.id === Number(b.dataset.draft)) });
+    });
+    $$('[data-dismiss]', container).forEach((b) => {
+      b.onclick = async () => {
+        if (!(await confirmDialog(at('expenses.drafts.confirm_dismiss'), { okLabel: at('expenses.drafts.dismiss') }))) return;
+        try {
+          await api.del(`/expenses/drafts/${b.dataset.dismiss}`);
+        } catch (e) {
+          toast(e.message, 'error');
+        }
+        draw();
+      };
+    });
     const fileInput = /** @type {HTMLInputElement} */ ($('#einvoice-file', container));
     $('#import-einvoice', container).onclick = () => fileInput.click();
     fileInput.onchange = () => {
@@ -131,8 +186,8 @@ export async function renderExpenses(container, ctx) {
     $$('[data-einvoice]', container).forEach((b) => {
       b.onclick = () => showEinvoice(rows.find((r) => r.id === Number(b.dataset.einvoice)));
     });
-    $$('[data-edit]', container).forEach((b) => {
-      b.onclick = () => openExpenseModal(rows.find((r) => r.id === Number(b.dataset.edit)), clients, draw);
+    $$('[data-edit], [data-receipt]', container).forEach((b) => {
+      b.onclick = () => open(rows.find((r) => r.id === Number(b.dataset.edit || b.dataset.receipt)));
     });
     $$('[data-del]', container).forEach((b) => {
       b.onclick = async () => {
@@ -252,38 +307,67 @@ function showEinvoice(expense) {
   });
 }
 
-function openExpenseModal(expense, clients, onSaved) {
+/** What the mail says about the expense; the amount is on the receipt. Like an e-invoice it is unpaid until somebody says so. */
+const fromDraft = (d) => ({ vendor: d.sender_name || d.sender_address, notes: d.subject, expense_date: d.received_at ? todayIso(new Date(d.received_at)) : todayIso(), payment_open: true });
+
+function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null } = {}) {
   const isEdit = !!expense;
+  let saved = expense; // set as soon as the server knows the expense: another try only sends what is missing
   openModal({
-    title: at(isEdit ? 'expenses.modal.edit_title' : 'expenses.modal.new_title'),
+    title: at(isEdit ? 'expenses.modal.edit_title' : draft ? 'expenses.modal.draft_title' : 'expenses.modal.new_title'),
     wide: true,
-    bodyHtml: expenseForm(expense || {}, clients),
+    bodyHtml: expenseForm(expense || (draft ? fromDraft(draft) : {}), clients),
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'expenses.modal.create')}</button>`,
     onMount({ el, close, body }) {
       el.querySelector('[data-cancel]').onclick = close;
       const day = /** @type {HTMLInputElement} */ (body.querySelector('[name=expense_date]'));
       const paid = /** @type {HTMLInputElement} */ (body.querySelector('[name=payment_date]'));
+      const noReceipt = /** @type {HTMLElement} */ (body.querySelector('#exp-no-receipt'));
+      const receipts = mountReceipts(body.querySelector('#exp-receipts'), {
+        expense,
+        draft,
+        locked: isEdit && !!lock && String(expense.expense_date).slice(0, 10) <= lock,
+        onChange: (count) => { noReceipt.hidden = count > 0 || !!(expense && expense.einvoice); },
+        onRemoved: onSaved,
+      });
       // As long as nobody stated a payment day, the suggestion follows the document date
-      let follow = !isEdit || (!expense.payment_date && !expense.payment_open);
+      let follow = isEdit ? !expense.payment_date && !expense.payment_open : !draft;
       paid.onchange = () => { follow = false; };
       day.onchange = () => { if (follow) paid.value = day.value; };
-      el.querySelector('[data-save]').onclick = async () => {
+      const save = /** @type {HTMLButtonElement} */ (el.querySelector('[data-save]'));
+      save.onclick = async () => {
         const form = body.querySelector('form');
         if (!form.reportValidity()) return;
         const data = formToObject(form);
         data.amount = Number(data.amount);
         data.tax_amount = Number(data.tax_amount) || 0;
         data.billable = form.querySelector('[name=billable]').checked;
+        data.no_receipt = form.querySelector('[name=no_receipt]').checked;
         if (!data.client_id) data.client_id = null;
         if (!data.payment_date) data.payment_date = null;
+        save.disabled = true;
+        await receipts.ready();
+        // With a receipt the question does not arise: leave the stored answer alone
+        if (noReceipt.hidden) delete data.no_receipt;
+        const first = !saved;
         try {
-          isEdit ? await api.put(`/expenses/${expense.id}`, changedFields(expense, data)) : await api.post('/expenses', data);
-          toast(at(isEdit ? 'expenses.toast.updated' : 'expenses.toast.created'), 'success');
-          close();
-          onSaved();
+          if (saved) saved = (await api.put(`/expenses/${saved.id}`, changedFields(saved, data))).data;
+          else if (draft && receipts.draftFiles().length) saved = (await api.post(`/expenses/drafts/${draft.id}/accept`, { ...data, file_ids: receipts.draftFiles() })).data;
+          else saved = (await api.post('/expenses', data)).data;
         } catch (e) {
           toast(e.message, 'error');
+          save.disabled = false;
+          return;
         }
+        try {
+          await receipts.upload(saved.id);
+          toast(at(first ? 'expenses.toast.created' : 'expenses.toast.updated'), 'success');
+          close();
+        } catch (e) {
+          if (e.message) toast(at('expenses.receipts.upload_failed', { error: e.message }), 'error');
+          save.disabled = false;
+        }
+        onSaved();
       };
     },
   });

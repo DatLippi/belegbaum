@@ -19,7 +19,7 @@ const router = express.Router();
 const { httpError } = require('../errorHandler');
 const toBool = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
 
-const DEFAULTS = { enabled: false, host: '', port: 993, secure: true, username: '', folder: 'INBOX' };
+const DEFAULTS = { enabled: false, host: '', port: 993, secure: true, username: '', folder: 'INBOX', receipt_drafts: true };
 
 async function loadOrDefault(companyId) {
   const row = await einvoiceInbox.loadConfig(companyId);
@@ -36,6 +36,7 @@ function view(row) {
     username: row.username,
     password_set: !!row.password,
     folder: row.folder,
+    receipt_drafts: row.receipt_drafts,
     last_checked_at: row.last_checked_at,
     last_error: row.last_error,
     last_error_at: row.last_error_at,
@@ -58,17 +59,21 @@ router.put('/', async (req, res) => {
   const folder = b.folder !== undefined && String(b.folder).trim() ? String(b.folder).trim().slice(0, 255) : current.folder || 'INBOX';
   const secure = b.secure !== undefined ? toBool(b.secure) : current.secure;
   const enabled = b.enabled !== undefined ? toBool(b.enabled) : current.enabled;
+  const receiptDrafts = b.receipt_drafts !== undefined ? toBool(b.receipt_drafts) : current.receipt_drafts;
   const password = b.password === undefined || b.password === '' ? current.password : sealText(String(b.password));
   if (enabled && (!host || !username || !password)) {
     throw httpError(400, 'To activate, store host, username and password.');
   }
 
   await db.run(
-    `INSERT INTO einvoice_inboxes (company_id, enabled, host, port, secure, username, password, folder)
-     VALUES (?,?,?,?,?,?,?,?)
+    `INSERT INTO einvoice_inboxes (company_id, enabled, host, port, secure, username, password, folder, receipt_drafts)
+     VALUES (?,?,?,?,?,?,?,?,?)
      ON CONFLICT (company_id) DO UPDATE SET enabled=EXCLUDED.enabled, host=EXCLUDED.host, port=EXCLUDED.port,
-       secure=EXCLUDED.secure, username=EXCLUDED.username, password=EXCLUDED.password, folder=EXCLUDED.folder, updated_at=now()`,
-    req.company.id, enabled, host, port, secure, username, password, folder
+       secure=EXCLUDED.secure, username=EXCLUDED.username, password=EXCLUDED.password, folder=EXCLUDED.folder, receipt_drafts=EXCLUDED.receipt_drafts,
+       receipt_drafts_since=CASE WHEN EXCLUDED.receipt_drafts AND NOT einvoice_inboxes.receipt_drafts THEN now() ELSE einvoice_inboxes.receipt_drafts_since END,
+       receipt_drafts_uid=CASE WHEN EXCLUDED.receipt_drafts AND NOT einvoice_inboxes.receipt_drafts THEN NULL ELSE einvoice_inboxes.receipt_drafts_uid END,
+       updated_at=now()`,
+    req.company.id, enabled, host, port, secure, username, password, folder, receiptDrafts
   );
   await log(req.company.id, req.user.id, 'company', req.company.id, 'einvoice_inbox', `E-Rechnungs-Postfach ${enabled ? 'aktiviert' : 'gespeichert'} (${host || '–'})`);
   res.json({ data: view(await loadOrDefault(req.company.id)) });
@@ -93,7 +98,7 @@ router.post('/run', async (req, res) => {
   const result = await einvoiceInbox.checkInbox(req.company);
   if (result.error) throw httpError(502, `Connection to the mailbox failed: ${result.error}`);
   await log(req.company.id, req.user.id, 'company', req.company.id, 'einvoice_inbox_run',
-    `E-Rechnungs-Postfach manuell abgerufen: ${result.imported} erfasst, ${result.duplicates} bereits vorhanden, ${result.failed} nicht verarbeitbar`);
+    `E-Rechnungs-Postfach manuell abgerufen: ${result.imported} erfasst, ${result.drafts} als Entwurf, ${result.duplicates} bereits vorhanden, ${result.failed} nicht verarbeitbar`);
   res.json({ data: { ...result, config: view(await loadOrDefault(req.company.id)) } });
 });
 

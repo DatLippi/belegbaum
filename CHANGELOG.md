@@ -8,6 +8,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Receipts on expenses: attach PDFs and pictures when you record or edit an expense, on the phone straight from the camera. The file is
+  stored unchanged in the GoBD archive and stays there if you remove it from the expense (`/api/expenses/{id}/receipts`).
+  Photos taken in the app are scaled down and lose their location data before that.
+- Expenses without a receipt: a filter with their number above the list. Expenses that have no receipt of their own, such as rent
+  under a contract, can be marked (`receipt=missing` and `no_receipt` in `/api/expenses`).
+- The e-invoice mailbox can take over PDFs and pictures that are no e-invoice. They wait above the list of expenses as drafts until
+  you enter the amount or dismiss them; nothing is booked automatically (`/api/expenses/drafts`). For a mailbox that is already
+  set up, switch it on under Settings → E-invoice mailbox.
 - Bank statements in the format CAMT.053 (and CAMT.052): no columns to assign. A collective credit is split into its payments when
   the file names them. Bookings that are still pending or in another currency are reported and left out (`xml` in
   `POST /api/banks/import`).

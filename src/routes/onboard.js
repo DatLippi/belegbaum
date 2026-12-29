@@ -17,6 +17,7 @@ const archive = require('../archive');
 const { requireAuth } = require('../auth');
 const { isFullRole, assertCan } = require('../permissions');
 const { businessToday, addDays, assertPeriodOpen, log } = require('../utils');
+const { everArchived } = require('../expenseReceipts');
 const router = express.Router();
 
 const DEMO_MODULES = ['clients', 'products', 'invoices', 'expenses'];
@@ -249,7 +250,7 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   for (const id of await demoIds(company.id, 'expense')) {
     const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', id, company.id);
     if (!e) { await forget('expense', id); continue; }
-    if (e.einvoice || !isOpen(e.expense_date)) { kept++; continue; }
+    if (e.einvoice || (await everArchived(company.id, e.id)) || !isOpen(e.expense_date)) { kept++; continue; }
     await db.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, company.id);
     await log(company.id, req.user.id, 'expense', e.id, 'deleted', 'Beispielausgabe gelöscht');
     await forget('expense', id);

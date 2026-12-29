@@ -200,7 +200,7 @@ Protokoll jeder Firma, in der das Konto Mitglied ist.
   Rotation gibt es nicht; im Container übernimmt das Docker bzw. journald.
 - Serverfehler erscheinen gruppiert unter *Einstellungen → System & Fehler* (Instanz-Admin) bzw.
   `GET /api/monitoring/errors`; optional zusätzlich an Sentry (`SENTRY_DSN`).
-- Das GoBD-Archiv wächst nur: Jede Belegversion enthält ihr PDF, empfangene E-Rechnungen liegen als Original darin
+- Das GoBD-Archiv wächst nur: Jede Belegversion enthält ihr PDF, empfangene E-Rechnungen und Belege zu Ausgaben liegen als Original darin
   (Upload bis 15 MB). Speicher und Backups entsprechend bemessen.
 
 ## E-Rechnung
@@ -212,6 +212,8 @@ Protokoll jeder Firma, in der das Konto Mitglied ist.
 - **Empfangen:** per Upload unter *Ausgaben → E-Rechnung importieren* oder aus einem IMAP-Postfach je Firma
   (*Einstellungen → E-Rechnungs-Postfach*). Der Scheduler ruft es ab (Standard alle 30 Minuten), manuell
   `POST /api/einvoice-inbox/run`. Nicht verarbeitbare Anhänge erscheinen als Fehlschlag, das Original liegt im Archiv.
+  Mit „PDF und Bilder als Entwurf übernehmen“ werden Anhänge ohne E-Rechnung zu Entwürfen (höchstens 200 offene und rund
+  500 MB je Firma); ihre Dateien liegen bis zur Entscheidung in der Datenbank, danach nur noch die übernommenen im Archiv.
   Anmeldung nur mit Benutzername und Passwort (bei großen Mail-Anbietern ein App-Passwort). Ein Abruf liest erst die
   Kopfdaten der neuen Mails und lädt danach die Anhänge; die Mails bleiben ungelesen und im Postfach.
 - **Validierung:** Java und der Mustang-Validator werden nur für `npm run validate:einvoice` und in der CI gebraucht.

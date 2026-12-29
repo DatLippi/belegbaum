@@ -282,6 +282,27 @@ textarea { resize: vertical; min-height: 72px; }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .inline input[type="file"] { max-width: 100%; }
 
+/* Receipts of an expense: files as tiles, below them the buttons to add one */
+.receipts.drop { outline: 2px dashed var(--primary); outline-offset: 6px; }
+.receipt-tiles { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin: 0 0 10px; padding: 0; }
+.receipt-tiles:empty { display: none; }
+.receipt-tile { position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); min-width: 0; }
+.receipt-tile a { display: block; color: var(--text); text-decoration: none; font-size: 12px; }
+.receipt-tile a:hover .receipt-name { text-decoration: underline; }
+.receipt-tile img, .receipt-pdf { display: flex; align-items: center; justify-content: center; width: 100%; height: 104px; object-fit: cover; object-position: top; background: var(--panel-soft); color: var(--muted); font-weight: 700; }
+.receipt-name { display: block; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.receipt-tile .btn { position: absolute; top: 4px; inset-inline-end: 4px; justify-content: center; padding: 6px; background: var(--panel); border-color: var(--border); }
+.receipts small { display: block; margin-top: 8px; }
+/* Taking a photo needs a device that is held in the hand */
+.receipt-camera { display: none; }
+@media (pointer: coarse) { .receipt-camera { display: inline-flex; } .receipt-drop { display: none; } }
+/* Drafts from the mailbox above the list of expenses */
+#exp-drafts { margin-bottom: 16px; padding-bottom: 10px; }
+#exp-list td.stack-title { flex-wrap: wrap; }
+.expense-drafts { list-style: none; margin: 0; padding: 0; }
+.expense-drafts li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.expense-drafts li > div:first-child { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+
 /* Assigning the columns of a CSV file: field, column, sample value */
 .csv-columns { margin-bottom: 16px; }
 .csv-columns-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
@@ -637,6 +658,8 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .icon-user { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M2.5 14c0-3 2.4-4.8 5.5-4.8s5.5 1.8 5.5 4.8M8 7.5a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4'/%3E%3C/svg%3E"); }
 .icon-search { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='square'%3E%3Cpath d='M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10M10.7 10.7l3.5 3.5'/%3E%3C/svg%3E"); }
 .icon-help { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M6 6.2a2 2 0 1 1 2.9 1.8c-.6.3-.9.8-.9 1.4v.4M8 11.3v1'/%3E%3C/svg%3E"); }
+.icon-camera { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M1.5 4.5h3l1-2h5l1 2h3v9h-13zM8 6.3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5'/%3E%3C/svg%3E"); }
+.icon-clip { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M12.5 7.5l-5 5a2.8 2.8 0 0 1-4-4l6-6a1.9 1.9 0 0 1 2.7 2.7l-5.700 5.700a.9.9 0 0 1-1.300-1.300l4.800-4.800'/%3E%3C/svg%3E"); }
 .icon-refresh { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M14.5 8a6.5 6.5 0 0 1-4.5-11M14.5 8l-4.5 4.5'/%3E%3C/svg%3E"); }
 .icon-external-link { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='square'%3E%3Cpath d='M11 3.5h3v3M7 11V5a3 3 0 0 1 3-3h6v6M7 11l5-5'/%3E%3C/svg%3E"); }
 .menu-toggle .icon { width: 22px; height: 22px; vertical-align: middle; }

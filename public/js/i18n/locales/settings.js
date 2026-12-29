@@ -114,7 +114,7 @@ registerMessages('settings', {
 
     // E-invoice mailbox
     'inbox.title': 'E-Rechnungs-Postfach',
-    'inbox.intro': 'Holt E-Rechnungen regelmäßig aus einem IMAP-Postfach und erfasst sie als Ausgabe. Erkannt werden XRechnung-XML und ZUGFeRD-PDF im Anhang. Die Anmeldung läuft nur mit Benutzername und Passwort, bei Gmail oder Office 365 mit einem App-Passwort. Ein eigener Ordner nur für Eingangsrechnungen erspart Fehlschläge durch andere Mail.',
+    'inbox.intro': 'Holt E-Rechnungen regelmäßig aus einem IMAP-Postfach und erfasst sie als Ausgabe. Erkannt werden XRechnung-XML und ZUGFeRD-PDF im Anhang. Andere Belege legt Belegbaum auf Wunsch als Entwurf ab. Die Anmeldung läuft nur mit Benutzername und Passwort, bei Gmail oder Office 365 mit einem App-Passwort. Ein eigener Ordner nur für Eingangsrechnungen erspart Fehlschläge durch andere Mail.',
     'inbox.enabled': 'Aktiviert',
     'inbox.host': 'Server (IMAP)',
     'inbox.host_ph': 'z. B. imap.firma.de',
@@ -125,6 +125,8 @@ registerMessages('settings', {
     'inbox.password_set': 'Passwort gesetzt – leer lassen, um es nicht zu ändern',
     'inbox.folder': 'Ordner',
     'inbox.folder_ph': 'Standard: INBOX',
+    'inbox.receipt_drafts': 'PDF und Bilder als Entwurf übernehmen',
+    'inbox.receipt_drafts_hint': 'Anhänge ohne E-Rechnung warten dann unter Ausgaben, bis du sie übernimmst oder verwirfst. Gebucht wird nichts von selbst. Es zählen nur neue Mails.',
     'inbox.test': 'Verbindung testen',
     'inbox.run': 'Jetzt abrufen',
     'inbox.status_title': 'Status',
@@ -142,7 +144,7 @@ registerMessages('settings', {
     'inbox.toast.saved': 'Gespeichert',
     'inbox.toast.test_ok': 'Verbindung erfolgreich',
     'inbox.toast.test_failed': 'Verbindung fehlgeschlagen: {error}',
-    'inbox.toast.run_result': '{imported} erfasst, {duplicates} bereits vorhanden, {skipped} übersprungen, {failed} nicht verarbeitbar',
+    'inbox.toast.run_result': '{imported} erfasst, {drafts} als Entwurf, {duplicates} bereits vorhanden, {skipped} übersprungen, {failed} nicht verarbeitbar',
 
     'prices.title': 'Preise',
     'prices.lock': 'Preise sperren',
@@ -721,7 +723,7 @@ registerMessages('settings', {
 
     // E-invoice mailbox
     'inbox.title': 'E-invoice mailbox',
-    'inbox.intro': 'Regularly fetches e-invoices from an IMAP mailbox and records them as expenses. It reads XRechnung XML and ZUGFeRD PDF attachments. Sign-in works only with username and password, for Gmail or Office 365 with an app password. A dedicated folder for incoming invoices avoids failures from other mail.',
+    'inbox.intro': 'Regularly fetches e-invoices from an IMAP mailbox and records them as expenses. It reads XRechnung XML and ZUGFeRD PDF attachments. If you like, it keeps other receipts as drafts. Sign-in works only with username and password, for Gmail or Office 365 with an app password. A dedicated folder for incoming invoices avoids failures from other mail.',
     'inbox.enabled': 'Enabled',
     'inbox.host': 'Server (IMAP)',
     'inbox.host_ph': 'e.g. imap.company.com',
@@ -732,6 +734,8 @@ registerMessages('settings', {
     'inbox.password_set': 'Password set – leave empty to keep it unchanged',
     'inbox.folder': 'Folder',
     'inbox.folder_ph': 'Default: INBOX',
+    'inbox.receipt_drafts': 'Take over PDFs and pictures as drafts',
+    'inbox.receipt_drafts_hint': 'Attachments without an e-invoice then wait under Expenses until you take them over or dismiss them. Nothing is booked automatically. Only new mail counts.',
     'inbox.test': 'Test connection',
     'inbox.run': 'Fetch now',
     'inbox.status_title': 'Status',
@@ -749,7 +753,7 @@ registerMessages('settings', {
     'inbox.toast.saved': 'Saved',
     'inbox.toast.test_ok': 'Connection successful',
     'inbox.toast.test_failed': 'Connection failed: {error}',
-    'inbox.toast.run_result': '{imported} recorded, {duplicates} already present, {skipped} skipped, {failed} not processable',
+    'inbox.toast.run_result': '{imported} recorded, {drafts} as drafts, {duplicates} already present, {skipped} skipped, {failed} not processable',
 
     'prices.title': 'Prices',
     'prices.lock': 'Lock prices',

@@ -39,7 +39,7 @@ export default {
       ],
       list: [
         'Read e-invoices from vendors, as a file or from a mailbox',
-        'Expenses with receipts, also recurring',
+        'Expenses with receipts, photographed with your phone',
         'DATEV export (preview, not reviewed by a tax adviser)',
       ],
       picture: 'Dunning with one overdue invoice, days overdue, next level and fee',

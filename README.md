@@ -48,7 +48,8 @@ gives no legal or tax guarantees. The interface is in German and English, the do
 - **Payments**: manual, partial, from bank statements (CAMT.053 or CSV, with matching suggestions that
   name their reason), and online via Stripe or PayPal (**experimental**).
 - **Dunning** with levels, fees and late-payment interest.
-- **Expenses and suppliers**, also recurring. **Projects, tasks and time tracking**, billable on invoices.
+- **Expenses and suppliers**, also recurring. Take a photo of the receipt with your phone or collect receipts from a mailbox; a list
+  shows what is still missing. **Projects, tasks and time tracking**, billable on invoices.
 - **GoBD tools**: hash chain, write-once document archive, period lock, integrity check, audit export and a template for the
   procedural documentation.
 - **Small businesses (§ 19 UStG)**, **cash discount (Skonto)** with its VAT correction, **cash basis overview (EÜR)** in the

@@ -40,7 +40,7 @@ export default {
       ],
       list: [
         'E-Rechnungen von Lieferanten einlesen, als Datei oder aus dem Postfach',
-        'Ausgaben mit Beleg, auch wiederkehrend',
+        'Ausgaben mit Beleg, am Handy direkt fotografiert',
         'DATEV-Export (Vorschau, nicht steuerlich geprüft)',
       ],
       picture: 'Mahnwesen mit einer überfälligen Rechnung, Tagen über Fälligkeit, nächster Stufe und Gebühr',

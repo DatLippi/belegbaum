@@ -74,7 +74,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
 | `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`), `meta` |
 | `/api/banks` | Umsätze: `import` (`xml` für CAMT oder `csv`), `import/columns` (Spalten mit Vorschlag), `suggestions` (Vorschläge mit Gründen), `match` (bestätigte Vorschläge buchen), `auto-match` (bucht alle eindeutigen), `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
-| `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original) |
+| `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original), `/:id/receipts[/:receiptId]` (Belege: PDF oder Bild, Original im Archiv), `drafts` (Entwürfe aus dem Postfach: `/:id/files/:fileId`, `/:id/accept`, `DELETE /:id`), Filter `receipt=missing` |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
 | `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |
 | `/api/dunning` | `levels`, `preview`, `run`, `history`, `invoice/:id` |

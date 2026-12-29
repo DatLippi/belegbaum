@@ -88,3 +88,20 @@ test('buildClient: an error event of the IMAP client does not end the process', 
     else process.env.BELEGBAUM_OUTBOUND_ALLOW = prev;
   }
 });
+
+test('findAttachmentParts: pictures only on request, without logos and pictures of the HTML text', () => {
+  const picture = (part, extra = {}) => ({ part, type: 'image/jpeg', disposition: 'inline', dispositionParameters: { filename: `${part}.jpg` }, size: 900000, ...extra });
+  const node = /** @type {any} */ ({
+    type: 'multipart/mixed',
+    childNodes: [
+      { type: 'multipart/related', childNodes: [{ part: '1.1', type: 'text/html' }, picture('1.2'), picture('1.3', { disposition: 'attachment' })] },
+      picture('2'),
+      picture('3', { size: 4000 }),
+      picture('4', { type: 'image/svg+xml' }),
+      { part: '5', type: 'application/pdf' },
+      picture('6', { type: 'application/octet-stream' }),
+    ],
+  });
+  assert.deepEqual(findAttachmentParts(node, { pictures: true }).map((p) => p.part), ['1.3', '2', '5', '6']);
+  assert.deepEqual(findAttachmentParts(node).map((p) => p.part), ['5']);
+});

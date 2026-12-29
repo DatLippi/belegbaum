@@ -3,7 +3,7 @@
 const express = require('express');
 const multer = require('multer');
 const db = require('../db');
-const { round, log, assertPeriodOpen, businessToday } = require('../utils');
+const { round, log, assertPeriodOpen } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { assertOwned } = require('../ownership');
 const { contentDisposition } = require('../http');
@@ -11,12 +11,32 @@ const archive = require('../archive');
 const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
 const { CATEGORIES, paymentColumns, paidOn } = require('../expensePayment');
+const { createExpense } = require('../expenses');
+const receipts = require('../expenseReceipts');
+const drafts = require('../expenseDrafts');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
 
-// E-invoices come as XML or PDF; keep them in memory, the original ends up in the GoBD archive
-const einvoiceUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 }, defParamCharset: 'utf8' });
+// E-invoices and receipts: keep them in memory, the original ends up in the GoBD archive
+const archiveUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: receipts.MAX_RECEIPT_BYTES, files: 1, fields: 20, fieldSize: 64 * 1024, parts: 25 }, defParamCharset: 'utf8' });
+
+/** Expense with the number of its receipts and whether one is missing. */
+const WITH_RECEIPTS = `e.*, ${receipts.COUNT_SQL} AS receipt_count, ${receipts.MISSING_SQL} AS receipt_missing`;
+const loadExpense = (req, id) => db.get(`SELECT ${WITH_RECEIPTS} FROM expenses e WHERE e.id=? AND e.company_id=?`, id, req.company.id);
+
+/**
+ * Show a stored receipt in the browser. The type comes from the content of the file (`receipts.receiptType()`): PDF or
+ * picture, never HTML or SVG.
+ */
+function sendReceipt(res, file) {
+  if (!file) return res.status(404).json({ error: 'Receipt not found' });
+  res.setHeader('Content-Type', file.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', contentDisposition('inline', file.filename));
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(file.content);
+}
 
 router.get('/meta', (req, res) => res.json({ categories: CATEGORIES }));
 
@@ -27,7 +47,7 @@ router.get('/meta', (req, res) => res.json({ categories: CATEGORIES }));
  * invoice number and e-invoice data; original unchanged into the GoBD archive – all in one transaction
  * (`src/expenseEinvoice.js`, also used by the automatic mailbox fetching).
  */
-router.post('/einvoice', einvoiceUpload.single('file'), async (req, res) => {
+router.post('/einvoice', archiveUpload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file received' });
   const b = req.body || {};
   const inv = parseEinvoice(req.file.buffer, req.company);
@@ -68,8 +88,52 @@ router.get('/:id/einvoice', async (req, res) => {
   res.send(row.pdf);
 });
 
+/* --- Drafts from the mailbox: files that nobody has booked yet (src/expenseDrafts.js) --- */
+
+router.get('/drafts', async (req, res) => {
+  res.json({ data: await drafts.list(req.company.id) });
+});
+
+router.get('/drafts/:id/files/:fileId', async (req, res) => {
+  sendReceipt(res, await drafts.loadFile(req.company.id, req.params.id, req.params.fileId));
+});
+
+/** Record the expense and archive the chosen files as its receipts. */
+router.post('/drafts/:id/accept', async (req, res) => {
+  const id = await drafts.accept(req.company, req.user.id, req.params.id, req.body || {});
+  res.status(201).json({ data: await loadExpense(req, id) });
+});
+
+router.delete('/drafts/:id', async (req, res) => {
+  await drafts.dismiss(req.company, req.user.id, req.params.id);
+  res.json({ ok: true });
+});
+
+/* --- Receipts of an expense (src/expenseReceipts.js) --- */
+
+router.get('/:id/receipts', async (req, res) => {
+  await assertOwned(req.company.id, { expense: req.params.id });
+  res.json({ data: await receipts.list(req.company.id, req.params.id) });
+});
+
+router.post('/:id/receipts', archiveUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file received' });
+  const file = req.file;
+  res.status(201).json({ data: await db.tx((t) => receipts.add(t, req.company, req.user.id, req.params.id, file)) });
+});
+
+router.get('/:id/receipts/:receiptId', async (req, res) => {
+  sendReceipt(res, await receipts.load(req.company.id, req.params.id, req.params.receiptId));
+});
+
+/** Takes the receipt off the expense; the file stays in the archive. */
+router.delete('/:id/receipts/:receiptId', async (req, res) => {
+  await receipts.remove(req.company, req.user.id, req.params.id, req.params.receiptId);
+  res.json({ ok: true });
+});
+
 router.get('/', async (req, res) => {
-  const { q = '', category = '', client_id = '', from = '', to = '', billable = '' } = req.query;
+  const { q = '', category = '', client_id = '', from = '', to = '', billable = '', receipt = '' } = req.query;
   const params = [req.company.id];
   let where = 'e.company_id = ?';
   if (category) {
@@ -84,6 +148,7 @@ router.get('/', async (req, res) => {
     where += ' AND e.billable = ?';
     params.push(billable === 'true' || billable === '1');
   }
+  if (receipt === 'missing') where += ` AND ${receipts.MISSING_SQL}`;
   if (from) {
     where += ' AND e.expense_date >= ?';
     params.push(from);
@@ -101,7 +166,7 @@ router.get('/', async (req, res) => {
   params.push(...since.params);
   const pagination = parsePagination(req.query);
   const join = `FROM expenses e LEFT JOIN clients c ON c.id = e.client_id`;
-  const base = `SELECT e.*, c.name AS client_name ${join} WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC`;
+  const base = `SELECT ${WITH_RECEIPTS}, c.name AS client_name ${join} WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC`;
   const countSql = `SELECT COUNT(*) AS n ${join} WHERE ${where}`;
   const { rows, total: count, limit, offset } = await fetchPage(base, countSql, params, pagination);
   const sum = await db.get(`SELECT COALESCE(SUM(e.amount),0) AS s ${join} WHERE ${where}`, ...params);
@@ -109,43 +174,8 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const b = req.body || {};
-  if (!b.amount) return res.status(400).json({ error: 'Amount is required' });
-  await assertOwned(req.company.id, { client: b.client_id });
-  const data = {
-    client_id: b.client_id || null,
-    vendor: b.vendor || '',
-    category: b.category || '',
-    amount: round(b.amount),
-    tax_amount: round(b.tax_amount),
-    expense_date: b.expense_date || businessToday(),
-    currency: b.currency || req.company.currency || 'EUR',
-    notes: b.notes || '',
-    billable: !!b.billable,
-    document_number: typeof b.document_number === 'string' ? b.document_number.trim() : '',
-  };
-  const payment = paymentColumns(b.payment_date) || { payment_date: null, payment_open: false };
-  assertPeriodOpen(req.company, data.expense_date);
-  if (payment.payment_date) assertPeriodOpen(req.company, payment.payment_date);
-  const info = await db.run(
-    `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, document_number, payment_date, payment_open)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    req.company.id,
-    data.client_id,
-    data.vendor,
-    data.category,
-    data.amount,
-    data.tax_amount,
-    data.expense_date,
-    data.currency,
-    data.notes,
-    data.billable,
-    data.document_number,
-    payment.payment_date,
-    payment.payment_open
-  );
-  await log(req.company.id, req.user.id, 'expense', info.lastInsertRowid, 'created', `Ausgabe über ${round(b.amount)} erfasst`);
-  res.status(201).json({ data: await db.get('SELECT * FROM expenses WHERE id=?', info.lastInsertRowid) });
+  const id = await createExpense(db, req.company, req.user.id, req.body || {});
+  res.status(201).json({ data: await loadExpense(req, id) });
 });
 
 router.put('/:id', async (req, res) => {
@@ -164,6 +194,7 @@ router.put('/:id', async (req, res) => {
     currency: () => b.currency,
     notes: () => b.notes,
     billable: () => !!b.billable,
+    no_receipt: () => !!b.no_receipt,
     document_number: () => String(b.document_number ?? '').trim(),
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
@@ -198,7 +229,7 @@ router.put('/:id', async (req, res) => {
   } else {
     assertVersion(req, e);
   }
-  res.json({ data: await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id) });
+  res.json({ data: await loadExpense(req, e.id) });
 });
 
 router.delete('/:id', async (req, res) => {
@@ -206,10 +237,9 @@ router.delete('/:id', async (req, res) => {
   if (!e) return res.status(404).json({ error: 'Expense not found' });
   assertPeriodOpen(req.company, e.expense_date);
   if (e.payment_date) assertPeriodOpen(req.company, e.payment_date);
-  // Incoming invoice: note the deletion beforehand as an archive version of its own (the original stays in the
-  // archive);
-  // if the note fails, nothing is deleted
-  if (e.einvoice) await archive.archiveDeletion(req.company, 'expense', e, req.user.id);
+  // Incoming invoice or receipt in the archive: note the deletion beforehand as an archive version of its own (the
+  // original stays in the archive); if the note fails, nothing is deleted
+  if (e.einvoice || (await receipts.everArchived(req.company.id, e.id))) await archive.archiveDeletion(req.company, 'expense', e, req.user.id);
   await db.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id);
   await log(req.company.id, req.user.id, 'expense', e.id, 'deleted', `Ausgabe gelöscht`);
   res.json({ ok: true });

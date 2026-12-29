@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:a483acbcbedf -->
+<!-- translated-from: README.md sha256:eaf77c1d96aa -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -50,7 +50,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   Zuordnungsvorschlägen) und online über Stripe oder PayPal
   (**experimentell**).
 - **Mahnwesen** mit Stufen, Gebühren und Verzugszinsen.
-- **Ausgaben und Lieferanten**, auch wiederkehrend. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.
+- **Ausgaben und Lieferanten**, auch wiederkehrend. Belege mit dem Handy fotografieren oder aus einem Postfach holen; eine Liste
+  zeigt, welche noch fehlen. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.
 - **GoBD-Werkzeuge**: Hash-Kette, unveränderbares Belegarchiv, Periodensperre, Integritätsprüfung, Prüfer-Export und eine
   Vorlage für die Verfahrensdokumentation.
 - **Kleinunternehmer (§ 19 UStG)**, **Skonto** mit Berichtigung der Umsatzsteuer, **EÜR-Übersicht** nach den Zeilen des

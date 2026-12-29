@@ -190,7 +190,8 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 ![Ausgaben mit „E-Rechnung importieren“ und „Ausgabe erfassen“](media/tutorial/11-ausgaben.png)
 
-1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum, Beleg als Datei.
+1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum und der Beleg als
+   PDF oder Bild, am Handy mit „Foto aufnehmen“. Mehr dazu unter [Belege im Einzelnen](#belege-im-einzelnen).
    „Bezahlt am“ ist mit dem Belegdatum vorbelegt; leer heißt, die Ausgabe ist noch offen.
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
@@ -199,6 +200,24 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    E-Rechnungs-Postfach ein.
 3. **Lieferanten anlegen.** Arbeit → Lieferanten → „Lieferant“; dort schreibst du auch Bestellungen. Beim Import erkennt
    Belegbaum Lieferanten an USt-IdNr. oder Namen, nie an der IBAN.
+
+### Belege im Einzelnen
+
+- **Anhängen:** Im Formular der Ausgabe wählst du eine oder mehrere Dateien (PDF, JPEG, PNG oder WebP, je höchstens 15 MB) oder
+  ziehst sie dorthin. Am Handy öffnet „Foto aufnehmen“ die Kamera. Belegbaum verkleinert solche Fotos und entfernt dabei den
+  Aufnahmeort. Dateien, die du auswählst, bleiben unverändert.
+- **Im Archiv:** Mit dem Speichern kommt der Beleg in das unveränderbare Archiv. Entfernst du ihn von der Ausgabe, bleibt er
+  dort erhalten. Sieh dir die Datei deshalb vorher an.
+- **Fehlende Belege:** „Ohne Beleg“ über der Liste zeigt, wo noch etwas fehlt. Eine E-Rechnung ist selbst der Beleg. Für
+  Ausgaben wie die Miete laut Vertrag setzt du im Formular den Haken „Kein eigener Beleg“. Ausgaben in einem gesperrten Zeitraum
+  stehen nicht in dieser Übersicht: Dort lässt sich kein Beleg mehr ergänzen. Schau also vor der Monatssperre hinein.
+- **Aus dem Postfach:** Mit „PDF und Bilder als Entwurf übernehmen“ (Einstellungen → E-Rechnungs-Postfach) sammelt Belegbaum
+  auch Rechnungen, die keine E-Rechnung sind. Sie warten über der Liste der Ausgaben. „Übernehmen“ öffnet das Formular mit Absender,
+  Betreff und Datum der Mail, den Betrag trägst du ein. Dateien, die kein Beleg sind (etwa AGB), entfernst du vorher.
+  „Verwerfen“ löscht den Entwurf, die Mail bleibt im Postfach. Es zählen nur Mails, die nach dem Einschalten ankommen. Sind 200 Entwürfe offen, warten
+  weitere Mails im Postfach, bis du welche übernimmst oder verwirfst.
+- **Papier:** Ob du den Papierbeleg nach dem Foto wegwerfen darfst, hängt von deinem Ablauf und seiner Beschreibung in der
+  Verfahrensdokumentation ab. Klär das mit deiner Steuerberatung und heb das Papier bis dahin auf.
 
 ## Kapitel 8: Automatisch erledigen
 
@@ -236,7 +255,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 3. **Archiv prüfen.** System → Archiv & GoBD → „Neu prüfen“: Jede Belegversion ist per Hash mit der vorherigen verknüpft.
    Grün heißt, dass nichts nachträglich verändert wurde. „Verfahrensdokumentation“ erzeugt die Vorlage mit deinen
    Firmendaten.
-4. **Monat sperren.** Einstellungen → Firma & Nummern → Periodensperre: Sperrdatum wählen, Grund eintragen, „Sperre
+4. **Monat sperren.** Vorher unter Finanzen → Ausgaben → „Ohne Beleg“ nachsehen, ob noch Belege fehlen. Dann Einstellungen → Firma & Nummern → Periodensperre: Sperrdatum wählen, Grund eintragen, „Sperre
    speichern“. Belege bis zu diesem Datum lassen sich nicht mehr ändern oder löschen; wer es versucht, bekommt den
    Hinweis „Diese Periode ist gesperrt (GoBD)“. Ein Versehen kann der Eigentümer innerhalb von 24 Stunden mit Begründung zurücknehmen;
    danach rückt die Sperre nur noch vor.
