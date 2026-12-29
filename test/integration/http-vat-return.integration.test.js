@@ -59,8 +59,9 @@ test('date of supply, payment and cash discount from real documents', opts, asyn
   await pay(inv, 1166.2, '2026-02-10', { cash_discount: 23.8 });
   await issue({ invoice_date: '2026-01-20', status: 'draft' });
   const january = await report('2026-01');
-  assert.deepEqual([figures(january), january.notices.invoiced_later], [{ 81: [1000, 190] }, 1]);
-  assert.deepEqual(figures(await report('2026-02')), { 81: [-20, -3.8] });
+  assert.deepEqual([figures(january), january.notices.invoiced_later.map((x) => x.number)], [{ 81: [1000, 190] }, [inv.number]]);
+  const february = await report('2026-02');
+  assert.deepEqual([figures(february), february.notices.earlier_periods], [{ 81: [-20, -3.8] }, [{ id: inv.id, number: inv.number, month: '2026-01', locked: false }]]);
   await settings({ vat_on_receipts: true });
   assert.deepEqual(figures(await report('2026-01')), {});
   assert.deepEqual(figures(await report('2026-02')), { 81: [980, 186.2] });

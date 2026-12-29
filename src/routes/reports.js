@@ -8,7 +8,7 @@ const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
 const { vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
-const { vatReturn, UNCLEAR } = require('../vatReturn');
+const { invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 
@@ -271,7 +271,14 @@ router.get('/tax-summary', async (req, res) => {
     )).v
   );
   const totals = rows.reduce((a, r) => ({ net: round(a.net + r.net), tax: round(a.tax + r.tax) }), { net: 0, tax: 0 });
-  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, currency: req.company.currency } });
+  // The report goes by invoice date; name the invoices whose VAT belongs to another period
+  const elsewhere = await invoicesTaxedElsewhere(req.company, from, to);
+  const side = (issued) => {
+    const numbers = elsewhere.filter((i) => i.issued === issued).map((i) => i.number);
+    return { count: numbers.length, numbers: numbers.slice(0, 10) };
+  };
+  const other_period = { issued: side(true), supplied: side(false) };
+  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, currency: req.company.currency } });
 });
 
 /** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */

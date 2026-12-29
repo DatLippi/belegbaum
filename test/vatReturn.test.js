@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../src/db');
 const { calculateTotals } = require('../src/utils');
-const { CODES, FORMS, buildReturn, returnPeriod } = require('../src/vatReturn');
+const { CODES, FORMS, buildReturn, returnPeriod, taxedElsewhere, vatMethod } = require('../src/vatReturn');
 const { readVatCase } = require('../src/vatCase');
 const { accountsOf, expenseBookings } = require('../src/datev');
 
@@ -56,9 +56,58 @@ test('on supplies: the end of the supply decides, not the invoice date; a later 
   const doc = invoice(at19(1000), { service_from: '2026-02-01', service_to: '2026-02-28' });
   assert.deepEqual(of(supplies, '2026-02', doc), { 81: [1000, 190] });
   assert.deepEqual(of(supplies, '2026-03', doc), {});
-  assert.equal(report(supplies, '2026-02', [doc]).notices.invoiced_later, 1);
-  assert.equal(report(supplies, '2026-Q1', [doc]).notices.invoiced_later, 0);
+  assert.deepEqual(report(supplies, '2026-02', [doc]).notices.invoiced_later, [{ id: doc.id, number: doc.number, invoice_date: '2026-03-10' }]);
+  assert.deepEqual(report(supplies, '2026-Q1', [doc]).notices.invoiced_later, []);
   assert.deepEqual(of(supplies, '2026-03', invoice(at19(1000))), { 81: [1000, 190] }, 'without a date of supply the invoice date counts');
+});
+
+test('turn of the year: an invoice from January for December is named in January, with the lock of December', () => {
+  const doc = invoice(at19(1000), { service_from: '2026-12-01', service_to: '2026-12-31', invoice_date: '2027-01-05' });
+  const january = (company) => report(company, '2027-01', [doc]);
+  assert.deepEqual([figures(january(supplies)), of(supplies, '2026-12', doc)], [{}, { 81: [1000, 190] }]);
+  const named = (locked) => [{ id: doc.id, number: doc.number, month: '2026-12', locked }];
+  assert.deepEqual(january(supplies).notices.earlier_periods, named(false));
+  assert.deepEqual(january({ ...supplies, lock_date: '2026-12-30' }).notices.earlier_periods, named(false), 'only a month that is locked as a whole');
+  assert.deepEqual(january({ ...supplies, lock_date: '2026-12-31' }).notices.earlier_periods, named(true));
+  assert.deepEqual([report(supplies, '2026-12', [doc]).locked, report({ ...supplies, lock_date: '2026-12-31' }, '2026-12', [doc]).locked], [false, true]);
+  assert.deepEqual(january(receipts).notices.earlier_periods, [], 'on receipts nothing changes before the payment');
+});
+
+test('earlier periods: nothing without a date of supply, for a credit note or for a supply still to come; an advance payment counts', () => {
+  const dates = { service_from: '2026-02-10', service_to: '2026-02-10' };
+  const credit = invoice(at19(100), { ...dates, invoice_type: 'credit', credit_for: { invoice_date: '2026-02-12', is_deposit: false } });
+  const none = [invoice(at19(100)), credit, invoice(at19(100), { service_from: '2026-04-10' })];
+  assert.deepEqual(report(supplies, '2026-03', none).notices.earlier_periods, []);
+  const usd = invoice(at19(100), { ...dates, currency: 'USD' });
+  assert.deepEqual(report(supplies, '2026-03', [usd]).notices.earlier_periods, [], 'not counted there either');
+  const advance = invoice(at19(1000), { payments: [['2026-01-20', 595]] });
+  assert.deepEqual(report(supplies, '2026-03', [advance]).notices.earlier_periods.map((x) => x.month), ['2026-01']);
+  assert.deepEqual([of(supplies, '2026-01', advance), of(supplies, '2026-03', advance)], [{ 81: [500, 95] }, { 81: [500, 95] }]);
+});
+
+test('reports by invoice date: named only if VAT really falls in another month', () => {
+  const dates = { invoice_date: '2027-01-05', service_from: '2026-12-01', service_to: '2026-12-31' };
+  const named = (company, extra, items = at19(1000)) => taxedElsewhere(company, invoice(items, { ...dates, ...extra }), (date) => date.startsWith('2027-01'));
+  assert.equal(named(supplies), true);
+  assert.equal(named(supplies, { service_to: '2027-01-02' }), false, 'the end of the period decides');
+  assert.equal(named(supplies, { payments: [['2027-02-01', 1166.2, 23.8]], service_to: '2027-01-02' }), false, 'a cash discount goes by payment');
+  const ahead = { service_from: '2027-01-15', service_to: '2027-02-14' };
+  assert.equal(named(supplies, { ...ahead, payments: [['2027-01-20', 1190]] }), false, 'paid in full before the supply');
+  assert.equal(named(supplies, { ...ahead, payments: [['2027-01-20', 595]] }), true, 'the rest falls in February');
+  assert.equal(named(supplies, { currency: 'USD' }), false, 'not counted anywhere');
+  assert.equal(named(supplies, { tax_mode: 'small_business' }, at0(1000)), false);
+  assert.equal(named(supplies, { tax_mode: 'intra_eu', client_vat_number: 'FR12345678901' }, at0(1000)), false, 'goods go by invoice');
+  assert.equal(named(receipts, { payments: [['2027-02-01', 1190]] }), false);
+  assert.equal(named(receipts, { tax_mode: 'reverse_charge', client_vat_number: 'FR12345678901' }, at0(1000)), true, 'EU services go by supply under both methods');
+  assert.equal(named({ ...receipts, vat_on_receipts_from: '2027-01-01' }), true, 'the method on the day of the supply counts');
+});
+
+test('method of a period', () => {
+  const year = ['2026-01-01', '2026-12-31'];
+  assert.equal(vatMethod(supplies, ...year), 'supplies');
+  assert.equal(vatMethod(receipts, ...year), 'receipts');
+  assert.equal(vatMethod({ ...receipts, vat_on_receipts_until: '2025-12-31' }, ...year), 'supplies');
+  assert.equal(vatMethod({ ...receipts, vat_on_receipts_from: '2026-07-01' }, ...year), 'changed');
 });
 
 test('whole euros: the tax is calculated from the base without cents, also for negative amounts', () => {
