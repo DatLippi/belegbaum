@@ -130,7 +130,10 @@ technisch ausgeschlossen.
    stornierte Rechnungen und Gutschriften sind ausgeschlossen). Der Zahlungsstatus der
    Rechnung wird serverseitig aus den verrechneten Beträgen neu abgeleitet.
 4. **Ausgabe:** Erfassung mit Datum, Kategorie, Vorsteuer und optionaler Weiterberechnung.
-5. **Bankabgleich:** Import von Kontoauszügen (CSV), automatische und manuelle Zuordnung.
+5. **Bankabgleich:** Import von Kontoauszügen (CAMT.053, CAMT.052, CSV); bereits vorhandene
+   Umsätze werden erkannt und ausgelassen. Das Programm schlägt Rechnungen mit Begründung vor,
+   gebucht wird nach Bestätigung oder bei manueller Zuordnung. Über die Schnittstelle lassen sich
+   eindeutige Zuordnungen auch automatisch buchen.
 6. **Sammelaktionen:** Statuswechsel, Versand, Umwandlung von Angeboten, Bezahlt-Markierung
    und Löschung mehrerer Belege werden **je Beleg einzeln** ausgeführt – mit Prüfung der
    Periodensperre, Eintrag in der Hash-Kette und Archivversion wie bei der Einzelaktion.

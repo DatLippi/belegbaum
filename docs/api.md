@@ -73,7 +73,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
 | `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`), `meta` |
-| `/api/banks` | Umsätze: `import` (CSV), `import/columns` (Spalten mit Vorschlag), `auto-match`, `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
+| `/api/banks` | Umsätze: `import` (`xml` für CAMT oder `csv`), `import/columns` (Spalten mit Vorschlag), `suggestions` (Vorschläge mit Gründen), `match` (bestätigte Vorschläge buchen), `auto-match` (bucht alle eindeutigen), `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
 | `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original) |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
 | `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |
@@ -132,6 +132,9 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
   `POST /api/banks/import/columns` nennen Spalten, Felder und eine vorgeschlagene Zuordnung und speichern nichts. Der Import
   nimmt sie als `mapping` (Feld → Index der Spalte ab 0) und `header_row` entgegen. Ohne `mapping` zählen bei `/api/import`
   nur die bekannten Spaltennamen, beim Kontoauszug gilt der Vorschlag; fehlen Datum oder Betrag, kommt 400.
+- **Kontoauszug:** `POST /api/banks/import` lässt Umsätze aus, die schon gespeichert sind, und nennt sie in `duplicates`;
+  `include_duplicates` (Liste der `index`-Werte daraus) liest einzelne trotzdem ein. Die Anfrage darf 8 MB groß sein. `POST /api/banks/auto-match` bucht nur Vorschläge mit `sure`. Passt allein der
+  Name und kommen mehrere Rechnungen infrage, bleibt der Umsatz offen.
 - **CSRF:** Schreibende Anfragen mit Cookie müssen vom selben Ursprung kommen; API-Tokens sind davon nicht betroffen.
 - **Rate-Limits:** 429 mit `Retry-After`; die Grenzen stehen in [`betrieb.md`](betrieb.md#umgebungsvariablen).
 - **Datumsangaben** sind `YYYY-MM-DD` im Geschäftsdatum der Instanz (`BELEGBAUM_TIMEZONE`).

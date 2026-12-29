@@ -239,9 +239,10 @@ export function columnAssignment({ host, kind, url }) {
  * @param {any} res response of the import
  * @param {string} label what was imported
  * @param {string} [totals] sums, e.g. of a bank statement
+ * @param {string} [rowLabel] what a number in the list counts: rows of a CSV file, bookings of a CAMT file
  */
-export function importResultHtml(res, label, totals = '') {
-  const rows = (list) => list.map((e) => html`<tr><td style="width:70px">${at('csv.result.row', { row: e.row })}</td><td>${e.message}</td></tr>`);
+export function importResultHtml(res, label, totals = '', rowLabel = at('csv.result.row_label')) {
+  const rows = (list) => list.map((e) => html`<tr><td style="width:90px">${rowLabel} ${e.row}</td><td>${e.message}</td></tr>`);
   const line = { created: res.created, label, skipped: res.skipped, errors: res.errors.length };
   return html`
     <div class="${res.errors.length ? 'muted' : ''}" style="margin-top:8px">

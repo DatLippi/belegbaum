@@ -163,15 +163,15 @@ und – nur bei Entwürfen – Löschen.
 
 ## Kapitel 5: Geld kommt rein
 
-![Bankabgleich mit „Umsätze importieren“ und „Automatisch zuordnen“](media/tutorial/09-bankabgleich.png)
+![Vorschläge prüfen: drei Zahlungen mit passender Rechnung und Grund, zwei davon angehakt](media/tutorial/09-bankabgleich.png)
 
 1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „Zahlung erfassen“.
    Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
-2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: die CSV aus dem Onlinebanking wählen.
-   Belegbaum schlägt vor, welche Spalte Datum, Betrag, Empfänger und Verwendungszweck enthält. Prüfen, bei Bedarf ändern,
-   importieren. Mehr dazu im [Abschnitt zum CSV-Import](#csv-import-im-einzelnen).
-3. **Umsätze zuordnen.** „Automatisch zuordnen“ sucht Rechnungsnummer und Betrag im Verwendungszweck und bucht passende
-   Zahlungen. Den Rest ordnest du je Zeile von Hand zu.
+2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: die Datei aus dem Onlinebanking wählen.
+   Am einfachsten geht es mit dem Format CAMT.053, mit CSV klappt es auch. Belegbaum zeigt vorab, was in der Datei steckt.
+   Mehr dazu im [Abschnitt zu Kontoauszügen](#kontoauszüge-im-einzelnen).
+3. **Vorschläge prüfen.** „Vorschläge prüfen“ zeigt zu jedem Zahlungseingang die passende Rechnung und den Grund dafür.
+   Eindeutige sind angehakt. Gebucht wird erst, wenn du bestätigst. Den Rest ordnest du je Zeile von Hand zu.
 
 Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt zum Skonto](#skonto-im-einzelnen).
 
@@ -388,7 +388,7 @@ Skonto ist ein Abzug für schnelle Zahlung, zum Beispiel 2 % innerhalb von 10 Ta
 - **Zahlung erfassen:** „Betrag“ ist das Geld, das ankam. Den Abzug trägst du bei „Abgezogenes Skonto“ ein; „Beträge mit Skonto
   eintragen“ füllt beides aus. Zusammen begleichen sie die Rechnung. Zieht ein Kunde zu spät oder zu viel ab, entscheidest du, ob
   du das annimmst. Ohne Eintrag bleibt der Rest offen und kommt ins Mahnwesen.
-- **Bankabgleich:** „Automatisch zuordnen“ erkennt den ermäßigten Betrag, wenn er innerhalb der Frist eingeht und vorher
+- **Bankabgleich:** „Vorschläge prüfen“ erkennt den ermäßigten Betrag, wenn er innerhalb der Frist eingeht und vorher
   nichts gezahlt wurde. Bei allen anderen Umsätzen kannst du den Rest beim Zuordnen von Hand als Skonto buchen.
 - **Umsatzsteuer:** Mit dem Skonto sinkt auch die Umsatzsteuer, und zwar im Zeitraum der Zahlung, nicht in dem der Rechnung. Der
   Umsatzsteuer-Bericht zieht beides dort ab und nennt den Betrag. Bei mehreren Steuersätzen verteilt sich das Skonto im
@@ -413,6 +413,35 @@ Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.
 [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
 DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
 
+### Kontoauszüge im Einzelnen
+
+Belegbaum liest Kontoauszüge unter Finanzen → Bankabgleich → „Umsätze importieren“.
+
+- **CAMT.053 (XML):** Dieses Format hat feste Felder. Du ordnest keine Spalten zu und siehst nach der Dateiauswahl sofort Anzahl und
+  Summen. In vielen Onlinebankings heißt es „CAMT“ oder „XML-Kontoauszug“. CAMT.052 (Umsätze des Tages) geht auch. Lädt deine Bank ein
+  ZIP-Archiv herunter, entpacke es zuerst.
+- **CSV:** Die Spalten ordnest du zu, siehe [CSV-Import](#csv-import-im-einzelnen).
+- **Sammelgutschriften:** Nennt die CAMT-Datei die einzelnen Zahlungen, legt Belegbaum jede einzeln an. Sonst bleibt es ein Umsatz.
+- **Was ausgelassen wird:** Vorgemerkte Umsätze, die noch nicht gebucht sind, und Buchungen in einer anderen Währung als der deiner
+  Firma. Belegbaum nennt sie im Ergebnis.
+- **Derselbe Zeitraum noch einmal:** Umsätze, die schon da sind, lässt Belegbaum aus und listet sie auf. Es vergleicht Datum, Betrag,
+  Name und Verwendungszweck. Zwei gleiche Buchungen in einer Datei, etwa zweimal dieselbe Gebühr, bleiben beide. Fehlt dir ein
+  Umsatz, der nur so aussieht wie ein vorhandener, hak ihn in dieser Liste an und importiere noch einmal.
+
+So entstehen die Vorschläge:
+
+- **Angehakt** ist ein Vorschlag nur, wenn der Betrag die Rechnung genau begleicht, dazu Rechnungsnummer oder Kunde passt und keine
+  andere Rechnung infrage kommt.
+- **Nicht angehakt** sind Teilzahlungen, mehrere passende Rechnungen und Treffer, bei denen nur der Betrag oder ein Teil des Namens
+  stimmt. Such die Rechnung aus und hak sie an.
+- **Zahler merken:** Zahlt jemand unter anderem Namen, etwa die Inhaberin statt der Firma, ordnest du die erste Zahlung von Hand
+  zu. Danach erkennt Belegbaum den Namen. Bei Zahlungsdiensten wie PayPal gilt das nicht, sie zahlen für viele.
+- **Falsch zugeordnet?** Lösch die Zahlung unter Finanzen → Zahlungen. Der Umsatz ist dann wieder offen.
+
+**Grenzen:** Eine Datei darf 5000 Umsätze und etwa 8 MB haben. Eine Zahlung gehört zu einer Rechnung; zahlt ein Kunde mehrere
+auf einmal, trag die Zahlungen von Hand ein und setz den Umsatz auf „Ignorieren“. Liest du denselben Zeitraum einmal als CSV und einmal als CAMT ein, erkennt Belegbaum die Umsätze meist
+wieder, aufgeteilte Sammelgutschriften aber nicht. Bleib am besten bei einem Format.
+
 ### CSV-Import im Einzelnen
 
 Kunden, Produkte, Projekte, Aufgaben, Zeiten, Lieferanten, Ausgaben, Angebote, Rechnungen und Zahlungen liest du unter
@@ -431,8 +460,8 @@ Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Bei
   Zeile mit den Spaltennamen selbst. Liegt es daneben, wählst du sie unter „Spaltennamen stehen in“.
 - **Ein- und Ausgänge in getrennten Spalten:** Ordne sie „Eingang (Haben)“ und „Ausgang (Soll)“ zu und lass „Betrag“ frei.
 - **Unlesbares Datum oder unlesbarer Betrag:** Belegbaum meldet die Zeile und lässt sie aus, die übrigen werden eingelesen.
-- **Derselbe Kontoauszug zweimal:** Doppelte Umsätze erkennt Belegbaum noch nicht. Achte darauf, dass sich die Zeiträume
-  deiner Dateien nicht überschneiden.
+- **Derselbe Kontoauszug zweimal:** Umsätze, die schon da sind, lässt Belegbaum aus, siehe
+  [Kontoauszüge](#kontoauszüge-im-einzelnen).
 
 ## Kapitel 11: Team und Zugänge
 

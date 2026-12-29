@@ -34,7 +34,7 @@ export default {
       id: 'finance',
       title: 'Finance: see who still has to pay',
       text: [
-        'Upload your bank statement as CSV. Belegbaum looks for the invoice number and amount in the reference and books the payments that match. You assign the rest by hand.',
+        'Upload your bank statement as CAMT.053 or CSV. Belegbaum suggests the matching invoice for each payment and names the reason. Nothing is booked until you confirm.',
         'For overdue invoices, dunning suggests the next level. You set the deadlines, fees and late-payment interest.',
       ],
       list: [

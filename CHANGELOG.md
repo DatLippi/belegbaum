@@ -8,6 +8,12 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Bank statements in the format CAMT.053 (and CAMT.052): no columns to assign. A collective credit is split into its payments when
+  the file names them. Bookings that are still pending or in another currency are reported and left out (`xml` in
+  `POST /api/banks/import`).
+- Bank matching suggests invoices and names the reason for each one: invoice number, amount, cash discount, partial payment, client,
+  or a payer who has paid for this client before. Clear matches are ticked, and nothing is booked until you confirm
+  (`GET /api/banks/suggestions`, `POST /api/banks/match`).
 - Cash discount (Skonto): rate and period on the invoice, in the PDF, the portal and the e-invoice (XRechnung notation). Enter
   the deduction with the payment or let bank matching find the reduced amount; the invoice is then paid. The VAT report and the
   DATEV export correct the VAT in the period of the payment (§ 17 (1) UStG). Preview, not reviewed by a tax adviser, off by
@@ -18,8 +24,19 @@ Notable changes to Belegbaum. Every version has a tag and a
 - Bank statements: dry run with the totals of money in and out, account details above the column names, and separate columns for
   money in and money out.
 
+### Changed
+
+- “Match automatically” in the interface is now “Review suggestions”. `POST /api/banks/auto-match` books clear matches only: when
+  just the name and the amount fit and several invoices qualify, it no longer takes the oldest one but leaves the transaction open.
+  Invoices in another currency than the company's are no longer matched.
+
 ### Fixed
 
+- Bank statement import: importing the same statement again stored every transaction twice. Transactions that are already there are
+  now left out and listed; you can still import single ones (`include_duplicates`).
+- After deleting a payment that came from bank matching, its bank transaction stayed “matched” for good. It is open again now.
+- Bank matching took RE-2026-1 for the invoice when the reference said RE-2026-10.
+- Two bank transactions booked at the same moment could exceed the open amount of an invoice.
 - Bank statement import: a row with an unreadable date was stored with today's date. It is now reported and left out. Without a
   recognised date or amount column the import stops with a message (`POST /api/banks/import` then answers 400).
 - Bank statement import: the booking text could end up as the reference and the name of the bank as the counterparty, so that
