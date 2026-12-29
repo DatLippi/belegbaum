@@ -349,7 +349,10 @@ DATEV. In einem DATEV-Programm wurde der Import noch nicht erprobt.
 **Vorschau, nicht steuerlich geprüft.** Klär mit deiner Steuerberatung, ob und ab wann die Regelung für dich gilt.
 
 - **Einschalten:** Einstellungen → Firma & Nummern → Kleinunternehmer. Ab Werk ist der Schalter aus. „Gilt ab“ und „Gilt
-  bis“ brauchst du nur, wenn du wechselst.
+  bis“ brauchst du nur, wenn du wechselst. Wechselst du erst jetzt, trag unter „Gilt ab“ den ersten Tag ein. Bleibt das Feld
+  leer, gilt die Regelung auch für die Vergangenheit: Umsatzsteuer-Bericht und DATEV-Export lassen dann die Vorsteuer aller
+  früheren Jahre weg, auch in gesperrten Monaten. Belegbaum fragt deshalb vor dem Speichern nach. Warst du schon immer
+  Kleinunternehmer, bestätige die Frage.
 - **Auf dem Beleg:** PDF und öffentlicher Link zeigen den Betrag in einer Summe, ohne Steuersatz, mit dem Hinweis auf § 19
   UStG. In XRechnung und ZUGFeRD steht die Rechnung als steuerbefreit (Kategorie E) mit diesem Grund.
 - **Pflichtangaben:** Name und Anschrift von dir und dem Kunden, deine Steuernummer oder USt-IdNr., Datum, Leistung und Betrag
