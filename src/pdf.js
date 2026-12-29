@@ -112,9 +112,12 @@ const isDesign = (id) => typeof id === 'string' && Object.prototype.hasOwnProper
 /** Metadata of the available designs (for the selection in the interface). */
 const listDesigns = () => DESIGN_IDS.map((id) => ({ id, label: THEMES[id].label, description: THEMES[id].description }));
 
-/** Title key of the document: quote, credit note, pro forma, deposit invoice or invoice. */
+/** Documents without a due date and payments. */
+const NOT_INVOICE = ['quote', 'order_confirmation', 'delivery_note'];
+
+/** Title key of the document: quote, order confirmation, delivery note, credit note, pro forma, deposit invoice or invoice. */
 function titleKey(doc) {
-  if (doc.kind === 'quote') return 'quote';
+  if (NOT_INVOICE.includes(doc.kind)) return doc.kind;
   if (doc.invoice_type === 'credit') return 'credit';
   if (doc.invoice_type === 'proforma') return 'proforma';
   if (doc.is_deposit) return 'deposit';
@@ -133,8 +136,10 @@ function createContext(pdf, doc, { company, client, items, logo, accent: accentO
     items,
     logo,
     theme: THEMES[isDesign(design) ? design : DEFAULT_DESIGN],
-    isQuote: doc.kind === 'quote',
+    isQuote: NOT_INVOICE.includes(doc.kind),
+    noPrices: doc.kind === 'delivery_note',
     tr: translator(locale),
+    quantity: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 4 }),
     percent: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 2 }),
     num: (n) => (Number(n) || 0).toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     dfmt: (d) => {
@@ -201,7 +206,11 @@ function drawHeader(ctx) {
   }
 
   const m = theme.meta;
-  pdf.font(bold).fontSize(theme.title.size).fillColor(accent).text(tr(titleKey(doc)), 300, theme.title.y, { width: 245, align: 'right' });
+  // A long title gets smaller instead of running into the lines below
+  const title = tr(titleKey(doc));
+  const titleWidth = pdf.font(bold).fontSize(theme.title.size).widthOfString(title);
+  if (titleWidth > 244) pdf.fontSize(Math.floor((theme.title.size * 2440) / titleWidth) / 10);
+  pdf.fillColor(accent).text(title, 300, theme.title.y, { width: 245, align: 'right' });
   pdf.font(regular).fontSize(m.size).fillColor(dark);
   pdf.text(`${tr('number')}: ${doc.number}`, 300, m.y, { width: 245, align: 'right' });
   pdf.text(`${tr(isQuote ? 'quote_date' : 'invoice_date')}: ${dfmt(doc.document_date)}`, 300, m.y + m.step, {
@@ -209,6 +218,14 @@ function drawHeader(ctx) {
     align: 'right',
   });
   let metaY = m.y + 2 * m.step;
+  if (doc.source) {
+    pdf.text(tr(`source_${doc.source.kind}`, { number: doc.source.number, date: dfmt(doc.source.date) }), 300, metaY, { width: 245, align: 'right' });
+    metaY += m.step;
+  }
+  if (doc.delivery_date) {
+    pdf.text(`${tr(ctx.noPrices ? 'delivery_date' : 'expected_delivery')}: ${dfmt(doc.delivery_date)}`, 300, metaY, { width: 245, align: 'right' });
+    metaY += m.step;
+  }
   // Date of supply (§ 14 Abs. 4 Nr. 6 UStG)
   if (doc.service) {
     const { from, to, period } = doc.service;
@@ -236,7 +253,7 @@ function drawHeader(ctx) {
 
   const r = theme.recipient;
   const boxY = Math.max(yy + 10, r.minY);
-  pdf.font(bold).fontSize(r.size).fillColor(r.labelAccent ? accent : dark).text(tr('recipient'), 50, boxY);
+  pdf.font(bold).fontSize(r.size).fillColor(r.labelAccent ? accent : dark).text(tr(doc.delivery_address ? 'delivery_address' : 'recipient'), 50, boxY);
   pdf.font(regular).fontSize(r.size).fillColor(dark);
   const cAddr = [
     client.name,
@@ -247,20 +264,28 @@ function drawHeader(ctx) {
     client.country,
     client.vat_number ? `${tr('vat_id')}: ${client.vat_number}` : '',
   ].filter(Boolean);
-  pdf.text(cAddr.join('\n'), 50, boxY + 16, { width: 240, lineGap: r.lineGap });
+  const address = doc.delivery_address || cAddr.join('\n');
+  const addressOptions = { width: 240, lineGap: r.lineGap };
+  pdf.text(address, 50, boxY + 16, addressOptions);
 
-  ctx.tableTop = Math.max(boxY + 16 + cAddr.length * r.line + r.tableGap, r.tableMinY);
+  // A delivery address is free text: its lines can wrap
+  const addressHeight = doc.delivery_address ? pdf.heightOfString(address, addressOptions) : cAddr.length * r.line;
+  ctx.tableTop = Math.max(boxY + 16 + addressHeight + r.tableGap, r.tableMinY);
 }
 
 /** Item table with header row, row separators, optional zebra rows and page break. */
 function drawItems(ctx) {
-  const { pdf, items, theme, tr, num, dark, accent, tableTop, rightEdge } = ctx;
+  const { pdf, items, theme, tr, num, dark, accent, tableTop, rightEdge, noPrices } = ctx;
   const { regular, bold } = theme.fonts;
   // Small business: the amount in one sum, without a rate or a VAT amount (§ 34a no. 5 UStDV)
   const noVat = ctx.doc.tax_mode === 'small_business';
-  const cols = noVat
+  const cols = noPrices
+    ? { pos: 50, desc: 72, qty: 487, price: 0, tax: 0, total: 0 }
+    : noVat
     ? { pos: 50, desc: 72, qty: 350, price: 415, tax: 0, total: 487 }
     : { pos: 50, desc: 72, qty: 320, price: 372, tax: 438, total: 487 };
+  const descWidth = noPrices ? 400 : 240;
+  const qtyWidth = noPrices ? 58 : 45;
   const h = theme.head;
   const rw = theme.rows;
 
@@ -269,16 +294,18 @@ function drawItems(ctx) {
   const ty = tableTop + h.textDy;
   pdf.text(tr('col_pos'), cols.pos, ty);
   pdf.text(tr('col_description'), cols.desc, ty);
-  pdf.text(tr('col_qty'), cols.qty, ty, { width: 45, align: 'right' });
-  pdf.text(tr('col_unit_price'), cols.price, ty, { width: 60, align: 'right' });
-  if (!noVat) pdf.text(tr('col_tax'), cols.tax, ty, { width: 40, align: 'right' });
-  pdf.text(tr('col_total'), cols.total, ty, { width: 58, align: 'right' });
+  pdf.text(tr('col_qty'), cols.qty, ty, { width: qtyWidth, align: 'right' });
+  if (!noPrices) {
+    pdf.text(tr('col_unit_price'), cols.price, ty, { width: 60, align: 'right' });
+    if (!noVat) pdf.text(tr('col_tax'), cols.tax, ty, { width: 40, align: 'right' });
+    pdf.text(tr('col_total'), cols.total, ty, { width: 58, align: 'right' });
+  }
 
   let y = tableTop + rw.start;
   pdf.font(regular).fontSize(rw.size);
   items.forEach((it, i) => {
     const desc = it.description || '';
-    const descHeight = pdf.heightOfString(desc, { width: 240 });
+    const descHeight = pdf.heightOfString(desc, { width: descWidth });
     if (y + descHeight + 10 > rw.limit) {
       pdf.addPage();
       y = rw.top;
@@ -288,11 +315,13 @@ function drawItems(ctx) {
       pdf.rect(50, y - 4, rightEdge - 50, rowH).fill(rw.zebra);
     }
     pdf.fillColor(dark).text(String(i + 1), cols.pos, y);
-    pdf.text(desc, cols.desc, y, { width: 240 });
-    pdf.text(String(it.quantity), cols.qty, y, { width: 45, align: 'right' });
-    pdf.text(num(it.unit_price), cols.price, y, { width: 60, align: 'right' });
-    if (!noVat) pdf.text(`${it.tax_rate}%`, cols.tax, y, { width: 40, align: 'right' });
-    pdf.text(num(it.line_total), cols.total, y, { width: 58, align: 'right' });
+    pdf.text(desc, cols.desc, y, { width: descWidth });
+    pdf.text(ctx.doc.source ? ctx.quantity(it.quantity) : String(it.quantity), cols.qty, y, { width: qtyWidth, align: 'right' });
+    if (!noPrices) {
+      pdf.text(num(it.unit_price), cols.price, y, { width: 60, align: 'right' });
+      if (!noVat) pdf.text(`${it.tax_rate}%`, cols.tax, y, { width: 40, align: 'right' });
+      pdf.text(num(it.line_total), cols.total, y, { width: 58, align: 'right' });
+    }
     y += rowH;
     pdf.moveTo(50, y - 3).lineTo(rightEdge, y - 3).strokeColor(rw.line).lineWidth(0.5).stroke();
   });
@@ -359,6 +388,11 @@ function drawTextBlocks(ctx) {
     pdf.font(regular).fontSize(size).fillColor(dark).text(value, 50, ctx.y + 12, { width: 495, lineGap: 2 });
     ctx.y += 12 + pdf.heightOfString(value, { width: 495 }) + 10;
   };
+  if (ctx.noPrices) {
+    textBlock(tr('notes'), doc.notes);
+    drawReceipt(ctx);
+    return;
+  }
   textBlock(tr('terms'), doc.terms);
   // Stated on the document because it was agreed in advance (§ 14 Abs. 4 Nr. 7 UStG)
   if (doc.cash_discount) {
@@ -368,8 +402,22 @@ function drawTextBlocks(ctx) {
   if (company.bank_details) textBlock(tr('bank_details'), company.bank_details);
   const taxKey = { reverse_charge: 'tax_reverse_charge', intra_eu: 'tax_intra_eu', export: 'tax_export', small_business: 'tax_small_business' }[doc.tax_mode];
   if (taxKey) textBlock(tr('tax_notice'), tr(taxKey));
-  textBlock(tr('notes'), doc.notes);
+  // Shows VAT separately, so it says what it is not (§ 14c UStG)
+  textBlock(tr('notes'), doc.kind === 'order_confirmation' ? [doc.notes, tr('not_an_invoice')].filter(Boolean).join('\n') : doc.notes);
   textBlock(tr('footer'), doc.footer || company.invoice_footer);
+}
+
+/** Delivery note: line for the signature of the person who receives the goods. */
+function drawReceipt(ctx) {
+  const { pdf, theme, tr, gray, dark } = ctx;
+  if (ctx.y + 64 > theme.text.limit) {
+    pdf.addPage();
+    ctx.y = theme.rows.top;
+  }
+  pdf.font(theme.fonts.regular).fontSize(theme.text.size).fillColor(dark).text(tr('goods_received'), 50, ctx.y + 8, { width: 495 });
+  const lineY = ctx.y + 56;
+  pdf.moveTo(50, lineY).lineTo(290, lineY).strokeColor(gray).lineWidth(0.5).stroke();
+  pdf.fillColor(gray).text(tr('received_signature'), 50, lineY + 4, { width: 240 });
 }
 
 /** Across pages: header band (if the design has one) and footer with the page number on every page. */
@@ -399,7 +447,8 @@ function drawDocument(pdf, doc, opts) {
   const ctx = createContext(pdf, doc, opts);
   drawHeader(ctx);
   drawItems(ctx);
-  drawTotals(ctx);
+  if (ctx.noPrices) ctx.y += 20;
+  else drawTotals(ctx);
   drawTextBlocks(ctx);
   drawFooter(ctx);
 }

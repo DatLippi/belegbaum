@@ -27,6 +27,7 @@ import { renderTutorial, tutorialSummary, loadFacts, invalidateFacts, GUIDE_URL,
 import {
   at, initAdminI18n, setAdminLocale, detectBrowserLocale, getAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES,
 } from './i18n/admin.js';
+import { renderOrderDocuments, renderOrderDocument } from './views/orderDocuments.js';
 import './i18n/locales/app.js';
 import './i18n/locales/tutorial.js';
 import { applyLook, storedLook, LOOKS, normalizeLook } from './look.js';
@@ -81,6 +82,10 @@ const ROUTES = [
   { p: '/quotes/new', titleKey: 'app.title.new_quote', render: (v, q) => renderDocumentEditor(v, ctx(), 'quote', null, q) },
   { p: '/quotes/:id/edit', titleKey: 'app.title.edit_quote', render: (v, q, id) => renderDocumentEditor(v, ctx(), 'quote', Number(id), q) },
   { p: '/quotes/:id', titleKey: 'app.title.quote', render: (v, q, id) => renderDocumentDetail(v, ctx(), 'quote', Number(id)) },
+  { p: '/order-confirmations', titleKey: 'orders.confirmation.plural', render: (v) => renderOrderDocuments(v, ctx(), 'order_confirmation') },
+  { p: '/order-confirmations/:id', titleKey: 'orders.kind.order_confirmation', render: (v, q, id) => renderOrderDocument(v, ctx(), 'order_confirmation', Number(id)) },
+  { p: '/delivery-notes', titleKey: 'orders.delivery.plural', render: (v) => renderOrderDocuments(v, ctx(), 'delivery_note') },
+  { p: '/delivery-notes/:id', titleKey: 'orders.kind.delivery_note', render: (v, q, id) => renderOrderDocument(v, ctx(), 'delivery_note', Number(id)) },
   { p: '/clients', titleKey: 'app.nav.clients', render: (v) => renderClients(v, ctx()) },
   { p: '/clients/:id', titleKey: 'app.title.client', render: (v, q, id) => renderClientDetail(v, ctx(), Number(id)) },
   { p: '/products', titleKey: 'app.nav.products', render: (v) => renderProducts(v, ctx()) },
@@ -139,7 +144,10 @@ const AREA = {};
     else AREA[item.path.split('/')[1]] = current;
   }
 }
-const areaOf = (path) => AREA[path.split('/')[1]] || 'overview';
+/** Pages without an entry of their own belong to the one they are reached from. */
+const PARENT = { 'order-confirmations': 'quotes', 'delivery-notes': 'invoices' };
+const section = (path) => PARENT[path.split('/')[1]] || path.split('/')[1];
+const areaOf = (path) => AREA[section(path)] || 'overview';
 
 function parseHash() {
   let raw;
@@ -156,7 +164,7 @@ function parseHash() {
 function setActiveNav(path) {
   $$('.nav a', app).forEach((a) => {
     const target = a.getAttribute('href').replace('#', '').split('/')[1];
-    const current = path.split('/')[1];
+    const current = section(path);
     a.classList.toggle('active', target === current);
   });
 }

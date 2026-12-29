@@ -44,7 +44,7 @@ gives no legal or tax guarantees. The interface is in German and English, the do
 ## What Belegbaum can do
 
 - **Quotes and invoices**: discounts, tax modes, credit notes, down-payment and final invoices, recurring documents, online
-  acceptance of quotes with a signature, PDF.
+  acceptance of quotes with a signature, order confirmations, delivery notes without prices, PDF.
 - **E-invoices**: outgoing XRechnung 3.0 and ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), incoming by upload or from an IMAP
   mailbox. The original file is archived unchanged.
 - **Payments**: manual, partial, from bank statements (CAMT.053 or CSV, with matching suggestions that

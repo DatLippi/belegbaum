@@ -45,6 +45,7 @@ Erfasst sind alle in Belegbaum abgebildeten Geschäftsvorfälle:
 | Vorgang | Beschreibung |
 |---|---|
 | Angebote | Erstellung, Versionierung, Annahme (inkl. E-Signatur) |
+| Auftragsbestätigungen, Lieferscheine | Erstellung aus Angebot oder Rechnung, Ausstellung, Stornierung |
 | Rechnungen | Standard, Gutschrift, Pro-forma, wiederkehrend, Anzahlungs-/Schlussrechnung |
 | Zahlungen | manuell, Teil-/Vollzahlung, Online-Zahlung, Bankabgleich |
 | Ausgaben | laufende und wiederkehrende Ausgaben |
@@ -105,7 +106,8 @@ aktive Firma wird serverseitig aufgelöst und bei jeder Abfrage berücksichtigt.
 Jeder Beleg erhält eine **fortlaufende, eindeutige Belegnummer** je Firma und Belegart.
 Die Nummernkreise sind frei konfigurierbar (Präfix, nächste Nummer, Vorlage mit
 Platzhaltern `{prefix}{YYYY}{MM}-{0000}`). Eindeutigkeit wird durch einen
-Datenbank-Index (`UNIQUE (company_id, number)`) erzwungen; eine doppelte Vergabe ist
+Datenbank-Index (`UNIQUE (company_id, number)`, bei Auftragsbestätigungen und
+Lieferscheinen zusätzlich je Belegart) erzwungen; eine doppelte Vergabe ist
 technisch ausgeschlossen.
 
 | Belegart | Standardpräfix | Nummernkreis |
@@ -114,6 +116,8 @@ technisch ausgeschlossen.
 | Gutschriften | `GU-` | fortlaufend |
 | Pro-forma | `PF-` | fortlaufend |
 | Angebote | `AN-` | fortlaufend |
+| Auftragsbestätigungen | `AB-` | fortlaufend |
+| Lieferscheine | `LS-` | fortlaufend |
 | Zahlungen | `ZA-` | fortlaufend |
 
 ### 4.2 Erfassungsprozesse
@@ -166,6 +170,17 @@ technisch ausgeschlossen.
    (die Ursprungsnummer steht in den Notizen) und durchlaufen Periodensperre, Archivierung und Hash-Kette wie
    manuell erfasste Belege; Fremdverweise werden nur innerhalb der eigenen Firma aufgelöst. Ein Trockenlauf
    schreibt nichts.
+9. **Auftragsbestätigung und Lieferschein:** Eine Auftragsbestätigung entsteht aus einem angenommenen Angebot und
+   übernimmt dessen Positionen, Preise und Summen unverändert; je Angebot ist höchstens eine nicht stornierte möglich.
+   Ein Lieferschein entsteht aus einem angenommenen Angebot oder einer Rechnung und enthält **keine Preise**, auch nicht
+   in Datenbank und Archiv. Teillieferungen sind möglich: Vorgeschlagen werden die Mengen, die noch auf keinem anderen
+   nicht stornierten Lieferschein desselben Auftrags stehen. Beide Belege beginnen als Entwurf. Nur Entwürfe können
+   geändert oder gelöscht werden, ausgestellte Belege werden storniert. Belegänderung, Archivversion mit PDF und Eintrag
+   in der Hash-Kette werden in **einer** Transaktion geschrieben. Die Periodensperre gilt für das Belegdatum:
+   In einer gesperrten Periode wird nichts angelegt, geändert, ausgestellt oder gelöscht. Zwei Ausnahmen verhindern, dass
+   ein alter Beleg seinen Auftrag dauerhaft blockiert: Ein liegen gebliebener Entwurf kann auf ein Datum in einer offenen
+   Periode verschoben werden, und ein ausgestellter Beleg kann storniert werden; Archiv und Hash-Kette halten das unter dem
+   Tag der Stornierung fest. Beide Belege buchen nichts: Der Lagerbestand sinkt allein mit der Rechnung.
 
 Alle Datums- und Betragsangaben werden serverseitig validiert; leere Datumswerte werden
 als `NULL` geführt. Eine Belegerfassung ohne Pflichtangaben (z. B. Kunde, Betrag) wird
@@ -363,6 +378,11 @@ jetzige Stand bleibt in der Sicherung „Vor Wiederherstellung“.
   **§ 147 AO** (Bücher/Abschlüsse und Buchungsbelege) sowie **§ 257 HGB**. Die
   jeweils gültigen Fristen ändern sich durch Gesetzgebung; sie sind vom Anwender mit
   der Steuerberatung festzulegen und zu überwachen: `<geltende Fristen je Unterlagenart eintragen>`.
+- **Auftragsbestätigungen** sind in der Regel abgesandte Handels- oder Geschäftsbriefe (§ 147 Abs. 1 Nr. 3 AO).
+  **Lieferscheine**, die keine Buchungsbelege sind, müssen nach § 147 Abs. 3 AO nur bis zum Versand (abgesandte) bzw.
+  Erhalt (empfangene) der Rechnung aufbewahrt werden. Verweist die Rechnung für Angaben wie den Lieferzeitpunkt auf den
+  Lieferschein, gehört er zur Rechnung und teilt deren Frist: `<eigene Handhabung eintragen>`. Belegbaum bewahrt beide
+  im Archiv auf und löscht sie nicht automatisch.
 - Die Aufbewahrung erfolgt **unveränderbar** im WORM-Belegarchiv sowie in der
   Hash-Kette. Ein Löschen eines Belegs über die Anwendung erzeugt eine neue
   Archivversion mit dem Status `deleted`; die früheren Versionen bleiben erhalten.

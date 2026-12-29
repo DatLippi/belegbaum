@@ -4,6 +4,7 @@ const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
 const docs = require('../documents');
+const { listForSource } = require('../orderDocuments');
 const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, openAmount, businessToday, isIsoDate } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
@@ -279,6 +280,7 @@ router.get('/:id', async (req, res) => {
     inv.payments = await db.all('SELECT * FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, req.company.id);
   }
   inv.available_deposits = await docs.availableDeposits(req.company.id, inv);
+  inv.order_documents = await listForSource(req.company.id, { invoiceId: inv.id }, req.can('quotes', 'read') ? ['order_confirmation', 'delivery_note'] : ['delivery_note']);
   res.json({ data: inv });
 });
 

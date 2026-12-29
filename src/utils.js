@@ -142,7 +142,7 @@ function formatNumber(pattern, prefix, seq, now = new Date()) {
     .replace(/\{(0+)\}/g, (_, zeros) => String(seq).padStart(zeros.length, '0'));
 }
 
-/** Create the next invoice/quote/payment/credit note/pro forma number. */
+/** Create the next number of a document type. */
 async function nextNumber(companyOrId, kind, q = db) {
   const companyId = typeof companyOrId === 'object' ? companyOrId.id : companyOrId;
   const map = {
@@ -151,6 +151,8 @@ async function nextNumber(companyOrId, kind, q = db) {
     payment: ['payment_prefix', 'payment_next_number', 'payment_number_pattern'],
     credit: ['credit_prefix', 'credit_next_number', 'credit_number_pattern'],
     proforma: ['proforma_prefix', 'proforma_next_number', 'proforma_number_pattern'],
+    order_confirmation: ['order_confirmation_prefix', 'order_confirmation_next_number', 'order_confirmation_number_pattern'],
+    delivery_note: ['delivery_note_prefix', 'delivery_note_next_number', 'delivery_note_number_pattern'],
   };
   const [prefixCol, nextCol, patternCol] = map[kind] || map.invoice;
   // Reading and counting up in ONE statement (row lock until the end of the transaction): parallel documents

@@ -64,6 +64,11 @@ export async function renderSearch(container, ctx, query = {}) {
       { label: at('common.field.date'), value: (r) => date(r.quote_date) },
       { label: at('search.col.total'), num: true, value: (r) => money(r.total, r.currency || cur) },
     ], results.quotes),
+    ...[['order_confirmations', '/order-confirmations'], ['delivery_notes', '/delivery-notes']].map(([group, base]) => block(at(`search.group.${group}`), (r) => `#${base}/${r.id}`, [
+      { label: at('search.col.number'), value: (r) => html`<strong>${r.number}</strong>` },
+      { label: at('common.field.client'), value: (r) => r.client_name || '' },
+      { label: at('common.field.date'), value: (r) => date(r.document_date) },
+    ], results[group])),
     block(at('search.group.payments'), () => `#/payments`, [
       { label: at('search.col.number'), value: (r) => r.number },
       { label: at('common.field.client'), value: (r) => r.client_name || '' },

@@ -109,7 +109,7 @@ function localizedLabels(prefix, keys) {
   return out;
 }
 
-export const STATUS_LABEL = localizedLabels('common.status', ['draft', 'sent', 'viewed', 'partial', 'paid', 'overdue', 'cancelled', 'approved', 'expired', 'converted']);
+export const STATUS_LABEL = localizedLabels('common.status', ['draft', 'sent', 'viewed', 'partial', 'paid', 'overdue', 'cancelled', 'approved', 'expired', 'converted', 'issued']);
 
 export const METHOD_LABEL = localizedLabels('common.method', ['bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other']);
 

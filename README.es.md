@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:d053742327bb -->
+<!-- translated-from: README.md sha256:8f86971f5533 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -45,7 +45,7 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
 ## Qué puede hacer Belegbaum
 
 - **Presupuestos y facturas**: descuentos, modos de impuestos, notas de crédito, facturas de anticipo y finales, documentos
-  recurrentes, aceptación en línea de presupuestos con firma, PDF.
+  recurrentes, aceptación en línea de presupuestos con firma, confirmaciones de pedido, albaranes sin precios, PDF.
 - **Facturas electrónicas**: salientes en XRechnung 3.0 y ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), entrantes por subida de
   archivo o desde un buzón IMAP. El archivo original se archiva sin cambios.
 - **Pagos**: manuales, parciales, a partir de extractos bancarios (CAMT.053 o CSV, con

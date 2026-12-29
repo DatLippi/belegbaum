@@ -8,6 +8,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Order confirmations from an accepted quote and delivery notes from a quote or an invoice, each with its own number range and a
+  PDF in German or English. Delivery notes show no prices, take a delivery address and have a line for the signature. For partial
+  deliveries, the next delivery note suggests what is still missing. Stock still falls with the invoice only
+  (`/api/order-confirmations`, `/api/delivery-notes`).
 - Receipts on expenses: attach PDFs and pictures when you record or edit an expense, on the phone straight from the camera. The file is
   stored unchanged in the GoBD archive and stays there if you remove it from the expense (`/api/expenses/{id}/receipts`).
   Photos taken in the app are scaled down and lose their location data before that.

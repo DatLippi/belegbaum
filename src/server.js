@@ -172,6 +172,8 @@ api.use('/client-groups', requireModule('clients'), require('./routes/clientGrou
 api.use('/products', requireModule('products'), require('./routes/products'));
 api.use('/invoices', requireModule('invoices'), require('./routes/invoices'));
 api.use('/quotes', requireModule('quotes'), require('./routes/quotes'));
+api.use('/order-confirmations', requireModule('quotes'), require('./routes/orderConfirmations'));
+api.use('/delivery-notes', requireModule('invoices'), require('./routes/deliveryNotes'));
 api.use('/payments', requireModule('payments'), require('./routes/payments'));
 api.use('/gateways', requireModule('admin'), require('./routes/gateways'));
 api.use('/einvoice-inbox', requireModule('admin'), require('./routes/einvoiceInbox'));

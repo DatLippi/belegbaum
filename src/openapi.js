@@ -339,6 +339,7 @@ const schemas = {
             description: 'Only GET /api/invoices/{id} for drafts: deposits that can be applied (same client/currency, sent)',
             items: ref('DepositSummary'),
           },
+          order_documents: { type: 'array', readOnly: true, description: 'Only GET /api/invoices/{id}: order confirmations and delivery notes of the order, as far as the rights allow', items: ref('OrderDocumentSummary') },
           client: ref('Client'),
           items: { type: 'array', items: ref('DocumentItem') },
         },
@@ -400,6 +401,7 @@ const schemas = {
           converted_invoice_id: { type: 'integer', readOnly: true },
           deposits: { type: 'array', readOnly: true, description: 'Only GET /api/quotes/{id}: deposit invoices for the quote', items: ref('DepositSummary') },
           deposit_remaining: { type: 'number', readOnly: true, description: 'Only GET /api/quotes/{id}: net amount still available for deposits' },
+          order_documents: { type: 'array', readOnly: true, description: 'Only GET /api/quotes/{id}: order confirmations and delivery notes of the order, as far as the rights allow', items: ref('OrderDocumentSummary') },
           client: ref('Client'),
           items: { type: 'array', items: ref('DocumentItem') },
         },
@@ -1760,6 +1762,107 @@ paths['/api/quotes/{id}/pdf'] = {
   },
 };
 
+/* --- Order confirmations and delivery notes --- */
+schemas.OrderDocumentSummary = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer' },
+    kind: { type: 'string', enum: ['order_confirmation', 'delivery_note'] },
+    number: { type: 'string' },
+    document_date: { type: 'string', format: 'date' },
+    status: { type: 'string', enum: ['draft', 'issued', 'cancelled'] },
+  },
+};
+const orderDocumentProps = {
+  ...schemas.OrderDocumentSummary.properties,
+  client_id: { type: 'integer' },
+  client_name: { type: 'string', description: 'Only in the list' },
+  quote_id: { type: 'integer', nullable: true },
+  invoice_id: { type: 'integer', nullable: true },
+  source_kind: { type: 'string', enum: ['quote', 'invoice'] },
+  source_number: { type: 'string' },
+  source_date: { type: 'string', format: 'date' },
+  delivery_date: { type: 'string', format: 'date', nullable: true },
+  po_number: { type: 'string' },
+  notes: { type: 'string' },
+  client: ref('Client'),
+  created_at: { type: 'string', format: 'date-time' },
+  updated_at: { type: 'string', description: 'State of the record; send it back unchanged as `If-Match` or `expected_updated_at`' },
+};
+const orderDocumentItem = { id: { type: 'integer' }, product_id: { type: 'integer', nullable: true }, description: { type: 'string' }, quantity: { type: 'number' } };
+schemas.OrderConfirmation = {
+  type: 'object',
+  properties: {
+    ...orderDocumentProps,
+    ...Object.fromEntries(['subtotal', 'discount_total', 'tax_total', 'total', 'discount'].map((f) => [f, { type: 'number' }])),
+    is_amount_discount: { type: 'boolean' },
+    currency: { type: 'string' },
+    tax_mode: { type: 'string', nullable: true },
+    terms: { type: 'string' },
+    footer: { type: 'string' },
+    items: {
+      type: 'array',
+      items: { type: 'object', properties: { ...orderDocumentItem, ...Object.fromEntries(['unit_price', 'tax_rate', 'discount', 'line_total'].map((f) => [f, { type: 'number' }])) } },
+    },
+  },
+};
+schemas.DeliveryNote = {
+  type: 'object',
+  description: 'Without prices',
+  properties: { ...orderDocumentProps, delivery_address: { type: 'string', description: 'Empty = address of the client' }, items: { type: 'array', items: { type: 'object', properties: orderDocumentItem } } },
+};
+const orderDocumentChange = {
+  document_date: { type: 'string', format: 'date' },
+  delivery_date: { type: 'string', format: 'date', nullable: true },
+  po_number: { type: 'string' },
+  notes: { type: 'string' },
+};
+for (const { base, tag, model, create, change, about } of [
+  {
+    base: '/api/order-confirmations', tag: 'Order confirmations', model: 'OrderConfirmation',
+    create: { type: 'object', required: ['quote_id'], properties: { quote_id: { type: 'integer' } } },
+    change: { ...orderDocumentChange, terms: { type: 'string' }, footer: { type: 'string' } },
+    about: 'Copies items, prices and texts of an accepted quote. One per quote, as long as it is not cancelled.',
+  },
+  {
+    base: '/api/delivery-notes', tag: 'Delivery notes', model: 'DeliveryNote',
+    create: { type: 'object', description: 'Exactly one of the two', properties: { quote_id: { type: 'integer' }, invoice_id: { type: 'integer' } } },
+    change: {
+      ...orderDocumentChange,
+      delivery_address: { type: 'string' },
+      items: { type: 'array', description: 'Quantities only; items left out stay as they are', items: { type: 'object', required: ['id', 'quantity'], properties: { id: { type: 'integer' }, quantity: { type: 'number', minimum: 0 } } } },
+    },
+    about: 'From an accepted quote or an invoice, with the quantities that are not on another delivery note of the same order yet. Does not change the stock: that falls with the invoice. From a quote, the read right for quotes is needed too.',
+  },
+]) {
+  const answer = (code, text) => ({ [code]: out(text, one(ref(model))) });
+  const closed = { 404: ERR('Not found'), 409: ERR('Not possible in this status, or the record has been changed in the meantime'), 423: ERR('Period locked') };
+  paths[base] = {
+    get: {
+      tags: [tag], summary: `${tag}: list`,
+      parameters: [...listParams.filter((x) => !['sort', 'dir'].includes(x.name)), q('status', 'draft, issued or cancelled'), q('client_id', 'Only this client', { type: 'integer' }), ...pageParams],
+      responses: { 200: out('List (without `items` and `client`)', page(ref(model))) },
+    },
+    post: { tags: [tag], summary: `${tag}: create a draft`, description: about, requestBody: jsonBody(create, true), responses: { ...answer(201, 'Draft created'), 400: ERR('Invalid input'), ...closed } },
+  };
+  paths[`${base}/{id}`] = {
+    get: { tags: [tag], summary: `${tag}: get one`, parameters: [p('id')], responses: { ...answer(200, 'Found'), 404: ERR('Not found') } },
+    put: { tags: [tag], summary: `${tag}: change a draft`, parameters: [p('id'), ifMatchParam], requestBody: jsonBody({ type: 'object', properties: change }, true), responses: { ...answer(200, 'Updated'), 400: ERR('Invalid input'), ...closed } },
+    delete: { tags: [tag], summary: `${tag}: delete a draft`, parameters: [p('id'), ifMatchParam], responses: { 200: out('Deleted', ref('Ok')), ...closed } },
+  };
+  paths[`${base}/{id}/status`] = {
+    post: {
+      tags: [tag], summary: `${tag}: issue a draft or cancel an issued document`, parameters: [p('id'), ifMatchParam],
+      description: 'Cancelling also works for a document from a locked period; issuing does not.',
+      requestBody: jsonBody({ type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['issued', 'cancelled'] } } }, true),
+      responses: { ...answer(200, 'Status set'), 400: ERR('Invalid status or no quantity'), ...closed },
+    },
+  };
+  paths[`${base}/{id}/pdf`] = {
+    get: { tags: [tag], summary: `${tag}: download the PDF`, parameters: [p('id')], responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } }, 404: ERR('Not found') } },
+  };
+}
+
 /* --- Customer portal --- */
 paths['/api/portal/login'] = {
   post: {
@@ -2734,7 +2837,7 @@ paths['/api/audit/archive'] = {
   get: {
     tags: ['Archive & GoBD'],
     summary: 'List archived documents',
-    parameters: [q('entity', 'Object type (invoice|quote)'), q('entity_id', 'Object ID')],
+    parameters: [q('entity', 'Object type (invoice|quote|order_confirmation|delivery_note)'), q('entity_id', 'Object ID')],
     responses: { 200: out('OK') },
   },
 };
@@ -2742,9 +2845,9 @@ paths['/api/audit/archive/{entity}/{id}'] = {
   get: {
     tags: ['Archive & GoBD'],
     summary: 'All archive versions of a document',
-    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
+    description: 'Also needs the read right for the document type (`invoices` for invoices and delivery notes, `quotes` for quotes and order confirmations), otherwise 403.',
     parameters: [
-      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
+      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote', 'order_confirmation', 'delivery_note'] } },
       p('id'),
     ],
     responses: { 200: out('OK'), 404: ERR('Not found') },
@@ -2754,9 +2857,9 @@ paths['/api/audit/archive/{entity}/{id}/{version}'] = {
   get: {
     tags: ['Archive & GoBD'],
     summary: 'One archive version incl. its content',
-    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
+    description: 'Also needs the read right for the document type (`invoices` for invoices and delivery notes, `quotes` for quotes and order confirmations), otherwise 403.',
     parameters: [
-      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
+      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote', 'order_confirmation', 'delivery_note'] } },
       p('id'),
       p('version'),
     ],
@@ -2767,9 +2870,9 @@ paths['/api/audit/archive/{entity}/{id}/{version}/pdf'] = {
   get: {
     tags: ['Archive & GoBD'],
     summary: 'Archived PDF of a version',
-    description: 'Also needs the read right for the document type (`invoices` or `quotes`), otherwise 403.',
+    description: 'Also needs the read right for the document type (`invoices` for invoices and delivery notes, `quotes` for quotes and order confirmations), otherwise 403.',
     parameters: [
-      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote'] } },
+      { name: 'entity', in: 'path', required: true, schema: { type: 'string', enum: ['invoice', 'quote', 'order_confirmation', 'delivery_note'] } },
       p('id'),
       p('version'),
     ],
@@ -3132,7 +3235,7 @@ schemas.TeamMemberInput = {
 /** Path prefix → module whose right is required (GET/HEAD = read, otherwise write). */
 const MODULE_BY_PREFIX = [
   ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
-  ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
+  ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/order-confirmations', 'quotes'], ['/api/delivery-notes', 'invoices'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
   ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],
   ['/api/reports', 'reports'], ['/api/exports', 'exports'], ['/api/import', 'exports'], ['/api/audit', 'audit'],
@@ -3193,6 +3296,8 @@ const spec = {
     { name: 'Products' },
     { name: 'Invoices' },
     { name: 'Quotes' },
+    { name: 'Order confirmations' },
+    { name: 'Delivery notes' },
     { name: 'Payments' },
     { name: 'Payment providers' },
     { name: 'Expenses' },

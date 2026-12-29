@@ -189,8 +189,9 @@ router.delete('/:id', async (req, res) => {
   const used = await db.get(
     `SELECT EXISTS (SELECT 1 FROM invoices WHERE client_id=? AND company_id=?)
          OR EXISTS (SELECT 1 FROM quotes WHERE client_id=? AND company_id=?)
-         OR EXISTS (SELECT 1 FROM payments WHERE client_id=? AND company_id=?) AS used`,
-    ...[1, 2, 3].flatMap(() => [existing.id, req.company.id])
+         OR EXISTS (SELECT 1 FROM payments WHERE client_id=? AND company_id=?)
+         OR EXISTS (SELECT 1 FROM order_documents WHERE client_id=? AND company_id=?) AS used`,
+    ...[1, 2, 3, 4].flatMap(() => [existing.id, req.company.id])
   );
   if (used.used) {
     return res.status(409).json({ error: 'The client has documents and cannot be deleted – please archive it instead.' });

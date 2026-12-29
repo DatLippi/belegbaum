@@ -112,8 +112,9 @@ async function appendAuditEntry(companyId, entry, executor) {
 
 async function loadPdf(company, entity, record) {
   // Lazy require, to avoid cycles.
-  const { generateInvoicePdf, generateQuotePdf } = require('./pdfService');
+  const { generateInvoicePdf, generateQuotePdf, generateOrderDocumentPdf } = require('./pdfService');
   if (entity === 'quote') return generateQuotePdf(record, company);
+  if (entity === 'order_confirmation' || entity === 'delivery_note') return generateOrderDocumentPdf(record, company);
   if (entity !== 'invoice') return null; // other document types (e.g. incoming invoices) have no generated PDF
   // The PDF is archived as it goes to customers: with ZUGFeRD switched on it has the e-invoice embedded, whose XML part
   // is authoritative. A copy, so that the reference to the original invoice does not end up in the record.
@@ -136,20 +137,20 @@ function snapshot(record) {
   return clone;
 }
 
-const DOCUMENT_DATE = { quote: 'quote_date', expense: 'expense_date' };
+const DOCUMENT_DATE = { quote: 'quote_date', expense: 'expense_date', order_confirmation: 'document_date', delivery_note: 'document_date' };
 
 /**
  * Stores an immutable version of a document and links it to the previous version.
- * The PDF is archived along with it if it can be generated.
+ * The PDF is archived along with it if it can be generated. With `executor` the storing runs in an existing transaction.
  */
-async function archiveDocument(company, entity, record, userId) {
+async function archiveDocument(company, entity, record, userId, executor) {
   let pdf;
   try {
     pdf = await loadPdf(company, entity, record);
   } catch (_) {
     pdf = null;
   }
-  return storeVersion(company, entity, record, pdf, userId);
+  return storeVersion(company, entity, record, pdf, userId, executor);
 }
 
 /**
@@ -221,7 +222,7 @@ function storeVersion(company, entity, record, pdf, userId, executor) {
 }
 
 /** Records the deletion as an immutable archive version of its own. */
-async function archiveDeletion(company, entity, record, userId) {
+async function archiveDeletion(company, entity, record, userId, executor) {
   return archiveDocument(
     company,
     entity,
@@ -231,7 +232,8 @@ async function archiveDeletion(company, entity, record, userId) {
       deleted: true,
       deleted_at: new Date().toISOString(),
     },
-    userId
+    userId,
+    executor
   );
 }
 

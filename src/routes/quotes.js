@@ -4,6 +4,7 @@ const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
 const docs = require('../documents');
+const { listForSource } = require('../orderDocuments');
 const { log, assertPeriodOpen, round } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateQuotePdf } = require('../pdfService');
@@ -165,6 +166,7 @@ router.get('/:id', async (req, res) => {
   const net = round(q.subtotal - q.discount_total);
   const used = q.deposits.filter((d) => d.status !== 'cancelled').reduce((s, d) => s + (d.subtotal - d.discount_total), 0);
   q.deposit_remaining = round(Math.max(0, net - used));
+  q.order_documents = await listForSource(req.company.id, { quoteId: q.id }, req.can('invoices', 'read') ? ['order_confirmation', 'delivery_note'] : ['order_confirmation']);
   res.json({ data: withoutPublicToken(req, q) });
 });
 

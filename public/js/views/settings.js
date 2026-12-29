@@ -246,6 +246,10 @@ async function renderCompany(body, ctx) {
         <div class="field"><label>${at('settings.numbers.next')}</label><input type="number" name="invoice_next_number" value="${c.invoice_next_number}"></div><div class="field"></div></div>
         <div class="form-row-3"><div class="field"><label>${at('settings.numbers.quote_prefix')}</label><input name="quote_prefix" value="${c.quote_prefix}"></div>
         <div class="field"><label>${at('settings.numbers.next')}</label><input type="number" name="quote_next_number" value="${c.quote_next_number}"></div><div class="field"></div></div>
+        <div class="form-row-3"><div class="field"><label>${at('settings.numbers.order_confirmation_prefix')}</label><input name="order_confirmation_prefix" value="${c.order_confirmation_prefix}"></div>
+        <div class="field"><label>${at('settings.numbers.next')}</label><input type="number" name="order_confirmation_next_number" value="${c.order_confirmation_next_number}"></div><div class="field"></div></div>
+        <div class="form-row-3"><div class="field"><label>${at('settings.numbers.delivery_note_prefix')}</label><input name="delivery_note_prefix" value="${c.delivery_note_prefix}"></div>
+        <div class="field"><label>${at('settings.numbers.next')}</label><input type="number" name="delivery_note_next_number" value="${c.delivery_note_next_number}"></div><div class="field"></div></div>
         <div class="form-row-3"><div class="field"><label>${at('settings.numbers.credit_prefix')}</label><input name="credit_prefix" value="${c.credit_prefix}"></div>
         <div class="field"><label>${at('settings.numbers.next')}</label><input type="number" name="credit_next_number" value="${c.credit_next_number}"></div><div class="field"></div></div>
         <div class="form-row-3"><div class="field"><label>${at('settings.numbers.proforma_prefix')}</label><input name="proforma_prefix" value="${c.proforma_prefix}"></div>
@@ -264,6 +268,8 @@ async function renderCompany(body, ctx) {
         <div class="field"><label>${at('settings.patterns.payment')}</label><input name="payment_number_pattern" value="${c.payment_number_pattern}"></div></div>
         <div class="form-row"><div class="field"><label>${at('settings.patterns.credit')}</label><input name="credit_number_pattern" value="${c.credit_number_pattern}"></div>
         <div class="field"><label>${at('settings.patterns.proforma')}</label><input name="proforma_number_pattern" value="${c.proforma_number_pattern}"></div></div>
+        <div class="form-row"><div class="field"><label>${at('settings.patterns.order_confirmation')}</label><input name="order_confirmation_number_pattern" value="${c.order_confirmation_number_pattern}"></div>
+        <div class="field"><label>${at('settings.patterns.delivery_note')}</label><input name="delivery_note_number_pattern" value="${c.delivery_note_number_pattern}"></div></div>
         <button class="btn primary" type="submit">${at('settings.patterns.save')}</button>
       </form>
     </div>
