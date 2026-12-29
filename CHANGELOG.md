@@ -129,6 +129,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 - The customer portal showed “Pay” on credit notes and pro forma invoices, although they cannot be paid.
 - The customer portal had no menu on phones and tablets: clients saw only the overview and could not reach invoices, quotes,
   payments or the sign-out. The areas can now also be opened with the keyboard, and the tables appear as cards on narrow screens.
+- The quote dialog in the customer portal showed the items and the total, but not the VAT and the discount in between. Clients now
+  see how the amount comes about before they accept.
+- The payments in the customer portal showed the internal name of the payment method (`bank_transfer`).
 - On phones and tablets, a tap beside the menu or Esc now closes it, in the administration too.
 - The invoice lists on the client page and in the customer portal show credit notes with negative amounts, like the totals.
 - Drafts and pro forma invoices no longer count as sales by client, top clients or open amounts. Invoices in a foreign currency are
