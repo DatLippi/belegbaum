@@ -13,7 +13,7 @@ wird nicht umgeschrieben, sondern durch einen neuen ADR mit Status *Ersetzt durc
 | [0006](0006-e-rechnung-ohne-zusatzbibliotheken.md) | E-Rechnung ohne Zusatzbibliotheken, geprüft in der CI | Angenommen |
 | [0007](0007-http-sicherheitsschicht-ohne-zusatzbibliotheken.md) | HTTP-Sicherheitsschicht als eigene Middleware, HTML nur über den `html`-Tag | Angenommen |
 | [0008](0008-oberflaechensprache-je-benutzer.md) | Oberflächensprache je Benutzer, Wörterbuch je Ansicht | Angenommen |
-| [0009](0009-eine-datenbank-mit-schemata-und-rollen.md) | Eigene Datenbankrolle, Schema über `search_path` | Abgelöst |
+| [0009](0009-eine-datenbank-mit-schemata-und-rollen.md) | Eigene Datenbankrolle, Schema über `search_path` | Angenommen |
 | [0010](0010-app-sitzungen-mit-refresh-token.md) | App-Sitzungen mit kurzlebigem Zugriffs-Token und rotierendem Refresh-Token | Angenommen |
 | [0011](0011-konfliktpruefung-und-delta-sync.md) | Konfliktprüfung (`If-Match`, 409) und Delta-Sync (`updated_since`, Löschvermerke) für die Begleit-App | Angenommen |
 | [0012](0012-push-benachrichtigungen.md) | Push-Benachrichtigungen (FCM) für die Begleit-App: Geräte je App-Sitzung, Empfänger nach Rechten, inhaltsleere Nachrichten | Angenommen |

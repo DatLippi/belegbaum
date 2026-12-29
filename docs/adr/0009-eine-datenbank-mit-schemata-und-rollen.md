@@ -1,6 +1,6 @@
 # ADR-0009: Eigene Datenbankrolle, Schema über `search_path`
 
-- **Status:** Abgelöst
+- **Status:** Angenommen
 - **Datum:** 2026-10-06
 
 > Diese Entscheidung beschrieb ursprünglich den gemeinsamen Betrieb mit anderen Anwendungen in einer Datenbank. Dieser
