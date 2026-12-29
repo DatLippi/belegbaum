@@ -355,7 +355,7 @@ npm start
 
 | Schritt | Was geschieht | Bei einem Fehler |
 |---|---|---|
-| Vorprüfung | liest nur: keine andere Verbindung zur Datenbank, Datenbank nicht neuer als das Programm, beide WORM-Trigger aktiv, Kette und Belegarchiv jeder Firma tief geprüft | Exit 1, nichts verändert |
+| Vorprüfung | liest nur: keine andere Verbindung zur Datenbank, Datenbank nicht neuer als das Programm, alle WORM-Trigger aktiv, Kette und Belegarchiv jeder Firma tief geprüft | Exit 1, nichts verändert |
 | Sicherung | App-Backup `belegbaum-…-update.tar.gz` (wie unter *Einstellungen → Datensicherung*), nur wenn Migrationen ausstehen | Exit 1, nichts verändert |
 | Migrationen | setzt zuerst die Marke „Update unvollständig“ in `schema_migrations`, dann `src/migrations/`, jede in eigener Transaktion | Exit 2; Exit 1 nur, wenn feststeht, dass keine Migration angewendet wurde (dann ist die Marke wieder entfernt) |
 | Nachprüfung | jede Firma tief geprüft; das letzte Kettenglied und die letzte Archivversion von vorher tragen noch denselben Hash; **Bestand erhalten**: kein Benutzer, keine Firma und keine Mitgliedschaft, kein Kunde, keine Rechnung, kein Angebot, keine Zahlung und keine Ausgabe ist verschwunden (Zeilenzahlen und IDs von Benutzern und Firmen wie vorher) | Exit 2 |

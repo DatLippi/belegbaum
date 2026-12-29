@@ -9,6 +9,7 @@ const { assertOwned } = require('../ownership');
 const { assertDiscountAllowed, readDiscount } = require('../cashDiscount');
 const { METHODS, METHOD_LABEL } = require('../payments');
 const archive = require('../archive');
+const cashBook = require('../cashBook');
 const push = require('../push');
 const { getInvoice } = require('../documents');
 
@@ -122,6 +123,7 @@ router.post('/', async (req, res) => {
         transaction_reference: b.transaction_reference,
         notes: b.notes,
         cash_discount: discount,
+        user_id: req.user.id,
       });
       return { payment_id: pay.id, applied: [{ invoice_id: Number(b.invoice_id), amount, cash_discount: discount }] };
     }
@@ -131,7 +133,7 @@ router.post('/', async (req, res) => {
     const open = await t.all(
       `SELECT * FROM invoices WHERE company_id=? AND client_id=? AND status NOT IN ('draft','cancelled','paid')
          AND COALESCE(invoice_type,'invoice') <> 'credit'
-       ORDER BY invoice_date, id`,
+       ORDER BY invoice_date, id FOR UPDATE`,
       req.company.id,
       b.client_id
     );
@@ -148,6 +150,7 @@ router.post('/', async (req, res) => {
         method,
         transaction_reference: b.transaction_reference,
         notes: b.notes,
+        user_id: req.user.id,
       });
       applied.push({ payment_id: pay.id, invoice_id: inv.id, amount: use });
       remaining = round(remaining - use);
@@ -193,9 +196,11 @@ router.put('/:id', async (req, res) => {
     if (next.invoice_id) {
       await assertPayable(t, req.company, { invoiceId: next.invoice_id, clientId: next.client_id, amount: next.amount, discount: next.cash_discount, previous: p });
     }
+    const before = await cashBook.paymentState(t, req.company.id, p.id);
     if (cols.length) await t.run(`UPDATE payments SET ${cols.join(',')} WHERE id=? AND company_id=?`, ...vals, p.id, req.company.id);
     const affected = new Set([p.invoice_id, next.invoice_id]);
     for (const id of affected) if (id) await recalcInvoicePayment(id, t);
+    await cashBook.syncPayment(t, req.company.id, req.user.id, p.id, before);
     await log(req.company.id, req.user.id, 'payment', p.id, 'updated', `Zahlung ${p.number} geändert`, t);
   });
   await archiveInvoices(req, [p.invoice_id, next.invoice_id]);
@@ -216,6 +221,7 @@ router.delete('/:id', async (req, res) => {
       p.id
     );
     if (p.invoice_id) await recalcInvoicePayment(p.invoice_id, t);
+    await cashBook.syncPayment(t, req.company.id, req.user.id, p.id);
   });
   await log(req.company.id, req.user.id, 'payment', p.id, 'deleted', `Zahlung ${p.number} gelöscht`);
   await archiveInvoices(req, [p.invoice_id]);

@@ -183,6 +183,16 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.cash_book.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.cash_book.preview')}</p>
+      <form id="cash-book-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="cash_book" style="width:auto" ${c.cash_book ? 'checked' : ''} ${c.cash_book_start ? 'disabled' : ''}> ${at('settings.cash_book.enabled')}</label></div>
+        <p class="muted" style="max-width:75ch">${at('settings.cash_book.effect')} ${at('settings.cash_book.no_till')}</p>
+        <p class="muted">${at('settings.small.sources')} <a href="https://www.gesetze-im-internet.de/ao_1977/__146.html" target="_blank" rel="noopener noreferrer">§ 146 AO</a>, <a href="https://www.gesetze-im-internet.de/ao_1977/__146a.html" target="_blank" rel="noopener noreferrer">§ 146a AO</a></p>
+        ${c.cash_book_start ? html`<p class="mb-0">${at('settings.cash_book.started', { date: date(c.cash_book_start) })}</p>` : html`<button class="btn primary" type="submit">${at('common.action.save')}</button>`}
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.vat_return.title')}</h2></div>
       <p class="muted" style="max-width:75ch">${at('settings.vat_return.preview')}</p>
       <form id="vat-return-form">
@@ -391,6 +401,18 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { cash_basis_report: enabled });
       ctx.company.cash_basis_report = enabled;
       toast(at(enabled ? 'settings.cash.toast.on' : 'settings.cash.toast.off'), 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  $('#cash-book-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    const enabled = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=cash_book]')).checked;
+    try {
+      await api.put('/settings/company', { cash_book: enabled });
+      ctx.company.cash_book = enabled;
+      ctx.refreshNav();
+      toast(at(enabled ? 'settings.cash_book.toast.on' : 'settings.cash_book.toast.off'), 'success');
     } catch (err) {
       toast(err.message, 'error');
     }

@@ -49,6 +49,7 @@ Erfasst sind alle in Belegbaum abgebildeten Geschäftsvorfälle:
 | Rechnungen | Standard, Gutschrift, Pro-forma, wiederkehrend, Anzahlungs-/Schlussrechnung |
 | Zahlungen | manuell, Teil-/Vollzahlung, Online-Zahlung, Bankabgleich |
 | Ausgaben | laufende und wiederkehrende Ausgaben |
+| Kassenbuch (optional) | bare Zahlungen, bar bezahlte Ausgaben, Einlagen, Entnahmen, Kassensturz |
 | Mahnwesen | Mahnstufen, Mahnlauf, Mahngebühren, Verzugszinsen (berechnet und mitgeteilt, nicht in die Rechnung gebucht) |
 | Stammdaten | Kunden, Produkte, Lieferanten, Projekte |
 | Exporte | XRechnung (UBL 2.1 / EN16931), DATEV, CSV |
@@ -119,6 +120,7 @@ technisch ausgeschlossen.
 | Auftragsbestätigungen | `AB-` | fortlaufend |
 | Lieferscheine | `LS-` | fortlaufend |
 | Zahlungen | `ZA-` | fortlaufend |
+| Kasseneinträge | ohne | fortlaufend ab 1, lückenlos |
 
 ### 4.2 Erfassungsprozesse
 
@@ -181,6 +183,17 @@ technisch ausgeschlossen.
    ein alter Beleg seinen Auftrag dauerhaft blockiert: Ein liegen gebliebener Entwurf kann auf ein Datum in einer offenen
    Periode verschoben werden, und ein ausgestellter Beleg kann storniert werden; Archiv und Hash-Kette halten das unter dem
    Tag der Stornierung fest. Beide Belege buchen nichts: Der Lagerbestand sinkt allein mit der Rechnung.
+10. **Kassenbuch (optional, je Firma einschaltbar):** Es beginnt mit einem gezählten Anfangsbestand. Zahlungen mit der Zahlungsart
+    „Bar“ und bar bezahlte Ausgaben werden in derselben Datenbanktransaktion eingetragen, in der sie gespeichert werden. Von Hand
+    werden nur Privateinlagen und -entnahmen, Bankabhebungen und -einzahlungen sowie Kassenstürze erfasst.
+    Einträge haben lückenlos fortlaufende Nummern und können weder geändert noch gelöscht werden. Korrekturen erfolgen durch Gegenbuchung mit
+    Verweis auf den ursprünglichen Eintrag, bei Einträgen von Hand mit Pflicht-Begründung. Eine Gegenbuchung trägt den Tag
+    des ursprünglichen Eintrags; ist dieser gesperrt, bei Einträgen von Hand den Tag der Korrektur. Der Tag der Erfassung wird
+    gesondert gespeichert und bei Abweichung angezeigt. Buchungen, durch die der Bestand an irgendeinem Tag unter null fiele, werden
+    abgewiesen, ebenso Buchungen in der Zukunft und in gesperrten Perioden. Beim Kassensturz wird der gezählte Betrag
+    festgehalten und eine Differenz gebucht. Ein begonnenes Kassenbuch lässt sich nicht ausschalten. Belegbaum ist keine
+    Registrierkasse und hat keine technische Sicherheitseinrichtung (§ 146a AO).
+    Zuständigkeit, Aufbewahrungsort der Kasse und Rhythmus der Kassenstürze: `<eintragen; streichen, wenn kein Kassenbuch geführt wird>`.
 
 Alle Datums- und Betragsangaben werden serverseitig validiert; leere Datumswerte werden
 als `NULL` geführt. Eine Belegerfassung ohne Pflichtangaben (z. B. Kunde, Betrag) wird
@@ -252,7 +265,7 @@ enthält:
 - Zeitpunkt und auslösenden Benutzer.
 
 **Schreibschutz (WORM):** PostgreSQL-Trigger (`belegbaum_block_mutation`) verbieten
-`UPDATE`, `DELETE` und `TRUNCATE` auf `archive_documents` und `audit_chain`. Ein
+`UPDATE`, `DELETE` und `TRUNCATE` auf `archive_documents`, `audit_chain` und `cash_entries` (Kassenbuch). Ein
 Änderungsversuch wird von der Datenbank mit einem Fehler abgewiesen — auch dann, wenn
 er nicht über die Anwendung erfolgt.
 
@@ -266,7 +279,7 @@ Die Anwendung stellt unter *Archiv & GoBD* sowie über die API eine Prüfung ber
 - optional (**Tiefenprüfung**) die archivierten PDF-Bytes erneut hasht,
 - die Vollständigkeit gegen die Anzahl der Aktivitätsprotokolleinträge abgleicht.
 
-Ein **Audit-Export (JSON)** enthält die vollständige Kette, das Archiv (ohne Binär-PDF)
+Ein **Audit-Export (JSON)** enthält die vollständige Kette, das Kassenbuch, das Archiv (ohne Binär-PDF)
 und das aktuelle Prüfergebnis und kann der Betriebsprüfung übergeben werden.
 
 ---

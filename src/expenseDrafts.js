@@ -9,6 +9,7 @@ const db = require('./db');
 const archive = require('./archive');
 const receipts = require('./expenseReceipts');
 const { createExpense } = require('./expenses');
+const cashBook = require('./cashBook');
 const { log } = require('./utils');
 const { wellFormed } = require('./http');
 const { httpError } = require('./errorHandler');
@@ -102,6 +103,8 @@ async function close(t, companyId, draftId, status) {
  */
 function accept(company, userId, draftId, b) {
   return db.tx(async (t) => {
+    // Company row before archive: createExpense() locks it for the cash book
+    await cashBook.lockCompany(t, company.id);
     // Archive before log, like everywhere else: createExpense() writes the log first, and the other order can deadlock
     await archive.lockArchive(t, company.id);
     const draft = await close(t, company.id, draftId, 'accepted');

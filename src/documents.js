@@ -3,6 +3,7 @@
 const db = require('./db');
 const { calculateTotals, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
 const archive = require('./archive');
+const cashBook = require('./cashBook');
 const push = require('./push');
 const { fillProductDefaults } = require('./pricing');
 const { clientWithoutSecrets } = require('./redact');
@@ -283,7 +284,7 @@ async function assertDepositNotApplied(companyId, inv, q = db) {
  * row lock whether the state still matches; otherwise it throws an error with `stale: true` (the route turns it into
  * 409).
  */
-async function updateInvoice(company, id, data, { expectedVersion = null } = {}) {
+async function updateInvoice(company, id, data, { expectedVersion = null, userId = null } = {}) {
   assertDocumentInput(data);
   return db.tx(async (t) => {
     // Lock the row: otherwise simultaneous application/release of deposits sees an outdated state
@@ -368,6 +369,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null } = {})
     else if (existing.invoice_type === 'credit') await stockMove(t, calc.items, 1, company.id);
     // Derive the status again from payments/due date (e.g. keep paid/partial)
     await recalcInvoicePayment(id, t);
+    // Cash payments on it are in the cash book, which knows only one currency
+    if (data.currency && data.currency !== existing.currency) await cashBook.syncInvoice(t, company.id, userId, id);
     return getInvoice(company.id, id, t);
   });
 }
@@ -404,9 +407,10 @@ async function recalcInvoicePayment(invoiceId, q = db) {
  * Books a payment on an invoice (number from the number range, create the payment,
  * recalculate the invoice state). Must run in a transaction `t`; the caller checks the
  * period lock beforehand. Shared by the payment route, the bank matching and the CSV import.
+ * A cash payment also goes into the cash book, `user_id` names who recorded it.
  * `cash_discount` is what the client deducted on top of `amount`; together they must not exceed the open amount.
  */
-async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes, cash_discount = 0 }) {
+async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes, cash_discount = 0, user_id = null }) {
   if (cash_discount > 0) {
     const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', invoice_id, company.id);
     assertDiscountAllowed(company, inv, cash_discount);
@@ -430,6 +434,7 @@ async function insertPayment(company, t, { client_id, invoice_id, date, amount, 
     cash_discount
   );
   await recalcInvoicePayment(invoice_id, t);
+  await cashBook.syncPayment(t, company.id, user_id, info.lastInsertRowid);
   return { id: info.lastInsertRowid, number };
 }
 

@@ -5,6 +5,7 @@
  * yet, neither = nobody said; the document date then counts as the payment date.
  */
 const { isIsoDate } = require('./utils');
+const { METHODS } = require('./payments');
 
 /** VAT paid to the tax office (negative: refunded). Not an ordinary expense: it has its own lines in the Anlage EÜR. */
 const VAT_PAYMENT = 'Umsatzsteuer ans Finanzamt';
@@ -27,7 +28,14 @@ function paymentColumns(value) {
   return { payment_date: value, payment_open: false };
 }
 
+/** How the expense was paid, '' = not stated. */
+function paymentMethod(value) {
+  const method = value || '';
+  if (method && !METHODS.includes(method)) throw Object.assign(new Error('Unknown payment method'), { status: 400 });
+  return method;
+}
+
 /** The day on which the expense counts as paid, null = not paid yet. */
 const paidOn = (e) => (e.payment_date ? String(e.payment_date).slice(0, 10) : e.payment_open ? null : String(e.expense_date).slice(0, 10));
 
-module.exports = { CATEGORIES, VAT_PAYMENT, paymentColumns, paidOn };
+module.exports = { CATEGORIES, VAT_PAYMENT, paymentColumns, paymentMethod, paidOn };

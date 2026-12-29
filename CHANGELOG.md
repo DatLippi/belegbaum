@@ -8,6 +8,13 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Cash book (Kassenbuch) with consecutive numbers and a running balance. Cash payments on invoices and expenses paid in cash
+  enter it by themselves; you record private deposits, withdrawals, transfers to and from the bank, and cash counts. Entries
+  cannot be changed or deleted, also not in the database: a correction is a counter-entry. The balance cannot fall below zero.
+  Every entry is part of the hash chain, and a month or year can be downloaded as CSV. Belegbaum is not a till and has no certified
+  security device (TSE). Preview, not reviewed by a tax adviser, off by default (Settings → Company & numbering;
+  `/api/cash-book`).
+- Payment method on expenses (`payment_method`). The field appears once the cash book is switched on.
 - Figures for the advance VAT return (Umsatzsteuer-Voranmeldung) by month or quarter, with the line numbers and field codes of the
   official form for 2026 and 2027. You type them into ELSTER yourself; Belegbaum sends nothing. VAT is calculated on supplies or on
   payments received (§ 20 UStG), also when you change the method during the year. Reverse charge, supplies within the EU

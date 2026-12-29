@@ -51,6 +51,7 @@ async function bookTransaction(req, txn, inv, amount, notes, discount = 0) {
       transaction_reference: txn.reference || '',
       notes,
       cash_discount: discount,
+      user_id: req.user.id,
     });
     const upd = await t.run(
       `UPDATE bank_transactions SET status='matched', matched_invoice_id=?, matched_payment_id=?

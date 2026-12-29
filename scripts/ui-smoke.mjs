@@ -121,7 +121,10 @@ try {
   // Report builder: name and filter value of a saved report end up in <option> or value attributes
   probe.snippet = await api('POST', '/text-snippets', { name: XSS, body: XSS });
   probe.template = await api('POST', '/email/templates', { kind: 'invoice', name: XSS, subject: XSS, body: XSS, is_default: false });
-  await api('PUT', '/settings/company', { cash_basis_report: true, vat_return_report: true });
+  await api('PUT', '/settings/company', { cash_basis_report: true, vat_return_report: true, cash_book: true });
+  // The start cannot be undone: on a second run against the same database the cash book is already there
+  if (!(await api('GET', '/cash-book')).start) await api('POST', '/cash-book/start', { amount: 100, note: XSS });
+  await api('POST', '/cash-book/entries', { kind: 'private_in', amount: 5, note: XSS });
   probe.report = await api('POST', '/reports/saved', {
     name: 'XSS-Auswertung ' + XSS,
     definition: { entity: 'expenses', filters: [{ field: 'category', op: 'eq', value: XSS }], group_by: ['category'], metrics: [{ fn: 'sum', field: 'amount' }] },
@@ -133,7 +136,7 @@ try {
   const ROUTES = [
     '/dashboard', '/invoices', '/invoices/new', '/invoices/1', '/invoices/1/edit',
     '/quotes', '/quotes/new', '/quotes/1', '/order-confirmations', '/delivery-notes', '/clients', '/clients/1',
-    '/products', '/payments', '/banks', '/expenses', '/reports', '/archive', '/search', '/settings',
+    '/products', '/payments', '/banks', '/cash-book', '/expenses', '/reports', '/archive', '/search', '/settings',
     '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
     // Settings tabs that load data of their own (instance admin: demo user = first user)
     '/settings?tab=payments', '/settings?tab=snippets', '/settings?tab=email', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',

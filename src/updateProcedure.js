@@ -39,6 +39,7 @@ const pkg = require('../package.json');
 const WORM_TRIGGER = [
   { tabelle: 'audit_chain', trigger: 'belegbaum_worm_audit_chain' },
   { tabelle: 'archive_documents', trigger: 'belegbaum_worm_archive_documents' },
+  { tabelle: 'cash_entries', trigger: 'belegbaum_worm_cash_entries', migration: '0059_cash_book' },
 ];
 
 /**
@@ -88,14 +89,15 @@ async function schemaState() {
 /** Values of `zustand` in words for people. */
 const WORM_STATE_TEXT = { fehlt: 'is missing', aktiv: 'is active', abgeschaltet: 'is switched off' };
 
-/** Both WORM triggers must exist and be active (tgenabled 'O' or 'A'). */
+/** All WORM triggers must exist and be active (tgenabled 'O' or 'A'); one with a `migration` only once that has run. */
 async function wormState() {
   const rows = await db.all(
     `SELECT c.relname AS tabelle, t.tgname AS trigger, t.tgenabled::text AS an
        FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-      WHERE NOT t.tgisinternal AND c.oid IN (to_regclass('audit_chain'), to_regclass('archive_documents'))`
+      WHERE NOT t.tgisinternal AND c.oid IN (to_regclass('audit_chain'), to_regclass('archive_documents'), to_regclass('cash_entries'))`
   );
-  return WORM_TRIGGER.map((w) => {
+  const applied = new Set((await db.all('SELECT id FROM schema_migrations')).map((m) => m.id));
+  return WORM_TRIGGER.filter((w) => !w.migration || applied.has(w.migration)).map(({ migration: _, ...w }) => {
     const z = rows.find((r) => r.tabelle === w.tabelle && r.trigger === w.trigger);
     const active = !!z && (z.an === 'O' || z.an === 'A');
     return { ...w, ok: active, zustand: !z ? 'fehlt' : active ? 'aktiv' : 'abgeschaltet' };
@@ -415,7 +417,7 @@ async function previousProgramVersion(current) {
 }
 
 /**
- * Read-only maintenance check. `ok` is true only if nothing is pending, nothing is unknown, both WORM
+ * Read-only maintenance check. `ok` is true only if nothing is pending, nothing is unknown, all WORM
  * triggers are active and chain and archive of every company pass the (deep) check.
  */
 async function check({ deep = true } = {}) {
