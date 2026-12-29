@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.11.0 – beta (2026-12-29)
+
 ### Added
 
 - Text snippets (Settings → Text snippets): save texts you use often and insert them in the notes, payment terms and footer
