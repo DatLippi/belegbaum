@@ -110,6 +110,14 @@ Notable changes to Belegbaum. Every version has a tag and a
   check lists them under “foreign currency without an exchange rate”. If you have already handed over such a period, tell your
   tax adviser.
 - Changing the currency of an invoice or credit note kept the exchange rate of the old currency. Without a new rate it is now 1.
+- Credit notes were added to revenue and open amounts instead of being deducted: on the dashboard, in the reports “Profit and loss”,
+  “Open items” and “Sales by client”, on the client page, in the customer portal and on the account statement (PDF). An invoice
+  with a full credit note now counts as 0. In the open items, a credit note settles its invoice in the same age bracket;
+  what you owe the client beyond that is shown as a negative amount and is never overdue. VAT report, DATEV export and
+  report builder were not affected. Stored documents stay as they are; account statements you have already sent may show a
+  wrong balance.
+- Drafts and pro forma invoices no longer count as sales by client, top clients or open amounts. Invoices in a foreign currency are
+  converted in the sums on the client page, in the list of clients and in the customer portal.
 
 ## 0.11.0 – beta (2026-12-29)
 

@@ -100,7 +100,7 @@ test('status overview, client ranking and latest documents/payments', opts, asyn
   const status = Object.fromEntries(d.statusCounts.map((s) => [s.status, [Number(s.count), Number(s.total)]]));
   assert.deepEqual(status, { paid: [2, 700], partial: [1, 100], draft: [1, 300], cancelled: [1, 400], sent: [1, 500] });
 
-  assert.deepEqual(d.topClients.map((c) => [c.name, Number(c.total)]), [['K3', 1100], ['K2', 300], ['K1', 200]]);
+  assert.deepEqual(d.topClients.map((c) => [c.name, Number(c.total)]), [['K3', 1100], ['K1', 200]], 'issued invoices only, no draft');
 
   assert.deepEqual(d.recentInvoices.map((i) => i.id), [ids.i6, ids.i5, ids.i4, ids.i3, ids.i2, ids.i1]);
   const eff = Object.fromEntries(d.recentInvoices.map((i) => [i.id, i.effective_status]));

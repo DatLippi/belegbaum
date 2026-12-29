@@ -103,11 +103,11 @@ const schemas = {
         readOnly: true,
         description:
           'Only in the list and for a single client, only with read right for invoices: open amount across all invoices of the client ' +
-          '(in the list without drafts and cancelled invoices, for a single client without cancelled ones).',
+          'less credit notes, in the company currency, without drafts, cancelled and pro forma invoices. Negative if the client has a credit.',
       },
-      invoice_count: { type: 'integer', readOnly: true, description: 'Only in the list, only with read right for invoices: number of invoices (without drafts and cancelled ones)' },
-      total_invoiced: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total of all invoices (without cancelled ones)' },
-      total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid (without cancelled invoices)' },
+      invoice_count: { type: 'integer', readOnly: true, description: 'Only in the list, only with read right for invoices: number of invoices and credit notes (without drafts, cancelled and pro forma invoices)' },
+      total_invoiced: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total of all invoices less credit notes in the company currency (without drafts, cancelled and pro forma invoices)' },
+      total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid less refunds on credit notes in the company currency (same invoices as `total_invoiced`)' },
       invoices: {
         type: 'array',
         readOnly: true,
@@ -734,7 +734,7 @@ const schemas = {
   },
   Dashboard: {
     type: 'object',
-    description: 'Key figures in company currency. Without the read right for a module the value is `null` or the list is empty, and the module is listed in `hidden`.',
+    description: 'Key figures in company currency. Credit notes reduce revenue and open amounts; drafts and pro forma invoices are neither. A credit note reduces `overdue` only by what is still open on its invoice. Without the read right for a module the value is `null` or the list is empty, and the module is listed in `hidden`.',
     properties: {
       currency: { type: 'string' },
       kpis: {
@@ -2200,7 +2200,9 @@ for (const [ep, summary] of [
 paths['/api/reports/tax-summary'].get.description =
   'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period.';
 paths['/api/reports/aged-receivables'].get.description =
-  'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
+  'Totals per age bracket (`buckets`) and `total` across all open items. Credit notes have negative amounts and count in the bracket of the invoice they settle; what is left is owed to the client and counts as `current`. Drafts and pro forma invoices are left out. `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
+paths['/api/reports/sales-by-client'].get.description =
+  'Issued invoices less credit notes in the company currency, without drafts and pro forma invoices. `invoice_count` does not include credit notes.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
 
 const CashBasisRow = {

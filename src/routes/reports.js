@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
+const { INV_SIGN, invMoney, ISSUED, OPEN_ITEMS } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
@@ -166,8 +167,8 @@ router.get('/profit-loss', async (req, res) => {
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
 
   const revRows = await db.all(
-    `SELECT to_char(invoice_date,'YYYY-MM') AS m, COALESCE(SUM(amount_paid * exchange_rate),0) AS v
-     FROM invoices WHERE company_id=? AND status!='cancelled' AND to_char(invoice_date,'YYYY')=?
+    `SELECT to_char(i.invoice_date,'YYYY-MM') AS m, COALESCE(SUM(${invMoney('amount_paid')}),0) AS v
+     FROM invoices i WHERE i.company_id=? AND i.status!='cancelled' AND to_char(i.invoice_date,'YYYY')=?
      GROUP BY 1`,
     cid,
     year
@@ -194,15 +195,10 @@ router.get('/profit-loss', async (req, res) => {
   res.json({ data: { year, months: rows, totals, currency: req.company.currency } });
 });
 
-const AGED_OPEN = "i.company_id=? AND i.status NOT IN ('draft','cancelled','paid') AND i.balance > 0";
-// Age against the business date (`d.today` from TODAY_JOIN), not against CURRENT_DATE of the database, which mostly
-// runs in UTC.
-const TODAY_JOIN = 'CROSS JOIN (SELECT ?::date AS today) d';
-const AGE = '(d.today - COALESCE(i.due_date, i.invoice_date))';
-
 /**
- * Open items (receivables) by age. Totals per level and grand total via SQL over all open items;
- * the list contains the oldest `limit` items (default 500, at most 5000), `count` = total number.
+ * Open items (receivables) by age. Credit notes count negative, in the age bracket of the invoice they settle; what is owed
+ * to a client is `current` (`OPEN_ITEMS`). Totals per bracket and grand total via SQL over all open items; the list
+ * contains the oldest `limit` documents (default 500, at most 5000), `count` = total number.
  */
 router.get('/aged-receivables', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
@@ -210,34 +206,38 @@ router.get('/aged-receivables', async (req, res) => {
   assertCan(req, 'clients', 'read');
   const cid = req.company.id;
   const limit = Math.min(5000, Math.max(1, parseInt(req.query.limit, 10) || 500));
+  // Age against the business date, not against CURRENT_DATE of the database, which mostly runs in UTC
   const today = businessToday();
   const sums = await db.get(
-    `SELECT COUNT(*) AS count,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)), 0) AS total,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)) FILTER (WHERE ${AGE} <= 0), 0) AS current,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)) FILTER (WHERE ${AGE} BETWEEN 1 AND 30), 0) AS d1_30,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)) FILTER (WHERE ${AGE} BETWEEN 31 AND 60), 0) AS d31_60,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)) FILTER (WHERE ${AGE} BETWEEN 61 AND 90), 0) AS d61_90,
-            COALESCE(SUM(i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1)) FILTER (WHERE ${AGE} > 90), 0) AS over90
-     FROM invoices i ${TODAY_JOIN} WHERE ${AGED_OPEN}`,
-    today,
-    cid
+    `WITH ${OPEN_ITEMS}, aged AS (SELECT amount, COALESCE(?::date - age_from, 0) AS age FROM open_items)
+     SELECT (SELECT COUNT(*) FROM open_docs) AS count,
+            COALESCE(SUM(amount), 0) AS total,
+            COALESCE(SUM(amount) FILTER (WHERE age <= 0), 0) AS current,
+            COALESCE(SUM(amount) FILTER (WHERE age BETWEEN 1 AND 30), 0) AS d1_30,
+            COALESCE(SUM(amount) FILTER (WHERE age BETWEEN 31 AND 60), 0) AS d31_60,
+            COALESCE(SUM(amount) FILTER (WHERE age BETWEEN 61 AND 90), 0) AS d61_90,
+            COALESCE(SUM(amount) FILTER (WHERE age > 90), 0) AS over90
+     FROM aged`,
+    cid,
+    today
   );
   const invoices = await db.all(
-    // Only the columns displayed (no public_token and the like)
-    `SELECT i.id, i.number, i.client_id, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.currency, i.exchange_rate,
-            c.name AS client_name, ${AGE} AS age_days
-     FROM invoices i JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id ${TODAY_JOIN}
-     WHERE ${AGED_OPEN}
-     ORDER BY i.due_date NULLS LAST, i.id LIMIT ?`,
-    today,
+    // Only the columns displayed (no public_token and the like); a credit note stands next to the invoice it settles
+    `WITH ${OPEN_ITEMS}
+     SELECT i.id, i.number, i.client_id, i.invoice_type, i.invoice_date, i.due_date, i.status, ${INV_SIGN} * i.total AS total,
+            ${INV_SIGN} * i.balance AS balance, i.currency, i.exchange_rate, c.name AS client_name,
+            d.amount > 0 AS receivable, ?::date - CASE WHEN d.amount > 0 THEN d.age_from ELSE o.age_from END AS age_days
+     FROM open_docs d JOIN invoices i ON i.id=d.id JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+     LEFT JOIN open_docs o ON d.amount < 0 AND o.id=d.credit_for_invoice_id AND o.amount > 0
+     ORDER BY CASE WHEN d.amount > 0 THEN i.due_date ELSE o.due_date END NULLS LAST, COALESCE(o.id, i.id), i.id LIMIT ?`,
     cid,
+    today,
     limit
   );
   const bucketOf = (days) => (days > 90 ? 'over90' : days > 60 ? 'd61_90' : days > 30 ? 'd31_60' : days > 0 ? 'd1_30' : 'current');
-  const rows = invoices.map(({ age_days, ...inv }) => {
+  const rows = invoices.map(({ age_days, receivable, ...inv }) => {
     const days = Number(age_days) || 0;
-    return { ...inv, days_overdue: days > 0 ? days : 0, bucket: bucketOf(days) };
+    return { ...inv, days_overdue: receivable && days > 0 ? days : 0, bucket: bucketOf(days) };
   });
   const buckets = Object.fromEntries(['current', 'd1_30', 'd31_60', 'd61_90', 'over90'].map((k) => [k, round(sums[k])]));
   res.json({ data: { rows, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
@@ -352,7 +352,7 @@ router.get('/vat-return', async (req, res) => {
   res.json({ data: { ...report, currency: 'EUR' } });
 });
 
-/** Revenue per client. */
+/** Revenue per client: issued invoices less credit notes; `invoice_count` without credit notes. */
 router.get('/sales-by-client', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
@@ -361,11 +361,10 @@ router.get('/sales-by-client', async (req, res) => {
   const { from, to } = dateRange(req.query);
   const rows = (
     await db.all(
-      `SELECT c.id, c.name, COUNT(i.id) AS invoice_count,
-              COALESCE(SUM(i.total*i.exchange_rate),0) AS total, COALESCE(SUM(i.amount_paid*i.exchange_rate),0) AS paid,
-              COALESCE(SUM(i.balance*i.exchange_rate),0) AS balance
-       FROM clients c LEFT JOIN invoices i ON i.client_id=c.id AND i.status!='cancelled' AND i.invoice_date BETWEEN ? AND ?
-       WHERE c.company_id=? GROUP BY c.id, c.name HAVING COUNT(i.id) > 0 ORDER BY total DESC`,
+      `SELECT c.id, c.name, COUNT(*) FILTER (WHERE i.invoice_type IS DISTINCT FROM 'credit') AS invoice_count,
+              SUM(${invMoney('total')}) AS total, SUM(${invMoney('amount_paid')}) AS paid, SUM(${invMoney('balance')}) AS balance
+       FROM clients c JOIN invoices i ON i.client_id=c.id AND i.company_id=c.company_id AND ${ISSUED} AND i.invoice_date BETWEEN ? AND ?
+       WHERE c.company_id=? GROUP BY c.id, c.name ORDER BY 4 DESC, c.id`,
       from,
       to,
       cid

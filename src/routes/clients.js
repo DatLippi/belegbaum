@@ -3,6 +3,7 @@
 const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
+const { INV_SIGN, invMoney, ISSUED } = require('../invoiceAmounts');
 const { log, isIsoDate } = require('../utils');
 const { TAX_MODES, defaultTaxMode } = require('../taxMode');
 const { parsePagination, fetchPage } = require('../pagination');
@@ -64,8 +65,8 @@ router.get('/', async (req, res) => {
   // Open balances are invoice data → only with a read right for invoices
   if (clients.length && req.can('invoices', 'read')) {
     const sums = await db.all(
-      `SELECT client_id, COALESCE(SUM(balance),0) AS open, COUNT(*) AS cnt FROM invoices
-       WHERE company_id = ? AND client_id = ANY(?) AND status NOT IN ('draft','cancelled') GROUP BY client_id`,
+      `SELECT i.client_id, ROUND(SUM(${invMoney('balance')}),2) AS open, COUNT(*) AS cnt FROM invoices i
+       WHERE i.company_id = ? AND i.client_id = ANY(?) AND ${ISSUED} GROUP BY i.client_id`,
       req.company.id,
       clients.map((c) => c.id)
     );
@@ -100,10 +101,10 @@ router.get('/:id', async (req, res) => {
       req.company.id
     );
     const agg = await db.get(
-      `SELECT COALESCE(SUM(balance),0) AS open_balance,
-              COALESCE(SUM(total),0) AS total_invoiced,
-              COALESCE(SUM(amount_paid),0) AS total_paid
-       FROM invoices WHERE client_id=? AND company_id=? AND status != 'cancelled'`,
+      `SELECT ROUND(COALESCE(SUM(${invMoney('balance')}),0),2) AS open_balance,
+              ROUND(COALESCE(SUM(${invMoney('total')}),0),2) AS total_invoiced,
+              ROUND(COALESCE(SUM(${invMoney('amount_paid')}),0),2) AS total_paid
+       FROM invoices i WHERE i.client_id=? AND i.company_id=? AND ${ISSUED}`,
       client.id,
       req.company.id
     );
@@ -274,13 +275,14 @@ router.get('/:id/statement.pdf', async (req, res) => {
   const c = await db.get('SELECT * FROM clients WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!c) return res.status(404).json({ error: 'Client not found' });
   const invoices = await db.all(
-    `SELECT number, invoice_date, invoice_type, total, balance, currency FROM invoices
-     WHERE client_id=? AND company_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date`,
+    // Credit notes negative, and a payment on one is a refund to the client
+    `SELECT i.number, i.invoice_date, i.invoice_type, ${INV_SIGN} * i.total AS total, ${INV_SIGN} * i.balance AS balance, i.currency
+     FROM invoices i WHERE i.client_id=? AND i.company_id=? AND ${ISSUED} ORDER BY i.invoice_date`,
     c.id,
     req.company.id
   );
   const payments = await db.all(
-    `SELECT p.number, p.payment_date, p.amount, p.cash_discount, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.number, p.payment_date, ${INV_SIGN} * p.amount AS amount, p.cash_discount, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date`,
     c.id,
     req.company.id

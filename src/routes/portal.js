@@ -3,6 +3,7 @@
 const express = require('express');
 const { setCookie, clearCookie } = require('../sessionCookies');
 const db = require('../db');
+const { invMoney, ISSUED } = require('../invoiceAmounts');
 const QRCode = require('qrcode');
 const { requirePortalAuth, revokePortalSession, signPortalToken, bumpTokenVersion, sealTotpSecret, consumePortalTotp, COOKIE } = require('../portalAuth');
 const totp = require('../totp');
@@ -312,17 +313,17 @@ router.post('/2fa/disable', requirePortalAuth, async (req, res) => {
 router.get('/summary', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   const cur = req.portalCompany.currency;
-  const open = round((await db.get(
-    `SELECT COALESCE(SUM(balance),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled','paid')`,
+  const sums = await db.get(
+    `SELECT COALESCE(SUM(${invMoney('balance')}),0) AS open, COALESCE(SUM(${invMoney('total')}),0) AS total,
+            COALESCE(SUM(${invMoney('amount_paid')}),0) AS paid
+     FROM invoices i WHERE i.client_id=? AND ${ISSUED}`,
     c.id
-  )).v);
-  const total = round((await db.get(`SELECT COALESCE(SUM(total),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`, c.id)).v);
-  const paid = round((await db.get(`SELECT COALESCE(SUM(amount_paid),0) v FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`, c.id)).v);
+  );
   const counts = await db.get(
     `SELECT COUNT(*) AS invoices FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`,
     c.id
   );
-  res.json({ data: { open, total, paid, invoice_count: counts.invoices, currency: cur } });
+  res.json({ data: { open: round(sums.open), total: round(sums.total), paid: round(sums.paid), invoice_count: counts.invoices, currency: cur } });
 });
 
 router.get('/invoices', requirePortalAuth, async (req, res) => {

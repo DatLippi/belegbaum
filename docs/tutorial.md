@@ -286,6 +286,9 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    wie deine Rechnungen, Rabatte sind abgezogen. Sie ordnet nach dem Rechnungsdatum zu: Eine Rechnung vom Januar für eine Leistung
    im Dezember steht im Januar, gehört fürs Finanzamt aber meist in den Dezember. Unter der Tabelle steht, welche Rechnungen
    das betrifft. Die Kennzahlen für das Finanzamt mit der Zuordnung nach Leistung nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
+   Gutschriften mindern Umsatz und offene Posten. In den offenen Posten steht eine Gutschrift mit negativem Betrag bei ihrer Rechnung.
+   Hatte der Kunde schon bezahlt, schuldest du ihm das Geld, bis du die Rückzahlung als Zahlung auf der Gutschrift erfasst.
+   Entwürfe und Proforma-Rechnungen zählen nicht mit.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
