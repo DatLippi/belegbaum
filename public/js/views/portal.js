@@ -353,7 +353,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     } else if (state.tab === 'invoices') {
       const rows = (await api.get('/portal/invoices')).data;
       // Credit notes are stored with positive amounts and count negative, as in the overview
-      const signed = (doc, amount) => (doc.invoice_type === 'credit' ? -amount : amount);
+      const signed = (doc, amount) => (doc.invoice_type === 'credit' ? 0 - amount : amount);
       if (stale()) return;
       view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('service_date')}</th><th>${t('due_date')}</th><th>${t('status')}</th><th class="num">${t('total')}</th><th class="num">${t('balance')}</th><th></th></tr></thead>

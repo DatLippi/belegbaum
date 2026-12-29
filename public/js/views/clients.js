@@ -277,7 +277,7 @@ export async function renderClientDetail(container, ctx, id) {
   // The server delivers documents and totals only with a read right for the respective module
   const showInvoices = Array.isArray(c.invoices);
   // Credit notes are stored with positive amounts and count negative, as in the totals above the list
-  const signed = (doc, amount) => (doc.invoice_type === 'credit' ? -amount : amount);
+  const signed = (doc, amount) => (doc.invoice_type === 'credit' ? 0 - amount : amount);
   const showPayments = Array.isArray(c.payments);
   const invRows = !showInvoices
     ? ''
