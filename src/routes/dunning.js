@@ -65,14 +65,11 @@ router.get('/history', async (req, res) => {
 });
 
 router.post('/invoice/:id', async (req, res) => {
-  const inv = await db.get(
-    'SELECT *, (?::date - due_date) AS days_overdue FROM invoices WHERE id=? AND company_id=?', dunning.businessToday(), req.params.id, req.company.id
-  );
-  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-  // As in the dunning run: only issued, open invoices with a due date (no drafts, cancellations, credit notes)
-  const canBeReminded =
-    !['draft', 'cancelled', 'paid'].includes(inv.status) && Number(inv.balance) > 0 && (inv.invoice_type || 'invoice') === 'invoice' && inv.due_date;
-  if (!canBeReminded) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
+  const found = await db.get('SELECT id FROM invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
+  if (!found) return res.status(404).json({ error: 'Invoice not found' });
+  // As in the dunning run: only issued invoices with a due date on which the client owes something (less credit notes)
+  const inv = await dunning.owedInvoice(req.company.id, found.id);
+  if (!inv) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
   const levels = await dunning.getLevels(req.company.id);
   const level = await dunning.nextLevelFor(inv, levels);
   if (!level) return res.status(400).json({ error: 'No dunning level is currently due for this invoice.' });

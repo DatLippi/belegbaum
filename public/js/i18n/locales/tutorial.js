@@ -141,7 +141,7 @@ registerMessages('tutorial', {
     'step.bank_match.missing': 'Noch gibt es keine Umsätze zum Zuordnen. Importiere hier zuerst einen Kontoauszug.',
 
     'step.dunning_overview.title': 'Fällige Mahnungen ansehen',
-    'step.dunning_overview.text': 'Unter Finanzen → Mahnwesen stehen alle überfälligen Rechnungen mit Tagen über Fälligkeit und der nächsten Mahnstufe. Prüf die Liste, bevor du mahnst; vielleicht ist schon gezahlt.',
+    'step.dunning_overview.text': 'Unter Finanzen → Mahnwesen stehen alle überfälligen Rechnungen mit Tagen über Fälligkeit und der nächsten Mahnstufe. Prüf die Liste, bevor du mahnst; vielleicht ist schon gezahlt. Ausgestellte Gutschriften sind schon abgezogen.',
     'step.dunning_overview.show': 'Jede Zeile ist eine überfällige Rechnung: wie viele Tage, welcher Betrag, welche Mahnstufe als Nächstes. Schau nach, ob schon gezahlt wurde, dann hak den Schritt ab.',
     'step.dunning_levels.title': 'Mahnstufen festlegen',
     'step.dunning_levels.text': 'Im Reiter „Mahnstufen“ bestimmst du, nach wie vielen Tagen erinnert oder gemahnt wird, mit welcher Gebühr und welchem Text. Verzugszinsen trägst du dort ebenfalls ein.',
@@ -355,7 +355,7 @@ registerMessages('tutorial', {
     'step.bank_match.missing': 'There are no transactions to match yet. Import a bank statement here first.',
 
     'step.dunning_overview.title': 'Review due reminders',
-    'step.dunning_overview.text': 'Under Finance → Dunning you see every overdue invoice with days overdue and the next level. Check the list before you send; maybe it is already paid.',
+    'step.dunning_overview.text': 'Under Finance → Dunning you see every overdue invoice with days overdue and the next level. Check the list before you send; maybe it is already paid. Issued credit notes are already deducted.',
     'step.dunning_overview.show': 'Each row is an overdue invoice: how many days, what amount, which level comes next. Check whether it has been paid, then tick the step.',
     'step.dunning_levels.title': 'Set dunning levels',
     'step.dunning_levels.text': 'In the “Dunning levels” tab you decide after how many days to remind or dun, with which fee and text. Default interest is set there too.',

@@ -95,7 +95,7 @@ router.get('/:id', async (req, res) => {
   // Documents and totals only per read right of the respective module (the client module alone shows no documents)
   if (req.can('invoices', 'read')) {
     client.invoices = await db.all(
-      `SELECT id, number, invoice_date, due_date, status, total, balance, currency FROM invoices
+      `SELECT id, number, invoice_date, due_date, status, total, balance, currency, invoice_type FROM invoices
        WHERE client_id=? AND company_id=? ORDER BY invoice_date DESC`,
       client.id,
       req.company.id

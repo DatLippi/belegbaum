@@ -276,6 +276,8 @@ export async function renderClientDetail(container, ctx, id) {
 
   // The server delivers documents and totals only with a read right for the respective module
   const showInvoices = Array.isArray(c.invoices);
+  // Credit notes are stored with positive amounts and count negative, as in the totals above the list
+  const signed = (doc, amount) => (doc.invoice_type === 'credit' ? -amount : amount);
   const showPayments = Array.isArray(c.payments);
   const invRows = !showInvoices
     ? ''
@@ -284,7 +286,7 @@ export async function renderClientDetail(container, ctx, id) {
         .map(
           (i) => html`<tr class="row-link" data-href="#/invoices/${i.id}">
         <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${statusBadge(i.status)}</td>
-        <td class="num">${money(i.total, i.currency || cur)}</td><td class="num">${money(i.balance, i.currency || cur)}</td></tr>`
+        <td class="num">${money(signed(i, i.total), i.currency || cur)}</td><td class="num">${money(signed(i, i.balance), i.currency || cur)}</td></tr>`
         )
     : html`<tr><td colspan="5" class="muted">${at('clients.detail.no_invoices')}</td></tr>`;
 
