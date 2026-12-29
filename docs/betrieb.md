@@ -54,7 +54,8 @@ Docker Compose (`docker-compose.yml`):
   arm64). Eine feste Version stellst du mit `BELEGBAUM_IMAGE=ghcr.io/datlippi/belegbaum:<version>` in der `.env` ein. Mit
   `--build` baut Compose stattdessen aus dem Ordner, zum Beispiel für den Stand von `main`.
 - `.github/workflows/image.yml` baut das Image bei jedem Versions-Tag (`v…`), startet es auf einem leeren System und
-  veröffentlicht es erst danach. `.github/workflows/install.yml` prüft beide Installationswege.
+  veröffentlicht es erst danach. `.github/workflows/install.yml` prüft beide Installationswege
+  und die Vorlagen für Synology, Unraid und Coolify ([`nas-coolify.md`](nas-coolify.md)), diese nur mit gewöhnlichem Docker.
 
 ## Reverse-Proxy, TLS, HSTS
 

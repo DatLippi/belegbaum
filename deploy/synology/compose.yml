@@ -1,0 +1,71 @@
+# Belegbaum for Synology Container Manager (DSM 7.2 or newer). Guide: docs/nas-coolify.md
+#
+# Put this file and `.env` (template: example.env) into one folder, for example /docker/belegbaum, and create the
+# folders `data` and `pgdata` in it. All values that you set are in `.env`; nothing has to change here.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: belegbaum
+      POSTGRES_USER: belegbaum
+      POSTGRES_PASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+      # A folder of its own: DSM may store metadata (@eaDir) in shared folders, and an unclean folder stops initdb
+      PGDATA: /var/lib/postgresql/data/db
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U belegbaum -d belegbaum"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Runs once per start and ends: creates the database role of the application, which has no superuser rights.
+  db-role:
+    image: ghcr.io/datlippi/belegbaum:${BELEGBAUM_VERSION:-latest}
+    entrypoint: ["sh", "/app/scripts/docker-db-init.sh"]
+    environment:
+      PGHOST: db
+      POSTGRES_DB: belegbaum
+      POSTGRES_USER: belegbaum
+      PGPASSWORD: ${PGPASSWORD:?set PGPASSWORD in .env}
+      PGPASSWORD_APP: ${PGPASSWORD_APP:?set PGPASSWORD_APP in .env}
+      BELEGBAUM_APP_ROLE_SQL: /app/scripts/db-app-role.sql
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  belegbaum:
+    image: ghcr.io/datlippi/belegbaum:${BELEGBAUM_VERSION:-latest}
+    depends_on:
+      db-role:
+        condition: service_completed_successfully
+    ports:
+      # Only the reverse proxy of DSM on the same device reaches this port
+      - "127.0.0.1:${BELEGBAUM_HOST_PORT:-3000}:3000"
+    # Further settings from docs/betrieb.md can be added to .env; the values below take precedence
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGDATABASE: belegbaum
+      PGUSER: belegbaum_app
+      PGPASSWORD: ${PGPASSWORD_APP:?set PGPASSWORD_APP in .env}
+      BELEGBAUM_SECRET: ${BELEGBAUM_SECRET:?set BELEGBAUM_SECRET in .env}
+      BELEGBAUM_PUBLIC_URL: ${BELEGBAUM_PUBLIC_URL:?set BELEGBAUM_PUBLIC_URL in .env}
+      BELEGBAUM_TRUST_PROXY: "1"
+      # The first account needs the setup code; everybody else joins by invitation
+      BELEGBAUM_REGISTRATION: closed
+      BELEGBAUM_SETUP_CODE: ${BELEGBAUM_SETUP_CODE:?set BELEGBAUM_SETUP_CODE in .env}
+      BELEGBAUM_BACKUP_INTERVAL_H: ${BELEGBAUM_BACKUP_INTERVAL_H:-24}
+      # Stripe/PayPal are experimental: only test keys and sandbox
+      BELEGBAUM_SANDBOX_ONLY: ${BELEGBAUM_SANDBOX_ONLY:-1}
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped

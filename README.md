@@ -105,6 +105,9 @@ deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 
 Requirements, several instances and troubleshooting: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
 
+Synology, Unraid or Coolify: there are [templates with a guide in German](docs/nas-coolify.md). They are tested with
+plain Docker, not on the devices themselves.
+
 ## Without Docker
 
 Requirements: Node.js 22 or newer, PostgreSQL 14 or newer.

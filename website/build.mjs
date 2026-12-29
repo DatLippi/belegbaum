@@ -41,6 +41,7 @@ const DOCS = {
   'docs/anleitungen/camt-053-oeffnen.md': 'anleitungen/camt-053-oeffnen/',
   'docs/tutorial.md': 'handbuch/',
   'docs/selbst-hosten.md': 'selbst-hosten/',
+  'docs/nas-coolify.md': 'nas-coolify/',
 };
 /** Sections of other documents that the landing page covers itself. */
 const SECTIONS = { 'README.de.md#schnellstart-mit-docker': '#install' };

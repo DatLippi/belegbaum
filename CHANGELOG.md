@@ -8,6 +8,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Installation templates for Synology Container Manager, Unraid and Coolify with a guide in German
+  (`docs/nas-coolify.md`). The CI starts them with plain Docker; they have not been tried on the devices themselves.
 - Cash book (Kassenbuch) with consecutive numbers and a running balance. Cash payments on invoices and expenses paid in cash
   enter it by themselves; you record private deposits, withdrawals, transfers to and from the bank, and cash counts. Entries
   cannot be changed or deleted, also not in the database: a correction is a counter-entry. The balance cannot fall below zero.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>belegbaum-db</Name>
+  <Repository>postgres:16-alpine</Repository>
+  <Registry>https://hub.docker.com/_/postgres</Registry>
+  <Network>belegbaum</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/DatLippi/belegbaum/issues</Support>
+  <Project>https://github.com/DatLippi/belegbaum</Project>
+  <Overview>Database for Belegbaum. Install it before Belegbaum; it needs the Docker network "belegbaum". It publishes no port. Guide (German): https://github.com/DatLippi/belegbaum/blob/main/docs/nas-coolify.md</Overview>
+  <Category>Productivity:</Category>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <Config Name="Data folder" Target="/var/lib/postgresql/data" Default="/mnt/user/appdata/belegbaum/pgdata" Mode="rw" Description="Files of the database" Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Administrator password" Target="POSTGRES_PASSWORD" Default="" Mode="" Description="Letters and digits only, about 40 characters. Only used inside the database." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Application password" Target="PGPASSWORD_APP" Default="" Mode="" Description="Letters and digits only, about 40 characters. Belegbaum signs in with it: enter the same value there." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Database" Target="POSTGRES_DB" Default="belegbaum" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Administrator" Target="POSTGRES_USER" Default="belegbaum" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+</Container>
