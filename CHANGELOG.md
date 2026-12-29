@@ -36,6 +36,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- Project page (draft): night blue, white and apricot, with a drawn tree whose leaves are documents.
 - New look of the administration: night-blue sidebar, white header, light cool ground, rounder cards and buttons. Apricot marks the
   open page; the areas no longer have their own colours. The look is called "Night blue" and replaces "Wayfinding" for everyone
   who used that. "Classic" stays available. Logo, browser icon and the pictures in README and guide follow.

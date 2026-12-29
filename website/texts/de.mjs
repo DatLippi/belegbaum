@@ -15,6 +15,13 @@ export default {
     install: 'Belegbaum installieren',
     source: 'Quellcode auf GitHub',
     status: (version) => `Beta, Version ${version}. Kostenlos unter der MIT-Lizenz.`,
+    tree: {
+      label: 'Gezeichneter Baum, an dessen Ästen Belege hängen: Angebot, Rechnung, E-Rechnung, Zahlung, Quittung, Ausgabe und Mahnung',
+      leaves: [
+        ['Angebot', '890,00 €'], ['Mahnung', '5,00 €'], ['Rechnung', '1.428,00 €'], ['Ausgabe', '64,90 €'],
+        ['E-Rechnung', '3.570,00 €'], ['Quittung', '12,50 €'], ['Zahlung', '600,00 €'],
+      ],
+    },
     picture: 'Dashboard von Belegbaum mit Umsatz, offenen Rechnungen und nächsten Schritten',
   },
   areas: [

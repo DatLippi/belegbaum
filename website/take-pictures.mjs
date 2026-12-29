@@ -3,7 +3,7 @@
 //   PLAYWRIGHT=<path to playwright/index.mjs> BELEGBAUM_URL=http://127.0.0.1:3000 node website/take-pictures.mjs
 //
 // Playwright is not a dependency of Belegbaum; without PLAYWRIGHT the script looks for an installed one. The pictures of the
-// areas leave out sidebar and header, because the page draws the header band itself.
+// areas leave out sidebar and header and show only the content of the page.
 
 import fs from 'node:fs';
 import path from 'node:path';

@@ -14,6 +14,13 @@ export default {
     install: 'Install Belegbaum',
     source: 'Source code on GitHub',
     status: (version) => `Beta, version ${version}. Free under the MIT licence.`,
+    tree: {
+      label: 'Drawing of a tree with documents on its branches: quote, invoice, e-invoice, payment, receipt, expense and reminder',
+      leaves: [
+        ['Quote', '€890.00'], ['Reminder', '€5.00'], ['Invoice', '€1,428.00'], ['Expense', '€64.90'],
+        ['E-invoice', '€3,570.00'], ['Receipt', '€12.50'], ['Payment', '€600.00'],
+      ],
+    },
     picture: 'Belegbaum dashboard with revenue, open invoices and next steps',
   },
   areas: [
