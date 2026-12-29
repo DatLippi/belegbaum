@@ -128,7 +128,7 @@ function ctx() {
 
 const isPortalPath = (path) => path === '/portal' || path.startsWith('/portal/');
 
-/** Area (Leitsystem colour) per group of the navigation and per first path segment. */
+/** Area per group of the navigation and per first path segment. */
 const GROUP_AREA = {
   'app.nav.group.overview': 'overview',
   'app.nav.group.sales': 'sales',

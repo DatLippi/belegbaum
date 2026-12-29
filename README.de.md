@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:396651cabe19 -->
+<!-- translated-from: README.md sha256:8f86971f5533 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -12,6 +12,8 @@
   </picture>
   <br>
   <strong>Alle Belege, ein Baum.</strong>
+  <br>
+  <a href="https://datlippi.github.io/belegbaum/">Projektseite</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Anleitungen</a>
 </p>
 
 <p align="center">

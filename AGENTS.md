@@ -14,7 +14,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 |---|---|
 | `AGENTS.md` | binding rules with their reasons (this file) |
 | `README.md` | entry point: features, quick start, configuration, legal notice |
-| `PRODUCT.md`, `DESIGN.md` | product picture and design rules of the interface (looks "Leitsystem" and "Klassisch") |
+| `PRODUCT.md`, `DESIGN.md` | product picture and design rules of the interface (looks "Nachtblau", stored as `leitsystem`, and "Klassisch") |
 | `docs/marke.md` | brand: logo files and spacing, colours, typeface, slogan, tone of voice |
 | `CONTRIBUTING.md` | workflow for contributions, tests, style |
 | `docs/tutorial.md` | user guide in eleven chapters, same steps as the tutorial in the app; last section: how to maintain both |
@@ -25,7 +25,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `docs/betrieb.md` | operation: proxy, database role, secret, environment variables, backup, updates, limits |
 | `docs/zahlungen.md` | Stripe and PayPal in test mode (experimental) |
 | `docs/GoBD-Verfahrensdokumentation.md` | template; filled with company data by `GET /api/audit/verfahrensdokumentation` |
-| `docs/projektseite.md` | project page (`website/`): build, pictures, publishing; built from `docs/`, not live yet |
+| `docs/projektseite.md` | project page (`website/`): build, pictures, publishing; built from `docs/`, published by `.github/workflows/site.yml` |
 | `docs/adr/` | architecture decisions |
 | `ROADMAP.md` | open items |
 
@@ -58,7 +58,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 3a. Colours, corner radii and shadows only via the variables in `public/css/app.css`, no fixed colour values in views;
    symbols via `icon()` from `public/js/ui.js` (pure icon buttons with a label). After changes, view both looks
    (`leitsystem`, `klassisch`) in the browser.
-   *Reason:* each look only sets variables; fixed values and emoji break the second look and the area colours.
+   *Reason:* each look only sets variables; fixed values and emoji break the second look.
 
 ### GoBD — not negotiable
 

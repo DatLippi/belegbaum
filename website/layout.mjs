@@ -1,5 +1,6 @@
-// HTML of the project page. Texts come from texts/, the look from site.css (colours and typeface as in DESIGN.md).
+// HTML of the project page. Texts come from texts/, the look from site.css, the drawing of the first screen from tree.mjs.
 import { escapeHtml } from './build.mjs';
+import { tree } from './tree.mjs';
 
 /** Frame of every page: head, header, content, footer. */
 function layout(c, body, { landing = false } = {}) {
@@ -26,7 +27,7 @@ ${alternates}
 <title>${escapeHtml(name)}</title>
 <meta name="description" content="${escapeHtml(c.description)}">
 ${hidden ? '<meta name="robots" content="noindex">' : ''}
-<meta name="theme-color" content="#1d5b3e">
+<meta name="theme-color" content="#0f1728">
 <meta property="og:type" content="${landing ? 'website' : 'article'}">
 <meta property="og:title" content="${escapeHtml(c.title)}">
 <meta property="og:description" content="${escapeHtml(c.description)}">
@@ -37,6 +38,11 @@ ${published}
 </head>
 <body>
 <a class="skip" href="#content">${t.skip}</a>
+<nav class="products" aria-label="${t.products}"><ul>
+<li><a href="https://datlippi.de/">DatLippi</a></li>
+<li><a href="${link(home)}" aria-current="true">Belegbaum</a></li>
+<li><a href="https://github.com/DatLippi/seamwalk">seamwalk</a></li>
+</ul></nav>
 <header class="top">
 <a class="logo" href="${link(home)}"><img src="${link('assets/logo.svg')}" alt="Belegbaum" width="241" height="40"></a>
 <nav aria-label="${t.nav.label}">
@@ -124,12 +130,13 @@ ${area.list.map((item) => `<li>${item}</li>`).join('\n')}
 <p class="actions"><a class="button" href="#install">${t.hero.install}</a> <a class="quiet" href="${repo}">${t.hero.source}</a></p>
 <p class="status">${t.hero.status(version)}</p>
 </div>
+<div class="hero-tree">${tree(t.hero.tree)}</div>
 <div class="hero-picture"><picture>
 <source media="(max-width: 700px)" srcset="${phone.src}" width="${phone.width}" height="${phone.height}">
 ${img(picture('dashboard'), t.hero.picture, 'fetchpriority="high"')}
 </picture></div>
 </div>
-<div class="tree">
+<div class="content">
 <div id="features">
 ${areas}
 </div>

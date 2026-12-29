@@ -1,0 +1,82 @@
+name: Project page
+
+# Builds the project page (website/) and publishes it on GitHub Pages: after every change to its sources on main, or by hand.
+# Name and address for the imprint are in the repository secret SITE_IMPRINT, so that they never enter the Git history.
+# Without the secret nothing is published; forks therefore stay quiet. Setup: docs/projektseite.md
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'docs/**'
+      - 'public/fonts/**'
+      - 'public/img/belegbaum-icon.svg'
+      - 'package.json'
+      - '.github/workflows/site.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ready: ${{ steps.imprint.outputs.ready }}
+    steps:
+      - id: imprint
+        name: Is the imprint set up?
+        env:
+          SITE_IMPRINT: ${{ secrets.SITE_IMPRINT }}
+        run: |
+          if [ -n "$SITE_IMPRINT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not published: the repository secret SITE_IMPRINT is missing (docs/projektseite.md)."
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.imprint.outputs.ready
+
+      - uses: actions/setup-node@v7
+        if: steps.imprint.outputs.ready
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.imprint.outputs.ready
+        run: npm ci --ignore-scripts
+
+      - name: Build the page
+        if: steps.imprint.outputs.ready
+        env:
+          SITE_IMPRINT: ${{ secrets.SITE_IMPRINT }}
+          SITE_HOST: GitHub B.V.; Prins Bernhardplein 200; 1097 JB Amsterdam; Niederlande
+        # GitHub Pages serves the owner in lower case; search engines should see exactly that address
+        run: SITE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" npm run site:build -- --release
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.imprint.outputs.ready
+        with:
+          path: website/dist
+
+  publish:
+    needs: build
+    if: needs.build.outputs.ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

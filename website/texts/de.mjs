@@ -6,6 +6,7 @@ export default {
   description:
     'Kostenloses Rechnungsprogramm für kleine Unternehmen: Angebote, Rechnungen, XRechnung und ZUGFeRD. Läuft auf deinem Server, ohne Abo, mit offenem Quellcode.',
   skip: 'Zum Inhalt',
+  products: 'DatLippi und Produkte',
   copy: 'Kopieren',
   copied: 'Kopiert',
   nav: { label: 'Hauptmenü', features: 'Funktionen', guides: 'Anleitungen', manual: 'Handbuch', other: 'EN', otherLabel: 'English version' },
@@ -15,6 +16,13 @@ export default {
     install: 'Belegbaum installieren',
     source: 'Quellcode auf GitHub',
     status: (version) => `Beta, Version ${version}. Kostenlos unter der MIT-Lizenz.`,
+    tree: {
+      label: 'Gezeichneter Baum, an dessen Ästen Belege hängen: Angebot, Rechnung, E-Rechnung, Zahlung, Quittung, Ausgabe und Mahnung',
+      leaves: [
+        ['Angebot', '890,00 €'], ['Mahnung', '5,00 €'], ['Rechnung', '1.428,00 €'], ['Ausgabe', '64,90 €'],
+        ['E-Rechnung', '3.570,00 €'], ['Quittung', '12,50 €'], ['Zahlung', '600,00 €'],
+      ],
+    },
     picture: 'Dashboard von Belegbaum mit Umsatz, offenen Rechnungen und nächsten Schritten',
   },
   areas: [
@@ -124,8 +132,8 @@ export default {
       logs: 'Damit die Seite bei dir ankommt, verarbeitet der Hosting-Anbieter deine IP-Adresse und technische Angaben wie Uhrzeit, aufgerufene Seite und Browser. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO: Ohne diese Daten lässt sich die Seite weder ausliefern noch vor Angriffen schützen.',
       host: 'Hosting-Anbieter',
       responsible: 'Verantwortlich',
-      linksTitle: 'Links zu GitHub',
-      links: 'Quellcode, Download und Fehlermeldungen liegen bei GitHub. Erst wenn du einen solchen Link anklickst, bekommt GitHub Daten von dir.',
+      linksTitle: 'GitHub',
+      links: 'Diese Seite liegt bei GitHub Pages. GitHub speichert deine IP-Adresse beim Aufruf aus Sicherheitsgründen und kann Daten auch in den USA verarbeiten. Auch Quellcode, Download und Fehlermeldungen liegen dort. Einzelheiten stehen in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.',
       rightsTitle: 'Deine Rechte',
       rights: 'Du kannst Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung verlangen, der Verarbeitung widersprechen und dich bei einer Datenschutz-Aufsichtsbehörde beschweren.',
     },

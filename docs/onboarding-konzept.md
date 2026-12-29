@@ -63,7 +63,7 @@
 └─────────────────────────────────────────────────────────────┘
 ```
 - **Design:** `card` (weiß, 2px, 20px Padding), Overlay-Schatten, max 520px
-- **Farben:** Primärknopf Waldgrün, Ghost-Knopf für „Später“
+- **Farben:** Primärknopf in `primary`, Ghost-Knopf für „Später“
 - **Speicherung:** `localStorage.setItem('bb-onboard-welcome:v1:'+userId, '1')` + Server-Flag `users.onboarding_seen_at = now()`
 
 ### 3.2 Leere-Zustände als Einstiegspunkte (Empty States 2.0)
@@ -78,7 +78,7 @@
 **Struktur (5 Teile, nach `onboard.md`):**
 ```
 ┌────────────────────────────────────────────────────────────┐
-│  [Illustration: Rechnungs-Icon in Verkaufsgrün-Quadrat]    │
+│  [Illustration: Rechnungs-Icon in blauem Quadrat]       │
 │                                                            │
 │  Deine Rechnungen                                          │
 │  Hier landen alle ausgestellten Rechnungen. Du siehst      │
@@ -181,15 +181,15 @@ src/migrations/00NN_onboarding.js  # users.onboarding_seen_at, Demo-Daten-Flag
 
 ---
 
-## 5. Design-Spezifikation (Leitsystem-konform)
+## 5. Design-Spezifikation (nach DESIGN.md)
 
 ### Farben
 | Element | Variable | Wert |
 |---------|----------|------|
 | Willkommens-Card | `panel` + `--shadow-lg` | weiß + Overlay-Schatten |
-| Primär-CTA | `primary` / `primary-dark` | Waldgrün |
+| Primär-CTA | `primary` / `primary-dark` | Königsblau |
 | Sekundär-CTA | `button-ghost` | transparent, Hover `primary-soft` |
-| Illustration | `area-sales` / `area-finance` / … | Bereichsfarbe als Quadrat (10px → 120px) |
+| Illustration | `primary` | blaues Quadrat (10px → 120px) |
 | Tooltip-Hintergrund | `panel` | weiß |
 | Tooltip-Pfeil | `border` | Haarlinie |
 | Tour-Highlight | `box-shadow: 0 0 0 3px var(--primary-soft)` | Fokushof (wie Input-Fokus) |
@@ -209,7 +209,7 @@ src/migrations/00NN_onboarding.js  # users.onboarding_seen_at, Demo-Daten-Flag
 - Illustration oben: `spacing.lg` (24px) Rand
 
 ### Illustrationen
-- **Stil:** Gezeichnete 16px-Strich-Icons (wie `icon()`), auf 120px skaliert, in Bereichsfarbe (`area-*`) als gefülltes Quadrat mit weißem Icon
+- **Stil:** Gezeichnete 16px-Strich-Icons (wie `icon()`), auf 120px skaliert, in Königsblau (`primary`) als gefülltes Quadrat mit weißem Icon
 - **Quelle:** `public/img/onboard/*.svg` (neu, 6 Stück: invoice, payment, client, project, expense, einvoice)
 - **Fallback:** Keine Illustration → Text-Only Empty State (bestehendes Verhalten)
 

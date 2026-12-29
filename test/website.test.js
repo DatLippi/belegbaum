@@ -98,6 +98,19 @@ test('release: refused without imprint details, otherwise with addresses, langua
   assert.match(fs.readFileSync(path.join(out, 'datenschutz/index.html'), 'utf8'), /Example Hosting/);
 });
 
+test('release: SITE_IMPRINT holds name, address and email in one value', async () => {
+  const { build } = await load('build.mjs');
+  const out = path.join(tmp, 'imprint');
+  const env = { SITE_URL: owner.SITE_URL, SITE_HOST: owner.SITE_HOST };
+  build({ out, release: true, env: { ...env, SITE_IMPRINT: 'Erika Beispiel; Musterweg 1\n12345 Musterstadt; erika@example.org\n' } });
+  const html = fs.readFileSync(path.join(out, 'impressum/index.html'), 'utf8');
+  assert.ok(html.includes('<p>Erika Beispiel<br>Musterweg 1<br>12345 Musterstadt</p>'));
+  assert.ok(html.includes('href="mailto:erika@example.org"'));
+  for (const wrong of ['Erika Beispiel; erika@example.org', 'Erika Beispiel; Musterweg 1; 12345 Musterstadt']) {
+    assert.throws(() => build({ out: path.join(tmp, 'wrong'), release: true, env: { ...env, SITE_IMPRINT: wrong } }), /SITE_IMPRINT must read/);
+  }
+});
+
 test('the build never empties a folder it did not create', async () => {
   const { build } = await load('build.mjs');
   const out = path.join(tmp, 'foreign');
@@ -129,4 +142,17 @@ test('the commands on the page are those of the README and the hosting guide', a
   };
   assert.ok(html.includes(`<code>${block('README.md', 'git clone')}</code>`), 'README.md');
   assert.ok(html.includes(`<code>${block('docs/selbst-hosten.md', 'git clone')}</code>`), 'docs/selbst-hosten.md');
+});
+
+test('landing page: the tree shows every document with its amount, in the language of the page', async () => {
+  const { build } = await load('build.mjs');
+  const out = path.join(tmp, 'tree');
+  build({ out, env: {} });
+  for (const [at, file] of [['', 'texts/de.mjs'], ['en/', 'texts/en.mjs']]) {
+    const { hero } = (await load(file)).default;
+    const [svg] = fs.readFileSync(path.join(out, at, 'index.html'), 'utf8').match(/<svg class="receipt-tree"[\s\S]*?<\/svg>/);
+    const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => decode(m[1]));
+    assert.deepEqual(texts, hero.tree.leaves.flat());
+    assert.ok(svg.includes('role="img"') && decode(svg).includes(hero.tree.label));
+  }
 });

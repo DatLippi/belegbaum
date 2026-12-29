@@ -11,6 +11,8 @@
   </picture>
   <br>
   <strong>All your paperwork on one tree.</strong>
+  <br>
+  <a href="https://datlippi.github.io/belegbaum/en/">Project page</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guides (German)</a>
 </p>
 
 <p align="center">
