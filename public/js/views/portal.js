@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, html, raw, money, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon } from '../ui.js';
+import { $, $$, html, raw, money, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon, labelStackTables, wireDrawer } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
 // Portal branding of the company: take only checked values into style/attributes
@@ -263,14 +263,14 @@ export async function renderPortal(container, query = {}, path = '/portal') {
   const drawApp = async () => {
     container.innerHTML = html`
       <div class="layout"${brandStyle(state.me.company)}>
-        <aside class="sidebar">
+        <aside class="sidebar" id="portal-sidebar">
           <div class="brand">${brandMark(state.me.company)} ${t('portal')}</div>
           <nav class="nav">
-            <a data-tab="dashboard"><span class="ic">${icon('dashboard')}</span> ${t('overview')}</a>
-            <a data-tab="invoices"><span class="ic">${icon('invoice')}</span> ${t('invoices')}</a>
-            <a data-tab="quotes"><span class="ic">${icon('quote')}</span> ${t('quotes')}</a>
-            <a data-tab="payments"><span class="ic">${icon('coin')}</span> ${t('payments')}</a>
-            <a data-tab="profile"><span class="ic">${icon('user')}</span> ${t('my_data')}</a>
+            <a href="#/portal" data-tab="dashboard"><span class="ic">${icon('dashboard')}</span> ${t('overview')}</a>
+            <a href="#/portal" data-tab="invoices"><span class="ic">${icon('invoice')}</span> ${t('invoices')}</a>
+            <a href="#/portal" data-tab="quotes"><span class="ic">${icon('quote')}</span> ${t('quotes')}</a>
+            <a href="#/portal" data-tab="payments"><span class="ic">${icon('coin')}</span> ${t('payments')}</a>
+            <a href="#/portal" data-tab="profile"><span class="ic">${icon('user')}</span> ${t('my_data')}</a>
           </nav>
           <div class="foot">
             <div class="who">${state.me.client.name}</div>
@@ -279,7 +279,9 @@ export async function renderPortal(container, query = {}, path = '/portal') {
           </div>
         </aside>
         <div class="main">
-          <header class="topbar"><h1 id="portal-title">${t('overview')}</h1>
+          <header class="topbar">
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="portal-sidebar" aria-label="${t('menu')}">${icon('menu')}</button>
+            <h1 id="portal-title">${t('overview')}</h1>
             <span class="chip">${state.me.company.name}</span></header>
           <main class="content" id="portal-view"></main>
         </div>
@@ -290,14 +292,25 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       history.replaceState(null, '', '#/portal');
       drawLogin();
     };
+    wireDrawer($('.layout', container));
+    // Tables become cards on phones, no matter when a tab redraws
+    const view = $('#portal-view', container);
+    new MutationObserver(() => labelStackTables(view)).observe(view, { childList: true, subtree: true });
+    const markTab = () => $$('[data-tab]', container).forEach((x) => {
+      const current = x.dataset.tab === state.tab;
+      x.classList.toggle('active', current);
+      if (current) x.setAttribute('aria-current', 'page');
+      else x.removeAttribute('aria-current');
+    });
     $$('[data-tab]', container).forEach((a) => {
-      a.onclick = () => {
+      a.onclick = (e) => {
+        e.preventDefault(); // tabs have no address of their own
         state.tab = a.dataset.tab;
-        $$('[data-tab]', container).forEach((x) => x.classList.toggle('active', x === a));
+        markTab();
         drawTab();
       };
     });
-    $$('[data-tab]', container)[0].classList.add('active');
+    markTab();
 
     // Process the return from an online payment (new flow with payment attempts)
     if (query.pay === 'success') {
@@ -355,7 +368,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       // Credit notes are stored with positive amounts and count negative, as in the overview
       const signed = (doc, amount) => (doc.invoice_type === 'credit' ? 0 - amount : amount);
       if (stale()) return;
-      view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      view.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('service_date')}</th><th>${t('due_date')}</th><th>${t('status')}</th><th class="num">${t('total')}</th><th class="num">${t('balance')}</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map((i) => html`<tr>
           <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${i.service_from ? dateRange(i.service_from, i.service_to) : '–'}</td><td>${date(i.due_date)}</td>
@@ -369,7 +382,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     } else if (state.tab === 'quotes') {
       const rows = (await api.get('/portal/quotes')).data;
       if (stale()) return;
-      view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      view.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('valid_until_col')}</th><th>${t('status')}</th><th class="num">${t('sum')}</th><th></th></tr></thead>
         <tbody>${rows.length ? rows.map((q) => html`<tr>
           <td><strong>${q.number}</strong></td><td>${date(q.quote_date)}</td><td>${date(q.valid_until)}</td>
@@ -382,9 +395,9 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     } else if (state.tab === 'payments') {
       const rows = (await api.get('/portal/payments')).data;
       if (stale()) return;
-      view.innerHTML = html`<div class="card"><div class="table-wrap"><table>
+      view.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${t('no')}</th><th>${t('date')}</th><th>${t('invoices')}</th><th class="num">${t('amount')}</th><th>${t('method')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map((p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${t('cash_discount')} ${money(p.cash_discount, cur)}</div>` : ''}</td><td>${p.method}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
+        <tbody>${rows.length ? rows.map((p) => html`<tr><td class="stack-title">${p.number}</td><td>${date(p.payment_date)}</td><td>${p.invoice_number || '–'}</td><td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${t('cash_discount')} ${money(p.cash_discount, cur)}</div>` : ''}</td><td>${p.method}</td></tr>`) : html`<tr><td colspan="5" class="muted">${t('no_payments')}</td></tr>`}</tbody>
       </table></div></div>`;
     } else {
       const c = state.me.client;
@@ -572,13 +585,13 @@ export async function renderPortal(container, query = {}, path = '/portal') {
 
   const openQuote = async (id) => {
     const q = (await api.get(`/portal/quotes/${id}`)).data;
-    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td>${it.description}</td><td class="num">${it.quantity}</td><td class="num">${money(it.unit_price, q.currency)}</td><td class="num">${money(it.line_total, q.currency)}</td></tr>`);
+    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td class="stack-title">${it.description}</td><td class="num">${it.quantity}</td><td class="num">${money(it.unit_price, q.currency)}</td><td class="num">${money(it.line_total, q.currency)}</td></tr>`);
     const { openModal } = await import('../ui.js');
     openModal({
       title: `${t('quote')} ${q.number}`,
       wide: true,
       bodyHtml: html`
-        <div class="table-wrap"><table><thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th><th class="num">${t('amount')}</th></tr></thead><tbody>${items}</tbody></table></div>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>#</th><th>${t('description')}</th><th class="num">${t('qty')}</th><th class="num">${t('price')}</th><th class="num">${t('amount')}</th></tr></thead><tbody>${items}</tbody></table></div>
         <div class="totals-box"><div class="row total"><span>${t('total')}</span><span>${money(q.total, q.currency)}</span></div></div>
         ${q.status === 'approved' ? html`<p class="mt-16"><span class="badge paid">${t('accepted')}</span> ${date(q.created_at)}</p>` : !quoteAcceptable(q) ? html`<p class="mt-16 muted">${t('quote_not_acceptable')}</p>` : html`
         <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
@@ -591,6 +604,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
         ? html`<button class="btn" data-close>${t('close')}</button>`
         : html`<button class="btn" data-close>${t('cancel')}</button><button class="btn primary" id="accept-quote">${t('accept_now')}</button>`,
       onMount({ el, close }) {
+        labelStackTables(el);
         el.querySelector('[data-close]').onclick = close;
         const canvas = el.querySelector('#sig-canvas');
         let dataUrl = '';
