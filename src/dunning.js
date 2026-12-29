@@ -6,6 +6,7 @@ const { feeTotal } = require('./cashDiscount');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLocale } = require('./mailer');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
 const { log } = require('./utils');
+const { PAYABLE } = require('./invoiceAmounts');
 
 const DEFAULT_LEVELS = [
   { level: 1, days_after_due: 14, fee: 0 },
@@ -60,18 +61,36 @@ async function nextLevelFor(invoice, levels) {
   return candidate;
 }
 
+/**
+ * Invoices with a due date on which the client still owes something. `balance` is what the client owes, i.e. less credit notes
+ * (`PAYABLE`): the lists, the mails and the default interest all name this amount.
+ * @param {number} companyId
+ * @param {string} where further condition on `i` (invoice) and `d.today`
+ * @param {...any} params
+ */
+async function owedInvoices(companyId, where, ...params) {
+  const rows = await db.all(
+    `SELECT * FROM (
+       SELECT i.*, c.name AS client_name, (d.today - i.due_date) AS days_overdue, ${PAYABLE} AS payable
+       FROM invoices i JOIN clients c ON c.id=i.client_id CROSS JOIN (SELECT ?::date AS today) d
+       WHERE i.company_id=? AND i.balance > 0 AND i.due_date IS NOT NULL AND ${where}
+     ) owed WHERE payable > 0 ORDER BY due_date, id`,
+    businessToday(),
+    companyId,
+    ...params
+  );
+  return rows.map(({ payable, ...inv }) => ({ ...inv, balance: payable }));
+}
+
+/** One invoice for a single dunning letter, or `null` if the client owes nothing on it. */
+async function owedInvoice(companyId, id) {
+  return (await owedInvoices(companyId, 'i.id=?', id))[0] || null;
+}
+
 /** Determines all invoices that can be dunned (without sending). */
 async function preview(company) {
   const levels = await getLevels(company.id);
-  const invoices = await db.all(
-    `SELECT i.*, c.name AS client_name, (d.today - i.due_date) AS days_overdue
-     FROM invoices i JOIN clients c ON c.id=i.client_id CROSS JOIN (SELECT ?::date AS today) d
-     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled','paid') AND i.balance > 0
-     AND COALESCE(i.invoice_type,'invoice') = 'invoice'
-     AND i.due_date IS NOT NULL AND i.due_date < d.today ORDER BY i.due_date`,
-    businessToday(),
-    company.id
-  );
+  const invoices = await owedInvoices(company.id, 'i.due_date < d.today');
   const result = [];
   for (const inv of invoices) {
     const level = await nextLevelFor(inv, levels);
@@ -87,20 +106,11 @@ async function preview(company) {
 async function previewBeforeDue(company) {
   if (!company || !company.reminder_before_enabled) return [];
   const days = Number(company.reminder_before_days) || 3;
-  const invoices = await db.all(
-    `SELECT i.*, c.name AS client_name, (i.due_date - d.today) AS days_until_due
-     FROM invoices i JOIN clients c ON c.id=i.client_id CROSS JOIN (SELECT ?::date AS today) d
-     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled','paid') AND i.balance > 0
-     AND i.due_date IS NOT NULL AND i.due_date >= d.today AND i.due_date <= d.today + ?::int
-     ORDER BY i.due_date`,
-    businessToday(),
-    company.id,
-    days
-  );
+  const invoices = await owedInvoices(company.id, 'i.due_date >= d.today AND i.due_date <= d.today + ?::int', days);
   const result = [];
   for (const inv of invoices) {
     const already = await db.get('SELECT id FROM invoice_reminders WHERE invoice_id=? AND level=0 LIMIT 1', inv.id);
-    if (!already) result.push({ invoice: inv, days_until_due: Number(inv.days_until_due) });
+    if (!already) result.push({ invoice: inv, days_until_due: 0 - Number(inv.days_overdue) });
   }
   return result;
 }
@@ -289,4 +299,4 @@ async function run(company, { dryRun = false, ...budget } = {}) {
   return { dry_run: false, count: results.length, items: results, remaining: list.length - results.length };
 }
 
-module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, daysOverdue, daysUntil, businessToday, nextLevelFor };
+module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, owedInvoice, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, daysOverdue, daysUntil, businessToday, nextLevelFor };

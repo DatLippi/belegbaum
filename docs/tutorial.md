@@ -216,6 +216,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 1. **Fällige Mahnungen ansehen.** Finanzen → Mahnwesen zeigt jede überfällige Rechnung mit Tagen über Fälligkeit, offenem
    Betrag und nächster Stufe. Vorher prüfen, ob nicht schon gezahlt wurde (Bankabgleich).
+   Eine ausgestellte Gutschrift zieht Belegbaum ab: Gemahnt wird nur der Rest, bei voller Gutschrift gar nichts.
 2. **Mahnstufen festlegen.** Reiter „Mahnstufen“: nach wie vielen Tagen erinnert oder gemahnt wird, Gebühr, Text und
    Verzugszinsen. Die Gebühr kommt in voller Höhe auf die Rechnung; ein Rabatt auf die ganze Rechnung mindert sie nicht.
 3. **Mahnlauf starten.** „Mahnlauf starten“ nennt die Anzahl, verschickt nach deinem Ja alle fälligen Mahnungen auf

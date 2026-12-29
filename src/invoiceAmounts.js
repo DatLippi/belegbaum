@@ -50,4 +50,23 @@ const OPEN_ITEMS = `
     SELECT id, due_date, age_from, amount - settled FROM allocated WHERE amount <> settled
   )`;
 
-module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, ISSUED, SUMS, OPEN_ITEMS };
+/**
+ * What the client still has to pay for the document `i`, in its own currency: the open amount less the open amount of its
+ * issued credit notes. Nothing is payable on credit notes, pro forma invoices, drafts, cancelled and paid invoices. Reminders,
+ * dunning letters and online payments ask for this amount; `balance` stays the stored amount. A credit note that was paid out
+ * has no open amount and settles nothing. The exchange rates only matter when the two currencies differ.
+ * A credit note over the whole invoice also covers dunning fees (`cash_discount_exempt`) added to the invoice after it.
+ */
+const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COALESCE(i.invoice_type,'invoice') = 'invoice' THEN
+  COALESCE((
+    SELECT CASE WHEN n.credited >= i.total - i.cash_discount_exempt THEN 0 ELSE GREATEST(0, i.balance - n.credited) END
+    FROM (
+      SELECT ROUND(SUM(cn.balance * CASE WHEN cn.currency = i.currency THEN 1
+        ELSE COALESCE(NULLIF(cn.exchange_rate, 0), 1) / COALESCE(NULLIF(i.exchange_rate, 0), 1) END), 2) AS credited
+      FROM invoices cn
+      WHERE cn.company_id = i.company_id AND cn.credit_for_invoice_id = i.id AND cn.invoice_type = 'credit'
+        AND cn.status NOT IN ('draft','cancelled','paid') AND cn.balance > 0
+    ) n WHERE n.credited IS NOT NULL), i.balance)
+  ELSE 0 END)`;
+
+module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, ISSUED, SUMS, OPEN_ITEMS, PAYABLE };

@@ -664,6 +664,7 @@ const MESSAGES = {
     'Diese Installation baut keine Verbindungen nach außen auf. Mailversand, Postfach-Abruf, Online-Zahlungen, Push und Webhooks sind abgeschaltet.',
   'This invitation is for a different email address. Please sign in with the invited account.':
     'Diese Einladung gilt für eine andere E-Mail-Adresse. Bitte mit dem eingeladenen Konto anmelden.',
+  'A credit note already covers this invoice.': 'Zu dieser Rechnung gibt es eine Gutschrift, es ist nichts mehr offen.',
   'This invoice cannot be paid online.': 'Diese Rechnung kann nicht online bezahlt werden.',
   'This invoice cannot be sent a reminder.': 'Diese Rechnung kann nicht gemahnt werden.',
   'This invoice has already been paid.': 'Diese Rechnung ist bereits bezahlt.',

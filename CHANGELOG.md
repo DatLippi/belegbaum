@@ -116,6 +116,12 @@ Notable changes to Belegbaum. Every version has a tag and a
   what you owe the client beyond that is shown as a negative amount and is never overdue. VAT report, DATEV export and
   report builder were not affected. Stored documents stay as they are; account statements you have already sent may show a
   wrong balance.
+- Reminders before the due date also went out for credit notes and pro forma invoices.
+- Invoices with a credit note were still dunned for the full amount, with default interest on it, and reported as overdue in
+  the app. Reminders, dunning letters and online payments in the customer portal now ask only for what is left after issued
+  credit notes, and for nothing if the credit note covers the invoice. Stored documents stay as they are.
+- The customer portal showed “Pay” on credit notes and pro forma invoices, although they cannot be paid.
+- The invoice lists on the client page and in the customer portal show credit notes with negative amounts, like the totals.
 - Drafts and pro forma invoices no longer count as sales by client, top clients or open amounts. Invoices in a foreign currency are
   converted in the sums on the client page, in the list of clients and in the customer portal.
 

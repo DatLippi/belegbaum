@@ -2059,7 +2059,7 @@ paths['/api/portal/login'] = {
   },
 };
 paths['/api/portal/summary'] = { get: { tags: ['Customer portal'], summary: 'Overview (balance, open)', security: [], responses: { 200: out('OK') } } };
-paths['/api/portal/invoices'] = { get: { tags: ['Customer portal'], summary: 'Invoices of the client', security: [], responses: { 200: out('OK') } } };
+paths['/api/portal/invoices'] = { get: { tags: ['Customer portal'], summary: 'Invoices of the client', description: '`payable` is what the client still has to pay: the open amount less issued credit notes, 0 for credit notes and pro forma invoices.', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/quotes'] = { get: { tags: ['Customer portal'], summary: 'Quotes of the client', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/quotes/{id}/accept'] = {
   post: {
@@ -2425,10 +2425,10 @@ paths['/api/reports/saved/{id}/run'] = {
 };
 
 /* --- Dunning / recurring / bank --- */
-paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', responses: { 200: out('OK') } } };
+paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', description: 'Issued, overdue invoices. `invoice.balance` is what the client still owes, i.e. less the open amount of issued credit notes.', responses: { 200: out('OK') } } };
 paths['/api/dunning/run'] = { post: { tags: ['Automation'], summary: 'Start a dunning run', responses: { 200: out('Result') } } };
 paths['/api/dunning/preview-reminders'] = {
-  get: { tags: ['Automation'], summary: 'Determine reminders before the due date', responses: { 200: out('OK') } },
+  get: { tags: ['Automation'], summary: 'Determine reminders before the due date', description: 'Issued invoices only; `invoice.balance` is less the open amount of issued credit notes.', responses: { 200: out('OK') } },
 };
 paths['/api/dunning/run-reminders'] = {
   post: { tags: ['Automation'], summary: 'Send reminders before the due date', responses: { 200: out('Result') } },
