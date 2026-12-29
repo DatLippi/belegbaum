@@ -223,7 +223,7 @@ router.post('/login', loginThrottle, async (req, res) => {
 
 /* --- Passkey (ADR-0016): the device proves itself with a signature, neither password nor 2FA code are asked for --- */
 
-router.post('/passkey/options', passkeyThrottle, async (req, res) => {
+router.post('/passkey/options', async (req, res) => {
   res.json({ data: await passkeys.signInOptions() });
 });
 

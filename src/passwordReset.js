@@ -16,7 +16,8 @@
  *   `onlinePayments.baseUrl`). In production without a valid HTTPS address the function is therefore off instead of
  *   failing with 503; the sign-in page then does not show the link.
  * - After the password is set, all sessions of the account end (`bumpTokenVersion`), open reset links expire, and the
- *   account gets a notice by mail. Two-factor sign-in stays unchanged and is required at the next login.
+ *   account gets a notice by mail. Two-factor sign-in stays unchanged and is required at the next login; passkeys
+ *   stay too, so the notice points to them.
  */
 const crypto = require('crypto');
 const db = require('./db');
@@ -44,7 +45,8 @@ const TEXTS = {
     changed_text: (base) =>
       'Das Passwort deines Belegbaum-Kontos wurde über „Passwort vergessen“ neu gesetzt. Alle angemeldeten Sitzungen ' +
       `wurden beendet.\nAnmelden: ${base}/\n\n` +
-      'Wenn du das nicht warst, setze dein Passwort sofort erneut zurück und informiere den Betreiber der Installation.',
+      'Wenn du das nicht warst, setze dein Passwort sofort erneut zurück, entferne unbekannte Passkeys unter Einstellungen → Konto & 2FA ' +
+      'und informiere den Betreiber der Installation.',
   },
   en: {
     reset_subject: 'Belegbaum: reset your password',
@@ -55,7 +57,8 @@ const TEXTS = {
     changed_text: (base) =>
       'The password of your Belegbaum account was set again via “Forgot password”. All signed-in sessions have been ' +
       `ended.\nSign in: ${base}/\n\n` +
-      'If this was not you, reset your password again right away and inform the operator of the installation.',
+      'If this was not you, reset your password again right away, remove unknown passkeys under Settings → Account & 2FA ' +
+      'and inform the operator of the installation.',
   },
 };
 

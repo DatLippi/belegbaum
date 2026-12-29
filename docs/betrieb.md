@@ -152,7 +152,7 @@ Aus `BELEGBAUM_SECRET` werden die Signatur der Sitzungen und der Schlüssel für
   vertraut. Sie gelten nur für diese Adresse: Nach einem Umzug auf eine andere legt jeder seine Passkeys neu an, das Passwort gilt
   weiter. Kommt jemand nach einem Geräteverlust nicht mehr hinein, setzt `node scripts/reset-2fa.js <email> --passkeys` die 2FA
   zurück, entfernt alle Passkeys des Kontos und beendet seine Sitzungen (ADR-0016).
-- Login-Sperren (Standard 5 Fehlversuche je E-Mail und IP, bei Passkeys je IP, dann 15 Minuten) stehen zusätzlich in `login_throttle`
+- Login-Sperren (Standard 5 Fehlversuche je E-Mail und IP, bei Passkeys je Passkey und IP, dann 15 Minuten) stehen zusätzlich in `login_throttle`
   (nur SHA-256-Schlüssel) und gelten über Neustarts und Instanzen hinweg. Alle Sperren aufheben:
   `DELETE FROM login_throttle;` und den Server neu starten.
 

@@ -64,15 +64,16 @@ async function signInOrigin() {
   return (await db.get('SELECT 1 AS x FROM passkeys WHERE rp_id=? LIMIT 1', s.rpId)) ? s.origin : '';
 }
 
-async function createChallenge(userId = null, userHandle = null) {
+async function createChallenge(user = null, userHandle = null) {
   const challenge = crypto.randomBytes(32).toString('base64url');
   await db.run('DELETE FROM passkey_challenges WHERE expires_at < now()');
   await db.get(
-    `INSERT INTO passkey_challenges (hash, user_id, user_handle, expires_at)
-     VALUES (?,?,?, now() + make_interval(mins => ?::int)) RETURNING hash`,
+    `INSERT INTO passkey_challenges (hash, user_id, user_handle, token_version, expires_at)
+     VALUES (?,?,?,?, now() + make_interval(mins => ?::int)) RETURNING hash`,
     sha256(challenge),
-    userId,
+    user ? user.id : null,
     userHandle,
+    user ? Number(user.token_version) || 0 : null,
     CHALLENGE_MINUTES
   );
   return challenge;
@@ -81,7 +82,7 @@ async function createChallenge(userId = null, userHandle = null) {
 /** Redeem a challenge (exactly once, even with parallel requests). `userId` null = challenge of a sign-in. */
 function redeemChallenge(challenge, userId = null) {
   return db.get(
-    'DELETE FROM passkey_challenges WHERE hash=? AND user_id IS NOT DISTINCT FROM ?::int AND expires_at > now() RETURNING user_handle',
+    'DELETE FROM passkey_challenges WHERE hash=? AND user_id IS NOT DISTINCT FROM ?::int AND expires_at > now() RETURNING user_handle, token_version',
     sha256(challenge),
     userId
   );
@@ -102,7 +103,7 @@ async function registrationOptions(user) {
   // One handle per account, so that a device replaces its passkey instead of collecting several for the same account
   const handle = rows.length ? rows[0].user_handle : crypto.randomBytes(32).toString('base64url');
   return {
-    challenge: await createChallenge(user.id, handle),
+    challenge: await createChallenge(user, handle),
     rp: { id: rpId, name: 'Belegbaum' },
     user: { id: handle, name: user.email, displayName: user.name || user.email },
     pubKeyCredParams: webauthn.ALGORITHMS.map((alg) => ({ type: 'public-key', alg })),
@@ -133,8 +134,10 @@ async function register(userId, body) {
   if (!open) throw httpError(400, EXPIRED_TEXT);
   const name = String(b.name || '').trim().slice(0, NAME_MAX) || 'Passkey';
   return db.tx(async (t) => {
-    // Lock the account row: two parallel requests cannot exceed the limit together
-    await t.get('SELECT id FROM users WHERE id=? FOR UPDATE', userId);
+    // Lock the account row: two parallel requests cannot exceed the limit together, and a password change or "sign out
+    // everywhere" since the confirmation makes the request void
+    const account = await t.get('SELECT token_version FROM users WHERE id=? FOR UPDATE', userId);
+    if (!account || (Number(account.token_version) || 0) !== Number(open.token_version)) throw httpError(400, EXPIRED_TEXT);
     const { n } = await t.get('SELECT count(*)::int AS n FROM passkeys WHERE user_id=?', userId);
     if (n >= MAX_PER_USER) throw httpError(400, `At most ${MAX_PER_USER} passkeys are possible. Please remove one first.`);
     const row = await t.get(
@@ -156,6 +159,8 @@ async function register(userId, body) {
 /** Remove a passkey and end all other sessions of the account. Returns null if it does not belong to the account. */
 async function remove(userId, id) {
   return db.tx(async (t) => {
+    // The same order of locks as in signIn(): first the account, then the passkey
+    await t.get('SELECT id FROM users WHERE id=? FOR UPDATE', userId);
     const row = await t.get('DELETE FROM passkeys WHERE id=? AND user_id=? RETURNING id, name', id, userId);
     if (!row) return null;
     return { passkey: row, user: await require('./auth').bumpTokenVersion(userId, t) };
@@ -184,18 +189,22 @@ async function signIn(body) {
     const stored = await db.get('SELECT * FROM passkeys WHERE credential_id=? AND rp_id=?', id, rpId);
     if (!stored || b.userHandle !== stored.user_handle) return { error: 'failed' };
     const { signCount } = webauthn.verifyAssertion(b, clientData, { rpId, publicKey: stored.public_key });
-    // Devices with a counter raise it with every use; if it does not rise, there is a copy of the key. Synchronised
-    // passkeys always report 0.
-    const used = await db.get(
-      `UPDATE passkeys SET sign_count=?, last_used_at=now()
-       WHERE id=? AND (sign_count < ?::bigint OR (sign_count = 0 AND ?::bigint = 0)) RETURNING user_id`,
-      signCount,
-      stored.id,
-      signCount,
-      signCount
-    );
-    if (!used) return { error: 'failed' };
-    const user = await db.get('SELECT * FROM users WHERE id=?', used.user_id);
+    // Account row locked first: whoever removes the passkey at the same moment either comes before (then it is gone) or after
+    // (then the session created here has the old token version and ends)
+    const user = await db.tx(async (t) => {
+      const account = await t.get('SELECT * FROM users WHERE id=? FOR UPDATE', stored.user_id);
+      // Devices with a counter raise it with every use; if it does not rise, there is a copy of the key. Synchronised
+      // passkeys always report 0.
+      const used = await t.get(
+        `UPDATE passkeys SET sign_count=?, last_used_at=now()
+         WHERE id=? AND (sign_count < ?::bigint OR (sign_count = 0 AND ?::bigint = 0)) RETURNING id`,
+        signCount,
+        stored.id,
+        signCount,
+        signCount
+      );
+      return used ? account : null;
+    });
     if (!user || (!user.email_verified_at && require('./accountVerify').verificationRequired())) return { error: 'failed' };
     return { user };
   } catch (e) {

@@ -37,7 +37,7 @@ export function renderAuth(container, onSuccess) {
             ${setup ? html`<div class="field"><label>${at('auth.setup.code')}</label><input name="setup_code" required autocomplete="off" spellcheck="false">
               <small class="muted">${at('auth.setup.code_hint')}</small></div>` : ''}
             <button class="btn primary" style="width:100%;justify-content:center" type="submit" ${needsHttps(info) ? 'disabled' : ''}>${at(mode === 'login' ? 'auth.submit.login' : 'auth.submit.register')}</button>
-            ${mode === 'login' && passkeysUsable(info.passkey_origin) ? html`<button type="button" class="btn auth-passkey" id="auth-passkey">${at('auth.passkey.submit')}</button>` : ''}
+            ${mode === 'login' ? html`<button type="button" class="btn auth-passkey" id="auth-passkey" ${passkeysUsable(info.passkey_origin) ? '' : 'hidden'}>${at('auth.passkey.submit')}</button>` : ''}
           </form>
           ${setup ? '' : html`<div class="auth-switch">
             ${mode === 'login'
@@ -132,12 +132,15 @@ export function renderAuth(container, onSuccess) {
   loadInstance().then((/** @type {any} */ d) => {
     info = d || {};
     if (needsHttps(info)) return draw();
+    // Without redrawing the form: a password manager may already have filled it in
+    const passkeyBtn = container.querySelector('#auth-passkey');
+    if (passkeyBtn) passkeyBtn.hidden = !passkeysUsable(info.passkey_origin);
     // Empty instance: begin with the first setup right away, as long as nothing has been typed yet
     const form = container.querySelector('#auth-form');
     if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       mode = 'register';
       draw();
-    } else if (mode === 'login' && (showDemoHint(info) || info.password_reset || passkeysUsable(info.passkey_origin)) && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
+    } else if (mode === 'login' && (showDemoHint(info) || info.password_reset) && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       draw();
     }
   });

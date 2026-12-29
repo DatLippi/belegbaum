@@ -990,7 +990,7 @@ paths['/api/auth/passkey/options'] = {
       'Names no accounts: the device offers its own passkeys. `GET /api/instance` returns the address passkeys are valid for (`passkey_origin`), ' +
       'empty as long as there are none.',
     security: [],
-    responses: { 200: out('Options', { type: 'object', properties: { data: { type: 'object' } } }), 404: ERR('No fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`)'), 429: ERR('Too many failed attempts') },
+    responses: { 200: out('Options', { type: 'object', properties: { data: { type: 'object' } } }), 404: ERR('No fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`)'), 429: ERR('Too many requests') },
   },
 };
 paths['/api/auth/passkey/login'] = {
@@ -999,7 +999,7 @@ paths['/api/auth/passkey/login'] = {
     summary: 'Sign in with a passkey (session in an HttpOnly cookie)',
     description:
       'Checks the response of the device (binary values as base64url). Asks neither for the password nor for a 2FA code, because the device must ' +
-      'be unlocked with PIN, fingerprint or face. After 5 failed attempts per IP this way in is locked; the password sign-in stays open.',
+      'be unlocked with PIN, fingerprint or face. After 5 failed attempts per passkey and IP this way in is locked; the password sign-in stays open.',
     security: [],
     requestBody: jsonBody(
       {

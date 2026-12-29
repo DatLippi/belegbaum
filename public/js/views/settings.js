@@ -7,6 +7,7 @@ import { DATEV_ACCOUNTS } from '../datevAccounts.js';
 import { SNIPPET_FIELDS } from '../snippets.js';
 import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.js';
 import { addPasskey, passkeyCancelled, passkeysSupported, passkeysUsable } from '../passkeys.js';
+import { forgetInstance } from '../instance.js';
 import { startsApplyingToPast } from '../smallBusiness.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
@@ -956,6 +957,7 @@ async function renderPasskeys(/** @type {any} */ box) {
       if (!(await confirmDialog(at('settings.account.passkey.confirm_remove', { name: key.name }), { okLabel: at('common.action.remove') }))) return;
       try {
         await api.del(`/passkeys/${key.id}`);
+        forgetInstance();
         toast(at('settings.account.passkey.toast.removed'), 'success');
       } catch (e) {
         toast(e.message, 'error');
@@ -985,6 +987,7 @@ async function renderPasskeys(/** @type {any} */ box) {
       const values = Object.fromEntries(new FormData(form));
       try {
         await addPasskey(/** @type {any} */ (values));
+        forgetInstance();
         toast(at('settings.account.passkey.toast.added'), 'success');
         renderPasskeys(box);
       } catch (err) {
@@ -992,6 +995,12 @@ async function renderPasskeys(/** @type {any} */ box) {
         else if (err.name === 'InvalidStateError') toast(at('settings.account.passkey.exists'), 'error');
         else toast(err.message, 'error');
         submit.disabled = false;
+        // The code is used up once the server has accepted it: the next attempt needs a new one
+        const code = /** @type {HTMLInputElement | null} */ ($('#passkey-totp', form));
+        if (code) {
+          code.value = '';
+          code.focus();
+        }
       }
     };
   };

@@ -7,7 +7,8 @@
  *   for; after a change of address it no longer works, but stays visible in the list. `user_handle` is a random value
  *   the device stores instead of the account number.
  * - `passkey_challenges`: open requests, valid for a few minutes and exactly once, only as SHA-256. `user_id` is set for
- *   adding a passkey and empty for signing in.
+ *   adding a passkey and empty for signing in; `token_version` is the state of the account at that moment, so that a request
+ *   does not outlive a password change or "sign out everywhere".
  */
 module.exports = {
   id: '0060_passkeys',
@@ -30,6 +31,7 @@ module.exports = {
         hash TEXT PRIMARY KEY,
         user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         user_handle TEXT,
+        token_version INTEGER,
         expires_at TIMESTAMPTZ NOT NULL
       );
       CREATE INDEX IF NOT EXISTS passkey_challenges_expires ON passkey_challenges (expires_at);

@@ -20,7 +20,7 @@ kostet bei jeder Anmeldung Zeit. Passkeys (WebAuthn) sind an die Adresse gebunde
   Protokoll; über einen neuen Passkey informiert zusätzlich eine Systemmail.
 - Jede Anfrage gilt fünf Minuten und einmal (`passkey_challenges`, nur als Hash). Die Anmeldung nennt keine Konten, und Fehler
   bekommen eine einheitliche Antwort.
-- Fehlversuche sperren den Weg per Passkey je IP. Die Sperren für Passwort und Passkey sind getrennt.
+- Fehlversuche sperren je Passkey und IP. Die Sperren für Passwort und Passkey sind getrennt.
 - Keine neue Abhängigkeit: Belegbaum verlangt keinen Herkunftsnachweis des Geräts (`attestation: none`) und bekommt den öffentlichen
   Schlüssel vom Browser im Format SPKI. Damit reicht `node:crypto`; ein CBOR-Parser entfällt.
 

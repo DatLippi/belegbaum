@@ -167,12 +167,12 @@ test('a counter that does not rise reveals a copied key', opts, async () => {
   assert.equal((await signIn(device)).res.status, 200);
 });
 
-test('failed passkeys lock this way in, not the password', opts, async () => {
+test('failed attempts lock only this passkey, not others and not the password', opts, async () => {
   const { device } = await withPasskey('pk6@test.de');
   const stranger = new Authenticator(ORIGIN);
   for (let i = 0; i < 5; i++) assert.equal((await signIn(stranger)).res.status, 401);
-  assert.equal((await app.client().post('/api/auth/passkey/options')).status, 429);
-  assert.equal((await app.client().post('/api/auth/passkey/login', device.get({ challenge: 'x', rpId: 'belegbaum.example.org' }))).status, 429);
+  assert.equal((await signIn(stranger)).res.status, 429);
+  assert.equal((await signIn(device)).res.status, 200, 'other passkeys behind the same address keep working');
   await app.client().login('pk6@test.de');
 });
 
@@ -196,6 +196,34 @@ test('adding and removing end the other sessions, the own one stays; a removed p
   assert.deepEqual(actions, ['passkey_added', 'passkey_added', 'passkey_removed']);
   const chain = (await c.get('/api/audit/verify?deep=1')).data;
   assert.equal((chain.data || chain).ok, true);
+});
+
+test('a request to add a passkey does not outlive "sign out everywhere"', opts, async () => {
+  await seedUser({ email: 'pk12@test.de' });
+  const c = app.client();
+  await c.login('pk12@test.de');
+  const o = (await c.post('/api/passkeys/options', { password: PASSWORD })).data.data;
+  assert.equal((await c.post('/api/auth/logout-all')).status, 200);
+  await c.login('pk12@test.de');
+  assert.equal((await c.post('/api/passkeys', new Authenticator(ORIGIN).create(o))).status, 400);
+});
+
+test('a sign-in during the removal of the passkey gets no session', opts, async () => {
+  const { device, id, user } = await withPasskey('pk13@test.de');
+  let running;
+  await db().tx(async (t) => {
+    // What remove() does, held open until the sign-in waits for the account row
+    await t.get('SELECT id FROM users WHERE id=? FOR UPDATE', user.id);
+    running = signIn(device);
+    for (let i = 0; i < 100; i++) {
+      const waiting = await db().get("SELECT 1 AS x FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'");
+      if (waiting) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    await t.get('DELETE FROM passkeys WHERE id=? RETURNING id', id);
+    await t.get('UPDATE users SET token_version=token_version+1 WHERE id=? RETURNING id', user.id);
+  });
+  assert.equal((await running).res.status, 401);
 });
 
 test('passkeys of others and API tokens: no access', opts, async () => {
