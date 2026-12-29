@@ -296,6 +296,22 @@ textarea { resize: vertical; min-height: 72px; }
 .csv-map-row select[aria-invalid="true"] { border-color: var(--danger); }
 .csv-sample { grid-column: 2; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .csv-sample:empty { display: none; }
+/* Bank matching: suggestions to confirm, transactions already imported */
+.bank-suggestions { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.bank-suggestions > li { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bank-suggestions input[type="checkbox"] { width: 18px; height: 18px; margin: 1px 0 0; flex: none; }
+.bank-suggestion { flex: 1; min-width: 0; }
+.bank-suggestion label { display: flex; justify-content: space-between; gap: 16px; margin: 0; font-size: 14px; color: var(--text); cursor: pointer; }
+.bank-suggestion label strong { overflow-wrap: anywhere; }
+.bank-suggestion label .num { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bank-suggestion p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.bank-suggestion select { margin-top: 8px; }
+.bank-note { font-weight: 600; }
+.bank-duplicates { margin-top: 12px; }
+.bank-duplicates summary { cursor: pointer; font-weight: 600; }
+.bank-duplicates ul { list-style: none; margin: 8px 0; padding: 0; max-height: 220px; overflow: auto; overflow-wrap: anywhere; }
+.bank-duplicates label { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 6px 0; font-weight: 400; }
+.bank-duplicates input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: none; }
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; position: relative; }

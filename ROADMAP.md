@@ -25,7 +25,7 @@ willkommen, siehe [`CONTRIBUTING.md`](CONTRIBUTING.md).
   damit nichts doppelt gebucht wird (etwa als eigene Belegart nur für Kundensaldo und Mahnwesen).
 - Import von Positionen mit Produktbezug.
 - Rechte je Datensatz (etwa nur eigene Projekte oder Aufgaben).
-- Weitere Zahlungsanbieter (zum Beispiel Mollie) und Bank-Anbindung statt CSV-Import.
+- Weitere Zahlungsanbieter (zum Beispiel Mollie) und Bank-Anbindung statt Dateiimport.
 - Eigene Schriften und Layouts für PDFs je Firma; eigene Domain und eigenes CSS für das Kundenportal.
 - Weitere Sprachen, auch eine Sprache mit Schrift von rechts nach links.
 - Zeitzone je Firma statt je Instanz.

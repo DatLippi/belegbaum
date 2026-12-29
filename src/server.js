@@ -43,10 +43,13 @@ const keepRaw = (req, _res, buf) => {
 const sanitize = require('./http').sanitizeBody();
 const jsonSmall = express.json({ limit: '64kb', inflate: false, verify: keepRaw });
 const jsonLarge = express.json({ limit: '2mb', verify: keepRaw });
+// CAMT needs about 1.5 KB per booking, so a statement with the 5000 transactions of an import is larger than 2 MB
+const jsonStatement = express.json({ limit: '8mb' });
 /** Parser and clean-up as one middleware. */
 const withBody = (parser) => (req, res, next) => parser(req, res, (err) => (err ? next(err) : sanitize(req, res, next)));
 const parseSmall = withBody(jsonSmall);
 const parseLarge = withBody(jsonLarge);
+const parseStatement = withBody(jsonStatement);
 const ANON_PREFIXES = ['/api/auth', '/api/portal', '/api/public'];
 // Error messages in the language of the interface: before parsers, guards and routes, so that every JSON response is
 // covered – including 413/415 of the parser below
@@ -160,7 +163,8 @@ app.get('/docs', (req, res) => res.sendFile('docs.html', { root: PUBLIC_DIR }));
 const api = express.Router();
 api.use(rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: 'api' }));
 api.use(requireAuth);
-api.use(parseLarge); // large bodies only after rate limit and sign-in
+// Large bodies only after rate limit and sign-in
+api.use((req, res, next) => (/^\/banks\/import\/?$/i.test(req.path) ? parseStatement : parseLarge)(req, res, next));
 api.use(attachRole);
 api.use('/dashboard', require('./routes/dashboard')); // without a lock: key figures filtered by read right
 api.use('/clients', requireModule('clients'), require('./routes/clients'));

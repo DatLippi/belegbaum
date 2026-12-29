@@ -107,7 +107,8 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | `permissions.js` | Rechte je Modul, `requireModule()`, `req.can()` |
 | `dunning.js`, `recurring*.js`, `scheduler.js` | Mahnlauf, wiederkehrende Belege und Ausgaben, Hintergrundjobs. Mails je Firma und Lauf mit Budget (`BELEGBAUM_DUNNING_MAX`, `BELEGBAUM_DUNNING_SECONDS`, Abbruch nach drei Fehlschlägen in Folge); ein manueller Lauf sperrt nur die eigene Firma |
 | `importer.js` | CSV-Import mit Trockenlauf |
-| `importFields.js`, `csvTable.js`, `bankStatement.js` | Felder je Importart, Kopfzeile finden und Spalten zuordnen, Kontoauszug lesen |
+| `importFields.js`, `csvTable.js`, `bankStatement.js` | Felder je Importart, Kopfzeile finden und Spalten zuordnen, Kontoauszug als CSV lesen |
+| `camt.js`, `bankDuplicates.js`, `bankMatching.js` | Kontoauszug im Format CAMT lesen, schon gespeicherte Umsätze erkennen, Rechnungen mit Begründung vorschlagen |
 | `backup.js`, `maintenance.js` | Backup und Wiederherstellung, Wartungsmodus |
 | `updateProcedure.js` | Update-Prozedur und Instandhaltungsprüfung von Datenbank und Nachweiskette (CLI: `scripts/maintenance.js`) |
 | `monitoring.js`, `sentry.js` | Fehlerprotokoll, Metriken, optionale Sentry-Weiterleitung |

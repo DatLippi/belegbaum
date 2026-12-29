@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:fdd34e058e38 -->
+<!-- translated-from: README.md sha256:d1efbceba740 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -46,7 +46,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   Online-Annahme von Angeboten mit Unterschrift, PDF.
 - **E-Rechnungen**: ausgehend XRechnung 3.0 und ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), eingehend per Upload oder aus einem
   IMAP-Postfach. Die Originaldatei wird unverändert archiviert.
-- **Zahlungen**: manuell, als Teilzahlung, aus Bankumsätzen (CSV-Import mit Zuordnung) und online über Stripe oder PayPal
+- **Zahlungen**: manuell, als Teilzahlung, aus Kontoauszügen (CAMT.053 oder CSV, mit begründeten
+  Zuordnungsvorschlägen) und online über Stripe oder PayPal
   (**experimentell**).
 - **Mahnwesen** mit Stufen, Gebühren und Verzugszinsen.
 - **Ausgaben und Lieferanten**, auch wiederkehrend. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.

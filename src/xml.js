@@ -45,9 +45,10 @@ const NAME_END = /[\s/>]/;
 /**
  * Turn XML text into a tree of elements. Returns the root element.
  * @param {string} input
+ * @param {{ maxElements?: number }} [opts]
  * @returns {XmlElement}
  */
-function parseXml(input) {
+function parseXml(input, { maxElements = MAX_ELEMENTS } = {}) {
   let elementCount = 0;
   const s = String(input).replace(/^\uFEFF/, '');
   if (/<!DOCTYPE|<!ENTITY/i.test(s)) throw xmlError('DOCTYPE and ENTITY declarations are not allowed');
@@ -130,7 +131,7 @@ function parseXml(input) {
       }
       const parent = stack[stack.length - 1];
       if (parent.el === doc && doc.children.length) throw xmlError('more than one root element');
-      if (++elementCount > MAX_ELEMENTS) throw xmlError('too many elements');
+      if (++elementCount > maxElements) throw xmlError('too many elements');
       if (Object.keys(attrs).length > MAX_ATTRIBUTES) throw xmlError(`too many attributes in <${name}>`);
       // Namespaces: xmlns / xmlns:prefix apply to the element and its children
       let nsMap = parent.nsMap;

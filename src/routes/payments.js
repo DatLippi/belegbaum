@@ -208,6 +208,13 @@ router.delete('/:id', async (req, res) => {
   assertPeriodOpen(req.company, p.payment_date);
   await db.tx(async (t) => {
     await t.run('DELETE FROM payments WHERE id=?', p.id);
+    // The money is still on the account: its bank transaction can be matched again
+    await t.run(
+      `UPDATE bank_transactions SET status='open', matched_invoice_id=NULL, matched_payment_id=NULL
+       WHERE company_id=? AND matched_payment_id=? AND status='matched'`,
+      req.company.id,
+      p.id
+    );
     if (p.invoice_id) await recalcInvoicePayment(p.invoice_id, t);
   });
   await log(req.company.id, req.user.id, 'payment', p.id, 'deleted', `Zahlung ${p.number} gelöscht`);

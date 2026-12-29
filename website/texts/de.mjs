@@ -35,7 +35,7 @@ export default {
       id: 'finance',
       title: 'Finanzen: sehen, wer noch zahlen muss',
       text: [
-        'Lade den Kontoauszug als CSV hoch. Belegbaum sucht Rechnungsnummer und Betrag im Verwendungszweck und bucht passende Zahlungen, den Rest ordnest du von Hand zu.',
+        'Lade den Kontoauszug als CAMT.053 oder CSV hoch. Belegbaum schlägt zu jeder Zahlung die passende Rechnung vor und nennt den Grund. Gebucht wird, wenn du bestätigst.',
         'Bei überfälligen Rechnungen schlägt das Mahnwesen die nächste Stufe vor. Fristen, Gebühren und Verzugszinsen legst du selbst fest.',
       ],
       list: [

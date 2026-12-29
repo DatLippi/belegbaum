@@ -45,8 +45,8 @@ gives no legal or tax guarantees. The interface is in German and English, the do
   acceptance of quotes with a signature, PDF.
 - **E-invoices**: outgoing XRechnung 3.0 and ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), incoming by upload or from an IMAP
   mailbox. The original file is archived unchanged.
-- **Payments**: manual, partial, from bank transactions (CSV import with matching), and online via Stripe or PayPal
-  (**experimental**).
+- **Payments**: manual, partial, from bank statements (CAMT.053 or CSV, with matching suggestions that
+  name their reason), and online via Stripe or PayPal (**experimental**).
 - **Dunning** with levels, fees and late-payment interest.
 - **Expenses and suppliers**, also recurring. **Projects, tasks and time tracking**, billable on invoices.
 - **GoBD tools**: hash chain, write-once document archive, period lock, integrity check, audit export and a template for the

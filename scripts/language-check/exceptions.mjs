@@ -112,6 +112,11 @@ export const exceptions = [
     reason: 'column names, country names and values that German CSV files contain; exported files keep their columns',
   },
   {
+    files: ['src/bankMatching.js', 'test/fixtures/bank/*.xml'],
+    words: ['ä', 'ö', 'ü', 'ß', 'und', 'müller', 'söhne', 'rechnung', 'vielen', 'gutschrift'],
+    reason: 'umlauts and words in names and purposes on German bank statements',
+  },
+  {
     files: ['src/datev.js'],
     kinds: ['string'],
     reason: 'column names, format name and file name of the DATEV format, default posting text for the German tax adviser',

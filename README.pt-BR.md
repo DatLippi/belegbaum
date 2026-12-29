@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:fdd34e058e38 -->
+<!-- translated-from: README.md sha256:d1efbceba740 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -46,7 +46,8 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
   recorrentes, aceitação on-line de orçamentos com assinatura, PDF.
 - **Faturas eletrônicas**: de saída em XRechnung 3.0 e ZUGFeRD/Factur-X (PDF/A-3b, EN 16931), de entrada por upload ou de uma
   caixa de correio IMAP. O arquivo original é arquivado sem alterações.
-- **Pagamentos**: manuais, parciais, a partir de lançamentos bancários (importação de CSV com conciliação) e on-line por
+- **Pagamentos**: manuais, parciais, a partir de extratos bancários (CAMT.053 ou CSV, com
+  sugestões de conciliação que indicam o motivo) e on-line por
   Stripe ou PayPal (**experimental**).
 - **Cobrança de inadimplência** com níveis, taxas e juros de mora.
 - **Despesas e fornecedores**, também recorrentes. **Projetos, tarefas e registro de horas**, faturáveis.

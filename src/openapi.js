@@ -2039,18 +2039,28 @@ const columnsBody = jsonBody({ type: 'object', required: ['csv'], properties: { 
 paths['/api/banks/import'] = {
   post: {
     tags: ['Automation'],
-    summary: 'Import a bank statement CSV',
+    summary: 'Import a bank statement (CAMT.053, CAMT.052 or CSV)',
     description:
-      'Without `mapping` the suggested columns count; if date or amount is not recognised, the answer is 400. Rows that cannot be read appear in `errors` and are not imported.',
+      'Send either `xml` (CAMT) or `csv`. For CSV without `mapping` the suggested columns count; if date or amount is not recognised, the answer is 400. Rows that cannot be read appear in `errors` and are not imported. Transactions that are already stored appear in `duplicates` and are left out.',
     parameters: [q('dry_run', 'Dry run (1/true): check without writing (alternatively the body field dry_run)')],
     requestBody: jsonBody(
-      { type: 'object', required: ['csv'], properties: { csv: { type: 'string' }, mapping: columnMapping, header_row: headerRowInput, dry_run: { type: 'boolean' } } },
+      {
+        type: 'object',
+        properties: {
+          xml: { type: 'string', description: 'Content of a CAMT.053 or CAMT.052 file' },
+          csv: { type: 'string' },
+          mapping: columnMapping,
+          header_row: headerRowInput,
+          include_duplicates: { type: 'array', items: { type: 'integer' }, description: 'Import these transactions although they seem to be stored: `index` values from `duplicates`' },
+          dry_run: { type: 'boolean' },
+        },
+      },
       true
     ),
     responses: {
       200: out('Dry run: result as with 201, nothing stored'),
-      201: out('Imported (`imported`, `skipped`, `total_in`, `total_out`, `errors`, `warnings`)'),
-      400: ERR('Column not assigned, invalid assignment or more than 5000 transactions'),
+      201: out('Imported (`imported`, `skipped`, `total_in`, `total_out`, `errors`, `warnings`, `duplicates`, `accounts`)'),
+      400: ERR('No CAMT statement, column not assigned, invalid assignment or more than 5000 transactions'),
     },
   },
 };
@@ -2062,7 +2072,43 @@ paths['/api/banks/import/columns'] = {
     responses: { 200: out('Columns', ref('ImportColumns')), 400: ERR('Empty or too large file') },
   },
 };
-paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Posts matching incoming payments (with a log entry and an archive snapshot of the invoice). Transactions in a locked period or matched in parallel are listed in `skipped`. With `cash_discount_enabled`, an unpaid invoice also matches with the amount less its cash discount when the booking date is within the period.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
+paths['/api/banks/suggestions'] = {
+  get: {
+    tags: ['Automation'],
+    summary: 'Suggested invoices for open incoming payments',
+    description:
+      'Up to five invoices per transaction, best first, each with its `reasons`: `number`, `number_part`, `amount`, `discount`, `partial`, `client`, `client_similar`, `known_payer`. `sure` means that the amount settles the invoice, the number or the client fits and no other invoice does. `notes` says what speaks against it: `several`, `other_invoice` (the purpose names an invoice that cannot be matched, `other_number`), `unknown_invoice`, `invoice_taken`, `locked`. Books nothing. Also needs the right to read invoices.',
+    responses: { 200: out('OK (`transaction_id`, `sure`, `locked`, `notes`, `other_number`, `suggestions`)') },
+  },
+};
+paths['/api/banks/match'] = {
+  post: {
+    tags: ['Automation'],
+    summary: 'Book confirmed matches',
+    description: 'Books each transaction as a payment (with a log entry and an archive snapshot of the invoice). What cannot be booked is listed in `skipped` with the reason; the others are booked all the same.',
+    requestBody: jsonBody(
+      {
+        type: 'object',
+        required: ['matches'],
+        properties: {
+          matches: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 500,
+            items: {
+              type: 'object',
+              required: ['transaction_id', 'invoice_id'],
+              properties: { transaction_id: { type: 'integer' }, invoice_id: { type: 'integer' }, cash_discount: { type: 'number', description: 'Cash discount the client deducted' } },
+            },
+          },
+        },
+      },
+      true
+    ),
+    responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)'), 400: ERR('No matches, more than 500 or invalid IDs') },
+  },
+};
+paths['/api/banks/auto-match'] = { post: { tags: ['Automation'], summary: 'Match transactions automatically', description: 'Books every suggestion marked `sure` (see `/api/banks/suggestions`), with a log entry and an archive snapshot of the invoice; everything else stays open. Transactions in a locked period or matched in parallel are listed in `skipped`. With `cash_discount_enabled`, an unpaid invoice also matches with the amount less its cash discount when the booking date is within the period.', responses: { 200: out('OK (`matched_count`, `matched`, `skipped`)') } } };
 
 /* --- Settings --- */
 paths['/api/settings/company'] = {  get: { tags: ['Settings'], summary: 'Company settings incl. logo, brand colour, period lock', responses: { 200: out('OK', ref('Company')) } },
