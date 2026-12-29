@@ -24,6 +24,14 @@ const MARKER = '.belegbaum-site';
 /** Address of the page and the details the imprint and the privacy page have to name. */
 export const RELEASE_VARIABLES = ['SITE_URL', 'SITE_OWNER', 'SITE_ADDRESS', 'SITE_EMAIL', 'SITE_HOST'];
 
+/** Splits SITE_IMPRINT ("name; street; town; email") into the single details; single variables take precedence. */
+function withImprint(env) {
+  const parts = (env.SITE_IMPRINT || '').split(/[;\n]/).map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return env;
+  if (parts.length < 4 || !/^[^\s@]+@[^\s@]+$/.test(parts.at(-1))) throw new Error('SITE_IMPRINT must read "name; street; town; email"');
+  return { SITE_OWNER: parts[0], SITE_ADDRESS: parts.slice(1, -1).join(';'), SITE_EMAIL: parts.at(-1), ...env };
+}
+
 /** Documents that become pages: file in the repository → folder on the page. */
 const DOCS = {
   'docs/anleitungen/README.md': 'anleitungen/',
@@ -132,7 +140,8 @@ function prepareFolder(out) {
  * Builds the page.
  * @param {{ out: string, release?: boolean, env?: Record<string, string | undefined> }} options
  */
-export function build({ out, release = false, env = process.env }) {
+export function build({ out, release = false, env: given = process.env }) {
+  const env = release ? withImprint(given) : given;
   const missing = release ? RELEASE_VARIABLES.filter((name) => !env[name]?.trim()) : [];
   if (missing.length) throw new Error(`Not ready to publish, missing: ${missing.join(', ')}`);
   const siteUrl = release ? `${env.SITE_URL.trim().replace(/\/+$/, '')}/` : '';
