@@ -430,9 +430,9 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
 | Bewirtung | 63 | 64 |
 | Fahrzeugkosten, Bahn, Flug, Taxi | 70 | 71 |
 
-**Nicht enthalten:** Abschreibungen, Privatanteile, Entnahmen und Einlagen, Kilometer-, Verpflegungs- und
-Homeoffice-Pauschalen, abweichende Wirtschaftsjahre. Ausgaben über 800 € netto zählen voll; die Übersicht erinnert daran,
-dass Geräte und Möbel meist abgeschrieben werden. Zahlungen in Fremdwährung rechnet sie mit dem Kurs der Rechnung um. Fehlt
+**Nicht enthalten:** Privatanteile, Entnahmen und Einlagen, Kilometer-, Verpflegungs- und
+Homeoffice-Pauschalen, abweichende Wirtschaftsjahre. Ausgaben über 800 € netto zählen voll, solange du sie nicht als Anlage
+erfasst. Wie das geht, steht unter [Anlagenverzeichnis](#anlagenverzeichnis-im-einzelnen). Zahlungen in Fremdwährung rechnet sie mit dem Kurs der Rechnung um. Fehlt
 der Kurs, zählt der Betrag nicht mit und wird genannt.
 
 Durchgerechnet: Ein Kunde zahlt 1.190 €, davon sind 1.000 € Einnahme und 190 € Umsatzsteuer. Du bezahlst Büromaterial für
@@ -565,6 +565,53 @@ Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.
 (Stand 13.11.2026, Abschnitte 10.3, 14.5 und 17.1), die
 [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
 DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
+
+### Anlagenverzeichnis im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Sprich Methode und Nutzungsdauer mit deiner Steuerberatung ab.
+
+Was du länger als ein Jahr im Betrieb nutzt, ziehst du meist nicht auf einmal ab, sondern über mehrere Jahre. Das Verzeichnis
+rechnet die Beträge aus und nennt die Zeilen der Anlage AVEÜR, die zur Anlage EÜR gehört. Es ist für alle gedacht, die ihren
+Gewinn mit der Einnahmenüberschussrechnung ermitteln.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Anlagenverzeichnis. Danach steht „Anlagen“ unter Finanzen.
+- **Erfassen:** Öffne die Ausgabe zum Kauf und klick auf „Als Anlage erfassen“, oder nimm unter Anlagen „Anlage erfassen“. Unten im
+  Fenster siehst du die Beträge für jedes Jahr, bevor du speicherst.
+- **Mit der Ausgabe verbinden:** Dann zählt in der EÜR-Übersicht die Abschreibung statt des Kaufpreises. Die Vorsteuer bleibt im
+  Jahr der Zahlung. Ist die Anlage billiger als die Ausgabe, bleibt der Rest in deren Kategorie. Ohne Verbindung zählt beides.
+- **Kosten:** netto, mit Versand und Montage. Kleinunternehmer tragen den Bruttobetrag ein und daneben die enthaltene Umsatzsteuer,
+  denn die Grenzen gelten für alle netto.
+- **Frühere Anlagen:** Trag den ursprünglichen Kauf ein und dazu den Buchwert am 1. Januar des Jahres, ab dem Belegbaum rechnen soll. Bei Sammelposten
+  und Elektrofahrzeugen genügt das Jahr.
+- **Verkauft, kaputt oder privat übernommen:** Trag den Tag des Abgangs ein. Der restliche Buchwert zählt dann als Ausgabe. Beim
+  Verkauf wählst du die Rechnung aus, damit der Erlös in der richtigen Zeile steht. Bei der Entnahme gibst du den Wert an; um die Umsatzsteuer
+  darauf kümmerst du dich selbst.
+- **Gesperrte Jahre:** Ist ein Jahr bis zum 31. Dezember gesperrt, lehnt Belegbaum Eingaben ab, die seine Beträge ändern würden.
+- **Löschen** ist für Irrtümer gedacht. Jede Änderung steht im Protokoll.
+
+| Methode | Wofür | Regel |
+|---|---|---|
+| Linear | alles mit Nutzungsdauer | gleiche Beträge, im ersten Jahr nach Monaten (§ 7 Abs. 1 EStG) |
+| Sofort | bis 800 € netto, allein nutzbar | voll im Kaufjahr (§ 6 Abs. 2 EStG) |
+| Computer und Software | Rechner, Zubehör, Programme | voll im Kaufjahr (BMF-Schreiben vom 22.02.2022) |
+| Sammelposten | über 250 € bis 1.000 € netto | je ein Fünftel in fünf Jahren, einheitlich für das ganze Jahr (§ 6 Abs. 2a EStG) |
+| Degressiv | Kauf von Juli 2025 bis Ende 2027 | Dreifaches der linearen Rate, höchstens 30 % vom Buchwert (§ 7 Abs. 2 EStG) |
+| Elektrofahrzeug | Kauf von Juli 2025 bis Ende 2027 | 75, 10, 5, 5, 3 und 2 % (§ 7 Abs. 2a EStG) |
+
+Bei linear und degressiv kommt auf Wunsch die Sonderabschreibung nach § 7g EStG dazu: bis zu 40 % der Kosten, verteilt auf die ersten
+fünf Jahre. Ob dein Gewinn im Vorjahr unter der Grenze von 200.000 € lag, prüft Belegbaum nicht.
+
+Durchgerechnet: Du kaufst im März 2026 eine Kamera für 1.900 € netto und nutzt sie sieben Jahre. Ein volles Jahr ergibt
+1.900 € ÷ 7 = 271,43 €. Für 2026 zählen zehn Monate, also 226,19 €. Am Jahresende steht die Kamera mit 1.673,81 € im Verzeichnis.
+
+**Nicht enthalten:** Gebäude und Grundstücke, Investitionsabzugsbetrag, nachträgliche Kosten, private Nutzung, außergewöhnliche Abnutzung
+und degressive Abschreibung für Käufe vor Juli 2025. Der DATEV-Export enthält das Verzeichnis nicht.
+
+Quellen: [§ 4](https://www.gesetze-im-internet.de/estg/__4.html), [§ 6](https://www.gesetze-im-internet.de/estg/__6.html),
+[§ 7](https://www.gesetze-im-internet.de/estg/__7.html), [§ 7a](https://www.gesetze-im-internet.de/estg/__7a.html) und
+[§ 7g EStG](https://www.gesetze-im-internet.de/estg/__7g.html) sowie die
+[AfA-Tabelle des BMF](https://www.bundesfinanzministerium.de/Content/DE/Standardartikel/Themen/Steuern/Weitere_Steuerthemen/Betriebspruefung/AfA-Tabellen/Ergaenzende-AfA-Tabellen/AfA-Tabelle_AV.html),
+gelesen am 29.12.2026.
 
 ### Kassenbuch im Einzelnen
 

@@ -50,6 +50,7 @@ Erfasst sind alle in Belegbaum abgebildeten Geschäftsvorfälle:
 | Zahlungen | manuell, Teil-/Vollzahlung, Online-Zahlung, Bankabgleich |
 | Ausgaben | laufende und wiederkehrende Ausgaben |
 | Kassenbuch (optional) | bare Zahlungen, bar bezahlte Ausgaben, Einlagen, Entnahmen, Kassensturz |
+| Anlagenverzeichnis (optional) | Anlagen mit Anschaffungskosten, Abschreibung, Buchwert und Abgang |
 | Mahnwesen | Mahnstufen, Mahnlauf, Mahngebühren, Verzugszinsen (berechnet und mitgeteilt, nicht in die Rechnung gebucht) |
 | Stammdaten | Kunden, Produkte, Lieferanten, Projekte |
 | Exporte | XRechnung (UBL 2.1 / EN16931), DATEV, CSV |
@@ -194,6 +195,14 @@ technisch ausgeschlossen.
     festgehalten und eine Differenz gebucht. Ein begonnenes Kassenbuch lässt sich nicht ausschalten. Belegbaum ist keine
     Registrierkasse und hat keine technische Sicherheitseinrichtung (§ 146a AO).
     Zuständigkeit, Aufbewahrungsort der Kasse und Rhythmus der Kassenstürze: `<eintragen; streichen, wenn kein Kassenbuch geführt wird>`.
+11. **Anlagenverzeichnis (optional, je Firma einschaltbar):** Erfasst werden Bezeichnung, Anschaffungstag und -kosten, Methode,
+    Nutzungsdauer und Abgang. Abschreibungen und Buchwerte berechnet Belegbaum bei jedem Aufruf neu aus diesen Angaben. Jede
+    Erfassung, Änderung und Löschung steht mit altem und neuem Wert in der Hash-Kette. Liegt das Sperrdatum auf oder nach dem
+    31. Dezember eines Jahres, weist der Server Eingaben ab, die Beträge dieses Jahres ändern würden. Eine Ausgabe mit Anlage lässt
+    sich nicht löschen und nicht unter die Kosten der Anlage senken. Schaltet man das Verzeichnis aus, bleiben die Anlagen
+    gespeichert, die EÜR-Übersicht zählt aber wieder die vollen Kaufpreise, auch für gesperrte Jahre.
+    Ein- und Ausschalten steht in der Hash-Kette.
+    Zuständigkeit und Prüfung der Nutzungsdauern: `<eintragen; streichen, wenn kein Anlagenverzeichnis geführt wird>`.
 
 Alle Datums- und Betragsangaben werden serverseitig validiert; leere Datumswerte werden
 als `NULL` geführt. Eine Belegerfassung ohne Pflichtangaben (z. B. Kunde, Betrag) wird
@@ -279,7 +288,7 @@ Die Anwendung stellt unter *Archiv & GoBD* sowie über die API eine Prüfung ber
 - optional (**Tiefenprüfung**) die archivierten PDF-Bytes erneut hasht,
 - die Vollständigkeit gegen die Anzahl der Aktivitätsprotokolleinträge abgleicht.
 
-Ein **Audit-Export (JSON)** enthält die vollständige Kette, das Kassenbuch, das Archiv (ohne Binär-PDF)
+Ein **Audit-Export (JSON)** enthält die vollständige Kette, das Kassenbuch, das Anlagenverzeichnis, das Archiv (ohne Binär-PDF)
 und das aktuelle Prüfergebnis und kann der Betriebsprüfung übergeben werden.
 
 ---

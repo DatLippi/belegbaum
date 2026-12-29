@@ -186,6 +186,15 @@ async function renderCompany(body, ctx) {
       </form>
     </div>
     <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.assets.title')}</h2></div>
+      <p class="muted" style="max-width:75ch">${at('settings.assets.preview')}</p>
+      <form id="assets-form">
+        <div class="field"><label class="inline"><input type="checkbox" name="asset_register" style="width:auto" ${c.asset_register ? 'checked' : ''}> ${at('settings.assets.enabled')}</label></div>
+        <p class="muted" style="max-width:75ch">${at('settings.assets.effect')}</p>
+        <button class="btn primary" type="submit">${at('common.action.save')}</button>
+      </form>
+    </div>
+    <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.cash_book.title')}</h2></div>
       <p class="muted" style="max-width:75ch">${at('settings.cash_book.preview')}</p>
       <form id="cash-book-form">
@@ -409,6 +418,18 @@ async function renderCompany(body, ctx) {
       await api.put('/settings/company', { cash_basis_report: enabled });
       ctx.company.cash_basis_report = enabled;
       toast(at(enabled ? 'settings.cash.toast.on' : 'settings.cash.toast.off'), 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+  $('#assets-form', body).onsubmit = async (e) => {
+    e.preventDefault();
+    const enabled = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=asset_register]')).checked;
+    try {
+      await api.put('/settings/company', { asset_register: enabled });
+      ctx.company.asset_register = enabled;
+      ctx.refreshNav();
+      toast(at(enabled ? 'settings.assets.toast.on' : 'settings.assets.toast.off'), 'success');
     } catch (err) {
       toast(err.message, 'error');
     }

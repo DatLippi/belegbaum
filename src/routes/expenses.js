@@ -9,6 +9,7 @@ const { assertOwned } = require('../ownership');
 const { contentDisposition } = require('../http');
 const archive = require('../archive');
 const cashBook = require('../cashBook');
+const assets = require('../assets');
 const { parseEinvoice } = require('../einvoiceImport');
 const einvoiceExpense = require('../expenseEinvoice');
 const { CATEGORIES, paymentColumns, paymentMethod, paidOn } = require('../expensePayment');
@@ -240,6 +241,7 @@ router.put('/:id', async (req, res) => {
         await resolveStaleUpdate(() => t.get('SELECT * FROM expenses WHERE id=? AND company_id=?', e.id, req.company.id), 'Expense not found');
       }
       await cashBook.syncExpense(t, req.company.id, req.user.id, e.id, e);
+      await assets.assertCovered(t, req.company, e.id);
       await log(req.company.id, req.user.id, 'expense', e.id, 'updated', `Ausgabe geändert (${cols.join(', ')})`, t);
     });
   } else {
@@ -257,6 +259,7 @@ router.delete('/:id', async (req, res) => {
     // Expense, company, archive, log: the order everywhere (src/cashBook.js, src/expenseReceipts.js)
     await t.get('SELECT id FROM expenses WHERE id=? AND company_id=? FOR UPDATE', e.id, req.company.id);
     await cashBook.lockCompany(t, req.company.id);
+    await assets.assertExpenseFree(t, req.company, e.id);
     // Incoming invoice or receipt in the archive: note the deletion as an archive version of its own (the original stays in
     // the archive); if the note fails, nothing is deleted
     if (e.einvoice || (await receipts.everArchived(req.company.id, e.id, t))) await archive.archiveDeletion(req.company, 'expense', e, req.user.id, t);

@@ -10,6 +10,7 @@ import { renderDocuments, renderDocumentDetail, renderDocumentEditor } from './v
 import { renderPayments } from './views/payments.js';
 import { renderExpenses } from './views/expenses.js';
 import { renderCashBook } from './views/cashBook.js';
+import { renderAssets } from './views/assets.js';
 import { renderReports } from './views/reports.js';
 import { renderArchive } from './views/archive.js';
 import { renderSearch } from './views/search.js';
@@ -62,6 +63,7 @@ const NAV = [
   { path: '/banks', labelKey: 'app.nav.banks', icon: 'bank', module: 'payments' },
   { path: '/expenses', labelKey: 'app.nav.expenses', icon: 'receipt', module: 'expenses' },
   { path: '/cash-book', labelKey: 'app.nav.cash_book', icon: 'cashbox', module: 'payments', setting: 'cash_book' },
+  { path: '/assets', labelKey: 'app.nav.assets', icon: 'device', module: 'expenses', setting: 'asset_register' },
   { path: '/dunning', labelKey: 'app.nav.dunning', icon: 'bell', module: 'invoices' },
   { groupKey: 'app.nav.group.work' },
   { path: '/projects', labelKey: 'app.nav.projects', icon: 'folder', module: 'projects' },
@@ -95,6 +97,7 @@ const ROUTES = [
   { p: '/banks', titleKey: 'app.nav.banks', render: (v) => renderBanks(v, ctx()) },
   { p: '/expenses', titleKey: 'app.nav.expenses', render: (v) => renderExpenses(v, ctx()) },
   { p: '/cash-book', titleKey: 'app.nav.cash_book', render: (v) => renderCashBook(v, ctx()) },
+  { p: '/assets', titleKey: 'app.nav.assets', render: (v, q) => renderAssets(v, ctx(), q) },
   { p: '/dunning', titleKey: 'app.nav.dunning', render: (v) => renderDunning(v, ctx()) },
   { p: '/recurring', titleKey: 'app.title.recurring', render: (v) => renderRecurring(v, ctx()) },
   { p: '/projects', titleKey: 'app.nav.projects', render: (v) => renderProjects(v, ctx()) },

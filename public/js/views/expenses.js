@@ -321,6 +321,12 @@ function showEinvoice(expense) {
 /** What the mail says about the expense; the amount is on the receipt. Like an e-invoice it is unpaid until somebody says so. */
 const fromDraft = (d) => ({ vendor: d.sender_name || d.sender_address, notes: d.subject, expense_date: d.received_at ? todayIso(new Date(d.received_at)) : todayIso(), payment_open: true });
 
+/**
+ * @param {any} expense
+ * @param {any[]} clients
+ * @param {() => any} onSaved
+ * @param {{ lock?: string, draft?: any, company?: any }} [opts]
+ */
 function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, company = {} } = {}) {
   const isEdit = !!expense;
   let saved = expense; // set as soon as the server knows the expense: another try only sends what is missing
@@ -328,7 +334,7 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
     title: at(isEdit ? 'expenses.modal.edit_title' : draft ? 'expenses.modal.draft_title' : 'expenses.modal.new_title'),
     wide: true,
     bodyHtml: expenseForm(expense || (draft ? fromDraft(draft) : {}), clients, company),
-    footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'expenses.modal.create')}</button>`,
+    footerHtml: html`${isEdit && company.asset_register ? html`<a class="btn" href="#/assets?expense=${expense.id}" style="margin-inline-end:auto">${at('expenses.modal.as_asset')}</a>` : ''}<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at(isEdit ? 'common.action.save' : 'expenses.modal.create')}</button>`,
     onMount({ el, close, body }) {
       el.querySelector('[data-cancel]').onclick = close;
       bindVatCase(body.querySelector('form'));

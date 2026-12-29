@@ -75,6 +75,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 5a. Whoever writes payments or expenses calls `cashBook.syncPayment()` resp. `syncExpense()` in the same transaction;
    `insertPayment()` and `createExpense()` already do. *Reason:* cash payments must appear in the cash book, and its entries
    are only corrected by counter-entries (`src/cashBook.js`, ADR-0015).
+5b. Whoever changes the amount, tax, currency or category of an expense calls `assets.assertCovered()` in the same transaction,
+   `assets.assertExpenseFree()` before deleting one, and `assets.assertAllCovered()` after changing currency or small-business time. *Reason:* the cash basis report takes the cost of an asset out of its
+   expense (`src/assets.js`, ADR-0017).
 6. Document change → `archive.archiveDocument()`, deletion → `archiveDeletion()`, received e-invoice → `archiveOriginal()`,
    action → `utils.log()` (log and chain link atomically). After changes to `archive.js` or `utils.log()`,
    `GET /api/audit/verify?deep=1` must return `ok: true`.

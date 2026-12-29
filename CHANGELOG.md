@@ -8,6 +8,12 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- Asset register (Anlagenverzeichnis) with depreciation: equal or declining amounts, at once up to €800 net, collective item
+  (Sammelposten), computers and software in the year of purchase, electric vehicles, and special depreciation under § 7g EStG. The form shows
+  the amounts for every year before you save. The cash basis overview (EÜR) counts the depreciation instead of the price, also the book value and the
+  proceeds of a sold asset, and the page lists the lines of the form Anlage AVEÜR for 2025 and 2026. Years that are locked as a
+  whole keep their figures. Preview, not reviewed by a tax adviser, off by default (Settings → Company & numbering;
+  `/api/assets`). Not included: buildings and land, the investment deduction, later additional costs and private use.
 - Sign in with a passkey: fingerprint, face or device PIN instead of password and 2FA code. The password keeps working. You add
   passkeys under Settings → Account & 2FA, confirmed with your password and, if it is on, the 2FA code. Adding or removing one signs
   out other devices. Needs a fixed HTTPS address (`BELEGBAUM_PUBLIC_URL`). For a lost device, the operator can remove all passkeys of an
