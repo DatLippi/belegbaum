@@ -62,7 +62,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ### GoBD — not negotiable
 
-4. `audit_chain` and `archive_documents` are **WORM**: never `UPDATE`/`DELETE`/`TRUNCATE`, not even in migrations, seeds
+4. `audit_chain`, `archive_documents` and `cash_entries` are **WORM**: never `UPDATE`/`DELETE`/`TRUNCATE`, not even in migrations, seeds
    or clean-up code. *Reason:* PostgreSQL triggers (`belegbaum_worm_*`) block it; bypassing them would be manipulation
    of the GoBD evidence. The only reset: `node src/seed.js --force`, and it refuses unless the database holds
    nothing but the demo and `NODE_ENV` is not `production` (`forceResetRefusal`, test `test/seed.test.js`). With
@@ -71,6 +71,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    itself only via `planLockChange()`.
    *Reason:* `companies.lock_date` is the period lock (HTTP 423); since `0018_lock_date_guard` it only moves forward;
    moving it earlier or lifting it is only possible for the owner within 24 h, with `lock_reason`.
+5a. Whoever writes payments or expenses calls `cashBook.syncPayment()` resp. `syncExpense()` in the same transaction;
+   `insertPayment()` and `createExpense()` already do. *Reason:* cash payments must appear in the cash book, and its entries
+   are only corrected by counter-entries (`src/cashBook.js`, ADR-0015).
 6. Document change → `archive.archiveDocument()`, deletion → `archiveDeletion()`, received e-invoice → `archiveOriginal()`,
    action → `utils.log()` (log and chain link atomically). After changes to `archive.js` or `utils.log()`,
    `GET /api/audit/verify?deep=1` must return `ok: true`.
@@ -319,7 +322,7 @@ npm run db:update -- --known-chain-fault "<reason>"   # update despite a confirm
 - DB helpers: `?` placeholders (auto-converted to `$n`); `db.all/get/run` take varargs, but
   `t.query(sql, paramsArray)` inside `db.tx` takes an array. A **single array argument** is treated as the whole
   parameter list — wrap it for `= ANY(?)`: `db.all(sql, [ids])`.
-- `audit_chain` and `archive_documents` are WORM (triggers block UPDATE/DELETE/TRUNCATE). Append only
+- `audit_chain`, `archive_documents` and `cash_entries` are WORM (triggers block UPDATE/DELETE/TRUNCATE). Append only
   via `utils.log()` / `archive.*`; after changing a document call `archive.archiveDocument()`.
 - Before writing on invoices/quotes/payments/expenses call `assertPeriodOpen(company, date)` (HTTP 423). The lock
   itself only moves forward (`planLockChange()`): earlier/removal only by the owner within 24 h with `lock_reason`.

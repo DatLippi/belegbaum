@@ -445,6 +445,11 @@ const schemas = {
       notes: { type: 'string' },
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
+      payment_method: {
+        type: 'string',
+        enum: ['', 'bank_transfer', 'cash', 'credit_card', 'paypal', 'sepa', 'check', 'other'],
+        description: 'How it was paid, empty = not stated. `cash` books the paid expense into a started cash book',
+      },
       no_receipt: { type: 'boolean', description: 'The expense has no receipt of its own (e.g. rent under a contract); it is then not reported as missing' },
       vat_case: {
         type: 'string',
@@ -598,6 +603,8 @@ const schemas = {
       vat_on_receipts_from: { type: 'string', format: 'date', nullable: true, description: 'First day, null = always. Supplies before it keep the other method' },
       vat_on_receipts_until: { type: 'string', format: 'date', nullable: true, description: 'Last day, null = no end' },
       cash_basis_report: { type: 'boolean', description: 'Switches on `/api/reports/cash-basis` (EÜR overview), default false. Preview, not reviewed by a tax adviser' },
+      cash_book: { type: 'boolean', description: 'Switches on the cash book (`/api/cash-book`), default false. Cannot be switched off once started. Preview, not reviewed by a tax adviser' },
+      cash_book_start: { type: 'string', format: 'date', nullable: true, readOnly: true, description: 'First day of the cash book, set by `POST /api/cash-book/start`' },
       cash_discount_enabled: { type: 'boolean', description: 'Cash discount (Skonto) on invoices and payments, default false. Preview, not reviewed by a tax adviser' },
       cash_discount_percent: { type: 'number', nullable: true, description: 'Usual cash discount in %, taken over into new invoices' },
       cash_discount_days: { type: 'integer', nullable: true, description: 'Usual period in days from the invoice date' },
@@ -1235,6 +1242,111 @@ paths['/api/payments'].post.description =
   'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
   '`GET /api/payments` returns the payments created.';
 paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
+
+/* --- Cash book --- */
+schemas.CashEntry = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer' },
+    seq: { type: 'integer', description: 'Consecutive number without gaps' },
+    entry_date: { type: 'string', format: 'date' },
+    recorded_on: { type: 'string', format: 'date', description: 'Day on which the entry was made' },
+    kind: { type: 'string', enum: ['opening', 'payment', 'expense', 'private_in', 'private_out', 'bank_in', 'bank_out', 'count'] },
+    amount: { type: 'number', description: 'Positive = into the box, negative = out of it. For `count` the difference' },
+    counted: { type: 'number', nullable: true, description: 'Counted amount, only for `count`' },
+    reference: { type: 'string' },
+    note: { type: 'string' },
+    payment_id: { type: 'integer', nullable: true },
+    expense_id: { type: 'integer', nullable: true },
+    reverses_id: { type: 'integer', nullable: true, description: 'Entry that this counter-entry reverses' },
+  },
+};
+const NO_CASH_BOOK = ERR('Cash book switched off or not started, or the cash would not suffice');
+paths['/api/cash-book'] = {
+  get: {
+    tags: ['Payments'],
+    summary: 'Cash book of a month or year with opening balance, running balance and closing balance',
+    description: 'Preview, not reviewed by a tax adviser; off by default (`cash_book` of the company). Not a till: Belegbaum has no certified security device (TSE, § 146a AO). Also requires the read right for expenses, like all paths of the cash book.',
+    parameters: [q('period', '`YYYY-MM` or `YYYY` (default: the current month)'), q('format', '`csv`: the entries as a file', { type: 'string', enum: ['csv'] })],
+    responses: {
+      200: out('Cash book', one({
+        type: 'object',
+        properties: {
+          period: { type: 'string' },
+          from: { type: 'string', format: 'date' },
+          to: { type: 'string', format: 'date' },
+          start: { type: 'string', format: 'date', nullable: true, description: 'null = not started yet' },
+          currency: { type: 'string' },
+          current_balance: { type: 'number', description: 'Balance over all entries, whatever the period' },
+          opening: { type: 'number' },
+          received: { type: 'number' },
+          paid_out: { type: 'number' },
+          closing: { type: 'number' },
+          entries: {
+            type: 'array',
+            items: {
+              allOf: [ref('CashEntry'), {
+                type: 'object',
+                properties: {
+                  balance: { type: 'number', description: 'Balance after this entry' },
+                  reverses_seq: { type: 'integer', nullable: true },
+                  reversed_by_seq: { type: 'integer', nullable: true },
+                  user_name: { type: 'string', nullable: true },
+                },
+              }],
+            },
+          },
+        },
+      })),
+      400: ERR('Invalid period'),
+      409: ERR('Switched off'),
+    },
+  },
+};
+paths['/api/cash-book/start'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Start the cash book with the opening balance (cannot be undone)',
+    description: 'Also requires the write right for the administration. Cash payments and expenses paid in cash from that day on are taken over; `skipped` names those in another currency or with a date in the future.',
+    requestBody: jsonBody({ type: 'object', required: ['amount'], properties: { date: { type: 'string', format: 'date', description: 'Default: today' }, amount: { type: 'number', minimum: 0 }, note: { type: 'string' } } }, true),
+    responses: { 201: out('Started: `start`, `taken_over`, `skipped`'), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/entries'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Record a private deposit or withdrawal or a transfer between bank and cash',
+    description: 'Income and purchases are not entered here: cash payments on invoices and expenses with `payment_method` `cash` are booked by themselves.',
+    requestBody: jsonBody({
+      type: 'object',
+      required: ['kind', 'amount'],
+      properties: { kind: { type: 'string', enum: ['private_in', 'private_out', 'bank_in', 'bank_out'] }, amount: { type: 'number', description: 'Always positive' }, date: { type: 'string', format: 'date' }, note: { type: 'string' } },
+    }, true),
+    responses: { 201: out('Entry', one(ref('CashEntry'))), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/count'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Record a cash count of today; a difference is booked with it',
+    requestBody: jsonBody({
+      type: 'object',
+      required: ['counted'],
+      properties: { counted: { type: 'number', minimum: 0 }, expected: { type: 'number', description: 'Balance that was shown while counting; 409 if it is no longer right' }, note: { type: 'string' } },
+    }, true),
+    responses: { 201: out('Entry', one(ref('CashEntry'))), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
+paths['/api/cash-book/entries/{id}/correct'] = {
+  post: {
+    tags: ['Payments'],
+    summary: 'Correct an entry made by hand: counter-entry and, with `amount`, a new entry',
+    description: 'Entries are never changed. For the opening balance `amount` is mandatory. Entries from payments and expenses follow their source.',
+    parameters: [p('id')],
+    requestBody: jsonBody({ type: 'object', required: ['reason'], properties: { reason: { type: 'string' }, amount: { type: 'number', minimum: 0 } } }, true),
+    responses: { 201: out('New entries', one({ type: 'array', items: ref('CashEntry') })), 400: ERR('Invalid input'), 404: ERR('Not found'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
+  },
+};
 
 /* --- Payment providers per company --- */
 const gatewayId = { name: 'gateway', in: 'path', required: true, description: 'Provider identifier (stripe, paypal, bank_transfer)', schema: { type: 'string' } };
@@ -2044,7 +2156,7 @@ for (const [ep, summary] of [
   };
 }
 paths['/api/reports/tax-summary'].get.description =
-  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period.';
+  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period.';
 paths['/api/reports/aged-receivables'].get.description =
   'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
@@ -2118,6 +2230,7 @@ paths['/api/reports/vat-return'] = {
           from: { type: 'string', format: 'date' },
           to: { type: 'string', format: 'date' },
           form: { type: 'object', properties: { year: { type: 'integer' }, source: { type: 'string', description: 'Official form and instructions' } } },
+          locked: { type: 'boolean', description: 'The whole period is under the period lock' },
           method: { type: 'string', enum: ['supplies', 'receipts', 'changed'], description: 'How the VAT is calculated; `changed`: the method changes within the period' },
           rows: {
             type: 'array',
@@ -2146,7 +2259,8 @@ paths['/api/reports/vat-return'] = {
             properties: {
               unclear_zero: { type: 'object', description: 'Items at 0 % on ordinary invoices, not contained in `rows`: `net` and invoice `numbers`' },
               open_payments: { type: 'object', description: 'Payments of the period without an issued invoice, not counted: `count` and `total`' },
-              invoiced_later: { type: 'integer', description: 'Supplies of the period with an invoice date after its end' },
+              invoiced_later: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, invoice_date: { type: 'string', format: 'date' } } }, description: 'Invoices for supplies or payments of the period, dated after its end' },
+              earlier_periods: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, month: { type: 'string', description: '`YYYY-MM`' }, locked: { type: 'boolean', description: 'The month is under the period lock' } } }, description: 'Invoices dated in the period that change the figures of an earlier month' },
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
               reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
               small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
@@ -2554,7 +2668,7 @@ paths['/api/exports/datev/check'] = {
           to: { type: 'string', format: 'date' },
           bookings: { type: 'integer' },
           skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `import_vat`: import VAT; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'import_vat', 'country', 'total']),
-          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key', ['split', 'recipient_owes']),
+          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key; `service_month`: supplied in another month than invoiced, the file contains only the invoice date', ['split', 'recipient_owes', 'service_month']),
           numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
         },
       }),
@@ -3313,7 +3427,7 @@ schemas.TeamMemberInput = {
 const MODULE_BY_PREFIX = [
   ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
   ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/order-confirmations', 'quotes'], ['/api/delivery-notes', 'invoices'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
-  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
+  ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/cash-book', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'],
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],
   ['/api/reports', 'reports'], ['/api/exports', 'exports'], ['/api/import', 'exports'], ['/api/audit', 'audit'],
   ['/api/gateways', 'admin'], ['/api/email', 'admin'], ['/api/api-tokens', 'admin'], ['/api/webhooks', 'admin'],

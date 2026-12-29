@@ -1,5 +1,5 @@
 import { api, downloadFile } from '../api.js';
-import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
+import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon, METHOD_LABEL } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { mountReceipts } from '../receipts.js';
@@ -59,6 +59,12 @@ function dayAfter(iso) {
 function expenseForm(e = {}, clients = [], company = {}) {
   const catOptions = CATEGORIES.map((c) => html`<option value="${c}" ${e.category === c ? 'selected' : ''}>${categoryLabel(c)}</option>`);
   const clientOptions = clients.map((c) => html`<option value="${c.id}" ${String(c.id) === String(e.client_id) ? 'selected' : ''}>${c.name}</option>`);
+  const paid = html`<div class="field"><label for="exp-paid">${at('expenses.form.paid')}</label><input type="date" id="exp-paid" name="payment_date" aria-describedby="exp-paid-hint" value="${paidValue(e)}">
+        <small class="muted" id="exp-paid-hint">${at(e.id && !e.payment_date && !e.payment_open ? 'expenses.form.paid_assumed' : 'expenses.form.paid_hint')}</small></div>`;
+  // Only the cash book needs it so far
+  const showMethod = company.cash_book || e.payment_method;
+  const method = html`<div class="field"><label for="exp-method">${at('expenses.form.method')}</label><select id="exp-method" name="payment_method" aria-describedby="exp-method-hint"><option value="">${at('expenses.form.method_none')}</option>${Object.entries(METHOD_LABEL).map(([v, l]) => html`<option value="${v}" ${v === e.payment_method ? 'selected' : ''}>${l}</option>`)}</select>
+        <small class="muted" id="exp-method-hint">${at('expenses.form.method_hint')}</small></div>`;
   return html`
     <form id="expense-form">
       <div class="field receipts" id="exp-receipts"></div>
@@ -68,8 +74,7 @@ function expenseForm(e = {}, clients = [], company = {}) {
         <div class="field"><label>${at('expenses.form.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="${e.tax_amount ?? 0}"></div>
       </div>
       ${showsVatCase(company, e) ? vatCaseFields(e) : ''}
-      <div class="field"><label for="exp-paid">${at('expenses.form.paid')}</label><input type="date" id="exp-paid" name="payment_date" aria-describedby="exp-paid-hint" value="${paidValue(e)}">
-        <small class="muted" id="exp-paid-hint">${at(e.id && !e.payment_date && !e.payment_open ? 'expenses.form.paid_assumed' : 'expenses.form.paid_hint')}</small></div>
+      ${showMethod ? html`<div class="form-row">${paid}${method}</div>` : paid}
       <div class="form-row-3">
         <div class="field"><label>${at('expenses.form.vendor')}</label><input name="vendor" value="${e.vendor}"></div>
         <div class="field"><label>${at('expenses.form.document_number')}</label><input name="document_number" value="${e.document_number || ''}" placeholder="${at('expenses.form.document_number_ph')}"></div>
@@ -195,8 +200,12 @@ export async function renderExpenses(container, ctx) {
       b.onclick = async () => {
         const e = rows.find((r) => r.id === Number(b.dataset.del));
         if (await confirmDialog(at('expenses.confirm.delete'))) {
-          await api.del(`/expenses/${e.id}`);
-          toast(at('expenses.toast.deleted'), 'success');
+          try {
+            await api.del(`/expenses/${e.id}`);
+            toast(at('expenses.toast.deleted'), 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          }
           draw();
         }
       };

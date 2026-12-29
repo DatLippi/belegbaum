@@ -5,6 +5,7 @@
  *
  * - `{0}`, `{1}` … are the inserted values, taken over unchanged. `{0t}` marks a value that is itself a term or a
  *   message from this file (module, field, "write access") and is translated too.
+ *   `{0d}` writes an ISO date and `{0n}` an amount with two decimals the German way.
  * - A key with a space at the end is a prefix: the rest stays (e.g. messages of external providers).
  *
  * test/errorMessages.test.js checks completeness against all messages in the source code.
@@ -12,6 +13,25 @@
 
 /** @type {Record<string, string>} */
 const MESSAGES = {
+  'A cash book that has been started cannot be switched off.': 'Ein begonnenes Kassenbuch lässt sich nicht mehr ausschalten.',
+  'A cash count is not corrected. Please count again.': 'Ein Kassensturz wird nicht korrigiert. Bitte zähl noch einmal.',
+  'Cash entries cannot lie in the future.': 'Kasseneinträge dürfen nicht in der Zukunft liegen.',
+  'Cash entry not found': 'Kasseneintrag nicht gefunden',
+  'Not enough cash: on {0} the cash book would show {1} {2}. Is a deposit missing, or was it not paid in cash?': 'Zu wenig Bargeld: Am {0d} stünden im Kassenbuch {1n} {2}. Fehlt eine Einlage, oder wurde nicht bar bezahlt?',
+  'Please enter an amount of at least 0 with at most two decimals.': 'Bitte einen Betrag ab 0 mit höchstens zwei Nachkommastellen eingeben.',
+  'Please give a reason for the correction.': 'Bitte gib einen Grund für die Korrektur an.',
+  'The amount has not changed.': 'Der Betrag ist unverändert.',
+  'The cash book has already been started.': 'Das Kassenbuch ist schon begonnen.',
+  'The cash book has changed in the meantime. Please check the balance and count again.': 'Das Kassenbuch hat sich inzwischen geändert. Bitte prüf den Bestand und zähl noch einmal.',
+  'The cash book has not been started yet.': 'Das Kassenbuch ist noch nicht begonnen.',
+  'The cash book is kept in {0}. Please choose another payment method for amounts in {1}.': 'Das Kassenbuch wird in {0} geführt. Bitte wähl für Beträge in {1} eine andere Zahlungsart.',
+  'The cash book is switched off. You can switch it on in the settings of the company.': 'Das Kassenbuch ist ausgeschaltet. Du kannst es in den Einstellungen der Firma einschalten.',
+  'The cash book starts on {0}. Earlier days are not possible.': 'Das Kassenbuch beginnt am {0d}. Frühere Tage sind nicht möglich.',
+  'The currency cannot be changed, because the cash book is kept in it.': 'Die Währung lässt sich nicht ändern, weil das Kassenbuch darin geführt wird.',
+  'This entry comes from a payment or an expense. Please change it there, the cash book follows.': 'Dieser Eintrag stammt aus einer Zahlung oder Ausgabe. Bitte änder ihn dort, das Kassenbuch zieht nach.',
+  'This entry has already been corrected.': 'Dieser Eintrag ist schon korrigiert.',
+  'Unknown kind of cash entry.': 'Unbekannte Art von Kasseneintrag.',
+  'Invalid period (YYYY-MM or YYYY).': 'Ungültiger Zeitraum (JJJJ-MM oder JJJJ).',
   'Booking date missing': 'Buchungsdatum fehlt',
   'Cash discount is switched off. You can switch it on in the settings of the company.': 'Skonto ist ausgeschaltet. Du kannst es in den Einstellungen der Firma einschalten.',
   'Cash discount is only possible on regular invoices, not on deposit invoices, credit notes or pro forma invoices.': 'Skonto gibt es nur auf normalen Rechnungen, nicht auf Anzahlungsrechnungen, Gutschriften oder Proforma-Rechnungen.',

@@ -217,8 +217,16 @@ zählt das Belegdatum, und die Übersicht weist darauf hin.
 Umsatzsteuer-Voranmeldung (Vorschau, nicht steuerlich geprüft): `vat_return_report: true` in den Firmeneinstellungen, dann
 `GET /api/reports/vat-return?period=2026-11` oder `period=2026-Q4`; `format=csv` liefert die einzelnen Belege. Ausgeschaltet
 antwortet der Endpunkt mit 409. `vat_on_receipts` stellt auf Ist-Versteuerung um, bei Bedarf mit `vat_on_receipts_from` und
-`vat_on_receipts_until`. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
+`vat_on_receipts_until`. `notices.earlier_periods` nennt Rechnungen des Zeitraums, die einen früheren Monat ändern, mit `locked` für
+die Periodensperre. `tax-summary` bleibt beim Rechnungsdatum und nennt Abweichungen in `other_period`. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
 `import_vat` oder leer) und `vat_case_rate` (19 oder 7). Bei den ersten drei muss `tax_amount` 0 sein.
+
+Kassenbuch (Vorschau, nicht steuerlich geprüft): `cash_book: true` in den Firmeneinstellungen, dann einmalig
+`POST /api/cash-book/start` mit `amount` und `date`. `GET /api/cash-book?period=2026-12` oder `period=2026` liefert Einträge und
+Bestand, `format=csv` eine Datei. `POST /api/cash-book/entries` bucht Einlagen, Entnahmen und Bankwege (`kind`: `private_in`,
+`private_out`, `bank_in`, `bank_out`), `/count` einen Kassensturz, `/entries/{id}/correct` eine Korrektur. Zahlungen mit
+`method: "cash"` und Ausgaben mit `payment_method: "cash"` erscheinen von selbst. Reicht das Geld an einem Tag nicht, antwortet
+jeder dieser Aufrufe mit 409, auch der zum Ändern oder Löschen der Zahlung oder Ausgabe.
 
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`
 (Zusatz in `address2`) und ist keine Pflicht.

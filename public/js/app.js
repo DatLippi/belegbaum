@@ -9,6 +9,7 @@ import { renderProducts } from './views/products.js';
 import { renderDocuments, renderDocumentDetail, renderDocumentEditor } from './views/documents.js';
 import { renderPayments } from './views/payments.js';
 import { renderExpenses } from './views/expenses.js';
+import { renderCashBook } from './views/cashBook.js';
 import { renderReports } from './views/reports.js';
 import { renderArchive } from './views/archive.js';
 import { renderSearch } from './views/search.js';
@@ -45,7 +46,7 @@ function canRead(mod) {
   return state.permissions[mod] === 'read' || state.permissions[mod] === 'write';
 }
 
-/** @type {Array<{ groupKey?: string, path?: string, labelKey?: string, icon?: import('./ui.js').IconName, module?: string }>} */
+/** @type {Array<{ groupKey?: string, path?: string, labelKey?: string, icon?: import('./ui.js').IconName, module?: string, setting?: string }>} */
 const NAV = [
   { groupKey: 'app.nav.group.overview' },
   { path: '/dashboard', labelKey: 'app.nav.dashboard', icon: 'dashboard' },
@@ -60,6 +61,7 @@ const NAV = [
   { path: '/payments', labelKey: 'app.nav.payments', icon: 'coin', module: 'payments' },
   { path: '/banks', labelKey: 'app.nav.banks', icon: 'bank', module: 'payments' },
   { path: '/expenses', labelKey: 'app.nav.expenses', icon: 'receipt', module: 'expenses' },
+  { path: '/cash-book', labelKey: 'app.nav.cash_book', icon: 'cashbox', module: 'payments', setting: 'cash_book' },
   { path: '/dunning', labelKey: 'app.nav.dunning', icon: 'bell', module: 'invoices' },
   { groupKey: 'app.nav.group.work' },
   { path: '/projects', labelKey: 'app.nav.projects', icon: 'folder', module: 'projects' },
@@ -92,6 +94,7 @@ const ROUTES = [
   { p: '/payments', titleKey: 'app.nav.payments', render: (v) => renderPayments(v, ctx()) },
   { p: '/banks', titleKey: 'app.nav.banks', render: (v) => renderBanks(v, ctx()) },
   { p: '/expenses', titleKey: 'app.nav.expenses', render: (v) => renderExpenses(v, ctx()) },
+  { p: '/cash-book', titleKey: 'app.nav.cash_book', render: (v) => renderCashBook(v, ctx()) },
   { p: '/dunning', titleKey: 'app.nav.dunning', render: (v) => renderDunning(v, ctx()) },
   { p: '/recurring', titleKey: 'app.title.recurring', render: (v) => renderRecurring(v, ctx()) },
   { p: '/projects', titleKey: 'app.nav.projects', render: (v) => renderProjects(v, ctx()) },
@@ -122,6 +125,8 @@ function ctx() {
     get permissions() { return state.permissions; },
     can: (mod, level = 'read') =>
       !state.permissions || (level === 'write' ? state.permissions[mod] === 'write' : canRead(mod)),
+    /** Draw the menu again after a setting has added or removed an entry. */
+    refreshNav: () => { $('.nav', app).innerHTML = navHtml(); setActiveNav(parseHash().path); },
     navigate: (path) => { location.hash = '#' + path; },
   };
 }
@@ -258,9 +263,9 @@ async function route() {
   }
 }
 
-/** Navigation without menu items that lack a read right; empty groups are dropped. */
+/** Navigation without menu items that lack a read right or are switched off in the settings; empty groups are dropped. */
 function visibleNav() {
-  const items = NAV.filter((item) => item.groupKey || canRead(item.module));
+  const items = NAV.filter((item) => item.groupKey || (canRead(item.module) && (!item.setting || state.company?.[item.setting])));
   return items.filter((item, i) => !item.groupKey || (items[i + 1] && !items[i + 1].groupKey));
 }
 
@@ -408,6 +413,12 @@ function updateHelpContext(path) {
   link.innerHTML = String(html`${icon('help')} <span><span class="help-context-label">${at('tutorial.help.context')}</span>${at('tutorial.chapter_n', { n: found.n })}: ${at(`tutorial.ch.${found.id}.title`)}</span>`);
 }
 
+const navHtml = () => html`${visibleNav().map((item) =>
+  item.groupKey
+    ? html`<div class="group">${at(item.groupKey)}</div>`
+    : html`<a href="#${item.path}" data-area="${areaOf(item.path)}" ${item.path === '/tutorial' && sidebarHidden() ? 'hidden' : ''}><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
+)}`;
+
 function renderShell() {
   const look = normalizeLook(state.user?.look);
   app.innerHTML = html`
@@ -415,11 +426,7 @@ function renderShell() {
       <aside class="sidebar" id="sidebar">
         <a class="brand" href="#/dashboard"><span class="logo" aria-hidden="true"></span> Belegbaum</a>
         <nav class="nav">
-          ${visibleNav().map((item) =>
-            item.groupKey
-              ? html`<div class="group">${at(item.groupKey)}</div>`
-              : html`<a href="#${item.path}" data-area="${areaOf(item.path)}" ${item.path === '/tutorial' && sidebarHidden() ? 'hidden' : ''}><span class="ic">${icon(item.icon)}</span> <span class="nav-label">${at(item.labelKey)}</span>${item.path === '/tutorial' ? html`<span class="nav-badge" id="nav-tut-progress"></span>` : ''}</a>`
-          )}
+          ${navHtml()}
         </nav>
         <div class="foot">
           <div class="who" id="side-company">${state.company?.name || ''}</div>

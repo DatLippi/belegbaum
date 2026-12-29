@@ -19,6 +19,7 @@ wird nicht umgeschrieben, sondern durch einen neuen ADR mit Status *Ersetzt durc
 | [0012](0012-push-benachrichtigungen.md) | Push-Benachrichtigungen (FCM) für die Begleit-App: Geräte je App-Sitzung, Empfänger nach Rechten, inhaltsleere Nachrichten | Angenommen |
 | [0013](0013-update-prozedur-mit-kettennachweis.md) | Update-Prozedur mit Nachweis der Kette: Vorprüfung, Sicherung, Migrationen, Nachprüfung, Glied `system.update`; Serverstart migriert nur darüber | Angenommen |
 | [0014](0014-sicherheitspruefung-durch-fremdes-modell.md) | Sicherheitsprüfung jedes Pull Requests durch ein Modell, das nicht von Anthropic stammt; nur Hinweise, keine Sperre | Angenommen |
+| [0015](0015-kassenbuch-nur-anfuegbar.md) | Kassenbuch als nur anfügbare Tabelle, die Zahlungen und Ausgaben folgt; keine Registrierkasse | Angenommen |
 
 Neue ADRs: nächste freie Nummer, Vorlage siehe unten, Eintrag in dieser Tabelle ergänzen.
 

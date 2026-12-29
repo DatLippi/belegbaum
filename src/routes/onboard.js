@@ -14,6 +14,7 @@ const express = require('express');
 const db = require('../db');
 const docs = require('../documents');
 const archive = require('../archive');
+const cashBook = require('../cashBook');
 const { requireAuth } = require('../auth');
 const { isFullRole, assertCan } = require('../permissions');
 const { businessToday, addDays, assertPeriodOpen, log } = require('../utils');
@@ -250,9 +251,12 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   for (const id of await demoIds(company.id, 'expense')) {
     const e = await db.get('SELECT * FROM expenses WHERE id=? AND company_id=?', id, company.id);
     if (!e) { await forget('expense', id); continue; }
-    if (e.einvoice || (await everArchived(company.id, e.id)) || !isOpen(e.expense_date)) { kept++; continue; }
-    await db.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, company.id);
-    await log(company.id, req.user.id, 'expense', e.id, 'deleted', 'Beispielausgabe gelöscht');
+    if (e.einvoice || (await everArchived(company.id, e.id)) || !isOpen(e.expense_date) || (e.payment_date && !isOpen(e.payment_date))) { kept++; continue; }
+    await db.tx(async (t) => {
+      await t.run('DELETE FROM expenses WHERE id=? AND company_id=?', e.id, company.id);
+      await cashBook.syncExpense(t, company.id, req.user.id, e.id); // somebody may have marked it as paid in cash
+      await log(company.id, req.user.id, 'expense', e.id, 'deleted', 'Beispielausgabe gelöscht', t);
+    });
     await forget('expense', id);
   }
 

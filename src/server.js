@@ -175,6 +175,7 @@ api.use('/quotes', requireModule('quotes'), require('./routes/quotes'));
 api.use('/order-confirmations', requireModule('quotes'), require('./routes/orderConfirmations'));
 api.use('/delivery-notes', requireModule('invoices'), require('./routes/deliveryNotes'));
 api.use('/payments', requireModule('payments'), require('./routes/payments'));
+api.use('/cash-book', requireModule('payments'), require('./routes/cashBook'));
 api.use('/gateways', requireModule('admin'), require('./routes/gateways'));
 api.use('/einvoice-inbox', requireModule('admin'), require('./routes/einvoiceInbox'));
 api.use('/expenses', requireModule('expenses'), require('./routes/expenses'));

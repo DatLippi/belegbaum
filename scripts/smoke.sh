@@ -41,6 +41,10 @@ curl -s -o /dev/null -b "$JAR" -X PUT "$BASE/api/settings/company" -H 'Content-T
 code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE/api/reports/vat-return")
 check "GET /api/reports/vat-return" 200 "$code"
 
+curl -s -o /dev/null -b "$JAR" -X PUT "$BASE/api/settings/company" -H 'Content-Type: application/json' -d '{"cash_book":true}'
+code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE/api/cash-book")
+check "GET /api/cash-book" 200 "$code"
+
 # Not signed in -> 401
 code=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/invoices")
 check "GET /api/invoices without login" 401 "$code"

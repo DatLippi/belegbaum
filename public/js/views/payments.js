@@ -51,8 +51,12 @@ export async function renderPayments(container, ctx) {
       b.onclick = async () => {
         const p = rows.find((r) => r.id === Number(b.dataset.del));
         if (await confirmDialog(at('payments.confirm.delete', { number: p.number, amount: money(p.amount, cur) }))) {
-          await api.del(`/payments/${p.id}`);
-          toast(at('payments.toast.deleted'), 'success');
+          try {
+            await api.del(`/payments/${p.id}`);
+            toast(at('payments.toast.deleted'), 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          }
           draw();
         }
       };

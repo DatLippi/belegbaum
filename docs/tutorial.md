@@ -228,6 +228,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 1. **Ausgabe erfassen.** Finanzen → Ausgaben → „Ausgabe erfassen“: Betrag, Steuer, Kategorie, Datum und der Beleg als
    PDF oder Bild, am Handy mit „Foto aufnehmen“. Mehr dazu unter [Belege im Einzelnen](#belege-im-einzelnen).
    „Bezahlt am“ ist mit dem Belegdatum vorbelegt; leer heißt, die Ausgabe ist noch offen.
+   Bar bezahlt? Dann hilft das [Kassenbuch](#kassenbuch-im-einzelnen).
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
    aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
@@ -282,8 +283,9 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
    eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
-   wie deine Rechnungen, Rabatte sind abgezogen. Die Kennzahlen für das
-   Finanzamt nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
+   wie deine Rechnungen, Rabatte sind abgezogen. Sie ordnet nach dem Rechnungsdatum zu: Eine Rechnung vom Januar für eine Leistung
+   im Dezember steht im Januar, gehört fürs Finanzamt aber meist in den Dezember. Unter der Tabelle steht, welche Rechnungen
+   das betrifft. Die Kennzahlen für das Finanzamt mit der Zuordnung nach Leistung nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
@@ -312,6 +314,11 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
   noch zu 7 %, teilt Belegbaum den Betrag in einen Teil mit 19 % und einen ohne Steuer auf. Vorsteuer und Gesamtbetrag
   stimmen dann, die Aufteilung auf die Sätze nicht. Belegbaum nennt diese Ausgaben zum Prüfen: Ausländische Steuer unter
   19 % sieht genauso aus, ist aber keine deutsche Vorsteuer.
+- **Leistung in einem anderen Monat:** Die Datei enthält nur das Rechnungsdatum. Liegt die Leistung in einem anderen Monat, nennt
+  Belegbaum die Rechnung nach dem Laden. Gib das weiter, damit die Umsatzsteuer im richtigen Monat landet. DATEV hat dafür das
+  Feld „Leistungsdatum“, will es aber nur nach Absprache mit der Steuerberatung
+  ([Formatbeschreibung](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch), Felder 115
+  und 116, gelesen am 29.12.2026). Belegbaum lässt es deshalb leer.
 - **Reverse Charge:** Das Konto richtet sich nach USt-IdNr. und Land des Kunden (Inland, EU, Drittland). Ohne beides gilt der
   Kunde als deutsch.
 - **Umsatzsteuer-Fall der Ausgabe:** Ausgaben, bei denen du die Steuer selbst schuldest (§ 13b, Waren aus der EU), bucht Belegbaum
@@ -451,6 +458,13 @@ Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen
 - **Ist-Versteuerung:** Hat dein Finanzamt sie genehmigt, setz den Haken „Ich versteuere nach Zahlungseingang“. Dann zählt der Tag, an dem
   dein Kunde bezahlt, bei Teilzahlungen jeder Teil für sich. Hast du gewechselt, trag das Datum ein: Leistungen davor
   zählen weiter nach der alten Regel. Den Wechsel hält Belegbaum im Protokoll fest.
+- **Anzahlung und Schlussrechnung:** Die Anzahlung zählt, wenn das Geld da ist. Die Schlussrechnung zählt mit ihrem Leistungsdatum
+  und nur mit dem Rest.
+- **Teilleistungen:** Sind Teile einzeln vereinbart und wiederkehrend, etwa eine monatliche Wartung, zählt jeder Teil in seinem Monat.
+  Schreib dafür je Teil eine Rechnung mit eigenem Leistungsdatum. Eine Rechnung über mehrere Monate zählt als Ganzes am letzten Tag.
+- **Rechnung kommt später als die Leistung:** Schreibst du im Januar eine Rechnung für Dezember, ändert sich die Voranmeldung für
+  Dezember. Der Bericht nennt die Rechnung in beiden Monaten und sagt dazu, ob der frühere Monat gesperrt ist. Hast du die
+  Voranmeldung schon abgegeben, musst du sie berichtigen (§ 153 AO). Die Periodensperre richtet sich weiter nach dem Rechnungsdatum.
 - **EU-Kunden:** Lieferungen (41) zählen mit dem Rechnungsdatum, spätestens im Monat nach der Lieferung, Leistungen (21) mit dem
   Leistungsdatum. Das gilt auch bei Ist-Versteuerung.
 - **Gutschriften und Skonto** mindern die Umsatzsteuer in dem Zeitraum, in dem sie anfallen. Der frühere Zeitraum bleibt, wie er war. Bei
@@ -487,12 +501,20 @@ Hoster aus Irland berechnet dir 60 € ohne Umsatzsteuer (46: 60 €, 47: 11,40 
 Vorsteuer (66: 19,00 €). In Kennzahl 83 stehen 190,00 € + 11,40 € − 11,40 € − 19,00 € = 171,00 €. Bei Ist-Versteuerung
 stünden die 190 € erst in dem Monat, in dem dein Kunde bezahlt.
 
+Durchgerechnet zum Jahreswechsel, Soll-Versteuerung: Du arbeitest im Dezember 2026 für 1.000 € netto und schreibst die Rechnung am
+5. Januar 2027. Die 190 € gehören in die Voranmeldung für Dezember. Hat der Kunde schon im November 595 € angezahlt, stehen im November
+500 € (95 € Steuer) und im Dezember die restlichen 500 € (95 €). Fehlt das Leistungsdatum, zählt der 5. Januar, und die Steuer
+landet im falschen Monat. Trag es deshalb immer ein.
+
 Der Vordruck will die Bemessungsgrundlage in vollen Euro und rechnet die Steuer für 19 % und 7 % daraus. Ein paar Cent Abstand
 zum Umsatzsteuer-Bericht sind deshalb richtig.
 
 Quellen: [§ 13](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 13b](https://www.gesetze-im-internet.de/ustg_1980/__13b.html),
 [§ 15](https://www.gesetze-im-internet.de/ustg_1980/__15.html), [§ 17](https://www.gesetze-im-internet.de/ustg_1980/__17.html),
 [§ 18b](https://www.gesetze-im-internet.de/ustg_1980/__18b.html) und [§ 20 UStG](https://www.gesetze-im-internet.de/ustg_1980/__20.html),
+[§ 153 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html),
+[Umsatzsteuer-Anwendungserlass 13.1, 13.4 und 13.5](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/inhalt.html)
+(Umsatzsteuer-Handausgabe 2024),
 Vordruck USt 1 A mit Anleitung USt 1 E für
 [2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7)
 (BMF-Schreiben vom 29.12.2025) und
@@ -539,6 +561,49 @@ Quellen: [§ 14 Abs. 4 Nr. 7](https://www.gesetze-im-internet.de/ustg_1980/__14.
 (Stand 13.11.2026, Abschnitte 10.3, 14.5 und 17.1), die
 [XRechnung 3.0.2](https://xeinkauf.de/app/uploads/2024/07/302-XRechnung-2024-06-20.pdf) (Feld BT-20, Regel BR-DE-18) und die
 DATEV-Kontenrahmen SKR 03 und SKR 04 (Stand 2026), gelesen am 28.12.2026.
+
+### Kassenbuch im Einzelnen
+
+**Vorschau, nicht steuerlich geprüft.** Klär mit deiner Steuerberatung, ob dieses Kassenbuch für deine Barzahlungen reicht.
+
+**Belegbaum ist keine Registrierkasse** und hat keine technische Sicherheitseinrichtung (TSE). Für den Verkauf an der Theke
+ist es nicht geeignet. Elektronische Systeme, die Verkäufe abrechnen und bare Zahlungen erfassen, brauchen nach § 146a AO in der
+Regel eine TSE. Ob das auch für einzelne Barzahlungen auf Rechnungen gilt, sagt der Erlass nicht ausdrücklich. Frag danach,
+bevor du das Kassenbuch einsetzt.
+
+- **Einschalten:** Einstellungen → Firma & Nummern → Kassenbuch. Danach steht es unter Finanzen. Wer in deinem Team Zahlungen
+  und Ausgaben lesen darf, sieht es.
+- **Beginnen:** Zähl das Geld in der Kasse und trag Betrag und ersten Tag ein. Bare Zahlungen, die du ab diesem Tag schon
+  erfasst hast, übernimmt Belegbaum. Danach lässt sich das Kassenbuch nicht mehr ausschalten, denn es muss lückenlos sein.
+- **Was von selbst hineinkommt:** Zahlungen auf Rechnungen mit der Zahlungsart „Bar“, auch aus der Sammelaktion „als bezahlt
+  markieren“ und dem CSV-Import, und Ausgaben, bei denen du unter „Bezahlt mit“ „Bar“ wählst. Es zählt der Tag der Zahlung.
+- **Was du einträgst:** Unter „Einlage oder Entnahme“ eigenes Geld, das du hineinlegst oder herausnimmst, und Geld, das du
+  von der Bank holst oder dorthin bringst.
+- **Korrigieren:** Einträge lassen sich weder ändern noch löschen. Der Stift hebt einen eigenen Eintrag mit einer
+  Gegenbuchung auf und trägt den richtigen Betrag neu ein, mit Grund. Änderst oder löschst du eine Zahlung oder Ausgabe,
+  bucht Belegbaum die Korrektur selbst. Gegenbuchungen tragen den Tag des ursprünglichen Eintrags. Ist er gesperrt, gilt bei
+  eigenen Einträgen der heutige Tag.
+- **Nie unter null:** Eine Ausgabe, für die an dem Tag zu wenig Geld in der Kasse war, lehnt Belegbaum ab. Meist fehlt dann
+  eine Einlage, oder du hast nicht bar bezahlt.
+- **Kassensturz:** Trag ein, was du gezählt hast. Eine Differenz bucht Belegbaum mit dem heutigen Datum. In die EÜR-Übersicht
+  kommt sie nicht von selbst; besprich sie mit deiner Steuerberatung.
+- **Täglich eintragen:** Das Gesetz verlangt, Einnahmen und Ausgaben der Kasse täglich festzuhalten. Trägst du etwas später ein, zeigt
+  das Kassenbuch den Tag der Erfassung.
+- **Exportieren:** „CSV“ lädt den gewählten Monat oder das Jahr. Der Prüfer-Export unter Archiv & GoBD enthält das ganze Kassenbuch.
+
+**Grenzen:** Es gibt eine Kasse je Firma, geführt in der Währung der Firma. Der DATEV-Export enthält das Kassenbuch nicht.
+Einnahmen ohne Rechnung kannst du nicht eintragen; stell dafür eine Rechnung.
+
+Durchgerechnet: Du beginnst mit 100,00 €. Ein Kunde zahlt eine Rechnung über 59,50 € bar, du kaufst für 12,90 € Porto und
+bringst 100,00 € zur Bank. In der Kasse liegen 100,00 + 59,50 − 12,90 − 100,00 = 46,60 €. Zählst du 46,00 €, bucht der
+Kassensturz −0,60 €.
+
+Quellen: [§ 146 Abs. 1 und 4 AO](https://www.gesetze-im-internet.de/ao_1977/__146.html),
+[§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html),
+[§ 1 KassenSichV](https://www.gesetze-im-internet.de/kassensichv/__1.html) und der Anwendungserlass zur Abgabenordnung
+[zu § 146](https://ao.bundesfinanzministerium.de/ao/2026/Abgabenordnung/Vierter-Teil/Zweiter-Abschnitt/Erster-Unterabschnitt/Paragraf-146/inhalt.html)
+und [zu § 146a](https://ao.bundesfinanzministerium.de/ao/2026/Abgabenordnung/Vierter-Teil/Zweiter-Abschnitt/Erster-Unterabschnitt/Paragraf-146a/inhalt.html)
+(Nr. 1.2), gelesen am 29.12.2026.
 
 ### Kontoauszüge im Einzelnen
 

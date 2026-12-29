@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:aaf9ab91df8f -->
+<!-- translated-from: README.md sha256:d54494d23cec -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -58,8 +58,8 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
 - **Herramientas GoBD**: cadena de hashes, archivo de documentos de escritura única, bloqueo de períodos, comprobación de
   integridad, exportación de auditoría y una plantilla para la documentación del procedimiento.
 - **Pequeñas empresas (§ 19 UStG)**, **descuento por pronto pago (Skonto)** con la corrección del IVA, **cifras para la declaración previa del IVA**
-  (Umsatzsteuer-Voranmeldung) y **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas de los formularios
-  oficiales y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
+  (Umsatzsteuer-Voranmeldung), **resumen de ingresos y gastos por fecha de pago (EÜR)** según las líneas de los formularios
+  oficiales, **libro de caja (Kassenbuch)** que recoge por sí solo los pagos en efectivo (no es una caja registradora, sin TSE) y **exportación DATEV** (todo en versión preliminar, no revisado por un asesor fiscal),
   CSV, generador de informes.
 - **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional.
 - **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.
