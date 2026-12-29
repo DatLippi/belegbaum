@@ -22,15 +22,19 @@
  *   calculate on receipts, so FORMS must not get a year 2028 without a new rule here
  *   https://www.gesetze-im-internet.de/ustg_1980/__15.html
  *
- * The day of a supply is the end of the service period, without one the invoice date. The day of an expense is the date of
+ * - UStAE 13.1 (3), 13.4, 13.5: a service is supplied when it is completed, part supplies each on their own, advance payments
+ *   count when they arrive https://usth.bundesfinanzministerium.de/usth/2024/ (at § 13)
+ * - § 153 AO: a return that turns out to be wrong has to be corrected https://www.gesetze-im-internet.de/ao_1977/__153.html
+ *
+ * The day of a supply is the end of the service period, without one the invoice date (`supplyDay()`). The day of an expense is the date of
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
 const { FEE, documentGroups, splitAmount } = require('./taxReport');
-const { revenueKey } = require('./datev');
+const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
-const { addDays, round } = require('./utils');
+const { addDays, periodLocked, round } = require('./utils');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -106,6 +110,15 @@ function onReceipts(company, date) {
   const until = day(company.vat_on_receipts_until);
   return (!from || date >= from) && (!until || date <= until);
 }
+
+/** How the VAT is calculated from `from` to `to`; `changed`: the method changes in between. */
+function vatMethod(company, from, to) {
+  const start = onReceipts(company, from);
+  return start === onReceipts(company, to) ? (start ? 'receipts' : 'supplies') : 'changed';
+}
+
+/** Last day of a month `YYYY-MM`. */
+const lastDay = (month) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
 
 /** Last day of the month after `date`. */
 function endOfNextMonth(date) {
@@ -255,20 +268,27 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   const within = (date) => date >= from && date <= to;
   const entries = [];
   const skipped = [];
-  const lateInvoices = new Set();
+  const lateInvoices = new Map();
+  const earlier = [];
   const unpaidCredits = [];
 
   for (const invoice of invoices) {
     const doc = { type: invoice.invoice_type === 'credit' ? 'credit' : 'invoice', id: invoice.id, number: invoice.number, name: invoice.client_name || '' };
     const own = invoiceEntries(company, invoice);
     if (doc.type === 'credit' && !own.length && !invoice.payments.length && within(day(invoice.invoice_date))) unpaidCredits.push(doc.number);
+    // Whoever writes the invoice looks at its month, not at the earlier one that changes
+    if (within(day(invoice.invoice_date))) {
+      for (const month of new Set(own.filter((e) => !e.reason && e.date < from).map((e) => e.date.slice(0, 7)))) {
+        earlier.push({ id: doc.id, number: doc.number, month, locked: periodLocked(company, lastDay(month)) });
+      }
+    }
     for (const e of own) {
       if (!within(e.date)) continue;
       if (e.reason) {
         if (!skipped.some((s) => s.type === doc.type && s.id === doc.id)) skipped.push({ type: doc.type, id: doc.id, number: doc.number, reason: e.reason });
         continue;
       }
-      if (day(invoice.invoice_date) > to) lateInvoices.add(invoice.id);
+      if (day(invoice.invoice_date) > to) lateInvoices.set(invoice.id, { id: invoice.id, number: invoice.number, invoice_date: day(invoice.invoice_date) });
       entries.push({ ...doc, ...e });
     }
   }
@@ -303,20 +323,21 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   const outputTax = add(rows.filter((r) => r.section !== 'input'));
   const inputTax = add(rows.filter((r) => r.section === 'input'));
   const unclear = entries.filter((e) => e.code === UNCLEAR);
-  const methods = [onReceipts(company, from), onReceipts(company, to)];
   entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return {
     period: period.period,
     from,
     to,
     form: { year: period.year, source: FORMS[period.year] },
-    method: methods[0] === methods[1] ? (methods[0] ? 'receipts' : 'supplies') : 'changed',
+    locked: periodLocked(company, to),
+    method: vatMethod(company, from, to),
     rows,
     totals: { output_tax: outputTax, output_tax_line: OUTPUT_TAX_LINE, input_tax: inputTax, payable: round(outputTax - inputTax), payable_code: PAYABLE.code, payable_line: PAYABLE.line },
     notices: {
       unclear_zero: { net: round(unclear.reduce((s, e) => s + e.net, 0)), numbers: [...new Set(unclear.map((e) => e.number))] },
       open_payments: { count: payments.length, total: round(payments.reduce((s, p) => s + Number(p.amount), 0)) },
-      invoiced_later: lateInvoices.size,
+      invoiced_later: [...lateInvoices.values()],
+      earlier_periods: earlier,
       credits_not_paid_out: unpaidCredits,
       reverse_charge_unmarked: unmarked,
       small_business: isSmallBusiness(company, from) || isSmallBusiness(company, to),
@@ -326,6 +347,22 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   };
 }
 
+/** Invoices `i` with items and payments, for a deposit its final invoice, for a credit note the invoice it corrects. */
+const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total,
+         i.currency, i.tax_mode, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
+         CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
+         CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
+         COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
+                   'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
+          FROM invoice_items ii WHERE ii.invoice_id=i.id), '[]'::json) AS items,
+         COALESCE((SELECT json_agg(json_build_object('payment_date', p.payment_date, 'amount', p.amount, 'cash_discount', p.cash_discount)
+                   ORDER BY p.payment_date, p.id)
+          FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id), '[]'::json) AS payments
+  FROM invoices i
+  LEFT JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+  LEFT JOIN invoices f ON f.id=i.deposit_applied_to AND f.company_id=i.company_id AND f.status NOT IN ('draft','cancelled')
+  LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id`;
+
 /** Loads the documents that can matter for the period and builds the return. */
 async function vatReturn(company, value) {
   if ((company.currency || 'EUR') !== 'EUR') throw Object.assign(new Error('The advance VAT return needs the euro as the currency of the company.'), { status: 409 });
@@ -334,20 +371,7 @@ async function vatReturn(company, value) {
   // Invoice, items and payments in one statement: an edit saved in between must not mix old and new amounts.
   // An intra-Community supply can be declared up to the end of the following month, hence the 62 days
   const invoices = await db.all(
-    `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total,
-            i.currency, i.tax_mode, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
-            CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
-            CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
-            COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
-                      'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
-             FROM invoice_items ii WHERE ii.invoice_id=i.id), '[]'::json) AS items,
-            COALESCE((SELECT json_agg(json_build_object('payment_date', p.payment_date, 'amount', p.amount, 'cash_discount', p.cash_discount)
-                      ORDER BY p.payment_date, p.id)
-             FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id), '[]'::json) AS payments
-     FROM invoices i
-     LEFT JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
-     LEFT JOIN invoices f ON f.id=i.deposit_applied_to AND f.company_id=i.company_id AND f.status NOT IN ('draft','cancelled')
-     LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id
+    `${INVOICES}
      WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND COALESCE(i.invoice_type,'invoice') <> 'proforma'
        AND (i.invoice_date BETWEEN ? AND ?
          OR COALESCE(i.service_to, i.service_from, i.invoice_date) BETWEEN ? AND ?
@@ -370,4 +394,41 @@ async function vatReturn(company, value) {
   return buildReturn(company, period, { invoices, expenses, payments });
 }
 
-module.exports = { CODES, FORMS, UNCLEAR, buildReturn, expenseEntries, invoiceEntries, returnPeriod, vatReturn };
+/**
+ * Does VAT of this invoice fall on a day that `within` refuses, because the date of supply counts? Uses the entries of the
+ * return, so money received before the supply and EU supplies follow the same rule. Receipts and cash discounts are left
+ * out: they always go by payment. A small business has no VAT.
+ */
+function taxedElsewhere(company, invoice, within) {
+  if (invoice.tax_mode === 'small_business') return false;
+  const byPayment = onReceipts(company, supplyDay(invoice));
+  const payments = invoice.payments.map((p) => ({ ...p, cash_discount: 0 }));
+  return invoiceEntries(company, { ...invoice, payments }).some((e) => !e.reason && (!byPayment || BY_SUPPLY.includes(e.code || '')) && !within(e.date));
+}
+
+/**
+ * Invoices whose date and VAT lie in different periods because of the date of supply, for reports that go by invoice date.
+ * Without credit notes (their own date counts) and deposits (the payment counts).
+ * `monthly`: invoices of the period with VAT in another month. Otherwise `issued` tells on which side of the period they are:
+ * true = issued in it, taxed outside; false = the other way round.
+ */
+async function invoicesTaxedElsewhere(company, from, to, { monthly = false } = {}) {
+  const supply = 'COALESCE(i.service_to, i.service_from)';
+  const rows = await db.all(
+    `${INVOICES}
+     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND COALESCE(i.invoice_type,'invoice') NOT IN ('proforma','credit')
+       AND i.is_deposit IS NOT TRUE AND i.service_from IS NOT NULL
+       AND ${monthly
+    ? `i.invoice_date BETWEEN ? AND ? AND date_trunc('month', i.invoice_date) <> date_trunc('month', ${supply})`
+    : `(i.invoice_date BETWEEN ? AND ?) <> (${supply} BETWEEN ? AND ?)`}
+     ORDER BY i.invoice_date DESC, i.id DESC`,
+    company.id, from, to, ...(monthly ? [] : [from, to])
+  );
+  const inPeriod = (date) => date >= from && date <= to;
+  return rows.map((r) => ({ invoice: r, issued: inPeriod(day(r.invoice_date)) })).filter(({ invoice, issued }) => {
+    if (monthly) return taxedElsewhere(company, invoice, (date) => date.slice(0, 7) === day(invoice.invoice_date).slice(0, 7));
+    return taxedElsewhere(company, invoice, (date) => inPeriod(date) === issued);
+  }).map(({ invoice, issued }) => ({ id: invoice.id, number: invoice.number, issued }));
+}
+
+module.exports = { CODES, FORMS, UNCLEAR, buildReturn, expenseEntries, invoiceEntries, invoicesTaxedElsewhere, returnPeriod, taxedElsewhere, vatMethod, vatReturn };

@@ -11,12 +11,17 @@
  * - 8192/4184 (small business, § 19 UStG): new in both charts for 2025, replaces 8195/4185
  * - Tax keys 8 and 9 (input tax 7 % and 19 %): DATEV tax key table SKR03/SKR04, document 0907049
  *
+ * The fields "Leistungsdatum" and "Datum Zuord. Steuerperiode" stay empty: DATEV wants the first only together with the second
+ * and only as agreed with the tax adviser. Invoices that would need them are named (`checkBatch()`).
+ *
  * Every booking carries the gross amount. DATEV splits off the VAT itself: for revenue through the automatic account
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
 const { FEE, cashDiscounts, documentGroups } = require('./taxReport');
-const { countryCode, datevText } = require('./exports');
+const { datevText } = require('./exports');
+const { euVatId, revenueKey } = require('./revenueKey');
+const { invoicesTaxedElsewhere } = require('./vatReturn');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { SELF_ASSESSED } = require('./vatCase');
@@ -110,40 +115,6 @@ function accountsOf(company) {
   const length = Math.min(8, Math.max(4, ...ledger.map((key) => own(key).length), ...MAY_BE_PERSONAL.map((key) => own(key).length - 1)));
   const accounts = Object.fromEntries(Object.entries(ACCOUNTS).map(([key, defaults]) => [key, (own(key) || defaults[chart]).padEnd(length, '0')]));
   return { chart, length, accounts };
-}
-
-/** VAT ID with a country code from another EU country, else ''. */
-function euVatId(v) {
-  const id = String(v || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-  return /^(AT|BE|BG|CY|CZ|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[A-Z0-9]{2,13}$/.test(id) ? id : '';
-}
-
-const EU_COUNTRIES = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'];
-
-/** Reverse charge: the account depends on where the client is based. Without a country, a client counts as German. */
-function reverseCharge(invoice) {
-  const id = euVatId(invoice.client_vat_number);
-  // Northern Ireland (XI) belongs to the EU for goods only
-  if (id && !id.startsWith('XI')) return { key: 'datev_account_eu_services' };
-  const vat = String(invoice.client_vat_number || '').replace(/\s/g, '').toUpperCase();
-  if (/^DE\d/.test(vat)) return { key: 'datev_account_reverse_charge' };
-  const country = invoice.client_country ? countryCode(invoice.client_country) : '';
-  if (EU_COUNTRIES.includes(country)) return { reason: 'vat_id' };
-  // A foreign VAT ID outside the EU (CHE…, GB…, XI…) or a country outside the EU
-  if (/^[A-Z]{2}/.test(vat) || (country && country !== 'DE')) return { key: 'datev_account_foreign_services' };
-  return country === null ? { reason: 'country' } : { key: 'datev_account_reverse_charge' };
-}
-
-/** Revenue account (`key`) for a tax rate, or the `reason` why there is none. */
-function revenueKey(invoice, rate) {
-  if (rate === 19) return { key: 'datev_account_revenue' };
-  if (rate === 7) return { key: 'datev_account_revenue_reduced' };
-  if (rate !== 0) return { reason: 'tax_rate' };
-  if (invoice.tax_mode === 'reverse_charge') return reverseCharge(invoice);
-  if (invoice.tax_mode === 'intra_eu') return euVatId(invoice.client_vat_number) ? { key: 'datev_account_intra_eu' } : { reason: 'vat_id' };
-  if (invoice.tax_mode === 'export') return { key: 'datev_account_export' };
-  if (invoice.tax_mode === 'small_business') return { key: 'datev_account_small_business' };
-  return { key: 'datev_account_revenue_zero' };
 }
 
 /** Accounts whose bookings carry the VAT ID of the client. */
@@ -322,7 +293,9 @@ async function collect(company, query) {
     if (result.review) review.push({ type, id, number, reason: result.review });
   };
   const currency = company.currency || 'EUR';
-  for (const { invoice, items } of invoices.values()) add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
+  for (const { invoice, items } of invoices.values()) {
+    add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
+  }
   for (const d of await cashDiscounts(company.id, period.from, period.to)) add('payment', d.id, d.number, discountBookings(d, settings, currency));
   for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency, isSmallBusiness(company, e.expense_date)));
   return { period, settings, bookings, skipped, review };
@@ -338,6 +311,11 @@ async function bookingBatch(company, query = {}) {
 /** What the file for the period contains and what is missing, for the notice in the interface. */
 async function checkBatch(company, query = {}) {
   const { period, bookings, skipped, review } = await collect(company, query);
+  const missing = new Set(skipped.filter((s) => s.type === 'invoice').map((s) => s.id));
+  // The batch contains only the invoice date, but the VAT may belong to the month of the supply
+  for (const { id, number } of await invoicesTaxedElsewhere(company, period.from, period.to, { monthly: true })) {
+    if (!missing.has(id)) review.push({ type: 'invoice', id, number, reason: 'service_month' });
+  }
   const consultant = Number(company.datev_consultant_number);
   const client = Number(company.datev_client_number);
   return {

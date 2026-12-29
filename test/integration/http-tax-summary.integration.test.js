@@ -137,3 +137,19 @@ test('quotes do not know lines without the document discount', opts, async () =>
   const res = await a.post('/api/quotes', { client_id: client, discount: 10, items: [line(1000, 19, { discount_exempt: true })] });
   assert.equal(res.data.data.discount_total, 100);
 });
+
+test('invoices for supplies in another period are named in the report and in the DATEV check; the amounts stay by invoice date', opts, async () => {
+  const inv = await post({ invoice_date: '2024-02-05', service_from: '2024-01-01', service_to: '2024-01-31', items: [line(1000, 19)] });
+  await post({ invoice_date: '2024-02-06', items: [line(100, 19)] });
+  await post({ invoice_date: '2024-02-07', status: 'draft', service_from: '2024-01-15', items: [line(100, 19)] });
+  const [january, february, both] = [await summary('2024-01-01', '2024-01-31'), await summary('2024-02-01', '2024-02-29'), await summary('2024-01-01', '2024-02-29')];
+  const none = { count: 0, numbers: [] };
+  const one = { count: 1, numbers: [inv.number] };
+  assert.deepEqual([rowsOf(january), rowsOf(february)], [[], [[19, 1100, 209]]]);
+  assert.deepEqual([january.other_period, february.other_period, both.other_period], [{ issued: none, supplied: one }, { issued: one, supplied: none }, { issued: none, supplied: none }]);
+  const review = async () => (await a.get('/api/exports/datev/check?from=2024-02-01&to=2024-02-29')).data.data.review;
+  assert.deepEqual(await review(), [{ type: 'invoice', id: inv.id, number: inv.number, reason: 'service_month' }]);
+  await a.put('/api/settings/company', { vat_on_receipts: true });
+  assert.deepEqual(await review(), [], 'on receipts the payment counts');
+  await a.put('/api/settings/company', { vat_on_receipts: false });
+});

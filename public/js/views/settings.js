@@ -1469,11 +1469,13 @@ function datevResult(check) {
   const list = (documents, intro) => (documents.length ? html`<p>${at(intro, { count: documents.length })}</p>
       <ul>${documents.slice(0, 20).map((s) => html`<li>${at(`settings.export.datev_type.${s.type}`)} ${s.type === 'invoice' ? html`<a href="#/invoices/${s.id}">${s.number}</a>` : s.number}: ${at(DATEV_REASONS[s.reason])}</li>`)}</ul>
       ${documents.length > 20 ? html`<p>${at('settings.export.datev_more', { count: documents.length - 20 })}</p>` : ''}` : '');
+  const otherMonth = check.review.filter((r) => r.reason === 'service_month');
   return html`<div class="export-note">
     <p><strong>${at('settings.export.datev_count', { count: check.bookings })}</strong></p>
     ${check.numbers_missing ? html`<p>${at('settings.export.datev_numbers_missing')}</p>` : ''}
     ${list(check.skipped, 'settings.export.datev_skipped')}
-    ${list(check.review, 'settings.export.datev_review')}
+    ${list(check.review.filter((r) => r.reason !== 'service_month'), 'settings.export.datev_review')}
+    ${otherMonth.length ? html`<p>${at('settings.export.datev_service_month', { count: otherMonth.length, list: otherMonth.slice(0, 20).map((r) => r.number).join(', ') + (otherMonth.length > 20 ? ' …' : '') })}</p>` : ''}
   </div>`;
 }
 

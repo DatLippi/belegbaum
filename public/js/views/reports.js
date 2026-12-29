@@ -122,7 +122,8 @@ async function renderVatReturn(body) {
     n.reverse_charge_unmarked && at('reports.vat.note.unmarked', { count: n.reverse_charge_unmarked }),
     n.open_payments.count && at('reports.vat.note.payments', { count: n.open_payments.count, total: money(n.open_payments.total, d.currency) }),
     n.credits_not_paid_out.length && at('reports.vat.note.credits', { list: list(n.credits_not_paid_out) }),
-    n.invoiced_later && at('reports.vat.note.later', { count: n.invoiced_later }),
+    n.earlier_periods.length && at('reports.vat.note.earlier', { list: list(n.earlier_periods.map((x) => `${x.number} (${monthLabel(x.month)}${x.locked ? `, ${at('reports.vat.locked')}` : ''})`)) }),
+    n.invoiced_later.length && `${at('reports.vat.note.later', { list: list(n.invoiced_later.map((x) => x.number)) })}${d.locked ? ` ${at('reports.vat.note.locked')}` : ''}`,
   ].filter(Boolean);
   const link = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const options = (values) => values.map((p) => html`<option value="${p}" ${p === d.period ? 'selected' : ''}>${label(p)}</option>`);
@@ -211,6 +212,9 @@ export async function renderReports(container, ctx) {
           </div>`;
       } else if (tab === 'tax-summary') {
         const d = (await api.get(`/reports/tax-summary?from=${from}&to=${to}`)).data;
+        const numbers = (x) => x.numbers.join(', ') + (x.count > x.numbers.length ? ' …' : '');
+        const other = ['issued', 'supplied'].filter((k) => d.other_period[k].count)
+          .map((k) => at(`reports.tax.other.${k}`, { count: d.other_period[k].count, list: numbers(d.other_period[k]) }));
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2></div>
@@ -224,6 +228,8 @@ export async function renderReports(container, ctx) {
                 <tr style="font-weight:700"><td colspan="2">${at('reports.tax.payable')}</td><td class="num">${money(d.totals.tax - d.expenseTax, cur)}</td></tr>
               </tfoot>
             </table></div>
+            <div class="export-note"><p>${at(d.method === 'receipts' ? 'reports.tax.by_receipts' : 'reports.tax.by_invoice')}${d.method === 'changed' ? ` ${at('reports.vat.note.changed')}` : ''}</p>
+              ${other.length ? html`<ul>${other.map((x) => html`<li>${x}</li>`)}</ul>` : ''}</div>
             <p class="muted mt-16 mb-0" style="max-width:75ch">${at('reports.tax.hint')} ${at(ctx.company.vat_return_report ? 'reports.tax.hint_on' : 'reports.tax.hint_off')}</p>
           </div>`;
       } else if (tab === 'sales-by-client') {

@@ -13,6 +13,10 @@ Notable changes to Belegbaum. Every version has a tag and a
   payments received (§ 20 UStG), also when you change the method during the year. Reverse charge, supplies within the EU
   and exports have their own codes. The report names what it cannot assign, and a CSV lists the documents behind every figure.
   Preview, not reviewed by a tax adviser, off by default (Settings → Company & numbering; `GET /api/reports/vat-return`).
+- Supplies invoiced in a later month: the VAT report says that it goes by invoice date and names the invoices whose supply falls in
+  another period (`other_period` in `/api/reports/tax-summary`). The advance VAT return, which goes by the date of supply, names
+  invoices that change an earlier month and says whether that month is locked, so that you can correct the return. The DATEV
+  check names them too (`service_month`); the file itself still contains only the invoice date.
 - VAT case on expenses and recurring expenses: services and goods from abroad for which you owe the VAT yourself, and import VAT
   (`vat_case`, `vat_case_rate`). The field appears once the advance VAT return is switched on. The DATEV export posts such
   expenses without a tax key, leaves out import VAT and names both.

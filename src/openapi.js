@@ -2044,7 +2044,7 @@ for (const [ep, summary] of [
   };
 }
 paths['/api/reports/tax-summary'].get.description =
-  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period.';
+  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period.';
 paths['/api/reports/aged-receivables'].get.description =
   'Totals per age bracket (`buckets`) and `total` across all open items; `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
@@ -2118,6 +2118,7 @@ paths['/api/reports/vat-return'] = {
           from: { type: 'string', format: 'date' },
           to: { type: 'string', format: 'date' },
           form: { type: 'object', properties: { year: { type: 'integer' }, source: { type: 'string', description: 'Official form and instructions' } } },
+          locked: { type: 'boolean', description: 'The whole period is under the period lock' },
           method: { type: 'string', enum: ['supplies', 'receipts', 'changed'], description: 'How the VAT is calculated; `changed`: the method changes within the period' },
           rows: {
             type: 'array',
@@ -2146,7 +2147,8 @@ paths['/api/reports/vat-return'] = {
             properties: {
               unclear_zero: { type: 'object', description: 'Items at 0 % on ordinary invoices, not contained in `rows`: `net` and invoice `numbers`' },
               open_payments: { type: 'object', description: 'Payments of the period without an issued invoice, not counted: `count` and `total`' },
-              invoiced_later: { type: 'integer', description: 'Supplies of the period with an invoice date after its end' },
+              invoiced_later: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, invoice_date: { type: 'string', format: 'date' } } }, description: 'Invoices for supplies or payments of the period, dated after its end' },
+              earlier_periods: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, month: { type: 'string', description: '`YYYY-MM`' }, locked: { type: 'boolean', description: 'The month is under the period lock' } } }, description: 'Invoices dated in the period that change the figures of an earlier month' },
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
               reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
               small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
@@ -2554,7 +2556,7 @@ paths['/api/exports/datev/check'] = {
           to: { type: 'string', format: 'date' },
           bookings: { type: 'integer' },
           skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `import_vat`: import VAT; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'import_vat', 'country', 'total']),
-          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key', ['split', 'recipient_owes']),
+          review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key; `service_month`: supplied in another month than invoiced, the file contains only the invoice date', ['split', 'recipient_owes', 'service_month']),
           numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
         },
       }),
