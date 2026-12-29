@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:a10ca954ca8c -->
+<!-- translated-from: README.md sha256:e43c8591db63 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -61,7 +61,7 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
   (Umsatzsteuer-Voranmeldung), **resumo de receitas e despesas por data de pagamento (EÜR)** nas linhas dos formulários
   oficiais, **livro-caixa (Kassenbuch)** que registra sozinho os pagamentos em dinheiro (não é uma caixa registradora, sem TSE) e **exportação DATEV** (tudo em versão preliminar, não revisado por consultor fiscal),
   CSV, construtor de relatórios.
-- **Portal do cliente**, várias empresas por instância, papéis e permissões por módulo, 2FA opcional.
+- **Portal do cliente**, várias empresas por instância, papéis e permissões por módulo, 2FA opcional, login com passkeys.
 - **API REST** com especificação OpenAPI (`/docs`), tokens de API e webhooks.
 - **Operação**: backup e restauração pela interface, registro de erros, métricas do Prometheus.
 

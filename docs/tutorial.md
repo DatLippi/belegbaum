@@ -663,6 +663,10 @@ Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Bei
    selbst fest.
 2. **Zwei-Faktor-Anmeldung einschalten.** Einstellungen → Konto & 2FA: QR-Code mit einer Authenticator-App scannen, Code
    bestätigen. Danach braucht jede Anmeldung zusätzlich den sechsstelligen Code.
+   - **Schneller anmelden mit Passkey:** Im selben Fenster fügst du unter „Passkeys“ dein Gerät hinzu und bestätigst mit deinem Passwort.
+     Danach genügt auf der Anmeldeseite „Mit Passkey anmelden“ und Fingerabdruck, Gesicht oder Geräte-PIN. Das Passwort gilt weiter.
+   - **Gerät verloren:** Melde dich mit deinem Passwort an und entferne den Passkey in der Liste. Andere Geräte werden dabei
+     abgemeldet.
 3. **API und Webhooks (optional).** Einstellungen → API & Webhooks → „Token“: Tokens mit begrenzten Rechten für andere
    Programme. Alle Endpunkte beschreibt die API-Dokumentation (Benutzermenü) bzw. [`api.md`](api.md).
 

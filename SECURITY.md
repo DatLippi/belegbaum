@@ -25,7 +25,7 @@ it.
 
 - **Tenant separation:** access to data of another company (`req.company.id`, `assertOwned()`).
 - **GoBD immutability:** `audit_chain` and `archive_documents` (WORM triggers, hash chain).
-- **Authentication:** session cookies, API tokens (`blb_…`), app sessions (`blr_…`), 2FA, sign-in to the customer portal.
+- **Authentication:** session cookies, API tokens (`blb_…`), app sessions (`blr_…`), 2FA, passkeys, sign-in to the customer portal.
 - **Stored credentials:** keys of the payment providers, SMTP and IMAP passwords, TOTP secrets (AES-256-GCM,
   `src/secretBox.js`).
 - **Instance-wide functions:** backup, restore and monitoring behind `requireInstanceAdmin`.

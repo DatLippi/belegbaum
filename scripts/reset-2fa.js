@@ -5,15 +5,19 @@
  * BELEGBAUM_SECRET, or the device is lost.
  * Also ends all sessions of the user and logs the event in each of their companies (GoBD chain).
  *
- *   node scripts/reset-2fa.js <email>
+ * With `--passkeys` it also removes all passkeys of the account (device stolen, password not known either).
+ *
+ *   node scripts/reset-2fa.js <email> [--passkeys]
  */
 const db = require('../src/db');
 const { log, normalizeEmail } = require('../src/utils');
 
 async function main() {
-  const email = normalizeEmail(process.argv[2] || '');
+  const args = process.argv.slice(2);
+  const withPasskeys = args.includes('--passkeys');
+  const email = normalizeEmail(args.find((a) => !a.startsWith('--')) || '');
   if (!email) {
-    console.error('Usage: node scripts/reset-2fa.js <email>');
+    console.error('Usage: node scripts/reset-2fa.js <email> [--passkeys]');
     return 2;
   }
   await db.init();
@@ -26,11 +30,13 @@ async function main() {
     console.error(`No user with the email address ${email}.`);
     return 1;
   }
+  const removed = withPasskeys ? (await db.run('DELETE FROM passkeys WHERE user_id=?', user.id)).changes : 0;
   const companies = await db.all('SELECT company_id FROM company_users WHERE user_id=?', user.id);
   for (const c of companies) {
     await log(c.company_id, null, 'user', user.id, '2fa_disabled', `Zwei-Faktor-Authentifizierung von ${user.email} durch den Betreiber zurückgesetzt`);
+    if (removed) await log(c.company_id, null, 'user', user.id, 'passkey_removed', `Alle Passkeys von ${user.email} durch den Betreiber entfernt (${removed})`);
   }
-  console.log(`2FA for ${user.email} reset; all sessions ended.`);
+  console.log(`2FA for ${user.email} reset${withPasskeys ? `, passkeys removed: ${removed}` : ''}; all sessions ended.`);
   return 0;
 }
 

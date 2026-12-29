@@ -90,7 +90,7 @@ export const exceptions = [
   // --- Texts for users that do not come from a translation file ---
   {
     files: [
-      'src/accountVerify.js', 'src/mailer.js', 'src/passwordReset.js', 'src/push.js', 'src/teamInvites.js', 'src/routes/email.js',
+      'src/accountVerify.js', 'src/mailer.js', 'src/passkeys.js', 'src/passwordReset.js', 'src/push.js', 'src/teamInvites.js', 'src/routes/email.js',
       'src/dunning.js', 'src/statements.js',
     ],
     kinds: ['string'],
@@ -254,6 +254,12 @@ export const exceptions = [
     files: ['public/js/cashDiscount.js', 'src/cashDiscount.js'],
     words: ['ohne', 'jeden', 'netto'],
     reason: 'finds payment terms written by the user that rule out a cash discount',
+  },
+  {
+    files: ['src/webauthn.js', 'test/passkeys.test.js', 'test/helpers/authenticator.js'],
+    kinds: ['string'],
+    words: ['der'],
+    reason: 'name of the key format DER in node:crypto',
   },
   // --- Scripts for checks ---
   {

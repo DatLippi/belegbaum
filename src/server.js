@@ -100,6 +100,8 @@ app.get('/api/instance', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: '
       // "Forgot password" only with a mail server of the instance (BELEGBAUM_SMTP_HOST); otherwise the sign-in hides
       // the link
       password_reset: require('./passwordReset').enabled(),
+      // Address for signing in with a passkey; empty without a fixed HTTPS address or as long as nobody has a passkey
+      passkey_origin: await require('./passkeys').signInOrigin(),
       // Session cookies are `Secure`: over plain HTTP the browser drops them, except on this computer (localhost)
       https_required: require('./sessionCookies').sessionCookieOptions(0).secure,
     });
@@ -197,6 +199,7 @@ api.use('/api-tokens', requireModule('admin'), require('./routes/apiTokens'));
 api.use('/webhooks', requireModule('admin'), require('./routes/webhooks'));
 api.use('/exports', requireModule('exports'), require('./routes/exports'));
 api.use('/2fa', require('./routes/twofa'));
+api.use('/passkeys', require('./routes/passkeys')); // own account only, never an API token (in the router)
 api.use('/banks', requireModule('payments'), require('./routes/banks'));
 api.use('/import', requireModule('exports'), require('./routes/import'));
 api.use('/recurring-expenses', requireModule('expenses'), require('./routes/recurringExpenses'));

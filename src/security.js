@@ -34,6 +34,20 @@ async function loginThrottle(req, res, next) {
   next();
 }
 
+/**
+ * Like `loginThrottle`, for signing in with a passkey: there is no email in the request, so the lock applies per IP, with a key
+ * of its own. Failed passkeys lock neither the password sign-in nor the other way round.
+ */
+async function passkeyThrottle(req, res, next) {
+  const key = `passkey|${limitKeyIp(req)}`;
+  if (await throttle.isLockedShared(key)) {
+    res.setHeader('Retry-After', String(throttle.retryAfter(key)));
+    return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
+  }
+  req.loginThrottleKey = key;
+  next();
+}
+
 function recordLoginFailure(req) {
   if (req.loginThrottleKey) throttle.fail(req.loginThrottleKey);
 }
@@ -57,4 +71,4 @@ function accountThrottle(req, res) {
   return key;
 }
 
-module.exports = { throttle, loginThrottle, recordLoginFailure, clearLoginFailure, throttleKey, accountThrottle };
+module.exports = { throttle, loginThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure, throttleKey, accountThrottle };

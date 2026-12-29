@@ -88,7 +88,7 @@ Rollen und Rechten werden in der Hash-Kette protokolliert. API-Tokens handeln mi
 | Anwendung | Belegbaum, Node.js + Express |
 | Datenbank | PostgreSQL 14+ (in diesem Betrieb: Version `<eintragen>`) |
 | Frontend | Webbrowser (SPA, ES-Module, kein Build-Schritt) |
-| Anmeldung | JWT im HttpOnly-Cookie; optionale Zwei-Faktor-Authentifizierung (TOTP) |
+| Anmeldung | JWT im HttpOnly-Cookie; optionale Zwei-Faktor-Authentifizierung (TOTP); optional Passkey (WebAuthn) |
 | API-Zugriff | API-Tokens (`Authorization`-Header) mit pro Token definierter Firma |
 | PDF-Erzeugung | PDFKit (serverseitig) |
 | Ablage Anhänge | Dateisystem, Ordner `data/uploads` |
@@ -290,6 +290,8 @@ und das aktuelle Prüfergebnis und kann der Betriebsprüfung übergeben werden.
   API-Token mit SHA-256-gehashtem Token. Passwörter werden mit **bcrypt** gehasht.
 - **Zwei-Faktor-Authentifizierung:** optional per TOTP (RFC 6238), Einrichtung mit
   QR-Code.
+- **Passkeys:** optional (WebAuthn), Anmeldung nur mit entsperrtem Gerät; Hinzufügen und Entfernen
+  stehen im Protokoll.
 - **Rollenmodell:** siehe Abschnitt 2; Rechte sind je Modul abstufbar (keine/lesen/schreiben).
 - **Mandantentrennung:** siehe Abschnitt 3. Verweise in Eingaben (Kunde, Rechnung,
   Produkt, Projekt, Lieferant) werden serverseitig auf Zugehörigkeit zur eigenen Firma

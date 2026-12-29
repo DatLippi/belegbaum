@@ -477,6 +477,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .auth-card .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 6px; }
 .auth-card .brand .logo { width: 36px; height: 36px; }
 .auth-card p.muted { color: var(--muted); margin-top: 0; }
+#auth-form .auth-passkey { width: 100%; justify-content: center; margin-top: 8px; }
 .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: var(--muted); }
 :root[data-look="klassisch"] .auth-card { border-radius: 16px; }
 

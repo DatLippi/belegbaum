@@ -148,7 +148,11 @@ Aus `BELEGBAUM_SECRET` werden die Signatur der Sitzungen und der Schlüssel für
 - API-Tokens handeln mit der Rolle ihres Erstellers, auf Wunsch enger (nur lesen oder je Modul). Konto-Aktionen
   (Passwort, E-Mail, 2FA, neue Tokens) sind per Token gesperrt. Ungenutzte Tokens löschen.
 - 2FA für alle Konten mit Admin- oder Eigentümerrechten empfehlen.
-- Login-Sperren (Standard 5 Fehlversuche je E-Mail und IP, dann 15 Minuten) stehen zusätzlich in `login_throttle`
+- Passkeys brauchen `BELEGBAUM_PUBLIC_URL` mit HTTPS und einem Hostnamen (keine IP-Adresse) sowie ein Zertifikat, dem der Browser
+  vertraut. Sie gelten nur für diese Adresse: Nach einem Umzug auf eine andere legt jeder seine Passkeys neu an, das Passwort gilt
+  weiter. Kommt jemand nach einem Geräteverlust nicht mehr hinein, setzt `node scripts/reset-2fa.js <email> --passkeys` die 2FA
+  zurück, entfernt alle Passkeys des Kontos und beendet seine Sitzungen (ADR-0016).
+- Login-Sperren (Standard 5 Fehlversuche je E-Mail und IP, bei Passkeys je IP, dann 15 Minuten) stehen zusätzlich in `login_throttle`
   (nur SHA-256-Schlüssel) und gelten über Neustarts und Instanzen hinweg. Alle Sperren aufheben:
   `DELETE FROM login_throttle;` und den Server neu starten.
 
@@ -247,7 +251,7 @@ Vorlage.
 | `BELEGBAUM_TRUST_PROXY` | aus | `1` hinter einem Reverse-Proxy |
 | `BELEGBAUM_LOG_IP` | `short` | IP-Adresse im Anfrage-Protokoll (eine JSON-Zeile je Anfrage auf stdout): `short` = IPv4 auf /24, IPv6 auf /48 (keine vollständige Adresse, Datenschutz), `full` = ganze Adresse, `off` = ohne IP. Rate-Limits und Login-Sperre nutzen unabhängig davon die volle Adresse, nur im Speicher bzw. als Hash |
 | `BELEGBAUM_TIMEZONE` | `Europe/Berlin` | Zeitzone für „heute“ (Beleg- und Zahlungsdatum, Fälligkeit, Mahnlauf, Periodensperre, Nummernmuster) |
-| `BELEGBAUM_PUBLIC_URL` | leer | feste öffentliche Adresse; in Produktion HTTPS, nötig für Zahlungs-Rückkehr, Webhooks und Links in Mails |
+| `BELEGBAUM_PUBLIC_URL` | leer | feste öffentliche Adresse; in Produktion HTTPS, nötig für Zahlungs-Rückkehr, Webhooks, Links in Mails und Passkeys |
 | `BELEGBAUM_REGISTRATION` | `open` | `closed`, `0`, `false` oder `off` schließt die Selbstregistrierung |
 | `BELEGBAUM_REGISTRATION_VERIFY` | an, sobald `BELEGBAUM_SMTP_HOST` gesetzt ist | `1` erzwingt die Bestätigung der E-Mail-Adresse, `0` schaltet sie ab |
 | `BELEGBAUM_SMTP_HOST` / `_PORT` / `_SECURE` / `_USER` / `_PASS` / `_FROM` | aus / `587` / aus / – / – / `_USER` bzw. `belegbaum@localhost` | Mailer der Instanz für Systemmails (Bestätigung, Einladungen, Passwort vergessen, Feedback, siehe [Systemmails](#systemmails-der-instanz)); Belege versendet jede Firma über ihren eigenen SMTP-Zugang. Er gehört dem Betreiber, deshalb sperrt `BELEGBAUM_OFFLINE` ihn nicht. Mit `_HOST` ist „Passwort vergessen“ an |

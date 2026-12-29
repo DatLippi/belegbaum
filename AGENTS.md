@@ -291,7 +291,7 @@ npm run db:update -- --known-chain-fault "<reason>"   # update despite a confirm
 - Instance-wide features (backups, monitoring) sit behind `requireInstanceAdmin`
   (`BELEGBAUM_ADMIN_EMAILS`, else the first user); never reachable with API tokens. Admin match is strict on the
   stored, normalized email — store user emails via `normalizeEmail()` and check duplicates with `lower(email)`.
-- Account actions (password, email, 2FA, new API tokens, logout-all) use `denyApiToken` + `accountThrottle`; after
+- Account actions (password, email, 2FA, passkeys, new API tokens, logout-all) use `denyApiToken` + `accountThrottle`; after
   security-relevant changes call `bumpTokenVersion()` (ends all sessions via `tv` in the JWT) and `renewSession()`.
   Verify TOTP with `consumeTotp()` / `consumePortalTotp()` (single use); tests use codes of successive 30-s steps.
 - Outbound connections to user-configured targets (webhooks, SMTP) go through `src/netGuard.js` (`checkUrl` on save,
