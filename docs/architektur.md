@@ -140,10 +140,10 @@ Gestaltungsregeln: `DESIGN.md`, Logo und Tonfall: `docs/marke.md`.
 
 ## Datenbank
 
-Das Schema entsteht aus der Baseline und den Migrationen `0002` bis `0049` in `src/migrations/`.
+Das Schema entsteht aus der Baseline und den fortlaufend nummerierten Migrationen ab `0002` in `src/migrations/`.
 
 ```sql
-SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline … 0049_service_date
+SELECT id FROM schema_migrations ORDER BY id;   -- 0001_baseline, 0002_…, …
 ```
 
 | Gruppe | Tabellen |

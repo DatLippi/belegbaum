@@ -244,7 +244,7 @@ Vorlage.
 | `NODE_ENV` | – | `production`: Secret-Pflicht, `__Host-`-Cookies, HSTS über HTTPS, API-Spezifikation nur angemeldet |
 | `BELEGBAUM_SECRET` | – | Signatur und Schlüssel für gespeicherte Zugangsdaten; in Produktion Pflicht, mindestens 32 Zeichen, nicht wechseln |
 | `BELEGBAUM_TRUST_PROXY` | aus | `1` hinter einem Reverse-Proxy |
-| `BELEGBAUM_LOG_IP` | `short` | IP-Adresse im Anfrage-Protokoll (eine JSON-Zeile je Anfrage auf stdout): `short` = IPv4 auf /24, IPv6 auf /48 (keine vollständige Adresse, Datenschutz), `full` = ganze Adresse, `aus` = ohne IP. Rate-Limits und Login-Sperre nutzen unabhängig davon die volle Adresse, nur im Speicher bzw. als Hash |
+| `BELEGBAUM_LOG_IP` | `short` | IP-Adresse im Anfrage-Protokoll (eine JSON-Zeile je Anfrage auf stdout): `short` = IPv4 auf /24, IPv6 auf /48 (keine vollständige Adresse, Datenschutz), `full` = ganze Adresse, `off` = ohne IP. Rate-Limits und Login-Sperre nutzen unabhängig davon die volle Adresse, nur im Speicher bzw. als Hash |
 | `BELEGBAUM_TIMEZONE` | `Europe/Berlin` | Zeitzone für „heute“ (Beleg- und Zahlungsdatum, Fälligkeit, Mahnlauf, Periodensperre, Nummernmuster) |
 | `BELEGBAUM_PUBLIC_URL` | leer | feste öffentliche Adresse; in Produktion HTTPS, nötig für Zahlungs-Rückkehr, Webhooks und Links in Mails |
 | `BELEGBAUM_REGISTRATION` | `open` | `closed`, `0`, `false` oder `off` schließt die Selbstregistrierung |
@@ -276,8 +276,8 @@ Vorlage.
 | `BELEGBAUM_RATELIMIT_AUTH_MAX` | `30` | Anmeldevorgänge (POST) an `/api/auth` und alle Anfragen an `/api/portal`; lesende Aufrufe wie `/api/auth/me` zählen unter `BELEGBAUM_RATELIMIT_MAX` |
 | `BELEGBAUM_RATELIMIT_PUBLIC_MAX` | `120` | öffentliche Beleglinks |
 | `BELEGBAUM_TRACK_RATELIMIT_MAX` | `300` | Zähl-Pixel `/api/public/track/…` |
-| `BELEGBAUM_MAGIC_LINK_IP_MAX` / `_EMAIL_MAX` | `10` / `3` | Portal-Anmeldelinks je IP bzw. E-Mail in 15 Minuten |
-| `BELEGBAUM_LOGIN_MAX_ATTEMPTS` / `_LOCK_MIN` | `5` / `15` | Fehlversuche und Sperrdauer in Minuten |
+| `BELEGBAUM_MAGIC_LINK_IP_MAX` / `BELEGBAUM_MAGIC_LINK_EMAIL_MAX` | `10` / `3` | Portal-Anmeldelinks je IP bzw. E-Mail in 15 Minuten |
+| `BELEGBAUM_LOGIN_MAX_ATTEMPTS` / `BELEGBAUM_LOGIN_LOCK_MIN` | `5` / `15` | Fehlversuche und Sperrdauer in Minuten |
 
 **Scheduler, Backup, Überwachung, Auslastung**
 
@@ -296,7 +296,7 @@ Vorlage.
 | `BELEGBAUM_BACKUP_UPLOAD_MAX_MB` | `1024` | höchste Größe hochgeladener Backup-Dateien |
 | `BELEGBAUM_RESTORE_MAX_BYTES` | 20 GiB | höchste Größe eines Restore-Uploads |
 | `BELEGBAUM_PG_DUMP` / `BELEGBAUM_PG_RESTORE` / `BELEGBAUM_PSQL` | `pg_dump` / `pg_restore` / `psql` | Pfade zu den Werkzeugen (Wiederherstellen: `pg_restore` erzeugt das SQL, `psql` führt es in einer Transaktion aus) |
-| `BELEGBAUM_EXPORT_CONCURRENCY` / `_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe |
+| `BELEGBAUM_EXPORT_CONCURRENCY` / `BELEGBAUM_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe |
 | `BELEGBAUM_METRICS_TOKEN` | leer = aus | Bearer-Token für `/api/metrics` |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | leer = aus | optionale Weiterleitung an Sentry |
 
