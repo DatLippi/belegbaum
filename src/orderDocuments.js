@@ -255,9 +255,13 @@ async function updateOrderDocument(company, kind, id, body, userId, assertVersio
       const done = await t.run('UPDATE order_document_items SET quantity=? WHERE id=? AND document_id=?', roundQuantity(quantity), Number(it.id) || 0, row.id);
       if (!done.changes) throw httpError(400, 'Invalid line item');
     }
-    const cols = Object.keys(changes);
+    const next = { ...row, ...changes };
     // updated_at also when only quantities change: the conflict check must notice it
-    await t.run(`UPDATE order_documents SET ${cols.map((c) => `${c}=?, `).join('')}updated_at=now() WHERE id=? AND company_id=?`, ...cols.map((c) => changes[c]), row.id, company.id);
+    await t.run(
+      `UPDATE order_documents SET document_date=?, delivery_date=?, delivery_address=?, po_number=?, notes=?, terms=?, footer=?, updated_at=now()
+        WHERE id=? AND company_id=?`,
+      next.document_date, next.delivery_date, next.delivery_address, next.po_number, next.notes, next.terms, next.footer, row.id, company.id
+    );
     const doc = await getOrderDocument(company.id, kind, row.id, t);
     await record(t, company, doc, userId, 'updated', `${LABEL[kind]} ${doc.number} aktualisiert`);
     return doc;
