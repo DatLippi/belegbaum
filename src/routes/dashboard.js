@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../db');
 const { round, businessToday, lastMonths } = require('../utils');
 const { invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
+const { EXPENSE_AMOUNT, withoutRate } = require('../companyCurrency');
 const recurring = require('../recurring');
 const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
@@ -46,7 +47,7 @@ router.get('/', async (req, res) => {
   // Independent queries in parallel. Invoices: status overview and drafts from one grouped query; open and overdue
   // amounts from the open items; revenue is the money received, by payment date.
   // Money received on a pro forma invoice is revenue received, its total is not a claim.
-  const [byStatus, openSums, expRows, clientRow, revRows, recentRows, topClients, recentPayments] = await Promise.all([
+  const [byStatus, openSums, expRows, clientRow, revRows, recentRows, topClients, recentPayments, skipped] = await Promise.all([
     !canInv ? none() : db.all(
       `SELECT i.status, COUNT(*) AS count,
               COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total
@@ -61,8 +62,8 @@ router.get('/', async (req, res) => {
     ),
     // Expenses per month from the start of the window: yields year, month and chart series from one query
     !canExp ? none() : db.all(
-      `SELECT to_char(expense_date,'YYYY-MM') AS m, COALESCE(SUM(amount),0) AS v
-       FROM expenses WHERE company_id=? AND expense_date >= ? GROUP BY 1`,
+      `SELECT to_char(e.expense_date,'YYYY-MM') AS m, COALESCE(SUM(${EXPENSE_AMOUNT}),0) AS v
+       FROM expenses e WHERE e.company_id=? AND e.expense_date >= ? GROUP BY 1`,
       cid,
       windowStart
     ),
@@ -86,10 +87,16 @@ router.get('/', async (req, res) => {
       cid
     ),
     !canPay ? [] : db.all(
-      `SELECT p.id, p.number, p.payment_date, p.amount, p.method, c.name AS client_name
-       FROM payments p JOIN clients c ON c.id=p.client_id WHERE p.company_id=? ORDER BY p.id DESC LIMIT 6`,
+      `SELECT p.id, p.number, p.payment_date, p.amount, p.method, c.name AS client_name, COALESCE(i.currency, '') AS currency
+       FROM payments p JOIN clients c ON c.id=p.client_id LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+       WHERE p.company_id=? ORDER BY p.id DESC LIMIT 6`,
       cid
     ),
+    // An invoice that is open or paid, or was cancelled although it had payments, is missing in the figures above until it has an exchange rate
+    withoutRate(cid, {
+      ...(canInv ? { invoices: { where: `((i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)) OR (i.status='cancelled' AND i.amount_paid <> i.legacy_paid))` } } : {}),
+      ...(canExp ? { expenses: { where: 'e.expense_date >= ?', params: [windowStart] } } : {}),
+    }),
   ]);
 
   const expMap = Object.fromEntries((expRows || []).map((r) => [r.m, r.v]));
@@ -134,6 +141,7 @@ router.get('/', async (req, res) => {
       recentInvoices,
       topClients,
       recentPayments,
+      skipped,
       hidden,
     },
   });

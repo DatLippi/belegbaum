@@ -73,13 +73,13 @@ export async function renderSearch(container, ctx, query = {}) {
       { label: at('search.col.number'), value: (r) => r.number },
       { label: at('common.field.client'), value: (r) => r.client_name || '' },
       { label: at('common.field.date'), value: (r) => date(r.payment_date) },
-      { label: at('common.field.amount'), num: true, value: (r) => money(r.amount, cur) },
+      { label: at('common.field.amount'), num: true, value: (r) => money(r.amount, r.currency || cur) },
     ], results.payments),
     block(at('search.group.expenses'), () => `#/expenses`, [
       { label: at('common.field.vendor'), value: (r) => r.vendor || '' },
       { label: at('common.field.category'), value: (r) => (r.category ? categoryLabel(r.category) : '') },
       { label: at('common.field.date'), value: (r) => date(r.expense_date) },
-      { label: at('common.field.amount'), num: true, value: (r) => money(r.amount, cur) },
+      { label: at('common.field.amount'), num: true, value: (r) => money(r.amount, r.currency || cur) },
     ], results.expenses),
     block(at('search.group.products'), () => `#/products`, [
       { label: at('search.col.product'), value: (r) => html`<strong>${r.name}</strong>` },

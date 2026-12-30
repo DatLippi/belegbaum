@@ -525,6 +525,8 @@ jeder Änderung ab.
 - **Preise:** Fehlende Positionspreise ergänzt der Server; angegebene Preise erzwingt er nur mit „Preise sperren“.
 - **Mail-Tracking** ist unzuverlässig (Datenschutz-Proxys der Mail-Programme) und muss eingeschaltet werden.
 - **Sprachen:** Deutsch und Englisch; Wechselkurse werden von Hand gepflegt, ein Steuersatz je Position.
+- **Fremdwährung:** Ein Kurs je Rechnung, auch wenn Zahlungen zu einem anderen Kurs eingehen; Kursgewinne und -verluste weist Belegbaum nicht aus. Belege
+  ohne Kurs oder umgerechneten Betrag zählen in keinem Bericht. In einem gesperrten Zeitraum lässt sich beides nicht nachtragen.
 - **Altersstruktur** listet höchstens 5000 offene Posten; die Summen gelten für alle.
 - **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `created_at` und `paid_at` stehen in der
   Sitzungszeit der Datenbank (meist UTC). Auswertungen nach Monat rechnen mit den Datumsfeldern der Belege und Zahlungen,

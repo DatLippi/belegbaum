@@ -2,6 +2,7 @@ import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, METHOD_LABEL, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { bindDiscount, discountField } from '../cashDiscount.js';
+import { isForeign, skippedNote } from '../currency.js';
 import '../i18n/locales/payments.js';
 
 export async function renderPayments(container, ctx) {
@@ -15,7 +16,9 @@ export async function renderPayments(container, ctx) {
       api.get('/clients'),
     ]);
     const rows = res.data;
-    const total = rows.reduce((s, p) => s + p.amount, 0);
+    // In the company currency; payments on invoices without an exchange rate are missing
+    const total = rows.reduce((s, p) => s + (p.rate_missing ? 0 : p.amount * (p.exchange_rate || 1)), 0);
+    const left = rows.filter((p) => p.rate_missing).map((p) => ({ type: 'payment', id: p.id, number: p.invoice_number, invoice_id: p.invoice_id, reason: 'currency' }));
 
     container.innerHTML = html`
       <div class="toolbar">
@@ -24,6 +27,7 @@ export async function renderPayments(container, ctx) {
         <span class="chip">${at('payments.list.total')} <strong>${money(total, cur)}</strong></span>
         <button class="btn primary" id="new-payment">${icon('plus')} ${at('payments.create.title')}</button>
       </div>
+      ${left.length ? skippedNote(left) : ''}
       <div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('payments.col.number')}</th><th>${at('common.field.client')}</th><th>${at('payments.col.invoice')}</th><th>${at('common.field.date')}</th><th>${at('payments.col.method')}</th><th>${at('payments.col.reference')}</th><th class="num">${at('common.field.amount')}</th><th></th></tr></thead>
         <tbody>
@@ -35,7 +39,7 @@ export async function renderPayments(container, ctx) {
               <td>${date(p.payment_date)}</td>
               <td>${METHOD_LABEL[p.method] || p.method}</td>
               <td class="muted">${p.transaction_reference || ''}</td>
-              <td class="num">${money(p.amount, cur)}${p.cash_discount > 0 ? html`<div class="muted">${at('discount.taken', { amount: money(p.cash_discount, cur) })}</div>` : ''}</td>
+              <td class="num">${money(p.amount, p.currency || cur)}${p.cash_discount > 0 ? html`<div class="muted">${at('discount.taken', { amount: money(p.cash_discount, p.currency || cur) })}</div>` : ''}</td>
               <td class="right"><button class="btn ghost sm" data-del="${p.id}">${icon('trash', at('common.action.delete'))}</button></td>
             </tr>`) : html`<tr><td colspan="8">${emptyState(at('payments.list.empty'))}</td></tr>`}
         </tbody>
@@ -53,7 +57,7 @@ export async function renderPayments(container, ctx) {
     $$('[data-del]', container).forEach((b) => {
       b.onclick = async () => {
         const p = rows.find((r) => r.id === Number(b.dataset.del));
-        if (await confirmDialog(at('payments.confirm.delete', { number: p.number, amount: money(p.amount, cur) }))) {
+        if (await confirmDialog(at('payments.confirm.delete', { number: p.number, amount: money(p.amount, p.currency || cur) }))) {
           try {
             await api.del(`/payments/${p.id}`);
             toast(at('payments.toast.deleted'), 'success');
@@ -75,7 +79,7 @@ async function openPaymentAssign(p, cur, onSaved) {
   let invs;
   try {
     invs = (await api.get(`/invoices?client_id=${p.client_id}&status=unpaid`)).data
-      .filter((i) => i.invoice_type !== 'credit' && i.balance > 0 && (i.currency || cur) === cur);
+      .filter((i) => i.invoice_type !== 'credit' && i.balance > 0 && !isForeign(cur, i.currency));
   } catch (e) {
     toast(e.message, 'error');
     return;
@@ -176,7 +180,7 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
         data.client_id = Number(data.client_id);
         if (data.invoice_id) data.invoice_id = Number(data.invoice_id);
         try {
-          const res = await recordPayment(data, cur, invs.some((i) => i.invoice_type !== 'credit' && i.balance > 0 && (i.currency || cur) !== cur));
+          const res = await recordPayment(data, cur, invs.some((i) => i.invoice_type !== 'credit' && i.balance > 0 && isForeign(cur, i.currency)));
           if (!res) return;
           toast(res.unallocated_payment_id
             ? at('payments.toast.created_rest', { amount: money(data.amount, cur), rest: money(res.remaining, cur) })

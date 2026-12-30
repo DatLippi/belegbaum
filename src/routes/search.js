@@ -54,15 +54,15 @@ router.get('/', async (req, res) => {
     delivery_notes: () => orderDocuments('delivery_note'),
     payments: () =>
       db.all(
-        `SELECT p.id, p.number, p.payment_date, p.amount, c.name AS client_name
-         FROM payments p JOIN clients c ON c.id=p.client_id
+        `SELECT p.id, p.number, p.payment_date, p.amount, COALESCE(i.currency, '') AS currency, c.name AS client_name
+         FROM payments p JOIN clients c ON c.id=p.client_id LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
          WHERE p.company_id=? AND (p.number ILIKE ? OR p.transaction_reference ILIKE ? OR c.name ILIKE ?)
          ORDER BY p.payment_date DESC, p.id DESC LIMIT ?`,
         cid, like, like, like, per
       ),
     expenses: () =>
       db.all(
-        `SELECT id, vendor, category, amount, expense_date FROM expenses
+        `SELECT id, vendor, category, amount, currency, expense_date FROM expenses
          WHERE company_id=? AND (vendor ILIKE ? OR category ILIKE ? OR notes ILIKE ?)
          ORDER BY expense_date DESC, id DESC LIMIT ?`,
         cid, like, like, like, per

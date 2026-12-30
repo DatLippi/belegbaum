@@ -12,6 +12,7 @@ const archive = require('../archive');
 const cashBook = require('../cashBook');
 const push = require('../push');
 const { PAYABLE } = require('../invoiceAmounts');
+const { INVOICE_NO_RATE, isForeign } = require('../companyCurrency');
 const { getInvoice } = require('../documents');
 
 const { httpError } = require('../errorHandler');
@@ -120,7 +121,7 @@ router.get('/', async (req, res) => {
     params.push(`%${q}%`, `%${q}%`, `%${q}%`);
   }
   const pagination = parsePagination(req.query);
-  const base = `SELECT p.*, c.name AS client_name, i.number AS invoice_number
+  const base = `SELECT p.*, c.name AS client_name, i.number AS invoice_number, COALESCE(i.currency, '') AS currency, i.exchange_rate, ${INVOICE_NO_RATE} IS TRUE AS rate_missing
      FROM payments p JOIN clients c ON c.id = p.client_id
      LEFT JOIN invoices i ON i.id = p.invoice_id
      WHERE ${where} ORDER BY p.payment_date DESC, p.id DESC`;
@@ -181,7 +182,7 @@ router.post('/', async (req, res) => {
       b.client_id
     );
     // The amount is in the company currency; a payment in another one names its invoice
-    const foreign = (inv) => !!inv.currency && inv.currency.toUpperCase() !== String(req.company.currency).toUpperCase();
+    const foreign = (inv) => isForeign(req.company.currency, inv.currency);
     for (const inv of open.filter((i) => !foreign(i))) {
       if (remaining <= 0) break;
       const balance = round(inv.payable);

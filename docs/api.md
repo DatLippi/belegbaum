@@ -71,13 +71,13 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/clients` | CRUD, Portalzugang (`/:id/portal`, `/:id/portal-invite`, `/:id/portal-2fa-reset`), Kontoauszug `/:id/statement.pdf`, Kundenpreise `/:id/prices` |
 | `/api/client-groups` | CRUD, Gruppenrabatt und Gruppenpreise `/:id/prices` |
 | `/api/products` | CRUD, Lagerbuchung `/:id/stock` |
-| `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
+| `/api/invoices` | CRUD, `bulk`, `/:id/status`, `/:id/email`, `/:id/credit` (Gutschrift), `/:id/exchange-rate` (Wechselkurs setzen, auch nach dem Ausstellen), `/:id/apply-deposits`, `/:id/pdf`, `/:id/xrechnung`, `/:id/xrechnung/check` |
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
 | `/api/order-confirmations` | Auftragsbestätigungen: Liste, Anlegen mit `quote_id`, Entwurf ändern und löschen, `/:id/status` (`issued`, `cancelled`), `/:id/pdf` |
 | `/api/delivery-notes` | Lieferscheine ohne Preise: wie oben, Anlegen mit `quote_id` oder `invoice_id`, Mengen über `items: [{ id, quantity }]` |
 | `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`; `allow_unallocated`: Rest ohne offene Rechnung erfassen), `meta` |
 | `/api/banks` | Umsätze: `import` (`xml` für CAMT oder `csv`), `import/columns` (Spalten mit Vorschlag), `suggestions` (Vorschläge mit Gründen), `match` (bestätigte Vorschläge buchen), `auto-match` (bucht alle eindeutigen), `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
-| `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original), `/:id/receipts[/:receiptId]` (Belege: PDF oder Bild, Original im Archiv), `drafts` (Entwürfe aus dem Postfach: `/:id/files/:fileId`, `/:id/accept`, `DELETE /:id`), Filter `receipt=missing` |
+| `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original), `/:id/receipts[/:receiptId]` (Belege: PDF oder Bild, Original im Archiv), `drafts` (Entwürfe aus dem Postfach: `/:id/files/:fileId`, `/:id/accept`, `DELETE /:id`), Filter `receipt=missing` und `rate=missing` |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
 | `/api/recurring`, `/api/recurring-quotes`, `/api/recurring-expenses` | CRUD, `run` |
 | `/api/dunning` | `levels`, `preview`, `run`, `history`, `invoice/:id` |
@@ -109,6 +109,9 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 
 - **Listen** antworten mit `{ data, total, limit, offset }`; `data` ist immer ein Array. Bei `/api/expenses` ist
   `total` die Summe der Beträge und `count` die Zahl der Zeilen.
+- **Fremdwährung:** Summen stehen in der Firmenwährung. Eine Rechnung braucht dafür `exchange_rate` (1 heißt: fehlt), eine Ausgabe
+  `base_amount`, den Betrag laut Kontoauszug. Fehlt die Angabe, zählt der Beleg nirgends mit; Berichte und Dashboard nennen ihn in
+  `skipped`. Wer bei einer Ausgabe `amount` oder `currency` ändert, schickt `base_amount` mit, sonst wird es geleert.
 - **Fehler** antworten mit `{ "error": "…" }` und passendem Status. Serverfehler (5xx) nennen nur eine `request_id`;
   die Details stehen im Fehlerprotokoll. Die Sprache der Meldungen folgt `X-UI-Locale` bzw. der Kontosprache.
 - **423 Locked:** Der Vorgang fällt in eine gesperrte Periode.

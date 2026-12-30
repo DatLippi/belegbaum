@@ -69,6 +69,19 @@ const ifMatchParam = {
 /* ------------------------------------------------------------------ *
  * Schemas
  * ------------------------------------------------------------------ */
+/** Documents that the reports leave out (src/companyCurrency.js). */
+const SKIPPED = {
+  type: 'array',
+  description: 'Not counted because the exchange rate of the invoice or the converted amount of the expense is missing. `id` is that of the document or payment, `invoice_id` that of the invoice that needs the rate',
+  items: {
+    type: 'object',
+    properties: {
+      type: { type: 'string', enum: ['invoice', 'credit', 'payment', 'expense'] }, id: { type: 'integer' }, number: { type: 'string' },
+      invoice_id: { type: 'integer' }, reason: { type: 'string', enum: ['currency'] },
+    },
+  },
+};
+
 const schemas = {
   ApiError: {
     type: 'object',
@@ -105,6 +118,8 @@ const schemas = {
           'Only in the list and for a single client, only with read right for invoices: open amount across all invoices of the client ' +
           'less credit notes, in the company currency, without drafts, cancelled and pro forma invoices. Negative if the client has a credit.',
       },
+      open_without_rate: { type: 'integer', readOnly: true, description: 'Only in the list: open documents missing in `open_balance` because their exchange rate is missing' },
+      without_rate: { type: 'array', readOnly: true, items: { type: 'object' }, description: 'Only for a single client: `total`, `paid` and `open` per `currency` of the documents without an exchange rate, which are not in the totals' },
       invoice_count: { type: 'integer', readOnly: true, description: 'Only in the list, only with read right for invoices: number of invoices and credit notes (without drafts, cancelled and pro forma invoices)' },
       total_invoiced: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total of all invoices less credit notes in the company currency (without drafts, cancelled and pro forma invoices)' },
       total_paid: { type: 'number', readOnly: true, description: 'Only for a single client, only with read right for invoices: total paid less refunds on credit notes in the company currency (without drafts and cancelled invoices; includes payments on pro forma invoices)' },
@@ -280,7 +295,7 @@ const schemas = {
       status: { type: 'string', enum: ['draft', 'sent', 'viewed', 'partial', 'paid', 'overdue', 'cancelled'] },
       invoice_type: { type: 'string', enum: ['invoice', 'credit', 'proforma'] },
       currency: { type: 'string' },
-      exchange_rate: { type: 'number' },
+      exchange_rate: { type: 'number', description: 'Factor to the company currency. If missing for another currency, 1 is stored: the rate counts as missing and the invoice in no report until it is set (`PUT /api/invoices/{id}/exchange-rate`)' },
       tax_mode: { type: 'string', enum: ['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business'], description: 'If missing: from client and company on the date of supply (otherwise the invoice date). Every mode except `standard` sets the tax rates to 0. `small_business` = exemption under § 19 UStG' },
       discount: { type: 'number' },
       is_amount_discount: { type: 'boolean' },
@@ -445,7 +460,13 @@ const schemas = {
       amount: { type: 'number' },
       tax_amount: { type: 'number' },
       expense_date: { type: 'string', format: 'date' },
-      currency: { type: 'string' },
+      currency: { type: 'string', description: 'Default: the currency of the company' },
+      base_amount: {
+        type: 'number',
+        nullable: true,
+        description: 'Only for another currency: `amount` in the currency of the company, as on the bank statement; the tax is converted in proportion. While it is missing, the expense counts in no report and is named in `skipped`. ' +
+          'Changing `amount` or `currency` without it empties it. Ignored (null) for the currency of the company',
+      },
       notes: { type: 'string' },
       billable: { type: 'boolean' },
       document_number: { type: 'string', description: 'Document number (the vendor\'s invoice number)' },
@@ -765,6 +786,7 @@ const schemas = {
         description: 'The last 12 months, starting no later than January of the current year. A series is `null` in every month without the read rights it needs: `reports` for both, plus `invoices` and `payments` for `revenue` and `expenses` for `expenses`',
         items: { type: 'object', properties: { month: { type: 'string', example: '2026-10' }, revenue: { type: 'number', nullable: true }, expenses: { type: 'number', nullable: true } } },
       },
+      skipped: SKIPPED,
       recentInvoices: {
         type: 'array',
         items: {
@@ -1594,13 +1616,14 @@ paths['/api/pay/webhook/{id}/{key}'] = {
 crud('/api/expenses', 'Expenses', {
   input: 'ExpenseInput',
   model: 'Expense',
-  query: [...listParams, q('category', 'Category'), q('billable', 'Billable (true/false)'), q('receipt', '`missing`: only expenses without a receipt', { type: 'string', enum: ['missing'] })],
+  query: [...listParams, q('category', 'Category'), q('billable', 'Billable (true/false)'), q('receipt', '`missing`: only expenses without a receipt', { type: 'string', enum: ['missing'] }), q('rate', '`missing`: only expenses in another currency without `base_amount`', { type: 'string', enum: ['missing'] })],
   paged: true,
   getOne: false,
   sync: true,
   // Deviation: here `total` is the sum of the hits, the number is in `count`
   listExtra: {
-    total: { type: 'number', description: 'Sum of the amounts of all matches (not the count)' },
+    total: { type: 'number', description: 'Sum of the amounts of all matches in the company currency (not the count)' },
+    without_rate: { type: 'integer', description: 'Matches missing in `total`: another currency without `base_amount`' },
     count: { type: 'integer', description: 'Number of all matches' },
   },
 });
@@ -1625,6 +1648,7 @@ paths['/api/expenses/einvoice'] = {
               category: { type: 'string', description: 'Category of the expense (see `/api/expenses/meta`)' },
               notes: { type: 'string', description: 'Note; empty = automatic from invoice number, due date and line items' },
               payment_date: { type: 'string', format: 'date', description: 'Day of payment; empty = not paid yet' },
+              base_amount: { type: 'number', description: 'Total in the company currency, for an invoice in another one; negative for a credit note' },
             },
           },
         },
@@ -1896,6 +1920,25 @@ paths['/api/invoices/{id}/xrechnung/check'] = {
         }
       ),
       404: ERR('Invoice not found'),
+    },
+  },
+};
+paths['/api/invoices/{id}/exchange-rate'] = {
+  put: {
+    tags: ['Invoices'],
+    summary: 'Set the exchange rate of an invoice or credit note in another currency',
+    description:
+      'Also after it was issued or paid, because the rate is not on the document. It decides what the amounts are worth in the company currency in every report. ' +
+      'The credit note of an invoice gets the same rate, and the other way round. ' +
+      'The days of the invoice, of the supply and of all payments must not be in the locked period. A rate of exactly 1 is refused: it means that the rate is missing.',
+    parameters: [p('id')],
+    requestBody: jsonBody({ type: 'object', required: ['exchange_rate'], properties: { exchange_rate: { type: 'number', example: 0.9137, description: 'Factor to the company currency, six decimals' } } }, true),
+    responses: {
+      200: out('Invoice', one(ref('Invoice'))),
+      400: ERR('Rate not greater than 0, exactly 1, or the invoice is in the company currency'),
+      404: ERR('Invoice not found'),
+      409: ERR('Invoice cancelled'),
+      423: ERR('Period locked'),
     },
   },
 };
@@ -2175,7 +2218,7 @@ paths['/api/portal/login'] = {
     responses: { 200: out('Signed in (`client`), company selection (`choose`) or code required (`totp_required`)'), 401: ERR('Wrong credentials or code') },
   },
 };
-paths['/api/portal/summary'] = { get: { tags: ['Customer portal'], summary: 'Overview (balance, open)', security: [], responses: { 200: out('OK') } } };
+paths['/api/portal/summary'] = { get: { tags: ['Customer portal'], summary: 'Overview (balance, open) in the company currency; `without_rate`: the sums per currency of documents without an exchange rate, not contained in the others', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/invoices'] = { get: { tags: ['Customer portal'], summary: 'Invoices of the client', description: '`payable` is what the client still has to pay: the open amount less issued credit notes, 0 for credit notes and pro forma invoices.', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/quotes'] = { get: { tags: ['Customer portal'], summary: 'Quotes of the client', security: [], responses: { 200: out('OK') } } };
 paths['/api/portal/quotes/{id}/accept'] = {
@@ -2325,6 +2368,10 @@ paths['/api/reports/sales-by-client'].get.description =
   'Issued invoices less credit notes in the company currency, without drafts and pro forma invoices. `invoice_count` does not include credit notes. Invoices taken over from another program are left out, a credit note for one counts.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
 
+for (const ep of ['profit-loss', 'aged-receivables', 'tax-summary', 'sales-by-client', 'expenses-by-category']) {
+  paths[`/api/reports/${ep}`].get.responses[200] = out('Report', one({ type: 'object', properties: { skipped: SKIPPED }, additionalProperties: true }));
+}
+
 const CashBasisRow = {
   type: 'object',
   properties: {
@@ -2370,7 +2417,7 @@ paths['/api/reports/cash-basis'] = {
             },
           },
           asset_register: { type: 'boolean', description: 'Assets are counted with their depreciation' },
-          skipped: { type: 'array', items: { type: 'object' }, description: 'Not counted: foreign currency without an exchange rate' },
+          skipped: { type: 'array', items: { type: 'object' }, description: 'Not counted: foreign currency without an exchange rate or converted amount' },
           currency: { type: 'string' },
         },
       }),
@@ -2433,6 +2480,7 @@ paths['/api/reports/vat-return'] = {
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
               legacy: { type: 'object', description: 'Invoices from another program whose VAT of the period belongs there in full or in part: `count` and at most 10 `numbers`' },
               reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
+              foreign_input_tax: { type: 'array', items: { type: 'string' }, description: 'Converted expenses in another currency whose tax is in code 66: only German VAT belongs there' },
               small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
             },
           },
@@ -2506,7 +2554,7 @@ const runParams = [
   q('limit', 'Page size (max. 5000)', { type: 'integer' }),
   q('offset', 'Offset', { type: 'integer' }),
 ];
-const RunResult = out('Result: data (rows), total, limit, offset, columns, totals (totals row), truncated, mode (grouped|detail), definition');
+const RunResult = out('Result: data (rows), total, limit, offset, columns, totals (totals row), truncated, mode (grouped|detail), definition, skipped (documents without an amount because the exchange rate is missing, as in the other reports)');
 const NOT_FOUND_SAVED = ERR('Report not found');
 paths['/api/reports/builder/meta'] = {
   get: { tags: ['Reports'], summary: 'Report builder: fields, operators and limits per data source', responses: { 200: out('OK') } },

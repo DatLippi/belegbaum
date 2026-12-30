@@ -40,6 +40,7 @@ const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { round } = require('./utils');
 const assetRegister = require('./assets');
 const { inYear, yearOf } = require('./depreciation');
+const { INVOICE_NO_RATE, converted, rateMissing } = require('./companyCurrency');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/';
 
@@ -172,9 +173,6 @@ function expenseYear(expense) {
   return expense.category === VAT_PAYMENT && paid.slice(5) <= '01-10' ? year - 1 : year;
 }
 
-/** Amounts in a foreign currency without an exchange rate cannot be added up. */
-const foreign = (company, currency, rate = 1) => !!currency && currency !== (company.currency || 'EUR') && Number(rate) === 1;
-
 /**
  * The report from payments and expenses that are already loaded.
  * @param {any} company
@@ -209,7 +207,7 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
     if (id) paidBefore.set(id, { paid: round(before.paid + Number(p.amount)), discount: round(before.discount + Number(p.cash_discount || 0)) });
     if (Number(p.date.slice(0, 4)) !== year) continue;
     const doc = { type: 'payment', id: p.id, date: p.date, number: p.invoice ? p.invoice.number : p.number, name: p.name || '', category: '' };
-    if (p.invoice && foreign(company, p.invoice.currency, p.invoice.exchange_rate)) {
+    if (p.invoice && rateMissing(company.currency, p.invoice.currency, p.invoice.exchange_rate)) {
       skipped.push({ type: 'payment', id: p.id, number: doc.number, reason: 'currency' });
       continue;
     }
@@ -219,16 +217,18 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
     for (const e of sold ? saleEntries(received) : received) entries.push({ ...doc, ...e });
   }
 
-  for (const e of expenses) {
-    const number = e.document_number || '';
-    const counted = expenseYear(e);
-    if (counted === null && Number(String(e.expense_date).slice(0, 4)) <= year) {
+  for (const stored of expenses) {
+    // In the company currency, null while the converted amount is missing
+    const e = converted(stored, company.currency);
+    const number = stored.document_number || '';
+    const counted = expenseYear(stored);
+    if (counted === null && Number(String(stored.expense_date).slice(0, 4)) <= year) {
       notices.payment_open.count++;
-      if (!foreign(company, e.currency)) notices.payment_open.total = round(notices.payment_open.total + Number(e.amount));
+      if (e) notices.payment_open.total = round(notices.payment_open.total + Number(e.amount));
     }
     if (counted !== year) continue;
-    if (foreign(company, e.currency)) {
-      skipped.push({ type: 'expense', id: e.id, number: number || e.vendor || String(e.id), reason: 'currency' });
+    if (!e) {
+      skipped.push({ type: 'expense', id: stored.id, number: number || stored.vendor || String(stored.id), reason: 'currency' });
       continue;
     }
     const date = paidOn(e);
@@ -319,7 +319,7 @@ async function cashBasis(company, year) {
   }));
   // Ten days into the next year: VAT payments that still belong to this one
   const expenses = await db.all(
-    `SELECT id, vendor, category, amount, tax_amount, expense_date, payment_date, payment_open, currency, document_number
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, payment_date, payment_open, currency, base_amount, document_number
      FROM expenses
      WHERE company_id=? AND ((payment_open AND expense_date <= ?) OR (NOT payment_open AND COALESCE(payment_date, expense_date) BETWEEN ? AND ?))
      ORDER BY COALESCE(payment_date, expense_date), id`,
@@ -327,8 +327,8 @@ async function cashBasis(company, year) {
   );
   const assets = company.asset_register ? await assetRegister.load(company.id) : [];
   const legacy = await db.get(
-    `SELECT COUNT(*)::int AS count, ROUND(COALESCE(SUM(legacy_paid * exchange_rate), 0), 2) AS total FROM invoices
-     WHERE company_id=? AND legacy_paid > 0 AND status <> 'cancelled' AND invoice_date <= ? AND legacy_since >= ?`,
+    `SELECT COUNT(*)::int AS count, ROUND(COALESCE(SUM(i.legacy_paid * i.exchange_rate) FILTER (WHERE NOT ${INVOICE_NO_RATE}), 0), 2) AS total FROM invoices i
+     WHERE i.company_id=? AND i.legacy_paid > 0 AND i.status <> 'cancelled' AND i.invoice_date <= ? AND i.legacy_since >= ?`,
     company.id, to, from
   );
   return { ...buildReport(company, year, { payments, expenses, assets, legacy: { count: legacy.count, total: Number(legacy.total) } }), asset_register: !!company.asset_register };

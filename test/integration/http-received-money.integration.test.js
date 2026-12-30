@@ -113,6 +113,19 @@ test('a paid invoice cancelled by an earlier version counts in every report', op
   assert.equal((await cancel(inv.id)).status, 200, 'cancelled stays cancelled');
 });
 
+test('money on a cancelled invoice in another currency is named until it has a rate', opts, async () => {
+  const usd = await invoice(100, { currency: 'USD' });
+  ok(await pay(119, { invoice_id: usd.id }), 201);
+  await db.run("UPDATE invoices SET status='cancelled' WHERE id=?", usd.id);
+  assert.equal(await received(), 0);
+  for (const path of ['/api/reports/profit-loss?year=2026', '/api/reports/cash-basis?year=2026', '/api/dashboard']) {
+    assert.equal(ok(await a.get(path)).skipped.length, 1, path);
+  }
+  ok(await a.put(`/api/invoices/${usd.id}/exchange-rate`, { exchange_rate: 0.5 }));
+  assert.equal((await load(usd.id)).status, 'cancelled');
+  assert.equal(await received(), 59.5);
+});
+
 test('a payment that fits no open invoice is refused and records nothing', opts, async () => {
   const none = await pay(119);
   assert.deepEqual([none.status, none.data.code, none.data.unallocated], [409, 'unallocated', 119]);

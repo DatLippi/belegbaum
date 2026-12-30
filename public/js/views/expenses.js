@@ -3,6 +3,7 @@ import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, empt
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { mountReceipts } from '../receipts.js';
+import { currencyOptions, isForeign } from '../currency.js';
 import { bindVatCase, showsVatCase, vatCaseFields } from '../vatCase.js';
 import '../i18n/locales/expenses.js';
 
@@ -56,6 +57,11 @@ function dayAfter(iso) {
   return todayIso(new Date(y, m - 1, d + 1));
 }
 
+/** Field for what an expense in another currency cost in that of the company. */
+const baseField = (value, company, { hidden = false, credit = false } = {}) => html`<div class="field" data-base style="grid-column:span 2" ${hidden ? 'hidden' : ''}>
+    <label for="exp-base">${at('currency.base', { to: company.currency })}</label><input type="number" step="0.01" id="exp-base" name="base_amount" aria-describedby="exp-base-hint" value="${value ?? ''}">
+    <small class="muted" id="exp-base-hint">${at('currency.base_hint')}${credit ? ` ${at('currency.base_hint_credit')}` : ''}</small></div>`;
+
 function expenseForm(e = {}, clients = [], company = {}) {
   const catOptions = CATEGORIES.map((c) => html`<option value="${c}" ${e.category === c ? 'selected' : ''}>${categoryLabel(c)}</option>`);
   const clientOptions = clients.map((c) => html`<option value="${c.id}" ${String(c.id) === String(e.client_id) ? 'selected' : ''}>${c.name}</option>`);
@@ -73,6 +79,10 @@ function expenseForm(e = {}, clients = [], company = {}) {
         <div class="field"><label>${at('expenses.form.amount')}</label><input type="number" step="0.01" name="amount" value="${e.amount ?? ''}" required></div>
         <div class="field"><label>${at('expenses.form.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="${e.tax_amount ?? 0}"></div>
       </div>
+      <div class="form-row-3">
+        <div class="field"><label for="exp-currency">${at('common.field.currency')}</label><select id="exp-currency" name="currency">${currencyOptions(e.currency, company.currency)}</select></div>
+        ${baseField(e.base_amount, company, { hidden: !isForeign(company.currency, e.currency) })}
+      </div>
       ${showsVatCase(company, e) ? vatCaseFields(e) : ''}
       ${showMethod ? html`<div class="form-row">${paid}${method}</div>` : paid}
       <div class="form-row-3">
@@ -87,22 +97,25 @@ function expenseForm(e = {}, clients = [], company = {}) {
     </form>`;
 }
 
-export async function renderExpenses(container, ctx) {
+export async function renderExpenses(container, ctx, { rate = '' } = {}) {
   const cur = ctx.company.currency;
   const lock = ctx.company.lock_date ? String(ctx.company.lock_date).slice(0, 10) : '';
   // Receipts can only be added after the lock date, so only those are listed as missing
   const missingFilter = `receipt=missing${lock ? `&from=${dayAfter(lock)}` : ''}`;
   let q = '';
   let onlyMissing = false;
+  // From the note in a report: expenses in another currency without the converted amount
+  let noRate = rate === 'missing';
   const clients = (await api.get('/clients')).data;
 
   const draw = async () => {
     container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
-    const query = [q ? `q=${encodeURIComponent(q)}` : '', onlyMissing ? missingFilter : ''].filter(Boolean).join('&');
-    const [res, missing, drafts] = await Promise.all([
+    const query = [q ? `q=${encodeURIComponent(q)}` : '', onlyMissing ? missingFilter : '', noRate ? 'rate=missing' : ''].filter(Boolean).join('&');
+    const [res, missing, drafts, unconverted] = await Promise.all([
       api.get(`/expenses${query ? `?${query}` : ''}`),
       api.get(`/expenses?${missingFilter}&limit=1`),
       api.get('/expenses/drafts'),
+      api.get('/expenses?rate=missing&limit=1'),
     ]);
     const rows = res.data;
     const open = (expense, opts = {}) => openExpenseModal(expense, clients, draw, { lock, company: ctx.company, ...opts });
@@ -111,8 +124,9 @@ export async function renderExpenses(container, ctx) {
       <div class="toolbar">
         <input class="search" id="exp-search" placeholder="${at('expenses.list.search_ph')}" value="${q}">
         <div class="pill-tabs">
-          <button data-receipts="all" class="${onlyMissing ? '' : 'active'}" aria-pressed="${!onlyMissing}">${at('expenses.list.all')}</button>
+          <button data-receipts="all" class="${onlyMissing || noRate ? '' : 'active'}" aria-pressed="${!onlyMissing && !noRate}">${at('expenses.list.all')}</button>
           <button data-receipts="missing" class="${onlyMissing ? 'active' : ''}" aria-pressed="${onlyMissing}">${at('expenses.list.missing', { count: missing.count })}</button>
+          ${unconverted.count || noRate ? html`<button data-receipts="rate" class="${noRate ? 'active' : ''}" aria-pressed="${noRate}">${at('expenses.list.no_rate', { count: unconverted.count })}</button>` : ''}
         </div>
         <div style="flex:1"></div>
         <span class="chip">${at('expenses.list.total')} <strong>${money(res.total, cur)}</strong></span>
@@ -142,13 +156,15 @@ export async function renderExpenses(container, ctx) {
                 ${e.receipt_missing && onlyMissing ? html` <button class="badge draft" data-receipt="${e.id}">${at('expenses.list.receipt_add')}</button>` : ''}</td>
               <td>${e.category ? html`<span class="badge neutral">${categoryLabel(e.category)}</span>` : ''}</td>
               <td>${e.client_name || '–'}</td>
-              <td class="num">${money(e.tax_amount, cur)}</td>
-              <td class="num">${money(e.amount, cur)}</td>
+              <td class="num">${money(e.tax_amount, e.currency || cur)}</td>
+              <td class="num">${money(e.amount, e.currency || cur)}${!isForeign(cur, e.currency) ? '' : e.base_amount === null
+                ? html`<br><button class="badge draft" data-edit="${e.id}">${at('currency.base_missing', { to: cur })}</button>`
+                : html`<br><span class="muted">${money(e.base_amount, cur)}</span>`}</td>
               <td class="right">
                 <button class="btn ghost sm" data-edit="${e.id}">${icon('edit', at('common.action.edit'))}</button>
                 <button class="btn ghost sm" data-del="${e.id}">${icon('trash', at('common.action.delete'))}</button>
               </td>
-            </tr>`) : html`<tr><td colspan="7">${onlyMissing ? emptyState(at('expenses.list.missing_none')) : emptyState(at('expenses.list.empty'), {
+            </tr>`) : html`<tr><td colspan="7">${noRate ? emptyState(at('expenses.list.no_rate_none')) : onlyMissing ? emptyState(at('expenses.list.missing_none')) : emptyState(at('expenses.list.empty'), {
             illustration: 'expense',
             valueProp: at('common.empty.value.expenses'),
             actionHtml: html`<button class="btn primary" id="new-exp-empty">${icon('plus')} ${at('expenses.list.new')}</button>`,
@@ -166,6 +182,7 @@ export async function renderExpenses(container, ctx) {
     $$('[data-receipts]', container).forEach((b) => {
       b.onclick = () => {
         onlyMissing = b.dataset.receipts === 'missing';
+        noRate = b.dataset.receipts === 'rate';
         draw();
       };
     });
@@ -188,7 +205,7 @@ export async function renderExpenses(container, ctx) {
     fileInput.onchange = () => {
       const file = fileInput.files && fileInput.files[0];
       fileInput.value = '';
-      if (file) previewEinvoice(file, draw);
+      if (file) previewEinvoice(file, draw, ctx.company);
     };
     $$('[data-einvoice]', container).forEach((b) => {
       b.onclick = () => showEinvoice(rows.find((r) => r.id === Number(b.dataset.einvoice)));
@@ -243,7 +260,7 @@ function einvoiceDetails(inv) {
 }
 
 /** Read a file (preview without saving), then confirm → expense, vendor and archived original. */
-async function previewEinvoice(file, onSaved) {
+async function previewEinvoice(file, onSaved, company) {
   const form = new FormData();
   form.append('file', file);
   let preview;
@@ -270,6 +287,7 @@ async function previewEinvoice(file, onSaved) {
           <div class="field"><label for="einvoice-paid">${at('expenses.form.paid')}</label><input type="date" id="einvoice-paid" name="payment_date" aria-describedby="einvoice-paid-hint">
             <small class="muted" id="einvoice-paid-hint">${at('expenses.form.paid_hint')}</small></div>
         </div>
+        ${isForeign(company.currency, inv.currency) ? baseField('', company, { credit: inv.is_credit }) : ''}
         <div class="field"><label>${at('expenses.form.notes')}</label><textarea name="notes" rows="2">${expense.notes}</textarea></div>
       </form>`,
     footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-import ${duplicate ? 'disabled' : ''}>${at('expenses.preview.import')}</button>`,
@@ -284,6 +302,7 @@ async function previewEinvoice(file, onSaved) {
         commit.append('category', data.category || '');
         commit.append('notes', data.notes || '');
         commit.append('payment_date', data.payment_date || '');
+        if (data.base_amount) commit.append('base_amount', String(data.base_amount));
         try {
           const res = (await api.upload('/expenses/einvoice', commit)).data;
           toast(res.vendor.created
@@ -348,6 +367,20 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
         onChange: (count) => { noReceipt.hidden = count > 0 || !!(expense && expense.einvoice); },
         onRemoved: onSaved,
       });
+      const currency = /** @type {HTMLSelectElement} */ (body.querySelector('[name=currency]'));
+      const base = /** @type {HTMLElement} */ (body.querySelector('[data-base]'));
+      const baseInput = /** @type {HTMLInputElement} */ (base.querySelector('input'));
+      const amount = /** @type {HTMLInputElement} */ (body.querySelector('[name=amount]'));
+      // The stored conversion belongs to the stored amount and currency: with another one it has to be entered again
+      let stale = isEdit && baseInput.value !== '';
+      baseInput.oninput = () => { stale = false; };
+      const dropStale = () => {
+        if (!stale || (Number(amount.value) === Number(expense.amount) && currency.value === String(expense.currency).toUpperCase())) return;
+        baseInput.value = '';
+        stale = false;
+      };
+      amount.onchange = dropStale;
+      currency.onchange = () => { base.hidden = !isForeign(company.currency, currency.value); dropStale(); };
       // As long as nobody stated a payment day, the suggestion follows the document date
       let follow = isEdit ? !expense.payment_date && !expense.payment_open : !draft;
       paid.onchange = () => { follow = false; };
@@ -363,6 +396,7 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
         data.no_receipt = form.querySelector('[name=no_receipt]').checked;
         if (data.vat_case_rate) data.vat_case_rate = Number(data.vat_case_rate);
         if (!data.client_id) data.client_id = null;
+        data.base_amount = isForeign(company.currency, data.currency) && data.base_amount ? Number(data.base_amount) : null;
         if (!data.payment_date) data.payment_date = null;
         save.disabled = true;
         await receipts.ready();
@@ -370,7 +404,12 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
         if (noReceipt.hidden) delete data.no_receipt;
         const first = !saved;
         try {
-          if (saved) saved = (await api.put(`/expenses/${saved.id}`, changedFields(saved, data))).data;
+          if (saved) {
+            const changes = changedFields(saved, data);
+            // It belongs to amount and currency: with a new one of them the server wants it again
+            if ('amount' in changes || 'currency' in changes) changes.base_amount = data.base_amount;
+            saved = (await api.put(`/expenses/${saved.id}`, changes)).data;
+          }
           else if (draft && receipts.draftFiles().length) saved = (await api.post(`/expenses/drafts/${draft.id}/accept`, { ...data, file_ids: receipts.draftFiles() })).data;
           else saved = (await api.post('/expenses', data)).data;
         } catch (e) {

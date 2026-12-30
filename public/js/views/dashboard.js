@@ -4,6 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/dashboard.js';
 import '../i18n/locales/tutorial.js';
 import { tutorialSummary } from './tutorial.js';
+import { skippedNote } from '../currency.js';
 
 export async function renderDashboard(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
@@ -73,7 +74,7 @@ export async function renderDashboard(container, ctx) {
   const payments = d.recentPayments.length
     ? d.recentPayments
         .map(
-          (p) => html`<tr><td class="nowrap"><strong>${p.number}</strong></td><td>${p.client_name}</td><td>${date(p.payment_date)}</td><td class="num">${money(p.amount, cur)}</td></tr>`
+          (p) => html`<tr><td class="nowrap"><strong>${p.number}</strong></td><td>${p.client_name}</td><td>${date(p.payment_date)}</td><td class="num">${money(p.amount, p.currency || cur)}</td></tr>`
         )
     : html`<tr><td colspan="4" class="muted">${at('dashboard.payments.empty')}</td></tr>`;
 
@@ -120,6 +121,8 @@ export async function renderDashboard(container, ctx) {
       <div class="card kpi danger"><div class="label">${at('dashboard.kpi.overdue')}</div><div class="value">${km(k.overdue)}</div><div class="sub">${at('dashboard.kpi.overdue_sub')}</div></div>
       <div class="card kpi success"><div class="label">${at('dashboard.kpi.expenses_year')}</div><div class="value">${km(k.expensesYear)}</div><div class="sub">${at('dashboard.kpi.expenses_month', { amount: km(k.expensesMonth) })}</div></div>
     </div>
+
+    ${skippedNote(d.skipped)}
 
     <div class="dash-grid mt-16">
       <div class="dash-col dash-main">

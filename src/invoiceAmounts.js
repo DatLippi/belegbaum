@@ -1,14 +1,17 @@
 'use strict';
 
+const { INVOICE_NO_RATE } = require('./companyCurrency');
+
 /**
  * How invoices, credit notes and pro forma invoices count in sums, as SQL fragments for `invoices i`.
  *
  * Credit notes are stored with positive amounts and count negative. Drafts, cancelled and pro forma invoices are neither
- * revenue nor open. Sums over several documents are in the company currency (amount × exchange rate of the document).
+ * revenue nor open. Sums over several documents are in the company currency (amount × exchange rate of the document). Documents in
+ * another currency without a rate count in no sum; whoever sums up names them with `withoutRate()` (`src/companyCurrency.js`).
  */
 const INV_SIGN = "(CASE WHEN i.invoice_type='credit' THEN -1 ELSE 1 END)";
-/** Amount column in the company currency, credit notes negative. */
-const invMoney = (col) => `(${INV_SIGN} * i.${col} * i.exchange_rate)`;
+/** Amount column in the company currency, credit notes negative; NULL without an exchange rate, so that `SUM` leaves it out. */
+const invMoney = (col) => `(CASE WHEN ${INVOICE_NO_RATE} THEN NULL ELSE ${INV_SIGN} * i.${col} * i.exchange_rate END)`;
 const NOT_PROFORMA = "COALESCE(i.invoice_type,'invoice') <> 'proforma'";
 /** Documents that count as revenue. */
 const ISSUED = `i.status NOT IN ('draft','cancelled') AND ${NOT_PROFORMA}`;
@@ -29,10 +32,20 @@ const SUMS = `COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),
 const UNASSIGNED = 'SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE client_id=? AND company_id=? AND invoice_id IS NULL';
 
 /**
+ * What `SUMS` leaves out for one client: the same sums over the documents without an exchange rate, one row per currency in that currency
+ * (parameters: client ID, company ID).
+ */
+const WITHOUT_RATE = `
+  SELECT upper(i.currency) AS currency, COALESCE(SUM(${INV_SIGN} * i.total) FILTER (WHERE ${NOT_PROFORMA}),0) AS total,
+         COALESCE(SUM(${INV_SIGN} * i.balance) FILTER (WHERE ${NOT_PROFORMA}),0) AS open, COALESCE(SUM(${INV_SIGN} * i.amount_paid),0) AS paid
+  FROM invoices i WHERE i.client_id=? AND i.company_id=? AND i.status NOT IN ('draft','cancelled') AND ${INVOICE_NO_RATE} GROUP BY 1 ORDER BY 1`;
+
+/**
  * Money received per month of the payment date (one parameter: company ID; append further conditions with AND). `m` is the
- * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice. Every part payment counts in its own month;
+ * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice, without invoices whose rate is missing. Every part payment counts in its own month;
  * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices count, because the
- * money is there (earlier versions could cancel a paid invoice, and an online payment can arrive afterwards). Those without an invoice count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
+ * money is there (earlier versions could cancel a paid invoice, and an online payment can arrive afterwards). Those without an invoice
+ * count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
  * are unknown, so refunds and foreign amounts stay on their document (`assertMovable()`, `src/routes/payments.js`). What was paid on a
  * legacy invoice before the take-over is no payment and does not count. `invoices.paid_at` is no basis for this: it is the moment when
  * the last payment was recorded.
@@ -40,12 +53,12 @@ const UNASSIGNED = 'SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE c
 const receiptsByMonth = (where = '') => `
   SELECT to_char(p.payment_date,'YYYY-MM') AS m, COALESCE(SUM(${INV_SIGN} * p.amount * COALESCE(i.exchange_rate, 1)),0) AS v
   FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
-  WHERE p.company_id=? ${where} GROUP BY 1`;
+  WHERE p.company_id=? AND ${INVOICE_NO_RATE} IS NOT TRUE ${where} GROUP BY 1`;
 
 /**
  * Open items of a company as common table expressions (one parameter: company ID).
  *
- * - `open_docs`: one row per document with `amount` (credit notes negative) in the company currency.
+ * - `open_docs`: one row per document (without those whose exchange rate is missing) with `amount` (credit notes negative) in the company currency.
  * - `allocated`: the same rows with `settled`, the part that cancels out with the invoice of the credit note
  *   (`settles_id`). Several credit notes for one invoice share its open amount.
  * - `open_items`: the amounts by due date. The settled part has the due date of the invoice, so that both cancel out in
@@ -58,7 +71,7 @@ const OPEN_ITEMS = `
     SELECT i.id, i.credit_for_invoice_id, i.due_date, COALESCE(i.due_date, i.invoice_date) AS age_from,
            ${INV_SIGN} * i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount,
            COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate
-    FROM invoices i WHERE i.company_id=? AND ${ISSUED} AND i.status <> 'paid' AND i.balance <> 0
+    FROM invoices i WHERE i.company_id=? AND ${ISSUED} AND i.status <> 'paid' AND i.balance <> 0 AND NOT ${INVOICE_NO_RATE}
   ),
   allocated AS (
     SELECT d.id, d.amount, d.rate, o.id AS settles_id, o.amount AS settles_amount, o.rate AS settles_rate,
@@ -99,4 +112,4 @@ const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COA
     ) n WHERE n.credited IS NOT NULL), i.balance)
   ELSE 0 END)`;
 
-module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, UNASSIGNED, receiptsByMonth, OPEN_ITEMS, PAYABLE };
+module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, UNASSIGNED, WITHOUT_RATE, receiptsByMonth, OPEN_ITEMS, PAYABLE };

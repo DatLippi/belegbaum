@@ -28,6 +28,7 @@ const { invoicesTaxedElsewhere } = require('./vatReturn');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { SELF_ASSESSED } = require('./vatCase');
+const { converted, rateMissing } = require('./companyCurrency');
 const { BUSINESS_TZ, businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
@@ -131,7 +132,7 @@ const NEEDS_VAT_ID = ['datev_account_eu_services', 'datev_account_intra_eu'];
  */
 function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   // The API stores 1 when no rate was given: a foreign amount would be posted as if it were the company currency
-  if (invoice.currency && invoice.currency !== currency && Number(invoice.exchange_rate) === 1) return { reason: 'currency' };
+  if (rateMissing(currency, invoice.currency, invoice.exchange_rate)) return { reason: 'currency' };
   const { groups } = documentGroups(invoice, items);
   const parts = [];
   for (const [rate, g] of groups) {
@@ -167,7 +168,7 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
  * amount per tax rate. The payment itself is not part of the batch.
  */
 function discountBookings(discount, { chart, length, accounts }, currency = 'EUR') {
-  if (discount.currency && discount.currency !== currency && Number(discount.exchange_rate) === 1) return { reason: 'currency' };
+  if (rateMissing(currency, discount.currency, discount.exchange_rate)) return { reason: 'currency' };
   const parts = discount.parts.map((p) => ({ ...revenueKey(discount, Number(p.rate)), gross: round(p.net + p.tax) })).filter((p) => p.gross);
   const blocked = parts.find((p) => p.reason);
   if (blocked) return { reason: blocked.reason };
@@ -201,7 +202,7 @@ async function legacyFees(companyId, from, to) {
 
 /** Booking of such a fee: receivables to the account for 0 %, like the fee on an own invoice. */
 function feeBooking(fee, accounts, currency = 'EUR') {
-  if (fee.currency && fee.currency !== currency && Number(fee.exchange_rate) === 1) return { reason: 'currency' };
+  if (rateMissing(currency, fee.currency, fee.exchange_rate)) return { reason: 'currency' };
   return {
     bookings: [{
       gross: round(Number(fee.fee) * Number(fee.exchange_rate)), account: accounts.datev_account_debit, contra: accounts.datev_account_revenue_zero,
@@ -219,8 +220,9 @@ function feeBooking(fee, accounts, currency = 'EUR') {
  * set: the first goes without a key and is named for review, the second is left out.
  * A small business (§ 19 UStG) cannot deduct input tax (§ 15 (2) UStG): the whole amount without a key.
  */
-function expenseBookings(expense, accounts, currency, smallBusiness = false) {
-  if ((expense.currency || currency) !== currency) return { reason: 'currency' };
+function expenseBookings(stored, accounts, currency, smallBusiness = false) {
+  const expense = converted(stored, currency);
+  if (!expense) return { reason: 'currency' };
   // A tax payment is no cost; the tax adviser posts it from the advance VAT return
   if (expense.category === VAT_PAYMENT) return { reason: 'vat_payment' };
   if (expense.vat_case === 'import_vat') return { reason: 'import_vat' };
@@ -283,7 +285,7 @@ function headerLine(company, period, { chart, length }) {
 
 /**
  * Bookings of the period and the documents that cannot be posted: `skipped` with `type`, `id`, `number` and `reason`
- * (`tax_rate` no DATEV account for the rate, `currency` foreign currency without a rate, `vat_id` EU client without a VAT ID,
+ * (`tax_rate` no DATEV account for the rate, `currency` foreign currency without a rate or converted amount, `vat_id` EU client without a VAT ID,
  * `country` unknown country of the client, `vat_payment` VAT paid to the tax office, `import_vat` import VAT, `total` items do not add up to the total). `review` lists posted documents that the user should check, in the same form. Only issued invoices; no drafts, cancelled or pro forma invoices.
  */
 async function collect(company, query) {
@@ -302,7 +304,7 @@ async function collect(company, query) {
     company.id, period.from, period.to
   );
   const expenses = await db.all(
-    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number, vat_case FROM expenses
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, base_amount, document_number, vat_case FROM expenses
      WHERE company_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date, id`,
     company.id, period.from, period.to
   );
