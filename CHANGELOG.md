@@ -14,6 +14,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   after the take-over do. Dunning deadlines count from the day of the take-over at the earliest. The reports name the invoices they leave out. The dry run shows the total, paid and open amounts to compare with the old program.
   There is no PDF or e-invoice for these invoices, because the original is in the old program. Not included: credit notes, line items and the dates
   of earlier payments (`POST /api/import/legacy_invoices`, ADR-0018). The tax treatment is a preview, not reviewed by a tax adviser.
+- A guide in German for people who switch from another invoicing program: what to save before you cancel, how long to keep it, and how
+  clients, products and invoices move by CSV (`docs/anleitungen/rechnungsprogramm-wechseln.md`).
 
 ### Changed
 
