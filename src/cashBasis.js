@@ -40,7 +40,7 @@ const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { round } = require('./utils');
 const assetRegister = require('./assets');
 const { inYear, yearOf } = require('./depreciation');
-const { INVOICE_NO_RATE, converted, rateMissing } = require('./companyCurrency');
+const { INVOICE_NO_RATE, atRate, converted, rateMissing } = require('./companyCurrency');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/';
 
@@ -67,7 +67,7 @@ const FORMS = {
 /** The form of the year comes out after this version, if at all: the ministry publishes it in late summer of the year. */
 const formPending = (year) => year > Math.max(...Object.keys(FORMS).map(Number));
 
-/** Field codes in the order of the form. `unassigned`: a payment without an invoice, so nobody knows its VAT. */
+/** Field codes in the order of the form. `unassigned`: a payment without an issued invoice, so nobody knows its VAT. */
 const INCOME_CODES = ['111', '112', '103', '140', '141', '102', 'unassigned'];
 const EXPENSE_CODES = ['100', '110', '131', '130', '134', '132', '137', '135', '150', '280', '221', '281', '194', '223', '228', '229', '224', '185', '186', '183', '175', '146'];
 
@@ -107,11 +107,19 @@ function paymentParts(invoice, items, before, after) {
   });
 }
 
+/** Only an issued invoice or credit note says how much VAT a payment contains; a pro forma invoice does not. Same rule as in the VAT return. */
+const saysVat = (invoice) => invoice.invoice_type !== 'proforma' && !['draft', 'cancelled'].includes(invoice.status);
+
 /** Entries (field code, amount) of a payment received. A paid out credit note is a negative receipt. */
 function incomeEntries(company, payment, before = { paid: 0, discount: 0 }) {
   const { invoice, items } = payment;
   if (!invoice) return [{ code: isSmallBusiness(company, payment.date) ? '111' : 'unassigned', amount: round(payment.amount) }];
   const after = { paid: round(before.paid + payment.amount), discount: round(before.discount + Number(payment.cash_discount || 0)) };
+  if (!saysVat(invoice)) {
+    const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
+    const amount = round(atRate(after.paid, factor) - atRate(before.paid, factor));
+    return [{ code: isSmallBusiness(company, payment.date) ? '111' : 'unassigned', amount }];
+  }
   const parts = paymentParts(invoice, items, before, after);
   if (invoice.tax_mode === 'small_business' || isSmallBusiness(company, decisiveDate(invoice))) {
     const amount = round(parts.reduce((s, p) => s + p.net + p.tax, 0));
@@ -126,6 +134,7 @@ function incomeEntries(company, payment, before = { paid: 0, discount: 0 }) {
 
 /** A sale of assets: everything except the VAT belongs in the line for sold assets. */
 function saleEntries(entries) {
+  if (entries.some((e) => e.code === 'unassigned')) return entries;
   const vat = entries.filter((e) => e.code === '140');
   const amount = round(entries.reduce((s, e) => s + (e.code === '140' ? 0 : e.amount), 0));
   return [{ code: '102', amount }, ...vat].filter((e) => e.amount);
@@ -294,7 +303,7 @@ async function cashBasis(company, year) {
   // Payment, invoice and items in one statement: an edit saved in between must not mix old and new amounts
   const rows = await db.all(
     `SELECT p.id, p.number, p.payment_date, p.amount, p.cash_discount, c.name AS client_name,
-            i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.exchange_rate, i.discount_total, i.total, i.currency, i.tax_mode,
+            i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.status, i.exchange_rate, i.discount_total, i.total, i.currency, i.tax_mode,
             i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id, i.legacy_paid,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)

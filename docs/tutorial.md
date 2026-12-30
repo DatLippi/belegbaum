@@ -317,6 +317,8 @@ Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen
    das betrifft. Die Kennzahlen für das Finanzamt mit der Zuordnung nach Leistung nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
    Gutschriften mindern Umsatz und offene Posten. In den offenen Posten steht eine Gutschrift mit negativem Betrag bei ihrer Rechnung.
    Hatte der Kunde schon bezahlt, schuldest du ihm das Geld, bis du die Rückzahlung als Zahlung auf der Gutschrift erfasst.
+   Unter den schon bezahlten Betrag lässt sich eine ausgestellte Rechnung nicht verringern: Schreib über die Differenz eine Gutschrift und
+   erfass die Rückzahlung darauf. Aus früheren Versionen kann es solche Rechnungen geben; was du dem Kunden dafür schuldest, steht bei den offenen Posten.
    Entwürfe und Proforma-Rechnungen zählen nicht mit.
    „Gewinn & Verlust“ und das Diagramm im Dashboard zählen jede Zahlung in dem Monat, in dem das Geld einging. Es gilt das
    Zahlungsdatum, das du einträgst, auch wenn du die Zahlung erst später erfasst. Teilzahlungen zählen einzeln, auch solche auf
@@ -442,6 +444,8 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
   vor allem Belege rund um den Jahreswechsel, und zwar bevor du das Jahr sperrst: Danach bleibt es beim Belegdatum. Offene
   Ausgaben zählen nicht mit. Du kannst sie auch nach der Sperre als bezahlt eintragen, mit einem Datum nach dem Sperrdatum.
 - **Mit Umsatzsteuer:** Einnahmen und Ausgaben stehen netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer haben eigene Zeilen.
+- **Geld ohne ausgestellte Rechnung:** Zahlungen ohne Rechnung, auf eine Proforma-Rechnung oder auf eine stornierte Rechnung stehen
+  brutto in einer eigenen Zeile. Wie viel Umsatzsteuer darin steckt, sagt erst eine Rechnung. Die Voranmeldung nennt dieselben Zahlungen als Hinweis.
 - **Zahlungen ans Finanzamt:** Trag deine Umsatzsteuer-Vorauszahlungen als Ausgabe mit der Kategorie „Umsatzsteuer ans
   Finanzamt“ ein, Erstattungen mit Minus. Was zwischen dem 1. und 10. Januar fließt, rechnet Belegbaum zum alten Jahr. Richtig
   ist das nur, wenn der Betrag auch in diesen Tagen fällig war. Eine verspätete Zahlung ordnest du selbst dem neuen Jahr zu.

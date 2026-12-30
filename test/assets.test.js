@@ -260,6 +260,13 @@ test('EÜR: sale on an invoice goes to the line for sold assets, its VAT does no
   assert.deepEqual(report({ assets: [{ ...sold, disposal_invoice_id: null }] }).notices.sold_without_invoice, ['Gerät']);
 });
 
+test('EÜR: money on a cancelled invoice for a sold asset stays money without an issued invoice', () => {
+  const invoice = { id: 77, number: 'RE-77', invoice_type: 'invoice', status: 'cancelled', exchange_rate: 1, currency: 'EUR', tax_mode: 'standard', invoice_date: '2026-06-01', discount_total: 0 };
+  const payment = { id: nextId++, number: 'ZA', date: '2026-06-10', amount: 595, name: 'K', invoice, items: [{ line_total: 500, tax_rate: 19 }] };
+  const sold = asset({ acquired_on: '2025-01-01', disposed_on: '2026-06-01', disposal_kind: 'sold', disposal_invoice_id: 77 });
+  assert.deepEqual(amounts(report({ payments: [payment], assets: [sold] }).income), { unassigned: 595 });
+});
+
 test('EÜR: an asset withdrawn for private use counts with its value on that day', () => {
   const a = asset({ acquired_on: '2025-01-01', disposed_on: '2026-06-30', disposal_kind: 'withdrawn', disposal_value: 650 });
   const r = report({ assets: [a] });

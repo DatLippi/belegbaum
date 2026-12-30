@@ -99,6 +99,7 @@ test('invoices that cannot be posted are named, not guessed', () => {
   assert.deepEqual(datev.invoiceBookings(invoice(120), [item(100, 20)], accounts), { reason: 'tax_rate' });
   assert.deepEqual(datev.invoiceBookings(invoice(500), [item(100, 19)], accounts), { reason: 'total' });
   assert.deepEqual(datev.invoiceBookings(invoice(500), [], accounts), { reason: 'total' });
+  assert.deepEqual(datev.invoiceBookings({ ...invoice(500), currency: 'CHF', exchange_rate: 1.05 }, [item(100, 19)], accounts), { reason: 'total' });
   const zero = (extra) => datev.invoiceBookings(invoice(100, extra), [item(100, 0)], accounts);
   assert.deepEqual(zero({ tax_mode: 'intra_eu' }), { reason: 'vat_id' });
   assert.deepEqual(zero({ tax_mode: 'reverse_charge', client_country: 'Österreich' }), { reason: 'vat_id' });

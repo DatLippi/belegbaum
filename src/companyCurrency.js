@@ -29,6 +29,15 @@ function converted(expense, companyCurrency) {
   return { ...expense, amount: base, tax_amount: amount ? round((Number(expense.tax_amount || 0) * base) / amount) : 0 };
 }
 
+/**
+ * An amount at the exchange rate of its document, in whole cents. Halves are rounded away from zero, exactly as `ROUND(amount * rate, 2)`
+ * does in PostgreSQL, so that all reports show the same cent and an invoice and its credit note cancel out.
+ */
+function atRate(amount, rate) {
+  const value = Math.round(Number(amount) * 100) * Math.round(Number(rate) * 1e6);
+  return (Math.sign(value) * Math.round(Math.abs(value) / 1e6)) / 100 + 0;
+}
+
 /* --- The same as SQL, for `invoices i` and `expenses e` --- */
 
 /** The list of companies does not depend on the row, so PostgreSQL reads it once per query. */
@@ -86,6 +95,6 @@ function readBaseAmount(companyCurrency, expense, value) {
 }
 
 module.exports = {
-  isForeign, rateMissing, converted, withoutRate, readBaseAmount,
+  isForeign, rateMissing, atRate, converted, withoutRate, readBaseAmount,
   INVOICE_NO_RATE, EXPENSE_NO_RATE, EXPENSE_AMOUNT, EXPENSE_TAX,
 };

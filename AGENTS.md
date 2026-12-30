@@ -85,6 +85,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 5d. Every sum over invoices, payments or expenses is in the company currency and goes through `src/companyCurrency.js` (`converted()`, or
    `EXPENSE_AMOUNT` and `INVOICE_NO_RATE` in SQL; `invMoney()` and `receiptsByMonth()` already do). Documents without a rate or
    converted amount count nowhere and are named in `skipped` (`withoutRate()`). *Reason:* 100 USD taken as 100 EUR give a wrong profit.
+5e. Convert a document once, in whole cents: `atRate()` in JavaScript, `invMoney()` and `RECEIPT` in SQL, `convertedGroups()` per tax rate. After
+   changes to a report run `npm run test:sequences`; where two reports may differ, the rule belongs into its `compare()`. *Reason:* amounts
+   rounded in different places differ by cents, and nobody trusts two pages that disagree.
 6. Document change → `archive.archiveDocument()`, deletion → `archiveDeletion()`, received e-invoice → `archiveOriginal()`,
    action → `utils.log()` (log and chain link atomically). After changes to `archive.js` or `utils.log()`,
    `GET /api/audit/verify?deep=1` must return `ok: true`.
@@ -186,6 +189,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `npm run check` | TypeScript (`checkJs`, `noEmit`), ESLint and the language check (rule 1), warning-free | none; before every commit, the CI enforces it |
 | `npm test` | unit tests; integration tests are skipped without a test database | none |
 | `npm run test:integration` | creates `belegbaum_test` and 4 copies and runs all tests in parallel, including database and HTTP tests | PostgreSQL and a `psql` with admin rights (`BELEGBAUM_ADMIN_PSQL`, default `sudo -u postgres psql`) |
+| `npm run test:sequences` | random sequences of transactions, after each of them all reports have to agree (`BELEGBAUM_SEQUENCES`, default 1000, and `BELEGBAUM_SEED`); `test:integration` runs 25 of them | as above; about 2 seconds per sequence |
 | `npm run smoke` | API smoke test with security checks against a running server | `npm run db:migrate`, `npm run seed`, `npm start` |
 | `npm run test:ui` | interface routes in jsdom, XSS probe, double escaping | a running server with demo data |
 | `npm run validate:einvoice` | XRechnung and ZUGFeRD against XSD, Schematron, PDF/A-3 | Java 11+, network (loads the Mustang validator) |

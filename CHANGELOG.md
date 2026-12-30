@@ -18,6 +18,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   invoice. The credit note of an invoice always gets the same rate. API: `PUT /api/invoices/{id}/exchange-rate`.
 - Advance VAT return (preview): expenses in another currency whose tax counts as input tax are named, because only German VAT can be deducted
   there. API: `notices.foreign_input_tax`.
+- Tests: random but repeatable sequences of transactions (issue, pay, change or delete a payment, credit, cancel, remind, deposits, foreign currency), after which
+  all reports have to agree to the cent. A few run with every change, thousands with `npm run test:sequences`.
 
 ### Changed
 
@@ -27,6 +29,16 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- An issued invoice can no longer be reduced below what has been paid on it (409): the repayment could not be recorded anywhere. Write a credit note
+  for the difference. Open items and dashboard now include what clients get back for such invoices from earlier versions. Before, only
+  the page of the client and sales by client showed it.
+- Cash basis overview (preview): money on a pro forma or cancelled invoice is listed as a payment without an issued invoice, like in the VAT return.
+  Before, the overview counted VAT in it that the VAT return did not contain. **VAT and revenue lines can change**, total income stays the same.
+- Advance VAT return (preview), small businesses: money back for a deposit is no longer deducted from field 48 while no final invoice exists. The
+  deposit itself was not declared there either.
+- Report builder, payments: a paid out credit note counts as negative. Before, a refund increased the sum of the payments.
+- Invoices in another currency: every document is converted to whole cents once, and its part payments add up to that amount. Before, reports
+  could differ by a cent or more. The VAT return names payments without an issued invoice in the company currency.
 - A paid invoice can no longer be cancelled: dashboard and profit and loss then left out the money received, while the cash basis overview still
   counted it. Write a credit note instead, or delete a payment recorded by mistake first. **Your figures can change after the update:** if
   you have cancelled paid invoices before, dashboard and profit and loss now count their payments too.

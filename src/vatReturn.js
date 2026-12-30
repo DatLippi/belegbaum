@@ -33,12 +33,13 @@
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
-const { FEE, documentGroups, splitAmount, splitPaid } = require('./taxReport');
+const { FEE, convertedGroups, documentGroups, splitAmount, splitPaid } = require('./taxReport');
 const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { addDays, periodLocked, round } = require('./utils');
 const { converted, rateMissing } = require('./companyCurrency');
+const { RECEIPT } = require('./invoiceAmounts');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -197,7 +198,7 @@ function invoiceEntries(company, invoice) {
   const unusable = rateMissing(company.currency, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
   const entries = [];
-  for (const [rate, total] of groups) {
+  for (const [rate, total] of convertedGroups(invoice, items)) {
     if (rate === FEE) continue;
     const known = fieldCode(company, invoice, Number(rate));
     const field = unusable || known;
@@ -206,11 +207,14 @@ function invoiceEntries(company, invoice) {
     const add = (date, net, tax) => { if (round(net) || round(tax)) entries.push({ ...field, date, rate: Number(rate), net: round(net), tax: round(tax) }); };
     const advances = ADVANCE_COUNTS.includes(code);
     // Money back for a deposit counts when it is paid out: until then the VAT on the deposit stays owed
-    const received = (onReceipts(company, methodDay) && !BY_SUPPLY.includes(code)) || !!(original && original.is_deposit);
+    const refund = !!(original && original.is_deposit);
+    // Without VAT the deposit itself was not declared before the final invoice, so neither is money back for it
+    const declared = refund ? supplyDay(original) : supply;
+    const received = (onReceipts(company, methodDay) && !BY_SUPPLY.includes(code)) || refund;
     if (received) {
       for (const p of paid) {
         const share = p.shares.get(rate);
-        if (share && (advances || supply)) add(advances ? p.date : later(p.date, supply), share.net, share.tax);
+        if (share && (advances || declared)) add(advances ? p.date : later(p.date, declared), share.net, share.tax);
       }
       continue;
     }
@@ -280,7 +284,8 @@ const statesReverseCharge = ({ einvoice_lines: lines, einvoice_taxes: taxes }) =
  * The return from documents that are already loaded.
  * @param {any} company
  * @param {ReturnType<typeof returnPeriod>} period
- * @param {{ invoices: any[], expenses: any[], payments?: any[] }} data  `payments`: those of the period that belong to no issued invoice
+ * @param {{ invoices: any[], expenses: any[], payments?: any[] }} data  `payments`: those of the period that belong to no issued invoice,
+ *   `amount` in the company currency, null without an exchange rate
  */
 function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   const { from, to } = period;
@@ -313,6 +318,9 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       entries.push({ ...doc, ...e });
     }
   }
+
+  const open = payments.filter((p) => p.amount !== null);
+  for (const p of payments) if (p.amount === null) skipped.push({ type: 'payment', id: p.id, number: p.number, reason: 'currency' });
 
   let unmarked = 0;
   const foreignInput = [];
@@ -361,7 +369,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
     totals: { output_tax: outputTax, output_tax_line: OUTPUT_TAX_LINE, input_tax: inputTax, payable: round(outputTax - inputTax), payable_code: PAYABLE.code, payable_line: PAYABLE.line },
     notices: {
       unclear_zero: { net: round(unclear.reduce((s, e) => s + e.net, 0)), numbers: [...new Set(unclear.map((e) => e.number))] },
-      open_payments: { count: payments.length, total: round(payments.reduce((s, p) => s + Number(p.amount), 0)) },
+      open_payments: { count: open.length, total: round(open.reduce((s, p) => s + Number(p.amount), 0)) },
       invoiced_later: [...lateInvoices.values()],
       earlier_periods: earlier,
       credits_not_paid_out: unpaidCredits,
@@ -379,7 +387,8 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
 const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total, i.total,
          i.currency, i.tax_mode, i.is_legacy, i.legacy_paid, i.legacy_since, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
          CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
-         CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
+         CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit, 'final',
+                   CASE WHEN fo.id IS NOT NULL THEN json_build_object('invoice_date', fo.invoice_date, 'service_from', fo.service_from, 'service_to', fo.service_to) END) END AS credit_for,
          COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                    'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
           FROM invoice_items ii WHERE ii.invoice_id=i.id), '[]'::json) AS items,
@@ -389,7 +398,8 @@ const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice
   FROM invoices i
   LEFT JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
   LEFT JOIN invoices f ON f.id=i.deposit_applied_to AND f.company_id=i.company_id AND f.status NOT IN ('draft','cancelled')
-  LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id`;
+  LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id
+  LEFT JOIN invoices fo ON fo.id=o.deposit_applied_to AND fo.company_id=o.company_id AND fo.status NOT IN ('draft','cancelled')`;
 
 /** Loads the documents that can matter for the period and builds the return. */
 async function vatReturn(company, value) {
@@ -415,7 +425,7 @@ async function vatReturn(company, value) {
     company.id, from, to
   );
   const payments = await db.all(
-    `SELECT p.id, p.amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.id, COALESCE(i.number, p.number) AS number, ${RECEIPT} AS amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.company_id=? AND p.payment_date BETWEEN ? AND ?
        AND (i.id IS NULL OR i.status IN ('draft','cancelled') OR i.invoice_type='proforma')`,
     company.id, from, to
