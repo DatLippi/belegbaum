@@ -426,6 +426,7 @@ async function recalcInvoicePayment(invoiceId, q = db) {
  * recalculate the invoice state). Must run in a transaction `t`; the caller checks the
  * period lock beforehand. Shared by the payment route, the bank matching and the CSV import.
  * A cash payment also goes into the cash book, `user_id` names who recorded it.
+ * Without `invoice_id` it is money received that fits no invoice yet.
  * `cash_discount` is what the client deducted on top of `amount`; together they must not exceed the open amount.
  */
 async function insertPayment(company, t, { client_id, invoice_id, date, amount, method, transaction_reference, notes, cash_discount = 0, user_id = null }) {
@@ -451,7 +452,7 @@ async function insertPayment(company, t, { client_id, invoice_id, date, amount, 
     notes || '',
     cash_discount
   );
-  await recalcInvoicePayment(invoice_id, t);
+  if (invoice_id) await recalcInvoicePayment(invoice_id, t);
   await cashBook.syncPayment(t, company.id, user_id, info.lastInsertRowid);
   return { id: info.lastInsertRowid, number };
 }

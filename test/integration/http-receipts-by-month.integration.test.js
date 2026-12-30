@@ -116,7 +116,7 @@ test('foreign currency, cash discount, pro forma and cancelled invoices', opts, 
   const cancelled = await invoice(70, `${months[7]}-01`);
   await pay(cancelled, 70, `${months[7]}-05`);
   await db.run("UPDATE invoices SET status='cancelled' WHERE id=?", cancelled.id);
-  assert.deepEqual(await receipts(), { chart: { [months[4]]: 100, [months[5]]: 98, [months[6]]: 400 }, total: 598 });
+  assert.deepEqual(await receipts(), { chart: { [months[4]]: 100, [months[5]]: 98, [months[6]]: 400, [months[7]]: 70 }, total: 668 }, 'the money on the cancelled invoice is there');
 });
 
 test('a payment without an invoice counts, one of another company does not', opts, async () => {

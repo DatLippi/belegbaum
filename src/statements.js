@@ -11,6 +11,9 @@ const deDate = (d) => {
   return y && m && day ? `${day}.${m}.${y}` : d;
 };
 
+/** Money that belongs to no invoice yet reduces what the client owes. */
+const withoutInvoice = (p) => p.invoice_id === null;
+
 /** Account statement (overview of receivables) for a client. */
 function buildStatementBuffer({ company, client, invoices, payments }) {
   return new Promise((resolve, reject) => {
@@ -59,7 +62,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
       ...invoices.filter((i) => i.legacy_paid > 0).map((i) => ({ date: i.legacy_since, number: i.number, type: 'Vor der Übernahme bezahlt', amount: -i.legacy_paid, balance: 0, cur: i.currency || cur })),
       ...payments.flatMap((p) => {
         const entry = { date: p.payment_date, number: p.number, balance: 0, cur: p.currency || cur };
-        return [{ ...entry, type: 'Zahlung', amount: -p.amount }, ...(p.cash_discount > 0 ? [{ ...entry, type: 'Skonto', amount: -p.cash_discount }] : [])];
+        return [{ ...entry, type: 'Zahlung', amount: -p.amount, balance: withoutInvoice(p) ? -p.amount : 0 }, ...(p.cash_discount > 0 ? [{ ...entry, type: 'Skonto', amount: -p.cash_discount }] : [])];
       }),
     ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
@@ -83,6 +86,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     // Open balance per currency (do not add up amounts in different currencies)
     const open = new Map();
     for (const i of invoices) open.set(i.currency || cur, (open.get(i.currency || cur) || 0) + Number(i.balance || 0));
+    for (const p of payments.filter(withoutInvoice)) open.set(cur, (open.get(cur) || 0) - Number(p.amount));
     if (!open.size) open.set(cur, 0);
     pdf.font('Helvetica-Bold').fontSize(12).fillColor(dark);
     pdf.text('Offener Saldo', 330, y, { width: 100, align: 'right' });

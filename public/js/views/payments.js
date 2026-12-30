@@ -31,7 +31,7 @@ export async function renderPayments(container, ctx) {
             <tr>
               <td><strong>${p.number}</strong></td>
               <td>${p.client_name}</td>
-              <td>${p.invoice_number ? html`<a href="#/invoices/${p.invoice_id}">${p.invoice_number}</a>` : html`<span class="muted">–</span>`}</td>
+              <td>${p.invoice_number ? html`<a href="#/invoices/${p.invoice_id}">${p.invoice_number}</a>` : html`<span class="muted">${at('payments.list.without_invoice')}</span> <button class="btn sm" data-assign="${p.id}">${at('payments.assign.open')}</button>`}</td>
               <td>${date(p.payment_date)}</td>
               <td>${METHOD_LABEL[p.method] || p.method}</td>
               <td class="muted">${p.transaction_reference || ''}</td>
@@ -47,6 +47,9 @@ export async function renderPayments(container, ctx) {
       window.__payT = setTimeout(draw, 350);
     };
     $('#new-payment', container).onclick = () => openPaymentCreate(clients.data, cur, draw, { discount: !!ctx.company.cash_discount_enabled });
+    $$('[data-assign]', container).forEach((b) => {
+      b.onclick = () => openPaymentAssign(rows.find((r) => r.id === Number(b.dataset.assign)), cur, draw);
+    });
     $$('[data-del]', container).forEach((b) => {
       b.onclick = async () => {
         const p = rows.find((r) => r.id === Number(b.dataset.del));
@@ -64,6 +67,61 @@ export async function renderPayments(container, ctx) {
   };
 
   await draw();
+}
+
+/** Assigns money received without an invoice to an open invoice of the client. */
+async function openPaymentAssign(p, cur, onSaved) {
+  /** @type {any[]} */
+  let invs;
+  try {
+    invs = (await api.get(`/invoices?client_id=${p.client_id}&status=unpaid`)).data
+      .filter((i) => i.invoice_type !== 'credit' && i.balance > 0 && (i.currency || cur) === cur);
+  } catch (e) {
+    toast(e.message, 'error');
+    return;
+  }
+  const amount = money(p.amount, cur);
+  openModal({
+    title: at('payments.assign.title'),
+    bodyHtml: html`
+      <p>${at('payments.assign.intro', { number: p.number, amount, client: p.client_name })}</p>
+      ${invs.length ? html`<div class="field"><label for="assign-invoice">${at('payments.col.invoice')}</label><select id="assign-invoice">${invs.map(
+        (i) => html`<option value="${i.id}">${at('payments.create.invoice_option', { number: i.number, amount: money(i.balance, cur) })}</option>`
+      )}</select></div>` : html`<p class="muted mb-0">${at('payments.assign.none')}</p>`}`,
+    footerHtml: html`<button class="btn" data-cancel>${invs.length ? at('common.action.cancel') : at('common.action.close')}</button>${invs.length ? html`<button class="btn primary" data-save>${at('payments.assign.open')}</button>` : ''}`,
+    onMount({ el, close, body }) {
+      el.querySelector('[data-cancel]').onclick = close;
+      const save = el.querySelector('[data-save]');
+      if (save) save.onclick = async () => {
+        try {
+          await api.put(`/payments/${p.id}`, { invoice_id: Number(body.querySelector('#assign-invoice').value) });
+          toast(at('payments.assign.toast', { number: p.number }), 'success');
+          close();
+          onSaved();
+        } catch (e) {
+          toast(e.message, 'error');
+        }
+      };
+    },
+  });
+}
+
+/**
+ * Records a payment. What fits no open invoice is only recorded after a question, as money received without an invoice.
+ * @param {any} data
+ * @param {string} cur  currency of the company
+ * @param {boolean} foreignOpen  the client has an open invoice in another currency
+ * @returns {Promise<any>} the answer of the server, `null` if the user declined
+ */
+async function recordPayment(data, cur, foreignOpen) {
+  try {
+    return (await api.post('/payments', data)).data;
+  } catch (e) {
+    if (e.data?.code !== 'unallocated') throw e;
+    const text = at('payments.rest.text', { rest: money(e.data.unallocated, cur), amount: money(data.amount, cur) });
+    const yes = await confirmDialog(html`${text} ${foreignOpen ? at('payments.rest.foreign') : ''} ${at('payments.rest.question')}`, { danger: false, okLabel: at('payments.rest.ok'), title: at('payments.rest.title') });
+    return yes ? (await api.post('/payments', { ...data, allow_unallocated: true })).data : null;
+  }
 }
 
 export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
@@ -118,8 +176,11 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
         data.client_id = Number(data.client_id);
         if (data.invoice_id) data.invoice_id = Number(data.invoice_id);
         try {
-          await api.post('/payments', data);
-          toast(at('payments.toast.created', { amount: money(data.amount, cur) }), 'success');
+          const res = await recordPayment(data, cur, invs.some((i) => i.invoice_type !== 'credit' && i.balance > 0 && (i.currency || cur) !== cur));
+          if (!res) return;
+          toast(res.unallocated_payment_id
+            ? at('payments.toast.created_rest', { amount: money(data.amount, cur), rest: money(res.remaining, cur) })
+            : at('payments.toast.created', { amount: money(data.amount, cur) }), 'success');
           close();
           if (onSaved) onSaved();
         } catch (e) {

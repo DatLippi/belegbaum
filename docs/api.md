@@ -75,7 +75,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/quotes` | CRUD, `bulk`, `/:id/status`, `/:id/accept-onsite` (Unterschrift vor Ort), `/:id/convert`, `/:id/deposit`, `/:id/pdf` |
 | `/api/order-confirmations` | Auftragsbestätigungen: Liste, Anlegen mit `quote_id`, Entwurf ändern und löschen, `/:id/status` (`issued`, `cancelled`), `/:id/pdf` |
 | `/api/delivery-notes` | Lieferscheine ohne Preise: wie oben, Anlegen mit `quote_id` oder `invoice_id`, Mengen über `items: [{ id, quantity }]` |
-| `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`), `meta` |
+| `/api/payments` | CRUD (`cash_discount`: abgezogenes Skonto zusätzlich zu `amount`; `allow_unallocated`: Rest ohne offene Rechnung erfassen), `meta` |
 | `/api/banks` | Umsätze: `import` (`xml` für CAMT oder `csv`), `import/columns` (Spalten mit Vorschlag), `suggestions` (Vorschläge mit Gründen), `match` (bestätigte Vorschläge buchen), `auto-match` (bucht alle eindeutigen), `/:id/match` (`invoice_id`, optional `cash_discount`), `/:id/ignore` |
 | `/api/expenses` | CRUD, `meta`, `einvoice` (E-Rechnung empfangen, `?dry_run=1`), `/:id/einvoice` (Original), `/:id/receipts[/:receiptId]` (Belege: PDF oder Bild, Original im Archiv), `drafts` (Entwürfe aus dem Postfach: `/:id/files/:fileId`, `/:id/accept`, `DELETE /:id`), Filter `receipt=missing` |
 | `/api/einvoice-inbox` | Postfach-Konfiguration, `test`, `run` |
@@ -121,7 +121,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 - **Körpergröße:** `/api/auth`, `/api/portal` und `/api/public` nehmen höchstens 64 KB unkomprimiertes JSON (413 bzw.
   415 bei `Content-Encoding`). Die übrige API nimmt bis 2 MB und liest den Körper erst nach Rate-Limit und Anmeldung;
   `/api/pay` nach seinem Rate-Limit.
-- **Status:** Ausgestellte Rechnungen gehen nicht zurück auf `draft` (409, Korrektur über Storno oder Gutschrift);
+- **Status:** Ausgestellte Rechnungen gehen nicht zurück auf `draft` (409, Korrektur über Storno oder Gutschrift). Mit Zahlungen ist auch `cancelled` nicht möglich (409), nur eine Gutschrift;
   angenommene oder umgewandelte Angebote behalten ihren Status (409). Ein Kundenwechsel erneuert den öffentlichen Link
   (`public_token`) des Belegs.
 - **Periodensperre:** Das Sperrdatum reicht höchstens bis heute (400).
