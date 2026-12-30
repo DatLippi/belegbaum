@@ -124,9 +124,10 @@ test('dunning fee: not discounted, also after editing and in the credit note; re
     items: charged.items.map(({ discount_exempt, ...it }) => (discount_exempt ? { ...it, ...change } : it)),
   })).data.data);
   assert.deepEqual(await put({}), [100, 171, 1076]);
-  assert.equal((await put({ description: 'Beratung' }))[1], 171.09, 'spread over 1,005');
+  // Discount at 19 %: 100 × 1000 / 1005 = 99.50, so 900.50 net × 19 % = 171.095 → 171.10
+  assert.equal((await put({ description: 'Beratung' }))[1], 171.1, 'spread over 1,005');
   assert.deepEqual(await put({ discount_exempt: true }), [100, 171, 1076]);
-  assert.equal((await put({ discount_exempt: false }))[1], 171.09);
+  assert.equal((await put({ discount_exempt: false }))[1], 171.1);
   assert.deepEqual(await put({ discount_exempt: true }), [100, 171, 1076]);
   await addFee(inv.id, 10);
   assert.deepEqual(amounts((await a.get(`/api/invoices/${inv.id}`)).data.data), [100, 171, 1086], 'a second fee');
