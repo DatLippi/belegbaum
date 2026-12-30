@@ -32,6 +32,12 @@ Notable changes to Belegbaum. Every version has a tag and a
   invoice. Figures for past months can change; documents, payments and the hash chain stay as they are. Payments that no longer
   have an invoice now count in both. Because revenue is now made of payments, it needs the read right for payments in addition to the one
   for invoices; without it the dashboard shows no revenue and profit and loss is refused.
+- `PUT /api/payments/{id}` no longer turns refunds into income: a payment on a credit note can neither be taken off its document nor be
+  moved to an invoice, and a payment in a foreign currency only to an invoice in the same currency (409). Before, the refund counted as
+  income and the foreign amount without its exchange rate, on the dashboard, in profit and loss and in the cash basis overview (EÜR).
+  Payments taken off earlier stay as they are: assign them to their document again to correct the figures.
+- Without the read right for revenue or expenses, the chart on the dashboard leaves the series out instead of showing 0.00, and it
+  disappears if both are missing. `revenueByMonth` in the API then contains `null` instead of 0.
 
 ## 0.12.0 – beta (2026-12-29)
 
