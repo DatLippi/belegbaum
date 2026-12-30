@@ -3,7 +3,7 @@
 /**
  * E2E: dashboard and profit and loss count every payment in the month of its payment date, no matter when it was
  * recorded or when the invoice was issued: backdated payments, part payments, turn of the year, credit notes, foreign
- * currency, cash discount, pro forma and cancelled invoices, payments without an invoice.
+ * currency, cash discount, pro forma and cancelled invoices, payments without an invoice, read rights.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -129,4 +129,20 @@ test('a payment without an invoice counts, one of another company does not', opt
   const doc = ok(await b.post('/api/invoices', { client_id: other, status: 'sent', items: [{ description: 'B', quantity: 1, unit_price: 999, tax_rate: 0 }] }), 201);
   ok(await b.post('/api/payments', { client_id: other, invoice_id: doc.id, amount: 999, payment_date: `${months[6]}-05` }), 201);
   assert.deepEqual(await receipts(), { chart: { [months[6]]: 80 }, total: 80 });
+});
+
+test('revenue needs the read right for payments', opts, async () => {
+  await pay(await invoice(100, `${months[10]}-01`), 100, `${months[10]}-05`);
+  const company = await db.get("SELECT id FROM companies WHERE name='Months'");
+  const { user } = await seedUser({ email: 'months-v@test.de', companyId: company.id, role: 'viewer' });
+  ok(await a.put(`/api/companies/users/${user.id}`, { role: 'viewer', permissions: { payments: 'none' } }), 200);
+  const v = app.client();
+  await v.login('months-v@test.de');
+  const d = (await v.get('/api/dashboard')).data.data;
+  assert.equal(d.kpis.totalRevenue, null);
+  assert.equal(d.kpis.revenueMonth, null);
+  assert.deepEqual(nonZero(d.revenueByMonth), {});
+  assert.equal(d.kpis.openBalance, 0, 'the other figures of the invoices stay');
+  assert.deepEqual(d.hidden, ['payments']);
+  assert.equal((await v.get('/api/reports/profit-loss')).status, 403);
 });

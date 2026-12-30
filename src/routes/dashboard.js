@@ -20,6 +20,8 @@ router.get('/', async (req, res) => {
   const canCli = req.can('clients', 'read');
   const canPay = req.can('payments', 'read');
   const canRep = req.can('reports', 'read');
+  // Revenue is made of payments on invoices: it needs both read rights
+  const canRev = canInv && canPay;
   const hidden = [];
   if (!canInv) hidden.push('invoices');
   if (!canExp) hidden.push('expenses');
@@ -66,7 +68,7 @@ router.get('/', async (req, res) => {
     ),
     !canCli ? none() : db.get('SELECT COUNT(*) c FROM clients WHERE company_id=? AND archived=false', cid),
     // All months: yields total, current month and chart series from one query
-    !canInv ? none() : db.all(receiptsByMonth(), cid),
+    !canRev ? none() : db.all(receiptsByMonth(), cid),
     !canInv ? [] : db.all(
       `SELECT i.id, i.number, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.amount_paid, i.currency, c.name AS client_name
        FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.company_id=? ORDER BY i.id DESC LIMIT 8`,
@@ -93,7 +95,7 @@ router.get('/', async (req, res) => {
   const expMap = Object.fromEntries((expRows || []).map((r) => [r.m, r.v]));
   const expSum = (prefix) => round(Object.keys(expMap).filter((m) => m.startsWith(prefix)).reduce((s, m) => s + expMap[m], 0));
   const revMap = Object.fromEntries((revRows || []).map((r) => [r.m, r.v]));
-  const showRevenue = canRep && canInv;
+  const showRevenue = canRep && canRev;
   const showExpenses = canRep && canExp;
   const revenueByMonth = months.map((m) => ({
     month: m,

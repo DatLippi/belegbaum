@@ -161,6 +161,7 @@ router.post('/saved/:id/run', async (req, res) => {
 router.get('/profit-loss', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
+  assertCan(req, 'payments', 'read');
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const year = String(req.query.year || businessToday().slice(0, 4));
