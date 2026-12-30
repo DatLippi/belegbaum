@@ -323,6 +323,9 @@ const schemas = {
           public_token: { type: 'string', readOnly: true },
           effective_status: { type: 'string', readOnly: true },
           is_deposit: { type: 'boolean', readOnly: true, description: 'Deposit or progress invoice' },
+          is_legacy: { type: 'boolean', readOnly: true, description: 'Taken over from another program: counts for balance, payments and reminders, not for revenue, VAT and DATEV. No PDF, e-invoice, sending or editing (409); the status `cancelled` undoes the take-over' },
+          legacy_paid: { type: 'number', readOnly: true, description: 'Paid before the take-over; part of `amount_paid`, not a payment' },
+          legacy_since: { type: 'string', format: 'date', nullable: true, readOnly: true, description: 'Day of the take-over' },
           deposit_quote_id: { type: 'integer', nullable: true, readOnly: true, description: 'Quote of the deposit' },
           deposit_quote_number: { type: 'string', nullable: true, readOnly: true },
           deposit_applied_to: { type: 'integer', nullable: true, readOnly: true, description: 'Final invoice to which the deposit was applied' },
@@ -2300,14 +2303,14 @@ for (const [ep, summary] of [
   };
 }
 paths['/api/reports/tax-summary'].get.description =
-  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period.';
+  'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period. `legacy` names invoices taken over from another program in the period, which are not included (`count`, up to ten `numbers`).';
 paths['/api/reports/profit-loss'].get.parameters = [q('year', 'Calendar year (default: the current one)', { type: 'integer' })];
 paths['/api/reports/profit-loss'].get.description =
-  'Gross amounts per month in the company currency: `revenue` is the money received by payment date, including part payments and less refunds on credit notes; `expenses` count by document date. Payments on cancelled invoices are left out. The months agree with `revenueByMonth` of the dashboard. Needs the read rights for invoices, payments and expenses.';
+  'Gross amounts per month in the company currency: `revenue` is the money received by payment date, including part payments and less refunds on credit notes; `expenses` count by document date. Payments on cancelled invoices are left out, and so is what was paid on a legacy invoice before the take-over. The months agree with `revenueByMonth` of the dashboard. Needs the read rights for invoices, payments and expenses.';
 paths['/api/reports/aged-receivables'].get.description =
-  'Totals per age bracket (`buckets`) and `total` across all open items. Credit notes have negative amounts and count in the bracket of the invoice they settle; what is left is owed to the client and counts as `current`. Drafts and pro forma invoices are left out. `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off.';
+  'Totals per age bracket (`buckets`) and `total` across all open items. Credit notes have negative amounts and count in the bracket of the invoice they settle; what is left is owed to the client and counts as `current`. Drafts and pro forma invoices are left out. `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off. Invoices taken over from another program are included and marked with `is_legacy`.';
 paths['/api/reports/sales-by-client'].get.description =
-  'Issued invoices less credit notes in the company currency, without drafts and pro forma invoices. `invoice_count` does not include credit notes.';
+  'Issued invoices less credit notes in the company currency, without drafts and pro forma invoices. `invoice_count` does not include credit notes. Invoices taken over from another program are left out, a credit note for one counts.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
 
 const CashBasisRow = {
@@ -2344,6 +2347,7 @@ paths['/api/reports/cash-basis'] = {
             properties: {
               payment_assumed: { ...CashBasisSum, description: 'Counted expenses without a payment date: the document date was used' },
               payment_open: { ...CashBasisSum, description: 'Expenses not paid yet, not counted' },
+              legacy: { ...CashBasisSum, description: 'Invoices from another program (partly) paid before the take-over in this year: these receipts are not counted' },
               without_category: { type: 'integer' },
               possible_assets: { type: 'integer', description: 'Expenses over 800 euros net that may have to be depreciated' },
               vat_shifted: { type: 'array', items: { type: 'object' }, description: 'VAT payments from the first ten days of the following January' },
@@ -2414,6 +2418,7 @@ paths['/api/reports/vat-return'] = {
               invoiced_later: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, invoice_date: { type: 'string', format: 'date' } } }, description: 'Invoices for supplies or payments of the period, dated after its end' },
               earlier_periods: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, month: { type: 'string', description: '`YYYY-MM`' }, locked: { type: 'boolean', description: 'The month is under the period lock' } } }, description: 'Invoices dated in the period that change the figures of an earlier month' },
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
+              legacy: { type: 'object', description: 'Invoices from another program whose VAT of the period belongs there in full or in part: `count` and at most 10 `numbers`' },
               reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
               small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
             },
@@ -2785,6 +2790,7 @@ const DATEV_RANGE = [
   { name: 'from', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 1 January of the year of `to`, else of the current year' },
   { name: 'to', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 31 December of the same year. The period must stay within one calendar year.' },
 ];
+const LEGACY_IN_PERIOD = { type: 'object', description: 'Invoices taken over from another program that fall in the period and are not included', properties: { count: { type: 'integer' }, numbers: { type: 'array', description: 'At most 10', items: { type: 'string' } } } };
 const DATEV_DOCUMENTS = (description, reasons) => ({
   type: 'array',
   description,
@@ -2821,6 +2827,7 @@ paths['/api/exports/datev/check'] = {
           bookings: { type: 'integer' },
           skipped: DATEV_DOCUMENTS('Documents missing from the file. `tax_rate`: no default account for the rate; `currency`: foreign currency without an exchange rate; `vat_id`: EU client without a valid VAT ID; `vat_payment`: VAT paid to the tax office; `import_vat`: import VAT; `country`: country of the client not recognised; `total`: items and total do not match', ['tax_rate', 'currency', 'vat_id', 'vat_payment', 'import_vat', 'country', 'total']),
           review: DATEV_DOCUMENTS('Posted documents to check. `split`: expense with a tax amount that fits neither 19 % nor 7 %, split into a 19 % part and a part without tax; `recipient_owes`: the company owes the VAT (`vat_case`), posted without a tax key; `service_month`: supplied in another month than invoiced, the file contains only the invoice date', ['split', 'recipient_owes', 'service_month']),
+          legacy: LEGACY_IN_PERIOD,
           numbers_missing: { type: 'boolean', description: 'Consultant or client number missing or outside the range DATEV accepts' },
         },
       }),
@@ -2839,6 +2846,7 @@ const IMPORT_KINDS = [
   ['time_entries', 'Time entries', 'For the importing user. Duration in hours (1,5 or 1:30) or column “Minuten”; project/task optional, by name; empty hourly rate = rate of the task or project. The same entry (date, duration, description, project, task) is skipped. Right: write projects.'],
   ['quotes', 'Quotes', 'Several rows with the same quote number form one quote (header data from the first row). Always a draft with a new number; the original number is in the notes as “Import: <number>”. Document by document, no common transaction.'],
   ['invoices', 'Invoices', 'Several rows with the same invoice number form one invoice (header data from the first row). Always a draft with a new number; the original number is in the notes as “Import: <number>”. Document by document, no common transaction.'],
+  ['legacy_invoices', 'Invoices from another program', 'Keeps number, date and what has been paid (ADR-0018). One row per invoice or one per tax rate. Net or gross is required, and one of paid, open amount and status. Numbers already taken over are skipped (note in `warnings`), a number of an own invoice is an error. All invoices in one transaction, a faulty one is left out. Right: write invoices.'],
 ];
 schemas.ImportRowMessage = {
   type: 'object',
@@ -2858,7 +2866,8 @@ schemas.ImportResult = {
         errors: { type: 'array', items: ref('ImportRowMessage') },
         warnings: { type: 'array', items: ref('ImportRowMessage'), description: 'Notes, e.g. duplicates' },
         dry_run: { type: 'boolean', description: 'true = dry run, nothing was written' },
-        documents: { type: 'array', description: 'Invoices/quotes only: documents created', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, source: { type: 'string', description: 'Original number from the CSV' } } } },
+        totals: { type: 'object', description: '`legacy_invoices` only: sums in the company currency, to compare with the other program', properties: { total: { type: 'number' }, paid: { type: 'number' }, open: { type: 'number' } } },
+        documents: { type: 'array', description: 'Invoices/quotes only: documents created (not in a dry run)', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, source: { type: 'string', description: 'Original number from the CSV' } } } },
       },
     },
   },

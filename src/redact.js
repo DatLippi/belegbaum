@@ -56,7 +56,7 @@ const publicClient = (client) => pick(client, PUBLIC_CLIENT_FIELDS);
 
 /** Internal document columns (tenant, links, custom fields) – do not deliver via public links/portal. */
 const INTERNAL_DOC_FIELDS = [
-  'company_id', 'client_id', 'custom', 'credit_for_invoice_id', 'cash_discount_exempt', 'deposit_quote_id', 'deposit_applied_to',
+  'company_id', 'client_id', 'custom', 'credit_for_invoice_id', 'cash_discount_exempt', 'deposit_quote_id', 'deposit_applied_to', 'legacy_since',
   'converted_invoice_id', 'exchange_rate', 'public_token',
 ];
 const INTERNAL_ITEM_FIELDS = ['invoice_id', 'quote_id', 'product_id', 'deposit_invoice_id', 'discount_exempt'];

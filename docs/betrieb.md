@@ -529,7 +529,9 @@ jeder Änderung ab.
   Sitzungszeit der Datenbank (meist UTC). Auswertungen nach Monat rechnen mit den Datumsfeldern der Belege und Zahlungen,
   nicht mit diesen Zeitstempeln.
 - **Backup und Restore** gelten immer für die ganze Instanz.
-- **Import** legt Belege als Entwurf mit neuer Nummer an; Originalnummer und Status werden nicht übernommen.
+- **Import:** Angebote und Rechnungen werden Entwürfe mit neuer Nummer. Originalnummer und Zahlungsstand behalten nur „Altbelege“
+  ([ADR-0018](adr/0018-altbelege-aus-dem-vorgaengerprogramm.md)). Gutschriften, Positionen, der Tag früherer Zahlungen und das
+  Original-PDF werden nicht übernommen, und in gesperrte Zeiträume geht kein Import.
 
 ## Kompatibilität
 

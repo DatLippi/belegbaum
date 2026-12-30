@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { money, date, statusBadge, monthLabel, html, emptyState, icon } from '../ui.js';
+import { money, date, statusBadge, legacyBadge, monthLabel, html, emptyState, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dashboard.js';
 import '../i18n/locales/tutorial.js';
@@ -61,7 +61,7 @@ export async function renderDashboard(container, ctx) {
     ? d.recentInvoices
         .map(
           (i) => html`<tr class="row-link" data-href="#/invoices/${i.id}">
-        <td class="nowrap"><strong>${i.number}</strong></td>
+        <td class="nowrap"><strong>${i.number}</strong>${legacyBadge(i)}</td>
         <td>${i.client_name}</td>
         <td>${date(i.invoice_date)}</td>
         <td>${statusBadge(i.effective_status || i.status)}</td>

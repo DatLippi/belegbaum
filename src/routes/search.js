@@ -36,7 +36,7 @@ router.get('/', async (req, res) => {
       ),
     invoices: () =>
       db.all(
-        `SELECT i.id, i.number, i.status, i.total, i.currency, i.invoice_date, c.name AS client_name
+        `SELECT i.id, i.number, i.status, i.total, i.currency, i.invoice_date, i.is_legacy, c.name AS client_name
          FROM invoices i JOIN clients c ON c.id=i.client_id
          WHERE i.company_id=? AND (i.number ILIKE ? OR i.po_number ILIKE ? OR c.name ILIKE ?)
          ORDER BY i.invoice_date DESC, i.id DESC LIMIT ?`,

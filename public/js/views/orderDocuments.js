@@ -55,7 +55,7 @@ export function orderListLink(/** @type {any} */ ctx, /** @type {'quote' | 'invo
 export function orderActions(ctx, source, d) {
   const possible = source === 'quote'
     ? d.status !== 'expired'
-    : d.status !== 'cancelled' && !d.is_deposit && ['invoice', 'proforma'].includes(d.invoice_type || 'invoice');
+    : d.status !== 'cancelled' && !d.is_deposit && !d.is_legacy && ['invoice', 'proforma'].includes(d.invoice_type || 'invoice');
   if (!possible) return [];
   const confirmed = (d.order_documents || []).some((/** @type {any} */ x) => x.kind === 'order_confirmation' && x.status !== 'cancelled');
   return [

@@ -15,6 +15,7 @@
  *    and cannot be nested. That is why booking there is per document or row
  *    and every error is reported individually; documents already booked remain.
  *    The dry run only validates (without writing, the number range stays untouched).
+ *  - Invoices from another program that keep their number (`legacy_invoices`) are in `src/legacyImport.js`.
  *
  * Row count in error messages: 1-based over the data rows, the header row does not count
  * (row 1 = first row below the header row; empty rows are not counted).
@@ -23,7 +24,9 @@
 const db = require('./db');
 const docs = require('./documents');
 const archive = require('./archive');
-const { parseCsv, numStrict, parseDate, parseBool } = require('./csv');
+const { parseCsv, parseBool } = require('./csv');
+const { readNumber, readDate, findClient } = require('./importValues');
+const { runLegacyInvoices, template: legacyTemplate } = require('./legacyImport');
 const { FIELDS, REQUIRED } = require('./importFields');
 const { byAlias, describeTable, mapTable } = require('./csvTable');
 const { round, openAmount, log, assertPeriodOpen, businessToday } = require('./utils');
@@ -42,38 +45,11 @@ const today = () => businessToday();
  * Field helpers (throw errors with a message for the user → row errors)
  * ------------------------------------------------------------------ */
 
-/** Read a number: empty → `fallback`, invalid → error. */
-function readNumber(value, label, fallback = 0) {
-  const n = numStrict(value);
-  if (n === null) return fallback;
-  if (Number.isNaN(n)) throw new Error(`${label} “${value}” is not a valid number`);
-  return n;
-}
-
-/** Read a date: empty → `fallback`, invalid → error. */
-function readDate(value, label, fallback = null) {
-  const d = parseDate(value);
-  if (d === null) throw new Error(`${label} “${value}” is not a valid date (allowed: YYYY-MM-DD or DD.MM.YYYY)`);
-  return d || fallback;
-}
-
 /** Tax rate: empty → 19 %, otherwise 0–100 (0 is allowed). */
 function readTaxRate(value) {
   const n = readNumber(value, 'Tax rate', DEFAULT_TAX);
   if (n < 0 || n > 100) throw new Error(`Tax rate ${n} is outside 0–100`);
   return n;
-}
-
-/** Client by name (optionally email to tell them apart) – only within the company. */
-async function findClient(ctx, name, email = '') {
-  const key = `client|${name.toLowerCase()}|${email.toLowerCase()}`;
-  if (ctx.cache.has(key)) return ctx.cache.get(key);
-  let rows = await ctx.q.all('SELECT id, email FROM clients WHERE company_id=? AND lower(name)=lower(?) ORDER BY id', ctx.company.id, name);
-  if (email) rows = rows.filter((r) => String(r.email).toLowerCase() === email.toLowerCase());
-  if (!rows.length) throw new Error(`Client “${name}” not found`);
-  if (rows.length > 1) throw new Error(`Client “${name}” is not unique (several matches) – fill in the column “Kunden-E-Mail”`);
-  ctx.cache.set(key, rows[0].id);
-  return rows[0].id;
 }
 
 async function findProject(ctx, name) {
@@ -449,7 +425,7 @@ async function runPayments(rows, ctx) {
     try {
       const number = r.invoice_number;
       if (!number) throw new Error('Invoice number missing');
-      const found = await db.all('SELECT * FROM invoices WHERE company_id=? AND number=? LIMIT 2', ctx.company.id, number);
+      const found = await db.all("SELECT * FROM invoices WHERE company_id=? AND number=? AND NOT (is_legacy AND status='cancelled') LIMIT 2", ctx.company.id, number);
       if (!found.length) throw new Error(`Invoice “${number}” not found`);
       if (found.length > 1) throw new Error(`Invoice number “${number}” is not unique`);
       const inv = found[0];
@@ -647,7 +623,7 @@ async function runDocuments(def, rows, ctx) {
  * Public API
  * ------------------------------------------------------------------ */
 
-const KIND_NAMES = ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices'];
+const KIND_NAMES = ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices', 'legacy_invoices'];
 
 const paymentTemplate = {
   header: ['Rechnungsnummer', 'Betrag', 'Datum', 'Methode', 'Referenz', 'Notiz', 'Skonto'],
@@ -662,7 +638,7 @@ const cell = (v) => (/[;"\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` :
 /** Template CSV (BOM + header row + example row[s]) or null for an unknown kind. */
 function templateCsv(kind) {
   if (!isKind(kind)) return null;
-  const t = kind === 'payments' ? paymentTemplate : (simple[kind] || DOC_KINDS[kind]).template;
+  const t = kind === 'payments' ? paymentTemplate : kind === 'legacy_invoices' ? legacyTemplate : (simple[kind] || DOC_KINDS[kind]).template;
   const examples = t.examples || [t.example];
   return '﻿' + [t.header, ...examples].map((row) => row.map(cell).join(';')).join('\n') + '\n';
 }
@@ -676,11 +652,12 @@ function templateCsv(kind) {
 const describeImport = (kind, csv, headerRow) => describeTable(csv, FIELDS[kind], { required: REQUIRED[kind], headerRow });
 
 /**
- * Rows as `{ field: value }`: with a `mapping` from the assigned columns, otherwise by the known column names.
+ * Rows as `{ field: value }`: with a `mapping` from the assigned columns, otherwise by the known column names. Legacy invoices
+ * always go through the check for required columns: without one for what was paid, settled invoices would be reminded.
  */
 function readRows(kind, { csv, mapping, headerRow }) {
   const given = (v) => v !== undefined && v !== null;
-  if (!given(mapping) && !given(headerRow)) return parseCsv(csv).map((row) => byAlias(row, FIELDS[kind]));
+  if (kind !== 'legacy_invoices' && !given(mapping) && !given(headerRow)) return parseCsv(csv).map((row) => byAlias(row, FIELDS[kind]));
   return mapTable(csv, FIELDS[kind], { mapping, headerRow, required: REQUIRED[kind] }).rows;
 }
 
@@ -690,7 +667,7 @@ function readRows(kind, { csv, mapping, headerRow }) {
  * @param {{ csv: string, dryRun: boolean, company: any, user: any, mapping?: unknown, headerRow?: unknown }} opts
  *   `mapping`: field → index of the column (0 = first)
  * @returns {Promise<{created:number, skipped:number, errors:{row:number,message:string}[],
- *   warnings:{row:number,message:string}[], dry_run:boolean, documents?:any[]}>}
+ *   warnings:{row:number,message:string}[], dry_run:boolean, documents?:any[], totals?: { total: number, paid: number, open: number }}>}
  */
 async function runImport(kind, { csv, dryRun, company, user, mapping, headerRow }) {
   const rows = readRows(kind, { csv, mapping, headerRow });
@@ -700,6 +677,7 @@ async function runImport(kind, { csv, dryRun, company, user, mapping, headerRow 
   const ctx = { company, user, dryRun: !!dryRun, cache: new Map(), q: db };
   if (simple[kind]) return runSimple(simple[kind], rows, ctx);
   if (kind === 'payments') return runPayments(rows, ctx);
+  if (kind === 'legacy_invoices') return runLegacyInvoices(rows, ctx);
   return runDocuments(DOC_KINDS[kind], rows, ctx);
 }
 

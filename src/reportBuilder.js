@@ -21,7 +21,7 @@
  * and drafts for quotes. It has no effect on payments, expenses and times.
  */
 
-const { INV_SIGN, invMoney } = require('./invoiceAmounts');
+const { INV_SIGN, NOT_LEGACY, invMoney } = require('./invoiceAmounts');
 const db = require('./db');
 const { round } = require('./utils');
 
@@ -65,17 +65,17 @@ const EN = {
     invoices: 'Invoices', invoice_items: 'Invoice line items', quotes: 'Quotes', payments: 'Payments', expenses: 'Expenses', time_entries: 'Time entries',
   },
   notes: {
-    invoices: 'Credit notes count as negative; amounts in company currency (amount × exchange rate).',
+    invoices: 'Credit notes count as negative; amounts in company currency (amount × exchange rate). Invoices from another program only count if the report uses the field “Legacy invoice”.',
     invoice_items:
       'One row per invoice line item. Net = after line and pro-rata document discount (per invoice it adds up to the invoice net); ' +
-      'credit notes count as negative; amounts in company currency.',
+      'credit notes count as negative; amounts in company currency. Without invoices from another program.',
     quotes: 'Amounts in document currency.',
     payments: 'Amounts unchanged (no currency conversion).',
     expenses: 'Amounts unchanged (no currency conversion).',
     time_entries: 'Amount = hours × hourly rate of the entry.',
   },
   fields: {
-    number: 'Number', client_name: 'Client', status: 'Status', invoice_type: 'Document type', currency: 'Currency',
+    number: 'Number', client_name: 'Client', status: 'Status', invoice_type: 'Document type', is_legacy: 'Legacy invoice', currency: 'Currency',
     invoice_date: 'Invoice date', due_date: 'Due date', subtotal: 'Net', discount_total: 'Discount', tax_total: 'VAT',
     total: 'Gross', amount_paid: 'Paid', cash_discount_taken: 'Cash discount', cash_discount: 'Cash discount', balance: 'Open', quote_date: 'Quote date', valid_until: 'Valid until',
     invoice_number: 'Invoice', method: 'Payment method', gateway: 'Provider', transaction_reference: 'Reference',
@@ -158,12 +158,16 @@ const ENTITIES = {
     defaultMetric: 'total',
     draftFilter: "i.status NOT IN ('draft','cancelled') AND i.invoice_type <> 'proforma'",
     defaultColumns: ['number', 'client_name', 'invoice_date', 'status', 'total'],
-    notes: 'Gutschriften werden mit negativem Vorzeichen gerechnet; Beträge in Firmenwährung (Betrag × Wechselkurs).',
+    legacyField: 'is_legacy',
+    notes:
+      'Gutschriften werden mit negativem Vorzeichen gerechnet; Beträge in Firmenwährung (Betrag × Wechselkurs). Altbelege aus einem ' +
+      'anderen Programm zählen nur mit, wenn der Bericht das Feld „Altbeleg“ verwendet.',
     fields: {
       number: { label: 'Nummer', type: 'text', expr: 'i.number' },
       client_name: { label: 'Kunde', type: 'text', expr: 'c.name' },
       status: { label: 'Status', type: 'text', expr: 'i.status', values: ['draft', 'sent', 'viewed', 'partial', 'paid', 'cancelled'] },
       invoice_type: { label: 'Belegart', type: 'text', expr: 'i.invoice_type', values: ['invoice', 'credit', 'proforma'] },
+      is_legacy: { label: 'Altbeleg', type: 'bool', expr: 'i.is_legacy' },
       currency: { label: 'Währung', type: 'text', expr: 'i.currency' },
       invoice_date: { label: 'Rechnungsdatum', type: 'date', expr: 'i.invoice_date' },
       due_date: { label: 'Fälligkeitsdatum', type: 'date', expr: 'i.due_date' },
@@ -188,9 +192,10 @@ const ENTITIES = {
     defaultMetric: 'net',
     draftFilter: "i.status NOT IN ('draft','cancelled') AND i.invoice_type <> 'proforma'",
     defaultColumns: ['invoice_date', 'invoice_number', 'client_name', 'product_name', 'description', 'quantity', 'net'],
+    legacyField: null,
     notes:
       'Eine Zeile je Rechnungsposition. Netto = nach Positions- und anteiligem Belegrabatt (je Rechnung ergibt die Summe das ' +
-      'Rechnungsnetto); Gutschriften werden negativ gerechnet; Beträge in Firmenwährung.',
+      'Rechnungsnetto); Gutschriften werden negativ gerechnet; Beträge in Firmenwährung. Ohne Altbelege aus einem anderen Programm.',
     fields: {
       invoice_number: { label: 'Rechnung', type: 'text', expr: 'i.number' },
       client_name: { label: 'Kunde', type: 'text', expr: 'c.name' },
@@ -543,6 +548,9 @@ function filterClause(ent, f, params) {
   return `${e} ${sym} ${cast}`;
 }
 
+/** Does the report name the field, as a filter, group, metric or column? */
+const uses = (def, field) => [...def.filters, ...def.group_by, ...def.metrics].some((x) => x.field === field) || def.columns.includes(field);
+
 const groupExpr = (ent, g) => {
   const e = ent.fields[g.field].expr;
   return g.period ? `to_char(${e}, '${PERIODS[g.period].fmt}')` : ent.fields[g.field].type === 'date' ? `to_char(${e}, 'YYYY-MM-DD')` : e;
@@ -572,6 +580,8 @@ function buildQuery(companyId, input, locale = 'de') {
   const whereParams = [companyId];
   const where = [`${ent.companyCol} = ?`];
   if (def.exclude_drafts && ent.draftFilter) where.push(ent.draftFilter);
+  // Invoices from another program would count its revenue again; who asks for them by name gets them (ADR-0018)
+  if (ent.legacyField !== undefined && !(ent.legacyField && uses(def, ent.legacyField))) where.push(NOT_LEGACY);
   const dateExpr = ent.fields[def.date_field].expr;
   if (def.from) {
     where.push(`${dateExpr} >= ?::date`);

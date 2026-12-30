@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, money, date, toast, openModal, confirmDialog, emptyState, html } from '../ui.js';
+import { $, $$, money, date, legacyBadge, toast, openModal, confirmDialog, emptyState, html } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dunning.js';
 
@@ -40,7 +40,7 @@ export async function renderDunning(container, ctx) {
       body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_overdue')}</th><th class="num">${at('dunning.col.open')}</th><th>${at('dunning.col.next_level')}</th><th class="num">${at('dunning.col.fee')}</th><th class="num">${at('dunning.col.default_interest')}</th></tr></thead>
         <tbody>${preview.length ? preview.map((x) => html`<tr>
-          <td class="stack-title"><strong>${x.invoice.number}</strong></td>
+          <td class="stack-title"><strong>${x.invoice.number}</strong>${legacyBadge(x.invoice)}</td>
           <td data-label="${at('common.field.client')}">${x.invoice.client_name || ''}</td>
           <td data-label="${at('common.field.due_date')}">${date(x.invoice.due_date)}</td>
           <td class="num" data-label="${at('dunning.col.days_overdue')}">${x.days_overdue}</td>
@@ -64,7 +64,7 @@ export async function renderDunning(container, ctx) {
       body.innerHTML = html`<div class="card"><div class="table-wrap"><table class="stack">
         <thead><tr><th>${at('dunning.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('dunning.col.days_until_due')}</th><th class="num">${at('dunning.col.open')}</th></tr></thead>
         <tbody>${previewReminders.length ? previewReminders.map((x) => html`<tr>
-          <td><strong>${x.invoice.number}</strong></td>
+          <td><strong>${x.invoice.number}</strong>${legacyBadge(x.invoice)}</td>
           <td>${x.invoice.client_name || ''}</td>
           <td>${date(x.invoice.due_date)}</td>
           <td class="num">${x.days_until_due}</td>

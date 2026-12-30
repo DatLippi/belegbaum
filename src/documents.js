@@ -14,6 +14,7 @@ const { assertDiscountAllowed, discountOffer, excludesDiscount, feeTotal, readTe
 const { addInvoice, isDunningFee, splitAmount } = require('./taxReport');
 const { MAX_SIGNER_NAME, MAX_SIGNATURE_LENGTH } = require('./signature');
 
+const { assertEditable } = require('./legacyInvoices');
 const { httpError } = require('./errorHandler');
 /** Marker for an outdated state (`expectedVersion`); the route turns it into 409 with the current document. */
 const staleVersion = () => Object.assign(new Error('The record has been changed in the meantime.'), { status: 409, stale: true });
@@ -290,6 +291,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     // Lock the row: otherwise simultaneous application/release of deposits sees an outdated state
     const existing = await t.get('SELECT * FROM invoices WHERE id = ? AND company_id = ? FOR UPDATE', id, company.id);
     if (!existing) return null;
+    assertEditable(existing);
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
     assertPeriodOpen(company, existing.invoice_date);
     assertPeriodOpen(company, data.invoice_date);
@@ -381,11 +383,13 @@ async function recalcInvoicePayment(invoiceId, q = db) {
   const inv = await q.get('SELECT * FROM invoices WHERE id = ?', invoiceId);
   if (!inv) return;
   // Count only payments of the same company – foreign bookings must never change the state
-  const { paid, discount } = await q.get(
-    'SELECT COALESCE(SUM(amount),0) AS paid, COALESCE(SUM(cash_discount),0) AS discount FROM payments WHERE invoice_id = ? AND company_id = ?',
+  const { received, discount } = await q.get(
+    'SELECT COALESCE(SUM(amount),0) AS received, COALESCE(SUM(cash_discount),0) AS discount FROM payments WHERE invoice_id = ? AND company_id = ?',
     invoiceId,
     inv.company_id
   );
+  // What was paid on a legacy invoice before the take-over is no payment here
+  const paid = round(Number(received) + Number(inv.legacy_paid));
   const taken = round(discount);
   const balance = openAmount({ total: inv.total, amount_paid: paid, cash_discount_taken: taken });
   let status = inv.status;

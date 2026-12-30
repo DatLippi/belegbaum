@@ -1,6 +1,7 @@
 'use strict';
 
 const { buildPdfBuffer, isHexColor, isDesign, DEFAULT_DESIGN } = require('./pdf');
+const { assertOriginalHere } = require('./legacyInvoices');
 const { calculateTotals, openAmount } = require('./utils');
 const { discountOffer } = require('./cashDiscount');
 const { serviceDates } = require('./serviceDate');
@@ -161,8 +162,10 @@ async function buildInvoicePdf(invoice, company) {
  * without it, it stays the plain print image.
  * @param {{ einvoice?: boolean }} [opts]
  */
-const generateInvoicePdf = async (invoice, company, opts = {}) =>
-  opts.einvoice ? (await buildInvoicePdf(invoice, company)).buffer : generatePdf(invoice, company, 'invoice');
+const generateInvoicePdf = async (invoice, company, opts = {}) => {
+  assertOriginalHere(invoice);
+  return opts.einvoice ? (await buildInvoicePdf(invoice, company)).buffer : generatePdf(invoice, company, 'invoice');
+};
 const generateQuotePdf = (quote, company) => generatePdf(quote, company, 'quote');
 
 /** Order confirmation or delivery note (`src/orderDocuments.js`); items with the quantity 0 are not part of the delivery. */

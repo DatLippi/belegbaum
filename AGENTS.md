@@ -78,6 +78,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 5b. Whoever changes the amount, tax, currency or category of an expense calls `assets.assertCovered()` in the same transaction,
    `assets.assertExpenseFree()` before deleting one, and `assets.assertAllCovered()` after changing currency or small-business time. *Reason:* the cash basis report takes the cost of an asset out of its
    expense (`src/assets.js`, ADR-0017).
+5c. A new query over invoices decides whether legacy invoices count (`NOT_LEGACY` in `src/invoiceAmounts.js`), and money received is always
+   summed from `payments`, never from `invoices.amount_paid`. *Reason:* invoices taken over from another program were taxed and
+   posted there; `amount_paid` contains what was paid before the take-over (ADR-0018).
 6. Document change → `archive.archiveDocument()`, deletion → `archiveDeletion()`, received e-invoice → `archiveOriginal()`,
    action → `utils.log()` (log and chain link atomically). After changes to `archive.js` or `utils.log()`,
    `GET /api/audit/verify?deep=1` must return `ok: true`.

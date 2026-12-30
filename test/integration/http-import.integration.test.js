@@ -40,7 +40,7 @@ test.after(async () => {
 });
 
 test('templates: all kinds, BOM + header, unknown kind = 404', opts, async () => {
-  for (const kind of ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices']) {
+  for (const kind of ['clients', 'products', 'expenses', 'payments', 'projects', 'tasks', 'vendors', 'time_entries', 'quotes', 'invoices', 'legacy_invoices']) {
     const res = await a.get(`/api/import/templates/${kind}`, { raw: true }); // fetch().text() would remove the BOM
     assert.equal(res.status, 200, kind);
     assert.match(res.headers.get('content-type'), /text\/csv/);

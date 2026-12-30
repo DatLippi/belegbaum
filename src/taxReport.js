@@ -80,7 +80,8 @@ const toRows = (groups) =>
 
 /**
  * VAT per tax rate in the company currency for invoices dated `from` to `to`.
- * Only issued invoices (no drafts, cancelled or pro forma invoices); credit notes reduce the VAT.
+ * Only issued invoices (no drafts, cancelled or pro forma invoices); credit notes reduce the VAT. Invoices taken over from
+ * another program were reported there; a cash discount on them counts (`cashDiscounts()`).
  */
 async function vatByRate(companyId, from, to, batch = BATCH) {
   const groups = new Map();
@@ -92,7 +93,7 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
               ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
        FROM (SELECT id, invoice_type, exchange_rate, discount_total FROM invoices
              WHERE company_id=? AND id > ? AND status NOT IN ('cancelled','draft')
-               AND COALESCE(invoice_type,'invoice') <> 'proforma' AND invoice_date BETWEEN ? AND ?
+               AND COALESCE(invoice_type,'invoice') <> 'proforma' AND NOT is_legacy AND invoice_date BETWEEN ? AND ?
              ORDER BY id LIMIT ?) i
        LEFT JOIN invoice_items ii ON ii.invoice_id=i.id`,
       companyId,
@@ -141,6 +142,18 @@ async function cashDiscounts(companyId, from, to) {
   });
 }
 
+/**
+ * Invoices from another program (ADR-0018) dated `from` to `to`: missing in every report that goes by invoice date, because
+ * the other program has them.
+ */
+async function legacyInvoices(companyId, from, to) {
+  const rows = await db.all(
+    "SELECT number FROM invoices WHERE company_id=? AND is_legacy AND status <> 'cancelled' AND invoice_date BETWEEN ? AND ? ORDER BY invoice_date, id",
+    companyId, from, to
+  );
+  return { count: rows.length, numbers: rows.slice(0, 10).map((r) => r.number) };
+}
+
 /** VAT per tax rate less the cash discounts of the period; `cash_discount` is the part already deducted from `rows`. */
 async function vatSummary(companyId, from, to) {
   const groups = new Map((await vatByRate(companyId, from, to)).map((r) => [Number(r.tax_rate), { net: r.net, tax: r.tax }]));
@@ -155,4 +168,4 @@ async function vatSummary(companyId, from, to) {
   return { rows: toRows(groups), cash_discount: sum };
 }
 
-module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, toRows, vatByRate, cashDiscounts, vatSummary };
+module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };

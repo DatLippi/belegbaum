@@ -381,7 +381,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
           <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${i.service_from ? dateRange(i.service_from, i.service_to) : '–'}</td><td>${date(i.due_date)}</td>
           <td>${raw(statusBadge(i.effective_status))}</td>
           <td class="num">${money(signed(i, i.total), i.currency || cur)}</td><td class="num">${money(signed(i, i.balance), i.currency || cur)}</td>
-          <td class="right"><button class="btn ghost sm" data-pdf="${i.id}">${icon('download', 'PDF')}</button>${i.payable > 0 ? html`<button class="btn primary sm" data-pay="${i.id}">${t('pay')}${i.payable < i.balance ? ` (${money(i.payable, i.currency || cur)})` : ''}</button>` : ''}</td>
+          <td class="right">${i.is_legacy ? '' : html`<button class="btn ghost sm" data-pdf="${i.id}">${icon('download', 'PDF')}</button>`}${i.payable > 0 ? html`<button class="btn primary sm" data-pay="${i.id}">${t('pay')}${i.payable < i.balance ? ` (${money(i.payable, i.currency || cur)})` : ''}</button>` : ''}</td>
         </tr>`) : html`<tr><td colspan="8" class="muted">${t('no_invoices')}</td></tr>`}</tbody>
       </table></div></div>`;
       $$('[data-pdf]', view).forEach((b) => (b.onclick = () => download(`/portal/invoices/${b.dataset.pdf}/pdf`, `rechnung-${b.dataset.pdf}.pdf`)));

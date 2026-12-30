@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, money, date, emptyState, html } from '../ui.js';
+import { $, money, date, emptyState, html, legacyBadge } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/search.js';
 import { categoryLabel } from './expenses.js';
@@ -53,7 +53,7 @@ export async function renderSearch(container, ctx, query = {}) {
       { label: at('common.field.city'), value: (r) => r.city || '' },
     ], results.clients),
     block(at('search.group.invoices'), (r) => `#/invoices/${r.id}`, [
-      { label: at('search.col.number'), value: (r) => html`<strong>${r.number}</strong>` },
+      { label: at('search.col.number'), value: (r) => html`<strong>${r.number}</strong>${legacyBadge(r)}` },
       { label: at('common.field.client'), value: (r) => r.client_name || '' },
       { label: at('common.field.date'), value: (r) => date(r.invoice_date) },
       { label: at('search.col.total'), num: true, value: (r) => money(r.total, r.currency || cur) },

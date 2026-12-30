@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * CSV import (clients, products, expenses, payments, projects, tasks, vendors, time entries, quotes, invoices).
+ * CSV import (clients, products, expenses, payments, projects, tasks, vendors, time entries, quotes, invoices,
+ * invoices from another program).
  * The actual logic is in `src/importer.js`, driven by configuration.
  *
  *   POST /api/import/<kind>/columns      Body: { csv, header_row? } → columns, fields and suggested assignment
@@ -16,7 +17,7 @@ const { requireModule } = require('../permissions');
 const router = express.Router();
 
 /** Import kind → module whose write right is needed in addition to "exports". */
-const KIND_MODULE = { tasks: 'projects', time_entries: 'projects', vendors: 'expenses' };
+const KIND_MODULE = { tasks: 'projects', time_entries: 'projects', vendors: 'expenses', legacy_invoices: 'invoices' };
 const moduleFor = (kind) => KIND_MODULE[kind] || kind;
 
 /** Template for download. */

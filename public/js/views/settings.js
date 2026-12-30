@@ -1,5 +1,5 @@
 import { api, downloadPdf, downloadFile } from '../api.js';
-import { $, $$, toast, formToObject, date, openModal, confirmDialog, html, todayIso, icon, labelStackTables, debounce } from '../ui.js';
+import { $, $$, toast, formToObject, date, money, openModal, confirmDialog, html, todayIso, icon, labelStackTables, debounce } from '../ui.js';
 import { at, getAdminLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n/admin.js';
 import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
@@ -70,7 +70,7 @@ export async function renderSettings(container, ctx) {
     else if (tab === 'api') await renderApi(body, ctx, container);
     else if (tab === 'snippets') await renderSnippets(body);
     else if (tab === 'custom') await renderCustom(body, ctx, container);
-    else if (tab === 'import') await renderImport(body, container);
+    else if (tab === 'import') await renderImport(body, ctx);
     else if (tab === 'export') await renderExport(body, ctx);
     else if (tab === 'backup') await renderBackup(body, ctx);
     else if (tab === 'system') await renderSystem(body);
@@ -1414,10 +1414,12 @@ const IMPORT_KINDS = [
   { kind: 'expenses', labelKey: 'settings.import.kind.expenses', hintKey: 'settings.import.hint.expenses', file: 'ausgaben-vorlage.csv' },
   { kind: 'quotes', labelKey: 'settings.import.kind.quotes', hintKey: 'settings.import.hint.quotes', file: 'angebote-vorlage.csv' },
   { kind: 'invoices', labelKey: 'settings.import.kind.invoices', hintKey: 'settings.import.hint.invoices', file: 'rechnungen-vorlage.csv' },
+  { kind: 'legacy_invoices', labelKey: 'settings.import.kind.legacy_invoices', hintKey: 'settings.import.hint.legacy_invoices', file: 'altbelege-vorlage.csv' },
   { kind: 'payments', labelKey: 'settings.import.kind.payments', hintKey: 'settings.import.hint.payments', file: 'zahlungen-vorlage.csv' },
 ];
 
-async function renderImport(body, container) {
+async function renderImport(body, ctx) {
+  const currency = ctx.company.currency || 'EUR';
   body.innerHTML = html`
     <div class="card card-pad" style="margin-bottom:16px">
       <strong>${at('settings.import.heading')}</strong>
@@ -1426,6 +1428,7 @@ async function renderImport(body, container) {
         <li>${at('settings.import.intro_2')}</li>
         <li>${at('settings.import.intro_columns')}</li>
         <li>${at('settings.import.intro_3_a')} <em>${at('settings.import.dry_run')}</em>${at('settings.import.intro_3_b')}</li>
+        <li>${at('settings.import.intro_legacy')}</li>
         <li>${at('settings.import.intro_4_a')} <strong>${at('settings.import.intro_4_draft')}</strong> ${at('settings.import.intro_4_b')}</li>
       </ul>
     </div>
@@ -1474,7 +1477,7 @@ async function renderImport(body, container) {
         const res = (await api.post(`/import/${k.kind}${dry ? '?dry_run=1' : ''}`, input)).data;
         if (!dry && res.created) columns.remember();
         const label = at(k.labelKey);
-        $(`#imp-result-${k.kind}`, body).innerHTML = importResultHtml(res, label);
+        $(`#imp-result-${k.kind}`, body).innerHTML = importResultHtml(res, label, res.totals && at('settings.import.totals', { total: money(res.totals.total, currency), paid: money(res.totals.paid, currency), open: money(res.totals.open, currency) }));
         toast(dry ? at('settings.import.toast.dry', { created: res.created, label, skipped: res.skipped }) : at('settings.import.toast.done', { created: res.created, label, skipped: res.skipped }), res.errors.length ? 'info' : 'success');
       } catch (e) {
         toast(e.message, 'error');
@@ -1605,6 +1608,7 @@ function datevResult(check) {
     ${check.numbers_missing ? html`<p>${at('settings.export.datev_numbers_missing')}</p>` : ''}
     ${list(check.skipped, 'settings.export.datev_skipped')}
     ${list(check.review.filter((r) => r.reason !== 'service_month'), 'settings.export.datev_review')}
+    ${check.legacy.count ? html`<p>${at('settings.export.datev_legacy', { count: check.legacy.count, list: check.legacy.numbers.join(', ') + (check.legacy.count > check.legacy.numbers.length ? ' …' : '') })}</p>` : ''}
     ${otherMonth.length ? html`<p>${at('settings.export.datev_service_month', { count: otherMonth.length, list: otherMonth.slice(0, 20).map((r) => r.number).join(', ') + (otherMonth.length > 20 ? ' …' : '') })}</p>` : ''}
   </div>`;
 }

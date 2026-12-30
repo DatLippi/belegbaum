@@ -95,7 +95,7 @@ router.get('/:id', async (req, res) => {
   // Documents and totals only per read right of the respective module (the client module alone shows no documents)
   if (req.can('invoices', 'read')) {
     client.invoices = await db.all(
-      `SELECT id, number, invoice_date, due_date, status, total, balance, currency, invoice_type FROM invoices
+      `SELECT id, number, invoice_date, due_date, status, total, balance, currency, invoice_type, is_legacy FROM invoices
        WHERE client_id=? AND company_id=? ORDER BY invoice_date DESC`,
       client.id,
       req.company.id
@@ -276,7 +276,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
     // Credit notes negative, and a payment on one is a refund to the client. A pro forma invoice only explains its payment
     // and is never an open balance.
     `SELECT i.number, i.invoice_date, i.invoice_type, ${INV_SIGN} * i.total AS total,
-            CASE WHEN i.invoice_type='proforma' THEN 0 ELSE ${INV_SIGN} * i.balance END AS balance, i.currency
+            CASE WHEN i.invoice_type='proforma' THEN 0 ELSE ${INV_SIGN} * i.balance END AS balance, i.currency, i.is_legacy, i.legacy_paid, i.legacy_since
      FROM invoices i WHERE i.client_id=? AND i.company_id=? AND i.status NOT IN ('draft','cancelled')
        AND (i.invoice_type IS DISTINCT FROM 'proforma' OR i.amount_paid <> 0) ORDER BY i.invoice_date`,
     c.id,

@@ -1,5 +1,5 @@
 import { api, downloadFile } from '../api.js';
-import { $, $$, money, number, date, toast, monthLabel, statusBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
+import { $, $$, money, number, date, toast, monthLabel, statusBadge, legacyBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/reports.js';
 import { categoryLabel } from './expenses.js';
@@ -40,6 +40,7 @@ async function renderCashBasis(body, cur, year) {
     d.skipped.length && at('reports.cash.note.skipped', { list: d.skipped.slice(0, 10).map((s) => s.number).join(', ') + (d.skipped.length > 10 ? ' …' : '') }),
     n.payment_assumed.count && at('reports.cash.note.assumed', { count: n.payment_assumed.count, total: money(n.payment_assumed.total, cur) }),
     n.payment_open.count && at('reports.cash.note.open', { count: n.payment_open.count, total: money(n.payment_open.total, cur) }),
+    n.legacy.count && at('reports.cash.note.legacy', { count: n.legacy.count, total: money(n.legacy.total, cur) }),
     n.vat_payments_missing && at('reports.cash.note.vat_missing'),
     n.vat_shifted.length && at('reports.cash.note.vat_shifted', { total: money(n.vat_shifted.reduce((s, v) => s + v.amount, 0), cur), year: d.year + 1 }),
     n.without_category && at('reports.cash.note.no_category', { count: n.without_category }),
@@ -121,6 +122,7 @@ async function renderVatReturn(body) {
       const numbers = d.skipped.filter((s) => s.reason === reason).map((s) => s.number);
       return numbers.length && at(REASON[reason], { list: list(numbers) });
     }),
+    n.legacy.count && at('reports.vat.note.legacy', { count: n.legacy.count, list: n.legacy.numbers.join(', ') + (n.legacy.count > n.legacy.numbers.length ? ' …' : '') }),
     n.reverse_charge_unmarked && at('reports.vat.note.unmarked', { count: n.reverse_charge_unmarked }),
     n.open_payments.count && at('reports.vat.note.payments', { count: n.open_payments.count, total: money(n.open_payments.total, d.currency) }),
     n.credits_not_paid_out.length && at('reports.vat.note.credits', { list: list(n.credits_not_paid_out) }),
@@ -209,7 +211,7 @@ export async function renderReports(container, ctx) {
             ${d.truncated ? html`<p class="muted">${at('reports.aged.truncated', { shown: d.rows.length, count: d.count })}</p>` : ''}
             <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('reports.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('reports.col.days_overdue')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
-              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr class="row-link" data-href="#/invoices/${r.id}"><td><strong>${r.number}</strong></td><td>${r.client_name}</td><td>${date(r.due_date)}</td><td class="num">${r.days_overdue || '–'}</td><td class="num">${money(r.balance, r.currency || cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.aged.empty')}</td></tr>`}</tbody>
+              <tbody>${d.rows.length ? d.rows.map((r) => html`<tr class="row-link" data-href="#/invoices/${r.id}"><td><strong>${r.number}</strong>${legacyBadge(r)}</td><td>${r.client_name}</td><td>${date(r.due_date)}</td><td class="num">${r.days_overdue || '–'}</td><td class="num">${money(r.balance, r.currency || cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.aged.empty')}</td></tr>`}</tbody>
             </table></div>
           </div>`;
       } else if (tab === 'tax-summary') {
@@ -217,6 +219,7 @@ export async function renderReports(container, ctx) {
         const numbers = (x) => x.numbers.join(', ') + (x.count > x.numbers.length ? ' …' : '');
         const other = ['issued', 'supplied'].filter((k) => d.other_period[k].count)
           .map((k) => at(`reports.tax.other.${k}`, { count: d.other_period[k].count, list: numbers(d.other_period[k]) }));
+        if (d.legacy.count) other.push(at('reports.tax.legacy', { count: d.legacy.count, list: numbers(d.legacy) }));
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2></div>

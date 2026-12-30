@@ -178,7 +178,7 @@ async function loadSuggestions(company) {
       currency,
       currency
     ),
-    db.all('SELECT id, number FROM invoices WHERE company_id=?', company.id),
+    db.all("SELECT id, number FROM invoices WHERE company_id=? AND NOT (is_legacy AND status='cancelled')", company.id),
     db.all(
       `SELECT DISTINCT b.counterparty, p.client_id FROM bank_transactions b
        JOIN payments p ON p.id=b.matched_payment_id AND p.company_id=b.company_id
