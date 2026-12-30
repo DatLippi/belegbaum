@@ -32,9 +32,14 @@ const QUARTERS = ['2026-Q3', '2026-Q4', '2027-Q1', '2027-Q2'];
 const FROM = '2026-07-01';
 const TO = '2027-06-30';
 
+/** For deposits: a part at 0 % is not declared before the supply (instructions USt 1 E, line 35), see `test/vatReturn.test.js`. */
+const TAXED = [19, 19, 7];
+
 const addDays = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 const cents = (n) => Math.round(Number(n) * 100);
 const lastDay = (month) => addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1);
+/** Cents at an exchange rate, half cents away from zero. */
+const convert = (value, rate) => Math.sign(value) * Math.round((Math.abs(value) * Math.round(Number(rate) * 1e6)) / 1e6) + 0;
 const sum = (list, value) => list.reduce((s, x) => s + value(x), 0);
 
 /** Random numbers from a seed (mulberry32). */
@@ -134,15 +139,21 @@ class Sequence {
     return sum([...this.payments.values()].filter((p) => p.invoice === invoiceId && p !== except), (p) => cents(p.amount) + cents(p.discount));
   }
 
+  /** What is still open on the supply of a document: payments cover it first, a dunning fee last. */
+  unpaidSupply(doc) {
+    const fee = sum(doc.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total));
+    return Math.max(0, cents(doc.total) - fee - this.paidOn(doc.id));
+  }
+
   /* --- The steps --- */
 
-  items(count = this.r.int(1, 4)) {
+  items(rates = [19, 19, 19, 7, 7, 0]) {
     const { r } = this;
-    return Array.from({ length: count }, (_, i) => ({
+    return Array.from({ length: r.int(1, 4) }, (_, i) => ({
       description: `Leistung ${i + 1}`,
       quantity: r.pick([1, 1, 2, 3, 0.5, 2.25]),
       unit_price: r.int(1, 90000) / 100,
-      tax_rate: r.pick([19, 19, 19, 7, 7, 0]),
+      tax_rate: r.pick(rates),
       discount: r.pick([0, 0, 0, 5, 12.5]),
     }));
   }
@@ -153,6 +164,7 @@ class Sequence {
     const swiss = client === this.clients[3];
     const abroad = swiss || client === this.clients[2];
     const date = addDays(this.today, -r.int(0, 12));
+    /** @type {Record<string, any>} */
     const body = {
       client_id: client,
       status: r.chance(0.8) ? 'sent' : 'draft',
@@ -178,14 +190,13 @@ class Sequence {
     const { r } = this;
     const doc = await this.ok(this.a.get(`/api/invoices/${id}`));
     // Sometimes only a detail, as a user would correct it
-    const items = r.chance(0.4) ? doc.items.map((it) => ({ ...it, description: `${it.description}.` })) : this.items();
+    const items = r.chance(0.4) ? doc.items.map((it) => ({ ...it, description: `${it.description}.` })) : this.items(this.deposits ? TAXED : undefined);
     const body = { items, discount: r.pick([doc.discount, 0, 5]), is_amount_discount: doc.is_amount_discount };
     if (doc.status === 'draft' && r.chance(0.3)) body.client_id = r.pick(this.clients.slice(0, 3));
     await this.step('edit', `${doc.number} ${JSON.stringify(body.items.map((i) => [i.quantity, i.unit_price, i.tax_rate, i.discount]))} ${body.discount}`, this.a.put(`/api/invoices/${doc.id}`, body));
   }
 
   async status(doc, status, name) {
-    if (status === 'cancelled' && this.paidOn(doc.id)) return; // TEMP until DAT-66
     await this.step(name, doc.number, this.a.post(`/api/invoices/${doc.id}/status`, { status }));
   }
 
@@ -202,7 +213,7 @@ class Sequence {
       return;
     }
     if (!quote) {
-      quote = (await this.step('quote', '', this.a.post('/api/quotes', { client_id: r.pick(this.clients.slice(0, 2)), items: this.items(), discount: r.pick([0, 0, 5]) }))).id;
+      quote = (await this.step('quote', '', this.a.post('/api/quotes', { client_id: r.pick(this.clients.slice(0, 2)), items: this.items(TAXED), discount: r.pick([0, 0, 5]) }))).id;
       this.quotes.add(quote);
     }
     const percent = r.pick([10, 30, 33.3]);
@@ -235,7 +246,7 @@ class Sequence {
     let discount = 0;
     if (r.chance(0.3) && open > 200) discount = all && doc.cash_discount ? cents(doc.cash_discount.amount) : r.int(1, Math.floor(open / 20));
     const amount = all ? open - discount : r.int(1, open);
-    const p = { invoice: doc.id, amount: amount / 100, discount: discount / 100, date: this.payday(doc), method: this.method() };
+    const p = { client: doc.client_id, invoice: doc.id, amount: amount / 100, discount: discount / 100, date: this.payday(doc), method: this.method() };
     const body = { client_id: doc.client_id, invoice_id: doc.id, amount: p.amount, cash_discount: p.discount, payment_date: p.date, method: p.method };
     const res = await this.step(discount ? 'pay with discount' : doc.invoice_type === 'credit' ? 'pay out' : 'pay', `${doc.number} ${JSON.stringify(p)}`, this.a.post('/api/payments', body));
     if (res) this.payments.set(res.payment_id, p);
@@ -245,8 +256,13 @@ class Sequence {
   async payLump() {
     const p = { amount: this.r.int(100, 150000) / 100, discount: 0, date: this.today, method: this.method() };
     const client = this.r.pick(this.clients);
-    const res = await this.step('pay without invoice', JSON.stringify(p), this.a.post('/api/payments', { client_id: client, amount: p.amount, payment_date: p.date, method: p.method }));
-    for (const x of (res && res.applied) || []) this.payments.set(x.payment_id, { ...p, invoice: x.invoice_id, amount: x.amount });
+    const res = await this.step('pay without invoice', JSON.stringify(p), this.a.post('/api/payments', {
+      client_id: client, amount: p.amount, payment_date: p.date, method: p.method, allow_unallocated: this.r.chance(0.5),
+    }));
+    if (!res) return;
+    for (const x of res.applied) this.payments.set(x.payment_id, { ...p, client, invoice: x.invoice_id, amount: x.amount });
+    if (res.unallocated_payment_id) this.payments.set(res.unallocated_payment_id, { ...p, client, invoice: null, amount: res.remaining });
+    assert.equal(sum(res.applied, (x) => cents(x.amount)) + cents(res.remaining), cents(p.amount), 'nothing of the payment is lost');
   }
 
   async markPaid(docs) {
@@ -254,7 +270,7 @@ class Sequence {
     for (const item of res.items.filter((x) => x.ok)) {
       const [p] = (await this.ok(this.a.get(`/api/payments?invoice_id=${item.id}`))).filter((x) => !this.payments.has(x.id));
       const doc = docs.find((d) => d.id === item.id);
-      this.payments.set(p.id, { invoice: item.id, amount: doc.balance, discount: 0, date: this.today, method: 'cash' });
+      this.payments.set(p.id, { client: doc.client_id, invoice: item.id, amount: doc.balance, discount: 0, date: this.today, method: 'cash' });
     }
   }
 
@@ -270,7 +286,7 @@ class Sequence {
     if (what === 'discount') next.discount = r.chance(0.5) ? 0 : r.int(1, 500) / 100;
     if (what === 'unassign') Object.assign(next, { invoice: null, discount: 0 });
     if (what === 'invoice') {
-      const to = r.pick(documents.filter((d) => (!doc || d.client_id === doc.client_id) && (!this.sameMonth || String(d.invoice_date).slice(0, 10) <= p.date)));
+      const to = r.pick(documents.filter((d) => d.client_id === p.client && (!this.sameMonth || String(d.invoice_date).slice(0, 10) <= p.date)));
       if (!to) return;
       next.invoice = to.id;
     }
@@ -384,7 +400,15 @@ class Sequence {
     const documents = await this.documents();
     const byId = new Map(documents.map((d) => [d.id, d]));
     const sign = (d) => (d && d.invoice_type === 'credit' ? -1 : 1);
-    const payments = [...this.payments.values()].map((p) => ({ ...p, doc: byId.get(p.invoice), value: sign(byId.get(p.invoice)) * cents(p.amount) }));
+    // In the company currency: every document is converted once, and its payments add up to that
+    const own = (d, value) => sign(d) * convert(value, d ? d.exchange_rate : 1);
+    const paid = new Map();
+    const payments = [...this.payments].sort(([x, p], [y, q]) => p.date.localeCompare(q.date) || x - y).map(([, p]) => {
+      const doc = byId.get(p.invoice);
+      const before = doc ? paid.get(doc.id) || 0 : 0;
+      if (doc) paid.set(doc.id, before + cents(p.amount));
+      return { ...p, doc, value: own(doc, before + cents(p.amount)) - own(doc, before), discounted: own(doc, cents(p.discount)) };
+    });
     const expenses = [...this.expenses.values()];
     const inMonth = (month) => (x) => String(x.date || x.invoice_date).slice(0, 7) === month;
     const same = (actual, wanted, what) => assert.deepEqual(actual, wanted, what);
@@ -399,8 +423,8 @@ class Sequence {
 
     // Every document: open amount = total less payments and cash discounts
     for (const d of documents) {
-      const own = payments.filter((p) => p.invoice === d.id);
-      same([cents(d.amount_paid), cents(d.cash_discount_taken), cents(d.balance)], [sum(own, (p) => cents(p.amount)), sum(own, (p) => cents(p.discount)), cents(d.total) - this.paidOn(d.id)], `amounts of ${d.number}`);
+      const of = payments.filter((p) => p.invoice === d.id);
+      same([cents(d.amount_paid), cents(d.cash_discount_taken), cents(d.balance)], [sum(of, (p) => cents(p.amount)), sum(of, (p) => cents(p.discount)), cents(d.total) - this.paidOn(d.id)], `amounts of ${d.number}`);
     }
 
     // Money received: payments = dashboard = profit and loss = cash basis accounting = report builder
@@ -409,8 +433,7 @@ class Sequence {
     for (const m of dashboard.revenueByMonth) same(cents(m.revenue), received(m.month), `dashboard, revenue ${m.month}`);
     same(cents(dashboard.kpis.totalRevenue), sum(payments, (p) => p.value), 'dashboard, revenue');
     const built = await this.ok(a.post('/api/reports/builder/run', { definition: { entity: 'payments', metrics: [{ fn: 'sum', field: 'amount' }], filters: [] } }));
-    // The report builder lists payments as they were booked: money paid back on a credit note has no sign there
-    same(cents(built[0].sum_amount || 0), sum(payments, (p) => cents(p.amount)), 'report builder, payments');
+    same(cents(built[0].sum_amount || 0), sum(payments, (p) => p.value), 'report builder, payments');
     const outputTax = {};
     for (const year of YEARS) {
       const pl = await this.report(`profit-loss?year=${year}`);
@@ -423,7 +446,7 @@ class Sequence {
       same(cents(cash.totals.expenses), sum(expenses.filter((e) => ofYear(e.payment_date)), (e) => cents(e.amount)), `cash basis, expenses ${year}`);
       same(cash.skipped, [], 'cash basis, skipped');
       const amount = (code) => cents((cash.income.find((x) => x.code === code) || { amount: 0 }).amount);
-      outputTax[year] = { net: amount('112'), tax: amount('140') };
+      outputTax[year] = { net: amount('112'), tax: amount('140'), unknown: amount('unassigned') };
     }
 
     // VAT: report = DATEV in every month, both go by the date of the invoice and of the payment with a cash discount
@@ -437,7 +460,7 @@ class Sequence {
       const discounts = payments.filter((p) => p.doc && !['draft', 'cancelled'].includes(p.doc.status));
       same(
         sum([...rates.values()], (g) => g.net + g.tax),
-        sum(counted.filter(inMonth(month)), (d) => sign(d) * cents(d.total)) - sum(discounts.filter(inMonth(month)), (p) => cents(p.discount)),
+        sum(counted.filter(inMonth(month)), (d) => own(d, cents(d.total))) - sum(discounts.filter(inMonth(month)), (p) => p.discounted),
         `VAT report and invoices ${month}`
       );
       const batch = { 19: 0, 7: 0, 0: 0 };
@@ -461,7 +484,10 @@ class Sequence {
     // - The day of the supply or an earlier payment decides (§ 13 (1) no. 1 a UStG), in the VAT report the date of the invoice. So the
     //   months only agree without both (`sameMonth`), otherwise the sum of all months
     const fees = (month) => sum(documents.filter((d) => !['draft', 'cancelled'].includes(d.status) && d.invoice_type !== 'proforma' && (!month || inMonth(month)(d))),
-      (d) => sign(d) * sum(d.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total)));
+      (d) => {
+        const fee = sum(d.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total));
+        return own(d, cents(d.total)) - own(d, cents(d.total) - fee);
+      });
     const total = { report: new Map(), returned: new Map() };
     const add = (to, rates) => { for (const [rate, g] of rates) { const t = to.get(rate) || { net: 0, tax: 0 }; to.set(rate, { net: t.net + g.net, tax: t.tax + g.tax }); } };
     const withoutFees = (rates, month) => [19, 7, 0].map((rate) => {
@@ -476,13 +502,22 @@ class Sequence {
       if (this.sameMonth) same(plain(r.rates), withoutFees(summary.get(month).rates, month), `VAT return and VAT report ${month}`);
       same(r.input, summary.get(month).input, `VAT return and VAT report, input tax ${month}`);
     }
-    same(plain(total.returned), withoutFees(total.report, null), 'VAT return and VAT report, all months');
+    // - The VAT on a deposit is due with its payment (sentence 4), until the final invoice declares the whole supply. Money back for it counts
+    //   when it is paid out (§ 17 (2) no. 2 UStG). Whatever is unpaid is missing in the return.
+    const live = (id) => { const d = byId.get(id); return !!d && !['draft', 'cancelled'].includes(d.status); };
+    const waiting = documents.filter((d) => live(d.id) && ((d.is_deposit && !live(d.deposit_applied_to)) || (d.invoice_type === 'credit' && (byId.get(d.credit_for_invoice_id) || {}).is_deposit)));
+    if (waiting.length) {
+      const gross = (list) => sum(list, ([, net, tax]) => net + tax);
+      same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => this.unpaidSupply(d) * sign(d)), 'VAT return and VAT report with deposits, all months');
+    } else same(plain(total.returned), withoutFees(total.report, null), 'VAT return and VAT report, all months');
 
     // Advance VAT return on receipts (§ 20 UStG) = VAT received in the cash basis accounting
     await db.run('UPDATE companies SET vat_on_receipts=true WHERE id=?', this.companyId);
     for (const [i, year] of YEARS.entries()) {
-      const net = { net: 0, tax: 0 };
+      const net = { net: 0, tax: 0, unknown: 0 };
       for (const period of QUARTERS.slice(i * 2, i * 2 + 2)) {
+        // Payments without an issued invoice: named in both, their VAT is unknown
+        if (!this.smallBusiness) net.unknown += cents((await this.report(`vat-return?period=${period}`)).notices.open_payments.total);
         for (const [rate, g] of (await this.returned(period)).rates) if (rate > 0) { net.net += g.net; net.tax += g.tax; }
       }
       same(net, outputTax[year], `VAT return on receipts and cash basis ${year}`);
@@ -503,7 +538,7 @@ class Sequence {
     }
 
     // Open items = invoices less credit notes, payments and cash discounts
-    const owed = new Map(documents.filter((d) => !['draft', 'cancelled'].includes(d.status) && d.invoice_type !== 'proforma').map((d) => [d.id, sign(d) * (cents(d.total) - this.paidOn(d.id))]));
+    const owed = new Map(documents.filter((d) => !['draft', 'cancelled'].includes(d.status) && d.invoice_type !== 'proforma').map((d) => [d.id, own(d, cents(d.total) - this.paidOn(d.id))]));
     const wanted = sum([...owed.values()], (x) => x);
     const aged = await this.report('aged-receivables');
     same(cents(aged.total), wanted, 'open items and invoices');
@@ -515,6 +550,8 @@ class Sequence {
       const open = sum(documents.filter((d) => d.client_id === id), (d) => owed.get(d.id) || 0);
       same(cents(client.open_balance), open, `client ${id}, open`);
       const s = sales.get(id) || { total: 0, paid: 0, balance: 0 };
+      // Money without an invoice is on the page of the client only: the other report is about invoices
+      s.paid += sum(payments.filter((p) => p.client === id && !p.invoice), (p) => p.value) / 100;
       same([s.total, s.paid, s.balance].map(cents), [client.total_invoiced, client.total_paid, client.open_balance].map(cents), `sales by client and client ${id}`);
     }
   }

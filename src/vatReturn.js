@@ -33,12 +33,13 @@
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
-const { FEE, documentGroups, splitAmount, splitPaid } = require('./taxReport');
+const { FEE, convertedGroups, documentGroups, splitAmount, splitPaid } = require('./taxReport');
 const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { addDays, periodLocked, round } = require('./utils');
 const { converted, rateMissing } = require('./companyCurrency');
+const { RECEIPT } = require('./invoiceAmounts');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -197,7 +198,7 @@ function invoiceEntries(company, invoice) {
   const unusable = rateMissing(company.currency, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
   const entries = [];
-  for (const [rate, total] of groups) {
+  for (const [rate, total] of convertedGroups(invoice, items)) {
     if (rate === FEE) continue;
     const known = fieldCode(company, invoice, Number(rate));
     const field = unusable || known;
@@ -415,7 +416,7 @@ async function vatReturn(company, value) {
     company.id, from, to
   );
   const payments = await db.all(
-    `SELECT p.id, p.amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.id, ${RECEIPT} AS amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.company_id=? AND p.payment_date BETWEEN ? AND ?
        AND (i.id IS NULL OR i.status IN ('draft','cancelled') OR i.invoice_type='proforma')`,
     company.id, from, to

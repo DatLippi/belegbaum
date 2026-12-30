@@ -3,7 +3,7 @@
 const db = require('./db');
 const { calculateTotals, isDepositDeduction, round } = require('./utils');
 const { withoutFees } = require('./cashDiscount');
-const { INVOICE_NO_RATE } = require('./companyCurrency');
+const { INVOICE_NO_RATE, atRate } = require('./companyCurrency');
 
 /** Invoices per query: keeps memory flat for companies with many documents. */
 const BATCH = 2000;
@@ -61,11 +61,22 @@ function documentGroups(invoice, items) {
 }
 
 /**
+ * Net amount and tax per rate of the whole document in the company currency, in whole cents. In another currency they add up to its
+ * converted total, like the payments on it (`splitPaid()`). A document in the company currency keeps its own amounts.
+ */
+function convertedGroups(invoice, items) {
+  const doc = documentGroups(invoice, items);
+  const parts = Math.abs(doc.factor) === 1 ? [] : splitPaid(doc, round(invoice.total));
+  if (parts.length && parts.every((p) => p.rate !== null)) return new Map(parts.map((p) => [p.rate, { net: p.net, tax: p.tax }]));
+  return new Map([...doc.groups].map(([rate, g]) => [rate, { net: round(g.net), tax: round(g.tax) }]));
+}
+
+/**
  * What `paid` (in the currency of the invoice) consists of: net and VAT per tax rate in the company currency, in the
  * proportions of the invoice. Also splits a cash discount (UStAE 10.3 (1)). The parts add up to the payment to the cent; the rounding goes to the largest net amount.
  */
 function splitAmount(groups, factor, paid) {
-  const total = round(paid * factor);
+  const total = atRate(paid, factor);
   const sum = [...groups.values()].reduce((s, g) => s + g.net + g.tax, 0);
   if (Math.abs(sum) < 0.005) return [{ rate: null, net: total, tax: 0 }];
   const share = total / sum;
@@ -87,7 +98,7 @@ function splitPaid({ groups, factor, fees, owed }, paid, discount = 0) {
   const cost = round(owed - discount);
   if (!fees || cost <= 0 || round(paid - cost - fees) > 0) return splitAmount(groups, factor, paid);
   if (paid <= cost) return splitAmount(supplies, factor, paid);
-  return [...splitAmount(supplies, factor, cost), { rate: FEE, net: round(round(paid * factor) - round(cost * factor)), tax: 0 }];
+  return [...splitAmount(supplies, factor, cost), { rate: FEE, net: round(atRate(paid, factor) - atRate(cost, factor)), tax: 0 }];
 }
 
 /** Sums per tax rate as rows, ascending by rate, rounded to cents. */
@@ -107,9 +118,9 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
   for (;;) {
     // Invoice and items in one statement: an edit saved in between must not mix old and new amounts
     const rows = await db.all(
-      `SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total,
+      `SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total, i.total,
               ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
-       FROM (SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total FROM invoices i
+       FROM (SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total, i.total FROM invoices i
              WHERE i.company_id=? AND i.id > ? AND i.status NOT IN ('cancelled','draft')
                AND COALESCE(i.invoice_type,'invoice') <> 'proforma' AND NOT i.is_legacy AND NOT ${INVOICE_NO_RATE} AND i.invoice_date BETWEEN ? AND ?
              ORDER BY i.id LIMIT ?) i
@@ -126,7 +137,13 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
       if (r.item_id) invoices.get(r.id).items.push(r);
       if (r.id > lastId) lastId = r.id;
     }
-    for (const { invoice, items } of invoices.values()) addInvoice(groups, invoice, items);
+    for (const { invoice, items } of invoices.values()) {
+      for (const [key, g] of convertedGroups(invoice, items)) {
+        const rate = key === FEE ? 0 : key;
+        const sum = groups.get(rate) || { net: 0, tax: 0 };
+        groups.set(rate, { net: sum.net + g.net, tax: sum.tax + g.tax });
+      }
+    }
     if (invoices.size < batch) break;
   }
   return toRows(groups);
@@ -186,4 +203,4 @@ async function vatSummary(companyId, from, to) {
   return { rows: toRows(groups), cash_discount: sum };
 }
 
-module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, splitPaid, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };
+module.exports = { FEE, addInvoice, convertedGroups, documentGroups, isDunningFee, splitAmount, splitPaid, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };

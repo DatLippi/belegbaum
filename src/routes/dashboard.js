@@ -92,9 +92,9 @@ router.get('/', async (req, res) => {
        WHERE p.company_id=? ORDER BY p.id DESC LIMIT 6`,
       cid
     ),
-    // An invoice that is open or paid is missing in the figures above until it has an exchange rate
+    // An invoice that is open or paid, or was cancelled although it had payments, is missing in the figures above until it has an exchange rate
     withoutRate(cid, {
-      ...(canInv ? { invoices: { where: `i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)` } } : {}),
+      ...(canInv ? { invoices: { where: `((i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)) OR (i.status='cancelled' AND i.amount_paid <> i.legacy_paid))` } } : {}),
       ...(canExp ? { expenses: { where: 'e.expense_date >= ?', params: [windowStart] } } : {}),
     }),
   ]);

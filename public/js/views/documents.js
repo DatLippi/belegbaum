@@ -272,7 +272,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const legacy = !!d.is_legacy;
 
   // Without a rate the invoice counts in no report; a pro forma invoice only once money has arrived
-  const needsRate = kind === 'invoice' && rateMissing(ctx.company.currency, d) && d.status !== 'cancelled' && (d.invoice_type !== 'proforma' || d.amount_paid > 0);
+  const needsRate = kind === 'invoice' && rateMissing(ctx.company.currency, d) && (d.status !== 'cancelled' || d.amount_paid > (d.legacy_paid || 0)) && (d.invoice_type !== 'proforma' || d.amount_paid > 0);
   const hasRate = kind === 'invoice' && isForeign(ctx.company.currency, d.currency) && !rateMissing(ctx.company.currency, d);
 
   // At most three actions visible, exactly one of them highlighted: issue (draft), payment or convert, otherwise PDF

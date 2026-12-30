@@ -432,6 +432,7 @@ const schemas = {
     properties: {
       client_id: { type: 'integer' },
       invoice_id: { type: 'integer', nullable: true, description: 'Allocated automatically if not given' },
+      allow_unallocated: { type: 'boolean', writeOnly: true, default: false, description: 'Only for a new payment without `invoice_id`: record what fits no open invoice as money received without an invoice' },
       payment_date: { type: 'string', format: 'date' },
       amount: { type: 'number', example: 50 },
       cash_discount: { type: 'number', minimum: 0, description: 'Cash discount taken on top of `amount`, only with `invoice_id` and `cash_discount_enabled` of the company. Both together settle the invoice; the VAT is reduced in the period of `payment_date` (§ 17 (1) UStG)' },
@@ -690,7 +691,8 @@ const schemas = {
           },
         },
       },
-      remaining: { type: 'number', description: 'Only for a payment without `invoice_id`: remainder that was not allocated' },
+      remaining: { type: 'number', description: 'Only for a payment without `invoice_id`: part that fits no open invoice, recorded as `unallocated_payment_id`' },
+      unallocated_payment_id: { type: 'integer', description: 'Payment without an invoice over `remaining`, only with `allow_unallocated`' },
     },
   },
   Ok: { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean', enum: [true] } } },
@@ -1307,7 +1309,9 @@ crud('/api/quotes', 'Quotes', { input: 'QuoteInput', model: 'Quote', query: [...
 crud('/api/payments', 'Payments', { input: 'PaymentInput', model: 'Payment', paged: true });
 paths['/api/payments'].post.description =
   'With `invoice_id` the payment is allocated to exactly this invoice; without `invoice_id` the server spreads the amount across the ' +
-  'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
+  'oldest open invoices of the client in the company currency. If a part of it fits no open invoice, nothing is recorded and the answer is 409 with ' +
+  '`code: "unallocated"` and the amount in `unallocated`; with `allow_unallocated: true` this part is recorded as a payment without an invoice ' +
+  '(`remaining`, `unallocated_payment_id`), which counts as money received in dashboard, profit and loss and cash basis overview. The response describes the allocation; ' +
   '`GET /api/payments` returns the payments created.';
 paths['/api/payments/{id}'].put.description =
   '`invoice_id` moves the payment to another invoice of the client, `null` takes it off its invoice; it then counts as money received in the ' +
@@ -1315,6 +1319,7 @@ paths['/api/payments/{id}'].put.description =
   'credit note or to an invoice, a payment from an invoice to a credit note, a payment to an invoice in another currency, and taking a payment ' +
   'off an invoice in a foreign currency or with an exchange rate other than 1. Delete such a payment and record it again.';
 paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
+paths['/api/payments'].post.responses[409] = ERR('Part of the amount fits no open invoice (`code: "unallocated"`), or a cash discount is not possible');
 
 /* --- Cash book --- */
 schemas.CashEntry = {
@@ -1815,9 +1820,10 @@ paths['/api/invoices/{id}/status'] = {
   post: {
     tags: ['Invoices'],
     summary: 'Set the status',
+    description: 'A document with payments cannot be cancelled (409): write a credit note for the invoice, or delete a payment recorded by mistake first.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
-    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 423: ERR('Period locked') },
+    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 409: ERR('Status not possible, for example cancelling a paid invoice'), 423: ERR('Period locked') },
   },
 };
 paths['/api/invoices/{id}/email'] = {
@@ -2355,9 +2361,9 @@ paths['/api/reports/tax-summary'].get.description =
   'Net amount and VAT per tax rate in the company currency, with the same amounts per rate as on the invoices: after line and document discounts and deposit deductions. The tax is rounded per rate; for invoices with several rates issued up to version 0.13.1 the sum can differ from `tax_total` by a cent. Issued invoices by invoice date; credit notes count as negative, drafts, cancelled and pro forma invoices are left out. Cash discounts reduce the rows in the period of the payment; `cash_discount` (`net`, `tax`) names the amount already deducted. `expenseTax` is the input VAT of the expenses in the period. `other_period` names invoices whose supply belongs to another period (§ 13 UStG): `issued` were issued in the period but supplied outside it, `supplied` the other way round, each with `count` and up to ten `numbers`; without credit notes and deposits. `method` is how the VAT is calculated: `supplies`, `receipts` (§ 20 UStG) or `changed` within the period. `legacy` names invoices taken over from another program in the period, which are not included (`count`, up to ten `numbers`).';
 paths['/api/reports/profit-loss'].get.parameters = [q('year', 'Calendar year (default: the current one)', { type: 'integer' })];
 paths['/api/reports/profit-loss'].get.description =
-  'Gross amounts per month in the company currency: `revenue` is the money received by payment date, including part payments and less refunds on credit notes; `expenses` count by document date. Payments on cancelled invoices are left out, and so is what was paid on a legacy invoice before the take-over. The months agree with `revenueByMonth` of the dashboard. Needs the read rights for invoices, payments and expenses.';
+  'Gross amounts per month in the company currency: `revenue` is the money received by payment date, including part payments and less refunds on credit notes; `expenses` count by document date. Payments on cancelled invoices count, because the money has been received; what was paid on a legacy invoice before the take-over does not. The months agree with `revenueByMonth` of the dashboard. Needs the read rights for invoices, payments and expenses.';
 paths['/api/reports/aged-receivables'].get.description =
-  'Totals per age bracket (`buckets`) and `total` across all open items. Credit notes have negative amounts and count in the bracket of the invoice they settle; what is left is owed to the client and counts as `current`. Drafts and pro forma invoices are left out. `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off. Invoices taken over from another program are included and marked with `is_legacy`.';
+  'Totals per age bracket (`buckets`) and `total` across all open items. Credit notes have negative amounts and count in the bracket of the invoice they settle; what is left is owed to the client and counts as `current`. An invoice that was reduced after its payment counts with the amount to be paid back. Drafts and pro forma invoices are left out. `rows` contains the oldest `limit` items (default 500, max. 5000), `count` the total number, `truncated` whether the list was cut off. Invoices taken over from another program are included and marked with `is_legacy`.';
 paths['/api/reports/sales-by-client'].get.description =
   'Issued invoices less credit notes in the company currency, without drafts and pro forma invoices. `invoice_count` does not include credit notes. Invoices taken over from another program are left out, a credit note for one counts.';
 paths['/api/reports/aged-receivables'].get.parameters = [q('limit', 'Number of rows (default 500, max. 5000)', { type: 'integer' })];
@@ -2369,7 +2375,7 @@ for (const ep of ['profit-loss', 'aged-receivables', 'tax-summary', 'sales-by-cl
 const CashBasisRow = {
   type: 'object',
   properties: {
-    code: { type: 'string', description: 'Field code of the Anlage EÜR; `unassigned`: payments without an invoice, whose VAT is unknown' },
+    code: { type: 'string', description: 'Field code of the Anlage EÜR; `unassigned`: payments without an issued invoice (none, pro forma or cancelled), whose VAT is unknown' },
     line: { type: 'integer', nullable: true, description: 'Line of the form of that year; null if the form of the year is not stored' },
     amount: { type: 'number' },
     not_taxable: { type: 'object', description: 'Code 111 only: the part that line 13 names again (services taxable abroad)' },
@@ -2468,7 +2474,7 @@ paths['/api/reports/vat-return'] = {
             type: 'object',
             properties: {
               unclear_zero: { type: 'object', description: 'Items at 0 % on ordinary invoices, not contained in `rows`: `net` and invoice `numbers`' },
-              open_payments: { type: 'object', description: 'Payments of the period without an issued invoice, not counted: `count` and `total`' },
+              open_payments: { type: 'object', description: 'Payments of the period without an issued invoice, not counted: `count` and `total` (company currency, refunds negative)' },
               invoiced_later: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, invoice_date: { type: 'string', format: 'date' } } }, description: 'Invoices for supplies or payments of the period, dated after its end' },
               earlier_periods: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, number: { type: 'string' }, month: { type: 'string', description: '`YYYY-MM`' }, locked: { type: 'boolean', description: 'The month is under the period lock' } } }, description: 'Invoices dated in the period that change the figures of an earlier month' },
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },

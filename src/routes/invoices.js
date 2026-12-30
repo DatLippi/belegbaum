@@ -61,29 +61,43 @@ async function markInvoicePaid(company, userId, invoiceId, { date, method }) {
   });
 }
 
-/**
- * Check the deposit rules before a status change/deletion. If a final invoice is cancelled or
- * deleted, its deposits are released again (returns: released IDs).
- */
-/** @param {{ status?: string, deleting?: boolean }} [opts] */
-async function releaseDepositsFor(company, inv, opts = {}) {
-  const { status, deleting = false } = opts;
-  if (deleting) await docs.assertDepositNotApplied(company.id, inv);
-  else await docs.assertDepositStatusChange(company.id, inv, status);
-  if (deleting || (status === 'cancelled' && inv.status !== 'cancelled')) return docs.releaseDeposits(company.id, inv.id);
-  return [];
+/** Before a deletion: check the deposit rules and release the deposits of a final invoice again (returns: released IDs). */
+async function releaseDepositsFor(company, inv) {
+  await docs.assertDepositNotApplied(company.id, inv);
+  return docs.releaseDeposits(company.id, inv.id);
 }
 
 const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number} aufgehoben (Schlussrechnung ${inv.number} storniert/gelöscht)`;
 
-/** Sets the status under the row lock; for a legacy invoice only what `assertStatusAllowed()` permits. */
+/**
+ * Money received or paid back stays, whatever happens to the document: a document with payments is not cancelled. An invoice is
+ * corrected by a credit note. The caller holds the lock on the invoice, so no payment can be booked in between.
+ */
+async function assertCancellable(t, inv, status) {
+  if (status !== 'cancelled' || inv.status === 'cancelled') return;
+  if (!(await t.get('SELECT 1 AS found FROM payments WHERE invoice_id=? AND company_id=? LIMIT 1', inv.id, inv.company_id))) return;
+  // A credit note does not release deposits, only cancelling does
+  if (await t.get('SELECT 1 AS found FROM invoices WHERE deposit_applied_to=? AND company_id=? LIMIT 1', inv.id, inv.company_id)) {
+    throw httpError(409, `Final invoice ${inv.number} has payments and cannot be cancelled, because the money has been received. If its deposits have to be released, delete these payments, cancel the invoice and record the money again with the same date.`);
+  }
+  throw httpError(409, (inv.invoice_type || 'invoice') === 'invoice'
+    ? `Invoice ${inv.number} has payments and cannot be cancelled, because the money has been received. Write a credit note instead. If a payment was recorded by mistake, delete it first.`
+    : `${inv.number} has payments and cannot be cancelled. If a payment was recorded by mistake, delete it first.`);
+}
+
+/**
+ * Sets the status under the row lock; for a legacy invoice only what `assertStatusAllowed()` permits. Cancelling a final invoice
+ * releases its deposits in the same transaction (returns: released IDs).
+ */
 const setStatus = (company, id, status) => db.tx(async (t) => {
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
   await assertStatusAllowed(t, inv, status);
+  await assertCancellable(t, inv, status);
   await t.run(
     `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=? AND company_id=?`,
     status, status, id, company.id
   );
+  return status === 'cancelled' && inv.status !== 'cancelled' ? docs.releaseDeposits(company.id, inv.id, t) : [];
 });
 
 /** Subject and message of an invoice mail from a template (default: the company's), with the placeholders filled in. */
@@ -237,8 +251,8 @@ router.post('/bulk', async (req, res) => {
       if (action === 'status') {
         assertStatusChange(inv, status);
         if (['sent', 'viewed', 'overdue'].includes(status)) assertSchemeFits(req.company, inv);
-        const released = await releaseDepositsFor(req.company, inv, { status });
-        await setStatus(req.company, id, status);
+        await docs.assertDepositStatusChange(req.company.id, inv, status);
+        const released = await setStatus(req.company, id, status);
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
@@ -264,7 +278,7 @@ router.post('/bulk', async (req, res) => {
         if (!r.ok) throw new Error(r.error);
       } else {
         if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
-        const released = await releaseDepositsFor(req.company, inv, { deleting: true });
+        const released = await releaseDepositsFor(req.company, inv);
         // Do not delete without a deletion note in the archive (GoBD) – errors abort
         await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
         await db.run('DELETE FROM invoices WHERE id=?', id);
@@ -356,7 +370,8 @@ router.put('/:id/exchange-rate', async (req, res) => {
     if (!inv) return null;
     const company = await t.get('SELECT * FROM companies WHERE id=? FOR SHARE', req.company.id);
     if (!isForeign(company.currency, inv.currency)) throw httpError(400, 'The invoice is in the currency of the company and needs no exchange rate.');
-    if (inv.status === 'cancelled') throw httpError(409, 'The invoice is cancelled.');
+    // Its payments count, so only a cancelled invoice without any needs no rate
+    if (inv.status === 'cancelled' && Number(inv.amount_paid) === Number(inv.legacy_paid)) throw httpError(409, 'The invoice is cancelled.');
     return docs.setExchangeRate(t, company, inv, rate, req.user.id);
   });
   if (!changed) return res.status(404).json({ error: 'Invoice not found' });
@@ -370,7 +385,7 @@ router.delete('/:id', async (req, res) => {
   // Delete only drafts; issued invoices are cancelled (GoBD: documents are kept)
   if (inv.status !== 'draft') return res.status(409).json({ error: 'Issued invoices cannot be deleted – please cancel them (GoBD).' });
   assertPeriodOpen(req.company, inv.invoice_date);
-  const released = await releaseDepositsFor(req.company, inv, { deleting: true });
+  const released = await releaseDepositsFor(req.company, inv);
   // Do not delete without a deletion note in the archive (GoBD) – errors abort
   await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
   await db.run('DELETE FROM invoices WHERE id=?', inv.id);
@@ -387,8 +402,8 @@ router.post('/:id/status', async (req, res) => {
   const allowed = ['draft', 'sent', 'viewed', 'cancelled', 'overdue'];
   if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   assertStatusChange(inv, status);
-  const released = await releaseDepositsFor(req.company, inv, { status });
-  await setStatus(req.company, inv.id, status);
+  await docs.assertDepositStatusChange(req.company.id, inv, status);
+  const released = await setStatus(req.company, inv.id, status);
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'status', `Status ${inv.number} → ${status}`);
   await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
   const updated = await docs.getInvoice(req.company.id, inv.id);

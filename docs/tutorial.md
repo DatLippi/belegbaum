@@ -205,6 +205,9 @@ und – nur bei Entwürfen – Löschen.
 
 1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „Zahlung erfassen“.
    Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
+   Zahlt ein Kunde mehr, als offen ist, erfass den ganzen Betrag unter Finanzen → Zahlungen mit „Automatisch“. Belegbaum
+   nennt den Rest und fragt, ob es ihn als Zahlung ohne Rechnung erfassen soll. Sagst du nein, wird nichts gebucht. Passt der Rest
+   später ganz auf eine Rechnung, ordnest du ihn in der Liste mit „Zuordnen“ zu. Das geht, solange der Monat der Zahlung nicht gesperrt ist.
 2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: die Datei aus dem Onlinebanking wählen.
    Am einfachsten geht es mit dem Format CAMT.053, mit CSV klappt es auch. Belegbaum zeigt vorab, was in der Datei steckt.
    Mehr dazu im [Abschnitt zu Kontoauszügen](#kontoauszüge-im-einzelnen).
@@ -314,10 +317,13 @@ Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen
    das betrifft. Die Kennzahlen für das Finanzamt mit der Zuordnung nach Leistung nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
    Gutschriften mindern Umsatz und offene Posten. In den offenen Posten steht eine Gutschrift mit negativem Betrag bei ihrer Rechnung.
    Hatte der Kunde schon bezahlt, schuldest du ihm das Geld, bis du die Rückzahlung als Zahlung auf der Gutschrift erfasst.
+   Hast du eine Rechnung nach der Zahlung verringert, steht dort auch, was du dem Kunden dafür zurückzahlst.
    Entwürfe und Proforma-Rechnungen zählen nicht mit.
    „Gewinn & Verlust“ und das Diagramm im Dashboard zählen jede Zahlung in dem Monat, in dem das Geld einging. Es gilt das
    Zahlungsdatum, das du einträgst, auch wenn du die Zahlung erst später erfasst. Teilzahlungen zählen einzeln, auch solche auf
-   Proforma-Rechnungen. Zahlungen auf stornierte Rechnungen bleiben außen vor. Eine Zahlung ohne Rechnung
+   Proforma-Rechnungen. Eine Rechnung mit Zahlungen lässt sich nicht stornieren, denn das Geld ist da: Schreib eine Gutschrift. War die Zahlung ein
+   Versehen, lösch sie zuerst. Bei einer Schlussrechnung gibt eine Gutschrift die Anzahlungen nicht frei: Lösch dafür die Zahlungen,
+   storniere die Rechnung und erfass das Geld mit demselben Datum neu. Aus früheren Versionen kann es stornierte Rechnungen mit Zahlungen geben; ihr Geld zählt mit. Eine Zahlung ohne Rechnung
    zählt als Einnahme in deiner Währung. Rückzahlungen und Zahlungen in Fremdwährung lassen sich deshalb nicht von ihrem
    Beleg lösen. Ausgaben stehen im Monat des Belegdatums, alle Beträge sind brutto.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
@@ -437,6 +443,8 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
   vor allem Belege rund um den Jahreswechsel, und zwar bevor du das Jahr sperrst: Danach bleibt es beim Belegdatum. Offene
   Ausgaben zählen nicht mit. Du kannst sie auch nach der Sperre als bezahlt eintragen, mit einem Datum nach dem Sperrdatum.
 - **Mit Umsatzsteuer:** Einnahmen und Ausgaben stehen netto. Vereinnahmte Umsatzsteuer und gezahlte Vorsteuer haben eigene Zeilen.
+- **Geld ohne ausgestellte Rechnung:** Zahlungen ohne Rechnung, auf eine Proforma-Rechnung oder auf eine stornierte Rechnung stehen
+  brutto in einer eigenen Zeile. Wie viel Umsatzsteuer darin steckt, sagt erst eine Rechnung. Die Voranmeldung nennt dieselben Zahlungen als Hinweis.
 - **Zahlungen ans Finanzamt:** Trag deine Umsatzsteuer-Vorauszahlungen als Ausgabe mit der Kategorie „Umsatzsteuer ans
   Finanzamt“ ein, Erstattungen mit Minus. Was zwischen dem 1. und 10. Januar fließt, rechnet Belegbaum zum alten Jahr. Richtig
   ist das nur, wenn der Betrag auch in diesen Tagen fällig war. Eine verspätete Zahlung ordnest du selbst dem neuen Jahr zu.

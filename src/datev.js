@@ -21,14 +21,14 @@
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
-const { FEE, cashDiscounts, documentGroups, legacyInvoices } = require('./taxReport');
+const { FEE, cashDiscounts, convertedGroups, legacyInvoices } = require('./taxReport');
 const { datevText } = require('./exports');
 const { euVatId, revenueKey } = require('./revenueKey');
 const { invoicesTaxedElsewhere } = require('./vatReturn');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { SELF_ASSESSED } = require('./vatCase');
-const { converted, rateMissing } = require('./companyCurrency');
+const { atRate, converted, rateMissing } = require('./companyCurrency');
 const { BUSINESS_TZ, businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
@@ -133,7 +133,7 @@ const NEEDS_VAT_ID = ['datev_account_eu_services', 'datev_account_intra_eu'];
 function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   // The API stores 1 when no rate was given: a foreign amount would be posted as if it were the company currency
   if (rateMissing(currency, invoice.currency, invoice.exchange_rate)) return { reason: 'currency' };
-  const { groups } = documentGroups(invoice, items);
+  const groups = convertedGroups(invoice, items);
   const parts = [];
   for (const [rate, g] of groups) {
     const target = rate === FEE ? { key: 'datev_account_revenue_zero' } : revenueKey(invoice, Number(rate));
@@ -144,7 +144,7 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   }
   const blocked = parts.find((p) => p.reason && p.gross);
   if (blocked) return { reason: blocked.reason };
-  const total = round(Number(invoice.total) * Number(invoice.exchange_rate) * (invoice.invoice_type === 'credit' ? -1 : 1));
+  const total = atRate(invoice.total, Number(invoice.exchange_rate) * (invoice.invoice_type === 'credit' ? -1 : 1));
   const difference = round(total - parts.reduce((s, p) => s + p.gross, 0));
   // A cent per rate (in the document currency) is rounding; more means that total and items do not belong together
   if (Math.abs(difference) > 0.01 * (parts.length + 1) * Math.max(1, Number(invoice.exchange_rate)) + 0.001) return { reason: 'total' };
@@ -205,7 +205,7 @@ function feeBooking(fee, accounts, currency = 'EUR') {
   if (rateMissing(currency, fee.currency, fee.exchange_rate)) return { reason: 'currency' };
   return {
     bookings: [{
-      gross: round(Number(fee.fee) * Number(fee.exchange_rate)), account: accounts.datev_account_debit, contra: accounts.datev_account_revenue_zero,
+      gross: atRate(fee.fee, fee.exchange_rate), account: accounts.datev_account_debit, contra: accounts.datev_account_revenue_zero,
       key: '', date: fee.date, document: fee.number, text: `Mahngebühr ${fee.client_name}`, vatId: '',
     }],
   };

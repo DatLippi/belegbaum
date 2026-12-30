@@ -21,7 +21,7 @@
  * and drafts for quotes. It has no effect on payments, expenses and times.
  */
 
-const { INV_SIGN, NOT_LEGACY, invMoney } = require('./invoiceAmounts');
+const { INV_SIGN, NOT_LEGACY, RECEIPT, invMoney } = require('./invoiceAmounts');
 const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, INVOICE_NO_RATE } = require('./companyCurrency');
 const db = require('./db');
 const { round } = require('./utils');
@@ -71,7 +71,7 @@ const EN = {
       'One row per invoice line item. Net = after line and pro-rata document discount (per invoice it adds up to the invoice net); ' +
       'credit notes count as negative; amounts in company currency, empty without an exchange rate. Without invoices from another program.',
     quotes: 'Amounts in document currency.',
-    payments: 'Amounts in company currency (amount × exchange rate of the invoice); without a rate the amount stays empty.',
+    payments: 'A paid out credit note counts as negative; amounts in company currency (amount × exchange rate of the invoice); without a rate the amount stays empty.',
     expenses: 'Amounts in company currency; for foreign currencies the converted amount entered with the expense, otherwise empty.',
     time_entries: 'Amount = hours × hourly rate of the entry.',
   },
@@ -256,7 +256,7 @@ const ENTITIES = {
     draftFilter: null,
     defaultColumns: ['number', 'client_name', 'payment_date', 'method', 'amount'],
     skip: { type: 'payment', cond: INVOICE_NO_RATE, id: 'p.id', number: 'i.number', invoice: 'i.id' },
-    notes: 'Beträge in Firmenwährung (Betrag × Wechselkurs der Rechnung), ohne Kurs leer.',
+    notes: 'Eine ausgezahlte Gutschrift zählt negativ; Beträge in Firmenwährung (Betrag × Wechselkurs der Rechnung), ohne Kurs leer.',
     fields: {
       number: { label: 'Nummer', type: 'text', expr: 'p.number' },
       client_name: { label: 'Kunde', type: 'text', expr: 'c.name' },
@@ -265,8 +265,8 @@ const ENTITIES = {
       gateway: { label: 'Anbieter', type: 'text', expr: 'p.gateway' },
       transaction_reference: { label: 'Referenz', type: 'text', expr: 'p.transaction_reference' },
       payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'p.payment_date' },
-      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: atRate('p.amount') },
-      document_amount: { label: 'Betrag in Belegwährung', type: 'number', expr: 'p.amount' },
+      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: RECEIPT },
+      document_amount: { label: 'Betrag in Belegwährung', type: 'number', expr: `${INV_SIGN} * p.amount` },
       cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: atRate('p.cash_discount') },
     },
   },

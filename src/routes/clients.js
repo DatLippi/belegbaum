@@ -3,9 +3,9 @@
 const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
-const { INV_SIGN, invMoney, ISSUED, SUMS, WITHOUT_RATE } = require('../invoiceAmounts');
+const { INV_SIGN, invMoney, ISSUED, SUMS, UNASSIGNED, WITHOUT_RATE } = require('../invoiceAmounts');
 const { INVOICE_NO_RATE } = require('../companyCurrency');
-const { log, isIsoDate } = require('../utils');
+const { round, log, isIsoDate } = require('../utils');
 const { TAX_MODES, defaultTaxMode } = require('../taxMode');
 const { parsePagination, fetchPage } = require('../pagination');
 const { buildStatementBuffer } = require('../statements');
@@ -111,7 +111,8 @@ router.get('/:id', async (req, res) => {
     );
     // Not contained in the totals above, each currency on its own
     client.without_rate = await db.all(WITHOUT_RATE, client.id, req.company.id);
-    Object.assign(client, agg);
+    const { paid } = await db.get(UNASSIGNED, client.id, req.company.id);
+    Object.assign(client, agg, { total_paid: round(Number(agg.total_paid) + Number(paid)) });
   }
   if (req.can('quotes', 'read')) {
     client.quotes = await db.all(
@@ -289,7 +290,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
     req.company.id
   );
   const payments = await db.all(
-    `SELECT p.number, p.payment_date, ${INV_SIGN} * p.amount AS amount, p.cash_discount, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.number, p.payment_date, ${INV_SIGN} * p.amount AS amount, p.cash_discount, p.invoice_id, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date`,
     c.id,
     req.company.id

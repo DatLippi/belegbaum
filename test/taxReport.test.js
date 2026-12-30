@@ -5,7 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/db');
 const { calculateTotals } = require('../src/utils');
-const { addInvoice, toRows } = require('../src/taxReport');
+const { atRate } = require('../src/companyCurrency');
+const { FEE, addInvoice, convertedGroups, toRows } = require('../src/taxReport');
 
 test.after(() => db.pool.end());
 
@@ -64,4 +65,20 @@ test('a credit note with a discount cancels its invoice, foreign currency uses t
   assert.deepEqual(report(invoice, credit), [{ tax_rate: 19, net: 0, tax: 0 }]);
   // 200 - 10 % = 180 net, 34.20 VAT; at 0.5 = 90 and 17.10
   assert.deepEqual(report(stored([line(200, 19)], { discount: 10, rate: 0.5 })), [{ tax_rate: 19, net: 90, tax: 17.1 }]);
+});
+
+test('exchange rate: whole cents, halves away from zero like ROUND() in PostgreSQL', () => {
+  // 1.005 as a float is a little less than that and would give 1.00
+  assert.deepEqual([atRate(1, 1.005), atRate(-1, 1.005), atRate(10.05, 1.05), atRate(0, 0.9), atRate(119, 1)], [1.01, -1.01, 10.55, 0, 119]);
+});
+
+test('a document in another currency: the rates and a dunning fee add up to the converted total', () => {
+  const doc = stored([line(33.33, 19), line(10.01, 7), { ...line(5, 0), discount_exempt: true }], { rate: 0.9137 });
+  doc.invoice.total = doc.calc.total;
+  // 39.66 + 10.71 + 5 = 55.37 -> 50.591569 -> 50.59; without the fee 50.37 -> 46.023069 -> 46.02, the fee is the rest
+  const groups = convertedGroups(doc.invoice, doc.items);
+  const sum = (keys) => Math.round(keys.reduce((s, k) => s + groups.get(k).net + groups.get(k).tax, 0) * 100) / 100;
+  assert.deepEqual([sum([19, 7]), groups.get(FEE)], [46.02, { net: 4.57, tax: 0 }]);
+  const credit = convertedGroups({ ...doc.invoice, invoice_type: 'credit' }, doc.items);
+  for (const [rate, g] of groups) assert.equal(credit.get(rate).net + g.net, 0, 'the credit note cancels it');
 });

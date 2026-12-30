@@ -47,12 +47,14 @@ function classifyError(err) {
 }
 
 /**
- * Extra fields of a conflict (409 from `src/concurrency.js`): `code` and `current` (the current record). Only these
- * two fields and only for 409 – other errors never deliver foreign data.
+ * Extra fields of a conflict (409): `code` and `current` (the current record, `src/concurrency.js`) or `code` and `unallocated` (the
+ * part of a payment that fits no open invoice, `src/routes/payments.js`). Only these fields and only for 409 – other errors never
+ * deliver foreign data.
  */
 function conflictDetails(err, status) {
   if (status !== 409 || !err || !err.details || typeof err.details !== 'object') return {};
-  const { code, current } = err.details;
+  const { code, current, unallocated } = err.details;
+  if (code === 'unallocated') return { code, unallocated };
   return code === 'conflict' ? { code, current } : {};
 }
 

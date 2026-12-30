@@ -19,6 +19,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 - Advance VAT return (preview): expenses in another currency whose tax counts as input tax are named, because only German VAT can be deducted
   there. API: `notices.foreign_input_tax`.
 
+- Tests: random but repeatable sequences of transactions (issue, pay, change or delete a payment, credit, cancel, remind, deposits, foreign currency), after which
+  all reports have to agree to the cent. A few run with every change, thousands with `npm run test:sequences`.
+
 ### Changed
 
 - The company currency can no longer be changed while there are expenses with a converted amount.
@@ -27,6 +30,21 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- Open items and dashboard include what a client gets back when an invoice was reduced after its payment. Before, only the page of the client
+  and sales by client showed it, so the two did not agree.
+- Cash basis overview (preview): money on a pro forma or cancelled invoice is listed as a payment without an issued invoice, like in the VAT return.
+  Before, the overview counted VAT in it that the VAT return did not contain. **VAT and revenue lines can change**, total income stays the same.
+- Report builder, payments: a paid out credit note counts as negative. Before, a refund increased the sum of the payments.
+- Invoices in another currency: every document is converted to whole cents once, and its part payments add up to that amount. Before, reports
+  could differ by a cent or more. The VAT return names payments without an issued invoice in the company currency.
+- A paid invoice can no longer be cancelled: dashboard and profit and loss then left out the money received, while the cash basis overview still
+  counted it. Write a credit note instead, or delete a payment recorded by mistake first. **Your figures can change after the update:** if
+  you have cancelled paid invoices before, dashboard and profit and loss now count their payments too.
+- A payment without a chosen invoice that is higher than the open invoices of the client is no longer cut off silently. Belegbaum names the rest and asks
+  whether to record it as a payment without an invoice; it then counts in dashboard, profit and loss, cash basis overview and
+  account statement, and can be assigned to an invoice later. API:
+  `POST /api/payments` answers 409 with `code: "unallocated"` and records nothing, unless you send `allow_unallocated: true`. The automatic
+  allocation only uses invoices in the company currency, and no longer books money on an invoice that a credit note has settled.
 - Documents in another currency without an exchange rate no longer count 1:1 in dashboard, profit and loss, expenses by category, sales by client,
   open items and the report builder: 100 USD were taken as 100 EUR. They now count nowhere until you enter the rate or the amount charged, and
   dashboard and reports name them with a link. **Your figures can change after the update**, also for past years. Existing
