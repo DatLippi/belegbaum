@@ -15,7 +15,9 @@ Notable changes to Belegbaum. Every version has a tag and a
   every report with this amount, the tax in proportion. The filter "Not converted" lists the expenses that still need it. Also in the CSV import
   and export. API: `base_amount`, `GET /api/expenses?rate=missing`.
 - Invoices in another currency: the exchange rate can be entered in the form, and also after the invoice was issued or paid. It is not printed on the
-  invoice. API: `PUT /api/invoices/{id}/exchange-rate`.
+  invoice. The credit note of an invoice always gets the same rate. API: `PUT /api/invoices/{id}/exchange-rate`.
+- Advance VAT return (preview): expenses in another currency whose tax counts as input tax are named, because only German VAT can be deducted
+  there. API: `notices.foreign_input_tax`.
 
 ### Changed
 

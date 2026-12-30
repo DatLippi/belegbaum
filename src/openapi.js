@@ -1923,6 +1923,7 @@ paths['/api/invoices/{id}/exchange-rate'] = {
     summary: 'Set the exchange rate of an invoice or credit note in another currency',
     description:
       'Also after it was issued or paid, because the rate is not on the document. It decides what the amounts are worth in the company currency in every report. ' +
+      'The credit note of an invoice gets the same rate, and the other way round. ' +
       'The days of the invoice, of the supply and of all payments must not be in the locked period. A rate of exactly 1 is refused: it means that the rate is missing.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', required: ['exchange_rate'], properties: { exchange_rate: { type: 'number', example: 0.9137, description: 'Factor to the company currency, six decimals' } } }, true),
@@ -2473,6 +2474,7 @@ paths['/api/reports/vat-return'] = {
               credits_not_paid_out: { type: 'array', items: { type: 'string' }, description: 'Credit notes of the period that count only once the money is paid back' },
               legacy: { type: 'object', description: 'Invoices from another program whose VAT of the period belongs there in full or in part: `count` and at most 10 `numbers`' },
               reverse_charge_unmarked: { type: 'integer', description: 'E-invoices received that state reverse charge or an intra-Community supply, recorded without `vat_case`' },
+              foreign_input_tax: { type: 'array', items: { type: 'string' }, description: 'Converted expenses in another currency whose tax is in code 66: only German VAT belongs there' },
               small_business: { type: 'boolean', description: 'The exemption for small businesses applies at the start or the end of the period' },
             },
           },

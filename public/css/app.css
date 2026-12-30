@@ -267,7 +267,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; min-height: 72px; }
-.form-row[hidden] { display: none; }
+.form-row[hidden], .form-row-3[hidden] { display: none; }
 /* Asset register: long headers and notes wrap, so that the name keeps its room */
 @media (min-width: 901px) {
   #as-table th.num { white-space: normal; vertical-align: bottom; }

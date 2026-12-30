@@ -266,10 +266,12 @@ Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen
 
 - **Ausgabe:** Wähl im Formular die Währung und trag bei „Betrag in EUR“ ein, was die Bank abgebucht hat. Die Steuer rechnet Belegbaum im
   selben Verhältnis um. Beispiel: Auf der Rechnung stehen 119,00 USD, davon 19,00 USD Steuer. Die Bank bucht 110,67 € ab. Dann zählen
-  110,67 €, davon 17,67 € Steuer. Änderst du später Betrag oder Währung, prüf auch den abgebuchten Betrag.
+  110,67 €, davon 17,67 € Steuer. Änderst du später Betrag oder Währung, trag den abgebuchten Betrag neu ein.
+- **Ausländische Steuer:** Als Vorsteuer abziehen kannst du nur deutsche Umsatzsteuer. Steht auf dem Beleg zum Beispiel Schweizer Mehrwertsteuer, trag
+  bei „davon Steuer“ 0 ein. Die Umsatzsteuer-Voranmeldung nennt dir Belege, bei denen du das prüfen solltest.
 - **Rechnung:** Trag im Formular den Wechselkurs ein. Steht unter Einstellungen → Wechselkurse einer für diese Währung, schlägt Belegbaum ihn vor.
   Auf der Rechnung erscheint der Kurs nicht. Deshalb kannst du ihn auch nach dem Ausstellen noch eintragen oder ändern: in der Rechnung über
-  „Kurs eintragen“ oder den Stift neben „Wechselkurs“.
+  „Kurs eintragen“ oder den Stift neben „Wechselkurs“. Eine Gutschrift bekommt denselben Kurs wie ihre Rechnung, damit sich beide aufheben.
 - **Wenn etwas fehlt:** Der Beleg zählt dann in keinem Bericht und nicht im Dashboard. Beide nennen ihn und führen mit einem Klick dorthin. Unter
   Finanzen → Ausgaben zeigt „Ohne Umrechnung“ alle Ausgaben, denen der Betrag fehlt.
 - **Gesperrter Zeitraum:** Liegt der Beleg oder eine seiner Zahlungen in einem gesperrten Zeitraum, lässt sich nichts mehr nachtragen. Sieh

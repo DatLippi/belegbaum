@@ -151,6 +151,7 @@ test('VAT: report and return leave a document without a rate out and convert the
   // 19.00 × 130.90 / 119.00 = 20.90
   assert.deepEqual([sum.totals.tax, sum.expenseTax, sum.skipped], [19, 20.9, []]);
   assert.deepEqual([ret.totals.output_tax, ret.totals.input_tax, ret.skipped], [19, 20.9, []]);
+  assert.deepEqual(ret.notices.foreign_input_tax, ['CH-1'], 'foreign VAT would not belong there');
   const file = (await a.get(`/api/exports/datev.csv?${range}`)).data.trim().split('\r\n').slice(2).map((l) => l.split(';'));
   assert.deepEqual(file.map((f) => [f[0], f[8]]).sort(), [['119,00', ''], ['130,90', '"9"']]);
 });
@@ -204,6 +205,38 @@ test('exchange rate: checks, locked period, other companies', opts, async () => 
   await db.run('UPDATE companies SET lock_date=? WHERE name=?', today, 'Dollar');
   assert.equal((await put(0.9)).status, 423);
   assert.equal((await a.put(`/api/expenses/${e.id}`, { base_amount: 9 })).status, 423);
+});
+
+test('exchange rate: invoice and credit note cancel out, from either side and from the form', opts, async () => {
+  const inv = await invoice(1000);
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  const rates = async () => [Number(ok(await a.get(`/api/invoices/${inv.id}`)).exchange_rate), Number(ok(await a.get(`/api/invoices/${credit.id}`)).exchange_rate)];
+  const versions = async (id) => (await db.get("SELECT COUNT(*)::int AS n FROM archive_documents WHERE entity='invoice' AND entity_id=?", id)).n;
+  const before = await versions(credit.id);
+  ok(await a.put(`/api/invoices/${inv.id}/exchange-rate`, { exchange_rate: 0.9 }));
+  assert.deepEqual(await rates(), [0.9, 0.9]);
+  assert.equal(await versions(credit.id), before + 1, 'the credit note is archived too');
+  ok(await a.put(`/api/invoices/${credit.id}/exchange-rate`, { exchange_rate: 0.95 }));
+  assert.deepEqual(await rates(), [0.95, 0.95]);
+  const items = [{ description: 'X', quantity: 1, unit_price: 1000, tax_rate: 0 }];
+  ok(await a.put(`/api/invoices/${inv.id}`, { client_id: client, items, tax_mode: 'reverse_charge', exchange_rate: 0.8 }));
+  assert.deepEqual(await rates(), [0.8, 0.8]);
+  const range = `from=${year}-01-01&to=${year}-12-31`;
+  assert.deepEqual((await report(`sales-by-client?${range}`)).rows.map((r) => r.total), [0]);
+  assert.equal((await a.get('/api/audit/verify?deep=1')).data.data.ok, true);
+});
+
+test('exchange rate in the form: a supply in the locked period keeps it, other changes stay possible', opts, async () => {
+  const { addDays } = require('../../src/utils');
+  const supply = addDays(today, -40);
+  const inv = await invoice(100, { service_from: supply, service_to: supply, exchange_rate: 0.9 });
+  await db.run('UPDATE companies SET lock_date=? WHERE name=?', supply, 'Dollar');
+  const items = [{ description: 'X', quantity: 1, unit_price: 100, tax_rate: 0 }];
+  const put = (extra) => a.put(`/api/invoices/${inv.id}`, { client_id: client, items, tax_mode: 'reverse_charge', ...extra });
+  assert.equal((await put({ exchange_rate: 0.8 })).status, 423);
+  assert.equal((await a.put(`/api/invoices/${inv.id}/exchange-rate`, { exchange_rate: 0.8 })).status, 423);
+  assert.equal(Number(ok(await put({ exchange_rate: 0.9, notes: 'x' })).exchange_rate), 0.9);
 });
 
 test('asset, currency of the company, import and export', opts, async () => {

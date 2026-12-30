@@ -369,7 +369,18 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
       });
       const currency = /** @type {HTMLSelectElement} */ (body.querySelector('[name=currency]'));
       const base = /** @type {HTMLElement} */ (body.querySelector('[data-base]'));
-      currency.onchange = () => { base.hidden = !isForeign(company.currency, currency.value); };
+      const baseInput = /** @type {HTMLInputElement} */ (base.querySelector('input'));
+      const amount = /** @type {HTMLInputElement} */ (body.querySelector('[name=amount]'));
+      // The stored conversion belongs to the stored amount and currency: with another one it has to be entered again
+      let stale = isEdit && baseInput.value !== '';
+      baseInput.oninput = () => { stale = false; };
+      const dropStale = () => {
+        if (!stale || (Number(amount.value) === Number(expense.amount) && currency.value === String(expense.currency).toUpperCase())) return;
+        baseInput.value = '';
+        stale = false;
+      };
+      amount.onchange = dropStale;
+      currency.onchange = () => { base.hidden = !isForeign(company.currency, currency.value); dropStale(); };
       // As long as nobody stated a payment day, the suggestion follows the document date
       let follow = isEdit ? !expense.payment_date && !expense.payment_open : !draft;
       paid.onchange = () => { follow = false; };

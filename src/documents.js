@@ -283,9 +283,9 @@ async function assertDepositNotApplied(companyId, inv, q = db) {
  * Change an invoice. With `expectedVersion` (the `updated_at` state that the caller changed) the change checks under
  * the
  * row lock whether the state still matches; otherwise it throws an error with `stale: true` (the route turns it into
- * 409).
+ * 409). `rateChanged` receives the IDs of linked documents that got the new exchange rate, for the archive.
  */
-async function updateInvoice(company, id, data, { expectedVersion = null, userId = null } = {}) {
+async function updateInvoice(company, id, data, { expectedVersion = null, userId = null, rateChanged = [] } = {}) {
   assertDocumentInput(data);
   return db.tx(async (t) => {
     // Lock the row: otherwise simultaneous application/release of deposits sees an outdated state
@@ -327,6 +327,12 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
     keepIssuedTotal(calc, existing, oldItems);
     const currencyChanged = !!data.currency && String(data.currency).toUpperCase() !== String(existing.currency || '').toUpperCase();
+    // The stored rate belongs to the stored currency: after a change without a new rate it would convert wrongly
+    const rate = storedDecimals(Number(data.exchange_rate) || (currencyChanged ? 1 : existing.exchange_rate) || 1);
+    if (existing.status !== 'draft' && rate !== Number(existing.exchange_rate)) {
+      await assertRateOpen(t, company, existing);
+      if (!currencyChanged) rateChanged.push(...(await setExchangeRate(t, company, existing, rate, userId, { linkedOnly: true })));
+    }
     // Book back the stock of the old items
     if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);
     else if (existing.invoice_type === 'credit') await stockMove(t, oldItems, -1, company.id);
@@ -357,8 +363,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       calc.total,
       openAmount({ ...existing, total: calc.total }),
       data.currency || existing.currency || company.currency || 'EUR',
-      // The stored rate belongs to the stored currency: after a change without a new rate it would convert wrongly
-      Number(data.exchange_rate) || (currencyChanged ? 1 : existing.exchange_rate) || 1,
+      rate,
       JSON.stringify(data.custom || existing.custom || {}),
       taxMode,
       service.from,
@@ -378,6 +383,35 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     if (data.currency && data.currency !== existing.currency) await cashBook.syncInvoice(t, company.id, userId, id);
     return getInvoice(company.id, id, t);
   });
+}
+
+/** An exchange rate as the column stores it, with six decimals. */
+const storedDecimals = (rate) => Number(Number(rate).toFixed(6));
+
+/** The exchange rate changes the reports on the day of the invoice, of the supply and of every payment: all of them must be open. */
+async function assertRateOpen(t, company, inv) {
+  const paid = await t.all('SELECT payment_date FROM payments WHERE invoice_id=? AND company_id=?', inv.id, company.id);
+  for (const date of [inv.invoice_date, inv.service_to || inv.service_from, ...paid.map((p) => p.payment_date)]) assertPeriodOpen(company, date);
+}
+
+/**
+ * Give an invoice and its credit note the same exchange rate, whichever of them is `inv`: with different ones they would not cancel
+ * out in the company currency. Returns the IDs of the changed documents. `linkedOnly`: the caller writes `inv` itself.
+ */
+async function setExchangeRate(t, company, inv, rate, userId, { linkedOnly = false } = {}) {
+  const root = inv.credit_for_invoice_id || inv.id;
+  const group = await t.all(
+    `SELECT * FROM invoices WHERE company_id=? AND (id=? OR credit_for_invoice_id=?) AND status <> 'cancelled' AND upper(currency)=upper(?)
+     ORDER BY id FOR UPDATE`,
+    company.id, root, root, inv.currency
+  );
+  const changed = group.filter((d) => Number(d.exchange_rate) !== rate && !(linkedOnly && d.id === inv.id));
+  for (const doc of changed) {
+    await assertRateOpen(t, company, doc);
+    await t.run('UPDATE invoices SET exchange_rate=?, updated_at=now() WHERE id=? AND company_id=?', rate, doc.id, company.id);
+    await log(company.id, userId, 'invoice', doc.id, 'updated', `Wechselkurs der Rechnung ${doc.number}: ${Number(doc.exchange_rate)} → ${rate}`, t);
+  }
+  return changed.map((d) => d.id);
 }
 
 /**
@@ -1004,6 +1038,7 @@ module.exports = {
   createInvoice,
   createInvoiceTx,
   updateInvoice,
+  setExchangeRate,
   createQuote,
   updateQuote,
   convertQuoteToInvoice,

@@ -130,6 +130,7 @@ async function renderVatReturn(body) {
       return numbers.length && at(REASON[reason], { list: list(numbers) });
     }),
     n.legacy.count && at('reports.vat.note.legacy', { count: n.legacy.count, list: n.legacy.numbers.join(', ') + (n.legacy.count > n.legacy.numbers.length ? ' …' : '') }),
+    n.foreign_input_tax.length && at('reports.vat.note.foreign_input', { list: list(n.foreign_input_tax) }),
     n.reverse_charge_unmarked && at('reports.vat.note.unmarked', { count: n.reverse_charge_unmarked }),
     n.open_payments.count && at('reports.vat.note.payments', { count: n.open_payments.count, total: money(n.open_payments.total, d.currency) }),
     n.credits_not_paid_out.length && at('reports.vat.note.credits', { list: list(n.credits_not_paid_out) }),

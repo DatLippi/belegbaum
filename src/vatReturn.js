@@ -315,6 +315,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   }
 
   let unmarked = 0;
+  const foreignInput = [];
   for (const e of expenses) {
     const date = day(e.expense_date);
     if (!within(date) || e.category === VAT_PAYMENT) continue;
@@ -325,7 +326,10 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       if (Number(e.tax_amount) || e.vat_case) skipped.push({ type: 'expense', id: e.id, number, reason: 'currency' });
       continue;
     }
-    for (const x of expenseEntries(company, own)) entries.push({ type: 'expense', id: e.id, number: e.document_number || '', name: e.vendor || '', date, ...x });
+    const lines = expenseEntries(company, own);
+    // Only German VAT is input tax; a bill in francs or dollars can show that of another country
+    if (own !== e && lines.some((x) => x.code === '66')) foreignInput.push(number);
+    for (const x of lines) entries.push({ type: 'expense', id: e.id, number: e.document_number || '', name: e.vendor || '', date, ...x });
   }
 
   const sums = new Map();
@@ -363,6 +367,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       credits_not_paid_out: unpaidCredits,
       legacy: { count: legacy.length, numbers: legacy.slice(0, 10) },
       reverse_charge_unmarked: unmarked,
+      foreign_input_tax: foreignInput,
       small_business: isSmallBusiness(company, from) || isSmallBusiness(company, to),
     },
     skipped,
