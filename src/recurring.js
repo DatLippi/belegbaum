@@ -5,36 +5,10 @@ const docs = require('./documents');
 const { clientWithoutSecrets } = require('./redact');
 const archive = require('./archive');
 const { readServicePeriod, recurringServiceDates } = require('./serviceDate');
+const { computeNextRun, anchorDay, anchorAfterUpdate, followsLastRun } = require('./recurrence');
 const { log, businessToday, addDays, assertPeriodOpen } = require('./utils');
 
 const FREQUENCIES = { daily: 'Täglich', weekly: 'Wöchentlich', monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich' };
-
-function computeNextRun(dateStr, frequency, rawCount = 1) {
-  // Interval 1–120: 0/negative values would not move the date forward (a new document on every run)
-  const count = Math.min(Math.max(Math.trunc(Number(rawCount)) || 1, 1), 120);
-  // Calculate in UTC so that daylight saving changes do not shift the date by a day.
-  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`);
-  switch (frequency) {
-    case 'daily':
-      d.setUTCDate(d.getUTCDate() + count);
-      break;
-    case 'weekly':
-      d.setUTCDate(d.getUTCDate() + 7 * count);
-      break;
-    case 'monthly':
-      d.setUTCMonth(d.getUTCMonth() + count);
-      break;
-    case 'quarterly':
-      d.setUTCMonth(d.getUTCMonth() + 3 * count);
-      break;
-    case 'yearly':
-      d.setUTCFullYear(d.getUTCFullYear() + count);
-      break;
-    default:
-      d.setUTCMonth(d.getUTCMonth() + count);
-  }
-  return d.toISOString().slice(0, 10);
-}
 
 async function getRecurring(companyId, id, q = db) {
   const rec = await q.get('SELECT * FROM recurring_invoices WHERE id=? AND company_id=?', id, companyId);
@@ -99,7 +73,7 @@ async function updateRecurring(company, id, data) {
     await t.run(
       `UPDATE recurring_invoices SET client_id=?, number=?, frequency=?, interval_count=?, next_run_date=?,
         end_date=?, remaining_cycles=?, auto_send=?, status=?, notes=?, terms=?, footer=?, discount=?,
-        is_amount_discount=?, currency=?, due_days=?, service_period=? WHERE id=?`,
+        is_amount_discount=?, currency=?, due_days=?, service_period=?, anchor_day=? WHERE id=?`,
       data.client_id ?? existing.client_id,
       data.number ?? existing.number,
       data.frequency || existing.frequency,
@@ -118,6 +92,7 @@ async function updateRecurring(company, id, data) {
       data.currency || existing.currency,
       Number(data.due_days) || existing.due_days,
       readServicePeriod(data.service_period, existing.service_period),
+      anchorAfterUpdate(existing, data.next_run_date),
       id
     );
     if (data.items) {
@@ -160,12 +135,14 @@ async function runDue(company) {
     try {
       const inv = await db.tx(async (t) => {
         const remaining = rec.remaining_cycles > 0 ? rec.remaining_cycles - 1 : 0;
-        const nextRun = computeNextRun(rec.next_run_date, rec.frequency, rec.interval_count);
+        const anchor = anchorDay(rec);
+        const nextRun = computeNextRun(rec.next_run_date, rec.frequency, rec.interval_count, anchor);
         const exhausted = (rec.remaining_cycles > 0 && remaining === 0) || (rec.end_date && nextRun > rec.end_date);
         const claimed = await t.run(
-          `UPDATE recurring_invoices SET next_run_date=?, last_run_date=next_run_date, remaining_cycles=?, generated_count=generated_count+1, status=?
+          `UPDATE recurring_invoices SET next_run_date=?, last_run_date=next_run_date, anchor_day=?, remaining_cycles=?, generated_count=generated_count+1, status=?
            WHERE id=? AND company_id=? AND status='active' AND next_run_date=?`,
           nextRun,
+          anchor,
           remaining,
           exhausted ? 'completed' : 'active',
           rec.id,
@@ -175,10 +152,8 @@ async function runDue(company) {
         if (!claimed.changes) return null; // already created by another run
         assertPeriodOpen(company, rec.next_run_date);
         const items = await t.all('SELECT * FROM recurring_invoice_items WHERE recurring_invoice_id=? ORDER BY sort_order', rec.id);
-        // Without gaps also after a run on the 31st, whose next run overflows into the following month
-        const follows = rec.last_run_date && computeNextRun(rec.last_run_date, rec.frequency, rec.interval_count) === rec.next_run_date;
         const service = recurringServiceDates(rec.service_period, {
-          date: rec.next_run_date, next: nextRun, last: follows ? rec.last_run_date : null, frequency: rec.frequency, count: rec.interval_count,
+          date: rec.next_run_date, next: nextRun, last: followsLastRun(rec) ? rec.last_run_date : null, frequency: rec.frequency, count: rec.interval_count,
         });
         // An intra-Community invoice without a date of supply has no valid e-invoice: leave it as a draft to complete
         const incomplete = !service.service_from && (await docs.resolveTaxMode(t, company, { client_id: rec.client_id, invoice_date: rec.next_run_date, ...service })) === 'intra_eu';

@@ -400,7 +400,7 @@ function buildRegister(assets, year) {
   for (let age = 0; age < POOL_YEARS; age++) sum(`pool_${year - age}`, rows.filter((r) => r.method === 'pool' && yearOf(r.acquired_on) === year - age), POOL_LINES[age]);
   sum('immediate', rows.filter((r) => r.method === 'immediate'), null);
   const first_year = assets.reduce((min, a) => Math.min(min, a.opening_year || yearOf(a.acquired_on)), year);
-  return { year, first_year, form: FORM_YEARS.includes(year), assets: rows, groups };
+  return { year, first_year, form: FORM_YEARS.includes(year), form_pending: year > Math.max(...FORM_YEARS), assets: rows, groups };
 }
 
 const register = async (company, year) => ({ ...buildRegister(await load(company.id), year), currency: company.currency || 'EUR' });

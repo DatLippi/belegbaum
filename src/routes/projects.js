@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const docs = require('../documents');
-const { round, log, businessToday, assertPeriodOpen } = require('../utils');
+const { round, log, businessToday, assertPeriodOpen, BUSINESS_TZ } = require('../utils');
 const { assertOwned } = require('../ownership');
 const { clientWithoutSecrets } = require('../redact');
 const { requireModule, assertCan } = require('../permissions');
@@ -379,9 +379,10 @@ router.post('/time/timer/stop', async (req, res) => {
   const entry = await db.tx(async (t) => {
     const timer = await t.get(
       `DELETE FROM running_timers WHERE company_id=? AND user_id=?
-       RETURNING *, CEIL(EXTRACT(EPOCH FROM (now() - started_at)) / 60)::int AS minutes, started_at::date AS day`,
+       RETURNING *, CEIL(EXTRACT(EPOCH FROM (now() - started_at)) / 60)::int AS minutes, (started_at AT TIME ZONE current_setting('TimeZone') AT TIME ZONE ?)::date AS day`,
       req.company.id,
-      req.user.id
+      req.user.id,
+      BUSINESS_TZ
     );
     if (!timer) return null;
     const info = await t.run(

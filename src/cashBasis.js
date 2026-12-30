@@ -18,6 +18,7 @@
  * - § 4 (3) sentence 3 EStG: assets are not deducted when paid but depreciated (src/depreciation.js), once the asset register is on
  * - Form and instructions 2026: Federal Ministry of Finance, letter of 2026-09-01, IV C 6 - S 2142/00024/010/001; 2025: letter
  *   of 2025-08-29 (FORMS below). Line numbers move from year to year, the field codes stay.
+ *   For 2027 there was no form yet on 2026-12-30.
  *
  * What the instructions say and this file does: VAT received is a receipt of its own (line 17), input tax paid an expense
  * of its own (line 58 in 2026), all other amounts are net. A small business (§ 19 UStG) enters gross amounts and line 12.
@@ -61,6 +62,9 @@ const FORMS = {
     },
   },
 };
+
+/** The form of the year comes out after this version, if at all: the ministry publishes it in late summer of the year. */
+const formPending = (year) => year > Math.max(...Object.keys(FORMS).map(Number));
 
 /** Field codes in the order of the form. `unassigned`: a payment without an invoice, so nobody knows its VAT. */
 const INCOME_CODES = ['111', '112', '103', '140', '141', '102', 'unassigned'];
@@ -274,6 +278,7 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
   return {
     year,
     form: form ? { year, source: form.source } : null,
+    form_pending: formPending(year),
     income,
     expenses: costs,
     totals: { ...totals, profit: round(totals.income - totals.expenses) },

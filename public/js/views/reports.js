@@ -19,11 +19,18 @@ const TABS = [
 /** Official sources of the cash basis report besides the form of the year (src/cashBasis.js). */
 const ESTG = [['§ 4', '4'], ['§ 6', '6'], ['§ 7', '7'], ['§ 9b', '9b'], ['§ 11', '11']];
 
-/** Cash basis report (EÜR): receipts and expenses of a year in the lines of the official form. */
-async function renderCashBasis(body, cur, year) {
-  const d = (await api.get(`/reports/cash-basis?year=${year}`)).data;
-  const n = d.notices;
+/** The current year and the five before it as options. */
+function yearOptions(selected) {
   const thisYear = Number(todayIso().slice(0, 4));
+  return Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => html`<option value="${y}" ${y === selected ? 'selected' : ''}>${y}</option>`);
+}
+
+/** Cash basis report (EÜR): receipts and expenses of a year in the lines of the official form. */
+async function renderCashBasis(body, cur, year, { chooseYear, isCurrent }) {
+  const d = (await api.get(`/reports/cash-basis?year=${year}`)).data;
+  // Another tab or year was chosen while this one was loading
+  if (!isCurrent()) return;
+  const n = d.notices;
   const lineNo = (r) => r.line || '–';
   const row = (r) => html`<tr><td class="num">${lineNo(r)}</td><td>${at(`reports.cash.line.${r.code}`)}
       ${r.non_deductible ? html`<br><small class="muted">${at('reports.cash.non_deductible', { amount: money(r.non_deductible, cur) })}</small>` : ''}
@@ -49,14 +56,14 @@ async function renderCashBasis(body, cur, year) {
     n.withdrawn.length && at('reports.cash.note.withdrawn', { list: n.withdrawn.join(', ') }),
     d.income.some((r) => r.code === 'unassigned') && at('reports.cash.note.unassigned', { currency: cur }),
     d.expenses.some((r) => r.code === '221') && at('reports.cash.note.travel'),
-    !d.form && at('reports.cash.note.no_form', { year: d.year }),
+    !d.form && at(d.form_pending ? 'reports.cash.note.form_pending' : 'reports.cash.note.no_form', { year: d.year }),
   ].filter(Boolean);
   const link = (href, text) => html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   body.innerHTML = html`
     <div class="card card-pad">
       <div class="section-title"><h2>${at('reports.cash.title', { year: d.year })}</h2>
         <div class="btn-group">
-          <select id="cash-year" style="width:auto" aria-label="${at('reports.cash.year')}">${Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => html`<option value="${y}" ${y === d.year ? 'selected' : ''}>${y}</option>`)}</select>
+          <select id="cash-year" style="width:auto" aria-label="${at('reports.cash.year')}">${yearOptions(d.year)}</select>
           <button class="btn" id="cash-csv">${at('reports.cash.csv')}</button>
         </div>
       </div>
@@ -68,9 +75,7 @@ async function renderCashBasis(body, cur, year) {
       <p class="muted mt-16" style="max-width:75ch">${at(d.asset_register ? 'reports.cash.missing_assets_on' : 'reports.cash.missing')}</p>
       <p class="muted mb-0">${at('reports.cash.sources')} ${d.form ? html`${link(d.form.source, at('reports.cash.source_form', { year: d.form.year }))}, ` : ''}${ESTG.map(([label, file], i) => html`${i ? ', ' : ''}${link(`https://www.gesetze-im-internet.de/estg/__${file}.html`, `${label} EStG`)}`)}</p>
     </div>`;
-  /** @type {HTMLSelectElement} */ ($('#cash-year', body)).onchange = (e) => {
-    renderCashBasis(body, cur, Number(/** @type {HTMLSelectElement} */ (e.target).value)).catch((err) => toast(err.message, 'error'));
-  };
+  /** @type {HTMLSelectElement} */ ($('#cash-year', body)).onchange = (e) => chooseYear(Number(/** @type {HTMLSelectElement} */ (e.target).value));
   $('#cash-csv', body).onclick = () => downloadFile(`/reports/cash-basis?year=${d.year}&format=csv`, at('reports.cash.csv_name', { year: d.year })).catch((err) => toast(err.message, 'error'));
 }
 
@@ -163,10 +168,10 @@ async function renderVatReturn(body) {
 
 export async function renderReports(container, ctx) {
   let tab = 'profit-loss';
-  const year = new Date().getFullYear();
-  const from = `${year}-01-01`;
-  const to = todayIso();
+  /** Year of the reports below; it stays when the user changes the tab. */
+  let year = Number(todayIso().slice(0, 4));
   const cur = ctx.company.currency;
+  const yearSelect = () => html`<select id="report-year" style="width:auto" aria-label="${at('reports.cash.year')}">${yearOptions(year)}</select>`;
 
   container.innerHTML = html`
     <div class="pill-tabs mb-0" id="report-tabs">
@@ -176,21 +181,34 @@ export async function renderReports(container, ctx) {
 
   const body = $('#report-body', container);
 
+  const chooseYear = (value) => {
+    year = value;
+    load();
+  };
+
   const load = async () => {
+    // Whole year, the current one until today
+    const from = `${year}-01-01`;
+    const today = todayIso(); // read again: the page may stay open over the turn of the year
+    const to = year === Number(today.slice(0, 4)) ? today : `${year}-12-31`;
+    const wanted = `${tab} ${year}`;
+    /** false if another tab or year was chosen while this one was loading */
+    const isCurrent = () => wanted === `${tab} ${year}`;
     body.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
     try {
       if (tab === 'builder') {
         await renderBuilder(body, ctx);
       } else if (tab === 'cash-basis') {
-        await renderCashBasis(body, cur, year);
+        await renderCashBasis(body, cur, year, { chooseYear, isCurrent });
       } else if (tab === 'vat-return') {
         await renderVatReturn(body);
       } else if (tab === 'profit-loss') {
         const d = (await api.get(`/reports/profit-loss?year=${year}`)).data;
+        if (!isCurrent()) return;
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.pl.title', { year: d.year })}</h2>
-              <span class="chip">${at('reports.pl.result')} <strong style="color:${d.totals.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(d.totals.profit, cur)}</strong></span>
+              <div class="btn-group">${yearSelect()}<span class="chip">${at('reports.pl.result')} <strong style="color:${d.totals.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(d.totals.profit, cur)}</strong></span></div>
             </div>
             <div class="table-wrap"><table>
               <thead><tr><th>${at('reports.pl.col.month')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('reports.pl.col.expenses')}</th><th class="num">${at('reports.pl.col.profit')}</th></tr></thead>
@@ -216,13 +234,14 @@ export async function renderReports(container, ctx) {
           </div>`;
       } else if (tab === 'tax-summary') {
         const d = (await api.get(`/reports/tax-summary?from=${from}&to=${to}`)).data;
+        if (!isCurrent()) return;
         const numbers = (x) => x.numbers.join(', ') + (x.count > x.numbers.length ? ' …' : '');
         const other = ['issued', 'supplied'].filter((k) => d.other_period[k].count)
           .map((k) => at(`reports.tax.other.${k}`, { count: d.other_period[k].count, list: numbers(d.other_period[k]) }));
         if (d.legacy.count) other.push(at('reports.tax.legacy', { count: d.legacy.count, list: numbers(d.legacy) }));
         body.innerHTML = html`
           <div class="card card-pad">
-            <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2></div>
+            <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2>${yearSelect()}</div>
             <div class="table-wrap"><table>
               <thead><tr><th>${at('common.field.tax_rate')}</th><th class="num">${at('reports.tax.col.net')}</th><th class="num">${at('reports.tax.col.tax')}</th></tr></thead>
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.tax_rate}%</td><td class="num">${money(r.net, cur)}</td><td class="num">${money(r.tax, cur)}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('common.state.no_data')}</td></tr>`}</tbody>
@@ -239,9 +258,10 @@ export async function renderReports(container, ctx) {
           </div>`;
       } else if (tab === 'sales-by-client') {
         const d = (await api.get(`/reports/sales-by-client?from=${from}&to=${to}`)).data;
+        if (!isCurrent()) return;
         body.innerHTML = html`
           <div class="card card-pad">
-            <div class="section-title"><h2>${at('reports.sales.title', { from: date(d.from), to: date(d.to) })}</h2></div>
+            <div class="section-title"><h2>${at('reports.sales.title', { from: date(d.from), to: date(d.to) })}</h2>${yearSelect()}</div>
             <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('common.field.client')}</th><th class="num">${at('reports.sales.col.invoices')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('common.status.paid')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td class="stack-title">${r.name}</td><td class="num">${r.invoice_count}</td><td class="num">${money(r.total, cur)}</td><td class="num">${money(r.paid, cur)}</td><td class="num">${money(r.balance, cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.sales.empty')}</td></tr>`}</tbody>
@@ -249,10 +269,11 @@ export async function renderReports(container, ctx) {
           </div>`;
       } else if (tab === 'expenses-by-category') {
         const d = (await api.get(`/reports/expenses-by-category?from=${from}&to=${to}`)).data;
+        if (!isCurrent()) return;
         const max = Math.max(1, ...d.rows.map((r) => r.total));
         body.innerHTML = html`
           <div class="card card-pad">
-            <div class="section-title"><h2>${at('reports.expcat.title', { from: date(d.from), to: date(d.to) })}</h2><span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div>
+            <div class="section-title"><h2>${at('reports.expcat.title', { from: date(d.from), to: date(d.to) })}</h2><div class="btn-group">${yearSelect()}<span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div></div>
             ${d.rows.length ? d.rows.map((r) => html`<div class="hbar"><div class="name">${categoryLabel(r.category)}</div><div class="track"><div class="fill" style="width:${Math.round((r.total / max) * 100)}%"></div></div><div class="val">${money(r.total, cur)}</div></div>`) : html`<p class="muted">${at('reports.expcat.empty')}</p>`}
           </div>`;
       } else if (tab === 'activity') {
@@ -267,7 +288,12 @@ export async function renderReports(container, ctx) {
             </table></div>
           </div>`;
       }
+      const select = /** @type {HTMLSelectElement | null} */ (body.querySelector('#report-year'));
+      if (select) {
+        select.onchange = () => chooseYear(Number(select.value));
+      }
     } catch (e) {
+      if (!isCurrent()) return;
       body.innerHTML = html`<div class="card card-pad">${at('common.error.prefix', { message: e.message })}</div>`;
       toast(e.message, 'error');
     }

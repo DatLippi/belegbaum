@@ -41,7 +41,10 @@ const { addDays, periodLocked, round } = require('./utils');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
-/** Official form per year. Codes and line numbers (CODES) are the same in all years listed; check that before adding one. */
+/**
+ * Official form per year. Codes and line numbers (CODES) are the same in all years listed; check that before adding one.
+ * 2026 and 2027 compared on 2026-12-30: the pages of the form differ only in the year.
+ */
 const FORMS = {
   2026: `${BMF}2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7`,
   2027: `${BMF}2026-12-22-vordruckmuster-USt-voranmeldung-2027.pdf?__blob=publicationFile&v=5`,

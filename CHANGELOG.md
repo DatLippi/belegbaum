@@ -6,9 +6,25 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- Reports: profit and loss, VAT, sales by client and expenses by category have a choice of the year. Before, they only showed
+  the current one, so on 1 January the figures of the old year would have disappeared from these pages.
+- Cash basis overview and asset register say when the official form of a year is not published yet and the line numbers are
+  therefore missing. This applies to 2027. The amounts are calculated all the same. New in the API: `form_pending`.
+
 ### Changed
 
 - README: the badges show version, license and test status instead of file formats and tools, and the description comes before the film.
+
+### Fixed
+
+- Recurring invoices, quotes and expenses for the 29th, 30th or 31st no longer skip a shorter month. A monthly template
+  that started on 31 January continued on 3 March, so the client got no invoice in February, and stayed on the 3rd. Now it runs on the last day of
+  the shorter month and on the 31st again after that. Templates that have already moved keep their new day; if yours has, create it again with the
+  right start date.
+- Time tracking: a timer started shortly after midnight counts for the new day. On servers in UTC the entry got the day before, at
+  the turn of the year even the old year.
 
 ## 0.13.0 – beta (2026-12-30)
 
