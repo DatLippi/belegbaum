@@ -293,7 +293,8 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    „Gewinn & Verlust“ und das Diagramm im Dashboard zählen jede Zahlung in dem Monat, in dem das Geld einging. Es gilt das
    Zahlungsdatum, das du einträgst, auch wenn du die Zahlung erst später erfasst. Teilzahlungen zählen einzeln, auch solche auf
    Proforma-Rechnungen. Zahlungen auf stornierte Rechnungen bleiben außen vor. Eine Zahlung ohne Rechnung
-   zählt als Einnahme in deiner Währung. Ausgaben stehen im Monat des Belegdatums, alle Beträge sind brutto.
+   zählt als Einnahme in deiner Währung. Rückzahlungen und Zahlungen in Fremdwährung lassen sich deshalb nicht von ihrem
+   Beleg lösen. Ausgaben stehen im Monat des Belegdatums, alle Beträge sind brutto.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält

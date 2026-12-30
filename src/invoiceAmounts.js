@@ -30,8 +30,9 @@ const SUMS = `COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),
  * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice. Every part payment counts in its own month;
  * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices are left out, those
  * without an invoice count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
- * are unknown. What was paid on a legacy invoice before the take-over is no payment and does not count. `invoices.paid_at` is no
- * basis for this: it is the moment when the last payment was recorded.
+ * are unknown, so refunds and foreign amounts stay on their document (`assertMovable()`, `src/routes/payments.js`). What was paid on a
+ * legacy invoice before the take-over is no payment and does not count. `invoices.paid_at` is no basis for this: it is the moment when
+ * the last payment was recorded.
  */
 const receiptsByMonth = (where = '') => `
   SELECT to_char(p.payment_date,'YYYY-MM') AS m, COALESCE(SUM(${INV_SIGN} * p.amount * COALESCE(i.exchange_rate, 1)),0) AS v
