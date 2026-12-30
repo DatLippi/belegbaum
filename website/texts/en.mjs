@@ -92,6 +92,7 @@ export default {
       ['anleitungen/e-rechnung-ohne-abo/', 'E-Rechnung ohne Abo', 'When you have to write e-invoices, and what you need for it.'],
       ['anleitungen/xrechnung-oeffnen/', 'XRechnung öffnen', 'You received an XML file and want to read it.'],
       ['anleitungen/e-rechnung-kleinunternehmer/', 'E-Rechnung für Kleinunternehmer', 'What small businesses under § 19 UStG must and need not do.'],
+      ['anleitungen/rechnungsprogramm-wechseln/', 'Rechnungsprogramm wechseln', 'What to save before you cancel your old invoicing program, and how open invoices keep their number.'],
       ['anleitungen/camt-053-oeffnen/', 'CAMT.053 öffnen', 'What a bank statement in XML contains, and how to match payments to invoices.'],
       ['handbuch/', 'Handbuch', 'The manual: eleven chapters with pictures, from company details to closing the month.'],
     ],
