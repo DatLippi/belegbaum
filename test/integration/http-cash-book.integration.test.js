@@ -276,6 +276,164 @@ test('another currency: what the start left out stays editable, what is booked k
   assert.equal(await inBox(), 190);
 });
 
+/** Company with an invoice of `total`, paid by bank transfer, and its credit note. */
+async function withCredit(name, total = 500) {
+  const { company } = await seedUser({ email: `${name}@test.de`, companyName: name });
+  const c = app.client();
+  await c.login(`${name}@test.de`);
+  ok(await c.put('/api/settings/company', { cash_book: true }));
+  const own = ok(await c.post('/api/clients', { name: 'Kunde' }), 201).id;
+  const inv = ok(await c.post('/api/invoices', { client_id: own, status: 'sent', items: [{ description: 'Leistung', quantity: 1, unit_price: total, tax_rate: 0 }] }), 201);
+  const pay = (invoiceId, amount, date, method = 'cash') => c.post('/api/payments', { client_id: own, invoice_id: invoiceId, amount, payment_date: date, method });
+  ok(await pay(inv.id, total, day(-5), 'bank_transfer'), 201);
+  const credit = ok(await c.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  if (credit.status === 'draft') ok(await c.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  const start = (amount) => c.post('/api/cash-book/start', { amount, date: day(-10) });
+  const book = async () => ok(await c.get(`/api/cash-book?period=${today.slice(0, 4)}`));
+  const entries = async () => (await db.all('SELECT * FROM cash_entries WHERE company_id=? ORDER BY seq', company.id)).map((e) => [e.kind, e.amount, e.entry_date]);
+  /** What version 0.12.0 wrote for the refund `paymentId`. */
+  const asBefore = async (paymentId, amount, date) => {
+    const { n } = await db.get('SELECT MAX(seq) AS n FROM cash_entries WHERE company_id=?', company.id);
+    return (await db.get(
+      `INSERT INTO cash_entries (company_id, seq, entry_date, recorded_on, kind, amount, reference, note, payment_id)
+       VALUES (?,?,?,?,'payment',?,?,'Kunde',?) RETURNING id`,
+      company.id, n + 1, date, date, amount, credit.number, paymentId
+    )).id;
+  };
+  /** Cash book started with 600, which holds a refund of 500 as money received. */
+  const wrong = async (opening = 600) => {
+    ok(await start(opening), 201);
+    const id = ok(await pay(credit.id, 500, day(-3), 'bank_transfer'), 201).payment_id;
+    await db.run("UPDATE payments SET method='cash' WHERE id=?", id);
+    return { id, entry: await asBefore(id, 500, day(-3)) };
+  };
+  return { c, company, credit, pay, start, book, entries, asBefore, wrong };
+}
+
+test('refund on a credit note: money out of the box when recorded, changed, deleted and taken over', opts, async () => {
+  const x = await withCredit('cash-refund');
+  ok(await x.start(400), 201);
+  const short = await x.pay(x.credit.id, 500, day(-3));
+  assert.equal(short.status, 409);
+  assert.match(short.data.error, /Zu wenig Bargeld/);
+  const id = ok(await x.pay(x.credit.id, 300, day(-3)), 201).payment_id;
+  assert.deepEqual((await x.entries()).at(-1), ['refund', -300, day(-3)]);
+  const d = await x.book();
+  assert.deepEqual([d.current_balance, d.misbooked], [100, []]);
+  const csv = String((await x.c.get(`/api/cash-book?period=${day(-3).slice(0, 7)}&format=csv`)).data);
+  assert.match(csv, new RegExp(`;Rückzahlung;${x.credit.number};Kunde;;"?300`));
+  ok(await x.c.put(`/api/payments/${id}`, { amount: 200 }));
+  assert.deepEqual((await x.entries()).slice(-2), [['refund', 300, day(-3)], ['refund', -200, day(-3)]]);
+  assert.equal((await x.c.put(`/api/payments/${id}`, { amount: 450 })).status, 409, 'more than the box holds');
+  assert.equal((await x.book()).current_balance, 200);
+  assert.equal((await x.c.del(`/api/payments/${id}`)).status, 200);
+  assert.equal((await x.book()).current_balance, 400);
+
+  const y = await withCredit('cash-refund-start');
+  ok(await y.pay(y.credit.id, 500, day(-3)), 201);
+  assert.equal((await y.start(499)).status, 409, 'the opening balance cannot be right');
+  assert.equal(ok(await y.start(1000), 201).taken_over, 1);
+  assert.deepEqual((await y.entries()).at(-1), ['refund', -500, day(-3)]);
+  assert.equal((await y.book()).current_balance, 500);
+});
+
+test('refund booked as money received by 0.12.0: listed and corrected by counter-entries on its day', opts, async () => {
+  const x = await withCredit('cash-old');
+  const { id, entry } = await x.wrong();
+  let d = await x.book();
+  assert.deepEqual([d.current_balance, d.misbooked.map((e) => [e.id, e.amount])], [1100, [[entry, 500]]]);
+  assert.equal((await x.c.post(`/api/cash-book/entries/${entry}/correct`, {})).status, 400, 'reason missing');
+  assert.equal((await b.post(`/api/cash-book/entries/${entry}/correct`, { reason: 'x' })).status, 404, 'other tenant');
+  ok(await x.c.post(`/api/cash-book/entries/${entry}/correct`, { reason: 'Falsch gebucht' }), 201);
+  assert.deepEqual((await x.entries()).slice(-2), [['payment', -500, day(-3)], ['refund', -500, day(-3)]]);
+  d = await x.book();
+  assert.deepEqual([d.current_balance, d.misbooked], [100, []]);
+  assert.equal((await x.c.post(`/api/cash-book/entries/${entry}/correct`, { reason: 'x' })).status, 409, 'only once');
+  const n = d.entries.length;
+  ok(await x.c.put(`/api/payments/${id}`, { notes: 'Notiz' }));
+  assert.equal((await x.book()).entries.length, n);
+  assert.equal(ok(await x.c.get('/api/audit/verify?deep=1')).ok, true);
+});
+
+test('wrong refund: changing the payment corrects it, deleting it leaves nothing behind', opts, async () => {
+  const x = await withCredit('cash-old-change');
+  const { id } = await x.wrong();
+  ok(await x.c.put(`/api/payments/${id}`, { amount: 400 }));
+  assert.deepEqual([(await x.book()).current_balance, (await x.book()).misbooked], [200, []]);
+  assert.equal((await x.c.del(`/api/payments/${id}`)).status, 200);
+  assert.equal((await x.book()).current_balance, 600);
+
+  const y = await withCredit('cash-old-delete');
+  const old = await y.wrong();
+  assert.equal((await y.c.del(`/api/payments/${old.id}`)).status, 200);
+  assert.deepEqual([(await y.book()).current_balance, (await y.book()).misbooked], [600, []]);
+});
+
+test('wrong refund: only the result has to be covered, and a note can always be changed', opts, async () => {
+  const x = await withCredit('cash-old-short');
+  const { id, entry } = await x.wrong(300);
+  const n = (await x.entries()).length;
+  ok(await x.c.put(`/api/payments/${id}`, { notes: 'Notiz' }));
+  assert.equal((await x.entries()).length, n);
+  assert.equal((await x.c.post(`/api/cash-book/entries/${entry}/correct`, { reason: 'x' })).status, 409, 'not enough cash');
+  ok(await x.c.put(`/api/payments/${id}`, { amount: 100 }));
+  assert.deepEqual([(await x.book()).current_balance, (await x.book()).misbooked], [200, []]);
+});
+
+test('wrong refund changed or deleted after a cash count: the difference of the count is taken back', opts, async () => {
+  const x = await withCredit('cash-old-count-delete');
+  const { id } = await x.wrong();
+  ok(await x.c.post('/api/cash-book/count', { counted: 100 }), 201);
+  assert.equal((await x.c.del(`/api/payments/${id}`)).status, 200);
+  assert.equal((await x.book()).current_balance, 600);
+
+  const y = await withCredit('cash-old-count-date');
+  const old = await y.wrong();
+  ok(await y.c.post('/api/cash-book/count', { counted: 100 }), 201);
+  ok(await y.c.put(`/api/payments/${old.id}`, { payment_date: day(-2) }));
+  assert.equal((await y.book()).current_balance, 100);
+  const n = (await y.entries()).length;
+  ok(await y.c.put(`/api/payments/${old.id}`, { payment_date: day(-3) }));
+  assert.equal((await y.entries()).length, n);
+
+  // 0.12.0: +500, counted 1100, then changed to 400 by a counter-entry and +400
+  const z = await withCredit('cash-old-changed');
+  const first = await z.wrong(1600);
+  ok(await z.c.post('/api/cash-book/count', { counted: 1100 }), 201);
+  await db.run('UPDATE payments SET amount=400 WHERE id=?', first.id);
+  const second = await z.asBefore(first.id, 400, day(-3));
+  const { n: seq } = await db.get('SELECT MAX(seq) AS n FROM cash_entries WHERE company_id=?', z.company.id);
+  await db.run(
+    `INSERT INTO cash_entries (company_id, seq, entry_date, recorded_on, kind, amount, payment_id, reverses_id) VALUES (?,?,?,?,'payment',-500,?,?)`,
+    z.company.id, seq + 1, day(-3), today, first.id, first.entry
+  );
+  assert.equal((await z.book()).current_balance, 1000);
+  ok(await z.c.post(`/api/cash-book/entries/${second}/correct`, { reason: 'x' }), 201);
+  assert.equal((await z.book()).current_balance, 1200);
+});
+
+test('wrong refund before a cash count or in a locked period: corrected today, the counted balance stays', opts, async () => {
+  const x = await withCredit('cash-old-count');
+  const { id, entry } = await x.wrong();
+  assert.equal(ok(await x.c.post('/api/cash-book/count', { counted: 100 }), 201).amount, -1000);
+  ok(await x.c.post(`/api/cash-book/entries/${entry}/correct`, { reason: 'Falsch gebucht' }), 201);
+  assert.deepEqual((await x.entries()).slice(-3), [['count', 1000, today], ['payment', -500, today], ['refund', -500, today]]);
+  assert.equal((await x.book()).current_balance, 100);
+  const n = (await x.entries()).length;
+  ok(await x.c.put(`/api/payments/${id}`, { notes: 'Notiz' }));
+  assert.equal((await x.entries()).length, n, 'the refund stays on the day of its correction');
+  ok(await x.c.put(`/api/payments/${id}`, { amount: 450 }));
+  assert.deepEqual((await x.entries()).slice(-2), [['refund', 500, today], ['refund', -450, today]]);
+
+  const y = await withCredit('cash-old-locked');
+  const old = await y.wrong();
+  await db.run('UPDATE companies SET lock_date=? WHERE id=?', day(-3), y.company.id);
+  assert.equal((await y.c.put(`/api/payments/${old.id}`, { notes: 'x' })).status, 423);
+  ok(await y.c.post(`/api/cash-book/entries/${old.entry}/correct`, { reason: 'Falsch gebucht' }), 201);
+  assert.deepEqual((await y.entries()).slice(-2), [['payment', -500, today], ['refund', -500, today]]);
+  assert.equal((await y.book()).current_balance, 100);
+});
+
 test('deleting many expenses at once does not run out of connections', opts, async () => {
   ok(await a.post('/api/cash-book/entries', { kind: 'private_in', amount: 20 }), 201);
   const start = await balance();

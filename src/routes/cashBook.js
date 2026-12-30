@@ -14,6 +14,7 @@ const uiLocale = (req) => (req.user && req.user.locale === 'en' ? 'en' : 'de');
 const KIND_NAMES = {
   opening: ['Anfangsbestand', 'Opening balance'],
   payment: ['Zahlung', 'Payment'],
+  refund: ['Rückzahlung', 'Refund'],
   expense: ['Ausgabe', 'Expense'],
   private_in: ['Privateinlage', 'Private deposit'],
   private_out: ['Privatentnahme', 'Private withdrawal'],

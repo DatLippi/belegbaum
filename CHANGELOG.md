@@ -23,6 +23,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- Cash book: a credit note paid out in cash now counts as money paid out (new kind `refund`). Before, it was added to the balance, so the
+  cash book showed too much by twice the amount. Existing entries stay as they are. If there are wrong ones, the cash book lists them
+  (`misbooked`) and corrects them with counter-entries at the press of a button; changing amount, date or payment method of the
+  refund, or deleting it, does the same. A refund for which there
+  is not enough cash is refused. If you have already booked a cash count since then, its result stays.
 - Account statement (PDF): amounts from 1,000.00 no longer wrap their currency into the next line.
 - Dashboard and profit and loss now show a payment in the same month, the month of its payment date. Before, the dashboard used the
   day on which the payment was recorded and left out part payments until the invoice was settled; profit and loss used the month of the

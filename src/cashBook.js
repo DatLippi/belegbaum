@@ -13,6 +13,8 @@
  * - `cash_entries` is append-only (trigger). A correction is a counter-entry plus, if needed, a new entry.
  * - Cash payments on invoices and expenses paid in cash are booked by themselves: `syncPayment()` and `syncExpense()`
  *   compare the source with its last valid entry and book the difference. Call them in the transaction of the change.
+ * - A cash payment on a credit note is money paid out (`refund`). Version 0.12.0 booked it as money received (`payment`, positive).
+ *   Such entries stay; `misbooked()` finds them, `correct()` or the next change of the payment corrects them with counter-entries.
  * - The balance never falls below zero, on no day: a box cannot hold less than nothing.
  * - Lock order: company row, archive, log. Whoever also archives calls `lockCompany()` before.
  */
@@ -31,6 +33,7 @@ const FIRST_DAY = '2000-01-01';
 const LOG_NAME = {
   opening: 'Anfangsbestand',
   payment: 'Zahlung',
+  refund: 'Rückzahlung',
   expense: 'Ausgabe',
   private_in: 'Privateinlage',
   private_out: 'Privatentnahme',
@@ -133,14 +136,15 @@ const validEntry = (t, companyId, column, id) =>
     companyId, id
   );
 
-const PAYMENTS = `SELECT p.*, i.number AS invoice_number, COALESCE(i.currency, '') AS currency, c.name AS client_name
+const PAYMENTS = `SELECT p.*, i.number AS invoice_number, i.invoice_type, COALESCE(i.currency, '') AS currency, c.name AS client_name
   FROM payments p JOIN clients c ON c.id=p.client_id AND c.company_id=p.company_id
   LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id WHERE p.company_id=?`;
 
-/** What the cash book should show for a payment, null = nothing. */
+/** What the cash book should show for a payment, null = nothing. The amount of a payment has no sign, its document decides. */
 function fromPayment(p) {
   if (!p || p.method !== 'cash' || !p.amount) return null;
-  return { date: day(p.payment_date), kind: 'payment', amount: p.amount, reference: p.invoice_number || p.number, note: p.client_name, payment_id: p.id, currency: p.currency };
+  const refund = p.invoice_type === 'credit';
+  return { date: day(p.payment_date), kind: refund ? 'refund' : 'payment', amount: refund ? -p.amount : p.amount, reference: p.invoice_number || p.number, note: p.client_name, payment_id: p.id, currency: p.currency };
 }
 
 /** What the cash book should show for an expense, null = nothing (not in cash or not paid yet). */
@@ -155,24 +159,71 @@ const foreign = (company, entry) => !!entry.currency && entry.currency.toUpperCa
 /** Cannot be booked: `currency`, `future` or null. */
 const obstacle = (company, entry) => (foreign(company, entry) ? 'currency' : entry.date > businessToday() ? 'future' : null);
 
+/** Valid entries of version 0.12.0 that show a refund as money received. */
+const misbooked = (q, companyId) =>
+  q.all(
+    `SELECT e.id, e.seq, e.entry_date, e.amount, e.reference, e.note FROM cash_entries e
+       JOIN payments p ON p.id=e.payment_id AND p.company_id=e.company_id
+       JOIN invoices i ON i.id=p.invoice_id AND i.company_id=e.company_id AND i.invoice_type='credit'
+     WHERE e.company_id=? AND e.kind='payment' AND e.reverses_id IS NULL AND NOT EXISTS (SELECT 1 FROM cash_entries r WHERE r.reverses_id=e.id)
+     ORDER BY e.seq`,
+    companyId
+  );
+
+/**
+ * Take back an entry from `misbooked()`; the caller books what is right along with it, on `date` if that is set.
+ * A cash count made in between has already booked the error away as a difference: twice what the payment showed as received by then.
+ * That part is taken back too, everything today, so that the counted balance stays. In a locked period today applies as well.
+ */
+async function undoMisbooked(t, company, entry, reason = '') {
+  const { s: absorbed } = await t.get(
+    `SELECT COALESCE(SUM(2 * amount),0) AS s FROM cash_entries WHERE company_id=? AND payment_id=?
+       AND seq < (SELECT MAX(seq) FROM cash_entries WHERE company_id=? AND kind='count' AND counted IS NOT NULL)`,
+    company.id, entry.payment_id, company.id
+  );
+  const date = absorbed || periodLocked(company, day(entry.entry_date)) ? businessToday() : null;
+  if (date) assertDay(company, date);
+  const note = reason || entry.note;
+  /** @type {Parameters<typeof append>[3][]} */
+  const entries = [reversalOf(entry, date || day(entry.entry_date), note)];
+  if (absorbed) entries.push({ date: businessToday(), kind: 'count', amount: absorbed, reference: entry.reference, note });
+  return { date, entries };
+}
+
 /** @param {any} before what the cash book should have shown before the change, null = nothing or new */
 async function sync(t, companyId, userId, column, id, load, before = null) {
   const company = await lockCompany(t, companyId);
   if (!isStarted(company)) return;
   let wanted = await load();
   if (wanted && wanted.date < day(company.cash_book_start)) wanted = null; // is part of the opening balance
-  const current = await validEntry(t, companyId, column, id);
+  let current = await validEntry(t, companyId, column, id);
   if (!wanted && !current) return;
   // `start()` left it out for the same reason: other changes (a note, the client) stay possible
   if (wanted && !current && before && obstacle(company, wanted) && ['date', 'amount', 'currency'].every((f) => before[f] === wanted[f])) return;
-  if (wanted && current && !foreign(company, wanted) && wanted.date === day(current.entry_date) && wanted.amount === current.amount &&
-    (wanted.kind !== 'payment' || wanted.reference === current.reference)) return; // a payment moved to another invoice
+  const wrongRefund = () => !!before && before.kind === 'refund' && !!current && current.kind === 'payment';
+  const unchanged = () => {
+    if (!wanted || !current || foreign(company, wanted)) return false;
+    // Other changes (a note) stay possible, also if there is not enough cash for the correction
+    if (wrongRefund()) return ['kind', 'date', 'amount', 'currency', 'reference'].every((f) => before[f] === wanted[f]);
+    // Corrected on a later day than that of the payment (`undoMisbooked()`): it does not go back behind that day
+    const booked = day(current.entry_date);
+    if (before && before.kind === current.kind && before.date < booked && wanted.date < booked) wanted.date = booked;
+    return wanted.date === day(current.entry_date) && wanted.amount === current.amount &&
+      (wanted.kind === 'expense' || wanted.reference === current.reference); // a payment moved to another invoice
+  };
+  if (unchanged()) return;
   if (wanted && foreign(company, wanted)) {
     throw httpError(400, `The cash book is kept in ${company.currency}. Please choose another payment method for amounts in ${wanted.currency}.`);
   }
   await lockEntries(t, companyId);
+  current = await validEntry(t, companyId, column, id); // `correct()` may have been faster
+  if (unchanged()) return;
   const entries = [];
-  if (current) {
+  if (wrongRefund()) {
+    const undo = await undoMisbooked(t, company, current);
+    entries.push(...undo.entries);
+    if (wanted && undo.date) wanted.date = undo.date;
+  } else if (current) {
     assertPeriodOpen(company, day(current.entry_date));
     entries.push(reversalOf(current, day(current.entry_date), current.note));
   }
@@ -187,7 +238,7 @@ const paymentState = async (t, companyId, id) => fromPayment(await t.get(`${PAYM
 
 /**
  * Bring the cash book in line with a payment after it was created, changed or deleted.
- * `before` is its `paymentState()` before a change.
+ * `before` is its `paymentState()` before a change or deletion.
  */
 const syncPayment = (t, companyId, userId, id, before = null) =>
   sync(t, companyId, userId, 'payment_id', id, () => paymentState(t, companyId, id), before);
@@ -269,20 +320,27 @@ function addCount(companyId, userId, b) {
 
 /**
  * Correct an entry made by hand or the opening balance: counter-entry and, with `amount`, a new entry with the right amount.
- * Both carry the day of the original, in a locked period today.
+ * Both carry the day of the original, in a locked period today. Of the entries that follow a payment only those from
+ * `misbooked()` can be corrected here; their amount is known.
  */
 function correct(companyId, userId, id, b) {
   return db.tx(async (t) => {
     const company = await openBook(t, companyId);
     const entry = await t.get('SELECT * FROM cash_entries WHERE id=? AND company_id=?', id, companyId);
     if (!entry) throw httpError(404, 'Cash entry not found');
-    if (entry.payment_id || entry.expense_id) throw httpError(409, 'This entry comes from a payment or an expense. Please change it there, the cash book follows.');
+    const wrongRefund = (await misbooked(t, companyId)).some((e) => e.id === entry.id);
+    if ((entry.payment_id || entry.expense_id) && !wrongRefund) throw httpError(409, 'This entry comes from a payment or an expense. Please change it there, the cash book follows.');
     if (entry.kind === 'count') throw httpError(409, 'A cash count is not corrected. Please count again.');
     if (entry.reverses_id || (await t.get('SELECT 1 AS x FROM cash_entries WHERE reverses_id=?', entry.id))) {
       throw httpError(409, 'This entry has already been corrected.');
     }
     const reason = readNote(b.reason);
     if (!reason) throw httpError(400, 'Please give a reason for the correction.');
+    if (wrongRefund) {
+      const undo = await undoMisbooked(t, company, entry, reason);
+      const refund = { date: undo.date || day(entry.entry_date), kind: 'refund', amount: -entry.amount, reference: entry.reference, note: entry.note, payment_id: entry.payment_id };
+      return appendAll(t, company, userId, [...undo.entries, refund]);
+    }
     const opening = entry.kind === 'opening';
     const amount = !opening && (b.amount === undefined || b.amount === null || b.amount === '') ? 0 : readAmount(b.amount, { zero: true });
     if (amount === Math.abs(entry.amount)) throw httpError(400, 'The amount has not changed.');
@@ -332,6 +390,7 @@ async function report(company, period) {
     currency: company.currency,
     current_balance: await currentBalance(db, company.id),
     opening, received: sum(1), paid_out: round(-sum(-1)), closing: round(opening + sum(1) + sum(-1)),
+    misbooked: await misbooked(db, company.id),
     entries: entries.map((e) => ({ ...e, balance: round(e.balance) })),
   };
 }

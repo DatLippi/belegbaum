@@ -20,6 +20,10 @@ offen ist.
 - Von Hand gibt es nur Vorgänge ohne Einfluss auf den Gewinn, dazu den Kassensturz. Einnahmen brauchen eine Rechnung,
   Einkäufe eine Ausgabe, sonst fehlten sie in EÜR und Umsatzsteuer.
 - Ein begonnenes Kassenbuch bleibt eingeschaltet.
+- Zahlungen auf Gutschriften sind Auszahlungen (`refund`). Version 0.12.0 hat sie als Einnahme gebucht (`payment`). Keine Migration
+  ändert das: Das Kassenbuch zeigt die Einträge an, und ein Mensch löst die Gegenbuchung aus, oder sie folgt, sobald sich Betrag, Tag
+  oder Zahlungsart der Zahlung ändern oder sie gelöscht wird. Ein späterer Kassensturz hat den Fehler schon als Differenz gebucht; dieser Teil wird dann mit aufgehoben, damit der
+  gezählte Bestand bleibt.
 - Belegbaum bleibt ohne TSE und ist keine Registrierkasse; Oberfläche, Anleitung und API sagen das.
 
 ## Konsequenzen

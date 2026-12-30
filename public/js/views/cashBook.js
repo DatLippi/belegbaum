@@ -73,6 +73,12 @@ export async function renderCashBook(container, ctx) {
         ${write ? html`<button class="btn" id="cb-count">${at('cashBook.count.title')}</button>
         <button class="btn primary" id="cb-new">${icon('plus')} ${at('cashBook.entry.title')}</button>` : ''}
       </div>
+      ${d.misbooked.length ? html`<div class="card card-pad" id="cb-misbooked" style="margin-bottom:16px">
+        <div class="section-title"><h2>${at('cashBook.misbooked.title')}</h2></div>
+        <p style="max-width:75ch">${at('cashBook.misbooked.text')}</p>
+        <ul>${d.misbooked.map((e) => html`<li>${at('cashBook.misbooked.item', { seq: e.seq, date: date(e.entry_date), what: [e.reference, e.note].filter(Boolean).join(' · '), amount: money(e.amount, cur) })}</li>`)}</ul>
+        ${write ? html`<button class="btn" id="cb-repair">${at('cashBook.misbooked.submit')}</button>` : ''}
+      </div>` : ''}
       <div class="card"><div class="table-wrap"><table class="stack stack-sparse" id="cb-table">
         <thead><tr><th class="num">${at('cashBook.col.seq')}</th><th>${at('common.field.date')}</th><th>${at('cashBook.col.what')}</th><th class="num">${at('cashBook.col.in')}</th><th class="num">${at('cashBook.col.out')}</th><th class="num">${at('cashBook.col.balance')}</th><th></th></tr></thead>
         <tbody>
@@ -94,6 +100,24 @@ export async function renderCashBook(container, ctx) {
     $('#cb-csv', container).onclick = () => downloadFile(`/cash-book?period=${period}&format=csv`, at('cashBook.csv_name', { period })).catch((err) => toast(err.message, 'error'));
     if (!write) return;
     $('#cb-new', container).onclick = () => openEntry(draw);
+    const repair = /** @type {HTMLButtonElement|null} */ ($('#cb-repair', container));
+    if (repair) {
+      repair.onclick = async () => {
+        repair.disabled = true;
+        let failed = 0;
+        for (const e of d.misbooked) {
+          try {
+            await api.post(`/cash-book/entries/${e.id}/correct`, { reason: at('cashBook.misbooked.reason') });
+          } catch (err) {
+            failed++;
+            toast(at('cashBook.misbooked.failed', { seq: e.seq, error: err.message }), 'error');
+          }
+        }
+        if (!failed) toast(at('cashBook.correct.toast'), 'success');
+        // Somebody may have opened another page in the meantime, it uses the same container
+        if (repair.isConnected) await draw().catch((err) => toast(err.message, 'error'));
+      };
+    }
     // Somebody may have recorded a payment since the page was drawn
     $('#cb-count', container).onclick = async () => {
       try {
