@@ -212,6 +212,7 @@ router.delete('/:id', async (req, res) => {
   if (!p) return res.status(404).json({ error: 'Payment not found' });
   assertPeriodOpen(req.company, p.payment_date);
   await db.tx(async (t) => {
+    const before = await cashBook.paymentState(t, req.company.id, p.id);
     await t.run('DELETE FROM payments WHERE id=?', p.id);
     // The money is still on the account: its bank transaction can be matched again
     await t.run(
@@ -221,7 +222,7 @@ router.delete('/:id', async (req, res) => {
       p.id
     );
     if (p.invoice_id) await recalcInvoicePayment(p.invoice_id, t);
-    await cashBook.syncPayment(t, req.company.id, req.user.id, p.id);
+    await cashBook.syncPayment(t, req.company.id, req.user.id, p.id, before);
   });
   await log(req.company.id, req.user.id, 'payment', p.id, 'deleted', `Zahlung ${p.number} gelöscht`);
   await archiveInvoices(req, [p.invoice_id]);

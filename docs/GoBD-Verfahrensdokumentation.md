@@ -191,7 +191,7 @@ technisch ausgeschlossen.
    Periode verschoben werden, und ein ausgestellter Beleg kann storniert werden; Archiv und Hash-Kette halten das unter dem
    Tag der Stornierung fest. Beide Belege buchen nichts: Der Lagerbestand sinkt allein mit der Rechnung.
 10. **Kassenbuch (optional, je Firma einschaltbar):** Es beginnt mit einem gezählten Anfangsbestand. Zahlungen mit der Zahlungsart
-    „Bar“ und bar bezahlte Ausgaben werden in derselben Datenbanktransaktion eingetragen, in der sie gespeichert werden. Von Hand
+    „Bar“ (auf Gutschriften als Auszahlung) und bar bezahlte Ausgaben werden in derselben Datenbanktransaktion eingetragen, in der sie gespeichert werden. Von Hand
     werden nur Privateinlagen und -entnahmen, Bankabhebungen und -einzahlungen sowie Kassenstürze erfasst.
     Einträge haben lückenlos fortlaufende Nummern und können weder geändert noch gelöscht werden. Korrekturen erfolgen durch Gegenbuchung mit
     Verweis auf den ursprünglichen Eintrag, bei Einträgen von Hand mit Pflicht-Begründung. Eine Gegenbuchung trägt den Tag

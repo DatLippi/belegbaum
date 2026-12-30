@@ -237,7 +237,8 @@ Kassenbuch (Vorschau, nicht steuerlich geprüft): `cash_book: true` in den Firme
 `POST /api/cash-book/start` mit `amount` und `date`. `GET /api/cash-book?period=2026-12` oder `period=2026` liefert Einträge und
 Bestand, `format=csv` eine Datei. `POST /api/cash-book/entries` bucht Einlagen, Entnahmen und Bankwege (`kind`: `private_in`,
 `private_out`, `bank_in`, `bank_out`), `/count` einen Kassensturz, `/entries/{id}/correct` eine Korrektur. Zahlungen mit
-`method: "cash"` und Ausgaben mit `payment_method: "cash"` erscheinen von selbst. Reicht das Geld an einem Tag nicht, antwortet
+`method: "cash"` und Ausgaben mit `payment_method: "cash"` erscheinen von selbst, Zahlungen auf Gutschriften als `refund` mit negativem
+Betrag. `misbooked` nennt Rückzahlungen, die Version 0.12.0 als Einnahme gebucht hat; `/entries/{id}/correct` mit `reason` berichtigt sie. Reicht das Geld an einem Tag nicht, antwortet
 jeder dieser Aufrufe mit 409, auch der zum Ändern oder Löschen der Zahlung oder Ausgabe.
 
 `country` ist bei Firma und Kunde ein Ländername oder ISO-Code; leer gilt `DE`. Die Straße steht in `address1`

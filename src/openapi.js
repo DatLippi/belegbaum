@@ -1297,9 +1297,9 @@ schemas.CashEntry = {
     seq: { type: 'integer', description: 'Consecutive number without gaps' },
     entry_date: { type: 'string', format: 'date' },
     recorded_on: { type: 'string', format: 'date', description: 'Day on which the entry was made' },
-    kind: { type: 'string', enum: ['opening', 'payment', 'expense', 'private_in', 'private_out', 'bank_in', 'bank_out', 'count'] },
+    kind: { type: 'string', enum: ['opening', 'payment', 'refund', 'expense', 'private_in', 'private_out', 'bank_in', 'bank_out', 'count'], description: '`refund` = cash payment on a credit note, money out of the box' },
     amount: { type: 'number', description: 'Positive = into the box, negative = out of it. For `count` the difference' },
-    counted: { type: 'number', nullable: true, description: 'Counted amount, only for `count`' },
+    counted: { type: 'number', nullable: true, description: 'Counted amount, only for `count`. null there = takes back the difference of an earlier count that came from a wrongly booked refund' },
     reference: { type: 'string' },
     note: { type: 'string' },
     payment_id: { type: 'integer', nullable: true },
@@ -1328,6 +1328,11 @@ paths['/api/cash-book'] = {
           received: { type: 'number' },
           paid_out: { type: 'number' },
           closing: { type: 'number' },
+          misbooked: {
+            type: 'array',
+            description: 'Entries of version 0.12.0, whatever the period, that show a cash refund as money received. Correct each with `POST /api/cash-book/entries/{id}/correct`',
+            items: { type: 'object', properties: { id: { type: 'integer' }, seq: { type: 'integer' }, entry_date: { type: 'string', format: 'date' }, amount: { type: 'number' }, reference: { type: 'string' }, note: { type: 'string' } } },
+          },
           entries: {
             type: 'array',
             items: {
@@ -1353,7 +1358,7 @@ paths['/api/cash-book/start'] = {
   post: {
     tags: ['Payments'],
     summary: 'Start the cash book with the opening balance (cannot be undone)',
-    description: 'Also requires the write right for the administration. Cash payments and expenses paid in cash from that day on are taken over; `skipped` names those in another currency or with a date in the future.',
+    description: 'Also requires the write right for the administration. Cash payments, refunds on credit notes and expenses paid in cash from that day on are taken over; `skipped` names those in another currency or with a date in the future.',
     requestBody: jsonBody({ type: 'object', required: ['amount'], properties: { date: { type: 'string', format: 'date', description: 'Default: today' }, amount: { type: 'number', minimum: 0 }, note: { type: 'string' } } }, true),
     responses: { 201: out('Started: `start`, `taken_over`, `skipped`'), 400: ERR('Invalid input'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },
   },
@@ -1387,7 +1392,7 @@ paths['/api/cash-book/entries/{id}/correct'] = {
   post: {
     tags: ['Payments'],
     summary: 'Correct an entry made by hand: counter-entry and, with `amount`, a new entry',
-    description: 'Entries are never changed. For the opening balance `amount` is mandatory. Entries from payments and expenses follow their source.',
+    description: 'Entries are never changed. For the opening balance `amount` is mandatory. Entries from payments and expenses follow their source; the only exception are those in `misbooked`: `amount` is ignored, the refund is booked as money paid out, on the day of the original, or today if that day is locked or a cash count followed. The balance after such a count stays the same.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', required: ['reason'], properties: { reason: { type: 'string' }, amount: { type: 'number', minimum: 0 } } }, true),
     responses: { 201: out('New entries', one({ type: 'array', items: ref('CashEntry') })), 400: ERR('Invalid input'), 404: ERR('Not found'), 409: NO_CASH_BOOK, 423: ERR('Period locked') },

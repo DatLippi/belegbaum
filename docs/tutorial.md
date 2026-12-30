@@ -633,13 +633,18 @@ bevor du das Kassenbuch einsetzt.
   erfasst hast, übernimmt Belegbaum. Danach lässt sich das Kassenbuch nicht mehr ausschalten, denn es muss lückenlos sein.
 - **Was von selbst hineinkommt:** Zahlungen auf Rechnungen mit der Zahlungsart „Bar“, auch aus der Sammelaktion „als bezahlt
   markieren“ und dem CSV-Import, und Ausgaben, bei denen du unter „Bezahlt mit“ „Bar“ wählst. Es zählt der Tag der Zahlung.
+  Zahlst du eine Gutschrift bar aus, steht sie als „Rückzahlung“ unter den Ausgaben.
 - **Was du einträgst:** Unter „Einlage oder Entnahme“ eigenes Geld, das du hineinlegst oder herausnimmst, und Geld, das du
   von der Bank holst oder dorthin bringst.
 - **Korrigieren:** Einträge lassen sich weder ändern noch löschen. Der Stift hebt einen eigenen Eintrag mit einer
   Gegenbuchung auf und trägt den richtigen Betrag neu ein, mit Grund. Änderst oder löschst du eine Zahlung oder Ausgabe,
   bucht Belegbaum die Korrektur selbst. Gegenbuchungen tragen den Tag des ursprünglichen Eintrags. Ist er gesperrt, gilt bei
   eigenen Einträgen der heutige Tag.
-- **Nie unter null:** Eine Ausgabe, für die an dem Tag zu wenig Geld in der Kasse war, lehnt Belegbaum ab. Meist fehlt dann
+- **Rückzahlungen aus Version 0.12.0:** Diese Version hat bar ausgezahlte Gutschriften als Einnahme gebucht. Gibt es solche
+  Einträge, nennt das Kassenbuch sie über der Tabelle. „Alle korrigieren“ hebt sie auf und trägt sie als Ausgabe neu ein, am
+  ursprünglichen Tag oder, wenn er gesperrt ist, heute. Hast du danach schon einen Kassensturz gebucht, war der Fehler in dessen Differenz
+  enthalten. Dann bucht Belegbaum alles heute, und der Bestand bleibt gleich.
+- **Nie unter null:** Eine Ausgabe oder Rückzahlung, für die an dem Tag zu wenig Geld in der Kasse war, lehnt Belegbaum ab. Meist fehlt dann
   eine Einlage, oder du hast nicht bar bezahlt.
 - **Kassensturz:** Trag ein, was du gezählt hast. Eine Differenz bucht Belegbaum mit dem heutigen Datum. In die EÜR-Übersicht
   kommt sie nicht von selbst; besprich sie mit deiner Steuerberatung.
