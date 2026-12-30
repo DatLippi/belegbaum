@@ -21,6 +21,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 - The company currency can no longer be changed while there are expenses with a converted amount.
 
+### Changed
+
+- The demo data from `npm run seed` shows a year of a small business: 19 invoices in the order of their numbers, one of them overdue,
+  expenses with receipts, and a filled archive. Before, two months had figures, most of the money was overdue and the archive was empty.
+
 ### Fixed
 
 - Documents in another currency without an exchange rate no longer count 1:1 in dashboard, profit and loss, expenses by category, sales by client,
@@ -40,6 +45,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 - A dunning fee adds one line and exactly its amount to the invoice. Before, all other lines were calculated again from the rounded unit price, which
   could change them for unit prices with three or more decimals.
 - E-invoice with a document discount and a return at another tax rate: the discount is spread as on the invoice, so both have the same total.
+- Demo data: a service for a German client was invoiced without VAT, and the client in Switzerland was charged German VAT. Now
+  only the client in Austria gets invoices with reverse charge. The numbers no longer depend on the year in which the seed runs.
 
 ## 0.13.1 – beta (2026-12-30)
 
