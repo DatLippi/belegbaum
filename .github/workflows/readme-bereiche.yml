@@ -1,15 +1,11 @@
 # README-Bereiche (Technik-Badges, Verzeichnisbaum) auffrischen und als Pull Request vorschlagen.
-# Läuft nach jedem Push auf den Hauptzweig, montags früh und von Hand. Schreibt nur zwischen die Marken
+# Läuft nur von Hand: Die READMEs haben keine Marken mehr, ein automatischer Lauf würde scheitern (AGENTS.md,
+# „README header“). Schreibt nur zwischen die Marken
 # <!-- readme-ai:…:start/end --> und nie direkt auf den Hauptzweig. Kein API-Key nötig (readme-ai offline).
 # Voraussetzung im Repo: Actions dürfen Pull Requests anlegen (Settings → Actions → General → Workflow permissions).
 name: README-Bereiche
 
 on:
-  push:
-    branches: [main, master]
-    paths-ignore: ["README*.md"]
-  schedule:
-    - cron: "0 4 * * 1"
   workflow_dispatch:
 
 permissions:

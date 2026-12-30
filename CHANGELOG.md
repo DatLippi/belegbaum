@@ -19,6 +19,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- README: the badges show version, license and test status instead of file formats and tools, and the description comes before the film.
 - The film at the top of the README shows the program in its current night-blue look.
 
 ### Fixed

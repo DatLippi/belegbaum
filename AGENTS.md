@@ -369,14 +369,12 @@ files or structure it is updated; `floorplan/.cache/` stays out of Git. After ev
 changes `README.md` updates all three translations in the same pull request and stamps them (see "README translations"). The
 stamp in their first line (`<!-- translated-from: README.md sha256:… -->`) marks the README version a translation follows. The code is English (rule 1); `docs/` stays German.
 
-## README sections
+## README header
 
-The section between `<!-- readme-ai:badges:start/end -->` in the README is
-maintained by the workflow `.github/workflows/readme-bereiche.yml` (proposed as a pull request); change nothing there by
-hand. Locally: `scripts/readme-bereiche .`. GitHub holds back CI runs of pull requests opened by
-`github-actions[bot]` (`action_required`). Approve the held run, then merge once it is green:
-`gh api -X POST repos/<owner>/belegbaum/actions/runs/<id>/approve`. A run started with `gh workflow run` does not
-replace it: GitHub does not count it for the pull request.
+The badges at the top of the README (version, license, tests) are written by hand; shields.io reads their values from GitHub.
+The generator `.github/workflows/readme-bereiche.yml` with `scripts/readme-bereiche` writes only between
+`<!-- readme-ai:…:start/end -->` markers. The READMEs no longer have any, so it starts only by hand and stops with exit
+code 2. *Reason:* its badges listed file formats and tools (JSON, .ENV, npm) and told visitors nothing about the program.
 
 ## README translations
 

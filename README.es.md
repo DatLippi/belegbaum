@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3b18a54539c6 -->
+<!-- translated-from: README.md sha256:ef81c17b7f06 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -13,26 +13,23 @@
   <br>
   <strong>Todos tus documentos en un solo árbol.</strong>
   <br>
-  <a href="https://datlippi.github.io/belegbaum/en/">Página del proyecto (en inglés)</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guías (en alemán)</a>
+  <a href="https://datlippi.github.io/belegbaum/en/">Página del proyecto (en inglés)</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guías (en alemán)</a> · <a href="#inicio-rápido-con-docker">Inicio rápido</a>
 </p>
+
+<p align="center">
+  <a href="https://github.com/DatLippi/belegbaum/releases"><img src="https://img.shields.io/github/v/release/DatLippi/belegbaum?style=flat-square&label=versi%C3%B3n" alt="Última versión"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/DatLippi/belegbaum?style=flat-square&label=licencia" alt="Licencia: MIT"></a>
+  <a href="https://github.com/DatLippi/belegbaum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DatLippi/belegbaum/ci.yml?branch=main&style=flat-square&label=pruebas" alt="Estado de las pruebas"></a>
+</p>
+
+Belegbaum es un programa de facturación autoalojado para pequeñas empresas en Alemania. Crea presupuestos y facturas, envía
+y recibe facturas electrónicas (XRechnung, ZUGFeRD/Factur-X), concilia pagos y envía recordatorios. Cada cambio en un
+documento queda en un archivo de escritura única con una cadena de hashes. Funciona con Docker en tu propio ordenador o
+servidor, sin suscripción, con licencia MIT.
 
 <p align="center">
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: escribir una factura, enviarla como factura electrónica, conciliar el pago bancario; cada cambio queda en una cadena de hashes" width="800"></a>
 </p>
-
-<!-- readme-ai:badges:start -->
-<img src="https://img.shields.io/badge/Express-000000.svg?style=flat-square&logo=Express&logoColor=white" alt="Express">
-<img src="https://img.shields.io/badge/JSON-000000.svg?style=flat-square&logo=JSON&logoColor=white" alt="JSON">
-<img src="https://img.shields.io/badge/npm-CB3837.svg?style=flat-square&logo=npm&logoColor=white" alt="npm">
-<img src="https://img.shields.io/badge/.ENV-ECD53F.svg?style=flat-square&logo=dotenv&logoColor=black" alt=".ENV">
-<img src="https://img.shields.io/badge/JavaScript-F7DF1E.svg?style=flat-square&logo=JavaScript&logoColor=black" alt="JavaScript">
-<img src="https://img.shields.io/badge/GNU%20Bash-4EAA25.svg?style=flat-square&logo=GNU-Bash&logoColor=white" alt="GNU%20Bash">
-<img src="https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=Docker&logoColor=white" alt="Docker">
-<!-- readme-ai:badges:end -->
-
-Belegbaum es un programa de facturación autoalojado para pequeñas empresas en Alemania. Crea presupuestos y facturas, envía
-y recibe facturas electrónicas (XRechnung, ZUGFeRD/Factur-X), concilia pagos y envía recordatorios. Cada cambio en un
-documento queda en un archivo de escritura única con una cadena de hashes. Funciona con Node.js y PostgreSQL, licencia MIT.
 
 **Beta (versión 0.12).** Belegbaum no se ha probado en uso productivo continuado. **No** es un sistema de contabilidad completo y
 no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés; la documentación de `docs/`, en alemán.
