@@ -364,7 +364,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
       const s = (await api.get('/portal/summary')).data;
       if (stale()) return;
       // Documents whose exchange rate is missing are not in the sums: name them in their own currency
-      const sums = (field) => [money(s[field], cur), ...s.without_rate.filter((r) => r[field]).map((r) => money(r[field], r.currency))]
+      const sums = (field) => [money(s[field], cur), ...(s.without_rate || []).filter((r) => r[field]).map((r) => money(r[field], r.currency))]
         .filter((_, i, all) => i || all.length === 1 || s[field]).map((x) => html`<div class="value">${x}</div>`);
       view.innerHTML = html`
         ${state.me.company.portal_welcome ? html`<div class="card card-pad mb-0"><p style="margin:0">${state.me.company.portal_welcome}</p></div>` : ''}

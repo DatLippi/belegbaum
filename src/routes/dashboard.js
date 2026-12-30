@@ -94,8 +94,8 @@ router.get('/', async (req, res) => {
     ),
     // An invoice that is open or paid is missing in the figures above until it has an exchange rate
     withoutRate(cid, {
-      ...(canInv ? { invoices: [`i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)`] } : {}),
-      ...(canExp ? { expenses: ['e.expense_date >= ?', windowStart] } : {}),
+      ...(canInv ? { invoices: { where: `i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)` } } : {}),
+      ...(canExp ? { expenses: { where: 'e.expense_date >= ?', params: [windowStart] } } : {}),
     }),
   ]);
 

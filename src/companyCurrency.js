@@ -42,28 +42,30 @@ const EXPENSE_NO_RATE = `(e.base_amount IS NULL AND ${EXPENSE_FOREIGN})`;
 const EXPENSE_AMOUNT = `(CASE WHEN ${EXPENSE_FOREIGN} THEN e.base_amount ELSE e.amount END)`;
 const EXPENSE_TAX = `(CASE WHEN ${EXPENSE_FOREIGN} THEN ROUND(e.tax_amount * e.base_amount / NULLIF(e.amount, 0), 2) ELSE e.tax_amount END)`;
 
+/** @typedef {{ where: string, params?: any[] }} Condition */
+
 /**
  * Documents that a report leaves out because their rate or converted amount is missing, in the form of `skipped` in the other reports.
- * Each key is a further condition with its parameters: `invoices` on `i`, `payments` on `p` (and `i`), `expenses` on `e`.
+ * Each key is a further condition (`where`, fixed text) with its parameters: `invoices` on `i`, `payments` on `p` (and `i`), `expenses` on `e`.
  * `invoice_id` leads from a payment to the invoice that needs the rate.
  * @param {number} companyId
- * @param {{ invoices?: [string, ...any[]], payments?: [string, ...any[]], expenses?: [string, ...any[]] }} which
+ * @param {{ invoices?: Condition, payments?: Condition, expenses?: Condition }} which
  */
 async function withoutRate(companyId, { invoices, payments, expenses }) {
   const parts = [];
   const params = [];
-  const add = (sql, [, ...values]) => { parts.push(sql); params.push(companyId, ...values); };
+  const add = (sql, condition) => { parts.push(sql); params.push(companyId, ...(condition.params || [])); };
   if (invoices) {
     add(`SELECT CASE WHEN i.invoice_type='credit' THEN 'credit' ELSE 'invoice' END AS type, i.id, i.number, i.id AS invoice_id, i.invoice_date AS date
-         FROM invoices i WHERE i.company_id=? AND ${INVOICE_NO_RATE} AND ${invoices[0]}`, invoices);
+         FROM invoices i WHERE i.company_id=? AND ${INVOICE_NO_RATE} AND ${invoices.where}`, invoices);
   }
   if (payments) {
     add(`SELECT 'payment' AS type, p.id, i.number, i.id AS invoice_id, p.payment_date AS date
-         FROM payments p JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id WHERE p.company_id=? AND ${INVOICE_NO_RATE} AND ${payments[0]}`, payments);
+         FROM payments p JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id WHERE p.company_id=? AND ${INVOICE_NO_RATE} AND ${payments.where}`, payments);
   }
   if (expenses) {
     add(`SELECT 'expense' AS type, e.id, COALESCE(NULLIF(e.document_number,''), NULLIF(e.vendor,''), e.id::text) AS number, NULL::int AS invoice_id, e.expense_date AS date
-         FROM expenses e WHERE e.company_id=? AND ${EXPENSE_NO_RATE} AND ${expenses[0]}`, expenses);
+         FROM expenses e WHERE e.company_id=? AND ${EXPENSE_NO_RATE} AND ${expenses.where}`, expenses);
   }
   if (!parts.length) return [];
   const rows = await db.all(`SELECT type, id, number, invoice_id FROM (${parts.join(' UNION ALL ')}) s ORDER BY date, type, id`, params);

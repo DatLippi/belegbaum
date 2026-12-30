@@ -190,8 +190,8 @@ router.get('/profit-loss', async (req, res) => {
     { revenue: 0, expenses: 0, profit: 0 }
   );
   const skipped = await withoutRate(cid, {
-    payments: ["i.status <> 'cancelled' AND to_char(p.payment_date,'YYYY')=?", year],
-    expenses: ["to_char(e.expense_date,'YYYY')=?", year],
+    payments: { where: "i.status <> 'cancelled' AND to_char(p.payment_date,'YYYY')=?", params: [year] },
+    expenses: { where: "to_char(e.expense_date,'YYYY')=?", params: [year] },
   });
   res.json({ data: { year, months: rows, totals, skipped, currency: req.company.currency } });
 });
@@ -240,7 +240,7 @@ router.get('/aged-receivables', async (req, res) => {
     return { ...inv, days_overdue: receivable && days > 0 ? days : 0, bucket: bucketOf(days) };
   });
   const buckets = Object.fromEntries(['current', 'd1_30', 'd31_60', 'd61_90', 'over90'].map((k) => [k, round(sums[k])]));
-  const skipped = await withoutRate(cid, { invoices: [`${ISSUED} AND i.status <> 'paid' AND i.balance <> 0`] });
+  const skipped = await withoutRate(cid, { invoices: { where: `${ISSUED} AND i.status <> 'paid' AND i.balance <> 0` } });
   res.json({ data: { rows, skipped, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
 });
 
@@ -281,9 +281,9 @@ router.get('/tax-summary', async (req, res) => {
   const other_period = { issued: side(true), supplied: side(false) };
   const legacy = await legacyInvoices(cid, from, to);
   const skipped = await withoutRate(cid, {
-    invoices: [`${ISSUED} AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, from, to],
-    payments: ["i.status NOT IN ('cancelled','draft') AND p.cash_discount > 0 AND p.payment_date BETWEEN ? AND ?", from, to],
-    expenses: ['e.tax_amount <> 0 AND e.expense_date BETWEEN ? AND ?', from, to],
+    invoices: { where: `${ISSUED} AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, params: [from, to] },
+    payments: { where: "i.status NOT IN ('cancelled','draft') AND p.cash_discount > 0 AND p.payment_date BETWEEN ? AND ?", params: [from, to] },
+    expenses: { where: 'e.tax_amount <> 0 AND e.expense_date BETWEEN ? AND ?', params: [from, to] },
   });
   res.json({ data: { from, to, rows, totals, skipped, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, legacy, currency: req.company.currency } });
 });
@@ -382,7 +382,7 @@ router.get('/sales-by-client', async (req, res) => {
       cid
     )
   ).map((r) => ({ ...r, total: round(r.total), paid: round(r.paid), balance: round(r.balance) }));
-  const skipped = await withoutRate(cid, { invoices: [`i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0) AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, from, to] });
+  const skipped = await withoutRate(cid, { invoices: { where: `i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0) AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, params: [from, to] } });
   res.json({ data: { from, to, rows, skipped, currency: req.company.currency } });
 });
 
@@ -403,7 +403,7 @@ router.get('/expenses-by-category', async (req, res) => {
     )
   ).map((r) => ({ ...r, total: round(r.total) }));
   const total = round(rows.reduce((s, r) => s + r.total, 0));
-  const skipped = await withoutRate(cid, { expenses: ['e.expense_date BETWEEN ? AND ?', from, to] });
+  const skipped = await withoutRate(cid, { expenses: { where: 'e.expense_date BETWEEN ? AND ?', params: [from, to] } });
   res.json({ data: { from, to, rows, total, skipped, currency: req.company.currency } });
 });
 
