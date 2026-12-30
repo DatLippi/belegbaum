@@ -3,6 +3,7 @@ import { $, $$, money, number, date, toast, monthLabel, statusBadge, legacyBadge
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/reports.js';
 import { categoryLabel } from './expenses.js';
+import { skippedNote, skippedText } from '../currency.js';
 
 const TABS = [
   ['profit-loss', 'reports.tabs.profit_loss'],
@@ -44,7 +45,7 @@ async function renderCashBasis(body, cur, year, { chooseYear, isCurrent }) {
       <tfoot><tr class="total-row"><td></td><td>${sumLabel}</td><td class="num">${money(sum, cur)}</td></tr></tfoot>
     </table></div>`;
   const notes = [
-    d.skipped.length && at('reports.cash.note.skipped', { list: d.skipped.slice(0, 10).map((s) => s.number).join(', ') + (d.skipped.length > 10 ? ' …' : '') }),
+    skippedText(d.skipped),
     n.payment_assumed.count && at('reports.cash.note.assumed', { count: n.payment_assumed.count, total: money(n.payment_assumed.total, cur) }),
     n.payment_open.count && at('reports.cash.note.open', { count: n.payment_open.count, total: money(n.payment_open.total, cur) }),
     n.legacy.count && at('reports.cash.note.legacy', { count: n.legacy.count, total: money(n.legacy.total, cur) }),
@@ -118,16 +119,18 @@ async function renderVatReturn(body) {
     <td class="num">${r.base === null ? code(r.code) : r.tax_code ? code(r.tax_code) : ''}</td><td class="num">${r.tax === null ? '' : money(r.tax, d.currency)}</td></tr>`;
   const sum = (line, text, field, amount) => html`<tr class="total-row"><td class="num">${line}</td><td class="stack-title">${text}</td><td></td><td></td><td class="num">${field}</td><td class="num">${money(amount, d.currency)}</td></tr>`;
   const t = d.totals;
-  const REASON = { currency: 'reports.vat.skip.currency', vat_id: 'reports.vat.skip.vat_id', country: 'reports.vat.skip.country' };
+  const REASON = { vat_id: 'reports.vat.skip.vat_id', country: 'reports.vat.skip.country' };
   const notes = [
     n.small_business && at('reports.vat.note.small'),
     d.method === 'changed' && at('reports.vat.note.changed'),
     n.unclear_zero.numbers.length && at('reports.vat.note.unclear', { total: money(n.unclear_zero.net, d.currency), list: list(n.unclear_zero.numbers) }),
+    skippedText(d.skipped),
     ...Object.keys(REASON).map((reason) => {
       const numbers = d.skipped.filter((s) => s.reason === reason).map((s) => s.number);
       return numbers.length && at(REASON[reason], { list: list(numbers) });
     }),
     n.legacy.count && at('reports.vat.note.legacy', { count: n.legacy.count, list: n.legacy.numbers.join(', ') + (n.legacy.count > n.legacy.numbers.length ? ' …' : '') }),
+    n.foreign_input_tax.length && at('reports.vat.note.foreign_input', { list: list(n.foreign_input_tax) }),
     n.reverse_charge_unmarked && at('reports.vat.note.unmarked', { count: n.reverse_charge_unmarked }),
     n.open_payments.count && at('reports.vat.note.payments', { count: n.open_payments.count, total: money(n.open_payments.total, d.currency) }),
     n.credits_not_paid_out.length && at('reports.vat.note.credits', { list: list(n.credits_not_paid_out) }),
@@ -210,6 +213,7 @@ export async function renderReports(container, ctx) {
             <div class="section-title"><h2>${at('reports.pl.title', { year: d.year })}</h2>
               <div class="btn-group">${yearSelect()}<span class="chip">${at('reports.pl.result')} <strong style="color:${d.totals.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(d.totals.profit, cur)}</strong></span></div>
             </div>
+            ${skippedNote(d.skipped)}
             <div class="table-wrap"><table>
               <thead><tr><th>${at('reports.pl.col.month')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('reports.pl.col.expenses')}</th><th class="num">${at('reports.pl.col.profit')}</th></tr></thead>
               <tbody>${d.months.map((m) => html`<tr><td>${monthLabel(m.month)}</td><td class="num">${money(m.revenue, cur)}</td><td class="num">${money(m.expenses, cur)}</td><td class="num" style="color:${m.profit >= 0 ? 'var(--success)' : 'var(--danger)'}">${money(m.profit, cur)}</td></tr>`)}</tbody>
@@ -226,6 +230,7 @@ export async function renderReports(container, ctx) {
           </div>
           <div class="card card-pad mt-16">
             <div class="section-title"><h2>${at('reports.aged.title')}</h2><span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div>
+            ${skippedNote(d.skipped)}
             ${d.truncated ? html`<p class="muted">${at('reports.aged.truncated', { shown: d.rows.length, count: d.count })}</p>` : ''}
             <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('reports.col.invoice')}</th><th>${at('common.field.client')}</th><th>${at('common.field.due_date')}</th><th class="num">${at('reports.col.days_overdue')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
@@ -242,6 +247,7 @@ export async function renderReports(container, ctx) {
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.tax.title', { from: date(d.from), to: date(d.to) })}</h2>${yearSelect()}</div>
+            ${skippedNote(d.skipped)}
             <div class="table-wrap"><table>
               <thead><tr><th>${at('common.field.tax_rate')}</th><th class="num">${at('reports.tax.col.net')}</th><th class="num">${at('reports.tax.col.tax')}</th></tr></thead>
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td>${r.tax_rate}%</td><td class="num">${money(r.net, cur)}</td><td class="num">${money(r.tax, cur)}</td></tr>`) : html`<tr><td colspan="3" class="muted">${at('common.state.no_data')}</td></tr>`}</tbody>
@@ -262,6 +268,7 @@ export async function renderReports(container, ctx) {
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.sales.title', { from: date(d.from), to: date(d.to) })}</h2>${yearSelect()}</div>
+            ${skippedNote(d.skipped)}
             <div class="table-wrap"><table class="stack stack-full">
               <thead><tr><th>${at('common.field.client')}</th><th class="num">${at('reports.sales.col.invoices')}</th><th class="num">${at('reports.col.revenue')}</th><th class="num">${at('common.status.paid')}</th><th class="num">${at('reports.col.open')}</th></tr></thead>
               <tbody>${d.rows.length ? d.rows.map((r) => html`<tr><td class="stack-title">${r.name}</td><td class="num">${r.invoice_count}</td><td class="num">${money(r.total, cur)}</td><td class="num">${money(r.paid, cur)}</td><td class="num">${money(r.balance, cur)}</td></tr>`) : html`<tr><td colspan="5" class="muted">${at('reports.sales.empty')}</td></tr>`}</tbody>
@@ -274,6 +281,7 @@ export async function renderReports(container, ctx) {
         body.innerHTML = html`
           <div class="card card-pad">
             <div class="section-title"><h2>${at('reports.expcat.title', { from: date(d.from), to: date(d.to) })}</h2><div class="btn-group">${yearSelect()}<span class="chip">${at('reports.total_label')} <strong>${money(d.total, cur)}</strong></span></div></div>
+            ${skippedNote(d.skipped)}
             ${d.rows.length ? d.rows.map((r) => html`<div class="hbar"><div class="name">${categoryLabel(r.category)}</div><div class="track"><div class="fill" style="width:${Math.round((r.total / max) * 100)}%"></div></div><div class="val">${money(r.total, cur)}</div></div>`) : html`<p class="muted">${at('reports.expcat.empty')}</p>`}
           </div>`;
       } else if (tab === 'activity') {
@@ -488,6 +496,7 @@ async function renderBuilder(body, ctx) {
     box.innerHTML = html`
       <div class="card card-pad">
         <div class="section-title"><h2>${at('reports.builder.rows', { n: last.total })}</h2>${last.truncated ? html`<span class="chip">${at('reports.builder.truncated')}</span>` : ''}</div>
+        ${skippedNote(last.skipped)}
         <div class="table-wrap"><table class="${cols.length > 2 ? 'stack stack-full' : ''}">
           <thead><tr>${cols.map((c) => html`<th class="${numCls(c)}">${c.label}</th>`)}</tr></thead>
           <tbody>${rows.length ? rows.map((r) => html`<tr>${cols.map((c, i) => html`<td class="${cellCls(c, i)}">${formatCell(c, r[c.key], cur)}</td>`)}</tr>`) : html`<tr><td colspan="${cols.length}" class="muted">${at('reports.builder.empty')}</td></tr>`}</tbody>

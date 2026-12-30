@@ -33,6 +33,7 @@ const { round, openAmount, log, assertPeriodOpen, businessToday } = require('./u
 const { readServiceDates } = require('./serviceDate');
 const { assertDiscountAllowed, readDiscount } = require('./cashDiscount');
 const { METHODS, METHOD_LABEL } = require('./payments');
+const { readBaseAmount } = require('./companyCurrency');
 
 const MAX_ROWS = 5000;
 const DEFAULT_TAX = 19;
@@ -213,14 +214,15 @@ const simple = {
         billable: !!billable,
         payment_date: paid,
         payment_open: open,
+        base_amount: readBaseAmount(ctx.company.currency, { amount, currency: r.currency }, readNumber(r.base_amount, 'Converted amount', null)),
       };
     },
     async insert(rec, ctx) {
       await ctx.q.run(
-        `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, payment_date, payment_open)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, payment_date, payment_open, base_amount)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         ctx.company.id, rec.client_id, rec.vendor, rec.category, rec.amount, rec.tax_amount, rec.expense_date, rec.currency, rec.notes, rec.billable,
-        rec.payment_date, rec.payment_open
+        rec.payment_date, rec.payment_open, rec.base_amount
       );
     },
     template: {

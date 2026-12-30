@@ -267,7 +267,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 input[type="checkbox"], input[type="radio"] { width: auto; }
 textarea { resize: vertical; min-height: 72px; }
-.form-row[hidden] { display: none; }
+.form-row[hidden], .form-row-3[hidden] { display: none; }
 /* Asset register: long headers and notes wrap, so that the name keeps its room */
 @media (min-width: 901px) {
   #as-table th.num { white-space: normal; vertical-align: bottom; }
@@ -531,6 +531,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .export-note p, .export-note ul { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
 .export-note p + p, .export-note ul { margin-top: 6px; }
 .export-note ul { padding-inline-start: 20px; }
+.export-note[data-skipped] { margin-bottom: 16px; }
 
 /* Missing mandatory details (from the XRechnung check) */
 .need-note { background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin: 0 0 16px; font-weight: 600; }

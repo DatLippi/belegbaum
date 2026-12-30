@@ -7,6 +7,7 @@ const { assertOwned } = require('./ownership');
 const { httpError } = require('./errorHandler');
 const { paymentColumns, paymentMethod } = require('./expensePayment');
 const { readVatCase } = require('./vatCase');
+const { readBaseAmount } = require('./companyCurrency');
 
 /**
  * Check the input, insert the expense and log it. Returns the ID.
@@ -22,12 +23,14 @@ async function createExpense(t, company, userId, b) {
   const payment = paymentColumns(b.payment_date) || { payment_date: null, payment_open: false };
   const vat = readVatCase(b);
   const method = paymentMethod(b.payment_method);
+  const currency = b.currency || company.currency || 'EUR';
+  const baseAmount = readBaseAmount(company.currency, { amount: round(b.amount), currency }, b.base_amount);
   assertPeriodOpen(company, expenseDate);
   if (payment.payment_date) assertPeriodOpen(company, payment.payment_date);
   const info = await t.run(
     `INSERT INTO expenses (company_id, client_id, vendor, category, amount, tax_amount, expense_date, currency, notes, billable, document_number,
-       payment_date, payment_open, no_receipt, vat_case, vat_case_rate, payment_method)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       payment_date, payment_open, no_receipt, vat_case, vat_case_rate, payment_method, base_amount)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     b.client_id || null,
     b.vendor || '',
@@ -35,7 +38,7 @@ async function createExpense(t, company, userId, b) {
     round(b.amount),
     round(b.tax_amount),
     expenseDate,
-    b.currency || company.currency || 'EUR',
+    currency,
     b.notes || '',
     !!b.billable,
     typeof b.document_number === 'string' ? b.document_number.trim() : '',
@@ -44,7 +47,8 @@ async function createExpense(t, company, userId, b) {
     !!b.no_receipt,
     vat.vat_case,
     vat.vat_case_rate,
-    method
+    method,
+    baseAmount
   );
   await cashBook.syncExpense(t, company.id, userId, info.lastInsertRowid);
   await log(company.id, userId, 'expense', info.lastInsertRowid, 'created', `Ausgabe über ${round(b.amount)} erfasst`, t);

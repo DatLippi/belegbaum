@@ -38,6 +38,7 @@ const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { addDays, periodLocked, round } = require('./utils');
+const { converted, rateMissing } = require('./companyCurrency');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -94,7 +95,6 @@ const ADVANCE_COUNTS = ['81', '86', '35', '60'];
 
 const day = (v) => (v ? String(v).slice(0, 10) : '');
 const later = (a, b) => (a > b ? a : b);
-const foreign = (company, currency, rate = 1) => !!currency && currency !== (company.currency || 'EUR') && Number(rate) === 1;
 const badRequest = (message) => Object.assign(new Error(message), { status: 400 });
 
 /** `2026-03` or `2026-Q1` as first and last day. */
@@ -194,7 +194,7 @@ function invoiceEntries(company, invoice) {
   const { groups, factor } = doc;
   const paid = paymentShares(doc, payments, invoice.legacy_paid);
   const noDiscount = new Map([...groups].filter(([rate]) => rate !== FEE));
-  const unusable = foreign(company, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
+  const unusable = rateMissing(company.currency, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
   const entries = [];
   for (const [rate, total] of groups) {
@@ -315,16 +315,21 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   }
 
   let unmarked = 0;
+  const foreignInput = [];
   for (const e of expenses) {
     const date = day(e.expense_date);
     if (!within(date) || e.category === VAT_PAYMENT) continue;
     const number = e.document_number || e.vendor || String(e.id);
     if (!e.vat_case && statesReverseCharge(e)) unmarked++;
-    if (foreign(company, e.currency)) {
+    const own = converted(e, company.currency);
+    if (!own) {
       if (Number(e.tax_amount) || e.vat_case) skipped.push({ type: 'expense', id: e.id, number, reason: 'currency' });
       continue;
     }
-    for (const x of expenseEntries(company, e)) entries.push({ type: 'expense', id: e.id, number: e.document_number || '', name: e.vendor || '', date, ...x });
+    const lines = expenseEntries(company, own);
+    // Only German VAT is input tax; a bill in francs or dollars can show that of another country
+    if (own !== e && lines.some((x) => x.code === '66')) foreignInput.push(number);
+    for (const x of lines) entries.push({ type: 'expense', id: e.id, number: e.document_number || '', name: e.vendor || '', date, ...x });
   }
 
   const sums = new Map();
@@ -362,6 +367,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       credits_not_paid_out: unpaidCredits,
       legacy: { count: legacy.length, numbers: legacy.slice(0, 10) },
       reverse_charge_unmarked: unmarked,
+      foreign_input_tax: foreignInput,
       small_business: isSmallBusiness(company, from) || isSmallBusiness(company, to),
     },
     skipped,
@@ -404,7 +410,7 @@ async function vatReturn(company, value) {
     company.id, from, to, addDays(from, -62), to, from, to, from, to, to, from
   );
   const expenses = await db.all(
-    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
+    `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, base_amount, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
      FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date, id`,
     company.id, from, to
   );

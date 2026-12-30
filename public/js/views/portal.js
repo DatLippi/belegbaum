@@ -363,11 +363,14 @@ export async function renderPortal(container, query = {}, path = '/portal') {
     if (state.tab === 'dashboard') {
       const s = (await api.get('/portal/summary')).data;
       if (stale()) return;
+      // Documents whose exchange rate is missing are not in the sums: name them in their own currency
+      const sums = (field) => [money(s[field], cur), ...(s.without_rate || []).filter((r) => r[field]).map((r) => money(r[field], r.currency))]
+        .filter((_, i, all) => i || all.length === 1 || s[field]).map((x) => html`<div class="value">${x}</div>`);
       view.innerHTML = html`
         ${state.me.company.portal_welcome ? html`<div class="card card-pad mb-0"><p style="margin:0">${state.me.company.portal_welcome}</p></div>` : ''}
         <div class="grid cols-3 mt-16">
-          <div class="card kpi warning"><div class="label">${t('open_amount')}</div><div class="value">${money(s.open, cur)}</div></div>
-          <div class="card kpi success"><div class="label">${t('paid')}</div><div class="value">${money(s.paid, cur)}</div></div>
+          <div class="card kpi warning"><div class="label">${t('open_amount')}</div>${sums('open')}</div>
+          <div class="card kpi success"><div class="label">${t('paid')}</div>${sums('paid')}</div>
           <div class="card kpi"><div class="label">${t('invoices')}</div><div class="value">${s.invoice_count}</div></div>
         </div>`;
     } else if (state.tab === 'invoices') {

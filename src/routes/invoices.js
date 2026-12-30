@@ -20,7 +20,8 @@ const { assertOwned, itemProducts } = require('../ownership');
 const { enforceLockedPrices } = require('../pricing');
 const { METHODS } = require('../payments');
 const cashBook = require('../cashBook');
-const { itemError } = require('../errorHandler');
+const { httpError, itemError } = require('../errorHandler');
+const { isForeign } = require('../companyCurrency');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
@@ -318,8 +319,9 @@ router.put('/:id', async (req, res) => {
     if (cur && cur.status !== b.status) return res.status(400).json({ error: 'Please change the status via the status action.' });
   }
   let inv;
+  const rateChanged = [];
   try {
-    inv = await docs.updateInvoice(req.company, req.params.id, b, { expectedVersion: expectedVersion(req), userId: req.user.id });
+    inv = await docs.updateInvoice(req.company, req.params.id, b, { expectedVersion: expectedVersion(req), userId: req.user.id, rateChanged });
   } catch (e) {
     // Outdated state (ADR-0011): 409 with the current document
     if (e && e.stale) throw conflict(await docs.getInvoice(req.company.id, req.params.id));
@@ -328,7 +330,38 @@ router.put('/:id', async (req, res) => {
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'updated', `Rechnung ${inv.number} aktualisiert`);
   await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
+  await archiveRates(req, rateChanged);
   res.json({ data: inv });
+});
+
+/** New archive version of documents whose exchange rate has changed. */
+async function archiveRates(req, ids) {
+  for (const id of ids) {
+    const doc = await docs.getInvoice(req.company.id, id);
+    await archive.archiveDocument(req.company, 'invoice', doc, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
+  }
+}
+
+/**
+ * Exchange rate of an invoice in another currency, also after it was issued or paid: it is not on the document and only says what the
+ * amounts are worth in the company currency. The credit note of an invoice gets the same rate (`setExchangeRate()`).
+ */
+router.put('/:id/exchange-rate', async (req, res) => {
+  const given = Number((req.body || {}).exchange_rate);
+  const rate = Number(given.toFixed(6));
+  if (!(given < 1e8 && rate > 0)) return res.status(400).json({ error: 'The exchange rate must be greater than 0.' });
+  if (rate === 1) return res.status(400).json({ error: 'An exchange rate of exactly 1 means that the rate is missing. If both currencies are worth the same, please enter 1.000001.' });
+  const changed = await db.tx(async (t) => {
+    const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', req.params.id, req.company.id);
+    if (!inv) return null;
+    const company = await t.get('SELECT * FROM companies WHERE id=? FOR SHARE', req.company.id);
+    if (!isForeign(company.currency, inv.currency)) throw httpError(400, 'The invoice is in the currency of the company and needs no exchange rate.');
+    if (inv.status === 'cancelled') throw httpError(409, 'The invoice is cancelled.');
+    return docs.setExchangeRate(t, company, inv, rate, req.user.id);
+  });
+  if (!changed) return res.status(404).json({ error: 'Invoice not found' });
+  await archiveRates(req, changed);
+  res.json({ data: await docs.getInvoice(req.company.id, req.params.id) });
 });
 
 router.delete('/:id', async (req, res) => {

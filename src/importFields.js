@@ -70,6 +70,7 @@ const FIELDS = {
     billable: BILLABLE,
     notes: NOTES,
     payment_date: field(['bezahlt am', 'bezahlt_am', 'zahlungsdatum', 'payment_date', 'paid on'], ['zahldatum', 'date paid']),
+    base_amount: field(['betrag in firmenwährung', 'base_amount', 'amount in company currency']),
   },
   projects: {
     name: field(['name', 'projekt', 'projektname'], ['project', 'project name', 'titel']),

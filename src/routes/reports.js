@@ -3,12 +3,13 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
-const { INV_SIGN, NOT_LEGACY, SUMS, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
+const { INV_SIGN, ISSUED, NOT_LEGACY, NOT_PROFORMA, SUMS, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
 const { legacyInvoices, vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
+const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, INVOICE_NO_RATE, withoutRate } = require('../companyCurrency');
 const { invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
 const router = express.Router();
@@ -51,6 +52,7 @@ function sendResult(req, res, result, filename) {
     offset,
     columns: result.columns,
     totals: result.totals,
+    skipped: result.skipped,
     truncated: result.truncated,
     mode: result.mode,
     definition: result.definition,
@@ -169,8 +171,8 @@ router.get('/profit-loss', async (req, res) => {
 
   const revRows = await db.all(receiptsByMonth("AND to_char(p.payment_date,'YYYY')=?"), cid, year);
   const expRows = await db.all(
-    `SELECT to_char(expense_date,'YYYY-MM') AS m, COALESCE(SUM(amount),0) AS v
-     FROM expenses WHERE company_id=? AND to_char(expense_date,'YYYY')=? GROUP BY 1`,
+    `SELECT to_char(e.expense_date,'YYYY-MM') AS m, COALESCE(SUM(${EXPENSE_AMOUNT}),0) AS v
+     FROM expenses e WHERE e.company_id=? AND to_char(e.expense_date,'YYYY')=? GROUP BY 1`,
     cid,
     year
   );
@@ -187,7 +189,11 @@ router.get('/profit-loss', async (req, res) => {
     (a, r) => ({ revenue: round(a.revenue + r.revenue), expenses: round(a.expenses + r.expenses), profit: round(a.profit + r.profit) }),
     { revenue: 0, expenses: 0, profit: 0 }
   );
-  res.json({ data: { year, months: rows, totals, currency: req.company.currency } });
+  const skipped = await withoutRate(cid, {
+    payments: { where: "i.status <> 'cancelled' AND to_char(p.payment_date,'YYYY')=?", params: [year] },
+    expenses: { where: "to_char(e.expense_date,'YYYY')=?", params: [year] },
+  });
+  res.json({ data: { year, months: rows, totals, skipped, currency: req.company.currency } });
 });
 
 /**
@@ -234,7 +240,8 @@ router.get('/aged-receivables', async (req, res) => {
     return { ...inv, days_overdue: receivable && days > 0 ? days : 0, bucket: bucketOf(days) };
   });
   const buckets = Object.fromEntries(['current', 'd1_30', 'd31_60', 'd61_90', 'over90'].map((k) => [k, round(sums[k])]));
-  res.json({ data: { rows, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
+  const skipped = await withoutRate(cid, { invoices: { where: `${ISSUED} AND i.status <> 'paid' AND i.balance <> 0` } });
+  res.json({ data: { rows, skipped, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
 });
 
 /** Period from `from`/`to`; default: 1 January until today (business date). */
@@ -254,8 +261,8 @@ router.get('/tax-summary', async (req, res) => {
   const expenseTax = round(
     (await db.get(
       // No input tax for the time as a small business (§ 19, § 15 (2) UStG)
-      `SELECT COALESCE(SUM(tax_amount),0) v FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ?
-         AND NOT (?::boolean AND expense_date >= COALESCE(?::date, expense_date) AND expense_date <= COALESCE(?::date, expense_date))`,
+      `SELECT COALESCE(SUM(${EXPENSE_TAX}),0) v FROM expenses e WHERE e.company_id=? AND e.expense_date BETWEEN ? AND ?
+         AND NOT (?::boolean AND e.expense_date >= COALESCE(?::date, e.expense_date) AND e.expense_date <= COALESCE(?::date, e.expense_date))`,
       cid,
       from,
       to,
@@ -273,7 +280,12 @@ router.get('/tax-summary', async (req, res) => {
   };
   const other_period = { issued: side(true), supplied: side(false) };
   const legacy = await legacyInvoices(cid, from, to);
-  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, legacy, currency: req.company.currency } });
+  const skipped = await withoutRate(cid, {
+    invoices: { where: `${ISSUED} AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, params: [from, to] },
+    payments: { where: "i.status NOT IN ('cancelled','draft') AND p.cash_discount > 0 AND p.payment_date BETWEEN ? AND ?", params: [from, to] },
+    expenses: { where: 'e.tax_amount <> 0 AND e.expense_date BETWEEN ? AND ?', params: [from, to] },
+  });
+  res.json({ data: { from, to, rows, totals, skipped, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, legacy, currency: req.company.currency } });
 });
 
 /** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */
@@ -361,7 +373,7 @@ router.get('/sales-by-client', async (req, res) => {
     await db.all(
       `SELECT c.id, c.name, COUNT(*) FILTER (WHERE COALESCE(i.invoice_type,'invoice')='invoice') AS invoice_count, ${SUMS}
        FROM clients c JOIN invoices i ON i.client_id=c.id AND i.company_id=c.company_id AND i.status NOT IN ('draft','cancelled')
-         AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?
+         AND ${NOT_LEGACY} AND NOT ${INVOICE_NO_RATE} AND i.invoice_date BETWEEN ? AND ?
        WHERE c.company_id=? GROUP BY c.id, c.name
        HAVING COUNT(*) FILTER (WHERE i.invoice_type IS DISTINCT FROM 'proforma') > 0 OR SUM(i.amount_paid) <> 0
        ORDER BY total DESC, c.id`,
@@ -370,7 +382,8 @@ router.get('/sales-by-client', async (req, res) => {
       cid
     )
   ).map((r) => ({ ...r, total: round(r.total), paid: round(r.paid), balance: round(r.balance) }));
-  res.json({ data: { from, to, rows, currency: req.company.currency } });
+  const skipped = await withoutRate(cid, { invoices: { where: `i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0) AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, params: [from, to] } });
+  res.json({ data: { from, to, rows, skipped, currency: req.company.currency } });
 });
 
 /** Expenses per category. */
@@ -381,16 +394,17 @@ router.get('/expenses-by-category', async (req, res) => {
   const { from, to } = dateRange(req.query);
   const rows = (
     await db.all(
-      `SELECT COALESCE(NULLIF(category,''),'Ohne Kategorie') AS category, COUNT(*) AS count, COALESCE(SUM(amount),0) AS total
-       FROM expenses WHERE company_id=? AND expense_date BETWEEN ? AND ?
-       GROUP BY COALESCE(NULLIF(category,''),'Ohne Kategorie') ORDER BY total DESC`,
+      `SELECT COALESCE(NULLIF(e.category,''),'Ohne Kategorie') AS category, COUNT(*) AS count, COALESCE(SUM(${EXPENSE_AMOUNT}),0) AS total
+       FROM expenses e WHERE e.company_id=? AND NOT ${EXPENSE_NO_RATE} AND e.expense_date BETWEEN ? AND ?
+       GROUP BY COALESCE(NULLIF(e.category,''),'Ohne Kategorie') ORDER BY total DESC`,
       cid,
       from,
       to
     )
   ).map((r) => ({ ...r, total: round(r.total) }));
   const total = round(rows.reduce((s, r) => s + r.total, 0));
-  res.json({ data: { from, to, rows, total, currency: req.company.currency } });
+  const skipped = await withoutRate(cid, { expenses: { where: 'e.expense_date BETWEEN ? AND ?', params: [from, to] } });
+  res.json({ data: { from, to, rows, total, skipped, currency: req.company.currency } });
 });
 
 /** Activity log. */

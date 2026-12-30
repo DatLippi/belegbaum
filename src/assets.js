@@ -22,6 +22,7 @@ const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { isSmallBusiness } = require('./taxMode');
 const { METHODS, WITH_LIFE, WITH_OPENING, BOOSTER, LOW_VALUE, DIGITAL_FROM, POOL_YEARS, SPECIAL_YEARS, cents, inYear, monthsBefore, schedule, specialLimit, yearOf } = require('./depreciation');
 const { round, log, assertPeriodOpen, businessToday, isIsoDate } = require('./utils');
+const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, converted } = require('./companyCurrency');
 
 /** Groups of the form "Anlage AVEÜR". */
 const KINDS = ['vehicle', 'office', 'other', 'intangible'];
@@ -55,12 +56,10 @@ const depreciationCode = (asset) =>
 const day = (value) => (value ? String(value).slice(0, 10) : null);
 const empty = (value) => value === undefined || value === null || value === '';
 
-/** What an expense costs without the input tax that can be deducted. */
+/** What an expense costs without the input tax that can be deducted; `expense` in the company currency (`converted()`). */
 function expenseCost(company, expense) {
   return round(round(expense.amount) - (isSmallBusiness(company, day(expense.expense_date)) ? 0 : round(expense.tax_amount)));
 }
-
-const sameCurrency = (company, currency) => !currency || currency.toUpperCase() === String(company.currency || 'EUR').toUpperCase();
 
 function readAmount(value, message, { zero = false } = {}) {
   const n = empty(value) || typeof value === 'object' || typeof value === 'boolean' ? NaN : Number(value);
@@ -232,10 +231,11 @@ async function assertCovered(t, company, expenseId) {
   if (!expenseId) return;
   const sum = await t.get('SELECT COALESCE(SUM(cost),0) AS cost, MIN(name) AS name FROM assets WHERE company_id=? AND expense_id=?', company.id, expenseId);
   if (!sum.name) return;
-  const e = await t.get('SELECT * FROM expenses WHERE id=? AND company_id=?', expenseId, company.id);
-  if (!e || e.category === VAT_PAYMENT || !sameCurrency(company, e.currency)) {
+  const stored = await t.get('SELECT * FROM expenses WHERE id=? AND company_id=?', expenseId, company.id);
+  const e = stored && converted(stored, company.currency);
+  if (!e || e.category === VAT_PAYMENT) {
     refuseWhileOff(company, sum.name);
-    throw httpError(409, `An asset needs an expense in the currency of the company that is not a VAT payment (asset “${sum.name}”).`);
+    throw httpError(409, `An asset needs an expense that is not a VAT payment, in the currency of the company or with the amount converted into it (asset “${sum.name}”).`);
   }
   const available = expenseCost(company, e);
   if (cents(sum.cost) > cents(available)) {
@@ -408,14 +408,13 @@ const register = async (company, year) => ({ ...buildRegister(await load(company
 /** Expenses that may be an asset: enough money left that no asset covers yet. `include`: stays in the list whatever is left. */
 async function candidates(company, include = null) {
   const rows = await db.all(
-    `SELECT e.id, e.vendor, e.document_number, e.category, e.amount, e.tax_amount, e.expense_date, e.currency,
+    `SELECT e.id, e.vendor, e.document_number, e.category, ${EXPENSE_AMOUNT} AS amount, ${EXPENSE_TAX} AS tax_amount, e.expense_date,
             COALESCE((SELECT SUM(a.cost) FROM assets a WHERE a.expense_id=e.id AND a.company_id=e.company_id), 0) AS covered
-     FROM expenses e WHERE e.company_id=? AND e.category<>? AND (e.amount > ? OR e.id=?)
+     FROM expenses e WHERE e.company_id=? AND e.category<>? AND NOT ${EXPENSE_NO_RATE} AND (${EXPENSE_AMOUNT} > ? OR e.id=?)
      ORDER BY (e.id=?) DESC, e.expense_date DESC, e.id DESC LIMIT 300`,
     company.id, VAT_PAYMENT, LOW_VALUE.small, include || 0, include || 0
   );
   return rows.flatMap((e) => {
-    if (!sameCurrency(company, e.currency)) return [];
     const total = expenseCost(company, e);
     const available = round(total - e.covered);
     const vat = round(total - round(e.amount - e.tax_amount));

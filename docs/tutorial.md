@@ -234,6 +234,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    „Bezahlt am“ ist mit dem Belegdatum vorbelegt; leer heißt, die Ausgabe ist noch offen.
    Bar bezahlt? Dann hilft das [Kassenbuch](#kassenbuch-im-einzelnen).
    Weiterberechenbare Ausgaben kannst du später einem Kunden in Rechnung stellen.
+   Hast du in einer anderen Währung bezahlt, wähl sie aus und trag den [abgebuchten Betrag](#fremdwährung-im-einzelnen) dazu ein.
 2. **E-Rechnung empfangen.** „E-Rechnung importieren“ liest XRechnung oder ZUGFeRD, füllt Lieferant, Beträge und Steuer
    aus und legt die Originaldatei unverändert ins Archiv. Seit 2025 müssen Unternehmen in Deutschland E-Rechnungen
    empfangen können. Ein eigenes Postfach für eingehende E-Rechnungen richtest du unter Einstellungen →
@@ -258,6 +259,26 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
   weitere Mails im Postfach, bis du welche übernimmst oder verwirfst.
 - **Papier:** Ob du den Papierbeleg nach dem Foto wegwerfen darfst, hängt von deinem Ablauf und seiner Beschreibung in der
   Verfahrensdokumentation ab. Klär das mit deiner Steuerberatung und heb das Papier bis dahin auf.
+
+### Fremdwährung im Einzelnen
+
+Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen Währung brauchen sie eine Umrechnung:
+
+- **Ausgabe:** Wähl im Formular die Währung und trag bei „Betrag in EUR“ ein, was die Bank abgebucht hat. Die Steuer rechnet Belegbaum im
+  selben Verhältnis um. Beispiel: Auf der Rechnung stehen 119,00 USD, davon 19,00 USD Steuer. Die Bank bucht 110,67 € ab. Dann zählen
+  110,67 €, davon 17,67 € Steuer. Änderst du später Betrag oder Währung, trag den abgebuchten Betrag neu ein.
+- **Ausländische Steuer:** Als Vorsteuer abziehen kannst du nur deutsche Umsatzsteuer. Steht auf dem Beleg zum Beispiel Schweizer Mehrwertsteuer, trag
+  bei „davon Steuer“ 0 ein. Die Umsatzsteuer-Voranmeldung nennt dir Belege, bei denen du das prüfen solltest.
+- **Rechnung:** Trag im Formular den Wechselkurs ein. Steht unter Einstellungen → Wechselkurse einer für diese Währung, schlägt Belegbaum ihn vor.
+  Auf der Rechnung erscheint der Kurs nicht. Deshalb kannst du ihn auch nach dem Ausstellen noch eintragen oder ändern: in der Rechnung über
+  „Kurs eintragen“ oder den Stift neben „Wechselkurs“. Eine Gutschrift bekommt denselben Kurs wie ihre Rechnung, damit sich beide aufheben.
+- **Wenn etwas fehlt:** Der Beleg zählt dann in keinem Bericht und nicht im Dashboard. Beide nennen ihn und führen mit einem Klick dorthin. Unter
+  Finanzen → Ausgaben zeigt „Ohne Umrechnung“ alle Ausgaben, denen der Betrag fehlt.
+- **Gesperrter Zeitraum:** Liegt der Beleg oder eine seiner Zahlungen in einem gesperrten Zeitraum, lässt sich nichts mehr nachtragen. Sieh
+  deshalb vor dem Sperren nach, ob ein Bericht noch etwas nennt.
+- **Umsatzsteuer:** Das Finanzamt will in der Regel den amtlichen Monatskurs
+  ([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Belegbaum rechnet mit dem Kurs, den du einträgst, und bei Ausgaben mit dem Betrag der Bank.
+  Sprich das mit deiner Steuerberatung ab, wenn du viele solche Belege hast.
 
 ## Kapitel 8: Automatisch erledigen
 
@@ -306,7 +327,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 3. **Archiv prüfen.** System → Archiv & GoBD → „Neu prüfen“: Jede Belegversion ist per Hash mit der vorherigen verknüpft.
    Grün heißt, dass nichts nachträglich verändert wurde. „Verfahrensdokumentation“ erzeugt die Vorlage mit deinen
    Firmendaten.
-4. **Monat sperren.** Vorher unter Finanzen → Ausgaben → „Ohne Beleg“ nachsehen, ob noch Belege fehlen. Dann Einstellungen → Firma & Nummern → Periodensperre: Sperrdatum wählen, Grund eintragen, „Sperre
+4. **Monat sperren.** Vorher unter Finanzen → Ausgaben → „Ohne Beleg“ und „Ohne Umrechnung“ nachsehen, ob noch etwas fehlt. Dann Einstellungen → Firma & Nummern → Periodensperre: Sperrdatum wählen, Grund eintragen, „Sperre
    speichern“. Belege bis zu diesem Datum lassen sich nicht mehr ändern oder löschen; wer es versucht, bekommt den
    Hinweis „Diese Periode ist gesperrt (GoBD)“. Ein Versehen kann der Eigentümer innerhalb von 24 Stunden mit Begründung zurücknehmen;
    danach rückt die Sperre nur noch vor.
@@ -319,7 +340,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 - **Enthalten** sind ausgestellte Rechnungen, Gutschriften, Ausgaben und gewährtes Skonto des Zeitraums. Entwürfe,
   Proforma-Rechnungen und stornierte Rechnungen fehlen, Zahlungen ebenso. Fremdwährungsrechnungen rechnet Belegbaum mit dem
-  Kurs der Rechnung um.
+  Kurs der Rechnung um, bei Ausgaben nimmt es den abgebuchten Betrag.
 - **Bruttobeträge:** Jede Rechnung ergibt eine Buchung je Steuersatz, Forderungen an Erlöse. DATEV rechnet die
   Umsatzsteuer über das Automatikkonto selbst heraus. Bei Ausgaben steht dafür der Steuerschlüssel 9 (19 %) oder
   8 (7 %) in der Buchung.
@@ -345,7 +366,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 - **Zeitraum:** höchstens ein Kalenderjahr je Datei, weil die Buchungszeilen nur Tag und Monat enthalten. Ein abweichendes
   Wirtschaftsjahr wird nicht unterstützt.
 - **Nicht buchbare Belege** nennt Belegbaum nach dem Laden mit Grund: andere Steuersätze als 19 %, 7 % und 0 %, Belege in
-  Fremdwährung ohne Kurs (Ausgaben haben nie einen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr., außerdem Umsatzsteuer ans Finanzamt. Gib sie gesondert an die Steuerberatung.
+  Fremdwährung [ohne Kurs oder umgerechneten Betrag](#fremdwährung-im-einzelnen) und steuerfreie Rechnungen an EU-Kunden ohne gültige USt-IdNr., außerdem Umsatzsteuer ans Finanzamt. Gib sie gesondert an die Steuerberatung.
 - **Mahngebühren** laufen immer auf das Konto „Erlöse 0 %“ (8200 im SKR 03, 4200 im SKR 04), auch bei steuerfreien
   Auslandsrechnungen und bei Kleinunternehmern. Gebühren, die vor Version 0.10 entstanden sind, erkennt Belegbaum nicht;
   sie laufen weiter auf das Konto der Rechnung.
@@ -444,8 +465,8 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
 
 **Nicht enthalten:** Privatanteile, Entnahmen und Einlagen, Kilometer-, Verpflegungs- und
 Homeoffice-Pauschalen, abweichende Wirtschaftsjahre. Ausgaben über 800 € netto zählen voll, solange du sie nicht als Anlage
-erfasst. Wie das geht, steht unter [Anlagenverzeichnis](#anlagenverzeichnis-im-einzelnen). Zahlungen in Fremdwährung rechnet sie mit dem Kurs der Rechnung um. Fehlt
-der Kurs, zählt der Betrag nicht mit und wird genannt.
+erfasst. Wie das geht, steht unter [Anlagenverzeichnis](#anlagenverzeichnis-im-einzelnen). Zahlungen in Fremdwährung rechnet sie mit dem Kurs der Rechnung um,
+bei Ausgaben zählt der abgebuchte Betrag. [Fehlt die Umrechnung](#fremdwährung-im-einzelnen), zählt der Beleg nicht mit und wird genannt.
 
 Durchgerechnet: Ein Kunde zahlt 1.190 €, davon sind 1.000 € Einnahme und 190 € Umsatzsteuer. Du bezahlst Büromaterial für
 119 € und ein Geschäftsessen für 119 €. Abziehbar sind 100 € Büromaterial, 70 € Bewirtung und 38 € Vorsteuer. Einnahmen
@@ -507,7 +528,7 @@ Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen
 
 **Bitte prüfen:** Über der Tabelle nennt der Bericht, was er nicht zuordnen kann. Bei Positionen mit 0 % auf einer gewöhnlichen
 Rechnung kennt er den Grund nicht (etwa Photovoltaik, Kennzahl 87) und lässt sie weg. Ebenso nennt er Zahlungen ohne ausgestellte Rechnung und
-Belege ohne Wechselkurs.
+Belege, denen der [Wechselkurs oder der umgerechnete Betrag](#fremdwährung-im-einzelnen) fehlt.
 
 **Nicht enthalten:** Sondervorauszahlung (39), falsch ausgewiesene Steuer (69), private Nutzung, Forderungsausfälle und
 Berichtigungen nach § 15a UStG. Mahngebühren zählen nicht als Umsatz. Ob eine Vorsteuer abziehbar ist, prüft Belegbaum nicht.

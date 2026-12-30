@@ -1,3 +1,4 @@
+import { currencyOptions, isForeign, openRateModal, rateMissing, rateNote, rateText, storedRate } from '../currency.js';
 import { api, downloadPdf } from '../api.js';
 import { mountAttachments } from '../widgets.js';
 import { $, $$, money, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
@@ -270,6 +271,10 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   // Taken over from another program: the original document is there, so there is nothing to print, send or edit
   const legacy = !!d.is_legacy;
 
+  // Without a rate the invoice counts in no report; a pro forma invoice only once money has arrived
+  const needsRate = kind === 'invoice' && rateMissing(ctx.company.currency, d) && d.status !== 'cancelled' && (d.invoice_type !== 'proforma' || d.amount_paid > 0);
+  const hasRate = kind === 'invoice' && isForeign(ctx.company.currency, d.currency) && !rateMissing(ctx.company.currency, d);
+
   // At most three actions visible, exactly one of them highlighted: issue (draft), payment or convert, otherwise PDF
   const canIssue = kind === 'invoice' && d.status === 'draft' && !depositLocked;
   const canPay = kind === 'invoice' && d.balance > 0 && d.status !== 'draft' && d.status !== 'cancelled';
@@ -315,6 +320,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     ${kind === 'invoice' ? depositInfoHtml(d, cur) : ''}
     ${legacy ? html`<div class="export-note" id="legacy-info"><p>${at('documents.legacy.info', { date: date(d.legacy_since) })}</p>
       ${d.legacy_paid > 0 ? html`<p>${at('documents.legacy.paid_before', { amount: money(d.legacy_paid, cur) })}</p>` : ''}</div>` : ''}
+    ${needsRate ? rateNote(ctx.can('invoices', 'write')) : ''}
     <div id="einvoice-hint"></div>
     <div id="xr-notes"></div>
 
@@ -351,6 +357,7 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
           ${kind === 'invoice' && d.service_from ? detailField(at(d.service_to !== d.service_from ? 'documents.field.service_period' : 'documents.field.service_date'), dateRange(d.service_from, d.service_to)) : ''}
           ${d.tax_mode && d.tax_mode !== 'standard' ? detailField(at('documents.field.tax_mode'), at(`clients.tax_mode.${d.tax_mode}`)) : ''}
           ${kind === 'invoice' ? detailField(at('documents.field.due_on'), date(d.due_date)) : detailField(at('documents.field.valid_until'), date(d.valid_until))}
+          ${hasRate ? detailField(at('currency.rate'), html`${rateText(d, ctx.company.currency)}${d.status !== 'cancelled' && ctx.can('invoices', 'write') ? html` <button class="btn ghost sm" data-rate>${icon('edit', at('currency.rate_change'))}</button>` : ''}`) : ''}
           ${kind === 'invoice' && d.cash_discount ? detailField(at('discount.detail'), offerText(d.cash_discount, d.total, cur)) : ''}
           ${detailField(at('documents.detail.created'), date(d.created_at))}
           ${kind === 'invoice' ? html`<div id="doc-mailstatus"></div>` : ''}
@@ -523,6 +530,8 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       });
     };
   }
+  const rateBtn = $('[data-rate]', container);
+  if (rateBtn) rateBtn.onclick = () => openRateModal(d, ctx.company.currency, () => renderDocumentDetail(container, ctx, kind, id));
   const creditBtn = $('#btn-credit', container);
   if (creditBtn) {
     creditBtn.onclick = async () => {
@@ -911,10 +920,13 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
         ${kind === 'invoice' ? '' : html`</div>
       <div class="form-row-3">`}
         <div class="field"><label>${at('common.field.currency')}</label><select id="f-currency">
-          ${['EUR', 'CHF', 'USD', 'GBP']
-            .map((x) => html`<option value="${x}" ${(draft.currency || ctx.company.currency) === x ? 'selected' : ''}>${x}</option>`)}
+          ${currencyOptions(draft.currency, ctx.company.currency)}
         </select></div>
         ${kind === 'invoice' ? html`</div>
+      <div class="form-row-3" id="f-rate-row" hidden>
+        <div class="field"><label for="f-rate" id="f-rate-label"></label><input type="number" step="0.000001" min="0.000001" id="f-rate" aria-describedby="f-rate-hint" value="${draft.exchange_rate && Number(draft.exchange_rate) !== 1 ? Number(draft.exchange_rate) : ''}"></div>
+        <div class="field" style="grid-column:span 2"><p class="muted" id="f-rate-hint" role="status" style="margin:0"></p></div>
+      </div>
       <div class="form-row-3">` : ''}
         <div class="field"><label for="f-tax-mode">${at('documents.field.tax_mode')}</label><select id="f-tax-mode" aria-describedby="tax-mode-hint" ${taxModeLocked ? 'disabled' : ''}>
           ${existing?.tax_mode ? '' : html`<option value="">${at('documents.editor.tax_mode_auto')}</option>`}
@@ -1191,6 +1203,27 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     $(s, container).addEventListener('input', refresh);
     $(s, container).addEventListener('change', refresh);
   });
+  if (kind === 'invoice') {
+    const own = ctx.company.currency;
+    const currency = /** @type {HTMLSelectElement} */ ($('#f-currency', container));
+    const rate = /** @type {HTMLInputElement} */ ($('#f-rate', container));
+    const showRate = async (changed) => {
+      const from = currency.value;
+      const foreign = isForeign(own, from);
+      /** @type {HTMLElement} */ ($('#f-rate-row', container)).hidden = !foreign;
+      if (changed) rate.value = ''; // belonged to the other currency
+      if (!foreign) return;
+      const hint = $('#f-rate-hint', container);
+      $('#f-rate-label', container).textContent = at('currency.rate_label', { from, to: own });
+      hint.textContent = `${at('currency.rate_hint', { to: own })} ${at('currency.rate_vat')}`;
+      const stored = rate.value ? null : await storedRate(from);
+      if (!stored || currency.value !== from || rate.value) return;
+      rate.value = String(stored.rate);
+      hint.textContent = `${at('currency.rate_stored', { date: date(stored.rate_date) })} ${hint.textContent}`;
+    };
+    currency.addEventListener('change', () => showRate(true));
+    showRate(false);
+  }
   $('#add-item', container).onclick = () => { addItem(); refresh(); };
   refresh();
 
@@ -1212,6 +1245,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       discount: Number($('#f-discount', container).value) || 0,
       is_amount_discount: Number($('#f-disc-type', container).value) === 1,
       currency: $('#f-currency', container).value,
+      // 1 = missing: an emptied field must not keep the previous rate
+      ...(kind === 'invoice' && isForeign(ctx.company.currency, $('#f-currency', container).value)
+        ? { exchange_rate: Number($('#f-rate', container).value) || 1 } : {}),
       ...(taxSelect.value && !taxModeLocked ? { tax_mode: taxSelect.value } : {}),
       // "Automatic": the server decides on the mode, with VAT it needs the entered rates
       items: readItems({ entered: !taxSelect.value }),

@@ -248,7 +248,8 @@ in der Oberfläche `state.limit/offset` wie in `public/js/views/documents.js`.
 - Nummernkreise nur über `nextNumber(company, kind, t)`.
 - `status` und `effective_status` unterscheiden: `effective_status` leitet der Server aus Zahlungen und Fälligkeit ab.
 - Beträge bleiben in Belegwährung, der Kurs steht als `exchange_rate` am Beleg. Eine Gutschrift
-  übernimmt den Kurs ihrer Rechnung.
+  übernimmt den Kurs ihrer Rechnung. Bei Ausgaben steht der abgebuchte Betrag in `base_amount`. Wer summiert, rechnet über
+  `src/companyCurrency.js` um und nennt mit `withoutRate()`, was mangels Kurs fehlt; ein Kurs von 1 in Fremdwährung heißt „fehlt“.
 - Gutschriften stehen mit positiven Beträgen in der Datenbank. Summen über Rechnungen nehmen Vorzeichen und Filter aus
   `src/invoiceAmounts.js`, sonst zählt eine Gutschrift zum Umsatz dazu. Einnahmen je Monat kommen aus
   `receiptsByMonth()` (nach Zahlungsdatum), nie aus `paid_at`. Was der Kunde für

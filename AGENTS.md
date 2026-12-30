@@ -82,6 +82,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 5c. A new query over invoices decides whether legacy invoices count (`NOT_LEGACY` in `src/invoiceAmounts.js`), and money received is always
    summed from `payments`, never from `invoices.amount_paid`. *Reason:* invoices taken over from another program were taxed and
    posted there; `amount_paid` contains what was paid before the take-over (ADR-0018).
+5d. Every sum over invoices, payments or expenses is in the company currency and goes through `src/companyCurrency.js` (`converted()`, or
+   `EXPENSE_AMOUNT` and `INVOICE_NO_RATE` in SQL; `invMoney()` and `receiptsByMonth()` already do). Documents without a rate or
+   converted amount count nowhere and are named in `skipped` (`withoutRate()`). *Reason:* 100 USD taken as 100 EUR give a wrong profit.
 6. Document change → `archive.archiveDocument()`, deletion → `archiveDeletion()`, received e-invoice → `archiveOriginal()`,
    action → `utils.log()` (log and chain link atomically). After changes to `archive.js` or `utils.log()`,
    `GET /api/audit/verify?deep=1` must return `ok: true`.

@@ -14,14 +14,15 @@
  *
  * Sign convention (invoices): credit notes (`invoice_type = 'credit'`) are stored as positive values in the
  * database and are evaluated with a **negative sign** in all money fields.
- * Amounts are in the company currency (amount × exchange rate of the document). Quotes, payments and expenses
- * are evaluated unchanged (document currency).
+ * Amounts are in the company currency (amount × exchange rate of the document, for expenses the converted amount). Documents without
+ * a rate have no amount (NULL), and the result names them in `skipped`. Quotes have no rate and stay in the document currency.
  *
  * `exclude_drafts` (default `true`) excludes drafts, cancelled and pro forma invoices for invoices,
  * and drafts for quotes. It has no effect on payments, expenses and times.
  */
 
 const { INV_SIGN, NOT_LEGACY, invMoney } = require('./invoiceAmounts');
+const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, INVOICE_NO_RATE } = require('./companyCurrency');
 const db = require('./db');
 const { round } = require('./utils');
 
@@ -65,13 +66,13 @@ const EN = {
     invoices: 'Invoices', invoice_items: 'Invoice line items', quotes: 'Quotes', payments: 'Payments', expenses: 'Expenses', time_entries: 'Time entries',
   },
   notes: {
-    invoices: 'Credit notes count as negative; amounts in company currency (amount × exchange rate). Invoices from another program only count if the report uses the field “Legacy invoice”.',
+    invoices: 'Credit notes count as negative; amounts in company currency (amount × exchange rate); without a rate the amount stays empty. Invoices from another program only count if the report uses the field “Legacy invoice”.',
     invoice_items:
       'One row per invoice line item. Net = after line and pro-rata document discount (per invoice it adds up to the invoice net); ' +
-      'credit notes count as negative; amounts in company currency. Without invoices from another program.',
+      'credit notes count as negative; amounts in company currency, empty without an exchange rate. Without invoices from another program.',
     quotes: 'Amounts in document currency.',
-    payments: 'Amounts unchanged (no currency conversion).',
-    expenses: 'Amounts unchanged (no currency conversion).',
+    payments: 'Amounts in company currency (amount × exchange rate of the invoice); without a rate the amount stays empty.',
+    expenses: 'Amounts in company currency; for foreign currencies the converted amount entered with the expense, otherwise empty.',
     time_entries: 'Amount = hours × hourly rate of the entry.',
   },
   fields: {
@@ -79,7 +80,7 @@ const EN = {
     invoice_date: 'Invoice date', due_date: 'Due date', subtotal: 'Net', discount_total: 'Discount', tax_total: 'VAT',
     total: 'Gross', amount_paid: 'Paid', cash_discount_taken: 'Cash discount', cash_discount: 'Cash discount', balance: 'Open', quote_date: 'Quote date', valid_until: 'Valid until',
     invoice_number: 'Invoice', method: 'Payment method', gateway: 'Provider', transaction_reference: 'Reference',
-    payment_date: 'Payment date', amount: 'Amount', vendor: 'Vendor', category: 'Category', notes: 'Note', billable: 'Billable',
+    payment_date: 'Payment date', amount: 'Amount', document_amount: 'Amount in document currency', vendor: 'Vendor', category: 'Category', notes: 'Note', billable: 'Billable',
     expense_date: 'Expense date', tax_amount: 'Input VAT', project_name: 'Project', description: 'Description',
     invoiced: 'Invoiced', entry_date: 'Date', minutes: 'Minutes', hours: 'Hours', hourly_rate: 'Hourly rate',
     product_name: 'Product', tax_rate: 'Tax rate (%)', deposit_deduction: 'Deposit deduction', quantity: 'Quantity',
@@ -141,8 +142,10 @@ const OPS_BY_TYPE = {
 const ITEM_DISCOUNT_FACTOR =
   '(CASE WHEN i.discount_total = 0 OR ii.deposit_invoice_id IS NOT NULL OR ii.discount_exempt THEN 1 ELSE COALESCE(1 - i.discount_total / NULLIF(' +
   '(SELECT SUM(x.line_total) FROM invoice_items x WHERE x.invoice_id = i.id AND x.deposit_invoice_id IS NULL AND NOT x.discount_exempt), 0), 1) END)';
+/** Amount of an invoice item or payment in the company currency, NULL without an exchange rate. */
+const atRate = (expr) => `(CASE WHEN ${INVOICE_NO_RATE} THEN NULL ELSE ${expr} * COALESCE(i.exchange_rate, 1) END)`;
 /** Net amount of the item in the company currency (credit notes negative), after the proportional document discount. */
-const ITEM_NET = `(${INV_SIGN} * ii.line_total * i.exchange_rate * ${ITEM_DISCOUNT_FACTOR})`;
+const ITEM_NET = atRate(`${INV_SIGN} * ii.line_total * ${ITEM_DISCOUNT_FACTOR}`);
 
 /**
  * Field whitelist per entity.
@@ -159,8 +162,9 @@ const ENTITIES = {
     draftFilter: "i.status NOT IN ('draft','cancelled') AND i.invoice_type <> 'proforma'",
     defaultColumns: ['number', 'client_name', 'invoice_date', 'status', 'total'],
     legacyField: 'is_legacy',
+    skip: { type: 'invoice', cond: INVOICE_NO_RATE, id: 'i.id', number: 'i.number', invoice: 'i.id' },
     notes:
-      'Gutschriften werden mit negativem Vorzeichen gerechnet; Beträge in Firmenwährung (Betrag × Wechselkurs). Altbelege aus einem ' +
+      'Gutschriften werden mit negativem Vorzeichen gerechnet; Beträge in Firmenwährung (Betrag × Wechselkurs), ohne Kurs bleibt der Betrag leer. Altbelege aus einem ' +
       'anderen Programm zählen nur mit, wenn der Bericht das Feld „Altbeleg“ verwendet.',
     fields: {
       number: { label: 'Nummer', type: 'text', expr: 'i.number' },
@@ -193,9 +197,10 @@ const ENTITIES = {
     draftFilter: "i.status NOT IN ('draft','cancelled') AND i.invoice_type <> 'proforma'",
     defaultColumns: ['invoice_date', 'invoice_number', 'client_name', 'product_name', 'description', 'quantity', 'net'],
     legacyField: null,
+    skip: { type: 'invoice', cond: INVOICE_NO_RATE, id: 'i.id', number: 'i.number', invoice: 'i.id' },
     notes:
       'Eine Zeile je Rechnungsposition. Netto = nach Positions- und anteiligem Belegrabatt (je Rechnung ergibt die Summe das ' +
-      'Rechnungsnetto); Gutschriften werden negativ gerechnet; Beträge in Firmenwährung. Ohne Altbelege aus einem anderen Programm.',
+      'Rechnungsnetto); Gutschriften werden negativ gerechnet; Beträge in Firmenwährung, ohne Wechselkurs leer. Ohne Altbelege aus einem anderen Programm.',
     fields: {
       invoice_number: { label: 'Rechnung', type: 'text', expr: 'i.number' },
       client_name: { label: 'Kunde', type: 'text', expr: 'c.name' },
@@ -209,8 +214,8 @@ const ENTITIES = {
       tax_rate: { label: 'Steuersatz (%)', type: 'text', expr: "rtrim(to_char(ii.tax_rate, 'FM999990.999'), '.')" },
       deposit_deduction: { label: 'Anzahlungsabzug', type: 'bool', expr: '(ii.deposit_invoice_id IS NOT NULL)' },
       quantity: { label: 'Menge', type: 'number', expr: `(${INV_SIGN} * ii.quantity)` },
-      unit_price: { label: 'Einzelpreis', type: 'number', unit: 'money', expr: '(ii.unit_price * i.exchange_rate)' },
-      line_net: { label: 'Netto vor Belegrabatt', type: 'number', unit: 'money', expr: `(${INV_SIGN} * ii.line_total * i.exchange_rate)` },
+      unit_price: { label: 'Einzelpreis', type: 'number', unit: 'money', expr: atRate('ii.unit_price') },
+      line_net: { label: 'Netto vor Belegrabatt', type: 'number', unit: 'money', expr: atRate(`${INV_SIGN} * ii.line_total`) },
       net: { label: 'Netto', type: 'number', unit: 'money', expr: ITEM_NET },
       tax: { label: 'Umsatzsteuer', type: 'number', unit: 'money', expr: `(${ITEM_NET} * ii.tax_rate / 100)` },
       gross: { label: 'Brutto', type: 'number', unit: 'money', expr: `(${ITEM_NET} * (1 + ii.tax_rate / 100))` },
@@ -250,7 +255,8 @@ const ENTITIES = {
     defaultMetric: 'amount',
     draftFilter: null,
     defaultColumns: ['number', 'client_name', 'payment_date', 'method', 'amount'],
-    notes: 'Beträge unverändert (ohne Währungsumrechnung).',
+    skip: { type: 'payment', cond: INVOICE_NO_RATE, id: 'p.id', number: 'i.number', invoice: 'i.id' },
+    notes: 'Beträge in Firmenwährung (Betrag × Wechselkurs der Rechnung), ohne Kurs leer.',
     fields: {
       number: { label: 'Nummer', type: 'text', expr: 'p.number' },
       client_name: { label: 'Kunde', type: 'text', expr: 'c.name' },
@@ -259,8 +265,9 @@ const ENTITIES = {
       gateway: { label: 'Anbieter', type: 'text', expr: 'p.gateway' },
       transaction_reference: { label: 'Referenz', type: 'text', expr: 'p.transaction_reference' },
       payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'p.payment_date' },
-      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: 'p.amount' },
-      cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: 'p.cash_discount' },
+      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: atRate('p.amount') },
+      document_amount: { label: 'Betrag in Belegwährung', type: 'number', expr: 'p.amount' },
+      cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: atRate('p.cash_discount') },
     },
   },
   expenses: {
@@ -272,7 +279,8 @@ const ENTITIES = {
     defaultMetric: 'amount',
     draftFilter: null,
     defaultColumns: ['expense_date', 'vendor', 'category', 'amount'],
-    notes: 'Beträge unverändert (ohne Währungsumrechnung).',
+    skip: { type: 'expense', cond: EXPENSE_NO_RATE, id: 'e.id', number: "COALESCE(NULLIF(e.document_number,''), NULLIF(e.vendor,''), e.id::text)" },
+    notes: 'Beträge in Firmenwährung; bei Fremdwährung der umgerechnete Betrag, der bei der Ausgabe eingetragen ist, sonst leer.',
     fields: {
       vendor: { label: 'Lieferant', type: 'text', expr: 'e.vendor' },
       category: { label: 'Kategorie', type: 'text', expr: "COALESCE(NULLIF(e.category,''),'Ohne Kategorie')" },
@@ -282,8 +290,9 @@ const ENTITIES = {
       billable: { label: 'Weiterberechenbar', type: 'bool', expr: 'e.billable' },
       expense_date: { label: 'Ausgabendatum', type: 'date', expr: 'e.expense_date' },
       payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'e.payment_date' },
-      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: 'e.amount' },
-      tax_amount: { label: 'Vorsteuer', type: 'number', unit: 'money', expr: 'e.tax_amount' },
+      amount: { label: 'Betrag', type: 'number', unit: 'money', expr: EXPENSE_AMOUNT },
+      document_amount: { label: 'Betrag in Belegwährung', type: 'number', expr: 'e.amount' },
+      tax_amount: { label: 'Vorsteuer', type: 'number', unit: 'money', expr: EXPENSE_TAX },
     },
   },
   time_entries: {
@@ -551,6 +560,10 @@ function filterClause(ent, f, params) {
 /** Does the report name the field, as a filter, group, metric or column? */
 const uses = (def, field) => [...def.filters, ...def.group_by, ...def.metrics].some((x) => x.field === field) || def.columns.includes(field);
 
+/** Does the report show or filter amounts that need an exchange rate? */
+const usesMoney = (def, ent) => [...def.filters.map((f) => f.field), ...def.metrics.map((m) => m.field), ...outputColumns(def).map((c) => c.key)]
+  .some((key) => key && has(ent.fields, key) && ent.fields[key].unit === 'money');
+
 const groupExpr = (ent, g) => {
   const e = ent.fields[g.field].expr;
   return g.period ? `to_char(${e}, '${PERIODS[g.period].fmt}')` : ent.fields[g.field].type === 'date' ? `to_char(${e}, 'YYYY-MM-DD')` : e;
@@ -565,7 +578,7 @@ function metricExpr(ent, m) {
 
 /**
  * Builds the queries for a definition (`company_id` from the session, never from the definition).
- * Returns `{ definition, columns, mode, sql, params, totalsSql, totalsParams }`.
+ * Returns `{ definition, columns, mode, sql, params, totalsSql, totalsParams, skippedSql, skippedParams }`.
  * @param {number} companyId
  * @param {any} input
  * @param {string} [locale] language of the column labels (`en`, otherwise German)
@@ -576,6 +589,7 @@ function buildQuery(companyId, input, locale = 'de') {
   const columns = outputColumns(def, locale);
   const mode = def.group_by.length || def.metrics.length ? 'grouped' : 'detail';
 
+  const amountFilter = (f) => ent.fields[f.field].unit === 'money';
   /** @type {any[]} */
   const whereParams = [companyId];
   const where = [`${ent.companyCol} = ?`];
@@ -591,7 +605,14 @@ function buildQuery(companyId, input, locale = 'de') {
     where.push(`${dateExpr} <= ?::date`);
     whereParams.push(def.to);
   }
-  for (const f of def.filters) where.push(filterClause(ent, f, whereParams));
+  for (const f of def.filters.filter((x) => !amountFilter(x))) where.push(filterClause(ent, f, whereParams));
+  // Documents without a rate that would be in the report, whatever a filter on their unknown amount says
+  const skippedSql = ent.skip && usesMoney(def, ent)
+    ? `SELECT DISTINCT '${ent.skip.type}' AS type, ${ent.skip.id} AS id, ${ent.skip.number} AS number${ent.skip.invoice ? `, ${ent.skip.invoice} AS invoice_id` : ''}, 'currency' AS reason
+       FROM ${ent.from} WHERE ${[...where, ent.skip.cond].join(' AND ')} ORDER BY 2`
+    : null;
+  const skippedParams = [...whereParams];
+  for (const f of def.filters.filter(amountFilter)) where.push(filterClause(ent, f, whereParams));
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
   const metrics = def.metrics.length ? def.metrics : [{ fn: 'count' }];
@@ -627,20 +648,22 @@ function buildQuery(companyId, input, locale = 'de') {
   }
   const params = [...whereParams, def.limit + 1]; // one more row, to detect truncation
   const sql = `SELECT ${select} FROM ${ent.from} ${whereSql} ${groupSql} ${orderSql} LIMIT ?`.replace(/\s+/g, ' ');
-  return { definition: def, columns, mode, sql, params, totalsSql, totalsParams: whereParams };
+  return { definition: def, columns, mode, sql, params, totalsSql, totalsParams: whereParams, skippedSql, skippedParams };
 }
 
 /**
- * Executes a definition. Returns `{ definition, columns, rows, totals, truncated, mode }`.
+ * Executes a definition. Returns `{ definition, columns, rows, totals, truncated, mode, skipped }`; `skipped` names the documents whose
+ * amount is unknown because the exchange rate is missing.
  * `truncated`: there were more rows than the limit.
  */
 async function runReport(companyId, input, { locale = 'de' } = {}) {
   const q = buildQuery(companyId, input, locale);
-  const [raw, sums] = await db.tx(async (t) => {
+  const [raw, sums, skipped] = await db.tx(async (t) => {
     // JIT compilation does not pay off for these short reports: for invoice items (100 000 rows) it cost
     // ~0.6 s for a query of ~0.1 s. SET LOCAL applies only to this (reading) transaction.
     await t.exec('SET LOCAL jit = off');
-    return [await t.all(q.sql, ...q.params), q.totalsSql ? await t.get(q.totalsSql.replace(/\s+/g, ' '), ...q.totalsParams) : null];
+    return [await t.all(q.sql, ...q.params), q.totalsSql ? await t.get(q.totalsSql.replace(/\s+/g, ' '), ...q.totalsParams) : null,
+      q.skippedSql ? await t.all(q.skippedSql.replace(/\s+/g, ' '), ...q.skippedParams) : []];
   });
   let rows = raw.map((r) => {
     const out = {};
@@ -654,7 +677,7 @@ async function runReport(companyId, input, { locale = 'de' } = {}) {
     totals = {};
     for (const c of q.columns.filter((x) => x.role === 'metric')) totals[c.key] = sums && sums[c.key] != null ? round(Number(sums[c.key])) : null;
   }
-  return { definition: q.definition, columns: q.columns, mode: q.mode, rows, totals, truncated };
+  return { definition: q.definition, columns: q.columns, mode: q.mode, rows, totals, truncated, skipped };
 }
 
 /** Description for the interface (`GET /api/reports/builder/meta`) in the user's language. */
