@@ -1245,8 +1245,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       discount: Number($('#f-discount', container).value) || 0,
       is_amount_discount: Number($('#f-disc-type', container).value) === 1,
       currency: $('#f-currency', container).value,
-      ...(kind === 'invoice' && Number($('#f-rate', container).value) > 0 && isForeign(ctx.company.currency, $('#f-currency', container).value)
-        ? { exchange_rate: Number($('#f-rate', container).value) } : {}),
+      // 1 = missing: an emptied field must not keep the previous rate
+      ...(kind === 'invoice' && isForeign(ctx.company.currency, $('#f-currency', container).value)
+        ? { exchange_rate: Number($('#f-rate', container).value) || 1 } : {}),
       ...(taxSelect.value && !taxModeLocked ? { tax_mode: taxSelect.value } : {}),
       // "Automatic": the server decides on the mode, with VAT it needs the entered rates
       items: readItems({ entered: !taxSelect.value }),

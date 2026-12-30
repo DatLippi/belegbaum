@@ -20,9 +20,6 @@ Notable changes to Belegbaum. Every version has a tag and a
 ### Changed
 
 - The company currency can no longer be changed while there are expenses with a converted amount.
-
-### Changed
-
 - The demo data from `npm run seed` shows a year of a small business: 19 invoices in the order of their numbers, one of them overdue,
   expenses with receipts, and a filled archive. Before, two months had figures, most of the money was overdue and the archive was empty.
 
