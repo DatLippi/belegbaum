@@ -180,6 +180,16 @@ test('credit note: with its date on supplies, with the payout on receipts; for a
   assert.deepEqual(of(supplies, '2026-05', credit({ ...deposit, payments: paidOut })), { 81: [-1000, -190] });
 });
 
+test('deposit without VAT: money back for it is not declared either, until a final invoice declares the supply', () => {
+  const small = { currency: 'EUR', small_business: true };
+  const deposit = invoice(at0(300), { is_deposit: true, invoice_date: '2026-02-12', payments: [['2026-02-20', 300]] });
+  const credit = (final) => invoice(at0(300), { invoice_type: 'credit', invoice_date: '2026-04-15', payments: [['2026-05-03', 300]], credit_for: { invoice_date: '2026-02-12', is_deposit: true, final } });
+  for (const company of [small, { ...small, vat_on_receipts: true }]) {
+    assert.deepEqual(['2026-Q1', '2026-Q2'].map((q) => of(company, q, deposit, credit(null))), [{}, {}]);
+    assert.deepEqual(of(company, '2026-06', credit({ invoice_date: '2026-06-10' })), { 48: [-300, null] });
+  }
+});
+
 test('cash discount: reduces the VAT with the payment; on receipts only the money counts', () => {
   // 2 % of 1190 = 23.80 = 20.00 + 3.80
   const doc = invoice(at19(1000), { payments: [['2026-04-05', 1166.2, 23.8]] });

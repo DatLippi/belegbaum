@@ -141,8 +141,12 @@ class Sequence {
 
   /** What is still open on the supply of a document: payments cover it first, a dunning fee last. */
   unpaidSupply(doc) {
-    const fee = sum(doc.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total));
-    return Math.max(0, cents(doc.total) - fee - this.paidOn(doc.id));
+    return Math.max(0, cents(doc.total) - this.feeOf(doc) - this.paidOn(doc.id));
+  }
+
+  /** Dunning fee in a document. */
+  feeOf(doc) {
+    return sum(doc.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total));
   }
 
   /* --- The steps --- */
@@ -485,7 +489,7 @@ class Sequence {
     //   months only agree without both (`sameMonth`), otherwise the sum of all months
     const fees = (month) => sum(documents.filter((d) => !['draft', 'cancelled'].includes(d.status) && d.invoice_type !== 'proforma' && (!month || inMonth(month)(d))),
       (d) => {
-        const fee = sum(d.items.filter((it) => it.discount_exempt && !it.tax_rate && it.line_total > 0), (it) => cents(it.line_total));
+        const fee = this.feeOf(d);
         return own(d, cents(d.total)) - own(d, cents(d.total) - fee);
       });
     const total = { report: new Map(), returned: new Map() };
@@ -504,11 +508,15 @@ class Sequence {
     }
     // - The VAT on a deposit is due with its payment (sentence 4), until the final invoice declares the whole supply. Money back for it counts
     //   when it is paid out (§ 17 (2) no. 2 UStG). Whatever is unpaid is missing in the return.
+    // - Without VAT (small business) a deposit is not declared before the supply (instructions USt 1 E, line 35): it is missing as a whole,
+    //   and so is the credit note for it.
     const live = (id) => { const d = byId.get(id); return !!d && !['draft', 'cancelled'].includes(d.status); };
     const waiting = documents.filter((d) => live(d.id) && ((d.is_deposit && !live(d.deposit_applied_to)) || (d.invoice_type === 'credit' && (byId.get(d.credit_for_invoice_id) || {}).is_deposit)));
     if (waiting.length) {
       const gross = (list) => sum(list, ([, net, tax]) => net + tax);
-      same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => this.unpaidSupply(d) * sign(d)), 'VAT return and VAT report with deposits, all months');
+      const supplied = (d) => live((d.is_deposit ? d : byId.get(d.credit_for_invoice_id)).deposit_applied_to);
+      const missing = (d) => (this.smallBusiness && !supplied(d) ? cents(d.total) - this.feeOf(d) : this.unpaidSupply(d));
+      same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => missing(d) * sign(d)), 'VAT return and VAT report with deposits, all months');
     } else same(plain(total.returned), withoutFees(total.report, null), 'VAT return and VAT report, all months');
 
     // Advance VAT return on receipts (§ 20 UStG) = VAT received in the cash basis accounting
