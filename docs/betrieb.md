@@ -525,9 +525,9 @@ jeder Änderung ab.
 - **Mail-Tracking** ist unzuverlässig (Datenschutz-Proxys der Mail-Programme) und muss eingeschaltet werden.
 - **Sprachen:** Deutsch und Englisch; Wechselkurse werden von Hand gepflegt, ein Steuersatz je Position.
 - **Altersstruktur** listet höchstens 5000 offene Posten; die Summen gelten für alle.
-- **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `paid_at` stehen in der
-  Sitzungszeit der Datenbank (meist UTC); Zahlungen kurz nach Mitternacht am Monatsersten können in Auswertungen dem
-  Vormonat zufallen.
+- **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `created_at` und `paid_at` stehen in der
+  Sitzungszeit der Datenbank (meist UTC). Auswertungen nach Monat rechnen mit den Datumsfeldern der Belege und Zahlungen,
+  nicht mit diesen Zeitstempeln.
 - **Backup und Restore** gelten immer für die ganze Instanz.
 - **Import** legt Belege als Entwurf mit neuer Nummer an; Originalnummer und Status werden nicht übernommen.
 

@@ -290,6 +290,10 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    Gutschriften mindern Umsatz und offene Posten. In den offenen Posten steht eine Gutschrift mit negativem Betrag bei ihrer Rechnung.
    Hatte der Kunde schon bezahlt, schuldest du ihm das Geld, bis du die Rückzahlung als Zahlung auf der Gutschrift erfasst.
    Entwürfe und Proforma-Rechnungen zählen nicht mit.
+   „Gewinn & Verlust“ und das Diagramm im Dashboard zählen jede Zahlung in dem Monat, in dem das Geld einging. Es gilt das
+   Zahlungsdatum, das du einträgst, auch wenn du die Zahlung erst später erfasst. Teilzahlungen zählen einzeln, auch solche auf
+   Proforma-Rechnungen. Zahlungen auf stornierte Rechnungen bleiben außen vor. Eine Zahlung ohne Rechnung
+   zählt als Einnahme in deiner Währung. Ausgaben stehen im Monat des Belegdatums, alle Beträge sind brutto.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.
 2. **Für die Steuerberatung exportieren.** Einstellungen → Export & DATEV: Berater- und Mandantennummer eintragen, dann
    den DATEV-Buchungsstapel laden. Rechnungen, Ausgaben und Zahlungen gibt es zusätzlich als CSV. Was der Stapel enthält
@@ -399,7 +403,8 @@ Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finan
 
 - **Einschalten:** Einstellungen → Firma & Nummern → EÜR-Übersicht. Danach gibt es unter Berichte den Reiter „EÜR“.
 - **Es zählt der Tag der Zahlung.** Eine Rechnung vom November, die der Kunde im Januar bezahlt, gehört ins neue Jahr. Bei
-  Teilzahlungen zählt jeder Teil in seinem Jahr. „Gewinn & Verlust“ rechnet anders: brutto und nach Belegdatum.
+  Teilzahlungen zählt jeder Teil in seinem Jahr. „Gewinn & Verlust“ rechnet anders: brutto, und
+  Ausgaben zählen dort am Belegdatum.
 - **Zahlungsdatum der Ausgaben:** Bei Ausgaben ohne Angabe nimmt die Übersicht das Belegdatum und nennt ihre Anzahl. Prüf
   vor allem Belege rund um den Jahreswechsel, und zwar bevor du das Jahr sperrst: Danach bleibt es beim Belegdatum. Offene
   Ausgaben zählen nicht mit. Du kannst sie auch nach der Sperre als bezahlt eintragen, mit einem Datum nach dem Sperrdatum.

@@ -125,6 +125,7 @@ export async function renderDashboard(container, ctx) {
             <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
             <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
           </div>
+          <p class="muted mt-16 mb-0" style="max-width:75ch">${at('dashboard.chart.hint')}</p>
         </div>
         <div class="card card-pad">
           <div class="section-title"><h2>${at('dashboard.recent.title')}</h2>${can('invoices', 'write') ? html`<a href="#/invoices/new" class="btn primary sm">${icon('plus')} ${at('dashboard.recent.new')}</a>` : ''}</div>

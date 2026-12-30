@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
-const { INV_SIGN, NOT_LEGACY, RECEIVED, SUMS, OPEN_ITEMS } = require('../invoiceAmounts');
+const { INV_SIGN, NOT_LEGACY, SUMS, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
@@ -157,22 +157,17 @@ router.post('/saved/:id/run', async (req, res) => {
   sendResult(req, res, result, cur.name);
 });
 
-/** Profit and loss statement by month for one year. */
+/** Profit and loss statement by month for one year: money received by payment date, expenses by document date, gross. */
 router.get('/profit-loss', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
+  assertCan(req, 'payments', 'read');
   assertCan(req, 'expenses', 'read');
   const cid = req.company.id;
   const year = String(req.query.year || businessToday().slice(0, 4));
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
 
-  const revRows = await db.all(
-    `SELECT to_char(i.invoice_date,'YYYY-MM') AS m, COALESCE(SUM(${RECEIVED}),0) AS v
-     FROM invoices i WHERE i.company_id=? AND i.status!='cancelled' AND to_char(i.invoice_date,'YYYY')=?
-     GROUP BY 1`,
-    cid,
-    year
-  );
+  const revRows = await db.all(receiptsByMonth("AND to_char(p.payment_date,'YYYY')=?"), cid, year);
   const expRows = await db.all(
     `SELECT to_char(expense_date,'YYYY-MM') AS m, COALESCE(SUM(amount),0) AS v
      FROM expenses WHERE company_id=? AND to_char(expense_date,'YYYY')=? GROUP BY 1`,

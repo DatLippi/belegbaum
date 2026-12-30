@@ -55,7 +55,7 @@ hätte Zahlung und Mahnung ausgeschaltet und wäre in den Auswertungen trotzdem 
 
 ## Konsequenzen
 
-- Jede neue Auswertung über Rechnungen muss entscheiden, ob Altbelege zählen: `NOT_LEGACY` in `src/invoiceAmounts.js`. Summen über
-  `amount_paid` als Einnahme ziehen `legacy_paid` ab.
+- Jede neue Auswertung über Rechnungen muss entscheiden, ob Altbelege zählen: `NOT_LEGACY` in `src/invoiceAmounts.js`. Einnahmen
+  kommen aus den Zahlungen (`receiptsByMonth()`), nie aus `amount_paid`.
 - Belegbaum kennt den Tag der alten Zahlungen nicht. Einnahmen vor der Übernahme fehlen in der EÜR und werden dort als Hinweis genannt.
 - Gutschriften, Anzahlungen mit späterer Schlussrechnung und Positionen werden nicht übernommen.

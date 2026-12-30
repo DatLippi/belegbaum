@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, businessToday, lastMonths } = require('../utils');
-const { invMoney, NOT_PROFORMA, NOT_LEGACY, RECEIVED, ISSUED, OPEN_ITEMS } = require('../invoiceAmounts');
+const { invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const recurring = require('../recurring');
 const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
@@ -20,6 +20,8 @@ router.get('/', async (req, res) => {
   const canCli = req.can('clients', 'read');
   const canPay = req.can('payments', 'read');
   const canRep = req.can('reports', 'read');
+  // Revenue is made of payments on invoices: it needs both read rights
+  const canRev = canInv && canPay;
   const hidden = [];
   if (!canInv) hidden.push('invoices');
   if (!canExp) hidden.push('expenses');
@@ -41,17 +43,14 @@ router.get('/', async (req, res) => {
   const windowStart = `${months[0]}-01`;
   const none = async () => null;
 
-  // Independent queries in parallel. Invoices: status overview, revenue and drafts from one grouped query (the
-  // subtotals per status, from them the key figures); open and overdue amounts from the open items.
+  // Independent queries in parallel. Invoices: status overview and drafts from one grouped query; open and overdue
+  // amounts from the open items; revenue is the money received, by payment date.
   // Money received on a pro forma invoice is revenue received, its total is not a claim.
-  const [byStatus, openSums, expRows, clientRow, revByMonth, recentRows, topClients, recentPayments] = await Promise.all([
+  const [byStatus, openSums, expRows, clientRow, revRows, recentRows, topClients, recentPayments] = await Promise.all([
     !canInv ? none() : db.all(
       `SELECT i.status, COUNT(*) AS count,
-              COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total,
-              COALESCE(SUM(${RECEIVED}),0) AS paid,
-              COALESCE(SUM(${RECEIVED}) FILTER (WHERE to_char(i.paid_at,'YYYY-MM') = ?),0) AS paid_month
+              COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total
        FROM invoices i WHERE i.company_id=? GROUP BY i.status`,
-      thisMonth,
       cid
     ),
     !canInv ? none() : db.get(
@@ -68,12 +67,8 @@ router.get('/', async (req, res) => {
       windowStart
     ),
     !canCli ? none() : db.get('SELECT COUNT(*) c FROM clients WHERE company_id=? AND archived=false', cid),
-    !(canRep && canInv) ? [] : db.all(
-      `SELECT to_char(i.paid_at,'YYYY-MM') AS m, COALESCE(SUM(${RECEIVED}),0) AS v
-       FROM invoices i WHERE i.company_id=? AND i.paid_at >= ? GROUP BY 1`,
-      cid,
-      windowStart
-    ),
+    // All months: yields total, current month and chart series from one query
+    !canRev ? none() : db.all(receiptsByMonth(), cid),
     !canInv ? [] : db.all(
       `SELECT i.id, i.number, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.amount_paid, i.currency, i.is_legacy, c.name AS client_name
        FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.company_id=? ORDER BY i.id DESC LIMIT 8`,
@@ -99,16 +94,16 @@ router.get('/', async (req, res) => {
 
   const expMap = Object.fromEntries((expRows || []).map((r) => [r.m, r.v]));
   const expSum = (prefix) => round(Object.keys(expMap).filter((m) => m.startsWith(prefix)).reduce((s, m) => s + expMap[m], 0));
-  const revMap = Object.fromEntries(revByMonth.map((r) => [r.m, r.v]));
+  const revMap = Object.fromEntries((revRows || []).map((r) => [r.m, r.v]));
+  const showRevenue = canRep && canRev;
   const showExpenses = canRep && canExp;
   const revenueByMonth = months.map((m) => ({
     month: m,
-    revenue: round(revMap[m] || 0),
+    revenue: round((showRevenue && revMap[m]) || 0),
     expenses: round((showExpenses && expMap[m]) || 0),
   }));
   const statusCounts = (byStatus || []).map(({ status, count, total }) => ({ status, count, total }));
-  /** Sum of the column `col` over the statuses for which `where(status)` holds; `null` without a read right. */
-  const kpi = (col, where) => (byStatus ? round(byStatus.filter((r) => where(r.status)).reduce((s, r) => s + Number(r[col]), 0)) : null);
+  const drafts = (byStatus || []).find((r) => r.status === 'draft');
 
   const recentInvoices = recentRows.map((i) => {
     let eff = i.status;
@@ -124,13 +119,13 @@ router.get('/', async (req, res) => {
     data: {
       currency: req.company.currency,
       kpis: {
-        totalRevenue: kpi('paid', (s) => s !== 'cancelled'),
+        totalRevenue: revRows ? round(revRows.reduce((s, r) => s + Number(r.v), 0)) : null,
         openBalance: openSums ? round(openSums.balance) : null,
         overdue: openSums ? round(openSums.overdue) : null,
-        draftTotal: kpi('total', (s) => s === 'draft'),
+        draftTotal: byStatus ? round(drafts ? drafts.total : 0) : null,
         expensesYear: expRows ? expSum(thisYear) : null,
         expensesMonth: expRows ? expSum(thisMonth) : null,
-        revenueMonth: kpi('paid_month', (s) => s !== 'cancelled'),
+        revenueMonth: revRows ? round(revMap[thisMonth] || 0) : null,
         clientCount: clientRow ? clientRow.c : null,
       },
       statusCounts,
