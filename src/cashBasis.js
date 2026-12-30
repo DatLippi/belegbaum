@@ -34,7 +34,7 @@
  * calendar years.
  */
 const db = require('./db');
-const { addInvoice, splitAmount } = require('./taxReport');
+const { documentGroups, splitPaid } = require('./taxReport');
 const { isSmallBusiness, decisiveDate } = require('./taxMode');
 const { VAT_PAYMENT, paidOn } = require('./expensePayment');
 const { round } = require('./utils');
@@ -94,25 +94,24 @@ const ENTERTAINMENT = 0.7;
 
 /**
  * Parts of one payment. Calculated as the difference between everything paid after and before it, so that several part
- * payments add up to exactly the net and VAT of the invoice.
+ * payments add up to exactly the net and VAT of the invoice. Same split as in the advance VAT return, so a dunning fee is covered
+ * last. `before` and `after` are the sums of the payments and of the cash discounts taken with them.
  */
-function paymentParts(invoice, items, before, amount) {
-  const groups = new Map();
-  addInvoice(groups, invoice, items);
-  const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
-  const previous = splitAmount(groups, factor, before);
-  return splitAmount(groups, factor, round(before + amount)).map((p, i) => ({
-    rate: p.rate,
-    net: round(p.net - previous[i].net),
-    tax: round(p.tax - previous[i].tax),
-  }));
+function paymentParts(invoice, items, before, after) {
+  const doc = documentGroups(invoice, items);
+  const previous = new Map(splitPaid(doc, before.paid, before.discount).map((p) => [p.rate, p]));
+  return splitPaid(doc, after.paid, after.discount).map((p) => {
+    const b = previous.get(p.rate) || { net: 0, tax: 0 };
+    return { rate: p.rate, net: round(p.net - b.net), tax: round(p.tax - b.tax) };
+  });
 }
 
 /** Entries (field code, amount) of a payment received. A paid out credit note is a negative receipt. */
-function incomeEntries(company, payment, before = 0) {
+function incomeEntries(company, payment, before = { paid: 0, discount: 0 }) {
   const { invoice, items } = payment;
   if (!invoice) return [{ code: isSmallBusiness(company, payment.date) ? '111' : 'unassigned', amount: round(payment.amount) }];
-  const parts = paymentParts(invoice, items, before, payment.amount);
+  const after = { paid: round(before.paid + payment.amount), discount: round(before.discount + Number(payment.cash_discount || 0)) };
+  const parts = paymentParts(invoice, items, before, after);
   if (invoice.tax_mode === 'small_business' || isSmallBusiness(company, decisiveDate(invoice))) {
     const amount = round(parts.reduce((s, p) => s + p.net + p.tax, 0));
     // Services taxable abroad are named again in line 13 ("of which")
@@ -206,8 +205,8 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
   const paidBefore = new Map();
   for (const p of payments) {
     const id = p.invoice && p.invoice.id;
-    const before = paidBefore.get(id) ?? round((p.invoice && p.invoice.legacy_paid) || 0);
-    if (id) paidBefore.set(id, round(before + Number(p.amount)));
+    const before = paidBefore.get(id) ?? { paid: round((p.invoice && p.invoice.legacy_paid) || 0), discount: 0 };
+    if (id) paidBefore.set(id, { paid: round(before.paid + Number(p.amount)), discount: round(before.discount + Number(p.cash_discount || 0)) });
     if (Number(p.date.slice(0, 4)) !== year) continue;
     const doc = { type: 'payment', id: p.id, date: p.date, number: p.invoice ? p.invoice.number : p.number, name: p.name || '', category: '' };
     if (p.invoice && foreign(company, p.invoice.currency, p.invoice.exchange_rate)) {
@@ -294,8 +293,8 @@ async function cashBasis(company, year) {
   const to = `${year}-12-31`;
   // Payment, invoice and items in one statement: an edit saved in between must not mix old and new amounts
   const rows = await db.all(
-    `SELECT p.id, p.number, p.payment_date, p.amount, c.name AS client_name,
-            i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.exchange_rate, i.discount_total, i.currency, i.tax_mode,
+    `SELECT p.id, p.number, p.payment_date, p.amount, p.cash_discount, c.name AS client_name,
+            i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.exchange_rate, i.discount_total, i.total, i.currency, i.tax_mode,
             i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id, i.legacy_paid,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
@@ -313,6 +312,7 @@ async function cashBasis(company, year) {
     number: r.number,
     date: String(r.payment_date).slice(0, 10),
     amount: r.amount,
+    cash_discount: r.cash_discount,
     name: r.client_name,
     invoice: r.invoice_id ? { ...r, id: r.invoice_id, number: r.invoice_number } : null,
     items: r.items || [],

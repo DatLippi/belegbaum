@@ -49,6 +49,7 @@ const credit = async (inv, { net, status = 'sent' } = {}) => {
   if (status !== 'draft') ok(await a.post(`/api/invoices/${doc.id}/status`, { status }), 200);
   return doc;
 };
+const round2 = (n) => Math.round(n * 100) / 100;
 /** Due entries as { invoice id: open amount }. */
 const due = async (path) => Object.fromEntries(ok(await a.get(`/api/dunning/${path}`), 200).map((x) => [x.invoice.id, x.invoice.balance]));
 
@@ -180,4 +181,46 @@ test('customer portal: only what is owed can be paid', opts, async () => {
   assert.equal(ok(await pay(partly), 200).amount, 250);
   assert.equal(ok(await pay(open), 200).amount, 100);
   for (const doc of [credited, note, proforma]) assert.equal((await pay(doc)).status, 400);
+});
+
+test('invoice from version 0.13.1, a cent higher than its tax rates: the fee changes nothing else, a credit note covers it', opts, async () => {
+  const items = [{ description: 'X', quantity: 1, unit_price: 10.02, tax_rate: 19 }, { description: 'Y', quantity: 1, unit_price: 10.06, tax_rate: 7 }];
+  const old = async () => {
+    const doc = await invoice(0, -40, { items });
+    assert.equal(doc.total, 22.68);
+    await db.run('UPDATE invoices SET tax_total=2.61, total=22.69, balance=22.69 WHERE id=?', doc.id);
+    return doc;
+  };
+  const dunned = await old();
+  await require('../../src/dunning').addFee(dunned.id, 5);
+  const after = ok(await a.get(`/api/invoices/${dunned.id}`), 200);
+  assert.deepEqual([after.subtotal, after.tax_total, after.total, after.balance], [25.08, 2.61, 27.69, 27.69]);
+
+  const credited = await old();
+  assert.equal((await due('preview'))[credited.id], 22.69);
+  const note = await credit(credited);
+  assert.equal(ok(await a.get(`/api/invoices/${note.id}`), 200).total, 22.68);
+  assert.equal((await due('preview'))[credited.id], undefined, 'nobody is dunned for the last cent');
+  const open = ok(await a.get('/api/reports/aged-receivables'), 200).total;
+  await db.run("UPDATE invoices SET status='cancelled' WHERE id IN (?,?)", credited.id, note.id);
+  assert.equal(ok(await a.get('/api/reports/aged-receivables'), 200).total, open, 'the two documents left nothing in the open items');
+
+  // Correcting a note must not reopen a paid invoice, whichever way its cent went
+  for (const total of [22.67, 22.69]) {
+    const paid = await old();
+    await db.run('UPDATE invoices SET tax_total=?, total=?, balance=? WHERE id=?', total - 20.08, total, total, paid.id);
+    ok(await a.post('/api/payments', { client_id: clientId, invoice_id: paid.id, amount: total }), 201);
+    const saved = ok(await a.put(`/api/invoices/${paid.id}`, { notes: 'Bestellung 7', items }), 200);
+    assert.deepEqual([saved.status, saved.total, saved.balance, saved.notes], ['paid', total, 0, 'Bestellung 7']);
+  }
+});
+
+test('a dunning fee leaves the other items alone, also with a unit price of three decimals', opts, async () => {
+  // 100 × 0.125 = 12.50; the unit price is stored as 0.13, recalculating the item would give 13.00
+  const doc = await invoice(0, -40, { items: [{ description: 'Schraube', quantity: 100, unit_price: 0.125, tax_rate: 19 }] });
+  assert.equal(doc.items[0].line_total, 12.5);
+  await require('../../src/dunning').addFee(doc.id, 5);
+  const after = ok(await a.get(`/api/invoices/${doc.id}`), 200);
+  assert.deepEqual(after.items.map((it) => [it.id === doc.items[0].id, it.line_total]), [[true, 12.5], [false, 5]]);
+  assert.equal(after.total, round2(doc.total + 5));
 });

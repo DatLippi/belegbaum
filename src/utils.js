@@ -74,7 +74,41 @@ function lastMonths(month, count) {
 }
 
 /**
- * Calculates the totals of an invoice/quote item list.
+ * Net amount and tax per tax rate, in the order of the items: `net` before and `taxable` after the document discount, `allowance` = share
+ * of the discount. The discount is spread over the rates in proportion and in whole cents, the lowest rate takes the rest. A rate with a
+ * negative sum (return, correction) gets a negative share. The tax is the rounded taxable
+ * amount × rate, rounded per rate (EN 16931, BR-CO-17). Totals, PDF, e-invoice and reports all use these amounts.
+ * @param {any[]} items with `line_total`
+ * @param {number} [discountTotal] document discount in money
+ */
+function taxGroups(items, discountTotal = 0) {
+  const groups = new Map();
+  for (const it of items) {
+    const rate = Number(it.tax_rate) || 0;
+    const g = groups.get(rate) || { rate, net: 0, eligible: 0, allowance: 0, taxable: 0, tax: 0 };
+    g.net += Number(it.line_total) || 0;
+    if (!isDiscountExempt(it)) g.eligible += Number(it.line_total) || 0;
+    groups.set(rate, g);
+  }
+  const list = [...groups.values()];
+  // By rate, not by item: the same document must give the same amounts in whatever order the items are loaded
+  const discounted = list.filter((g) => round(g.eligible) !== 0).sort((a, b) => b.rate - a.rate);
+  const base = discounted.reduce((s, g) => s + g.eligible, 0);
+  let rest = round(discountTotal);
+  discounted.forEach((g, i) => {
+    g.allowance = i === discounted.length - 1 ? rest : round((round(discountTotal) * g.eligible) / base);
+    rest = round(rest - g.allowance);
+  });
+  for (const g of list) {
+    g.net = round(g.net);
+    g.taxable = round(g.net - g.allowance);
+    g.tax = round((g.taxable * g.rate) / 100);
+  }
+  return list;
+}
+
+/**
+ * Calculates the totals of an invoice/quote item list. Mirrored in `public/js/documentTotals.js`.
  *
  * The document discount (percentage or amount) refers only to the regular items.
  * Deposit deduction lines (`deposit_invoice_id` set, negative quantity) are net amounts
@@ -83,7 +117,8 @@ function lastMonths(month, count) {
  * final invoice would not come to "quote − deposits". The same applies to lines with
  * `discount_exempt` (dunning fees). Without such lines the discount base is the subtotal.
  *
- * `tax_breakdown` returns the (discounted) taxable amount and the tax per tax rate.
+ * `tax_breakdown` returns the (discounted) taxable amount and the tax per tax rate; `tax_total` is the sum of these rounded taxes
+ * (EN 16931, BR-CO-14). Invoices up to version 0.13.1 rounded once over all rates, so their stored total can differ by a cent.
  */
 function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   const normItems = (items || []).map((it) => {
@@ -107,23 +142,10 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
       : round(base * ((Number(discount) || 0) / 100));
   }
 
-  const factor = base > 0 ? (base - discountTotal) / base : 1;
-
-  let taxTotal = 0;
-  const groups = new Map();
-  for (const it of normItems) {
-    const taxable = isDiscountExempt(it) ? it.line_total : it.line_total * factor;
-    const tax = taxable * (it.tax_rate / 100);
-    taxTotal += tax;
-    const g = groups.get(it.tax_rate) || { rate: it.tax_rate, net: 0, tax: 0 };
-    g.net += taxable;
-    g.tax += tax;
-    groups.set(it.tax_rate, g);
-  }
-  taxTotal = round(taxTotal);
-  const tax_breakdown = [...groups.values()]
+  const tax_breakdown = taxGroups(normItems, discountTotal)
     .sort((a, b) => b.rate - a.rate)
-    .map((g) => ({ rate: g.rate, net: round(g.net), tax: round(g.tax) }));
+    .map((g) => ({ rate: g.rate, net: g.taxable, tax: g.tax }));
+  const taxTotal = round(tax_breakdown.reduce((s, g) => s + g.tax, 0));
 
   const total = round(subtotal - discountTotal + taxTotal);
 
@@ -369,6 +391,7 @@ module.exports = {
   normalizeEmail,
   emptyToNull,
   calculateTotals,
+  taxGroups,
   isDepositDeduction,
   isDiscountExempt,
   BUSINESS_TZ,

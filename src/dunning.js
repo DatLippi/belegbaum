@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, round, openAmount, businessToday, addDays, periodLocked } = require('./utils');
+const { round, openAmount, businessToday, addDays, periodLocked } = require('./utils');
 const { feeTotal } = require('./cashDiscount');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLocale } = require('./mailer');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
@@ -183,57 +183,35 @@ async function sendBudgeted(list, { maxPerRun = Infinity, deadlineMs = Infinity 
   return results;
 }
 
-/** Adds a dunning fee as an item (in the company language, like the PDF) and recalculates the totals. */
+/**
+ * Adds a dunning fee as an item (in the company language, like the PDF) and to the totals. Everything else stays as it was issued:
+ * a legacy invoice or one up to version 0.13.1 may have been rounded differently.
+ */
 async function addFee(invoiceId, fee, locale = 'de') {
   if (!fee || fee <= 0) return;
   const inv = await db.get('SELECT * FROM invoices WHERE id=?', invoiceId);
   if (!inv) return;
   const items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', invoiceId);
-  const mapped = items.map((it) => ({
-    product_id: it.product_id,
-    description: it.description,
-    quantity: it.quantity,
-    unit_price: it.unit_price,
-    tax_rate: it.tax_rate,
-    discount: it.discount,
-    // Keeps the deduction of a deposit out of the document discount
-    deposit_invoice_id: it.deposit_invoice_id,
-    discount_exempt: it.discount_exempt,
-  }));
   const label = mailLocale(locale) === 'en' ? 'Dunning fee' : 'Mahngebühr';
-  mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0, discount_exempt: true });
-  const calc = calculateTotals(mapped, inv.discount, inv.is_amount_discount);
-  // The amounts of a legacy invoice are those of the original, which may have been rounded differently
-  if (inv.is_legacy) Object.assign(calc, { subtotal: round(inv.subtotal + fee), tax_total: inv.tax_total, total: round(inv.total + fee) });
+  const item = { description: `${label} (${fmtDate(businessToday(), locale)})`, line_total: round(fee), tax_rate: 0, discount_exempt: true };
+  const total = round(inv.total + item.line_total);
   await db.run(
-    `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, cash_discount_exempt=?, updated_at=now() WHERE id=?`,
-    calc.subtotal,
-    calc.discount_total,
-    calc.tax_total,
-    calc.total,
-    openAmount({ ...inv, total: calc.total }),
-    feeTotal(calc.items),
+    `UPDATE invoices SET subtotal=?, total=?, balance=?, cash_discount_exempt=?, updated_at=now() WHERE id=?`,
+    round(inv.subtotal + item.line_total),
+    total,
+    openAmount({ ...inv, total }),
+    feeTotal([...items, item]),
     invoiceId
   );
-  await db.run(`DELETE FROM invoice_items WHERE invoice_id=?`, invoiceId);
-  let order = 0;
-  for (const it of calc.items) {
-    await db.run(
-      `INSERT INTO invoice_items (invoice_id, product_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order, deposit_invoice_id, discount_exempt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      invoiceId,
-      it.product_id || null,
-      it.description || '',
-      it.quantity,
-      it.unit_price,
-      it.tax_rate,
-      it.discount,
-      it.line_total,
-      order++,
-      it.deposit_invoice_id || null,
-      it.discount_exempt === true
-    );
-  }
+  await db.run(
+    `INSERT INTO invoice_items (invoice_id, description, quantity, unit_price, tax_rate, discount, line_total, sort_order, discount_exempt)
+     VALUES (?,?,1,?,0,0,?,?,true)`,
+    invoiceId,
+    item.description,
+    item.line_total,
+    item.line_total,
+    items.reduce((max, it) => Math.max(max, Number(it.sort_order) + 1), 0)
+  );
   await recalcInvoicePayment(invoiceId);
 }
 

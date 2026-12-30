@@ -519,8 +519,9 @@ jeder Änderung ab.
 - **E-Rechnung:** kein PEPPOL; ZUGFeRD nur im Profil EN 16931. Beim Einlesen gibt es eine Plausibilitätsprüfung, keine
   volle Schematron-Validierung; ZUGFeRD 1.0, verschlüsselte PDFs und eingebettete Anhänge werden nicht verarbeitet.
   Das Postfach kennt kein OAuth2.
-- **Anzahlungsrechnungen:** steuerliche Darstellung nicht abgenommen; XRechnung ohne `PrepaidAmount` (BT-113),
-  Steuerrundung je Satz ±1 Cent.
+- **Anzahlungsrechnungen:** steuerliche Darstellung nicht abgenommen; XRechnung ohne `PrepaidAmount` (BT-113).
+- **Rechnungen bis Version 0.13.1 mit mehreren Steuersätzen:** Der gespeicherte Betrag kann einen Cent von der Summe der Steuersätze in PDF
+  und E-Rechnung abweichen. Er bleibt, wie er ausgestellt wurde.
 - **Preise:** Fehlende Positionspreise ergänzt der Server; angegebene Preise erzwingt er nur mit „Preise sperren“.
 - **Mail-Tracking** ist unzuverlässig (Datenschutz-Proxys der Mail-Programme) und muss eingeschaltet werden.
 - **Sprachen:** Deutsch und Englisch; Wechselkurse werden von Hand gepflegt, ein Steuersatz je Position.

@@ -13,8 +13,8 @@ const BATCH = 2000;
  * The amounts per tax rate come from `calculateTotals()`, like on the invoice itself. Input are the stored results
  * (`line_total` = rounded item net, `discount_total` = document discount in money), not quantity × price: the stored
  * unit price has two decimals, so recalculating the items could deviate from the issued document.
- * The tax is rounded per rate, as the PDF and the e-invoice show it. `tax_total` is rounded once over all rates, so with
- * several rates the sum of the rates can differ from it by a cent per invoice.
+ * The tax is rounded per rate, as the PDF and the e-invoice show it. Invoices up to version 0.13.1 rounded `tax_total` once over all
+ * rates, so with several rates it can differ from the sum of the rates by a cent.
  * Credit notes are stored as positive values and count as negative; foreign currency × exchange rate of the document.
  */
 function addInvoice(groups, invoice, items) {
@@ -43,17 +43,20 @@ const FEE = -1;
  */
 const isDunningFee = (it) => it.discount_exempt === true && !isDepositDeduction(it) && !Number(it.tax_rate) && Number(it.line_total) > 0;
 
-/** Net amount and tax per rate of the whole document. Dunning fees stand apart under `FEE`. */
+/**
+ * Net amount and tax per rate of the whole document. Dunning fees stand apart under `FEE`. `fees` and `owed` (the rest of the stored
+ * total) are in the currency of the document.
+ */
 function documentGroups(invoice, items) {
   const groups = new Map();
   addInvoice(groups, invoice, items);
   const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);
-  const fees = factor * items.filter(isDunningFee).reduce((s, it) => s + Number(it.line_total), 0);
-  if (Math.abs(fees) >= 0.005) {
-    groups.get(0).net -= fees;
-    groups.set(FEE, { net: fees, tax: 0 });
+  const fees = round(items.filter(isDunningFee).reduce((s, it) => s + Number(it.line_total), 0));
+  if (fees) {
+    groups.get(0).net -= fees * factor;
+    groups.set(FEE, { net: fees * factor, tax: 0 });
   }
-  return { groups, factor };
+  return { groups, factor, fees, owed: round(Number(invoice.total) - fees) };
 }
 
 /**
@@ -70,6 +73,20 @@ function splitAmount(groups, factor, paid) {
   const largest = parts.reduce((a, b) => (Math.abs(b.net) > Math.abs(a.net) ? b : a));
   largest.net = round(largest.net + rest);
   return parts;
+}
+
+/**
+ * What all payments up to a day (`paid`) consist of. They cover the supplies first and a dunning fee last: a fee that is added later must
+ * not change the figures of a period that has been filed. `discount` is the cash discount taken until then, which the supplies no
+ * longer cost. Compared in the currency of the document and with its stored total, because that is what the client pays.
+ * @param {ReturnType<typeof documentGroups>} doc
+ */
+function splitPaid({ groups, factor, fees, owed }, paid, discount = 0) {
+  const supplies = new Map([...groups].filter(([rate]) => rate !== FEE));
+  const cost = round(owed - discount);
+  if (!fees || cost <= 0 || round(paid - cost - fees) > 0) return splitAmount(groups, factor, paid);
+  if (paid <= cost) return splitAmount(supplies, factor, paid);
+  return [...splitAmount(supplies, factor, cost), { rate: FEE, net: round(round(paid * factor) - round(cost * factor)), tax: 0 }];
 }
 
 /** Sums per tax rate as rows, ascending by rate, rounded to cents. */
@@ -168,4 +185,4 @@ async function vatSummary(companyId, from, to) {
   return { rows: toRows(groups), cash_discount: sum };
 }
 
-module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };
+module.exports = { FEE, addInvoice, documentGroups, isDunningFee, splitAmount, splitPaid, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };

@@ -325,6 +325,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     }
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
+    keepIssuedTotal(calc, existing, oldItems);
     const currencyChanged = !!data.currency && String(data.currency).toUpperCase() !== String(existing.currency || '').toUpperCase();
     // Book back the stock of the old items
     if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);
@@ -377,6 +378,17 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     if (data.currency && data.currency !== existing.currency) await cashBook.syncInvoice(t, company.id, userId, id);
     return getInvoice(company.id, id, t);
   });
+}
+
+/**
+ * Invoices up to version 0.13.1 with several tax rates may have a total that is a cent off (see `calculateTotals()`). Saving one with
+ * the same amounts, for example after correcting a note, keeps its stored total: a paid invoice must not become open again.
+ */
+function keepIssuedTotal(calc, existing, oldItems) {
+  if (existing.status === 'draft' || Math.abs(round(calc.total - existing.total)) > 0.01) return;
+  const old = calculateTotals(oldItems, existing.discount, existing.is_amount_discount);
+  const amounts = (c) => JSON.stringify([c.subtotal, c.discount_total, c.tax_breakdown]);
+  if (amounts(calc) === amounts(old)) Object.assign(calc, { tax_total: existing.tax_total, total: existing.total });
 }
 
 async function recalcInvoicePayment(invoiceId, q = db) {

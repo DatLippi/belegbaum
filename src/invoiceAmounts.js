@@ -46,17 +46,19 @@ const receiptsByMonth = (where = '') => `
  * - `allocated`: the same rows with `settled`, the part that cancels out with the invoice of the credit note
  *   (`settles_id`). Several credit notes for one invoice share its open amount.
  * - `open_items`: the amounts by due date. The settled part has the due date of the invoice, so that both cancel out in
- *   the same age bracket. What is owed to a client has no due date and is never overdue, otherwise it would hide what other
- *   clients owe.
+ *   the same age bracket. A last cent between an invoice and its credit notes is rounding (see PAYABLE) and is taken out,
+ *   on whichever side it is. What is owed to a client has no due date and is never overdue, otherwise it would hide what
+ *   other clients owe.
  */
 const OPEN_ITEMS = `
   open_docs AS (
     SELECT i.id, i.credit_for_invoice_id, i.due_date, COALESCE(i.due_date, i.invoice_date) AS age_from,
-           ${INV_SIGN} * i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount
+           ${INV_SIGN} * i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount,
+           COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate
     FROM invoices i WHERE i.company_id=? AND ${ISSUED} AND i.status <> 'paid' AND i.balance <> 0
   ),
   allocated AS (
-    SELECT d.id, d.amount, o.id AS settles_id,
+    SELECT d.id, d.amount, d.rate, o.id AS settles_id, o.amount AS settles_amount, o.rate AS settles_rate,
            CASE WHEN d.amount > 0 THEN d.due_date END AS due_date, CASE WHEN d.amount > 0 THEN d.age_from END AS age_from,
            CASE WHEN o.amount > 0 THEN o.due_date END AS settles_due, CASE WHEN o.amount > 0 THEN o.age_from END AS settles_from,
            SIGN(d.amount) * LEAST(ABS(d.amount), GREATEST(0, COALESCE(ABS(o.amount), 0) - COALESCE(SUM(ABS(d.amount)) OVER (
@@ -66,7 +68,11 @@ const OPEN_ITEMS = `
   open_items AS (
     SELECT id, settles_due AS due_date, settles_from AS age_from, settled AS amount FROM allocated WHERE settled <> 0
     UNION ALL
-    SELECT id, due_date, age_from, amount - settled FROM allocated WHERE amount <> settled
+    SELECT id, due_date, age_from, amount - settled FROM allocated WHERE amount <> settled AND (settled = 0 OR ABS(amount - settled) > 0.01 * rate)
+    UNION ALL
+    SELECT settles_id, settles_due, settles_from, -(settles_amount + SUM(settled)) FROM allocated WHERE settled <> 0
+    GROUP BY settles_id, settles_due, settles_from, settles_amount, settles_rate
+    HAVING ABS(settles_amount + SUM(settled)) BETWEEN 0.000001 AND 0.01 * settles_rate
   )`;
 
 /**
@@ -75,11 +81,12 @@ const OPEN_ITEMS = `
  * dunning letters and online payments ask for this amount; `balance` stays the stored amount. A credit note that was paid out
  * has no open amount and settles nothing. The exchange rates only matter when the two currencies differ.
  * A credit note over the whole invoice also covers dunning fees (`cash_discount_exempt`) added to the invoice after it. The
- * total of a legacy invoice comes from another program, which may have rounded the VAT differently by a few cents.
+ * total of a legacy invoice comes from another program, which may have rounded the VAT differently by a few cents. An invoice up to
+ * version 0.13.1 with several tax rates can be a cent higher than its credit note.
  */
 const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COALESCE(i.invoice_type,'invoice') = 'invoice' THEN
   COALESCE((
-    SELECT CASE WHEN n.credited >= i.total - i.cash_discount_exempt - (CASE WHEN i.is_legacy THEN 0.1 ELSE 0 END) THEN 0 ELSE GREATEST(0, i.balance - n.credited) END
+    SELECT CASE WHEN n.credited >= i.total - i.cash_discount_exempt - (CASE WHEN i.is_legacy THEN 0.1 ELSE 0.01 END) THEN 0 ELSE GREATEST(0, i.balance - n.credited) END
     FROM (
       SELECT ROUND(SUM(cn.balance * CASE WHEN cn.currency = i.currency THEN 1
         ELSE COALESCE(NULLIF(cn.exchange_rate, 0), 1) / COALESCE(NULLIF(i.exchange_rate, 0), 1) END), 2) AS credited
