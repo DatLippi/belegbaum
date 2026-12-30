@@ -693,7 +693,7 @@ wieder, aufgeteilte Sammelgutschriften aber nicht. Bleib am besten bei einem For
 
 ### CSV-Import im Einzelnen
 
-Kunden, Produkte, Projekte, Aufgaben, Zeiten, Lieferanten, Ausgaben, Angebote, Rechnungen und Zahlungen liest du unter
+Kunden, Produkte, Projekte, Aufgaben, Zeiten, Lieferanten, Ausgaben, Angebote, Rechnungen, Altbelege und Zahlungen liest du unter
 Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Beides läuft gleich ab:
 
 1. **Datei wählen** oder den Inhalt einfügen. Trennzeichen (Semikolon, Komma, Tabulator) und Umlaute aus älteren Programmen
@@ -711,6 +711,44 @@ Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Bei
 - **Unlesbares Datum oder unlesbarer Betrag:** Belegbaum meldet die Zeile und lässt sie aus, die übrigen werden eingelesen.
 - **Derselbe Kontoauszug zweimal:** Umsätze, die schon da sind, lässt Belegbaum aus, siehe
   [Kontoauszüge](#kontoauszüge-im-einzelnen).
+
+### Umstieg aus einem anderen Programm
+
+Rechnungen, die du schon verschickt hast, liest du als **Altbelege** ein. Sie behalten Nummer, Datum und Zahlungsstand. Offene
+kannst du wie jede Rechnung als bezahlt buchen, mit dem Kontoauszug abgleichen und mahnen. Der gewöhnliche Import „Rechnungen“ ist
+dafür falsch: Er legt Entwürfe mit neuer Nummer an, und du würdest dieselbe Leistung zweimal berechnen.
+
+1. **Im alten Programm exportieren.** Du brauchst eine CSV-Datei der Rechnungen und eine der Kunden.
+2. **Kunden einlesen:** Einstellungen → Import → „Kunden“. Die Namen müssen so geschrieben sein wie in der Rechnungsdatei.
+3. **Altbelege prüfen:** Einstellungen → Import → „Altbelege“, Datei wählen, Spalten zuordnen, dann „Prüfen (Trockenlauf)“.
+   Pflicht sind Rechnungsnummer, Kunde, Datum, netto oder brutto und eine Angabe zum Zahlungsstand: „Bezahlt“, „Offen“ oder
+   „Status“. Bei mehreren Steuersätzen braucht die Rechnung eine Zeile je Satz.
+4. **Summen vergleichen.** Der Trockenlauf nennt Rechnungssumme, bezahlt und offen. Stimmt der offene Betrag mit dem alten Programm
+   überein, importierst du.
+
+**Was zählt wo?** Was vor der Übernahme geschah, steht im alten Programm, und was danach geschieht, zählt hier.
+
+| | Altbeleg selbst und was vorher bezahlt war | Zahlung nach der Übernahme |
+|---|---|---|
+| Offene Posten, Kundensaldo, Mahnungen | zählt | zählt |
+| Umsatz je Kunde | zählt nicht | zählt nicht |
+| Einnahmen in Übersicht, Gewinnbericht und EÜR | zählt nicht | zählt |
+| Voranmeldung nach Rechnungen (Soll) | zählt nicht | zählt nicht, nur Skonto |
+| Voranmeldung nach Zahlungen (Ist) | zählt nicht | zählt |
+| DATEV-Export | nicht enthalten | nicht enthalten, nur Skonto |
+
+Im Monat des Umstiegs musst du deshalb die Zahlen beider Programme zusammenzählen. Die Auswertungen nennen die Altbelege, die in ihrem
+Zeitraum fehlen. **Vorschau, nicht steuerlich geprüft:** Besprich den Umstieg mit deiner Steuerberatung, vor allem, wenn du dabei auch
+zwischen Soll und Ist wechselst.
+
+- **Das Original bleibt im alten Programm.** Belegbaum kennt nur die Beträge, deshalb gibt es kein PDF, keine E-Rechnung und keinen
+  Versand. Bewahr die alten Rechnungen weiter auf, die Aufbewahrungspflicht gilt auch nach dem Umstieg.
+- **Deine Nummern laufen weiter.** Altbelege verbrauchen keine Nummer. Hat ein Altbeleg schon die nächste, überspringt Belegbaum sie.
+  Damit die Reihe anschließt, stellst du die nächste Nummer unter Einstellungen → Firma & Nummern ein.
+- **Falsch eingelesen?** Rechnung öffnen → Weitere → „Übernahme zurücknehmen“, danach neu importieren. Das geht, solange hier weder eine
+  Zahlung noch eine Gutschrift dazu gebucht ist. Dieselbe Datei zweimal einzulesen schadet nicht, vorhandene Nummern werden ausgelassen.
+- **Nicht übernommen** werden Gutschriften, Positionen, Entwürfe, stornierte Rechnungen und der Tag früherer Zahlungen.
+- **Zeitraum gesperrt?** Dann lehnt Belegbaum Altbelege aus dieser Zeit ab. Lies sie ein, bevor du die erste Periode sperrst.
 
 ## Kapitel 11: Team und Zugänge
 
@@ -755,6 +793,9 @@ beachten ist, steht im [Abschnitt für Kleinunternehmer](#kleinunternehmer-im-ei
 **Mein Kunde hat Skonto abgezogen, jetzt ist ein Rest offen.** Schalte Skonto unter Einstellungen → Firma & Nummern ein. Lösch
 dann die Zahlung unter Finanzen → Zahlungen und erfass sie neu, diesmal mit dem Abzug bei „Abgezogenes Skonto“. Mehr dazu
 steht im [Abschnitt zum Skonto](#skonto-im-einzelnen).
+
+**Ich komme von einem anderen Rechnungsprogramm.** Kunden und bereits verschickte Rechnungen liest du als CSV ein, die Nummern bleiben.
+Wie das geht, steht unter [Umstieg aus einem anderen Programm](#umstieg-aus-einem-anderen-programm).
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen

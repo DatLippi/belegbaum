@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:5e9394cac3d2 -->
+<!-- translated-from: README.md sha256:a6dbfb21ea2b -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -52,6 +52,8 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
 - **Pagos**: manuales, parciales, a partir de extractos bancarios (CAMT.053 o CSV, con
   sugerencias de conciliación que indican su motivo) y en línea mediante
   Stripe o PayPal (**experimental**).
+- **Cambio desde otro programa**: las facturas ya enviadas se importan por CSV con su número original y lo que ya se ha pagado.
+  Las pendientes se pueden cobrar y reclamar, y los ingresos anteriores no se cuentan dos veces.
 - **Reclamación de impagos** con niveles, cargos e intereses de demora.
 - **Gastos y proveedores**, también recurrentes. Fotografía los recibos con el móvil o recógelos de un buzón; una lista muestra
   cuáles faltan. **Proyectos, tareas y registro de tiempo**, facturables.

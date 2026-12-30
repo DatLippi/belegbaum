@@ -203,10 +203,10 @@ test('no report counts the revenue or VAT of the other program', opts, async () 
   assert.deepEqual([check.bookings, check.skipped, check.legacy.count], [0, [], 3]);
 
   const sum = { entity: 'invoices', metrics: [{ fn: 'sum', field: 'total' }, { fn: 'count' }] };
-  assert.deepEqual((await run(sum)).rows.map((r) => Object.values(r).map(Number)), [[0, 0]]);
-  assert.deepEqual((await run({ entity: 'invoice_items', metrics: [{ fn: 'count' }] })).rows.map((r) => Object.values(r).map(Number)), [[0]]);
+  assert.deepEqual((await run(sum)).map((r) => Object.values(r).map(Number)), [[0, 0]]);
+  assert.deepEqual((await run({ entity: 'invoice_items', metrics: [{ fn: 'count' }] })).map((r) => Object.values(r).map(Number)), [[0]]);
   const marked = await run({ ...sum, filters: [{ field: 'is_legacy', op: 'eq', value: true }] });
-  assert.deepEqual(marked.rows.map((r) => Object.values(r).map(Number)), [[1600.5, 3]], 'a report that names the field sees them');
+  assert.deepEqual(marked.map((r) => Object.values(r).map(Number)), [[1600.5, 3]], 'a report that names the field sees them');
 });
 
 test('no second original: no PDF, e-invoice, mail or editing', opts, async () => {
@@ -216,6 +216,7 @@ test('no second original: no PDF, e-invoice, mail or editing', opts, async () =>
   assert.equal((await a.put(`/api/invoices/${id}`, { notes: 'x' })).status, 409);
   assert.equal((await a.del(`/api/invoices/${id}`)).status, 409);
   assert.equal((await a.post(`/api/invoices/${id}/status`, { status: 'draft' })).status >= 400, true);
+  assert.equal((await a.post('/api/delivery-notes', { invoice_id: id })).status, 400, 'its items are only amounts');
   const bulk = ok(await a.post('/api/invoices/bulk', { action: 'email', ids: [id] }));
   assert.equal(bulk.failed, 1);
   const shown = await app.client().get(`/api/public/invoice/${public_token}`);
@@ -245,13 +246,18 @@ test('payments after the take-over count: 1166.20 with 23.80 cash discount, and 
   const k = await kpis();
   assert.deepEqual([k.openBalance, k.totalRevenue], [0, 1366.2]);
   assert.equal(await revenue(), 1366.2);
+  // In the month of the payment, not of the invoice; what had been paid before is in no month
+  const months = (await report('profit-loss?year=2026')).months.filter((m) => m.revenue).map((m) => [m.month, m.revenue]);
+  assert.deepEqual(months, [['2026-05', 1366.2]]);
+  assert.deepEqual(ok(await a.get('/api/dashboard')).revenueByMonth.filter((m) => m.revenue).map((m) => [m.month, m.revenue]), [['2026-05', 1366.2]]);
   // By supplies only the discount: 23.80 / 1.19 = 20.00 net
   assert.deepEqual(await vat('2026-05'), { 81: [-20, -3.8], legacy: [] });
   const tax = await report('tax-summary?from=2026-05-01&to=2026-05-31');
   assert.deepEqual(tax.totals, { net: -20, tax: -3.8 });
-  // On receipts: 980.00 + 186.20 and of the 200.00 137.22 + 26.07 at 19 %, 34.31 + 2.40 at 7 %
+  // On receipts: 980.00 + 186.20 and of the 200.00 137.22 + 26.07 at 19 %, 34.31 + 2.40 at 7 %. The form cuts the
+  // bases to whole euros and calculates the tax from them.
   await receipts(true);
-  assert.deepEqual(await vat('2026-05'), { 81: [1117, 212.27], 86: [34, 2.4], legacy: ['ALT-2', 'ALT-3'] });
+  assert.deepEqual(await vat('2026-05'), { 81: [1117, 212.23], 86: [34, 2.38], legacy: ['ALT-2', 'ALT-3'] });
   await receipts(false);
   const eur = await income();
   assert.deepEqual([eur['112'], eur['140'], eur.legacy.count], [1151.53, 214.67, 2]);
@@ -263,7 +269,7 @@ test('payments after the take-over count: 1166.20 with 23.80 cash discount, and 
 test('a credit note after the take-over reduces revenue and VAT in its own period', opts, async () => {
   const note = ok(await a.post(`/api/invoices/${legacy['ALT-3'].id}/credit`, {}), 201);
   assert.equal(note.is_legacy, false);
-  ok(await a.put(`/api/invoices/${note.id}`, { invoice_date: '2026-06-05' }));
+  ok(await a.put(`/api/invoices/${note.id}`, { invoice_date: '2026-06-05', items: note.items }));
   ok(await a.post(`/api/invoices/${note.id}/status`, { status: 'sent' }));
   assert.deepEqual(await vat('2026-06'), { 81: [-100, -19], legacy: [] });
   assert.deepEqual((await report('sales-by-client?from=2026-01-01&to=2026-12-31')).rows.map((r) => r.total), [-119]);

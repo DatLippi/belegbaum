@@ -652,11 +652,12 @@ function templateCsv(kind) {
 const describeImport = (kind, csv, headerRow) => describeTable(csv, FIELDS[kind], { required: REQUIRED[kind], headerRow });
 
 /**
- * Rows as `{ field: value }`: with a `mapping` from the assigned columns, otherwise by the known column names.
+ * Rows as `{ field: value }`: with a `mapping` from the assigned columns, otherwise by the known column names. Legacy invoices
+ * always go through the check for required columns: without one for what was paid, settled invoices would be reminded.
  */
 function readRows(kind, { csv, mapping, headerRow }) {
   const given = (v) => v !== undefined && v !== null;
-  if (!given(mapping) && !given(headerRow)) return parseCsv(csv).map((row) => byAlias(row, FIELDS[kind]));
+  if (kind !== 'legacy_invoices' && !given(mapping) && !given(headerRow)) return parseCsv(csv).map((row) => byAlias(row, FIELDS[kind]));
   return mapTable(csv, FIELDS[kind], { mapping, headerRow, required: REQUIRED[kind] }).rows;
 }
 

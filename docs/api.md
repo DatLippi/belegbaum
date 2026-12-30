@@ -89,7 +89,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/email` | Versandeinstellungen, Vorlagen (`is_default`: wird für diese Art automatisch verwendet), Protokoll `log`, `test` |
 | `/api/text-snippets` | Textbausteine; Lesen mit Leserecht für Rechnungen oder Angebote, Ändern nur mit dem Modul `admin` |
 | `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv`, `datev/check` |
-| `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen; Vorlagen `templates/:kind` |
+| `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen, Altbelege (`legacy_invoices`); Vorlagen `templates/:kind` |
 | `/api/attachments` | Hochladen, Liste, `/:id/download`, Löschen |
 | `/api/custom-fields`, `/api/exchange-rates` | Zusatzfelder, Wechselkurse |
 | `/api/api-tokens`, `/api/webhooks` | Tokens; Webhooks mit `events` und Zustellprotokoll `/:id/deliveries` |
@@ -135,7 +135,10 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 - **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400). `POST /api/import/<art>/columns` und
   `POST /api/banks/import/columns` nennen Spalten, Felder und eine vorgeschlagene Zuordnung und speichern nichts. Der Import
   nimmt sie als `mapping` (Feld → Index der Spalte ab 0) und `header_row` entgegen. Ohne `mapping` zählen bei `/api/import`
-  nur die bekannten Spaltennamen, beim Kontoauszug gilt der Vorschlag; fehlen Datum oder Betrag, kommt 400.
+  nur die bekannten Spaltennamen, bei Kontoauszug und Altbelegen gilt der Vorschlag; fehlt eine Pflichtspalte, kommt 400.
+- **Altbelege:** Rechnungen mit `is_legacy` stammen aus einem anderen Programm und entstehen nur über
+  `POST /api/import/legacy_invoices`. `legacy_paid` ist der vorher bezahlte Teil von `amount_paid`, keine Zahlung. PDF, E-Rechnung,
+  Versand und Bearbeiten antworten mit 409; der Status `cancelled` nimmt die Übernahme endgültig zurück.
 - **Kontoauszug:** `POST /api/banks/import` lässt Umsätze aus, die schon gespeichert sind, und nennt sie in `duplicates`;
   `include_duplicates` (Liste der `index`-Werte daraus) liest einzelne trotzdem ein. Die Anfrage darf 8 MB groß sein. `POST /api/banks/auto-match` bucht nur Vorschläge mit `sure`. Passt allein der
   Name und kommen mehrere Rechnungen infrage, bleibt der Umsatz offen.

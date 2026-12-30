@@ -572,7 +572,8 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const issueBtn = $('#btn-issue', container);
   if (issueBtn && !described) issueBtn.onclick = () => toast(at('documents.editor.describe_item'), 'error');
   statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
-  $('#btn-edit', container).onclick = () => {
+  const editBtn = $('#btn-edit', container);
+  if (editBtn) editBtn.onclick = () => {
     if (!depositLocked) location.hash = `#${meta.base}/${d.id}/edit`;
   };
   const delBtn = $('#btn-del', container);

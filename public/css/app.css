@@ -455,6 +455,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 11px; font-weight: 700;
   text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; color: var(--muted); --mark: var(--muted);
 }
+.badge.legacy { margin-left: 8px; }
 .badge::before { content: ""; width: 9px; height: 9px; flex: none; box-sizing: border-box; background: var(--mark); }
 .badge.draft { color: var(--muted); }
 .badge.draft::before { background: transparent; border: 1.5px dashed var(--mark); }

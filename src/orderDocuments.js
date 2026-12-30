@@ -91,7 +91,8 @@ const itemKey = (it) => `${it.product_id || ''}\n${it.description}`;
  * changed after the delivery, the product alone decides. Discounts entered as an item are no goods.
  */
 async function openItems(t, companyId, items, { quote, invoice }) {
-  const deliverable = items.filter((it) => !isDiscountExempt(it) && Number(it.quantity) > 0 && !(Number(it.unit_price) < 0));
+  // The items of a legacy invoice are only its amounts per tax rate (ADR-0018)
+  const deliverable = invoice && invoice.is_legacy ? [] : items.filter((it) => !isDiscountExempt(it) && Number(it.quantity) > 0 && !(Number(it.unit_price) < 0));
   if (!deliverable.length) throw httpError(400, 'The document has no line items that can be delivered.');
   const rows = await t.all(
     `SELECT i.product_id, i.description, SUM(i.quantity) AS quantity

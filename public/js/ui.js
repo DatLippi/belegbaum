@@ -139,7 +139,7 @@ export function statusBadge(status) {
 }
 
 /** Mark of an invoice taken over from another program, for lists next to the number; nothing for all others. */
-export const legacyBadge = (invoice) => (invoice.is_legacy ? html` <span class="badge neutral" title="${at('common.legacy.title')}">${at('common.legacy.badge')}</span>` : '');
+export const legacyBadge = (invoice) => (invoice.is_legacy ? html` <span class="badge neutral legacy" title="${at('common.legacy.title')}">${at('common.legacy.badge')}</span>` : '');
 
 /** At most this many messages at the same time; only one on phones, otherwise they cover dialogs. */
 const TOAST_MAX = 2;

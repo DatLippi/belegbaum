@@ -86,6 +86,13 @@ try {
   probe.client = await api('POST', '/clients', { name: 'XSS-Probe ' + XSS, contact_name: XSS, email: 'xss@probe.example', address1: XSS, city: XSS, notes: XSS });
   probe.product = await api('POST', '/products', { name: 'XSS-Produkt ' + XSS, description: XSS, price: 1 });
   probe.invoice = await api('POST', '/invoices', { client_id: probe.client.id, status: 'sent', items: [item], notes: XSS, terms: XSS });
+  // Taken over from another program: the page has fewer buttons than that of an own invoice
+  const quoted = (s) => `"${s.replaceAll('"', '""')}"`;
+  const takenOver = await api('POST', '/import/legacy_invoices', {
+    csv: `Rechnungsnummer;Kunde;Datum;Brutto;Steuersatz;Bezahlt;Notiz\nLEGACY-${Date.now()};${quoted(probe.client.name)};2026-01-15;119;19;19;${quoted(XSS)}`,
+  });
+  if (!takenOver.created) throw new Error(`XSS probe: legacy invoice → ${JSON.stringify(takenOver)}`);
+  probe.legacy = takenOver.documents[0];
   probe.quote = await api('POST', '/quotes', { client_id: probe.client.id, items: [item], notes: XSS });
   const accepted = await api('POST', '/quotes', { client_id: probe.client.id, items: [item], notes: XSS });
   await api('POST', `/quotes/${accepted.id}/status`, { status: 'approved' });
@@ -142,7 +149,7 @@ try {
     // Settings tabs that load data of their own (instance admin: demo user = first user)
     '/settings?tab=payments', '/settings?tab=snippets', '/settings?tab=email', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',
     // Detail pages of the XSS probe
-    `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`,
+    `/clients/${probe.client.id}`, `/invoices/${probe.invoice.id}`, `/invoices/${probe.invoice.id}/edit`, `/invoices/${probe.legacy.id}`,
     `/quotes/${probe.quote.id}`, `/quotes/${probe.accepted.id}`, `/order-confirmations/${probe.confirmation.id}`, `/delivery-notes/${probe.delivery.id}`, `/projects/${probe.project.id}`, '/search?q=XSS-Probe',
     // Pages before the sign-in (they replace the app shell, hence at the end)
     '/password-forgot', '/password-reset/ungueltiger-token-fuer-den-smoke-test',
@@ -185,7 +192,7 @@ try {
       !view ||
       errorCard ||
       (UI_LOCALE === 'de' && EXPECT[route] && !text.includes(EXPECT[route])) ||
-      /Fehler \d|Error \d|konnte nicht geladen|could not be loaded|is not a function|is not defined|Cannot read properties|TypeError/i.test(text);
+      /Fehler \d|Error \d|konnte nicht geladen|could not be loaded|is not a function|is not defined|Cannot (?:read|set) properties|TypeError/i.test(text);
     const injected = document.querySelector('[data-xss]');
     // Counter-check to the XSS probe: markup or entities as visible text mean double escaping (e.g. a
     // string with markup in an html`` template). The payload itself (`<b …>`) is exempt.
@@ -250,6 +257,7 @@ try {
   }
 
   // Clean up the XSS probe (without influence on the result)
+  await api('POST', `/invoices/${probe.legacy.id}/status`, { status: 'cancelled' }).catch(() => {});
   for (const [url, id] of [
     ['/delivery-notes', probe.delivery.id], ['/order-confirmations', probe.confirmation.id], ['/quotes', probe.accepted.id], ['/payments', probe.payment.payment_id], ['/invoices', probe.invoice.id], ['/quotes', probe.quote.id], ['/tasks', probe.task.id],
     ['/projects', probe.project.id], ['/expenses', probe.expense.id], ['/vendors', probe.vendor.id],

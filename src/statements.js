@@ -47,7 +47,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     pdf.text('Datum', 56, y + 6);
     pdf.text('Beleg', 110, y + 6);
     pdf.text('Vorgang', 210, y + 6);
-    pdf.text('Betrag', 400, y + 6, { width: 60, align: 'right' });
+    pdf.text('Betrag', 380, y + 6, { width: 80, align: 'right' });
     pdf.text('Offen', 465, y + 6, { width: 70, align: 'right' });
     y += 28;
 
@@ -71,8 +71,8 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
       pdf.fillColor(dark);
       pdf.text(deDate(e.date), 56, y);
       pdf.text(String(e.number || ''), 110, y, { width: 95 });
-      pdf.text(e.type, 210, y, { width: 180 });
-      pdf.text(fmt(e.amount, e.cur), 400, y, { width: 60, align: 'right' });
+      pdf.text(e.type, 210, y, { width: 165 });
+      pdf.text(fmt(e.amount, e.cur), 380, y, { width: 80, align: 'right' });
       pdf.text(e.balance ? fmt(e.balance, e.cur) : '–', 465, y, { width: 70, align: 'right' });
       y += 15;
     }
@@ -85,9 +85,9 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     for (const i of invoices) open.set(i.currency || cur, (open.get(i.currency || cur) || 0) + Number(i.balance || 0));
     if (!open.size) open.set(cur, 0);
     pdf.font('Helvetica-Bold').fontSize(12).fillColor(dark);
-    pdf.text('Offener Saldo', 350, y, { width: 120, align: 'right' });
+    pdf.text('Offener Saldo', 330, y, { width: 100, align: 'right' });
     for (const [c, total] of open) {
-      pdf.text(fmt(total, c), 470, y, { width: 75, align: 'right' });
+      pdf.text(fmt(total, c), 435, y, { width: 110, align: 'right' });
       y += 16;
     }
 

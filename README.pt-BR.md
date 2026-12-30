@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:5e9394cac3d2 -->
+<!-- translated-from: README.md sha256:a6dbfb21ea2b -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -52,6 +52,8 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
 - **Pagamentos**: manuais, parciais, a partir de extratos bancários (CAMT.053 ou CSV, com
   sugestões de conciliação que indicam o motivo) e on-line por
   Stripe ou PayPal (**experimental**).
+- **Mudança de outro programa**: as faturas já enviadas entram por CSV com o número original e o que já foi pago.
+  As que estão em aberto podem ser pagas e cobradas, e a receita antiga não é contada duas vezes.
 - **Cobrança de inadimplência** com níveis, taxas e juros de mora.
 - **Despesas e fornecedores**, também recorrentes. Fotografe os recibos com o celular ou receba-os de uma caixa de correio; uma
   lista mostra quais ainda faltam. **Projetos, tarefas e registro de horas**, faturáveis.

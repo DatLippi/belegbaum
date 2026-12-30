@@ -20,9 +20,8 @@ willkommen, siehe [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Funktionen
 
-- **Import von Altbeständen mit Originalnummer und Status.** Heute kommen importierte Rechnungen als Entwurf mit neuer
-  Nummer. Vorher klären, wie solche Belege in DATEV-Export, Umsatzsteuer-Auswertung, Nummernkreis und Archiv zählen,
-  damit nichts doppelt gebucht wird (etwa als eigene Belegart nur für Kundensaldo und Mahnwesen).
+- Altbelege aus einem anderen Programm ([ADR-0018](docs/adr/0018-altbelege-aus-dem-vorgaengerprogramm.md)): auch Gutschriften und
+  Anzahlungen übernehmen und das Original als PDF ablegen.
 - Import von Positionen mit Produktbezug.
 - Rechte je Datensatz (etwa nur eigene Projekte oder Aufgaben).
 - Weitere Zahlungsanbieter (zum Beispiel Mollie) und Bank-Anbindung statt Dateiimport.

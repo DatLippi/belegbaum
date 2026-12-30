@@ -209,7 +209,7 @@ export const exceptions = [
     reason: 'name in the path of an API endpoint',
   },
   {
-    files: ['src/importer.js', 'src/openapi.js'],
+    files: ['src/importer.js', 'src/importValues.js', 'src/openapi.js'],
     kinds: ['string', 'output'],
     words: ['betrag', 'dauer', 'kunden', 'minuten'],
     reason: 'names of columns in the CSV templates',
