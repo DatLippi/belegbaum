@@ -6,6 +6,7 @@ import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
 import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
+import { documentTotals } from '../documentTotals.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 import { bindDiscount, discountField, discountPreview, excludesDiscount, offerText } from '../cashDiscount.js';
 import { orderActions, bindOrderActions, orderCard, orderListLink } from './orderDocuments.js';
@@ -1102,31 +1103,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     }));
   }
 
-  const isExempt = (it) => !!it.deposit_invoice_id || it.discount_exempt === true;
-  /** Mirrors calculateTotals (src/utils.js): document discount only on regular items, not on deposit deductions or dunning fees. */
-  function calc(list) {
-    const norm = list.concat(depositLines).map((it) => {
-      const q = Number(it.quantity) || 0;
-      const p = Number(it.unit_price) || 0;
-      const net = q * p * (1 - (Number(it.discount) || 0) / 100);
-      return { ...it, tax_rate: Number(it.tax_rate) || 0, line_total: Math.round(net * 100) / 100 };
-    });
-    const subtotal = norm.reduce((s, it) => s + it.line_total, 0);
-    const base = Math.round(norm.reduce((s, it) => s + (isExempt(it) ? 0 : it.line_total), 0) * 100) / 100;
-    const isAmount = Number($('#f-disc-type', container).value) === 1;
-    const disc = Number($('#f-discount', container).value) || 0;
-    const discount_total =
-      base > 0 ? Math.round((isAmount ? Math.max(0, Math.min(disc, base)) : base * (disc / 100)) * 100) / 100 : 0;
-    const factor = base > 0 ? (base - discount_total) / base : 1;
-    const tax_total = norm.reduce((s, it) => s + it.line_total * (isExempt(it) ? 1 : factor) * (it.tax_rate / 100), 0);
-    return {
-      items: norm,
-      subtotal: Math.round(subtotal * 100) / 100,
-      discount_total: Math.round(discount_total * 100) / 100,
-      tax_total: Math.round(tax_total * 100) / 100,
-      total: Math.round((subtotal - discount_total + tax_total) * 100) / 100,
-    };
-  }
+  /** Totals of the form, with the deposit deductions of a final invoice. */
+  const calc = (list) => documentTotals(list.concat(depositLines), Number($('#f-discount', container).value) || 0, Number($('#f-disc-type', container).value) === 1);
 
   function showDiscount(/** @type {ReturnType<typeof calc>} */ { total, items }, cur) {
     const hint = $('#cd-hint', container);

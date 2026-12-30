@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { isDiscountExempt } = require('./utils');
+const { taxGroups } = require('./utils');
 const { serviceDates } = require('./serviceDate');
 const { einvoiceTerms } = require('./cashDiscount');
 
@@ -182,41 +182,19 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
  * with a negative net amount; this corrects net and tax of the deposit per tax rate
  * (§ 14 Abs. 5 UStG). BT-113 (PrepaidAmount) is deliberately NOT used – it only reduces the
  * amount payable, not the tax, and would count the deposit already deducted twice.
- * Limitation: tax is rounded per rate; with a document discount and odd amounts, BT-112
- * may differ from the stored invoice total by one cent.
+ * The amounts per rate are those of `calculateTotals()`. Only invoices up to version 0.13.1 with several tax rates can have a
+ * stored total that differs from BT-112 by one cent.
  */
 function xrechnungTotals(invoice, items) {
-  const groups = new Map();
-  for (const it of items) {
-    const rate = Number(it.tax_rate) || 0;
-    const g = groups.get(rate) || { rate, net: 0, eligible: 0, allowance: 0 };
-    const net = Number(it.line_total) || 0;
-    g.net += net;
-    if (!isDiscountExempt(it)) g.eligible += net;
-    groups.set(rate, g);
-  }
-  const list = [...groups.values()];
-  const discountTotal = r2(invoice.discount_total);
-  const eligibleSum = list.reduce((s, g) => s + Math.max(0, g.eligible), 0);
-  if (discountTotal > 0 && eligibleSum > 0) {
-    let rest = discountTotal;
-    const withBase = list.filter((g) => g.eligible > 0);
-    withBase.forEach((g, i) => {
-      g.allowance = i === withBase.length - 1 ? r2(rest) : r2((discountTotal * g.eligible) / eligibleSum);
-      rest = r2(rest - g.allowance);
-    });
-  }
-  for (const g of list) {
-    g.net = r2(g.net);
-    g.taxable = r2(g.net - g.allowance);
-    g.tax = r2((g.taxable * g.rate) / 100);
-  }
+  const list = taxGroups(items, invoice.discount_total);
   const lineSum = r2(list.reduce((s, g) => s + g.net, 0));
-  const allowanceSum = r2(list.reduce((s, g) => s + g.allowance, 0));
-  const taxExclusive = r2(lineSum - allowanceSum);
+  // The share of a rate with a negative sum increases the amount: a charge (BG-21), as allowances must not be negative
+  const allowanceSum = r2(list.reduce((s, g) => s + Math.max(0, g.allowance), 0));
+  const chargeSum = r2(list.reduce((s, g) => s + Math.max(0, -g.allowance), 0));
+  const taxExclusive = r2(lineSum - allowanceSum + chargeSum);
   const taxTotal = r2(list.reduce((s, g) => s + g.tax, 0));
   const taxInclusive = r2(taxExclusive + taxTotal);
-  return { groups: list, lineSum, allowanceSum, taxExclusive, taxTotal, taxInclusive, payable: taxInclusive };
+  return { groups: list, lineSum, allowanceSum, chargeSum, taxExclusive, taxTotal, taxInclusive, payable: taxInclusive };
 }
 
 /** Identifier of XRechnung 3.0 (BT-24) as the KoSIT test catalogue expects it (BR-DE-21). */
@@ -436,13 +414,13 @@ function xrechnung(invoice, company, client, items) {
 
   // Document discount per tax rate as an allowance at document level (BG-20)
   const allowances = totals.groups
-    .filter((g) => g.allowance > 0)
+    .filter((g) => g.allowance)
     .map(
       (g) => `
   <cac:AllowanceCharge>
-    <cbc:ChargeIndicator>false</cbc:ChargeIndicator>
+    <cbc:ChargeIndicator>${g.allowance < 0}</cbc:ChargeIndicator>
     <cbc:AllowanceChargeReason>Rabatt</cbc:AllowanceChargeReason>
-    <cbc:Amount currencyID="${currency}">${amt(g.allowance)}</cbc:Amount>
+    <cbc:Amount currencyID="${currency}">${amt(Math.abs(g.allowance))}</cbc:Amount>
     ${taxCategoryXml(g.rate, false)}
   </cac:AllowanceCharge>`
     )
@@ -540,7 +518,7 @@ function xrechnung(invoice, company, client, items) {
     <cbc:TaxExclusiveAmount currencyID="${currency}">${amt(totals.taxExclusive)}</cbc:TaxExclusiveAmount>
     <cbc:TaxInclusiveAmount currencyID="${currency}">${amt(TAX_EXEMPTION[mode] ? totals.taxExclusive : totals.taxInclusive)}</cbc:TaxInclusiveAmount>${
       totals.allowanceSum > 0 ? `\n    <cbc:AllowanceTotalAmount currencyID="${currency}">${amt(totals.allowanceSum)}</cbc:AllowanceTotalAmount>` : ''
-    }
+    }${totals.chargeSum > 0 ? `\n    <cbc:ChargeTotalAmount currencyID="${currency}">${amt(totals.chargeSum)}</cbc:ChargeTotalAmount>` : ''}
     <cbc:PayableAmount currencyID="${currency}">${amt(TAX_EXEMPTION[mode] ? totals.taxExclusive : totals.payable)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>${lines}
 </${root}>`;

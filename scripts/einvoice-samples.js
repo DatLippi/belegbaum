@@ -63,6 +63,10 @@ const cases = {
       { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
     ],
   },
+  // Rounded per rate the VAT is 1.90 + 0.70 = 2.60; rounded once over both rates it would be 2.61
+  'steuer-je-satz-gerundet': { invoice: { ...base, number: 'RE-1030', total: 22.68 }, items: [line('Reinigung', 1, 10.02, 19), line('Broschüre', 1, 10.06, 7)] },
+  // The return has another tax rate: its share of the discount is a charge (BG-21)
+  'rabatt-mit-ruecknahme': { invoice: { ...base, number: 'RE-1031', discount_total: 8, total: 87.84 }, items: [line('Reinigung', 1, 100, 19), line('Rücknahme Fachbuch', -1, 20, 7)] },
   // Service period (BG-14) instead of a delivery date
   leistungszeitraum: { invoice: { ...base, number: 'RE-1016', po_number: 'PO-4712', service_from: '2026-08-01', service_to: '2026-08-31', discount_total: 20 }, items: [line('Wartung August', 1, 250, 19)] },
   anzahlung: { invoice: { ...base, service_from: null, service_to: null, number: 'RE-1003', is_deposit: true }, items: [line('Anzahlung 30 % auf Angebot AN-12', 1, 900, 19)] },

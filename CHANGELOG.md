@@ -6,6 +6,28 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- [`docs/musterbetrieb.md`](docs/musterbetrieb.md): an invented business with about 270 transactions in one year, calculated by hand with
+  the official source of every rule. A test enters the year through the API and compares dashboard, reports, VAT figures, cash basis
+  overview, cash book and DATEV export with it to the cent.
+
+### Fixed
+
+- Invoices and quotes with several tax rates: the VAT is rounded per rate, and the total is the sum of these amounts, as the PDF and the e-invoice
+  already showed them. Before, the total was rounded once over all rates, so about one in four such documents could be a cent off
+  its own VAT lines. Issued invoices keep their amounts, also when you correct a note
+  on them. Quotes and drafts are calculated the new way the next time you save them. In reports, the VAT of an older invoice with a document
+  discount and several rates can move by a cent; it now matches its e-invoice.
+- Cash basis overview (preview): a dunning fee added after a part payment no longer changes how the earlier payment is split. Before, a few
+  euros moved between revenue, VAT and other income, in some cases also in the year before. Part payments cover the invoice first and the
+  fee last, as in the VAT return. If you charged a fee on a partly paid invoice, compare the figures with those you have already used.
+- Cash discount on an invoice with a dunning fee: the discount reduces only the supply, the fee counts in full, in the cash basis overview and in the
+  VAT return on receipts.
+- A dunning fee adds one line and exactly its amount to the invoice. Before, all other lines were calculated again from the rounded unit price, which
+  could change them for unit prices with three or more decimals.
+- E-invoice with a document discount and a return at another tax rate: the discount is spread as on the invoice, so both have the same total.
+
 ## 0.13.1 – beta (2026-12-30)
 
 ### Added

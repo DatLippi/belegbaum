@@ -99,6 +99,12 @@ test('calculateTotals: mixed rates with a document discount and deductions per r
   assert.equal(r.total, round2(1200 - 120 - 540 + 85.5 + 6.3));
 });
 
+test('calculateTotals: the discount is spread in proportion, also over a rate with a negative sum', () => {
+  const r = utils.calculateTotals([{ quantity: 1, unit_price: 100, tax_rate: 19 }, { quantity: -1, unit_price: 20, tax_rate: 7 }], 10);
+  assert.deepEqual(r.tax_breakdown, [{ rate: 19, net: 90, tax: 17.1 }, { rate: 7, net: -18, tax: -1.26 }]);
+  assert.deepEqual([r.discount_total, r.tax_total, r.total], [8, 15.84, 87.84]);
+});
+
 test('calculateTotals: no (negative) discount with a total ≤ 0', () => {
   const r = utils.calculateTotals([{ quantity: -1, unit_price: 100, tax_rate: 19 }], 50, true);
   assert.equal(r.discount_total, 0);

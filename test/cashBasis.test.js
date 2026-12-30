@@ -23,7 +23,7 @@ function invoice(items, { discount = 0, ...extra } = {}) {
   const calc = calculateTotals(items.map((i) => ({ quantity: 1, ...i })), discount, false);
   const id = nextId++;
   return {
-    invoice: { id, number: `RE-${id}`, invoice_type: 'invoice', exchange_rate: 1, currency: 'EUR', tax_mode: 'standard', invoice_date: '2026-06-01', discount_total: calc.discount_total, ...extra },
+    invoice: { id, number: `RE-${id}`, invoice_type: 'invoice', exchange_rate: 1, currency: 'EUR', tax_mode: 'standard', invoice_date: '2026-06-01', discount_total: calc.discount_total, total: calc.total, ...extra },
     items: calc.items,
     total: calc.total,
   };
@@ -60,6 +60,37 @@ test('several tax rates and a discount: a half payment contains half of everythi
   assert.equal(doc.total, 1552.5);
   const r = report(regular, [pay(doc, 776.25, '2026-06-10')]);
   assert.deepEqual(amounts(r.income), { 112: 675, 140: 101.25 });
+});
+
+test('a dunning fee added later leaves the payments before it unchanged, also those of the year before', () => {
+  // 200 + 38 VAT, half of it paid in December; the fee of 5 comes in January, the rest with the fee in February
+  const fee = { unit_price: 5, tax_rate: 0, discount_exempt: true };
+  const doc = invoice([{ unit_price: 200, tax_rate: 19 }, fee], { invoice_date: '2025-11-02' });
+  const payments = [pay(doc, 119, '2025-12-01'), pay(doc, 124, '2026-02-01')];
+  assert.deepEqual(amounts(report(regular, payments, [], 2025).income), { 112: 100, 140: 19 });
+  assert.deepEqual(amounts(report(regular, payments, [], 2026).income), { 112: 100, 103: 5, 140: 19 });
+});
+
+test('cash discount on an invoice with a dunning fee: the discount reduces the supply, the fee is paid in full', () => {
+  // 100 + 19 VAT + fee 5 = 124; 2 % of 119 = 2.38 (2.00 + 0.38), paid 121.62 = 98.00 + 18.62 + 5.00
+  const doc = invoice([{ unit_price: 100, tax_rate: 19 }, { unit_price: 5, tax_rate: 0, discount_exempt: true }]);
+  assert.deepEqual(amounts(report(regular, [{ ...pay(doc, 121.62, '2026-07-01'), cash_discount: 2.38 }]).income), { 112: 98, 103: 5, 140: 18.62 });
+});
+
+test('dunning fee on an invoice from version 0.13.1: its stored total counts, not the one of its tax rates', () => {
+  // 10.02 at 19 % and 10.06 at 7 %: rates 1.90 + 0.70 = 22.68, stored 22.69. The last cent belongs to the supply, not to the fee
+  const doc = invoice([{ unit_price: 10.02, tax_rate: 19 }, { unit_price: 10.06, tax_rate: 7 }, { unit_price: 5, tax_rate: 0, discount_exempt: true }], { total: 27.69, invoice_date: '2025-11-02' });
+  const payments = [pay(doc, 22.69, '2025-12-01'), pay(doc, 5, '2026-02-01')];
+  assert.deepEqual(amounts(report(regular, payments, [], 2025).income), { 112: 20.09, 140: 2.6 });
+  assert.deepEqual(amounts(report(regular, payments, [], 2026).income), { 103: 5 });
+  // Cash discount 0.45, paid 27.24: the fee stays 5.00
+  assert.equal(amounts(report(regular, [{ ...pay(doc, 27.24, '2026-02-01'), cash_discount: 0.45 }]).income)[103], 5);
+});
+
+test('foreign currency with dunning fee and cash discount: the fee is not reduced by rounding', () => {
+  // 1765 + fee 40, discount 35.30, paid 1769.70 at 1.0998 = 1946.32 = 1902.32 + 44.00
+  const doc = invoice([{ unit_price: 1765, tax_rate: 0 }, { unit_price: 40, tax_rate: 0, discount_exempt: true }], { currency: 'USD', exchange_rate: 1.0998, tax_mode: 'reverse_charge' });
+  assert.deepEqual(amounts(report(regular, [{ ...pay(doc, 1769.7, '2026-07-01'), cash_discount: 35.3 }]).income), { 103: 1902.32 + 44 });
 });
 
 test('without VAT: line 16 (reverse charge, export, items at 0 %)', () => {

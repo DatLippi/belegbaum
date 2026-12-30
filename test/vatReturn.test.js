@@ -282,6 +282,13 @@ test('a document without a code is named in the period where it is missing', () 
   assert.deepEqual(report(supplies, '2026-02', [deposit]).skipped, []);
 });
 
+test('cash discount and dunning fee on receipts: the fee is no part of the consideration', () => {
+  // 1000 + 190 VAT + fee 40 = 1230; 2 % of 1190 = 23.80 (20 + 3.80), paid 1206.20 = 980 + 186.20 + 40
+  const doc = invoice([...at19(1000), { unit_price: 40, tax_rate: 0, discount_exempt: true }], { payments: [['2026-04-02', 1206.2, 23.8]] });
+  const [entry] = report(receipts, '2026-04', [doc]).entries;
+  assert.deepEqual([entry.code, entry.net, entry.tax], ['81', 980, 186.2]);
+});
+
 test('a dunning fee added later leaves the periods before it unchanged and is paid last', () => {
   const fee = { unit_price: 40, tax_rate: 0, discount_exempt: true };
   const before = invoice(at19(1000), { payments: [['2026-04-02', 595]] });

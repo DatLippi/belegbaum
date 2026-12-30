@@ -129,11 +129,11 @@ function facturxXml(invoice, company, client, items) {
 
   // Document discount per tax rate as an allowance at document level (BG-20)
   const allowances = totals.groups
-    .filter((g) => g.allowance > 0)
+    .filter((g) => g.allowance)
     .map((g) => {
       const c = taxCategory(mode, g.rate);
       return `
-      <ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>${amt(g.allowance)}</ram:ActualAmount><ram:Reason>Rabatt</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>${c.id}</ram:CategoryCode><ram:RateApplicablePercent>${amt(c.rate)}</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge>`;
+      <ram:SpecifiedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>${g.allowance < 0}</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>${amt(Math.abs(g.allowance))}</ram:ActualAmount><ram:Reason>Rabatt</ram:Reason><ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>${c.id}</ram:CategoryCode><ram:RateApplicablePercent>${amt(c.rate)}</ram:RateApplicablePercent></ram:CategoryTradeTax></ram:SpecifiedTradeAllowanceCharge>`;
     });
 
   // Payment instruction (BG-16): transfer to the company's IBAN; none for credit notes
@@ -204,6 +204,8 @@ function facturxXml(invoice, company, client, items) {
       <ram:InvoiceCurrencyCode>${currency}</ram:InvoiceCurrencyCode>${payment}${tradeTaxes.join('')}${billingPeriod}${allowances.join('')}${terms}
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${amt(totals.lineSum)}</ram:LineTotalAmount>${
+          totals.chargeSum > 0 ? `\n        <ram:ChargeTotalAmount>${amt(totals.chargeSum)}</ram:ChargeTotalAmount>` : ''
+        }${
           totals.allowanceSum > 0 ? `\n        <ram:AllowanceTotalAmount>${amt(totals.allowanceSum)}</ram:AllowanceTotalAmount>` : ''
         }
         <ram:TaxBasisTotalAmount>${amt(totals.taxExclusive)}</ram:TaxBasisTotalAmount>

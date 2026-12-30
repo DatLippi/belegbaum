@@ -33,7 +33,7 @@
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
-const { FEE, documentGroups, splitAmount } = require('./taxReport');
+const { FEE, documentGroups, splitAmount, splitPaid } = require('./taxReport');
 const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
@@ -150,28 +150,17 @@ function fieldCode(company, invoice, rate) {
 }
 
 /**
- * What `paid` consists of. It covers the supplies first and a dunning fee last: a fee that is added later must not change
- * the figures of a period that has been filed.
- */
-function splitPaid(groups, factor, paid) {
-  const supplies = new Map([...groups].filter(([rate]) => rate !== FEE));
-  const owed = [...supplies.values()].reduce((s, g) => s + g.net + g.tax, 0);
-  const amount = paid * factor;
-  if (supplies.size === groups.size || owed < 0.005 || amount > owed + groups.get(FEE).net + 0.005) return splitAmount(groups, factor, paid);
-  if (amount <= owed) return splitAmount(supplies, factor, paid);
-  return [...splitAmount(supplies, 1, owed), { rate: FEE, net: round(amount - owed), tax: 0 }];
-}
-
-/**
  * Share of every rate in the payments, as the difference between everything paid after and before each one. `paidBefore` was
  * paid on a legacy invoice before the take-over.
  */
-function paymentShares(groups, factor, payments, paidBefore = 0) {
+function paymentShares(doc, payments, paidBefore = 0) {
   let paid = round(paidBefore);
-  let before = new Map(paid ? splitPaid(groups, factor, paid).map((s) => [s.rate || 0, s]) : []);
+  let before = new Map(paid ? splitPaid(doc, paid).map((s) => [s.rate || 0, s]) : []);
+  let discount = 0;
   return payments.map((p) => {
     paid = round(paid + Number(p.amount));
-    const after = new Map(splitPaid(groups, factor, paid).map((s) => [s.rate || 0, s]));
+    discount = round(discount + Number(p.cash_discount || 0));
+    const after = new Map(splitPaid(doc, paid, discount).map((s) => [s.rate || 0, s]));
     const shares = new Map([...after].map(([rate, s]) => {
       const b = before.get(rate) || { net: 0, tax: 0 };
       return [rate, { net: round(s.net - b.net), tax: round(s.tax - b.tax) }];
@@ -201,8 +190,9 @@ function invoiceEntries(company, invoice) {
   const supply = supplyDay(invoice);
   // A method that ended or began in between: a supply is taxed under the method of its own day, never twice (§ 20 sentence 3)
   const methodDay = (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
-  const { groups, factor } = documentGroups(invoice, items);
-  const paid = paymentShares(groups, factor, payments, invoice.legacy_paid);
+  const doc = documentGroups(invoice, items);
+  const { groups, factor } = doc;
+  const paid = paymentShares(doc, payments, invoice.legacy_paid);
   const noDiscount = new Map([...groups].filter(([rate]) => rate !== FEE));
   const unusable = foreign(company, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
@@ -380,7 +370,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
 }
 
 /** Invoices `i` with items and payments, for a deposit its final invoice, for a credit note the invoice it corrects. */
-const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total,
+const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total, i.total,
          i.currency, i.tax_mode, i.is_legacy, i.legacy_paid, i.legacy_since, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
          CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
          CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
