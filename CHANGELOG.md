@@ -6,6 +6,16 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Changed
+
+- The demo data from `npm run seed` shows a year of a small business: 19 invoices in the order of their numbers, one of them overdue,
+  expenses with receipts, and a filled archive. Before, two months had figures, most of the money was overdue and the archive was empty.
+
+### Fixed
+
+- Demo data: a service for a German client was invoiced without VAT, and the client in Switzerland was charged German VAT. Now
+  only the client in Austria gets invoices with reverse charge. The numbers no longer depend on the year in which the seed runs.
+
 ## 0.13.1 – beta (2026-12-30)
 
 ### Added

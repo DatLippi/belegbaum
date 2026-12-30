@@ -68,7 +68,7 @@ check "Create invoice" "true" "$([ -n "$inv_id" ] && echo true || echo false)"
 code=$(curl -s -o /dev/null -w "%{http_code}" -b "$JAR" "$BASE/api/invoices/$inv_id/pdf")
 check "Invoice PDF" 200 "$code"
 
-# XRechnung: the demo invoice RE-2026-0001 has all mandatory details (master data from the demo data)
+# XRechnung: the first demo invoice has all mandatory details (master data from the demo data)
 valid=$(curl -s -b "$JAR" "$BASE/api/invoices/1/xrechnung/check" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).data.valid))")
 check "XRechnung check of the demo invoice" "true" "$valid"
 xr=$(curl -s -b "$JAR" "$BASE/api/invoices/1/xrechnung" | grep -c "urn:xeinkauf.de:kosit:xrechnung_3.0")
@@ -78,8 +78,11 @@ zf=$(curl -s -b "$JAR" "$BASE/api/invoices/1/pdf" | grep -ac "/UF (factur-x.xml)
 check "ZUGFeRD PDF (factur-x.xml embedded)" "1" "$zf"
 # Receive an e-invoice: read our own XRechnung as an incoming invoice (preview only, stores nothing)
 curl -s -b "$JAR" "$BASE/api/invoices/1/xrechnung" -o "$XR"
+# Its number contains the year of the demo data, so ask for it instead of expecting a fixed one
+number=$(curl -s -b "$JAR" "$BASE/api/invoices/1" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).data.number))")
+check "Number of the demo invoice (RE-<year>-0001)" true "$([[ "$number" =~ ^RE-20[0-9]{2}-0001$ ]] && echo true || echo false)"
 imported=$(curl -s -b "$JAR" -F "file=@$XR" "$BASE/api/expenses/einvoice?dry_run=1" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).data.invoice.number))")
-check "Read e-invoice (preview)" "RE-2026-0001" "$imported"
+check "Read e-invoice (preview)" "$number" "$imported"
 
 # Partial payment -> status partial
 total=$(echo "$resp" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).data.total))")
