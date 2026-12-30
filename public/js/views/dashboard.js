@@ -18,15 +18,20 @@ export async function renderDashboard(container, ctx) {
   const k = d.kpis;
   // The server returns key figures without a read right as null (see d.hidden)
   const km = (v) => (v == null ? '–' : money(v, cur));
-  const maxBar = Math.max(1, ...d.revenueByMonth.map((m) => Math.max(m.revenue, m.expenses)));
+  const maxBar = Math.max(1, ...d.revenueByMonth.map((m) => Math.max(m.revenue || 0, m.expenses || 0)));
 
+  // A series without a read right is null in every month: no bars, no amount, no legend entry
+  const series = ['revenue', 'expenses'].filter((s) => d.revenueByMonth.some((m) => m[s] != null));
+  const only = series.length === 1 ? `_${series[0]}` : '';
+  const barTitle = (m) => at(`dashboard.chart.bar_title${only}`, { month: monthLabel(m.month), revenue: money(m.revenue, cur), expenses: money(m.expenses, cur) });
+  const barClass = { revenue: 'bar', expenses: 'bar exp' };
+  const dotClass = { revenue: 'dot', expenses: 'dot exp' };
   const bars = d.revenueByMonth
     .map(
       (m) => html`
-      <div class="bar-col" title="${at('dashboard.chart.bar_title', { month: monthLabel(m.month), revenue: money(m.revenue, cur), expenses: money(m.expenses, cur) })}">
+      <div class="bar-col" title="${barTitle(m)}">
         <div class="bar-pair">
-          <div class="bar" style="height:${Math.round((m.revenue / maxBar) * 100)}%"></div>
-          <div class="bar exp" style="height:${Math.round((m.expenses / maxBar) * 100)}%"></div>
+          ${series.map((s) => html`<div class="${barClass[s]}" style="height:${Math.round((m[s] / maxBar) * 100)}%"></div>`)}
         </div>
         <div class="lbl">${monthLabel(m.month).split(' ')[0]}</div>
       </div>`
@@ -118,15 +123,14 @@ export async function renderDashboard(container, ctx) {
 
     <div class="dash-grid mt-16">
       <div class="dash-col dash-main">
-        <div class="card card-pad">
-          <div class="section-title"><h2>${at('dashboard.chart.title')}</h2></div>
+        ${series.length ? html`<div class="card card-pad">
+          <div class="section-title"><h2>${at(`dashboard.chart.title${only}`)}</h2></div>
           <div class="bars">${bars}</div>
           <div class="bar-legend">
-            <span><span class="dot"></span>${at('dashboard.chart.revenue')}</span>
-            <span><span class="dot exp"></span>${at('dashboard.chart.expenses')}</span>
+            ${series.map((s) => html`<span><span class="${dotClass[s]}"></span>${at(`dashboard.chart.${s}`)}</span>`)}
           </div>
-          <p class="muted mt-16 mb-0" style="max-width:75ch">${at('dashboard.chart.hint')}</p>
-        </div>
+          <p class="muted mt-16 mb-0" style="max-width:75ch">${at(`dashboard.chart.hint${only}`)}</p>
+        </div>` : ''}
         <div class="card card-pad">
           <div class="section-title"><h2>${at('dashboard.recent.title')}</h2>${can('invoices', 'write') ? html`<a href="#/invoices/new" class="btn primary sm">${icon('plus')} ${at('dashboard.recent.new')}</a>` : ''}</div>
           <div class="table-wrap"><table class="stack"><thead><tr><th>${at('dashboard.th_number')}</th><th>${at('common.field.client')}</th><th>${at('common.field.date')}</th><th>${at('common.field.status')}</th><th class="num">${at('dashboard.th_total')}</th></tr></thead>

@@ -757,8 +757,8 @@ const schemas = {
       },
       revenueByMonth: {
         type: 'array',
-        description: 'The last 12 months, starting no later than January of the current year',
-        items: { type: 'object', properties: { month: { type: 'string', example: '2026-10' }, revenue: { type: 'number' }, expenses: { type: 'number' } } },
+        description: 'The last 12 months, starting no later than January of the current year. A series is `null` in every month without the read rights it needs: `reports` for both, plus `invoices` and `payments` for `revenue` and `expenses` for `expenses`',
+        items: { type: 'object', properties: { month: { type: 'string', example: '2026-10' }, revenue: { type: 'number', nullable: true }, expenses: { type: 'number', nullable: true } } },
       },
       recentInvoices: {
         type: 'array',
@@ -1284,6 +1284,11 @@ paths['/api/payments'].post.description =
   'With `invoice_id` the payment is allocated to exactly this invoice; without `invoice_id` the server spreads the amount across the ' +
   'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
   '`GET /api/payments` returns the payments created.';
+paths['/api/payments/{id}'].put.description =
+  '`invoice_id` moves the payment to another invoice of the client, `null` takes it off its invoice; it then counts as money received in the ' +
+  'company currency. Sign and exchange rate of a payment come from its document, so these changes are refused with 409: a refund off its ' +
+  'credit note or to an invoice, a payment from an invoice to a credit note, a payment to an invoice in another currency, and taking a payment ' +
+  'off an invoice in a foreign currency or with an exchange rate other than 1. Delete such a payment and record it again.';
 paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
 
 /* --- Cash book --- */

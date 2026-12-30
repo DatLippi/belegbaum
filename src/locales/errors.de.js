@@ -621,6 +621,12 @@ const MESSAGES = {
   'The invitation has expired – please request a new one.': 'Die Einladung ist abgelaufen – bitte eine neue anfordern.',
   'The invoice already deducts a deposit of {0} {1} – check whether the deposit invoice has already been recorded as an expense.':
     'Die Rechnung verrechnet bereits {0} {1} Anzahlung – prüfen, ob die Anzahlungsrechnung schon als Ausgabe erfasst ist.',
+  'The payment is a refund on credit note “{0}” and would otherwise count as income. It can only be moved to another credit note. If it was recorded by mistake, delete it.':
+    'Die Zahlung ist eine Rückzahlung zur Gutschrift „{0}“ und würde sonst als Einnahme zählen. Du kannst sie nur einer anderen Gutschrift zuordnen. Wurde sie versehentlich erfasst, lösche sie.',
+  'The payment is money received on invoice “{0}” and would count as a refund on a credit note. If it was recorded by mistake, delete it.':
+    'Die Zahlung ist ein Geldeingang zur Rechnung „{0}“ und würde auf einer Gutschrift als Rückzahlung zählen. Wurde sie versehentlich erfasst, lösche sie.',
+  'The currency ({0}) and exchange rate of the payment come from invoice “{1}”. It can only be moved to another invoice in the same currency. If it was recorded by mistake, delete it.':
+    'Währung ({0}) und Wechselkurs der Zahlung stammen aus der Rechnung „{1}“. Du kannst sie nur einer anderen Rechnung in derselben Währung zuordnen. Wurde sie versehentlich erfasst, lösche sie.',
   'The invoice belongs to a different client.': 'Die Rechnung gehört zu einem anderen Kunden.',
   'The invoice is not open.': 'Die Rechnung ist nicht offen.',
   'The invoice recipient has the VAT ID {0} – not that of your company.': 'Rechnungsempfänger hat die USt-IdNr. {0} – nicht die deiner Firma.',

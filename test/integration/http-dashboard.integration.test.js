@@ -131,6 +131,6 @@ test('without read rights: key figures null, lists empty, areas in hidden', opts
   assert.deepEqual(d.statusCounts, []);
   assert.deepEqual(d.topClients, []);
   assert.deepEqual(d.recentInvoices, []);
-  assert.ok(d.revenueByMonth.every((r) => r.revenue === 0 && r.expenses === 0));
+  assert.ok(d.revenueByMonth.every((r) => r.revenue === null && r.expenses === null));
   assert.deepEqual([...d.hidden].sort(), ['expenses', 'invoices', 'reports']);
 });

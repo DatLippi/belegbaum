@@ -97,10 +97,11 @@ router.get('/', async (req, res) => {
   const revMap = Object.fromEntries((revRows || []).map((r) => [r.m, r.v]));
   const showRevenue = canRep && canRev;
   const showExpenses = canRep && canExp;
+  // null, not 0: a hidden figure must not look like a month without money
   const revenueByMonth = months.map((m) => ({
     month: m,
-    revenue: round((showRevenue && revMap[m]) || 0),
-    expenses: round((showExpenses && expMap[m]) || 0),
+    revenue: showRevenue ? round(revMap[m] || 0) : null,
+    expenses: showExpenses ? round(expMap[m] || 0) : null,
   }));
   const statusCounts = (byStatus || []).map(({ status, count, total }) => ({ status, count, total }));
   const drafts = (byStatus || []).find((r) => r.status === 'draft');

@@ -131,6 +131,58 @@ test('a payment without an invoice counts, one of another company does not', opt
   assert.deepEqual(await receipts(), { chart: { [months[6]]: 80 }, total: 80 });
 });
 
+test('a refund cannot be taken off its credit note, only moved to another one or deleted', opts, async () => {
+  const inv = await invoice(500, `${months[5]}-10`);
+  await pay(inv, 500, `${months[6]}-10`);
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }), 200);
+  const { payment_id: id } = await pay(credit, 500, `${months[8]}-10`);
+  const before = await receipts();
+  for (const none of [null, '', 0]) {
+    const res = await a.put(`/api/payments/${id}`, { invoice_id: none });
+    assert.equal(res.status, 409);
+    assert.match(res.data.error, /Rückzahlung zur Gutschrift/);
+  }
+  // Moving must not change the sign either, in both directions
+  const open = await invoice(500, `${months[7]}-10`);
+  assert.equal((await a.put(`/api/payments/${id}`, { invoice_id: open.id })).status, 409);
+  const { payment_id: received } = await pay(open, 100, `${months[8]}-11`);
+  assert.equal((await a.put(`/api/payments/${received}`, { invoice_id: credit.id })).status, 409);
+  assert.equal((await a.del(`/api/payments/${received}`)).status, 200);
+  assert.equal((await db.get('SELECT invoice_id FROM payments WHERE id=?', id)).invoice_id, credit.id);
+  assert.deepEqual(await receipts(), before);
+  ok(await a.put(`/api/payments/${id}`, { notes: 'x' }), 200);
+
+  // Taken off by an earlier version: assigning it again corrects the figures
+  await db.run('UPDATE payments SET invoice_id=NULL WHERE id=?', id);
+  assert.equal((await receipts()).total, 1000);
+  ok(await a.put(`/api/payments/${id}`, { notes: 'still possible' }), 200);
+  ok(await a.put(`/api/payments/${id}`, { invoice_id: credit.id }), 200);
+  assert.deepEqual(await receipts(), before);
+  assert.equal((await a.del(`/api/payments/${id}`)).status, 200);
+  assert.equal((await receipts()).total, 500);
+});
+
+test('a payment cannot be taken off an invoice with a foreign currency or an exchange rate', opts, async () => {
+  for (const extra of [{ currency: 'USD', exchange_rate: 0.5 }, { currency: 'USD' }, { exchange_rate: 0.5 }]) {
+    const { payment_id: id } = await pay(await invoice(200, `${months[4]}-01`, extra), 200, `${months[4]}-10`);
+    const before = await receipts();
+    const res = await a.put(`/api/payments/${id}`, { invoice_id: null });
+    assert.equal(res.status, 409, JSON.stringify(extra));
+    assert.match(res.data.error, /Wechselkurs/);
+    const other = await invoice(200, `${months[4]}-02`, extra.currency ? {} : { currency: 'USD', exchange_rate: 0.5 });
+    assert.equal((await a.put(`/api/payments/${id}`, { invoice_id: other.id })).status, 409);
+    assert.deepEqual(await receipts(), before);
+  }
+});
+
+test('a payment moves between invoices in the same currency and takes the rate of the new one', opts, async () => {
+  const { payment_id: id } = await pay(await invoice(200, `${months[4]}-01`, { currency: 'USD', exchange_rate: 0.5 }), 200, `${months[4]}-10`);
+  const other = await invoice(200, `${months[4]}-02`, { currency: 'USD', exchange_rate: 0.8 });
+  ok(await a.put(`/api/payments/${id}`, { invoice_id: other.id }), 200);
+  assert.deepEqual(await receipts(), { chart: { [months[4]]: 160 }, total: 160 });
+});
+
 test('revenue needs the read right for payments', opts, async () => {
   await pay(await invoice(100, `${months[10]}-01`), 100, `${months[10]}-05`);
   const company = await db.get("SELECT id FROM companies WHERE name='Months'");
@@ -141,7 +193,7 @@ test('revenue needs the read right for payments', opts, async () => {
   const d = (await v.get('/api/dashboard')).data.data;
   assert.equal(d.kpis.totalRevenue, null);
   assert.equal(d.kpis.revenueMonth, null);
-  assert.deepEqual(nonZero(d.revenueByMonth), {});
+  assert.ok(d.revenueByMonth.every((r) => r.revenue === null && r.expenses === 0), 'hidden revenue is not zero, expenses stay');
   assert.equal(d.kpis.openBalance, 0, 'the other figures of the invoices stay');
   assert.deepEqual(d.hidden, ['payments']);
   assert.equal((await v.get('/api/reports/profit-loss')).status, 403);

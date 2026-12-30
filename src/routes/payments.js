@@ -43,6 +43,34 @@ async function assertPayable(t, company, { invoiceId, clientId, amount, discount
   if (settled > open + 0.005) throw httpError(400, `Amount ${settled} exceeds the open amount ${open} of invoice “${inv.number}”`);
 }
 
+/**
+ * A payment has no sign and currency of its own, both come from its document. Without one it counts as money received in the
+ * company currency (`receiptsByMonth()`, `src/cashBasis.js`). So a refund stays on credit notes and a foreign amount on invoices
+ * in its currency. A payment that has no document yet can be assigned to any. Call before `assertPayable()`.
+ */
+async function assertMovable(t, company, paymentId, invoiceId) {
+  const from = await t.get(
+    `SELECT i.id, i.number, i.invoice_type, i.currency, i.exchange_rate FROM payments p
+     JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id WHERE p.id=? AND p.company_id=? FOR UPDATE OF i`,
+    paymentId,
+    company.id
+  );
+  if (!from || from.id === Number(invoiceId)) return;
+  const to = invoiceId ? await t.get('SELECT invoice_type, currency FROM invoices WHERE id=? AND company_id=?', invoiceId, company.id) : null;
+  if (invoiceId && !to) return; // reported by assertPayable()
+  const refund = (inv) => !!inv && inv.invoice_type === 'credit';
+  if (refund(from) && !refund(to)) {
+    throw httpError(409, `The payment is a refund on credit note “${from.number}” and would otherwise count as income. It can only be moved to another credit note. If it was recorded by mistake, delete it.`);
+  }
+  if (refund(to) && !refund(from)) {
+    throw httpError(409, `The payment is money received on invoice “${from.number}” and would count as a refund on a credit note. If it was recorded by mistake, delete it.`);
+  }
+  const code = (inv) => String((inv && inv.currency) || company.currency).toUpperCase();
+  if (code(from) !== code(to) || (!to && Number(from.exchange_rate) !== 1)) {
+    throw httpError(409, `The currency (${code(from)}) and exchange rate of the payment come from invoice “${from.number}”. It can only be moved to another invoice in the same currency. If it was recorded by mistake, delete it.`);
+  }
+}
+
 /** After changes to payments a new archive version of the invoices concerned (state paid/open, GoBD). */
 async function archiveInvoices(req, ids) {
   for (const id of new Set(ids.filter(Boolean).map(Number))) {
@@ -193,6 +221,7 @@ router.put('/:id', async (req, res) => {
     }
   }
   await db.tx(async (t) => {
+    await assertMovable(t, req.company, p.id, next.invoice_id);
     if (next.invoice_id) {
       await assertPayable(t, req.company, { invoiceId: next.invoice_id, clientId: next.client_id, amount: next.amount, discount: next.cash_discount, previous: p });
     }
