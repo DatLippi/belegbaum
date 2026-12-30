@@ -6,6 +6,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Changed
+
+- The film at the top of the README shows the program in its current night-blue look.
+
 ### Fixed
 
 - Dashboard and profit and loss now show a payment in the same month, the month of its payment date. Before, the dashboard used the
