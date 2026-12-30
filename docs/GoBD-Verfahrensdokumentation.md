@@ -135,7 +135,9 @@ technisch ausgeschlossen.
    gesondert zu prüfen) mit Rückkehr-Verifikation oder als Sammelaktion
    „als bezahlt markieren“ (je Rechnung eine Zahlung über den offenen Betrag; Entwürfe,
    stornierte Rechnungen und Gutschriften sind ausgeschlossen). Der Zahlungsstatus der
-   Rechnung wird serverseitig aus den verrechneten Beträgen neu abgeleitet.
+   Rechnung wird serverseitig aus den verrechneten Beträgen neu abgeleitet. Ein Rest, der auf keine offene
+   Rechnung passt, wird nur nach Rückfrage erfasst, als Zahlung ohne Rechnung. Ein Beleg mit Zahlungen kann nicht
+   storniert werden; Rechnungen werden dann per Gutschrift korrigiert.
 4. **Ausgabe:** Erfassung mit Datum, Kategorie, Vorsteuer und optionaler Weiterberechnung.
    Belege (PDF oder Bild) werden beim Speichern unverändert im WORM-Archiv abgelegt. Fotos, die in der Anwendung
    aufgenommen werden, verkleinert der Browser vorher (längste Kante höchstens 3000 Pixel, JPEG). Eine Übersicht nennt

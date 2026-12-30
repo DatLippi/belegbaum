@@ -432,6 +432,7 @@ const schemas = {
     properties: {
       client_id: { type: 'integer' },
       invoice_id: { type: 'integer', nullable: true, description: 'Allocated automatically if not given' },
+      allow_unallocated: { type: 'boolean', writeOnly: true, default: false, description: 'Only for a new payment without `invoice_id`: record what fits no open invoice as money received without an invoice' },
       payment_date: { type: 'string', format: 'date' },
       amount: { type: 'number', example: 50 },
       cash_discount: { type: 'number', minimum: 0, description: 'Cash discount taken on top of `amount`, only with `invoice_id` and `cash_discount_enabled` of the company. Both together settle the invoice; the VAT is reduced in the period of `payment_date` (§ 17 (1) UStG)' },
@@ -690,7 +691,8 @@ const schemas = {
           },
         },
       },
-      remaining: { type: 'number', description: 'Only for a payment without `invoice_id`: remainder that was not allocated' },
+      remaining: { type: 'number', description: 'Only for a payment without `invoice_id`: part that fits no open invoice, recorded as `unallocated_payment_id`' },
+      unallocated_payment_id: { type: 'integer', description: 'Payment without an invoice over `remaining`, only with `allow_unallocated`' },
     },
   },
   Ok: { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean', enum: [true] } } },
@@ -1307,7 +1309,9 @@ crud('/api/quotes', 'Quotes', { input: 'QuoteInput', model: 'Quote', query: [...
 crud('/api/payments', 'Payments', { input: 'PaymentInput', model: 'Payment', paged: true });
 paths['/api/payments'].post.description =
   'With `invoice_id` the payment is allocated to exactly this invoice; without `invoice_id` the server spreads the amount across the ' +
-  'oldest open invoices of the client (`remaining` = remainder that was not allocated). The response describes the allocation; ' +
+  'oldest open invoices of the client in the company currency. If a part of it fits no open invoice, nothing is recorded and the answer is 409 with ' +
+  '`code: "unallocated"` and the amount in `unallocated`; with `allow_unallocated: true` this part is recorded as a payment without an invoice ' +
+  '(`remaining`, `unallocated_payment_id`), which counts as money received in dashboard, profit and loss and cash basis overview. The response describes the allocation; ' +
   '`GET /api/payments` returns the payments created.';
 paths['/api/payments/{id}'].put.description =
   '`invoice_id` moves the payment to another invoice of the client, `null` takes it off its invoice; it then counts as money received in the ' +
@@ -1315,6 +1319,7 @@ paths['/api/payments/{id}'].put.description =
   'credit note or to an invoice, a payment from an invoice to a credit note, a payment to an invoice in another currency, and taking a payment ' +
   'off an invoice in a foreign currency or with an exchange rate other than 1. Delete such a payment and record it again.';
 paths['/api/payments'].post.responses[201] = out('Payment(s) recorded', one(ref('PaymentResult')));
+paths['/api/payments'].post.responses[409] = ERR('Part of the amount fits no open invoice (`code: "unallocated"`), or a cash discount is not possible');
 
 /* --- Cash book --- */
 schemas.CashEntry = {
@@ -1815,9 +1820,10 @@ paths['/api/invoices/{id}/status'] = {
   post: {
     tags: ['Invoices'],
     summary: 'Set the status',
+    description: 'A document with payments cannot be cancelled (409): write a credit note for the invoice, or delete a payment recorded by mistake first.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
-    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 423: ERR('Period locked') },
+    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 409: ERR('Status not possible, for example cancelling a paid invoice'), 423: ERR('Period locked') },
   },
 };
 paths['/api/invoices/{id}/email'] = {

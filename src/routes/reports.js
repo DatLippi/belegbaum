@@ -190,7 +190,7 @@ router.get('/profit-loss', async (req, res) => {
     { revenue: 0, expenses: 0, profit: 0 }
   );
   const skipped = await withoutRate(cid, {
-    payments: { where: "i.status <> 'cancelled' AND to_char(p.payment_date,'YYYY')=?", params: [year] },
+    payments: { where: "to_char(p.payment_date,'YYYY')=?", params: [year] },
     expenses: { where: "to_char(e.expense_date,'YYYY')=?", params: [year] },
   });
   res.json({ data: { year, months: rows, totals, skipped, currency: req.company.currency } });

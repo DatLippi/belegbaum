@@ -2,7 +2,7 @@
 
 const express = require('express');
 const db = require('../db');
-const { round, openAmount, log, assertPeriodOpen, businessToday } = require('../utils');
+const { round, log, assertPeriodOpen, businessToday } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { recalcInvoicePayment, insertPayment, assertDiscountFitsCredit } = require('../documents');
 const { assertOwned } = require('../ownership');
@@ -11,7 +11,8 @@ const { METHODS, METHOD_LABEL } = require('../payments');
 const archive = require('../archive');
 const cashBook = require('../cashBook');
 const push = require('../push');
-const { INVOICE_NO_RATE } = require('../companyCurrency');
+const { PAYABLE } = require('../invoiceAmounts');
+const { INVOICE_NO_RATE, isForeign } = require('../companyCurrency');
 const { getInvoice } = require('../documents');
 
 const { httpError } = require('../errorHandler');
@@ -70,6 +71,18 @@ async function assertMovable(t, company, paymentId, invoiceId) {
   if (code(from) !== code(to) || (!to && Number(from.exchange_rate) !== 1)) {
     throw httpError(409, `The currency (${code(from)}) and exchange rate of the payment come from invoice “${from.number}”. It can only be moved to another invoice in the same currency. If it was recorded by mistake, delete it.`);
   }
+}
+
+/**
+ * Part of a payment without an invoice that fits no open invoice. Nothing is recorded unless the caller agrees (`allow_unallocated`):
+ * it may be a typing error, and until version 0.13.1 the rest was dropped although the answer was "created".
+ */
+function unallocated(company, amount, remaining, foreignOpen) {
+  const money = (n) => `${round(n).toFixed(2)} ${company.currency}`;
+  const message = foreignOpen
+    ? `Nothing has been recorded: ${money(remaining)} of ${money(amount)} fit no open invoice in ${company.currency}. The client has an open invoice in another currency. Please select it if the payment is for it.`
+    : `Nothing has been recorded: ${money(remaining)} of ${money(amount)} fit no open invoice of the client.`;
+  return Object.assign(httpError(409, message), { details: { code: 'unallocated', unallocated: round(remaining) } });
 }
 
 /** After changes to payments a new archive version of the invoices concerned (state paid/open, GoBD). */
@@ -160,15 +173,19 @@ router.post('/', async (req, res) => {
     const applied = [];
     let remaining = amount;
     const open = await t.all(
-      `SELECT * FROM invoices WHERE company_id=? AND client_id=? AND status NOT IN ('draft','cancelled','paid')
-         AND COALESCE(invoice_type,'invoice') <> 'credit'
-       ORDER BY invoice_date, id FOR UPDATE`,
+      // What a credit note has settled is no longer owed; a pro forma invoice has no payable amount but can be paid
+      `SELECT i.*, CASE WHEN i.invoice_type='proforma' THEN i.balance ELSE ${PAYABLE} END AS payable
+       FROM invoices i WHERE i.company_id=? AND i.client_id=? AND i.status NOT IN ('draft','cancelled','paid')
+         AND COALESCE(i.invoice_type,'invoice') <> 'credit'
+       ORDER BY i.invoice_date, i.id FOR UPDATE OF i`,
       req.company.id,
       b.client_id
     );
-    for (const inv of open) {
+    // The amount is in the company currency; a payment in another one names its invoice
+    const foreign = (inv) => isForeign(req.company.currency, inv.currency);
+    for (const inv of open.filter((i) => !foreign(i))) {
       if (remaining <= 0) break;
-      const balance = openAmount(inv);
+      const balance = round(inv.payable);
       if (balance <= 0) continue;
       const use = Math.min(balance, remaining);
       const pay = await insertPayment(req.company, t, {
@@ -184,12 +201,25 @@ router.post('/', async (req, res) => {
       applied.push({ payment_id: pay.id, invoice_id: inv.id, amount: use });
       remaining = round(remaining - use);
     }
-    return { applied, remaining };
+    if (remaining <= 0) return { applied, remaining };
+    if (b.allow_unallocated !== true) throw unallocated(req.company, amount, remaining, open.some((i) => foreign(i) && i.payable > 0));
+    // Money received without an invoice; assigned later with PUT /api/payments/:id
+    const rest = await insertPayment(req.company, t, {
+      client_id: b.client_id,
+      invoice_id: null,
+      date,
+      amount: remaining,
+      method,
+      transaction_reference: b.transaction_reference,
+      notes: b.notes,
+      user_id: req.user.id,
+    });
+    return { applied, remaining, unallocated_payment_id: rest.id };
   });
 
-  await log(req.company.id, req.user.id, 'payment', null, 'created', `Zahlung über ${amount} ${req.company.currency}${discount ? ` und Skonto ${discount} ${req.company.currency}` : ''} erfasst`);
+  await log(req.company.id, req.user.id, 'payment', null, 'created', `Zahlung über ${amount} ${req.company.currency}${discount ? ` und Skonto ${discount} ${req.company.currency}` : ''} erfasst${result.unallocated_payment_id ? `, davon ${result.remaining} ${req.company.currency} ohne Rechnung` : ''}`);
   await archiveInvoices(req, result.applied.map((a) => a.invoice_id));
-  if (result.applied.length) {
+  if (result.applied.length || result.unallocated_payment_id) {
     push.notifyAsync(req.company.id, 'payment_received', result.applied.length === 1 ? { entity: 'invoice', id: Number(result.applied[0].invoice_id) } : { entity: 'invoices' });
   }
   res.status(201).json({ data: result });

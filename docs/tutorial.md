@@ -205,6 +205,9 @@ und – nur bei Entwürfen – Löschen.
 
 1. **Zahlung erfassen.** In der Rechnung „Zahlung erfassen“ oder unter Finanzen → Zahlungen „Zahlung erfassen“.
    Teilzahlungen sind erlaubt; der offene Betrag sinkt sofort, die Rechnung steht dann auf „Teilzahlung“.
+   Zahlt ein Kunde mehr, als offen ist, erfass den ganzen Betrag unter Finanzen → Zahlungen mit „Automatisch“. Belegbaum
+   nennt den Rest und fragt, ob es ihn als Zahlung ohne Rechnung erfassen soll. Sagst du nein, wird nichts gebucht. Passt der Rest
+   später ganz auf eine Rechnung, ordnest du ihn in der Liste mit „Zuordnen“ zu. Das geht, solange der Monat der Zahlung nicht gesperrt ist.
 2. **Kontoauszug importieren.** Finanzen → Bankabgleich → „Umsätze importieren“: die Datei aus dem Onlinebanking wählen.
    Am einfachsten geht es mit dem Format CAMT.053, mit CSV klappt es auch. Belegbaum zeigt vorab, was in der Datei steckt.
    Mehr dazu im [Abschnitt zu Kontoauszügen](#kontoauszüge-im-einzelnen).
@@ -317,7 +320,9 @@ Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen
    Entwürfe und Proforma-Rechnungen zählen nicht mit.
    „Gewinn & Verlust“ und das Diagramm im Dashboard zählen jede Zahlung in dem Monat, in dem das Geld einging. Es gilt das
    Zahlungsdatum, das du einträgst, auch wenn du die Zahlung erst später erfasst. Teilzahlungen zählen einzeln, auch solche auf
-   Proforma-Rechnungen. Zahlungen auf stornierte Rechnungen bleiben außen vor. Eine Zahlung ohne Rechnung
+   Proforma-Rechnungen. Eine Rechnung mit Zahlungen lässt sich nicht stornieren, denn das Geld ist da: Schreib eine Gutschrift. War die Zahlung ein
+   Versehen, lösch sie zuerst. Bei einer Schlussrechnung gibt eine Gutschrift die Anzahlungen nicht frei: Lösch dafür die Zahlungen,
+   storniere die Rechnung und erfass das Geld mit demselben Datum neu. Aus früheren Versionen kann es stornierte Rechnungen mit Zahlungen geben; ihr Geld zählt mit. Eine Zahlung ohne Rechnung
    zählt als Einnahme in deiner Währung. Rückzahlungen und Zahlungen in Fremdwährung lassen sich deshalb nicht von ihrem
    Beleg lösen. Ausgaben stehen im Monat des Belegdatums, alle Beträge sind brutto.
    Einnahmen und Ausgaben nach Zahlungsdatum zeigt die [EÜR-Übersicht](#eür-übersicht-im-einzelnen), sobald du sie einschaltest.

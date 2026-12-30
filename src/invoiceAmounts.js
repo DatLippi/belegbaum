@@ -28,6 +28,9 @@ const SUMS = `COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),
   COALESCE(SUM(${invMoney('balance')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS balance,
   COALESCE(SUM(${invMoney('amount_paid')}),0) AS paid`;
 
+/** Money received from a client without an invoice, not part of `SUMS` (parameters: client ID, company ID). */
+const UNASSIGNED = 'SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE client_id=? AND company_id=? AND invoice_id IS NULL';
+
 /**
  * What `SUMS` leaves out for one client: the same sums over the documents without an exchange rate, one row per currency in that currency
  * (parameters: client ID, company ID).
@@ -40,8 +43,9 @@ const WITHOUT_RATE = `
 /**
  * Money received per month of the payment date (one parameter: company ID; append further conditions with AND). `m` is the
  * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice, without invoices whose rate is missing. Every part payment counts in its own month;
- * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices are left out, those
- * without an invoice count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
+ * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices count, because the
+ * money is there (earlier versions could cancel a paid invoice, and an online payment can arrive afterwards). Those without an invoice
+ * count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
  * are unknown, so refunds and foreign amounts stay on their document (`assertMovable()`, `src/routes/payments.js`). What was paid on a
  * legacy invoice before the take-over is no payment and does not count. `invoices.paid_at` is no basis for this: it is the moment when
  * the last payment was recorded.
@@ -49,7 +53,7 @@ const WITHOUT_RATE = `
 const receiptsByMonth = (where = '') => `
   SELECT to_char(p.payment_date,'YYYY-MM') AS m, COALESCE(SUM(${INV_SIGN} * p.amount * COALESCE(i.exchange_rate, 1)),0) AS v
   FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
-  WHERE p.company_id=? AND COALESCE(i.status,'') <> 'cancelled' AND ${INVOICE_NO_RATE} IS NOT TRUE ${where} GROUP BY 1`;
+  WHERE p.company_id=? AND ${INVOICE_NO_RATE} IS NOT TRUE ${where} GROUP BY 1`;
 
 /**
  * Open items of a company as common table expressions (one parameter: company ID).
@@ -108,4 +112,4 @@ const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COA
     ) n WHERE n.credited IS NOT NULL), i.balance)
   ELSE 0 END)`;
 
-module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, WITHOUT_RATE, receiptsByMonth, OPEN_ITEMS, PAYABLE };
+module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, UNASSIGNED, WITHOUT_RATE, receiptsByMonth, OPEN_ITEMS, PAYABLE };

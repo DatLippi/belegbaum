@@ -27,6 +27,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- A paid invoice can no longer be cancelled: dashboard and profit and loss then left out the money received, while the cash basis overview still
+  counted it. Write a credit note instead, or delete a payment recorded by mistake first. **Your figures can change after the update:** if
+  you have cancelled paid invoices before, dashboard and profit and loss now count their payments too.
+- A payment without a chosen invoice that is higher than the open invoices of the client is no longer cut off silently. Belegbaum names the rest and asks
+  whether to record it as a payment without an invoice; it then counts in dashboard, profit and loss, cash basis overview and
+  account statement, and can be assigned to an invoice later. API:
+  `POST /api/payments` answers 409 with `code: "unallocated"` and records nothing, unless you send `allow_unallocated: true`. The automatic
+  allocation only uses invoices in the company currency, and no longer books money on an invoice that a credit note has settled.
 - Documents in another currency without an exchange rate no longer count 1:1 in dashboard, profit and loss, expenses by category, sales by client,
   open items and the report builder: 100 USD were taken as 100 EUR. They now count nowhere until you enter the rate or the amount charged, and
   dashboard and reports name them with a link. **Your figures can change after the update**, also for past years. Existing
