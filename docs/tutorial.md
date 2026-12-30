@@ -9,7 +9,7 @@ richtige Seite und hebt den passenden Knopf hervor. Solange du an einem gezeigte
 Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
 zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
 „Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
-Fragen rund um E-Rechnung und Kontoauszug beantworten die [Anleitungen](anleitungen/README.md).
+Fragen rund um E-Rechnung, Umstieg und Kontoauszug beantworten die [Anleitungen](anleitungen/README.md).
 
 In einer neuen Firma beginnt das Tutorial mit einer kurzen Strecke: **Deine erste Rechnung in 5 Schritten**
 (Firmendaten, Kunde, Entwurf, Ausstellen, PDF). Die elf Kapitel liegen darunter unter „Alle 11 Kapitel ansehen“ und stehen offen da, sobald
@@ -717,6 +717,9 @@ Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Bei
 Rechnungen, die du schon verschickt hast, liest du als **Altbelege** ein. Sie behalten Nummer, Datum und Zahlungsstand. Offene
 kannst du wie jede Rechnung als bezahlt buchen, mit dem Kontoauszug abgleichen und mahnen. Der gewöhnliche Import „Rechnungen“ ist
 dafür falsch: Er legt Entwürfe mit neuer Nummer an, und du würdest dieselbe Leistung zweimal berechnen.
+
+Was du vor der Kündigung sichern solltest und ein Beispiel mit Bildern stehen in der Anleitung
+[Rechnungsprogramm wechseln](anleitungen/rechnungsprogramm-wechseln.md).
 
 1. **Im alten Programm exportieren.** Du brauchst eine CSV-Datei der Rechnungen und eine der Kunden.
 2. **Kunden einlesen:** Einstellungen → Import → „Kunden“. Die Namen müssen so geschrieben sein wie in der Rechnungsdatei.

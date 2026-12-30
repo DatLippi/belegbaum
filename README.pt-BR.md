@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:a6dbfb21ea2b -->
+<!-- translated-from: README.md sha256:3b18a54539c6 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -182,7 +182,7 @@ O Belegbaum é software, não aconselhamento fiscal nem jurídico.
 | Arquivo | Conteúdo |
 |---|---|
 | [`docs/tutorial.md`](docs/tutorial.md) | Guia de uso em onze capítulos com capturas |
-| [`docs/anleitungen/`](docs/anleitungen/README.md) | Guias em alemão: fatura eletrônica sem assinatura, abrir uma XRechnung, pequenas empresas (§ 19 UStG), abrir um extrato bancário CAMT.053 |
+| [`docs/anleitungen/`](docs/anleitungen/README.md) | Guias em alemão: fatura eletrônica sem assinatura, abrir uma XRechnung, pequenas empresas (§ 19 UStG), trocar de programa de faturamento, abrir um extrato bancário CAMT.053 |
 | [`docs/selbst-hosten.md`](docs/selbst-hosten.md), [`docs/betrieb.md`](docs/betrieb.md) | Configurar um servidor; operação, configurações, backup, atualizações, limites |
 | [`docs/api.md`](docs/api.md) | API REST |
 | [`docs/architektur.md`](docs/architektur.md), [`docs/adr/`](docs/adr/README.md) | Estrutura e decisões de arquitetura |
