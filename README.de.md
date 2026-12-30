@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:7a566f95b041 -->
+<!-- translated-from: README.md sha256:f617487d942c -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -13,26 +13,23 @@
   <br>
   <strong>Alle Belege, ein Baum.</strong>
   <br>
-  <a href="https://datlippi.github.io/belegbaum/">Projektseite</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Anleitungen</a>
+  <a href="https://datlippi.github.io/belegbaum/">Projektseite</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Anleitungen</a> · <a href="#schnellstart-mit-docker">Schnellstart</a>
 </p>
+
+<p align="center">
+  <a href="https://github.com/DatLippi/belegbaum/releases"><img src="https://img.shields.io/github/v/release/DatLippi/belegbaum?style=flat-square&label=Version" alt="Neueste Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/DatLippi/belegbaum?style=flat-square&label=Lizenz" alt="Lizenz: MIT"></a>
+  <a href="https://github.com/DatLippi/belegbaum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DatLippi/belegbaum/ci.yml?branch=main&style=flat-square&label=Tests" alt="Teststatus"></a>
+</p>
+
+Belegbaum ist ein selbst gehostetes Rechnungsprogramm für kleine Unternehmen in Deutschland. Es schreibt Angebote und
+Rechnungen, sendet und empfängt E-Rechnungen (XRechnung, ZUGFeRD/Factur-X), ordnet Zahlungen zu und mahnt. Jede Änderung
+an einem Beleg landet in einem unveränderbaren Archiv mit Hash-Kette. Es läuft mit Docker auf deinem eigenen Rechner oder
+Server, ohne Abo, Lizenz: MIT.
 
 <p align="center">
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: Rechnung schreiben, als E-Rechnung senden, Bankzahlung zuordnen, und jede Änderung landet in einer Hash-Kette" width="800"></a>
 </p>
-
-<!-- readme-ai:badges:start -->
-<img src="https://img.shields.io/badge/Express-000000.svg?style=flat-square&logo=Express&logoColor=white" alt="Express">
-<img src="https://img.shields.io/badge/JSON-000000.svg?style=flat-square&logo=JSON&logoColor=white" alt="JSON">
-<img src="https://img.shields.io/badge/npm-CB3837.svg?style=flat-square&logo=npm&logoColor=white" alt="npm">
-<img src="https://img.shields.io/badge/.ENV-ECD53F.svg?style=flat-square&logo=dotenv&logoColor=black" alt=".ENV">
-<img src="https://img.shields.io/badge/JavaScript-F7DF1E.svg?style=flat-square&logo=JavaScript&logoColor=black" alt="JavaScript">
-<img src="https://img.shields.io/badge/GNU%20Bash-4EAA25.svg?style=flat-square&logo=GNU-Bash&logoColor=white" alt="GNU%20Bash">
-<img src="https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=Docker&logoColor=white" alt="Docker">
-<!-- readme-ai:badges:end -->
-
-Belegbaum ist ein selbst gehostetes Rechnungsprogramm für kleine Unternehmen in Deutschland. Es schreibt Angebote und
-Rechnungen, sendet und empfängt E-Rechnungen (XRechnung, ZUGFeRD/Factur-X), ordnet Zahlungen zu und mahnt. Jede Änderung
-an einem Beleg landet in einem unveränderbaren Archiv mit Hash-Kette. Es läuft mit Node.js und PostgreSQL, Lizenz: MIT.
 
 **Beta (Version 0.13).** Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Es ist **keine** vollständige Buchhaltung und
 gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf Deutsch und Englisch.

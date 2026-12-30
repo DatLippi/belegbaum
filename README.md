@@ -12,26 +12,23 @@
   <br>
   <strong>All your paperwork on one tree.</strong>
   <br>
-  <a href="https://datlippi.github.io/belegbaum/en/">Project page</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guides (German)</a>
+  <a href="https://datlippi.github.io/belegbaum/en/">Project page</a> · <a href="https://datlippi.github.io/belegbaum/anleitungen/">Guides (German)</a> · <a href="#quick-start-with-docker">Quick start</a>
 </p>
+
+<p align="center">
+  <a href="https://github.com/DatLippi/belegbaum/releases"><img src="https://img.shields.io/github/v/release/DatLippi/belegbaum?style=flat-square&label=version" alt="Latest version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/DatLippi/belegbaum?style=flat-square&label=license" alt="License: MIT"></a>
+  <a href="https://github.com/DatLippi/belegbaum/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DatLippi/belegbaum/ci.yml?branch=main&style=flat-square&label=tests" alt="Test status"></a>
+</p>
+
+Belegbaum is a self-hosted invoicing program for small businesses in Germany. It writes quotes and invoices, sends and
+receives e-invoices (XRechnung, ZUGFeRD/Factur-X), matches payments and sends reminders. Every document change goes into a
+write-once archive with a hash chain. It runs on your own computer or server with Docker, without a subscription, under the
+MIT license.
 
 <p align="center">
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: write an invoice, send it as an e-invoice, match the bank payment, and every change lands in a hash chain" width="800"></a>
 </p>
-
-<!-- readme-ai:badges:start -->
-<img src="https://img.shields.io/badge/Express-000000.svg?style=flat-square&logo=Express&logoColor=white" alt="Express">
-<img src="https://img.shields.io/badge/JSON-000000.svg?style=flat-square&logo=JSON&logoColor=white" alt="JSON">
-<img src="https://img.shields.io/badge/npm-CB3837.svg?style=flat-square&logo=npm&logoColor=white" alt="npm">
-<img src="https://img.shields.io/badge/.ENV-ECD53F.svg?style=flat-square&logo=dotenv&logoColor=black" alt=".ENV">
-<img src="https://img.shields.io/badge/JavaScript-F7DF1E.svg?style=flat-square&logo=JavaScript&logoColor=black" alt="JavaScript">
-<img src="https://img.shields.io/badge/GNU%20Bash-4EAA25.svg?style=flat-square&logo=GNU-Bash&logoColor=white" alt="GNU%20Bash">
-<img src="https://img.shields.io/badge/Docker-2496ED.svg?style=flat-square&logo=Docker&logoColor=white" alt="Docker">
-<!-- readme-ai:badges:end -->
-
-Belegbaum is a self-hosted invoicing program for small businesses in Germany. It writes quotes and invoices, sends and
-receives e-invoices (XRechnung, ZUGFeRD/Factur-X), matches payments and sends reminders. Every document change goes into a
-write-once archive with a hash chain. It runs on Node.js and PostgreSQL, under the MIT license.
 
 **Beta (version 0.13).** Belegbaum has not been proven in continuous production use. It is **not** a full bookkeeping system and
 gives no legal or tax guarantees. The interface is in German and English, the documentation in `docs/` in German.

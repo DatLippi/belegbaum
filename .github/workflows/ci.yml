@@ -3,8 +3,7 @@ name: CI
 # Runs on pushes to main, on pull requests (from forks too) and manually via workflow_dispatch.
 # Needs neither secrets nor runners of its own: the database comes as a service container, all values are below.
 # Runs on every pull request, even if it only changes Markdown: `test` and `einvoice` are required checks of main,
-# and a skipped workflow would stay "pending" there forever. For the bot pull request of the README sections GitHub
-# holds the run until someone approves it (AGENTS.md, "README sections").
+# and a skipped workflow would stay "pending" there forever.
 on:
   push:
     branches: [main]
