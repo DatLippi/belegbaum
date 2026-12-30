@@ -24,7 +24,8 @@ const SUMS = `COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),
  * Money received per month of the payment date (one parameter: company ID; append further conditions with AND). `m` is the
  * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice. Every part payment counts in its own month;
  * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices are left out, those
- * without an invoice count. `invoices.paid_at` is no basis for this: it is the moment when the last payment was recorded.
+ * without an invoice count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
+ * are unknown. `invoices.paid_at` is no basis for this: it is the moment when the last payment was recorded.
  */
 const receiptsByMonth = (where = '') => `
   SELECT to_char(p.payment_date,'YYYY-MM') AS m, COALESCE(SUM(${INV_SIGN} * p.amount * COALESCE(i.exchange_rate, 1)),0) AS v
