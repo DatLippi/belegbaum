@@ -161,8 +161,8 @@ test('a paid out credit note reduces the revenue received', opts, async () => {
   assert.equal(pdf.filter((l) => l === '-500,00 EUR').length, 2, 'payment and credit note; the refund is positive');
   const d = await dashboard();
   assert.equal(d.kpis.totalRevenue, 200);
-  assert.equal(d.kpis.revenueMonth, 0, 'the partly paid invoice counts once it is settled');
-  assert.equal(d.revenueByMonth.at(-1).revenue, 0);
+  assert.equal(d.kpis.revenueMonth, 200, '500 + 200 received, 500 paid back; a part payment counts when it arrives');
+  assert.equal(d.revenueByMonth.at(-1).revenue, 200);
   assert.equal(d.kpis.openBalance, 700);
   const pl = await report(`profit-loss?year=${today.slice(0, 4)}`);
   assert.equal(pl.totals.revenue, 200);

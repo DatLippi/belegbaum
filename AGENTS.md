@@ -222,8 +222,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Interface, documents and portal only in German and English.
 - Rate limits, maintenance mode and metrics are held in memory; the scheduler runs per process.
 - Backup and restore apply to the whole instance.
-- `paid_at` and `created_at` are in the database time zone (mostly UTC); the month assignment shortly after midnight may
-  differ.
+- `paid_at` and `created_at` are in the database time zone (mostly UTC), and `paid_at` is the moment of recording, not the payment
+  date. Never assign amounts to a month with them; money received per month comes from `receiptsByMonth()` (`src/invoiceAmounts.js`).
 
 Complete list: [`docs/betrieb.md`](docs/betrieb.md#grenzen).
 

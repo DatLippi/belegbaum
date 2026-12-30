@@ -10,6 +10,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 - The film at the top of the README shows the program in its current night-blue look.
 
+### Fixed
+
+- Dashboard and profit and loss now show a payment in the same month, the month of its payment date. Before, the dashboard used the
+  day on which the payment was recorded and left out part payments until the invoice was settled; profit and loss used the month of the
+  invoice. Figures for past months can change; documents, payments and the hash chain stay as they are. Payments that no longer
+  have an invoice now count in both. Because revenue is now made of payments, it needs the read right for payments in addition to the one
+  for invoices; without it the dashboard shows no revenue and profit and loss is refused.
+
 ## 0.12.0 – beta (2026-12-29)
 
 ### Added
