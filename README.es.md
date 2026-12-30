@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:ef81c17b7f06 -->
+<!-- translated-from: README.md sha256:f617487d942c -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -31,7 +31,7 @@ servidor, sin suscripción, con licencia MIT.
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: escribir una factura, enviarla como factura electrónica, conciliar el pago bancario; cada cambio queda en una cadena de hashes" width="800"></a>
 </p>
 
-**Beta (versión 0.12).** Belegbaum no se ha probado en uso productivo continuado. **No** es un sistema de contabilidad completo y
+**Beta (versión 0.13).** Belegbaum no se ha probado en uso productivo continuado. **No** es un sistema de contabilidad completo y
 no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés; la documentación de `docs/`, en alemán.
 
 <p align="center">

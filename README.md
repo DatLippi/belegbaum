@@ -30,7 +30,7 @@ MIT license.
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: write an invoice, send it as an e-invoice, match the bank payment, and every change lands in a hash chain" width="800"></a>
 </p>
 
-**Beta (version 0.12).** Belegbaum has not been proven in continuous production use. It is **not** a full bookkeeping system and
+**Beta (version 0.13).** Belegbaum has not been proven in continuous production use. It is **not** a full bookkeeping system and
 gives no legal or tax guarantees. The interface is in German and English, the documentation in `docs/` in German.
 
 <p align="center">

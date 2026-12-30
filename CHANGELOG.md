@@ -6,6 +6,12 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Changed
+
+- README: the badges show version, license and test status instead of file formats and tools, and the description comes before the film.
+
+## 0.13.0 – beta (2026-12-30)
+
 ### Added
 
 - Switch from another program: Settings → Import → “legacy invoices” takes over invoices you have already sent, with their original number,
@@ -19,8 +25,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
-- README: the badges show version, license and test status instead of file formats and tools, and the description comes before the film.
 - The film at the top of the README shows the program in its current night-blue look.
+- `nodemailer` raised to 11.4.1. Settings for mail servers stay as they are.
 
 ### Fixed
 

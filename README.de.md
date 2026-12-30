@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:ef81c17b7f06 -->
+<!-- translated-from: README.md sha256:f617487d942c -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -31,7 +31,7 @@ Server, ohne Abo, Lizenz: MIT.
   <a href="docs/media/belegbaum-film.mp4"><img src="docs/media/belegbaum-film.gif" alt="Belegbaum: Rechnung schreiben, als E-Rechnung senden, Bankzahlung zuordnen, und jede Änderung landet in einer Hash-Kette" width="800"></a>
 </p>
 
-**Beta (Version 0.12).** Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Es ist **keine** vollständige Buchhaltung und
+**Beta (Version 0.13).** Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Es ist **keine** vollständige Buchhaltung und
 gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf Deutsch und Englisch.
 
 <p align="center">
