@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.13.1 – beta (2026-12-30)
+
 ### Added
 
 - Reports: profit and loss, VAT, sales by client and expenses by category have a choice of the year. Before, they only showed
