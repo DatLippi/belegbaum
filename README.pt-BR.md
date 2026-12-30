@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3b18a54539c6 -->
+<!-- translated-from: README.md sha256:7a566f95b041 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -34,7 +34,7 @@ O Belegbaum é um programa de faturamento auto-hospedado para pequenas empresas 
 envia e recebe faturas eletrônicas (XRechnung, ZUGFeRD/Factur-X), concilia pagamentos e envia lembretes. Cada alteração em um
 documento vai para um arquivo de gravação única com uma cadeia de hashes. Roda com Node.js e PostgreSQL, licença MIT.
 
-**Beta (versão 0.12).** O Belegbaum não foi comprovado em uso produtivo contínuo. **Não** é um sistema de contabilidade completo e
+**Beta (versão 0.13).** O Belegbaum não foi comprovado em uso produtivo contínuo. **Não** é um sistema de contabilidade completo e
 não oferece garantias jurídicas nem fiscais. A interface está em alemão e inglês; a documentação em `docs/`, em alemão.
 
 <p align="center">

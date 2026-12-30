@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:3b18a54539c6 -->
+<!-- translated-from: README.md sha256:7a566f95b041 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -34,7 +34,7 @@ Belegbaum ist ein selbst gehostetes Rechnungsprogramm für kleine Unternehmen in
 Rechnungen, sendet und empfängt E-Rechnungen (XRechnung, ZUGFeRD/Factur-X), ordnet Zahlungen zu und mahnt. Jede Änderung
 an einem Beleg landet in einem unveränderbaren Archiv mit Hash-Kette. Es läuft mit Node.js und PostgreSQL, Lizenz: MIT.
 
-**Beta (Version 0.12).** Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Es ist **keine** vollständige Buchhaltung und
+**Beta (Version 0.13).** Belegbaum ist nicht im produktiven Dauereinsatz erprobt. Es ist **keine** vollständige Buchhaltung und
 gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf Deutsch und Englisch.
 
 <p align="center">

@@ -33,7 +33,7 @@ Belegbaum is a self-hosted invoicing program for small businesses in Germany. It
 receives e-invoices (XRechnung, ZUGFeRD/Factur-X), matches payments and sends reminders. Every document change goes into a
 write-once archive with a hash chain. It runs on Node.js and PostgreSQL, under the MIT license.
 
-**Beta (version 0.12).** Belegbaum has not been proven in continuous production use. It is **not** a full bookkeeping system and
+**Beta (version 0.13).** Belegbaum has not been proven in continuous production use. It is **not** a full bookkeeping system and
 gives no legal or tax guarantees. The interface is in German and English, the documentation in `docs/` in German.
 
 <p align="center">
