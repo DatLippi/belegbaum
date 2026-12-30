@@ -248,7 +248,7 @@ def editor(c, t, alpha=1.0):
     label(c, "Invoice no.", x + 520, y + 36, MUTED, alpha)
     text(c, NUMBER, x + 520, y + 62, "s", 18, TEXT, alpha)
     label(c, "Date", x + 760, y + 36, MUTED, alpha)
-    text(c, "17/12/2026", x + 760, y + 62, "r", 18, TEXT, alpha)
+    text(c, "14/12/2026", x + 760, y + 62, "r", 18, TEXT, alpha)
     sent = t >= 3.45
     status(c, "OPEN" if sent else "DRAFT", x + w - 96, y + 58, alpha)
     # table
@@ -297,7 +297,7 @@ XML = [
     '  <cbc:CustomizationID>urn:cen.eu:en16931:2017#',
     '    compliant#urn:xeinkauf.de:kosit:xrechnung_3.0',
     '  <cbc:ID>RE-2026-0142</cbc:ID>',
-    '  <cbc:IssueDate>2026-12-17</cbc:IssueDate>',
+    '  <cbc:IssueDate>2026-12-14</cbc:IssueDate>',
     '  <cac:AccountingCustomerParty>',
     '    <cbc:RegistrationName>Muster Werkstatt GmbH',
     '  <cac:LegalMonetaryTotal>',
@@ -356,7 +356,7 @@ def einvoice(c, t):
         kv = arr(t, 6.4, 6.6)
         c.drawRRect(rrect(rx + 12, y + 500, half - 24, 50, 9), paint(INFO_SOFT, kv))
         status(c, "VIEWED", rx + 24, y + 530, 1)
-        text(c, "Opened by the client · 17/12, 11:02", rx + 116, y + 530, "s", 14, INFO, kv)
+        text(c, "Opened by the client · 14/12, 11:02", rx + 116, y + 530, "s", 14, INFO, kv)
     # the closing editor, still visible for the first frames of the seam
     if o < 1:
         c.saveLayerAlpha(None, int(255 * (1 - ph(o, 0, .35))))
@@ -452,9 +452,9 @@ def bank(c, t, alpha=1.0):
 # ---------------------------------------------------------------- scene 4: archive and hash chain
 CHAIN = [  # newest first after the drop
     ("#418", "17/12, 10:42", "payment.created", NUMBER, "9f3a 61c0 e2d7 …"),
-    ("#417", "17/12, 09:15", "invoice.emailed", NUMBER, "c71e 08ab 4f93 …"),
-    ("#416", "17/12, 09:14", "invoice.updated", NUMBER, "04bd 7e21 9ac5 …"),
-    ("#415", "17/12, 09:12", "invoice.created", NUMBER, "e5d2 33f7 1b08 …"),
+    ("#417", "14/12, 09:15", "invoice.emailed", NUMBER, "c71e 08ab 4f93 …"),
+    ("#416", "14/12, 09:14", "invoice.updated", NUMBER, "04bd 7e21 9ac5 …"),
+    ("#415", "14/12, 09:12", "invoice.created", NUMBER, "e5d2 33f7 1b08 …"),
 ]
 HEX = "0123456789abcdef"
 
