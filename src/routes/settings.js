@@ -16,6 +16,7 @@ const { parseTerms } = require('../cashDiscount');
 const { TAX_MODES, isSmallBusiness } = require('../taxMode');
 const { ACCOUNTS: DATEV_ACCOUNTS, CHARTS: DATEV_CHARTS, isAccount: isDatevAccount } = require('../datev');
 const assets = require('../assets');
+const { isForeign } = require('../companyCurrency');
 const router = express.Router();
 // Changing company data and starting background jobs belongs to the administration (owner/admin);
 // reading the company data and one's own profile/password stay open to every user.
@@ -129,6 +130,9 @@ router.put('/company', adminWrite, async (req, res) => {
         if (b.currency !== undefined && String(b.currency ?? '').toUpperCase() !== String(before.currency).toUpperCase()) {
           throw httpError(409, 'The currency cannot be changed, because the cash book is kept in it.');
         }
+      }
+      if (b.currency !== undefined && isForeign(before.currency, b.currency) && await t.get('SELECT 1 AS x FROM expenses WHERE company_id=? AND base_amount IS NOT NULL LIMIT 1', req.company.id)) {
+        throw httpError(409, 'The currency cannot be changed, because foreign expenses have been converted into it.');
       }
       await t.run(`UPDATE companies SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...values, req.company.id);
       const after = await t.get('SELECT * FROM companies WHERE id=?', req.company.id);

@@ -11,6 +11,7 @@ const { METHODS, METHOD_LABEL } = require('../payments');
 const archive = require('../archive');
 const cashBook = require('../cashBook');
 const push = require('../push');
+const { INVOICE_NO_RATE } = require('../companyCurrency');
 const { getInvoice } = require('../documents');
 
 const { httpError } = require('../errorHandler');
@@ -107,7 +108,7 @@ router.get('/', async (req, res) => {
     params.push(`%${q}%`, `%${q}%`, `%${q}%`);
   }
   const pagination = parsePagination(req.query);
-  const base = `SELECT p.*, c.name AS client_name, i.number AS invoice_number
+  const base = `SELECT p.*, c.name AS client_name, i.number AS invoice_number, COALESCE(i.currency, '') AS currency, i.exchange_rate, ${INVOICE_NO_RATE} IS TRUE AS rate_missing
      FROM payments p JOIN clients c ON c.id = p.client_id
      LEFT JOIN invoices i ON i.id = p.invoice_id
      WHERE ${where} ORDER BY p.payment_date DESC, p.id DESC`;

@@ -79,6 +79,8 @@ In der Kasse bleiben jeden Monat 145,63 + 71,00 − 21,40 − 150,00 = 45,23.
 | X8 | 14.10. | Bauleistung eines Subunternehmers 1.000,00, Reverse Charge: Steuer 190,00 |
 | X9 | 10.11. | Einfuhrumsatzsteuer an den Zoll, 38,00 |
 | X10 | 30.11. | Rechnung der Steuerberatung 300,00 + 57,00, am Jahresende noch offen |
+| X11 | 10.12. | Zeichenprogramm eines US-Anbieters, 250,00 USD, Reverse Charge. Die Bank bucht 231,45 € ab: Steuer 43,98 |
+| X12 | 15.12. | Beschläge von einem Händler in Hamburg, der in Dollar abrechnet: 100,00 + 19,00 = 119,00 USD. Die Bank bucht 110,67 € ab |
 | U0 bis U4 | | Umsatzsteuer ans Finanzamt, erfundene Beträge: 410,00 (08.01.), 600,00 (10.04.), Erstattung 75,50 (10.07.), 900,00 (10.10.), 500,00 (08.01.2027) |
 | K1 bis K4 | | Kasse: Anfangsbestand 200,00, Einlage 50,00 (02.05.), von der Bank 80,00 (30.07.), Entnahme 100,00 (12.11.) |
 
@@ -93,7 +95,7 @@ Gelesen am 30.12.2026, soweit nichts anderes dabeisteht.
 | Ist-Versteuerung: Die Steuer entsteht mit der Zahlung. | Jede Teilzahlung zählt in ihrem Monat, aufgeteilt im Verhältnis der Rechnung. | [§ 13 Abs. 1 Nr. 1 Buchst. b](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 20 UStG](https://www.gesetze-im-internet.de/ustg_1980/__20.html) |
 | EU-Lieferungen und EU-Leistungen gehören in den Monat der Rechnung oder Leistung, auch bei Ist-Versteuerung. | S10 im Juni, S15 im August, obwohl das Geld später kommt | [§ 18b UStG](https://www.gesetze-im-internet.de/ustg_1980/__18b.html) |
 | Gutschrift und Skonto mindern die Steuer, wenn sie anfallen. | S7 im Juni statt im April, Skonto S3 im März statt im Februar | [§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html) |
-| Bei Reverse Charge und EU-Erwerb schuldet der Betrieb die Steuer und zieht sie als Vorsteuer ab. | Cloud-Dienst, X6, X8 | [§ 13b](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [§ 15 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) |
+| Bei Reverse Charge und EU-Erwerb schuldet der Betrieb die Steuer und zieht sie als Vorsteuer ab. | Cloud-Dienst, X6, X8, X11 | [§ 13b](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [§ 15 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) |
 | Vorsteuer zählt mit Leistung und Rechnung, nicht erst mit der Zahlung. | X10 im November | [§ 15 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html) |
 | Der Vordruck will volle Euro und rechnet 19 % und 7 % daraus. | 1.040,34 → 1.040 → 197,60. Bei 46 und 84 trägt man die Steuer selbst ein. | [Vordruck USt 1 A für 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7), gelesen am 29.12.2026 |
 | Eine Mahngebühr ist Schadensersatz, keine Leistung. Sie trägt keine Steuer und ändert nichts an Geld, das vorher kam. | S14, S16, S20 | [§ 288 BGB](https://www.gesetze-im-internet.de/bgb/__288.html), [§ 1 Abs. 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html) |
@@ -116,9 +118,14 @@ Teile. So bleibt am Ende kein Cent übrig. S4, 809,00:
 
 Bei A2 waren von 291,50 schon 91,50 bezahlt: 62,78 + 11,93 + 15,69 + 1,10. Für die 200,00 danach bleiben 137,22 + 26,07 + 34,31 + 2,40.
 
-**Fremdwährung.** Die Seite nimmt an, dass die Bank zum Kurs der Rechnung umgerechnet hat. Kommt in Wirklichkeit ein anderer Eurobetrag an, zählt für die
-EÜR dieser, und die Umsatzsteuer richtet sich nach dem amtlichen Monatskurs ([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Belegbaum
-kennt nur den Kurs auf der Rechnung.
+**Fremdwährung.** Bei Rechnungen nimmt die Seite an, dass die Bank zum Kurs der Rechnung umgerechnet hat. Belegbaum kennt nur diesen Kurs. Kommt in
+Wirklichkeit ein anderer Eurobetrag an, zählt für die EÜR dieser.
+
+Bei Ausgaben zählt der Betrag, den die Bank abgebucht hat. Die Steuer wird im selben Verhältnis umgerechnet. X11: 231,45 × 19 % = 43,9755 → 43,98. X12:
+19,00 × 110,67 ÷ 119,00 = 17,67, netto bleiben 93,00.
+
+Die Umsatzsteuer richtet sich in beiden Fällen nach dem amtlichen Monatskurs, wenn das Finanzamt keinen Tageskurs erlaubt
+([§ 16 Abs. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Der Kurs der Bank kann davon um einige Cent abweichen.
 
 ## Ergebnisse
 
@@ -131,16 +138,16 @@ Rechnung und Gutschrift auf.
 | Größe | Rechenweg | Betrag |
 |---|---|---|
 | Einnahmen brutto | 28.902,85 (Summe der Monate) | 28.902,85 |
-| Ausgaben brutto | 21.860,90 (Summe der Monate) | 21.860,90 |
+| Ausgaben brutto | 22.203,02 (Summe der Monate) | 22.203,02 |
 | Offene Posten | 357,00 (A4) + 124,00 (S20) + 95,20 (MD) + 262,35 (MF) | 838,55 |
 | Davon überfällig | 357,00 (A4) + 124,00 (S20) | 481,00 |
 | Noch nicht fällig | 95,20 (MD) + 262,35 (MF) | 357,55 |
 | 31 bis 60 Tage überfällig | 124,00 (S20) | 124,00 |
 | Mehr als 90 Tage überfällig | 357,00 (A4) | 357,00 |
-| Vorsteuer im Umsatzsteuer-Bericht | 2.046,00 (M) + 456,00 (X1) + 95,00 (X2) + 218,50 (X3) + 26,00 (X4) + 19,00 (X5) − 9,50 (X7) + 38,00 (X9) + 57,00 (X10) | 2.946,00 |
+| Vorsteuer im Umsatzsteuer-Bericht | 2.046,00 (M) + 456,00 (X1) + 95,00 (X2) + 218,50 (X3) + 26,00 (X4) + 19,00 (X5) − 9,50 (X7) + 38,00 (X9) + 57,00 (X10) + 17,67 (X12) | 2.963,67 |
 | Betriebseinnahmen | 18.663,90 (112) + 3.681,02 (103) + 3.757,93 (140) + 75,50 (141) + 2.800,00 (102) | 28.978,35 |
-| Betriebsausgaben | 2.350,40 (100) + 1.000,00 (110) + 1.983,33 (130) + 500,00 (132) + 2.500,00 (135) + 7.800,00 (150) + 480,00 (280) + 360,00 (228) + 440,00 (229) + 2.851,00 (185) + 2.000,00 (186) + 70,00 (175) | 22.334,73 |
-| Gewinn | 28.978,35 (Einnahmen) − 22.334,73 (Ausgaben) | 6.643,62 |
+| Betriebsausgaben | 2.443,40 (100) + 1.000,00 (110) + 1.983,33 (130) + 500,00 (132) + 2.500,00 (135) + 7.800,00 (150) + 480,00 (280) + 591,45 (228) + 440,00 (229) + 2.868,67 (185) + 2.000,00 (186) + 70,00 (175) | 22.676,85 |
+| Gewinn | 28.978,35 (Einnahmen) − 22.676,85 (Ausgaben) | 6.301,50 |
 | Bewirtung, nicht abziehbar | 30,00 (X5) | 30,00 |
 
 ### Übersicht und Gewinn & Verlust
@@ -161,7 +168,7 @@ Brutto, Einnahmen am Tag der Zahlung, Ausgaben am Tag des Belegs. Die Übersicht
 | 2026-09 | 817,55 (M) + 357,55 (V) + 1.890,70 (S9) + 450,50 (S15) + 113,00 (S16) + 840,96 (S17) | 4.470,26 | 1.110,50 (M) | 1.110,50 |
 | 2026-10 | 817,55 (M) + 357,55 (V) + 304,56 (S18) + 1.200,00 (S19) | 2.679,66 | 1.110,50 (M) − 59,50 (X7) + 1.000,00 (X8) + 900,00 (U3) | 2.951,00 |
 | 2026-11 | 817,55 (M) + 357,55 (V) + 118,00 (S16) | 1.293,10 | 1.110,50 (M) + 38,00 (X9) + 357,00 (X10) | 1.505,50 |
-| 2026-12 | 817,55 (M) + 357,55 (V) + 119,00 (S20) + 275,00 (S21) | 1.569,10 | 1.110,50 (M) | 1.110,50 |
+| 2026-12 | 817,55 (M) + 357,55 (V) + 119,00 (S20) + 275,00 (S21) | 1.569,10 | 1.110,50 (M) + 231,45 (X11) + 110,67 (X12) | 1.452,62 |
 
 ### Umsatz je Kunde
 
@@ -188,9 +195,9 @@ Brutto, nach Belegdatum. U4 gehört zu 2027.
 |---|---|---|
 | Miete | 9.282,00 (M) | 9.282,00 |
 | Telefon/Internet | 571,20 (M) | 571,20 |
-| Material | 2.856,00 (M) + 2.856,00 (X1) + 200,40 (X6) − 59,50 (X7) + 38,00 (X9) | 5.890,90 |
+| Material | 2.856,00 (M) + 2.856,00 (X1) + 200,40 (X6) − 59,50 (X7) + 38,00 (X9) + 110,67 (X12) | 6.001,57 |
 | Bürobedarf | 256,80 (M) + 595,00 (X2) + 1.368,50 (X3) + 226,00 (X4) | 2.446,30 |
-| Software/Abos | 360,00 (M) | 360,00 |
+| Software/Abos | 360,00 (M) + 231,45 (X11) | 591,45 |
 | Bewirtung | 119,00 (X5) | 119,00 |
 | Fremdleistungen | 1.000,00 (X8) | 1.000,00 |
 | Steuer- und Rechtsberatung | 357,00 (X10) | 357,00 |
@@ -282,8 +289,9 @@ Nach Rechnungsdatum, je Steuersatz, Skonto abgezogen. Mahngebühren stehen bei 0
 | 2026-12 | 81 | 839,65 (M) | 839 | 159,41 |
 | 2026-12 | 86 | 164,40 (M) | 164 | 11,48 |
 | 2026-12 | 46 | 30,00 (M) | 30 | 5,70 |
-| 2026-12 | 66 | 170,50 (M) |  | 170,50 |
-| 2026-12 | 67 | 5,70 (M) |  | 5,70 |
+| 2026-12 | 84 | 231,45 (X11) | 231 | 43,98 |
+| 2026-12 | 66 | 170,50 (M) + 17,67 (X12) |  | 188,17 |
+| 2026-12 | 67 | 5,70 (M) + 43,98 (X11) |  | 49,68 |
 
 <!-- table: vat-supplies-payable -->
 | Monat | Umsatzsteuer | Vorsteuer | Kz 83 |
@@ -299,7 +307,7 @@ Nach Rechnungsdatum, je Steuersatz, Skonto abgezogen. Mahngebühren stehen bei 0
 | 2026-09 | 202,59 | 176,20 | 26,39 |
 | 2026-10 | 366,59 | 356,70 | 9,89 |
 | 2026-11 | 214,59 | 271,20 | −56,61 |
-| 2026-12 | 176,59 | 176,20 | 0,39 |
+| 2026-12 | 220,57 | 237,85 | −17,28 |
 
 ### Voranmeldung bei Ist-Versteuerung
 
@@ -376,8 +384,9 @@ Dieselben Vorgänge, aber nach Zahlungseingang.
 | 2026-12 | 86 | 119,40 (M) + 45,00 (V) | 164 | 11,48 |
 | 2026-12 | 43 | 275,00 (S21) | 275 |  |
 | 2026-12 | 46 | 30,00 (M) | 30 | 5,70 |
-| 2026-12 | 66 | 170,50 (M) |  | 170,50 |
-| 2026-12 | 67 | 5,70 (M) |  | 5,70 |
+| 2026-12 | 84 | 231,45 (X11) | 231 | 43,98 |
+| 2026-12 | 66 | 170,50 (M) + 17,67 (X12) |  | 188,17 |
+| 2026-12 | 67 | 5,70 (M) + 43,98 (X11) |  | 49,68 |
 
 <!-- table: vat-receipts-payable -->
 | Monat | Umsatzsteuer | Vorsteuer | Kz 83 |
@@ -393,7 +402,7 @@ Dieselben Vorgänge, aber nach Zahlungseingang.
 | 2026-09 | 470,29 | 176,20 | 294,09 |
 | 2026-10 | 366,59 | 356,70 | 9,89 |
 | 2026-11 | 189,59 | 271,20 | −81,61 |
-| 2026-12 | 195,59 | 176,20 | 19,39 |
+| 2026-12 | 239,57 | 237,85 | 1,72 |
 
 ### EÜR
 
@@ -411,16 +420,16 @@ Nach Kennzahlen der Anlage EÜR 2026. Im Rechenweg stehen Beträge ohne Steuer, 
 <!-- table: cash-basis-expenses -->
 | Kz | Rechenweg | Betrag |
 |---|---|---|
-| 100 | 2.200,00 (M) + 200,40 (X6) − 50,00 (X7) | 2.350,40 |
+| 100 | 2.200,00 (M) + 200,40 (X6) − 50,00 (X7) + 93,00 (X12) | 2.443,40 |
 | 110 | 1.000,00 (X8) | 1.000,00 |
 | 130 | 333,33 (X1) + 1.150,00 (X3) + 500,00 (S11) | 1.983,33 |
 | 132 | 500,00 (X2) | 500,00 |
 | 135 | 2.500,00 (S11) | 2.500,00 |
 | 150 | 7.800,00 (M) | 7.800,00 |
 | 280 | 480,00 (M) | 480,00 |
-| 228 | 360,00 (M) | 360,00 |
+| 228 | 360,00 (M) + 231,45 (X11) | 591,45 |
 | 229 | 240,00 (M) + 200,00 (X4) | 440,00 |
-| 185 | 2.008,00 (M) + 456,00 (X1) + 95,00 (X2) + 218,50 (X3) + 26,00 (X4) + 19,00 (X5) − 9,50 (X7) + 38,00 (X9) | 2.851,00 |
+| 185 | 2.008,00 (M) + 456,00 (X1) + 95,00 (X2) + 218,50 (X3) + 26,00 (X4) + 19,00 (X5) − 9,50 (X7) + 38,00 (X9) + 17,67 (X12) | 2.868,67 |
 | 186 | 600,00 (U1) + 900,00 (U3) + 500,00 (U4) | 2.000,00 |
 | 175 | 70,00 (X5) | 70,00 |
 
@@ -453,9 +462,9 @@ läuft ohne Schlüssel. Nicht im Stapel, aber genannt: U0 bis U3 und X9.
 <!-- table: datev-accounts -->
 | Gegenkonto | BU | Rechenweg | Soll minus Haben |
 |---|---|---|---|
-| 4900 |  | − 360,00 (M) − 63,16 (X4) − 200,40 (X6) − 1.000,00 (X8) | −1.623,56 |
+| 4900 |  | − 360,00 (M) − 63,16 (X4) − 200,40 (X6) − 1.000,00 (X8) − 231,45 (X11) | −1.855,01 |
 | 4900 | 8 | − 256,80 (M) | −256,80 |
-| 4900 | 9 | − 12.709,20 (M) − 2.856,00 (X1) − 595,00 (X2) − 1.368,50 (X3) − 162,84 (X4) − 119,00 (X5) + 59,50 (X7) − 357,00 (X10) | −18.108,04 |
+| 4900 | 9 | − 12.709,20 (M) − 2.856,00 (X1) − 595,00 (X2) − 1.368,50 (X3) − 162,84 (X4) − 119,00 (X5) + 59,50 (X7) − 357,00 (X10) − 110,67 (X12) | −18.218,71 |
 | 8120 |  | 275,00 (S21) | 275,00 |
 | 8125 |  | 450,50 (S15) | 450,50 |
 | 8200 |  | 5,00 (S14) + 5,00 (S16) + 5,00 (S20) | 15,00 |
@@ -481,4 +490,4 @@ läuft ohne Schlüssel. Nicht im Stapel, aber genannt: U0 bis U3 und X9.
 | 2026-09 | 64,60 (M) + 231,00 (S16) + 840,96 (S17) | 1.136,56 |
 | 2026-10 | 64,60 (M) + 304,56 (S18) + 1.200,00 (S19) + 59,50 (X7) − 1.000,00 (X8) | 628,66 |
 | 2026-11 | 64,60 (M) + 243,00 (S20) + 275,00 (S21) − 357,00 (X10) | 225,60 |
-| 2026-12 | 64,60 (M) | 64,60 |
+| 2026-12 | 64,60 (M) − 231,45 (X11) − 110,67 (X12) | −277,52 |

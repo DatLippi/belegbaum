@@ -3,7 +3,7 @@
 const express = require('express');
 const { setCookie, clearCookie } = require('../sessionCookies');
 const db = require('../db');
-const { SUMS, PAYABLE } = require('../invoiceAmounts');
+const { SUMS, PAYABLE, WITHOUT_RATE } = require('../invoiceAmounts');
 const QRCode = require('qrcode');
 const { requirePortalAuth, revokePortalSession, signPortalToken, bumpTokenVersion, sealTotpSecret, consumePortalTotp, COOKIE } = require('../portalAuth');
 const totp = require('../totp');
@@ -321,7 +321,7 @@ router.get('/summary', requirePortalAuth, async (req, res) => {
     `SELECT COUNT(*) AS invoices FROM invoices WHERE client_id=? AND status NOT IN ('draft','cancelled')`,
     c.id
   );
-  res.json({ data: { open: round(sums.balance), total: round(sums.total), paid: round(sums.paid), invoice_count: counts.invoices, currency: cur } });
+  res.json({ data: { open: round(sums.balance), total: round(sums.total), paid: round(sums.paid), invoice_count: counts.invoices, currency: cur, without_rate: await db.all(WITHOUT_RATE, c.id, c.company_id) } });
 });
 
 router.get('/invoices', requirePortalAuth, async (req, res) => {

@@ -11,9 +11,22 @@ Notable changes to Belegbaum. Every version has a tag and a
 - [`docs/musterbetrieb.md`](docs/musterbetrieb.md): an invented business with about 270 transactions in one year, calculated by hand with
   the official source of every rule. A test enters the year through the API and compares dashboard, reports, VAT figures, cash basis
   overview, cash book and DATEV export with it to the cent.
+- Expenses in another currency: enter what the bank charged ("Amount in EUR") next to the amount on the document. The expense then counts in
+  every report with this amount, the tax in proportion. The filter "Not converted" lists the expenses that still need it. Also in the CSV import
+  and export. API: `base_amount`, `GET /api/expenses?rate=missing`.
+- Invoices in another currency: the exchange rate can be entered in the form, and also after the invoice was issued or paid. It is not printed on the
+  invoice. API: `PUT /api/invoices/{id}/exchange-rate`.
+
+### Changed
+
+- The company currency can no longer be changed while there are expenses with a converted amount.
 
 ### Fixed
 
+- Documents in another currency without an exchange rate no longer count 1:1 in dashboard, profit and loss, expenses by category, sales by client,
+  open items and the report builder: 100 USD were taken as 100 EUR. They now count nowhere until you enter the rate or the amount charged, and
+  dashboard and reports name them with a link. **Your figures can change after the update**, also for past years. Existing
+  entries are not converted. If the document or one of its payments is in a locked period, the rate can no longer be added. API: `skipped` in these reports.
 - Invoices and quotes with several tax rates: the VAT is rounded per rate, and the total is the sum of these amounts, as the PDF and the e-invoice
   already showed them. Before, the total was rounded once over all rates, so about one in four such documents could be a cent off
   its own VAT lines. Issued invoices keep their amounts, also when you correct a note

@@ -3,6 +3,7 @@
 const db = require('./db');
 const { calculateTotals, isDepositDeduction, round } = require('./utils');
 const { withoutFees } = require('./cashDiscount');
+const { INVOICE_NO_RATE } = require('./companyCurrency');
 
 /** Invoices per query: keeps memory flat for companies with many documents. */
 const BATCH = 2000;
@@ -98,7 +99,7 @@ const toRows = (groups) =>
 /**
  * VAT per tax rate in the company currency for invoices dated `from` to `to`.
  * Only issued invoices (no drafts, cancelled or pro forma invoices); credit notes reduce the VAT. Invoices taken over from
- * another program were reported there; a cash discount on them counts (`cashDiscounts()`).
+ * another program were reported there, and without an exchange rate nobody knows the amount (`src/companyCurrency.js`); a cash discount on them counts (`cashDiscounts()`).
  */
 async function vatByRate(companyId, from, to, batch = BATCH) {
   const groups = new Map();
@@ -108,10 +109,10 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
     const rows = await db.all(
       `SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total,
               ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
-       FROM (SELECT id, invoice_type, exchange_rate, discount_total FROM invoices
-             WHERE company_id=? AND id > ? AND status NOT IN ('cancelled','draft')
-               AND COALESCE(invoice_type,'invoice') <> 'proforma' AND NOT is_legacy AND invoice_date BETWEEN ? AND ?
-             ORDER BY id LIMIT ?) i
+       FROM (SELECT i.id, i.invoice_type, i.exchange_rate, i.discount_total FROM invoices i
+             WHERE i.company_id=? AND i.id > ? AND i.status NOT IN ('cancelled','draft')
+               AND COALESCE(i.invoice_type,'invoice') <> 'proforma' AND NOT i.is_legacy AND NOT ${INVOICE_NO_RATE} AND i.invoice_date BETWEEN ? AND ?
+             ORDER BY i.id LIMIT ?) i
        LEFT JOIN invoice_items ii ON ii.invoice_id=i.id`,
       companyId,
       lastId,
@@ -133,12 +134,12 @@ async function vatByRate(companyId, from, to, batch = BATCH) {
 
 /**
  * Cash discounts taken with the payments dated `from` to `to`, each with its net amount and VAT per tax rate in the company
- * currency. They reduce the VAT in the period of the payment (§ 17 (1) UStG), also when the invoice is from an earlier one.
+ * currency (`rate_missing`: the exchange rate is missing, so they cannot be added up). They reduce the VAT in the period of the payment (§ 17 (1) UStG), also when the invoice is from an earlier one.
  */
 async function cashDiscounts(companyId, from, to) {
   const rows = await db.all(
     `SELECT p.id, p.number, p.payment_date, p.cash_discount, i.id AS invoice_id, i.number AS invoice_number, i.invoice_type,
-            i.exchange_rate, i.discount_total, i.tax_mode, i.currency,
+            i.exchange_rate, i.discount_total, i.tax_mode, i.currency, ${INVOICE_NO_RATE} AS rate_missing,
             c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
@@ -175,7 +176,7 @@ async function legacyInvoices(companyId, from, to) {
 async function vatSummary(companyId, from, to) {
   const groups = new Map((await vatByRate(companyId, from, to)).map((r) => [Number(r.tax_rate), { net: r.net, tax: r.tax }]));
   const sum = { net: 0, tax: 0 };
-  for (const p of (await cashDiscounts(companyId, from, to)).flatMap((d) => d.parts)) {
+  for (const p of (await cashDiscounts(companyId, from, to)).filter((d) => !d.rate_missing).flatMap((d) => d.parts)) {
     const rate = p.rate || 0;
     const g = groups.get(rate) || { net: 0, tax: 0 };
     groups.set(rate, { net: g.net - p.net, tax: g.tax - p.tax });

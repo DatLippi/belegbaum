@@ -3,7 +3,8 @@
 const express = require('express');
 const { contentDisposition } = require('../http');
 const db = require('../db');
-const { INV_SIGN, invMoney, ISSUED, SUMS } = require('../invoiceAmounts');
+const { INV_SIGN, invMoney, ISSUED, SUMS, WITHOUT_RATE } = require('../invoiceAmounts');
+const { INVOICE_NO_RATE } = require('../companyCurrency');
 const { log, isIsoDate } = require('../utils');
 const { TAX_MODES, defaultTaxMode } = require('../taxMode');
 const { parsePagination, fetchPage } = require('../pagination');
@@ -65,7 +66,8 @@ router.get('/', async (req, res) => {
   // Open balances are invoice data → only with a read right for invoices
   if (clients.length && req.can('invoices', 'read')) {
     const sums = await db.all(
-      `SELECT i.client_id, ROUND(SUM(${invMoney('balance')}),2) AS open, COUNT(*) AS cnt FROM invoices i
+      `SELECT i.client_id, COALESCE(ROUND(SUM(${invMoney('balance')}),2),0) AS open, COUNT(*) AS cnt,
+              COUNT(*) FILTER (WHERE ${INVOICE_NO_RATE} AND i.balance <> 0) AS no_rate FROM invoices i
        WHERE i.company_id = ? AND i.client_id = ANY(?) AND ${ISSUED} GROUP BY i.client_id`,
       req.company.id,
       clients.map((c) => c.id)
@@ -75,6 +77,7 @@ router.get('/', async (req, res) => {
       const b = byClient.get(c.id);
       c.open_balance = b ? b.open : 0;
       c.invoice_count = b ? Number(b.cnt) : 0;
+      c.open_without_rate = b ? Number(b.no_rate) : 0;
     }
   }
   res.json({ data: clients.map(clientWithoutSecrets), total, limit, offset, ...serverTimeField(since) });
@@ -106,6 +109,8 @@ router.get('/:id', async (req, res) => {
       client.id,
       req.company.id
     );
+    // Not contained in the totals above, each currency on its own
+    client.without_rate = await db.all(WITHOUT_RATE, client.id, req.company.id);
     Object.assign(client, agg);
   }
   if (req.can('quotes', 'read')) {
@@ -116,7 +121,8 @@ router.get('/:id', async (req, res) => {
     );
   }
   if (req.can('payments', 'read')) {
-    client.payments = await db.all('SELECT * FROM payments WHERE client_id=? AND company_id=? ORDER BY payment_date DESC', client.id, req.company.id);
+    client.payments = await db.all(`SELECT p.*, COALESCE(i.currency, '') AS currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+       WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date DESC`, client.id, req.company.id);
   }
   res.json({ data: clientWithoutSecrets(client) });
 });

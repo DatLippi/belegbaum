@@ -264,6 +264,9 @@ const ONCE = [
   ['2026-11-10', () => expense('X9', 'Material', 38, 38, { vat_case: 'import_vat' })],
   ['2026-11-12', () => cashEntry('private_out', 100)],
   ['2026-11-30', () => expense('X10', 'Steuer- und Rechtsberatung', 357, 57, { payment_date: null })],
+  // In dollars, with the amount in euros from the bank statement
+  ['2026-12-10', () => expense('X11', 'Software/Abos', 250, 0, { currency: 'USD', base_amount: 231.45, vat_case: 'reverse_charge', vat_case_rate: 19 })],
+  ['2026-12-15', () => expense('X12', 'Material', 119, 19, { currency: 'USD', base_amount: 110.67 })],
 ];
 
 const CLIENTS = [

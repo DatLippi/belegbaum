@@ -15,6 +15,7 @@ const einvoiceExpense = require('../expenseEinvoice');
 const { CATEGORIES, paymentColumns, paymentMethod, paidOn } = require('../expensePayment');
 const { createExpense } = require('../expenses');
 const { readVatCase } = require('../vatCase');
+const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, isForeign, readBaseAmount } = require('../companyCurrency');
 const receipts = require('../expenseReceipts');
 const drafts = require('../expenseDrafts');
 const router = express.Router();
@@ -136,7 +137,7 @@ router.delete('/:id/receipts/:receiptId', async (req, res) => {
 });
 
 router.get('/', async (req, res) => {
-  const { q = '', category = '', client_id = '', from = '', to = '', billable = '', receipt = '' } = req.query;
+  const { q = '', category = '', client_id = '', from = '', to = '', billable = '', receipt = '', rate = '' } = req.query;
   const params = [req.company.id];
   let where = 'e.company_id = ?';
   if (category) {
@@ -151,6 +152,7 @@ router.get('/', async (req, res) => {
     where += ' AND e.billable = ?';
     params.push(billable === 'true' || billable === '1');
   }
+  if (rate === 'missing') where += ` AND ${EXPENSE_NO_RATE}`;
   if (receipt === 'missing') where += ` AND ${receipts.MISSING_SQL}`;
   if (from) {
     where += ' AND e.expense_date >= ?';
@@ -172,8 +174,9 @@ router.get('/', async (req, res) => {
   const base = `SELECT ${WITH_RECEIPTS}, c.name AS client_name ${join} WHERE ${where} ORDER BY e.expense_date DESC, e.id DESC`;
   const countSql = `SELECT COUNT(*) AS n ${join} WHERE ${where}`;
   const { rows, total: count, limit, offset } = await fetchPage(base, countSql, params, pagination);
-  const sum = await db.get(`SELECT COALESCE(SUM(e.amount),0) AS s ${join} WHERE ${where}`, ...params);
-  res.json({ data: rows, total: round(sum.s), count, limit, offset, ...serverTimeField(since) });
+  // In the company currency; `without_rate`: expenses missing in the sum because nobody entered what they cost in it
+  const sum = await db.get(`SELECT COALESCE(SUM(${EXPENSE_AMOUNT}),0) AS s, COUNT(*) FILTER (WHERE ${EXPENSE_NO_RATE}) AS n ${join} WHERE ${where}`, ...params);
+  res.json({ data: rows, total: round(sum.s), without_rate: Number(sum.n), count, limit, offset, ...serverTimeField(since) });
 });
 
 router.post('/', async (req, res) => {
@@ -205,6 +208,14 @@ router.put('/:id', async (req, res) => {
     vat_case_rate: () => vat.vat_case_rate,
   };
   const cols = Object.keys(map).filter((f) => b[f] !== undefined);
+  // The converted amount belongs to amount and currency: once one of them changes, it has to be given again
+  const amount = b.amount !== undefined ? round(b.amount) : e.amount;
+  const currency = b.currency !== undefined ? b.currency : e.currency;
+  if (b.base_amount !== undefined || (e.base_amount !== null && (amount !== e.amount || isForeign(e.currency, currency)))) {
+    const base = readBaseAmount(req.company.currency, { amount, currency }, b.base_amount);
+    map.base_amount = () => base;
+    cols.push('base_amount');
+  }
   // Both columns belong together: a new case brings its rate, an ordinary receipt has none
   if (b.vat_case !== undefined && b.vat_case_rate === undefined) cols.push('vat_case_rate');
   // Paying an open document is a posting of its own, like a payment on an invoice: only the day of payment must be open

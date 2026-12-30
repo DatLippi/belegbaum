@@ -531,6 +531,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .export-note p, .export-note ul { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
 .export-note p + p, .export-note ul { margin-top: 6px; }
 .export-note ul { padding-inline-start: 20px; }
+.export-note[data-skipped] { margin-bottom: 16px; }
 
 /* Missing mandatory details (from the XRechnung check) */
 .need-note { background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin: 0 0 16px; font-weight: 600; }

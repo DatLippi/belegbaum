@@ -1,3 +1,4 @@
+import { withoutRateText } from '../currency.js';
 import { api } from '../api.js';
 import { $, $$, money, date, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
 import { loadCustomFields, customFieldsHtml, collectCustomFields, mountAttachments } from '../widgets.js';
@@ -257,7 +258,7 @@ function clientRow(c) {
     <td>${c.contact_name || '–'}<br><span class="muted">${c.email || ''}</span></td>
     <td>${c.city || '–'}</td>
     <td class="num">${c.invoice_count || 0}</td>
-    <td class="num">${money(c.open_balance, ctxCurrency())}</td>
+    <td class="num">${money(c.open_balance, ctxCurrency())}${c.open_without_rate ? html`<br><span class="muted">${at('currency.without_rate_count', { count: c.open_without_rate })}</span>` : ''}</td>
     <td class="right">
       <button class="btn ghost sm" data-edit="${c.id}" title="${at('common.action.edit')}">${icon('edit', at('common.action.edit'))}</button>
       <button class="btn ghost sm" data-del="${c.id}" title="${at('common.action.delete')}">${icon('trash', at('common.action.delete'))}</button>
@@ -295,7 +296,7 @@ export async function renderClientDetail(container, ctx, id) {
     : c.payments.length
     ? c.payments
         .map(
-          (p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td class="num">${money(p.amount, cur)}</td></tr>`
+          (p) => html`<tr><td>${p.number}</td><td>${date(p.payment_date)}</td><td class="num">${money(p.amount, p.currency || cur)}</td></tr>`
         )
     : html`<tr><td colspan="3" class="muted">${at('clients.detail.no_payments')}</td></tr>`;
   const addressLines = [c.address1, c.address2, [c.postal_code, c.city].filter(Boolean).join(' '), c.country].filter(Boolean);
@@ -316,9 +317,9 @@ export async function renderClientDetail(container, ctx, id) {
     </div>
 
     ${showInvoices ? html`<div class="grid cols-3 mt-16">
-      <div class="card kpi accent"><div class="label">${at('clients.detail.kpi_invoiced')}</div><div class="value">${money(c.total_invoiced, cur)}</div></div>
-      <div class="card kpi success"><div class="label">${at('clients.detail.kpi_paid')}</div><div class="value">${money(c.total_paid, cur)}</div></div>
-      <div class="card kpi warning"><div class="label">${at('clients.detail.kpi_open')}</div><div class="value">${money(c.open_balance, cur)}</div></div>
+      <div class="card kpi accent"><div class="label">${at('clients.detail.kpi_invoiced')}</div><div class="value">${money(c.total_invoiced, cur)}</div>${withoutRateText(c.without_rate, 'total')}</div>
+      <div class="card kpi success"><div class="label">${at('clients.detail.kpi_paid')}</div><div class="value">${money(c.total_paid, cur)}</div>${withoutRateText(c.without_rate, 'paid')}</div>
+      <div class="card kpi warning"><div class="label">${at('clients.detail.kpi_open')}</div><div class="value">${money(c.open_balance, cur)}</div>${withoutRateText(c.without_rate, 'open')}</div>
     </div>` : ''}
 
     <div class="grid cols-2 mt-16">

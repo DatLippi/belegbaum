@@ -3,6 +3,7 @@
 const db = require('./db');
 const { taxGroups } = require('./utils');
 const { serviceDates } = require('./serviceDate');
+const { converted } = require('./companyCurrency');
 const { einvoiceTerms } = require('./cashDiscount');
 
 /*
@@ -97,6 +98,9 @@ async function expenseList(company, { from = "", to = "" }) {
       { label: 'Weiterberechnung', value: (r) => (r.billable ? 'ja' : 'nein') },
       { label: 'Notiz', key: 'notes' },
       { label: 'Bezahlt am', value: (r) => (r.payment_open ? 'offen' : deDate(r.payment_date)) },
+      { label: 'Währung', key: 'currency' },
+      // Empty while the converted amount is missing
+      { label: 'Brutto in Firmenwährung', value: (r) => converted(r, company.currency)?.amount ?? '' },
     ],
     rows
   );

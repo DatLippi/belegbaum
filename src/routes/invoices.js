@@ -20,7 +20,8 @@ const { assertOwned, itemProducts } = require('../ownership');
 const { enforceLockedPrices } = require('../pricing');
 const { METHODS } = require('../payments');
 const cashBook = require('../cashBook');
-const { itemError } = require('../errorHandler');
+const { httpError, itemError } = require('../errorHandler');
+const { isForeign } = require('../companyCurrency');
 const { assertCan } = require('../permissions');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
@@ -327,6 +328,33 @@ router.put('/:id', async (req, res) => {
   }
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'updated', `Rechnung ${inv.number} aktualisiert`);
+  await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
+  res.json({ data: inv });
+});
+
+/**
+ * Exchange rate of an invoice in another currency, also after it was issued or paid: it is not on the document and only says what the
+ * amounts are worth in the company currency. It changes the reports on the day of the invoice, of the supply and of every payment, so all these
+ * days must be open.
+ */
+router.put('/:id/exchange-rate', async (req, res) => {
+  const rate = Number((req.body || {}).exchange_rate);
+  if (!(rate > 0 && rate < 1e8 && Number(rate.toFixed(6)) > 0)) return res.status(400).json({ error: 'The exchange rate must be greater than 0.' });
+  if (Number(rate.toFixed(6)) === 1) return res.status(400).json({ error: 'An exchange rate of exactly 1 means that the rate is missing. If both currencies are worth the same, please enter 1.000001.' });
+  const found = await db.tx(async (t) => {
+    const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', req.params.id, req.company.id);
+    if (!inv) return false;
+    const company = await t.get('SELECT * FROM companies WHERE id=? FOR SHARE', req.company.id);
+    if (!isForeign(company.currency, inv.currency)) throw httpError(400, 'The invoice is in the currency of the company and needs no exchange rate.');
+    if (inv.status === 'cancelled') throw httpError(409, 'The invoice is cancelled.');
+    const paid = await t.all('SELECT payment_date FROM payments WHERE invoice_id=? AND company_id=?', inv.id, company.id);
+    for (const date of [inv.invoice_date, inv.service_to || inv.service_from, ...paid.map((p) => p.payment_date)]) assertPeriodOpen(company, date);
+    await t.run('UPDATE invoices SET exchange_rate=?, updated_at=now() WHERE id=? AND company_id=?', rate, inv.id, company.id);
+    await log(company.id, req.user.id, 'invoice', inv.id, 'updated', `Wechselkurs der Rechnung ${inv.number}: ${Number(inv.exchange_rate)} → ${Number(rate.toFixed(6))}`, t);
+    return true;
+  });
+  if (!found) return res.status(404).json({ error: 'Invoice not found' });
+  const inv = await docs.getInvoice(req.company.id, req.params.id);
   await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   res.json({ data: inv });
 });
