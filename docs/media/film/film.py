@@ -1,7 +1,7 @@
 """Belegbaum – 20-second README film (cinetic-studio, Skia renderer).
 
-One invoice travels through the app's areas; the head band takes each area's colour
-(Sales green, Finance blue, System grey), and the app finally becomes the Belegbaum mark.
+One invoice travels through the app in the look "Nachtblau" on a night-blue stage. The highlight in the
+sidebar glides from page to page; at the end the window becomes the white sheet of the Belegbaum mark.
 
 Run:  CINETIC_SCRIPTS=<cinetic-studio>/scripts python film.py render out/picture.mp4
       (needs numpy, skia-python, opencv-python-headless, scipy, ffmpeg;
@@ -23,36 +23,39 @@ W, H, FPS, SECONDS = 1920, 1080, 60, 20
 HERE = Path(__file__).resolve().parent
 
 # DESIGN.md colours
-BG = 0xFFF1EFEA
+STAGE = 0xFF0F1728
+BG = 0xFFF1F4F9
 PANEL = 0xFFFFFFFF
-SOFT = 0xFFF7F6F2
-SIDEBAR = 0xFF1D5B3E
-SIDEBAR_ACT = 0xFF164A32
-SIDE_TEXT = 0xFFD6E6DB
-SIDE_MUTED = 0xFFB4D0BD
-SIDE_LINE = 0xFF2B6E4E
-PRIMARY = 0xFF1D5B3E
-PRIMARY_SOFT = 0xFFE3EFE6
-TEXT = 0xFF1E2A24
-MUTED = 0xFF5C6B62
-BORDER = 0xFFD8D6CE
-LINE = 0xFFE7E5DE
+SOFT = 0xFFF6F8FB
+SIDEBAR = 0xFF0F1728
+SIDEBAR_ACT = 0xFF26345A
+SIDE_TEXT = 0xFFCDD5E5
+SIDE_MUTED = 0xFF93A0BA
+SIDE_LINE = 0xFF26334F
+AREA_MARK = 0xFF5B6A8A
+ACCENT = 0xFFFFC48A
+PRIMARY = 0xFF24407F
+PRIMARY_DARK = 0xFF1A3066
+PRIMARY_SOFT = 0xFFE2E8F6
+TEXT = 0xFF0F1728
+MUTED = 0xFF56627A
+BORDER = 0xFFD5DBE6
+LINE = 0xFFE4E8F0
 SUCCESS = 0xFF226B3C
 SUCCESS_FILL = 0xFF3F9B5A
 SUCCESS_SOFT = 0xFFE9F4EC
 WARN = 0xFF9A4F00
-WARN_FILL = 0xFFF08A1C
-WARN_SOFT = 0xFFFDF0E0
 INFO = 0xFF1F5F8F
 INFO_FILL = 0xFF4AA3D8
 INFO_SOFT = 0xFFE4F0F8
-M_UEB, M_VERK, M_FIN, M_ARB, M_SYS = 0xFFF4EFE4, 0xFF5CB874, 0xFF4AA3D8, 0xFFF2C230, 0xFFC9CCC4
-INK_VERK, INK_FIN = 0xFF10241A, 0xFF0D2233
 
+MONO = next((f for f in ("/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
+                         "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
+                         "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf") if Path(f).exists()), "")
 FONT_FILES = {
     "r": HERE / "fonts/Archivo-400.ttf", "s": HERE / "fonts/Archivo-600.ttf",
     "b": HERE / "fonts/Archivo-700.ttf", "x": HERE / "fonts/Archivo-800.ttf",
-    "m": Path("/usr/share/fonts/noto/NotoSansMono-Regular.ttf"),
+    "m": Path(MONO),
 }
 TF = {k: skia.Typeface.MakeFromFile(str(v)) for k, v in FONT_FILES.items()}
 
@@ -61,6 +64,8 @@ TF = {k: skia.Typeface.MakeFromFile(str(v)) for k, v in FONT_FILES.items()}
 def font(kind, size):
     f = skia.Font(TF[kind], size)
     f.setSubpixel(True)
+    f.setHinting(skia.FontHinting.kNone)
+    f.setLinearMetrics(True)
     f.setEdging(skia.Font.Edging.kAntiAlias)
     return f
 
@@ -80,7 +85,7 @@ def rect(x, y, w, h):
     return skia.Rect.MakeXYWH(x, y, w, h)
 
 
-def rrect(x, y, w, h, r=2):
+def rrect(x, y, w, h, r=12):
     return skia.RRect.MakeRectXY(rect(x, y, w, h), r, r)
 
 
@@ -105,6 +110,13 @@ def text(c, s, x, y, kind, size, color, alpha=1.0, anchor="l", track=0.0):
     return w
 
 
+def button(c, x, y, w, h, s, alpha=1.0, primary=False, pressed=False):
+    c.drawRRect(rrect(x, y, w, h, 9), paint((PRIMARY_DARK if pressed else PRIMARY) if primary else PANEL, alpha))
+    if not primary:
+        c.drawRRect(rrect(x, y, w, h, 9), paint(BORDER, alpha, stroke=1))
+    text(c, s, x + w / 2, y + h / 2 + 5, "s", 14, PANEL if primary else TEXT, alpha, "c")
+
+
 def label(c, s, x, y, color, alpha=1.0, size=11, anchor="l"):
     return text(c, s.upper(), x, y, "b", size, color, alpha, anchor, track=0.1)
 
@@ -121,28 +133,45 @@ def latched(t, a, rate, n):
 
 
 # ---------------------------------------------------------------- the app in world space
-AW, AH = 1600, 940
+AW, AH = 1440, 846
 SB = 240          # sidebar
-BAND = 76         # head band
+BAND = 76         # header
 CX0 = SB + 28     # content left
 CY0 = BAND + 24   # content top
+CARD = 570        # height of the large cards
 
-AREAS = [  # (start of sweep, colour, ink, title, active nav)
-    (-1.0, M_VERK, INK_VERK, "New invoice", "Invoices"),
-    (7.85, M_FIN, INK_FIN, "Bank reconciliation", "Bank reconciliation"),
-    (11.85, M_SYS, TEXT, "Archive & GoBD", "Archive & GoBD"),
+PAGES = [  # (start of the change, title, entry in the sidebar)
+    (-1.0, "New invoice", "Invoices"),
+    (7.85, "Bank reconciliation", "Bank reconciliation"),
+    (11.85, "Archive & GoBD", "Archive & GoBD"),
 ]
-NAV = [("Overview", M_UEB, ["Dashboard"]),
-       ("Sales", M_VERK, ["Invoices", "Quotes", "Recurring", "Clients", "Products"]),
-       ("Finance", M_FIN, ["Payments", "Bank reconciliation", "Expenses", "Dunning"]),
-       ("Work", M_ARB, ["Projects", "Tasks", "Time tracking", "Vendors"]),
-       ("System", M_SYS, ["Reports", "Archive & GoBD", "Settings"])]
+NAV = [("Overview", ["Dashboard", "Tutorial"]),
+       ("Sales", ["Invoices", "Quotes", "Recurring", "Clients", "Products"]),
+       ("Finance", ["Payments", "Bank reconciliation", "Expenses", "Dunning"]),
+       ("Work", ["Projects", "Tasks", "Time tracking", "Vendors"]),
+       ("System", ["Reports", "Archive & GoBD", "Settings"])]
 
 
-def area_state(t):
-    """Index of the current area and progress of the band sweep into it."""
+def nav_rows():
+    """Baselines of the group names and entries, spaced like the app in a window of this height."""
+    y, groups, items = BAND + 20, [], {}
+    for group, names in NAV:
+        groups.append((group, y))
+        y += 1
+        for name in names:
+            y += 27
+            items[name] = y
+        y += 29
+    return groups, items
+
+
+GROUPS, ITEMS = nav_rows()
+
+
+def page_state(t):
+    """Index of the current page and progress of the change to it."""
     idx, prog = 0, 1.0
-    for i, (a, *_rest) in enumerate(AREAS):
+    for i, (a, *_rest) in enumerate(PAGES):
         if t >= a:
             idx, prog = i, ease(t, a, a + 0.4) if i else 1.0
     return idx, prog
@@ -150,95 +179,82 @@ def area_state(t):
 
 def sidebar(c, t):
     c.drawRect(rect(0, 0, SB, AH), paint(SIDEBAR))
-    # logo row
-    mark(c, 20, 23, 28, tile=False)
-    text(c, "Belegbaum", 60, 44, "x", 19, 0xFFFFFFFF)
-    c.drawLine(0, BAND, SB, BAND, paint(SIDE_LINE, stroke=1))
-    idx, prog = area_state(t)
-    active = AREAS[idx][4]
-    prev = AREAS[idx - 1][4] if idx else active
-    y = BAND + 26
-    for group, col, items in NAV:
-        c.drawRect(rect(20, y - 9, 10, 10), paint(col))
-        label(c, group, 38, y, SIDE_MUTED, size=10.5)
-        y += 6
-        for it in items:
-            y += 26
-            k = 0.0
-            if it == active:
-                k = prog
-            elif it == prev and prog < 1:
-                k = 1 - prog
-            if k > 0:
-                c.drawRect(rect(0, y - 18, SB, 27), paint(SIDEBAR_ACT, k))
-                c.drawRect(rect(0, y - 18, 3, 27), paint(col, k))
-            text(c, it, 40, y, "s" if k > .5 else "r", 14, 0xFFFFFFFF if k > .5 else SIDE_TEXT)
-        y += 34
+    mark(c, 20, 20, 28)
+    text(c, "Belegbaum", 58, 40, "x", 18, PANEL, track=-0.01)
+    idx, prog = page_state(t)
+    here = ITEMS[PAGES[idx][2]]
+    y = mix(ITEMS[PAGES[idx - 1][2]], here, prog) if idx else here
+    c.drawRect(rect(0, y - 18.5, SB, 27), paint(SIDEBAR_ACT))
+    for group, gy in GROUPS:
+        label(c, group, 20, gy, SIDE_MUTED)
+    for name, iy in ITEMS.items():
+        on = abs(iy - y) < 13.5
+        if on:
+            c.drawRect(rect(18, iy - 12, 14, 14), paint(ACCENT))
+        else:
+            c.drawRect(rect(20, iy - 10, 10, 10), paint(AREA_MARK))
+        text(c, name, 42, iy, "b" if on else "r", 14, PANEL if on else SIDE_TEXT)
 
 
-def band(c, t):
-    idx, prog = area_state(t)
-    _, col, ink, title, _n = AREAS[idx]
-    if idx and prog < 1:
-        _, pcol, pink, ptitle, _ = AREAS[idx - 1]
-        c.drawRect(rect(SB, 0, AW - SB, BAND), paint(pcol))
-        edge = SB + (AW - SB) * prog
-        c.save()
-        c.clipRect(rect(SB, 0, AW - SB, BAND))
-        text(c, ptitle, SB + 28, 49, "x", 26, pink, 1 - ph(prog, 0, .45), track=-0.02)
-        c.restore()
-        c.drawRect(rect(SB, 0, edge - SB, BAND), paint(col))
-        c.save()
-        c.clipRect(rect(SB, 0, edge - SB, BAND))
-        text(c, title, SB + 28, 49 + 10 * (1 - ph(prog, .35, 1)), "x", 26, ink, ph(prog, .35, 1), track=-0.02)
-        c.restore()
-    else:
-        c.drawRect(rect(SB, 0, AW - SB, BAND), paint(col))
-        text(c, title, SB + 28, 49, "x", 26, ink, track=-0.02)
-    # search + user chip (static)
-    c.drawRect(rect(AW - 420, 20, 240, 36), paint(PANEL, .9))
-    text(c, "Search", AW - 406, 43, "r", 13, MUTED)
-    c.drawRect(rect(AW - 160, 20, 132, 36), paint(PANEL, .9))
-    text(c, "Muster Studio", AW - 146, 43, "s", 13, TEXT)
+def header(c, t):
+    c.drawRect(rect(SB, 0, AW - SB, BAND), paint(PANEL))
+    c.drawLine(SB, BAND, AW, BAND, paint(BORDER, stroke=1))
+    idx, prog = page_state(t)
+    if prog < 1:
+        text(c, PAGES[idx - 1][1], SB + 28, 47, "x", 26, TEXT, 1 - ph(prog, 0, .45), track=-0.02)
+    k = ph(prog, .45, 1)
+    text(c, PAGES[idx][1], SB + 28, 47 + 8 * (1 - k), "x", 26, TEXT, k, track=-0.02)
+    c.drawRRect(rrect(AW - 440, 21, 240, 34, 9), paint(PANEL))
+    c.drawRRect(rrect(AW - 440, 21, 240, 34, 9), paint(BORDER, stroke=1))
+    text(c, "Search...", AW - 428, 43, "r", 13, MUTED)
+    c.drawRRect(rrect(AW - 172, 23, 30, 30, 9), paint(PRIMARY))
+    text(c, "MS", AW - 157, 43, "b", 12, PANEL, 1, "c")
+    text(c, "Muster Studio", AW - 132, 43, "s", 13, TEXT)
 
 
 def status(c, kind, x, y, alpha=1.0):
-    col = {"VIEWED": INFO_FILL, "OPEN": WARN_FILL, "PAID": SUCCESS_FILL, "SENT": INFO_FILL, "DRAFT": 0xFFB5B9B0,
-           "OK": SUCCESS_FILL}[kind]
-    ink = {"VIEWED": INFO, "OPEN": WARN, "PAID": SUCCESS, "SENT": INFO, "DRAFT": MUTED, "OK": SUCCESS}[kind]
-    c.drawRect(rect(x, y - 9, 9, 9), paint(col, alpha))
-    label(c, kind, x + 15, y, ink, alpha, size=11)
+    """Status marks as in the app: draft dashed, open and viewed hollow, the others filled."""
+    ink, col = {"DRAFT": (MUTED, MUTED), "OPEN": (INFO, INFO_FILL), "VIEWED": (INFO, INFO_FILL),
+                "PAID": (SUCCESS, SUCCESS_FILL), "OK": (SUCCESS, SUCCESS_FILL)}[kind]
+    if kind in ("PAID", "OK"):
+        c.drawRect(rect(x, y - 9, 9, 9), paint(col, alpha))
+    else:
+        p = paint(col, alpha, stroke=1.5 if kind == "DRAFT" else 2)
+        if kind == "DRAFT":
+            p.setPathEffect(skia.DashPathEffect.Make([2.5, 2], 0))
+        c.drawRect(rect(x + 1, y - 8, 7, 7), p)
+    label(c, kind, x + 16, y, ink, alpha)
 
 
 def card(c, x, y, w, h, alpha=1.0):
-    c.drawRect(rect(x, y, w, h), paint(PANEL, alpha))
-    c.drawRect(rect(x, y, w, h), paint(BORDER, alpha, stroke=1))
+    c.drawRRect(rrect(x, y, w, h), paint(PANEL, alpha))
+    c.drawRRect(rrect(x, y, w, h), paint(BORDER, alpha, stroke=1))
 
 
 # ---------------------------------------------------------------- scene 1+2: invoice editor and e-invoice
-ROWS = [("Website relaunch", "1", "2.400,00 €", "2.400,00 €"),
-        ("Hosting (12 months)", "12", "15,00 €", "180,00 €")]
-TOTALS = [("Net", "2.580,00 €"), ("VAT 19 %", "490,20 €")]
-TOTAL = "3.070,20 €"
+ROWS = [("Website relaunch", "1", "2,400.00 EUR", "2,400.00 EUR"),
+        ("Hosting (12 months)", "12", "15.00 EUR", "180.00 EUR")]
+TOTALS = [("Subtotal", "2,580.00 EUR"), ("VAT 19%", "490.20 EUR")]
+TOTAL = "3,070.20 EUR"
 NUMBER = "RE-2026-0142"
 CLIENT = "Muster Werkstatt GmbH"
 
 
 def editor(c, t, alpha=1.0):
     x, y, w = CX0, CY0, AW - CX0 - 28
-    card(c, x, y, w, 610, alpha)
+    card(c, x, y, w, CARD, alpha)
     label(c, "Client", x + 24, y + 36, MUTED, alpha)
     text(c, CLIENT, x + 24, y + 62, "b", 18, TEXT, alpha)
     label(c, "Invoice no.", x + 520, y + 36, MUTED, alpha)
     text(c, NUMBER, x + 520, y + 62, "s", 18, TEXT, alpha)
     label(c, "Date", x + 760, y + 36, MUTED, alpha)
-    text(c, "17.12.2026", x + 760, y + 62, "r", 18, TEXT, alpha)
+    text(c, "14/12/2026", x + 760, y + 62, "r", 18, TEXT, alpha)
     sent = t >= 3.45
-    status(c, "SENT" if sent else "DRAFT", x + w - 150, y + 58, alpha)
+    status(c, "OPEN" if sent else "DRAFT", x + w - 96, y + 58, alpha)
     # table
     ty = y + 112
     c.drawLine(x + 24, ty + 14, x + w - 24, ty + 14, paint(TEXT, alpha, stroke=1))
-    for lab, xx, anc in (("Description", x + 24, "l"), ("Qty", x + 640, "r"),
+    for lab, xx, anc in (("Description", x + 24, "l"), ("Quantity", x + 640, "r"),
                          ("Unit price", x + 860, "r"), ("Amount", x + w - 24, "r")):
         label(c, lab, xx, ty + 2, MUTED, alpha, anchor=anc)
     for i, (d, q, u, a) in enumerate(ROWS):
@@ -258,7 +274,7 @@ def editor(c, t, alpha=1.0):
     # totals – values swap on the frame the second row lands
     tx = x + w - 24
     two = t >= 0.55 + 0.75
-    vals = [("2.580,00 €", "490,20 €", TOTAL), ("2.400,00 €", "456,00 €", "2.856,00 €")][0 if two else 1]
+    vals = [("2,580.00 EUR", "490.20 EUR", TOTAL), ("2,400.00 EUR", "456.00 EUR", "2,856.00 EUR")][0 if two else 1]
     for i, (lab, _v) in enumerate(TOTALS):
         yy = ty + 210 + i * 34
         text(c, lab, tx - 260, yy, "r", 16, MUTED, alpha)
@@ -271,13 +287,9 @@ def editor(c, t, alpha=1.0):
     v = vals[2]
     c.drawString(v, tx - f.measureText(v), yy, f, paint(TEXT, alpha))
     # buttons
-    by = y + 540
-    c.drawRect(rect(x + 24, by, 150, 40), paint(PANEL, alpha))
-    c.drawRect(rect(x + 24, by, 150, 40), paint(BORDER, alpha, stroke=1))
-    text(c, "Preview PDF", x + 99, by + 26, "s", 14, TEXT, alpha, "c")
-    press = 1 - .5 * (arr(t, 3.05, 3.13) - arr(t, 3.13, 3.4))
-    c.drawRect(rect(x + 190, by, 210, 40), paint(SIDEBAR_ACT if 3.05 <= t < 3.4 else PRIMARY, alpha))
-    text(c, "Send as e-invoice", x + 295, by + 26, "s", 14, 0xFFFFFFFF, alpha * press + (1 - press) * alpha, "c")
+    by = y + 506
+    button(c, x + 24, by, 150, 40, "PDF (ZUGFeRD)", alpha)
+    button(c, x + 186, by, 130, 40, "Send email", alpha, primary=True, pressed=3.05 <= t < 3.4)
 
 
 XML = [
@@ -285,7 +297,7 @@ XML = [
     '  <cbc:CustomizationID>urn:cen.eu:en16931:2017#',
     '    compliant#urn:xeinkauf.de:kosit:xrechnung_3.0',
     '  <cbc:ID>RE-2026-0142</cbc:ID>',
-    '  <cbc:IssueDate>2026-12-17</cbc:IssueDate>',
+    '  <cbc:IssueDate>2026-12-14</cbc:IssueDate>',
     '  <cac:AccountingCustomerParty>',
     '    <cbc:RegistrationName>Muster Werkstatt GmbH',
     '  <cac:LegalMonetaryTotal>',
@@ -300,14 +312,14 @@ def einvoice(c, t):
         return False
     x, y, w = CX0, CY0, AW - CX0 - 28
     o = ease(t, 3.4, 4.05)      # opening
-    gap = 40 * o
+    gap = 24 * o
     half = (w - gap) / 2
     # left: ZUGFeRD PDF page
-    lx = x - 30 * o
-    card(c, lx, y, half, 610)
+    lx = x
+    card(c, lx, y, half, CARD)
     label(c, "ZUGFeRD · PDF/A-3b", lx + 24, y + 36, MUTED)
-    px, py, pw, ph_ = lx + 70, y + 64, half - 140, 500
-    c.drawRect(rect(px + 6, py + 8, pw, ph_), paint(0xFF000000, .10, blur=6))
+    px, py, pw, ph_ = lx + 60, y + 58, half - 120, 482
+    c.drawRect(rect(px + 6, py + 8, pw, ph_), paint(STAGE, .10, blur=6))
     c.drawRect(rect(px, py, pw, ph_), paint(0xFFFFFFFF))
     c.drawRect(rect(px, py, pw, ph_), paint(BORDER, stroke=1))
     text(c, "Muster Studio", px + 28, py + 44, "x", 16, TEXT)
@@ -320,31 +332,31 @@ def einvoice(c, t):
     c.drawLine(px + 28, py + 236, px + pw - 28, py + 236, paint(TEXT, stroke=1))
     text(c, "Total", px + 28, py + 262, "b", 14, TEXT)
     text(c, TOTAL, px + pw - 28, py + 262, "b", 14, TEXT, 1, "r")
-    for i in range(5):
+    for i in range(4):
         c.drawRect(rect(px + 28, py + 320 + i * 22, (pw - 56) * (1 - (i % 3) * .2), 6), paint(LINE))
     # attachment chip inside the PDF
     k = arr(t, 4.1, 4.35)
-    c.drawRect(rect(px + 28, py + ph_ - 66, 210, 38), paint(INFO_SOFT, k))
-    c.drawRect(rect(px + 28, py + ph_ - 66, 210, 38), paint(INFO, k, stroke=1))
-    text(c, "factur-x.xml embedded", px + 42, py + ph_ - 41, "s", 13, INFO, k)
+    c.drawRRect(rrect(px + 28, py + ph_ - 58, 190, 36, 9), paint(INFO_SOFT, k))
+    c.drawRRect(rrect(px + 28, py + ph_ - 58, 190, 36, 9), paint(INFO, k, stroke=1))
+    text(c, "factur-x.xml embedded", px + 42, py + ph_ - 35, "s", 13, INFO, k)
     # right: XRechnung XML
-    rx = x + half + gap + 30 * o
-    card(c, rx, y, half, 610)
+    rx = x + half + gap
+    card(c, rx, y, half, CARD)
     label(c, "XRechnung 3.0 · UBL", rx + 24, y + 36, MUTED)
-    c.drawRect(rect(rx + 24, y + 60, half - 48, 450), paint(SOFT))
+    c.drawRRect(rrect(rx + 24, y + 58, half - 48, 420, 9), paint(SOFT))
     n = latched(t, 3.85, 9, len(XML))
     for i, line in enumerate(XML[:n]):
         hi = "PayableAmount" in line or "<cbc:ID>" in line
-        text(c, line, rx + 40, y + 94 + i * 38, "m", 14, SUCCESS if hi else TEXT)
+        text(c, line, rx + 40, y + 92 + i * 39, "m", 14, SUCCESS if hi else TEXT)
     k = arr(t, 5.0, 5.2)
     if t < 6.4:
-        status(c, "SENT", rx + 24, y + 560, k)
-        text(c, "to buchhaltung@muster-werkstatt.example", rx + 100, y + 560, "r", 14, MUTED, k)
+        status(c, "OPEN", rx + 24, y + 530, k)
+        text(c, "Sent to buchhaltung@muster-werkstatt.example", rx + 100, y + 530, "r", 14, MUTED, k)
     else:
         kv = arr(t, 6.4, 6.6)
-        c.drawRect(rect(rx + 1, y + 530, half - 2, 50), paint(INFO_SOFT, kv))
-        status(c, "VIEWED", rx + 24, y + 560, 1)
-        text(c, "Opened by the client · 17.12. 11:02", rx + 120, y + 560, "s", 14, INFO, kv)
+        c.drawRRect(rrect(rx + 12, y + 500, half - 24, 50, 9), paint(INFO_SOFT, kv))
+        status(c, "VIEWED", rx + 24, y + 530, 1)
+        text(c, "Opened by the client · 14/12, 11:02", rx + 116, y + 530, "s", 14, INFO, kv)
     # the closing editor, still visible for the first frames of the seam
     if o < 1:
         c.saveLayerAlpha(None, int(255 * (1 - ph(o, 0, .35))))
@@ -354,21 +366,21 @@ def einvoice(c, t):
 
 
 # ---------------------------------------------------------------- scene 3: bank reconciliation
-BANK = [("15.12.", "Bäckerei Lindner", "Ref. 2026-11 Miete", "−950,00 €"),
-        ("16.12.", "Muster Werkstatt GmbH", "RE-2026-0142", "3.070,20 €"),
-        ("16.12.", "Telefon AG", "Kd. 88213", "−39,99 €"),
-        ("17.12.", "Hofmann & Kurz", "RE-2026-0139", "714,00 €")]
+BANK = [("15/12", "Muster Immobilien", "Office rent 12/2026", "−950.00 EUR"),
+        ("16/12", "Muster Werkstatt GmbH", "RE-2026-0142", "3,070.20 EUR"),
+        ("16/12", "Beispiel Telefon", "Customer 88213", "−39.99 EUR"),
+        ("17/12", "Handel & Partner KG", "RE-2026-0139", "714.00 EUR")]
 
 
 def bank(c, t, alpha=1.0):
     x, y = CX0, CY0
     w = AW - CX0 - 28
     lw = w * .58
-    card(c, x, y, lw, 610, alpha)
-    label(c, "Imported transactions · bank.csv", x + 24, y + 36, MUTED, alpha)
+    card(c, x, y, lw, CARD, alpha)
+    label(c, "Bank transactions · CAMT.053", x + 24, y + 36, MUTED, alpha)
     ty = y + 80
     c.drawLine(x + 24, ty + 12, x + lw - 24, ty + 12, paint(TEXT, alpha, stroke=1))
-    for lab, xx, anc in (("Date", x + 24, "l"), ("Payer / payee", x + 110, "l"),
+    for lab, xx, anc in (("Date", x + 24, "l"), ("Payee / payer", x + 110, "l"),
                          ("Reference", x + 380, "l"), ("Amount", x + lw - 24, "r")):
         label(c, lab, xx, ty, MUTED, alpha, anchor=anc)
     hit = None
@@ -389,12 +401,12 @@ def bank(c, t, alpha=1.0):
     # open invoices
     ox = x + lw + 24
     ow = w - lw - 24
-    card(c, ox, y, ow, 610, alpha)
+    card(c, ox, y, ow, CARD, alpha)
     label(c, "Open invoices", ox + 24, y + 36, MUTED, alpha)
     paid = t >= 9.75
     inv = [(NUMBER, CLIENT, TOTAL, "PAID" if paid else "OPEN"),
-           ("RE-2026-0139", "Hofmann & Kurz", "714,00 €", "OPEN"),
-           ("RE-2026-0131", "Atelier Brandt", "1.190,00 €", "OPEN")]
+           ("RE-2026-0139", "Handel & Partner KG", "714.00 EUR", "OPEN"),
+           ("RE-2026-0131", "Atelier Gestaltung AG", "1,190.00 EUR", "OPEN")]
     leave = ease(t, 10.75, 11.2)
     for i, (nu, cl, am, stt) in enumerate(inv):
         iy = y + 92 + i * 96 - (96 * leave if i else 0)
@@ -410,16 +422,15 @@ def bank(c, t, alpha=1.0):
         text(c, nu, ox + 24, iy, "b", 16, TEXT, a_)
         text(c, cl, ox + 24, iy + 26, "r", 15, MUTED, a_)
         text(c, am, ox + ow - 24, iy, "s", 16, TEXT, a_, "r")
-        status(c, stt, ox + ow - 110, iy + 27, a_)
+        status(c, stt, ox + ow - 24 - 52, iy + 27, a_)
         c.drawLine(ox + 24, iy + 46, ox + ow - 24, iy + 46, paint(LINE, a_, stroke=1))
     # open total counts down once the payment is matched
-    c.drawLine(ox + 24, y + 536, ox + ow - 24, y + 536, paint(TEXT, alpha, stroke=1))
-    label(c, "Open total", ox + 24, y + 572, MUTED, alpha)
+    c.drawLine(ox + 24, y + 496, ox + ow - 24, y + 496, paint(TEXT, alpha, stroke=1))
+    label(c, "Open total", ox + 24, y + 532, MUTED, alpha)
     v = 4974.20 - 3070.20 * ease(t, 9.8, 10.4)
     cents = int(round(v * 100))
-    euros, ct = divmod(cents, 100)
-    txt = f"{euros:,}".replace(",", ".") + f",{ct:02d} €"
-    text(c, txt, ox + ow - 24, y + 576, "x", 24, WARN, alpha, "r")
+    txt = f"{cents / 100:,.2f} EUR"
+    text(c, txt, ox + ow - 24, y + 536, "x", 24, WARN, alpha, "r")
     # match link: travels from the bank row to the invoice
     if hit is not None and 9.0 <= t < 10.8:
         alpha = alpha * (1 - ph(t, 10.5, 10.75))
@@ -433,17 +444,17 @@ def bank(c, t, alpha=1.0):
         seg = skia.Path()
         meas.getSegment(0, meas.getLength() * p, seg, True)
         c.drawPath(seg, paint(PRIMARY, alpha, stroke=3))
-        c.drawRect(rect(x0 - 5, y0 - 5, 10, 10), paint(PRIMARY, alpha))
+        c.drawCircle(x0, y0, 5, paint(PRIMARY, alpha))
         if p >= 1:
-            c.drawRect(rect(x1 - 5, y1 - 5, 10, 10), paint(PRIMARY, alpha))
+            c.drawCircle(x1, y1, 5, paint(PRIMARY, alpha))
 
 
 # ---------------------------------------------------------------- scene 4: archive and hash chain
 CHAIN = [  # newest first after the drop
-    ("#418", "17.12. 10:42", "payment.matched", NUMBER, "9f3a 61c0 e2d7 …"),
-    ("#417", "17.12. 09:15", "invoice.sent", NUMBER, "c71e 08ab 4f93 …"),
-    ("#416", "17.12. 09:14", "invoice.archived v1", NUMBER, "04bd 7e21 9ac5 …"),
-    ("#415", "17.12. 09:12", "invoice.created", NUMBER, "e5d2 33f7 1b08 …"),
+    ("#418", "17/12, 10:42", "payment.created", NUMBER, "9f3a 61c0 e2d7 …"),
+    ("#417", "14/12, 09:15", "invoice.emailed", NUMBER, "c71e 08ab 4f93 …"),
+    ("#416", "14/12, 09:14", "invoice.updated", NUMBER, "04bd 7e21 9ac5 …"),
+    ("#415", "14/12, 09:12", "invoice.created", NUMBER, "e5d2 33f7 1b08 …"),
 ]
 HEX = "0123456789abcdef"
 
@@ -452,45 +463,46 @@ def archive(c, t, alpha=1.0):
     x, y = CX0, CY0
     w = AW - CX0 - 28
     # integrity strip
-    card(c, x, y, w, 92, alpha)
+    c.drawRRect(rrect(x, y, w, 92), paint(SUCCESS_SOFT, alpha))
+    c.drawRRect(rrect(x, y, w, 92), paint(SUCCESS_FILL, alpha, stroke=1))
     status(c, "OK", x + 24, y + 54, alpha)
-    text(c, "Integrity confirmed", x + 76, y + 54, "b", 18, SUCCESS, alpha)
+    text(c, "Integrity confirmed", x + 76, y + 54, "b", 18, TEXT, alpha)
     if t >= 14.85:
-        text(c, "checked 17.12. 10:43", x + 76, y + 76, "r", 13, MUTED, alpha * arr(t, 14.85, 15.05))
+        text(c, "checked 17/12/2026, 10:43", x + 76, y + 76, "r", 13, MUTED, alpha * arr(t, 14.85, 15.05))
     for i, (lab, val) in enumerate((("Chain links", "418"), ("Archive versions", "97"), ("Log entries", "418"))):
-        xx = x + 470 + i * 260
+        xx = x + 380 + i * 190
         label(c, lab, xx, y + 38, MUTED, alpha)
         v = val if t >= 12.95 or i == 1 else str(int(val) - 1)
         text(c, v, xx, y + 70, "b", 24, TEXT, alpha)
-    press = 13.85 <= t < 14.05
-    c.drawRect(rect(x + w - 200, y + 26, 176, 40), paint(SIDEBAR_ACT if press else PRIMARY, alpha))
-    text(c, "Verify again", x + w - 112, y + 52, "s", 15, 0xFFFFFFFF, alpha, "c")
+    button(c, x + w - 144, y + 26, 120, 40, "Verify again", alpha, pressed=13.85 <= t < 14.05)
+    if 13.85 <= t < 14.05:
+        c.drawRRect(rrect(x + w - 144, y + 26, 120, 40, 9), paint(PRIMARY, alpha, stroke=2))
     # chain list
     ly = y + 116
-    card(c, x, ly, w, 494, alpha)
+    card(c, x, ly, w, CARD - 116, alpha)
     label(c, "Hash chain (newest first)", x + 24, ly + 36, MUTED, alpha)
     drop = ease(t, 12.55, 12.95)
     rows = CHAIN if t >= 12.55 else CHAIN[1:]
     for i, (seq, tm, ev, obj, hx) in enumerate(rows):
         j = i if t >= 12.55 else i
-        ry = ly + 96 + j * 96
+        ry = ly + 86 + j * 90
         k = 1.0
         if t >= 12.55:
             if i == 0:
                 ry -= 60 * (1 - drop)
                 k = drop
             else:
-                ry -= 96 * (1 - drop)
+                ry -= 90 * (1 - drop)
         c.save()
-        c.clipRect(rect(x, ly + 54, w, 440))
-        c.drawRect(rect(x + 24, ry - 34, w - 48, 72), paint(SOFT if i else PANEL, alpha * k))
-        c.drawRect(rect(x + 24, ry - 34, w - 48, 72), paint(LINE if i else PRIMARY, alpha * k, stroke=1 if i else 2))
+        c.clipRect(rect(x, ly + 49, w, 360))
+        c.drawRRect(rrect(x + 24, ry - 32, w - 48, 68, 9), paint(SOFT if i else PANEL, alpha * k))
+        c.drawRRect(rrect(x + 24, ry - 32, w - 48, 68, 9), paint(LINE if i else PRIMARY, alpha * k, stroke=1 if i else 2))
         text(c, seq, x + 48, ry + 8, "x", 22, TEXT, alpha * k)
         text(c, tm, x + 150, ry - 4, "r", 14, MUTED, alpha * k)
         text(c, ev, x + 150, ry + 20, "s", 16, TEXT, alpha * k)
         text(c, obj, x + 520, ry + 8, "r", 16, TEXT, alpha * k)
         h = hx
-        if i == 0 and t < 13.35:  # the new link's hash settles character by character
+        if i == 0 and 12.55 <= t < 13.35:  # the new link's hash settles character by character
             n = latched(t, 12.75, 40, 14)
             seed = int(t * 60)
             h = "".join(ch if (q < n or ch == " ") else HEX[(seed * 7 + q * 13) % 16]
@@ -507,54 +519,43 @@ def archive(c, t, alpha=1.0):
             c.drawPath(chk, paint(SUCCESS_FILL, alpha * k * kv, stroke=3.2))
         # link to predecessor
         if i < len(rows) - 1:
-            c.drawLine(x + 70, ry + 38, x + 70, ry + 62, paint(PRIMARY if i == 0 else BORDER, alpha * k, stroke=3))
+            c.drawLine(x + 70, ry + 36, x + 70, ry + 58, paint(PRIMARY if i == 0 else BORDER, alpha * k, stroke=3))
         c.restore()
     k = arr(t, 13.6, 13.9)
-    text(c, "Each link includes the hash of its predecessor.", x + 24, ly + 478, "r", 14, MUTED, alpha * k)
+    text(c, "Each link includes the hash of its predecessor.", x + 24, ly + 432, "r", 14, MUTED, alpha * k)
 
 
 # ---------------------------------------------------------------- mark
-def mark(c, x, y, size, tile=True, parts=None):
-    """tile: public/img/belegbaum-icon.svg, else public/img/belegbaum-mark.svg in white (as in the sidebar);
-    parts = progress of (ground, trunk, sheet, line 1, line 2) for the build."""
+def mark(c, x, y, size, parts=None):
+    """public/img/belegbaum-mark.svg in white, as in the sidebar;
+    parts = progress of (cut corner, trunk, ground, line 1, line 2) for the build."""
     s = size / 32
-    ground, trunk, sheet, l1, l2 = parts or (1, 1, 1, 1, 1)
-    if tile:
-        x0, x1, top, cut, foot, base, gx, gw = 8, 24, 4, 6, 20, 24, 4, 24
-        lines = ((12, 10, 8, l1), (16, 14, 4, l2))
-    else:
-        x0, x1, top, cut, foot, base, gx, gw = 6, 26, 0, 8, 22, 28, 0, 32
-        lines = ((10, 10, 12, l1), (16, 16, 6, l2))
-    white = paint(0xFFFFFFFF)
+    corner, trunk, ground, l1, l2 = parts or (1, 1, 1, 1, 1)
+    white = paint(PANEL)
     c.save()
     c.translate(x, y)
     c.scale(s, s)
-    if tile:
-        c.drawRect(rect(0, 0, 32, 32), paint(SIDEBAR))
-    c.drawRect(rect(16 - gw / 2 * ground, base, gw * ground, 4), white)
-    if trunk > 0:  # overlaps ground and sheet a little, otherwise a hairline shows between them
-        c.drawRect(rect(14, base - (base - foot) * trunk - .3, 4, (base - foot) * trunk + .6), white)
-    if sheet > 0:
-        c.save()
-        c.clipRect(rect(0, foot - (foot - top) * sheet, 32, (foot - top) * sheet), True)
-        path = skia.Path()
-        path.moveTo(x0, top)
-        for px, py in ((x1 - cut, top), (x1, top + cut), (x1, foot), (x0, foot)):
-            path.lineTo(px, py)
-        path.close()
-        c.drawPath(path, white)
-        c.restore()
-    for lx, ly, lw, p in lines:
+    path = skia.Path()
+    path.moveTo(6, 0)
+    for px, py in ((26 - 8 * corner, 0), (26, 8 * corner), (26, 22), (6, 22)):
+        path.lineTo(px, py)
+    path.close()
+    c.drawPath(path, white)
+    if trunk > 0:  # overlaps sheet and ground a little, otherwise a hairline shows between them
+        c.drawRect(rect(14, 21.7, 4, 6.6 * trunk), white)
+    if ground > 0:
+        c.drawRect(rect(16 - 16 * ground, 28, 32 * ground, 4), white)
+    for lx, ly, lw, p in ((10, 10, 12, l1), (16, 16, 6, l2)):
         if p > 0:
-            c.drawRect(rect(lx, ly, lw * p, 2), paint(SIDEBAR))
+            c.drawRect(rect(lx, ly, lw * p, 2), paint(STAGE))
     c.restore()
 
 
 # ---------------------------------------------------------------- camera, headline, scene
 def camera(t):
     keys = [
-        (0.0, 1.75, 640, 240), (0.9, 1.75, 640, 240),
-        (2.4, 1.22, 800, 344), (15.5, 1.22, 800, 344),
+        (0.0, 1.75, 690, 262), (0.9, 1.75, 690, 262),
+        (2.4, 1.27, 720, 362), (15.5, 1.27, 720, 362),
     ]
     for (t0, s0, x0, y0), (t1, s1, x1, y1) in zip(keys, keys[1:]):
         if t <= t1:
@@ -565,7 +566,7 @@ def camera(t):
 
 ORIGIN = (960, 620)   # world camera centre lands here
 LINES = [
-    (0.15, 3.05, "Write the invoice."),
+    (-1.0, 3.05, "Write the invoice."),
     (3.35, 7.65, "Send it as an e-invoice."),
     (8.05, 11.65, "Match the bank payment."),
     (12.05, 15.35, "Every change, chained and archived."),
@@ -580,7 +581,7 @@ def headline(c, t):
             f = font("x", 64)
             # optical width with tracking −0.02em
             w = sum(f.measureText(ch) for ch in s) - .02 * 64 * (len(s) - 1)
-            text(c, s, 960 - w / 2, 106 + 14 * (1 - ki) - 10 * (1 - ko), "x", 64, TEXT, k, track=-0.02)
+            text(c, s, 960 - w / 2, 104 + 14 * (1 - ki) - 10 * (1 - ko), "x", 64, PANEL, k, track=-0.02)
 
 
 _surface = skia.Surface(W, H)
@@ -598,51 +599,52 @@ def finale_geo():
 
 def scene(t, frame):
     c = _surface.getCanvas()
-    c.clear(BG)
+    c.clear(STAGE)
     s, cx, cy = camera(t)
-    m = ease(t, 15.5, 16.35)  # app collapses into the mark
+    m = ease(t, 15.5, 16.35)  # the window becomes the sheet of the mark
     gx, gy, word = finale_geo()
     if m < 1:
         # app window rect on screen
         ax = ORIGIN[0] - cx * s
         ay = ORIGIN[1] - cy * s
         sx, sy, sw, sh = ax, ay, AW * s, AH * s
-        X, Y = mix(sx, gx, m), mix(sy, gy, m)
-        Wd, Hd = mix(sw, ICON, m), mix(sh, ICON, m)
+        u = ICON / 32
+        X, Y = mix(sx, gx + 6 * u, m), mix(sy, gy, m)
+        Wd, Hd = mix(sw, 20 * u, m), mix(sh, 22 * u, m)
+        shape = rrect(X, Y, Wd, Hd, mix(14, 0, m))
         c.save()
-        c.drawRect(rect(X + 10, Y + 18, Wd, Hd), paint(0xFF14281E, .16 * (1 - m), blur=18))
-        c.clipRRect(rrect(X, Y, Wd, Hd, mix(3, 0, m)), True)
+        c.clipRRect(shape, True)
         c.translate(X, Y)
         c.scale(Wd / AW, Hd / AH)
         c.drawRect(rect(0, 0, AW, AH), paint(BG))
         sidebar(c, t)
-        band(c, t)
+        header(c, t)
         if t < 8.05:
             if not einvoice(c, t):
                 editor(c, t)
         elif t < 12.05:
-            bank(c, t, arr(t, 8.05, 8.2))
+            bank(c, t, arr(t, 7.95, 8.2))  # already half there at the change, no empty frame
         else:
-            archive(c, t, arr(t, 12.05, 12.2))
+            archive(c, t, arr(t, 11.95, 12.2))
         if m > 0:
-            c.drawRect(rect(0, 0, AW, AH), paint(SIDEBAR, ph(m, 0, .5)))
+            c.drawRect(rect(0, 0, AW, AH), paint(PANEL, ph(m, 0, .5)))
         c.restore()
-        c.drawRect(rect(X, Y, Wd, Hd), paint(BORDER, 1 - m, stroke=1))
+        c.drawRRect(shape, paint(SIDE_LINE, 1 - m, stroke=1.5))
     else:
-        gp = [ph(t, 16.35, 16.7), arr(t, 16.6, 16.85), arr(t, 16.75, 17.0), arr(t, 16.9, 17.15), arr(t, 17.05, 17.25)]
+        gp = [arr(t, 16.35, 16.6), arr(t, 16.5, 16.75), arr(t, 16.65, 16.95), arr(t, 16.9, 17.15), arr(t, 17.05, 17.25)]
         mark(c, gx, gy, ICON, parts=gp)
         wm = arr(t, 16.65, 17.25)
         if wm > 0:
             c.save()
             c.clipRect(rect(gx + ICON + 12, 0, W, H))
-            text(c, "Belegbaum", gx + ICON + 52 - 70 * (1 - wm), gy + ICON / 2 + 46, "x", 128, TEXT, wm, track=-0.02)
+            text(c, "Belegbaum", gx + ICON + 52 - 70 * (1 - wm), gy + ICON / 2 + 46, "x", 128, PANEL, wm, track=-0.02)
             c.restore()
         tg = arr(t, 17.1, 17.6)
         if tg > 0:
             text(c, "All your paperwork on one tree.",
-                 960, gy + ICON + 98 + 10 * (1 - tg), "b", 44, TEXT, tg, "c")
+                 960, gy + ICON + 98 + 10 * (1 - tg), "b", 44, ACCENT, tg, "c")
             text(c, "Self-hosted invoicing with e-invoices and a write-once archive · MIT",
-                 960, gy + ICON + 160 + 10 * (1 - tg), "r", 32, MUTED, tg, "c")
+                 960, gy + ICON + 160 + 10 * (1 - tg), "r", 32, SIDE_TEXT, tg, "c")
     headline(c, t)
     img = _surface.makeImageSnapshot()
     return img.toarray(colorType=skia.kRGBA_8888_ColorType)[:, :, :3].copy()
@@ -671,4 +673,5 @@ if __name__ == "__main__":
             t = float(v)
             cv2.imwrite(f"out/still-{t:05.2f}.png", scene(t, round(t * FPS))[:, :, ::-1])
     elif cmd == "render":
-        st.render(scene, sys.argv[2], SECONDS, fps=FPS, samples=samples, threads=6)
+        st.render(scene, sys.argv[2], SECONDS, fps=FPS, samples=samples, threads=min(4, os.cpu_count() or 1),
+                  cache="out/parts", inputs=[HERE / "film.py", *HERE.glob("fonts/*.ttf")])  # an interrupted render continues
