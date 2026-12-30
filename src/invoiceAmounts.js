@@ -52,6 +52,12 @@ const receiptsByMonth = (where = '') => `
   WHERE p.company_id=? AND COALESCE(i.status,'') <> 'cancelled' AND ${INVOICE_NO_RATE} IS NOT TRUE ${where} GROUP BY 1`;
 
 /**
+ * Open items: what is left to pay. A paid document counts only when more was paid than its total, because it was reduced afterwards:
+ * the client gets the difference back. The page of the client, the account statement and sales by client count that too.
+ */
+const OPEN = `${ISSUED} AND (i.status <> 'paid' OR i.balance < 0) AND i.balance <> 0`;
+
+/**
  * Open items of a company as common table expressions (one parameter: company ID).
  *
  * - `open_docs`: one row per document (without those whose exchange rate is missing) with `amount` (credit notes negative) in the company currency.
@@ -67,7 +73,7 @@ const OPEN_ITEMS = `
     SELECT i.id, i.credit_for_invoice_id, i.due_date, COALESCE(i.due_date, i.invoice_date) AS age_from,
            ${INV_SIGN} * i.balance * COALESCE(NULLIF(i.exchange_rate, 0), 1) AS amount,
            COALESCE(NULLIF(i.exchange_rate, 0), 1) AS rate
-    FROM invoices i WHERE i.company_id=? AND ${ISSUED} AND i.status <> 'paid' AND i.balance <> 0 AND NOT ${INVOICE_NO_RATE}
+    FROM invoices i WHERE i.company_id=? AND ${OPEN} AND NOT ${INVOICE_NO_RATE}
   ),
   allocated AS (
     SELECT d.id, d.amount, d.rate, o.id AS settles_id, o.amount AS settles_amount, o.rate AS settles_rate,
@@ -108,4 +114,4 @@ const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COA
     ) n WHERE n.credited IS NOT NULL), i.balance)
   ELSE 0 END)`;
 
-module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, WITHOUT_RATE, receiptsByMonth, OPEN_ITEMS, PAYABLE };
+module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, OPEN, SUMS, WITHOUT_RATE, receiptsByMonth, OPEN_ITEMS, PAYABLE };

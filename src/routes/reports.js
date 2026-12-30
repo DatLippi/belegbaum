@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
-const { INV_SIGN, ISSUED, NOT_LEGACY, NOT_PROFORMA, SUMS, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
+const { INV_SIGN, ISSUED, NOT_LEGACY, NOT_PROFORMA, OPEN, SUMS, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
@@ -240,7 +240,7 @@ router.get('/aged-receivables', async (req, res) => {
     return { ...inv, days_overdue: receivable && days > 0 ? days : 0, bucket: bucketOf(days) };
   });
   const buckets = Object.fromEntries(['current', 'd1_30', 'd31_60', 'd61_90', 'over90'].map((k) => [k, round(sums[k])]));
-  const skipped = await withoutRate(cid, { invoices: { where: `${ISSUED} AND i.status <> 'paid' AND i.balance <> 0` } });
+  const skipped = await withoutRate(cid, { invoices: { where: OPEN } });
   res.json({ data: { rows, skipped, buckets, total: round(sums.total), count: Number(sums.count), truncated: Number(sums.count) > rows.length, currency: req.company.currency } });
 });
 
