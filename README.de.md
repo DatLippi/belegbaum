@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:5e9394cac3d2 -->
+<!-- translated-from: README.md sha256:a6dbfb21ea2b -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -52,6 +52,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
 - **Zahlungen**: manuell, als Teilzahlung, aus Kontoauszügen (CAMT.053 oder CSV, mit begründeten
   Zuordnungsvorschlägen) und online über Stripe oder PayPal
   (**experimentell**).
+- **Umstieg aus einem anderen Programm**: Bereits verschickte Rechnungen kommen als CSV mit Originalnummer und Zahlungsstand herein.
+  Offene lassen sich bezahlen und mahnen, und der alte Umsatz zählt nicht doppelt.
 - **Mahnwesen** mit Stufen, Gebühren und Verzugszinsen.
 - **Ausgaben und Lieferanten**, auch wiederkehrend. Belege mit dem Handy fotografieren oder aus einem Postfach holen; eine Liste
   zeigt, welche noch fehlen. **Projekte, Aufgaben und Zeiterfassung**, abrechenbar auf Rechnungen.

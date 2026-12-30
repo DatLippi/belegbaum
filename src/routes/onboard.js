@@ -85,8 +85,8 @@ const ADDRESSED = "btrim(coalesce(address1,''))<>'' AND btrim(coalesce(postal_co
 const PROGRESS_COUNTS = [
   ['clients', 'clients', `SELECT COUNT(*)::int AS n FROM clients WHERE company_id=? AND ${ADDRESSED} AND ${ownRow('clients', 'client')}`],
   ['products', 'products', `SELECT COUNT(*)::int AS n FROM products WHERE company_id=? AND ${ownRow('products', 'product')}`],
-  ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND ${filled('invoice')} AND ${ownRow('invoices', 'invoice')}`],
-  ['invoices_issued', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND status<>'draft' AND ${filled('invoice')}`],
+  ['invoices', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND NOT is_legacy AND ${filled('invoice')} AND ${ownRow('invoices', 'invoice')}`],
+  ['invoices_issued', 'invoices', `SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type='invoice' AND NOT is_legacy AND status<>'draft' AND ${filled('invoice')}`],
   ['invoices_emailed', 'invoices', `SELECT COUNT(DISTINCT entity_id)::int AS n FROM activity_log
     WHERE company_id=? AND entity='invoice' AND action='emailed' AND message NOT LIKE '%(failed)' AND message NOT LIKE '%(simulated)'`],
   ['credit_notes', 'invoices', "SELECT COUNT(*)::int AS n FROM invoices WHERE company_id=? AND invoice_type<>'invoice'"],

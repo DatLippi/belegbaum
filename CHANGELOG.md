@@ -6,12 +6,22 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- Switch from another program: Settings → Import → “legacy invoices” takes over invoices you have already sent, with their original number,
+  date, amounts per tax rate and what has been paid. Open ones can be paid, matched with bank transactions and reminded. Their old
+  revenue and VAT do not count again in any report or in the DATEV export; payments, cash discounts, dunning fees and credit notes
+  after the take-over do. Dunning deadlines count from the day of the take-over at the earliest. The reports name the invoices they leave out. The dry run shows the total, paid and open amounts to compare with the old program.
+  There is no PDF or e-invoice for these invoices, because the original is in the old program. Not included: credit notes, line items and the dates
+  of earlier payments (`POST /api/import/legacy_invoices`, ADR-0018). The tax treatment is a preview, not reviewed by a tax adviser.
+
 ### Changed
 
 - The film at the top of the README shows the program in its current night-blue look.
 
 ### Fixed
 
+- Account statement (PDF): amounts from 1,000.00 no longer wrap their currency into the next line.
 - Dashboard and profit and loss now show a payment in the same month, the month of its payment date. Before, the dashboard used the
   day on which the payment was recorded and left out part payments until the invoice was settled; profit and loss used the month of the
   invoice. Figures for past months can change; documents, payments and the hash chain stay as they are. Payments that no longer

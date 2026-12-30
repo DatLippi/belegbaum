@@ -14,18 +14,21 @@
  * The fields "Leistungsdatum" and "Datum Zuord. Steuerperiode" stay empty: DATEV wants the first only together with the second
  * and only as agreed with the tax adviser. Invoices that would need them are named (`checkBatch()`).
  *
+ * An invoice taken over from another program (ADR-0018) was posted there and is not in the batch. What happens to it here is: a cash
+ * discount, a credit note and a dunning fee.
+ *
  * Every booking carries the gross amount. DATEV splits off the VAT itself: for revenue through the automatic account
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
-const { FEE, cashDiscounts, documentGroups } = require('./taxReport');
+const { FEE, cashDiscounts, documentGroups, legacyInvoices } = require('./taxReport');
 const { datevText } = require('./exports');
 const { euVatId, revenueKey } = require('./revenueKey');
 const { invoicesTaxedElsewhere } = require('./vatReturn');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { SELF_ASSESSED } = require('./vatCase');
-const { businessClock, businessToday, round } = require('./utils');
+const { BUSINESS_TZ, businessClock, businessToday, round } = require('./utils');
 
 /** Default accounts per chart; companies.<column> overrides them. */
 const ACCOUNTS = {
@@ -182,6 +185,31 @@ function discountBookings(discount, { chart, length, accounts }, currency = 'EUR
   };
 }
 
+/** Dunning fees on legacy invoices by the day of the reminder. On all other invoices the fee is part of the invoice booking. */
+async function legacyFees(companyId, from, to) {
+  return db.all(
+    `SELECT * FROM (
+       SELECT r.id, r.fee, (r.sent_at AT TIME ZONE current_setting('TimeZone') AT TIME ZONE ?)::date AS date,
+              i.id AS invoice_id, i.number, i.currency, i.exchange_rate, c.name AS client_name
+       FROM invoice_reminders r JOIN invoices i ON i.id=r.invoice_id AND i.company_id=r.company_id
+       JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
+       WHERE r.company_id=? AND r.fee > 0 AND i.is_legacy AND i.status <> 'cancelled') f
+     WHERE date BETWEEN ? AND ? ORDER BY date, id`,
+    BUSINESS_TZ, companyId, from, to
+  );
+}
+
+/** Booking of such a fee: receivables to the account for 0 %, like the fee on an own invoice. */
+function feeBooking(fee, accounts, currency = 'EUR') {
+  if (fee.currency && fee.currency !== currency && Number(fee.exchange_rate) === 1) return { reason: 'currency' };
+  return {
+    bookings: [{
+      gross: round(Number(fee.fee) * Number(fee.exchange_rate)), account: accounts.datev_account_debit, contra: accounts.datev_account_revenue_zero,
+      key: '', date: fee.date, document: fee.number, text: `Mahngebühr ${fee.client_name}`, vatId: '',
+    }],
+  };
+}
+
 /**
  * Bookings of an expense: expense to payables. The expense stores only gross and tax, not the rate: if the tax fits 19 %
  * or 7 %, the whole amount gets that key. Otherwise (several rates on one receipt) the part that yields exactly this tax
@@ -268,7 +296,7 @@ async function collect(company, query) {
             ii.id AS item_id, ii.tax_rate, ii.line_total, ii.deposit_invoice_id, ii.discount_exempt
      FROM invoices i JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
      LEFT JOIN invoice_items ii ON ii.invoice_id=i.id
-     WHERE i.company_id=? AND i.status NOT IN ('cancelled','draft') AND COALESCE(i.invoice_type,'invoice') <> 'proforma'
+     WHERE i.company_id=? AND i.status NOT IN ('cancelled','draft') AND COALESCE(i.invoice_type,'invoice') <> 'proforma' AND NOT i.is_legacy
        AND i.invoice_date BETWEEN ? AND ?
      ORDER BY i.invoice_date, i.id, ii.sort_order, ii.id`,
     company.id, period.from, period.to
@@ -297,6 +325,7 @@ async function collect(company, query) {
     add('invoice', invoice.id, invoice.number, invoiceBookings(invoice, items, settings.accounts, currency));
   }
   for (const d of await cashDiscounts(company.id, period.from, period.to)) add('payment', d.id, d.number, discountBookings(d, settings, currency));
+  for (const f of await legacyFees(company.id, period.from, period.to)) add('invoice', f.invoice_id, f.number, feeBooking(f, settings.accounts, currency));
   for (const e of expenses) add('expense', e.id, e.document_number || e.vendor || `AUS${e.id}`, expenseBookings(e, settings.accounts, currency, isSmallBusiness(company, e.expense_date)));
   return { period, settings, bookings, skipped, review };
 }
@@ -323,6 +352,7 @@ async function checkBatch(company, query = {}) {
     bookings: bookings.length,
     skipped,
     review,
+    legacy: await legacyInvoices(company.id, period.from, period.to),
     // Ranges from the description of the header, fields 11 and 12
     numbers_missing: !(consultant >= 1001 && consultant <= 9999999 && client >= 1 && client <= 99999),
   };

@@ -85,9 +85,10 @@ export async function renderPublicDocument(container, kind, token) {
         ${!isQuote && d.cash_discount ? html`<div class="mt-16"><div class="muted" style="font-size:11px;text-transform:uppercase">${t('cash_discount')}</div>${t('cash_discount_terms', { percent: d.cash_discount.percent, date: date(d.cash_discount.until), payable: money(d.cash_discount.payable, cur), total: money(d.total, cur) })}</div>` : ''}
 
         <div class="btn-group mt-24">
-          <button class="btn primary" id="pub-pdf">${icon('download')} ${t('download_pdf')}</button>
+          ${d.is_legacy ? '' : html`<button class="btn primary" id="pub-pdf">${icon('download')} ${t('download_pdf')}</button>`}
           ${isQuote && quoteAcceptable(d) ? html`<button class="btn ok" id="pub-approve">${icon('check')} ${t('accept_quote')}</button>` : ''}
         </div>
+        ${d.is_legacy ? html`<p class="muted mt-16">${t('legacy_original')}</p>` : ''}
         ${isQuote && d.status !== 'approved' && !quoteAcceptable(d) ? html`<p class="muted mt-16">${t('quote_not_acceptable')}</p>` : ''}
       </div>
       <p class="muted right" style="font-size:11px">${t('provided_by')} · ${company.website || ''}</p>
@@ -96,7 +97,8 @@ export async function renderPublicDocument(container, kind, token) {
   document.title = `${docType} ${d.number} · ${company.name}`;
   /** @type {HTMLElement} */ (document.querySelector('#app')).style.background = 'var(--bg)';
 
-  document.getElementById('pub-pdf').onclick = () =>
+  const pdf = document.getElementById('pub-pdf');
+  if (pdf) pdf.onclick = () =>
     downloadPdf(`/public/${kind}/${token}/pdf`, `${d.number}.pdf`).catch((e) => toast(e.message, 'error'));
 
   const approve = document.getElementById('pub-approve');

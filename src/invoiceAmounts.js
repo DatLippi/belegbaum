@@ -13,6 +13,11 @@ const NOT_PROFORMA = "COALESCE(i.invoice_type,'invoice') <> 'proforma'";
 /** Documents that count as revenue. */
 const ISSUED = `i.status NOT IN ('draft','cancelled') AND ${NOT_PROFORMA}`;
 /**
+ * Without invoices taken over from another program (ADR-0018). They are open items like any other, but their revenue and VAT
+ * were recorded there: every report on revenue or tax needs this condition next to `ISSUED`.
+ */
+const NOT_LEGACY = 'NOT i.is_legacy';
+/**
  * Columns `total`, `balance` and `paid` over documents that are neither drafts nor cancelled. Money received on a pro forma
  * invoice is received, but its total is not a claim.
  */
@@ -25,7 +30,8 @@ const SUMS = `COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),
  * month (YYYY-MM), `v` the amount in the company currency at the rate of the invoice. Every part payment counts in its own month;
  * a paid out credit note counts negative. Cash discounts are not money received. Payments on cancelled invoices are left out, those
  * without an invoice count as received in the company currency, as in the cash basis report (`src/cashBasis.js`): their sign and rate
- * are unknown. `invoices.paid_at` is no basis for this: it is the moment when the last payment was recorded.
+ * are unknown. What was paid on a legacy invoice before the take-over is no payment and does not count. `invoices.paid_at` is no
+ * basis for this: it is the moment when the last payment was recorded.
  */
 const receiptsByMonth = (where = '') => `
   SELECT to_char(p.payment_date,'YYYY-MM') AS m, COALESCE(SUM(${INV_SIGN} * p.amount * COALESCE(i.exchange_rate, 1)),0) AS v
@@ -67,11 +73,12 @@ const OPEN_ITEMS = `
  * issued credit notes. Nothing is payable on credit notes, pro forma invoices, drafts, cancelled and paid invoices. Reminders,
  * dunning letters and online payments ask for this amount; `balance` stays the stored amount. A credit note that was paid out
  * has no open amount and settles nothing. The exchange rates only matter when the two currencies differ.
- * A credit note over the whole invoice also covers dunning fees (`cash_discount_exempt`) added to the invoice after it.
+ * A credit note over the whole invoice also covers dunning fees (`cash_discount_exempt`) added to the invoice after it. The
+ * total of a legacy invoice comes from another program, which may have rounded the VAT differently by a few cents.
  */
 const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COALESCE(i.invoice_type,'invoice') = 'invoice' THEN
   COALESCE((
-    SELECT CASE WHEN n.credited >= i.total - i.cash_discount_exempt THEN 0 ELSE GREATEST(0, i.balance - n.credited) END
+    SELECT CASE WHEN n.credited >= i.total - i.cash_discount_exempt - (CASE WHEN i.is_legacy THEN 0.1 ELSE 0 END) THEN 0 ELSE GREATEST(0, i.balance - n.credited) END
     FROM (
       SELECT ROUND(SUM(cn.balance * CASE WHEN cn.currency = i.currency THEN 1
         ELSE COALESCE(NULLIF(cn.exchange_rate, 0), 1) / COALESCE(NULLIF(i.exchange_rate, 0), 1) END), 2) AS credited
@@ -81,4 +88,4 @@ const PAYABLE = `(CASE WHEN i.status NOT IN ('draft','cancelled','paid') AND COA
     ) n WHERE n.credited IS NOT NULL), i.balance)
   ELSE 0 END)`;
 
-module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, ISSUED, SUMS, receiptsByMonth, OPEN_ITEMS, PAYABLE };
+module.exports = { INV_SIGN, invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, SUMS, receiptsByMonth, OPEN_ITEMS, PAYABLE };

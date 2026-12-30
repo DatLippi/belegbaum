@@ -1,6 +1,6 @@
 import { api, downloadPdf } from '../api.js';
 import { mountAttachments } from '../widgets.js';
-import { $, $$, money, number, date, dateRange, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
+import { $, $$, money, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
@@ -69,7 +69,8 @@ const BULK_OPTIONS = {
 };
 
 /** Question before bulk actions with consequences; `null` = run without a question. */
-function bulkConfirm(action, n, kind) {
+function bulkConfirm(action, n, kind, legacy) {
+  if (action === 'status:cancelled' && legacy) return confirmDialog(at('documents.legacy.bulk_undo', { n: legacy }), { title: at('documents.legacy.undo'), okLabel: at('documents.bulk.apply') });
   if (action === 'delete') return confirmDialog(kt(kind, 'bulk_delete', { n }));
   if (action === 'mark_paid')
     return confirmDialog(at('documents.bulk.confirm_mark_paid', { n }), { danger: false, okLabel: at('documents.bulk.mark_paid') });
@@ -178,7 +179,8 @@ export async function renderDocuments(container, ctx, kind) {
       const ids = selected().map((c) => Number(c.dataset.check));
       if (!ids.length) return toast(at('documents.bulk.none_selected'), 'error');
       const [action, status] = $('#bulk-action', container).value.split(':');
-      const ask = bulkConfirm(action, ids.length, kind);
+      const legacy = rows.filter((r) => r.is_legacy && r.status !== 'cancelled' && ids.includes(r.id)).length;
+      const ask = bulkConfirm(status === 'cancelled' ? `${action}:${status}` : action, ids.length, kind, legacy);
       if (ask && !(await ask)) return;
       try {
         const { data } = await api.post(`${meta.base}/bulk`, { action, status, ids });
@@ -202,14 +204,14 @@ function docRow(d, kind, cur) {
   const base = KIND[kind].base;
   return html`<tr class="row-link" data-row-status="${d.status}" data-href="#${base}/${d.id}">
     <td><label class="check-hit" data-stop><input type="checkbox" data-check="${d.id}" aria-label="${d.number}"></label></td>
-    <td class="nowrap"><strong>${d.number}</strong></td>
+    <td class="nowrap"><strong>${d.number}</strong>${legacyBadge(d)}</td>
     <td>${d.client_name}</td>
     <td>${date(d.invoice_date || d.quote_date)}</td>
     <td>${date(d.due_date || d.valid_until)}</td>
     <td>${statusBadge(d.effective_status || d.status)}</td>
     <td class="num">${money(d.total, d.currency || cur)}</td>
     ${kind === 'invoice' ? html`<td class="num">${d.balance > 0 ? money(d.balance, d.currency || cur) : '–'}</td>` : ''}
-    <td class="right"><button class="btn ghost sm" data-pdf="${d.id}" title="PDF">${icon('download', 'PDF')}</button></td>
+    <td class="right">${d.is_legacy ? '' : html`<button class="btn ghost sm" data-pdf="${d.id}" title="PDF">${icon('download', 'PDF')}</button>`}</td>
   </tr>`;
 }
 
@@ -263,7 +265,9 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
 
   const publicUrl = `${location.origin}/#/public/${kind}/${d.public_token}`;
   // ZUGFeRD switched on: the invoice PDF contains the e-invoice (not for pro forma invoices)
-  const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma';
+  const zugferd = kind === 'invoice' && !!ctx.company.zugferd && d.invoice_type !== 'proforma' && !d.is_legacy;
+  // Taken over from another program: the original document is there, so there is nothing to print, send or edit
+  const legacy = !!d.is_legacy;
 
   // At most three actions visible, exactly one of them highlighted: issue (draft), payment or convert, otherwise PDF
   const canIssue = kind === 'invoice' && d.status === 'draft' && !depositLocked;
@@ -274,15 +278,16 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
 
   // Actions used less often are under "Weitere"; IDs stay, the handlers below find them as before
   const moreActions = [
-    canPay ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
+    canPay && !legacy ? html`<button class="dropdown-item" role="menuitem" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>` : '',
     canIssue ? html`<button class="dropdown-item" role="menuitem" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : '',
     kind === 'quote' && ['draft', 'sent'].includes(d.status) ? html`<button class="dropdown-item" role="menuitem" id="btn-accept">${icon('check')} ${at('documents.detail.accept')}</button>` : '',
     ...orderActions(ctx, kind, d),
-    d.public_token ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
-    kind === 'invoice' && d.invoice_type !== 'proforma' ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
+    d.public_token && !legacy ? html`<button class="dropdown-item" role="menuitem" id="btn-copy-link">${icon('external-link')} ${at('documents.detail.copy_link')}</button>` : '',
+    kind === 'invoice' && d.invoice_type !== 'proforma' && !legacy ? html`<button class="dropdown-item" role="menuitem" id="btn-xrechnung">${icon('download')} XRechnung (XML)</button>` : '',
     kind === 'quote' && d.status !== 'converted' ? html`<button class="dropdown-item" role="menuitem" id="btn-deposit">% ${at('documents.deposit.create')}</button>` : '',
     kind === 'invoice' && (d.available_deposits || []).length ? html`<button class="dropdown-item" role="menuitem" id="btn-apply-deposits">% ${at('documents.detail.apply_deposits')}</button>` : '',
     kind === 'invoice' && (!d.invoice_type || d.invoice_type === 'invoice') && d.status !== 'draft' && !depositLocked ? html`<button class="dropdown-item" role="menuitem" id="btn-credit">${icon('repeat')} ${at('documents.detail.credit')}</button>` : '',
+    legacy && d.status !== 'cancelled' ? html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-undo-legacy">${icon('back')} ${at('documents.legacy.undo')}</button>` : '',
     kind === 'invoice' && d.status !== 'draft' ? '' : html`<div class="dropdown-sep"></div><button class="dropdown-item danger" role="menuitem" id="btn-del" ${depositLocked ? html`disabled title="${at('documents.detail.deposit_locked')}"` : ''}>${icon('trash')} ${at('common.action.delete')}</button>`,
   ].filter(Boolean);
 
@@ -290,16 +295,16 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
     <div class="flex-between doc-head">
       <div>
         <a href="#${meta.base}" class="muted">${icon('back')} ${kt(kind, 'plural')}</a>
-        <h2 style="margin:8px 0 2px">${d.number} ${statusBadge(eff)}${kind === 'invoice' && d.is_deposit ? html` <span class="badge converted">${at('documents.deposit.badge')}</span>` : ''}</h2>
+        <h2 style="margin:8px 0 2px">${d.number} ${statusBadge(eff)}${kind === 'invoice' && d.is_deposit ? html` <span class="badge converted">${at('documents.deposit.badge')}</span>` : ''}${legacyBadge(d)}</h2>
         <div class="muted">${at('documents.detail.for')} <a href="#/clients/${d.client_id}">${d.client ? d.client.name : ''}</a></div>
       </div>
       <div class="action-bar">
         ${canIssue ? html`<button class="btn primary" id="btn-issue">${icon('check')} ${at('documents.detail.issue')}</button>` : ''}
         ${canPay ? html`<button class="btn primary" id="btn-pay">${at('documents.pay.title')}</button>` : ''}
         ${canConvert ? html`<button class="btn primary" id="btn-convert">${icon('arrow')} ${at('documents.detail.convert')}</button>` : ''}
-        <button class="btn${pdfIsMain ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>
-        ${kind === 'invoice' && !canIssue ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
-        ${canPay ? '' : html`<button class="btn" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>`}
+        ${legacy ? '' : html`<button class="btn${pdfIsMain ? ' primary' : ''}" id="btn-pdf" ${zugferd ? html`title="${at('documents.detail.pdf_zugferd_title')}"` : ''}>${icon('download')} PDF${zugferd ? ' (ZUGFeRD)' : ''}</button>`}
+        ${kind === 'invoice' && !canIssue && !legacy ? html`<button class="btn" id="btn-send">${icon('mail')} ${at('documents.detail.send_email')}</button>` : ''}
+        ${canPay || legacy ? '' : html`<button class="btn" id="btn-edit" ${editAttrs}>${icon('edit')} ${at('common.action.edit')}</button>`}
         ${moreActions.length ? html`<div class="dropdown">
           <button class="btn" id="btn-more" data-menu-toggle aria-haspopup="menu" aria-expanded="false">${icon('more')} ${at('documents.detail.more')}</button>
           <div class="dropdown-menu" role="menu">${moreActions}</div>
@@ -307,6 +312,8 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       </div>
     </div>
     ${kind === 'invoice' ? depositInfoHtml(d, cur) : ''}
+    ${legacy ? html`<div class="export-note" id="legacy-info"><p>${at('documents.legacy.info', { date: date(d.legacy_since) })}</p>
+      ${d.legacy_paid > 0 ? html`<p>${at('documents.legacy.paid_before', { amount: money(d.legacy_paid, cur) })}</p>` : ''}</div>` : ''}
     <div id="einvoice-hint"></div>
     <div id="xr-notes"></div>
 
@@ -367,7 +374,19 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
       </div>
     </div>`;
 
-  $('#btn-pdf', container).onclick = async () => {
+  const undoBtn = $('#btn-undo-legacy', container);
+  if (undoBtn) undoBtn.onclick = async () => {
+    if (!(await confirmDialog(at('documents.legacy.undo_confirm', { number: d.number }), { title: at('documents.legacy.undo'), okLabel: at('documents.legacy.undo') }))) return;
+    try {
+      await api.post(`/invoices/${d.id}/status`, { status: 'cancelled' });
+      toast(at('documents.legacy.undone'), 'success');
+      renderDocumentDetail(container, ctx, kind, id);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+  const pdfBtn = $('#btn-pdf', container);
+  if (pdfBtn) pdfBtn.onclick = async () => {
     await downloadPdf(`${meta.base}/${d.id}/pdf`, `${d.number}.pdf`);
     if (kind === 'invoice') stepDone('invoice_pdf');
   };
@@ -555,7 +574,8 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
   const issueBtn = $('#btn-issue', container);
   if (issueBtn && !described) issueBtn.onclick = () => toast(at('documents.editor.describe_item'), 'error');
   statusAction('#btn-accept', 'approved', at('documents.detail.accept_confirm', { number: d.number }), at('documents.detail.accept'), at('documents.toast.accepted', { number: d.number }));
-  $('#btn-edit', container).onclick = () => {
+  const editBtn = $('#btn-edit', container);
+  if (editBtn) editBtn.onclick = () => {
     if (!depositLocked) location.hash = `#${meta.base}/${d.id}/edit`;
   };
   const delBtn = $('#btn-del', container);

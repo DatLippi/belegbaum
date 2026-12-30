@@ -3,7 +3,7 @@
 const express = require('express');
 const db = require('../db');
 const { round, businessToday, lastMonths } = require('../utils');
-const { invMoney, NOT_PROFORMA, ISSUED, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
+const { invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const recurring = require('../recurring');
 const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
@@ -70,7 +70,7 @@ router.get('/', async (req, res) => {
     // All months: yields total, current month and chart series from one query
     !canRev ? none() : db.all(receiptsByMonth(), cid),
     !canInv ? [] : db.all(
-      `SELECT i.id, i.number, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.amount_paid, i.currency, c.name AS client_name
+      `SELECT i.id, i.number, i.invoice_date, i.due_date, i.status, i.total, i.balance, i.amount_paid, i.currency, i.is_legacy, c.name AS client_name
        FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.company_id=? ORDER BY i.id DESC LIMIT 8`,
       cid
     ),
@@ -78,7 +78,7 @@ router.get('/', async (req, res) => {
     !(canRep && canInv && canCli) ? [] : db.all(
       `SELECT c.id, c.name, t.total
        FROM (SELECT i.client_id, SUM(${invMoney('total')}) AS total FROM invoices i
-             WHERE i.company_id=? AND ${ISSUED} GROUP BY i.client_id HAVING SUM(${invMoney('total')}) > 0
+             WHERE i.company_id=? AND ${ISSUED} AND ${NOT_LEGACY} GROUP BY i.client_id HAVING SUM(${invMoney('total')}) > 0
              ORDER BY 2 DESC, i.client_id LIMIT 5) t
        JOIN clients c ON c.id=t.client_id AND c.company_id=?
        ORDER BY t.total DESC, c.id`,

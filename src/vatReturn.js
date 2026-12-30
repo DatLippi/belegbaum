@@ -26,6 +26,9 @@
  *   count when they arrive https://usth.bundesfinanzministerium.de/usth/2024/ (at § 13)
  * - § 153 AO: a return that turns out to be wrong has to be corrected https://www.gesetze-im-internet.de/ao_1977/__153.html
  *
+ * - § 20 sentence 3 UStG, ADR-0018: an invoice taken over from another program was declared there. On supplies only later cash
+ *   discounts count here, on receipts the payments after the take-over
+ *
  * The day of a supply is the end of the service period, without one the invoice date (`supplyDay()`). The day of an expense is the date of
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
@@ -156,10 +159,13 @@ function splitPaid(groups, factor, paid) {
   return [...splitAmount(supplies, 1, owed), { rate: FEE, net: round(amount - owed), tax: 0 }];
 }
 
-/** Share of every rate in the payments, as the difference between everything paid after and before each one. */
-function paymentShares(groups, factor, payments) {
-  let paid = 0;
-  let before = new Map();
+/**
+ * Share of every rate in the payments, as the difference between everything paid after and before each one. `paidBefore` was
+ * paid on a legacy invoice before the take-over.
+ */
+function paymentShares(groups, factor, payments, paidBefore = 0) {
+  let paid = round(paidBefore);
+  let before = new Map(paid ? splitPaid(groups, factor, paid).map((s) => [s.rate || 0, s]) : []);
   return payments.map((p) => {
     paid = round(paid + Number(p.amount));
     const after = new Map(splitPaid(groups, factor, paid).map((s) => [s.rate || 0, s]));
@@ -170,6 +176,12 @@ function paymentShares(groups, factor, payments) {
     before = after;
     return { date: day(p.payment_date), shares };
   });
+}
+
+/** Day on which a supply is declared: an EU delivery with its invoice, at the latest at the end of the following month. */
+function supplyDue(code, supply, issued) {
+  if (code !== '41' || !supply || issued <= supply) return supply;
+  return issued < endOfNextMonth(supply) ? issued : endOfNextMonth(supply);
 }
 
 /**
@@ -187,7 +199,7 @@ function invoiceEntries(company, invoice) {
   // A method that ended or began in between: a supply is taxed under the method of its own day, never twice (§ 20 sentence 3)
   const methodDay = (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
   const { groups, factor } = documentGroups(invoice, items);
-  const paid = paymentShares(groups, factor, payments);
+  const paid = paymentShares(groups, factor, payments, invoice.legacy_paid);
   const noDiscount = new Map([...groups].filter(([rate]) => rate !== FEE));
   const unusable = foreign(company, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
@@ -209,11 +221,10 @@ function invoiceEntries(company, invoice) {
       }
       continue;
     }
-    let due = supply;
-    if (credit) due = later(issued, supply);
-    else if (code === '41' && supply && issued > supply) due = issued < endOfNextMonth(supply) ? issued : endOfNextMonth(supply);
+    const due = credit ? later(issued, supply) : supplyDue(code, supply, issued);
     const rest = { net: total.net, tax: total.tax };
-    if (advances && !credit) {
+    if (invoice.is_legacy) rest.net = rest.tax = 0;
+    else if (advances && !credit) {
       for (const p of paid) {
         const share = p.shares.get(rate);
         if (!share || (due && p.date >= due)) continue;
@@ -231,6 +242,21 @@ function invoiceEntries(company, invoice) {
     }
   }
   return entries;
+}
+
+/**
+ * Can the other program have VAT of this legacy invoice in the period? By the day of the supply, on receipts by a payment before the
+ * take-over, whose day is unknown. In the month of the change both programs have figures.
+ */
+function declaredElsewhere(company, invoice, { from, to }) {
+  if (!invoice.is_legacy) return false;
+  const supply = supplyDay(invoice);
+  const code = invoice.items.map((it) => fieldCode(company, invoice, Number(it.tax_rate)).code).find((c) => BY_SUPPLY.includes(c || ''));
+  if (code || !onReceipts(company, supply)) {
+    const due = supplyDue(code, supply, day(invoice.invoice_date));
+    return due >= from && due <= to;
+  }
+  return Number(invoice.legacy_paid) > 0 && day(invoice.invoice_date) <= to && day(invoice.legacy_since) >= from;
 }
 
 /** Entries of an expense by field code. `net` is null for input tax, which has no base in the form. */
@@ -271,10 +297,12 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   const lateInvoices = new Map();
   const earlier = [];
   const unpaidCredits = [];
+  const legacy = [];
 
   for (const invoice of invoices) {
     const doc = { type: invoice.invoice_type === 'credit' ? 'credit' : 'invoice', id: invoice.id, number: invoice.number, name: invoice.client_name || '' };
     const own = invoiceEntries(company, invoice);
+    if (declaredElsewhere(company, invoice, period)) legacy.push(doc.number);
     if (doc.type === 'credit' && !own.length && !invoice.payments.length && within(day(invoice.invoice_date))) unpaidCredits.push(doc.number);
     // Whoever writes the invoice looks at its month, not at the earlier one that changes
     if (within(day(invoice.invoice_date))) {
@@ -339,6 +367,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       invoiced_later: [...lateInvoices.values()],
       earlier_periods: earlier,
       credits_not_paid_out: unpaidCredits,
+      legacy: { count: legacy.length, numbers: legacy.slice(0, 10) },
       reverse_charge_unmarked: unmarked,
       small_business: isSmallBusiness(company, from) || isSmallBusiness(company, to),
     },
@@ -349,7 +378,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
 
 /** Invoices `i` with items and payments, for a deposit its final invoice, for a credit note the invoice it corrects. */
 const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total,
-         i.currency, i.tax_mode, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
+         i.currency, i.tax_mode, i.is_legacy, i.legacy_paid, i.legacy_since, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
          CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
          CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit) END AS credit_for,
          COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
@@ -376,9 +405,10 @@ async function vatReturn(company, value) {
        AND (i.invoice_date BETWEEN ? AND ?
          OR COALESCE(i.service_to, i.service_from, i.invoice_date) BETWEEN ? AND ?
          OR COALESCE(f.service_to, f.service_from, f.invoice_date) BETWEEN ? AND ?
-         OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?))
+         OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?)
+         OR (i.legacy_paid > 0 AND i.invoice_date <= ? AND i.legacy_since >= ?))
      ORDER BY i.invoice_date, i.id`,
-    company.id, from, to, addDays(from, -62), to, from, to, from, to
+    company.id, from, to, addDays(from, -62), to, from, to, from, to, to, from
   );
   const expenses = await db.all(
     `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
@@ -417,7 +447,7 @@ async function invoicesTaxedElsewhere(company, from, to, { monthly = false } = {
   const rows = await db.all(
     `${INVOICES}
      WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND COALESCE(i.invoice_type,'invoice') NOT IN ('proforma','credit')
-       AND i.is_deposit IS NOT TRUE AND i.service_from IS NOT NULL
+       AND i.is_deposit IS NOT TRUE AND NOT i.is_legacy AND i.service_from IS NOT NULL
        AND ${monthly
     ? `i.invoice_date BETWEEN ? AND ? AND date_trunc('month', i.invoice_date) <> date_trunc('month', ${supply})`
     : `(i.invoice_date BETWEEN ? AND ?) <> (${supply} BETWEEN ? AND ?)`}

@@ -50,6 +50,8 @@ gives no legal or tax guarantees. The interface is in German and English, the do
   mailbox. The original file is archived unchanged.
 - **Payments**: manual, partial, from bank statements (CAMT.053 or CSV, with matching suggestions that
   name their reason), and online via Stripe or PayPal (**experimental**).
+- **Switching from another program**: invoices you have already sent come in as CSV with their original number and what has been paid.
+  Open ones can be paid and reminded, and their old revenue does not count twice.
 - **Dunning** with levels, fees and late-payment interest.
 - **Expenses and suppliers**, also recurring. Take a photo of the receipt with your phone or collect receipts from a mailbox; a list
   shows what is still missing. **Projects, tasks and time tracking**, billable on invoices.

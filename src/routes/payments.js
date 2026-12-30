@@ -34,7 +34,7 @@ async function assertPayable(t, company, { invoiceId, clientId, amount, discount
     companyId,
     previous ? previous.id : 0
   );
-  const open = round(inv.total - other.s);
+  const open = round(inv.total - inv.legacy_paid - other.s);
   // Only a discount already taken on this invoice counts as granted, not one the payment brings from another invoice
   const granted = previous && previous.invoice_id === inv.id ? previous.cash_discount : 0;
   assertDiscountAllowed(company, inv, discount, granted);

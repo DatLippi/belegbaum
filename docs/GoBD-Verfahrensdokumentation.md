@@ -169,10 +169,16 @@ technisch ausgeschlossen.
    angerechneten Anzahlungen (BG-3). *Die steuerliche Darstellung ist vor produktiver
    Nutzung mit der Steuerberatung abzustimmen.*
 
-8. **Import:** Beim CSV-Import entstehen Rechnungen und Angebote ausschließlich als **Entwurf mit neuer Nummer**
+8. **Import:** Beim CSV-Import entstehen Rechnungen und Angebote als **Entwurf mit neuer Nummer**
    (die Ursprungsnummer steht in den Notizen) und durchlaufen Periodensperre, Archivierung und Hash-Kette wie
    manuell erfasste Belege; Fremdverweise werden nur innerhalb der eigenen Firma aufgelöst. Ein Trockenlauf
    schreibt nichts.
+   Ausnahme sind **Altbelege**: Rechnungen, die in einem anderen Programm ausgestellt wurden, kommen mit Originalnummer,
+   Datum, Beträgen und dem vorher bezahlten Betrag in den Bestand. Sie sind gekennzeichnet, lassen sich weder bearbeiten noch
+   löschen und verbrauchen keine Nummer aus dem eigenen Nummernkreis. Umsatz und Umsatzsteuer weist das frühere Programm nach; hier zählt nur, was nach der
+   Übernahme geschieht (Zahlung, Skonto, Mahngebühr, Gutschrift). Jede Übernahme steht mit eigenem Eintrag in der Hash-Kette
+   und mit eigener Version im Archiv. Eine falsche Übernahme wird storniert, nicht gelöscht. Das Original der Rechnung liegt
+   nicht in Belegbaum. Aufbewahrung der Unterlagen aus dem früheren Programm: `<Programm, Ablageort, Zugriff eintragen>`.
 9. **Auftragsbestätigung und Lieferschein:** Eine Auftragsbestätigung entsteht aus einem angenommenen Angebot und
    übernimmt dessen Positionen, Preise und Summen unverändert; je Angebot ist höchstens eine nicht stornierte möglich.
    Ein Lieferschein entsteht aus einem angenommenen Angebot oder einer Rechnung und enthält **keine Preise**, auch nicht

@@ -22,6 +22,7 @@ wird nicht umgeschrieben, sondern durch einen neuen ADR mit Status *Ersetzt durc
 | [0015](0015-kassenbuch-nur-anfuegbar.md) | Kassenbuch als nur anfügbare Tabelle, die Zahlungen und Ausgaben folgt; keine Registrierkasse | Angenommen |
 | [0016](0016-anmeldung-per-passkey.md) | Anmeldung per Passkey als weiterer Weg neben dem Passwort, ohne neue Abhängigkeit | Angenommen |
 | [0017](0017-abschreibung-berechnet.md) | Abschreibungen werden berechnet und nicht gespeichert; ganz gesperrte Jahre behalten ihre Beträge | Angenommen |
+| [0018](0018-altbelege-aus-dem-vorgaengerprogramm.md) | Altbelege aus einem anderen Programm zählen für Saldo, Zahlung und Mahnung, nicht für den alten Umsatz | Angenommen |
 
 Neue ADRs: nächste freie Nummer, Vorlage siehe unten, Eintrag in dieser Tabelle ergänzen.
 

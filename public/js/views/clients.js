@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, money, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
+import { $, $$, money, date, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
 import { loadCustomFields, customFieldsHtml, collectCustomFields, mountAttachments } from '../widgets.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
@@ -285,7 +285,7 @@ export async function renderClientDetail(container, ctx, id) {
     ? c.invoices
         .map(
           (i) => html`<tr class="row-link" data-href="#/invoices/${i.id}">
-        <td><strong>${i.number}</strong></td><td>${date(i.invoice_date)}</td><td>${statusBadge(i.status)}</td>
+        <td><strong>${i.number}</strong>${legacyBadge(i)}</td><td>${date(i.invoice_date)}</td><td>${statusBadge(i.status)}</td>
         <td class="num">${money(signed(i, i.total), i.currency || cur)}</td><td class="num">${money(signed(i, i.balance), i.currency || cur)}</td></tr>`
         )
     : html`<tr><td colspan="5" class="muted">${at('clients.detail.no_invoices')}</td></tr>`;

@@ -39,6 +39,7 @@ export const DICT = {
     bank_details: 'Bankverbindung',
     // Actions
     download_pdf: 'PDF herunterladen',
+    legacy_original: 'Das Original dieser Rechnung haben Sie bereits früher erhalten.',
     accept_quote: 'Angebot annehmen',
     accepted_thanks: 'Vielen Dank! Das Angebot wurde angenommen.',
     quote_not_acceptable: 'Dieses Angebot ist abgelaufen oder kann nicht mehr angenommen werden.',
@@ -179,6 +180,7 @@ export const DICT = {
     terms: 'Payment terms',
     bank_details: 'Bank details',
     download_pdf: 'Download PDF',
+    legacy_original: 'You have already received the original of this invoice.',
     accept_quote: 'Accept quote',
     accepted_thanks: 'Thank you! The quote has been accepted.',
     quote_not_acceptable: 'This quote has expired or can no longer be accepted.',

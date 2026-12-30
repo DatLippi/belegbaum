@@ -326,7 +326,7 @@ router.get('/summary', requirePortalAuth, async (req, res) => {
 
 router.get('/invoices', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
-    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type, ${PAYABLE} AS payable
+    `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type, is_legacy, ${PAYABLE} AS payable
      FROM invoices i WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC`,
     req.portalClient.id
   );

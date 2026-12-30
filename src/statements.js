@@ -47,7 +47,7 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     pdf.text('Datum', 56, y + 6);
     pdf.text('Beleg', 110, y + 6);
     pdf.text('Vorgang', 210, y + 6);
-    pdf.text('Betrag', 400, y + 6, { width: 60, align: 'right' });
+    pdf.text('Betrag', 380, y + 6, { width: 80, align: 'right' });
     pdf.text('Offen', 465, y + 6, { width: 70, align: 'right' });
     y += 28;
 
@@ -55,6 +55,8 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     const entries = [
       // Amounts in the currency of the respective document (not in the company currency across the board)
       ...invoices.map((i) => ({ date: i.invoice_date, number: i.number, type: { credit: 'Gutschrift', proforma: 'Proforma-Rechnung' }[i.invoice_type] || 'Rechnung', amount: i.total, balance: i.balance, cur: i.currency || cur })),
+      // Without a day: it was paid in the other program, at the latest on the day of the take-over
+      ...invoices.filter((i) => i.legacy_paid > 0).map((i) => ({ date: i.legacy_since, number: i.number, type: 'Vor der Übernahme bezahlt', amount: -i.legacy_paid, balance: 0, cur: i.currency || cur })),
       ...payments.flatMap((p) => {
         const entry = { date: p.payment_date, number: p.number, balance: 0, cur: p.currency || cur };
         return [{ ...entry, type: 'Zahlung', amount: -p.amount }, ...(p.cash_discount > 0 ? [{ ...entry, type: 'Skonto', amount: -p.cash_discount }] : [])];
@@ -69,8 +71,8 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
       pdf.fillColor(dark);
       pdf.text(deDate(e.date), 56, y);
       pdf.text(String(e.number || ''), 110, y, { width: 95 });
-      pdf.text(e.type, 210, y, { width: 180 });
-      pdf.text(fmt(e.amount, e.cur), 400, y, { width: 60, align: 'right' });
+      pdf.text(e.type, 210, y, { width: 165 });
+      pdf.text(fmt(e.amount, e.cur), 380, y, { width: 80, align: 'right' });
       pdf.text(e.balance ? fmt(e.balance, e.cur) : '–', 465, y, { width: 70, align: 'right' });
       y += 15;
     }
@@ -83,9 +85,9 @@ function buildStatementBuffer({ company, client, invoices, payments }) {
     for (const i of invoices) open.set(i.currency || cur, (open.get(i.currency || cur) || 0) + Number(i.balance || 0));
     if (!open.size) open.set(cur, 0);
     pdf.font('Helvetica-Bold').fontSize(12).fillColor(dark);
-    pdf.text('Offener Saldo', 350, y, { width: 120, align: 'right' });
+    pdf.text('Offener Saldo', 330, y, { width: 100, align: 'right' });
     for (const [c, total] of open) {
-      pdf.text(fmt(total, c), 470, y, { width: 75, align: 'right' });
+      pdf.text(fmt(total, c), 435, y, { width: 110, align: 'right' });
       y += 16;
     }
 
