@@ -97,7 +97,10 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    Darunter wählst du das PDF-Design; „Vorschau“ zeigt es mit Beispieldaten.
 3. **Nummernkreise prüfen.** Präfix und nächste Nummer je Belegart, darunter die Vorlage (z. B. `{prefix}{YYYY}-{0000}`
    ergibt `RE-2026-0001`). Vor der ersten echten Rechnung festlegen: Rechnungsnummern müssen fortlaufend
-   sein, und jede darf nur einmal vorkommen.
+   sein, und jede darf nur einmal vorkommen. `{YYYY}` ist das Jahr, in dem Belegbaum die Nummer vergibt: Eine Rechnung, die
+   du am 2. Januar mit Datum 31. Dezember schreibst, trägt schon das neue Jahr. Die Zählung läuft über den Jahreswechsel weiter.
+   Soll sie jedes Jahr bei 1 beginnen, trag am 1. Januar als nächste Nummer 1 ein, bevor du die erste Rechnung schreibst.
+   Das geht nur, wenn das Jahr in der Vorlage steht.
 4. **Mailversand einrichten.** Einstellungen → E-Mail / SMTP: Server, Port, Benutzer und Passwort deines Postfachs, dann
    „Testmail senden“. Ohne SMTP werden Mails nur simuliert und im Mailprotokoll vermerkt.
 
@@ -260,7 +263,8 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 
 1. **Wiederkehrende Rechnung.** Verkauf → Wiederkehrend → „Neue Vorlage“: Kunde, Positionen, Rhythmus (z. B. monatlich).
    Belegbaum erzeugt die Rechnungen zum Termin; „Fällige jetzt erzeugen“ stößt es von Hand an. Dasselbe gibt es für
-   Angebote und Ausgaben. „Leistungszeitraum auf der Rechnung“ legt fest, was jede Rechnung nennt: Bei monatlicher
+   Angebote und Ausgaben. Beginnt eine monatliche Vorlage am 31., kommt sie in kürzeren Monaten am letzten Tag, danach
+   wieder am 31. „Leistungszeitraum auf der Rechnung“ legt fest, was jede Rechnung nennt: Bei monatlicher
    Rechnung zum 1. März ergibt „Im Voraus“ den 01.03. bis 31.03., „Im Nachhinein“ den 01.02. bis 28.02. Ältere Vorlagen
    tragen den Hinweis „Leistungszeitraum fehlt“, bis du ihn dort auswählst; Rechnungen für
    innergemeinschaftliche Lieferungen bleiben so lange Entwürfe.
@@ -283,7 +287,7 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
 ![Archiv & GoBD: Integrität bestätigt, Hash-Kette, archivierte Belege](media/tutorial/13-archiv.png)
 
 1. **Berichte lesen.** System → Berichte: Gewinn und Verlust, offene Posten nach Alter, Umsatzsteuer je Zeitraum und
-   eine eigene Auswertung. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
+   eine eigene Auswertung. Das Jahr wählst du oben im Bericht, im Januar also auch noch das alte. Jede Tabelle lässt sich als CSV laden. Die Umsatzsteuer nennt je Steuersatz dieselben Beträge
    wie deine Rechnungen, Rabatte sind abgezogen. Sie ordnet nach dem Rechnungsdatum zu: Eine Rechnung vom Januar für eine Leistung
    im Dezember steht im Januar, gehört fürs Finanzamt aber meist in den Dezember. Unter der Tabelle steht, welche Rechnungen
    das betrifft. Die Kennzahlen für das Finanzamt mit der Zuordnung nach Leistung nennt die [Umsatzsteuer-Voranmeldung](#umsatzsteuer-voranmeldung-im-einzelnen), sobald du sie einschaltest.
@@ -403,6 +407,8 @@ Die Übersicht hilft beim Ausfüllen der Anlage EÜR. Sie ist für alle gedacht,
 Einnahmenüberschussrechnung ermitteln und keine Bilanz aufstellen. An das Finanzamt schickt Belegbaum nichts.
 
 - **Einschalten:** Einstellungen → Firma & Nummern → EÜR-Übersicht. Danach gibt es unter Berichte den Reiter „EÜR“.
+- **Formular des Jahres:** Die Zeilennummern sind für 2025 und 2026 hinterlegt. Das Formular für 2027 war am 30.12.2026 noch
+  nicht veröffentlicht. Die Beträge für 2027 rechnet Belegbaum trotzdem aus und sagt im Bericht, dass die Zeilen fehlen.
 - **Es zählt der Tag der Zahlung.** Eine Rechnung vom November, die der Kunde im Januar bezahlt, gehört ins neue Jahr. Bei
   Teilzahlungen zählt jeder Teil in seinem Jahr. „Gewinn & Verlust“ rechnet anders: brutto, und
   Ausgaben zählen dort am Belegdatum.

@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../db');
 const { round, businessToday, log } = require('../utils');
 const recurringExpenses = require('../recurringExpenses');
+const { anchorAfterUpdate } = require('../recurrence');
 const { readVatCase } = require('../vatCase');
 const router = express.Router();
 
@@ -70,6 +71,10 @@ router.put('/:id', async (req, res) => {
   };
   const cols = Object.keys(map).filter((k) => b[k] !== undefined);
   if (b.vat_case !== undefined && b.vat_case_rate === undefined) cols.push('vat_case_rate');
+  if (cols.includes('next_run_date')) {
+    cols.push('anchor_day');
+    map.anchor_day = () => anchorAfterUpdate(r, b.next_run_date);
+  }
   if (cols.length) await db.run(`UPDATE recurring_expenses SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=?`, ...cols.map((c) => map[c]()), r.id);
   res.json({ data: await db.get('SELECT * FROM recurring_expenses WHERE id=?', r.id) });
 });

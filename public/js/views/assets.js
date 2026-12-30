@@ -70,7 +70,7 @@ export async function renderAssets(container, ctx, query = {}) {
       </table></div></div>
       ${forms.length ? html`<div class="card card-pad mt-16">
         <div class="section-title"><h2>${at('assets.form.title', { year })}</h2></div>
-        <p class="muted" style="max-width:75ch">${at(d.form ? 'assets.form.hint' : 'assets.form.no_lines', { year })}</p>
+        <p class="muted" style="max-width:75ch">${at(d.form ? 'assets.form.hint' : d.form_pending ? 'assets.form.pending' : 'assets.form.no_lines', { year })}</p>
         <div class="table-wrap"><table class="cash-basis">
           <thead><tr><th class="num" style="width:1%">${at('assets.form.line')}</th><th>${at('assets.form.name')}</th><th class="num">${at('common.field.amount')}</th></tr></thead>
           ${forms.map((g) => html`<tbody><tr class="group-row"><th colspan="3" scope="rowgroup">${groupName(g.key)}</th></tr>

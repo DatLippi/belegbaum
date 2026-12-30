@@ -1259,7 +1259,7 @@ const RecurringQuoteProps = {
   items: { type: 'array', items: ref('DocumentItem') },
 };
 schemas.RecurringQuoteInput = { type: 'object', required: ['client_id'], properties: RecurringQuoteProps };
-schemas.RecurringQuote = { type: 'object', properties: { id: { type: 'integer', readOnly: true }, next_run_date: { type: 'string', format: 'date' }, generated_count: { type: 'integer', readOnly: true }, last_error: { type: 'string', readOnly: true }, ...RecurringQuoteProps } };
+schemas.RecurringQuote = { type: 'object', properties: { id: { type: 'integer', readOnly: true }, next_run_date: { type: 'string', format: 'date' }, generated_count: { type: 'integer', readOnly: true }, last_error: { type: 'string', readOnly: true }, anchor_day: { type: 'integer', nullable: true, readOnly: true, description: 'Intended day of the month: in a shorter month the quote is created on the last day, after that on this day again' }, ...RecurringQuoteProps } };
 crud('/api/recurring-quotes', 'Recurring quotes', { input: 'RecurringQuoteInput', model: 'RecurringQuote', query: [] });
 paths['/api/recurring-quotes/run'] = {
   post: { tags: ['Recurring quotes'], summary: 'Run due templates now (errors per template in errors[])', responses: { 200: out('Result') } },
@@ -1463,6 +1463,7 @@ paths['/api/assets'] = {
           first_year: { type: 'integer', description: 'First year with an entry in the register' },
           year: { type: 'integer' },
           form: { type: 'boolean', description: 'Line numbers of the form are known for this year' },
+          form_pending: { type: 'boolean', description: 'The year is later than the newest form this version knows' },
           currency: { type: 'string' },
           assets: { type: 'array', items: { allOf: [ref('Asset'), ref('AssetYear'), { type: 'object', properties: { acquisition_cost: { type: 'number' } } }] } },
           groups: {
@@ -2344,6 +2345,7 @@ paths['/api/reports/cash-basis'] = {
         properties: {
           year: { type: 'integer' },
           form: { type: 'object', nullable: true, properties: { year: { type: 'integer' }, source: { type: 'string', description: 'Official form and instructions' } } },
+          form_pending: { type: 'boolean', description: 'The year is later than the newest form this version knows' },
           income: { type: 'array', items: CashBasisRow },
           expenses: { type: 'array', items: CashBasisRow },
           totals: { type: 'object', properties: { income: { type: 'number' }, expenses: { type: 'number' }, profit: { type: 'number' } } },

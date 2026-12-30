@@ -5,7 +5,7 @@ const docs = require('./documents');
 const { clientWithoutSecrets } = require('./redact');
 const archive = require('./archive');
 const { log, businessToday } = require('./utils');
-const { computeNextRun } = require('./recurring');
+const { computeNextRun, anchorDay, anchorAfterUpdate } = require('./recurrence');
 
 const ITEM_SQL = `INSERT INTO recurring_quote_items (recurring_quote_id, product_id, description, quantity, unit_price, tax_rate, discount, sort_order)
   VALUES (?,?,?,?,?,?,?,?)`;
@@ -71,7 +71,7 @@ async function updateRecurringQuote(company, id, data) {
   return db.tx(async (t) => {
     await t.run(
       `UPDATE recurring_quotes SET client_id=?, frequency=?, interval_count=?, next_run_date=?, end_date=?, remaining_cycles=?,
-        mark_sent=?, status=?, notes=?, terms=?, footer=?, discount=?, is_amount_discount=?, valid_days=?, currency=? WHERE id=? AND company_id=?`,
+        mark_sent=?, status=?, notes=?, terms=?, footer=?, discount=?, is_amount_discount=?, valid_days=?, currency=?, anchor_day=? WHERE id=? AND company_id=?`,
       data.client_id ?? existing.client_id,
       data.frequency || existing.frequency,
       Number(data.interval_count) || existing.interval_count,
@@ -87,6 +87,7 @@ async function updateRecurringQuote(company, id, data) {
       data.is_amount_discount != null ? !!data.is_amount_discount : existing.is_amount_discount,
       Number(data.valid_days) || existing.valid_days,
       data.currency || existing.currency || company.currency || 'EUR',
+      anchorAfterUpdate(existing, data.next_run_date),
       id,
       company.id
     );
@@ -117,12 +118,14 @@ async function runDue(company) {
   const errors = [];
   for (const rec of due) {
     const remaining = rec.remaining_cycles > 0 ? rec.remaining_cycles - 1 : 0;
-    const nextRun = computeNextRun(rec.next_run_date, rec.frequency, rec.interval_count);
+    const anchor = anchorDay(rec);
+    const nextRun = computeNextRun(rec.next_run_date, rec.frequency, rec.interval_count, anchor);
     const exhausted = (rec.remaining_cycles > 0 && remaining === 0) || (rec.end_date && nextRun > rec.end_date);
     const claim = await db.run(
-      `UPDATE recurring_quotes SET next_run_date=?, remaining_cycles=?, generated_count=generated_count+1, status=?, last_error=''
+      `UPDATE recurring_quotes SET next_run_date=?, anchor_day=?, remaining_cycles=?, generated_count=generated_count+1, status=?, last_error=''
        WHERE id=? AND company_id=? AND status='active' AND next_run_date=?`,
       nextRun,
+      anchor,
       remaining,
       exhausted ? 'completed' : 'active',
       rec.id,
