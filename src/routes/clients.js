@@ -111,7 +111,8 @@ router.get('/:id', async (req, res) => {
     );
     // Not contained in the totals above, each currency on its own
     client.without_rate = await db.all(WITHOUT_RATE, client.id, req.company.id);
-    const { paid } = await db.get(UNASSIGNED, client.id, req.company.id);
+    // Payments of their own, not part of an invoice: they need the read right for payments
+    const { paid } = req.can('payments', 'read') ? await db.get(UNASSIGNED, client.id, req.company.id) : { paid: 0 };
     Object.assign(client, agg, { total_paid: round(Number(agg.total_paid) + Number(paid)) });
   }
   if (req.can('quotes', 'read')) {

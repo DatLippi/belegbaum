@@ -146,6 +146,11 @@ test('with consent the rest is money received without an invoice and can be assi
   assert.deepEqual([res.applied.map((x) => [x.invoice_id, x.amount]), res.remaining], [[[inv.id, 119]], 31]);
   assert.equal(await received(), 150);
   assert.equal(Number(ok(await a.get(`/api/clients/${client}`)).total_paid), 150, 'also on the page of the client');
+  const { user } = await seedUser({ email: 'money-v@test.de', companyId, role: 'viewer' });
+  ok(await a.put(`/api/companies/users/${user.id}`, { role: 'viewer', permissions: { payments: 'none' } }));
+  const viewer = app.client();
+  await viewer.login('money-v@test.de');
+  assert.equal(Number(ok(await viewer.get(`/api/clients/${client}`)).total_paid), 119, 'not without the read right for payments');
   const rest = (await a.get('/api/payments')).data.data.find((p) => p.id === res.unallocated_payment_id);
   assert.deepEqual([rest.invoice_id, rest.invoice_number, rest.amount], [null, null, 31]);
   const { message } = await db.get("SELECT message FROM activity_log WHERE company_id=? AND entity='payment' ORDER BY id DESC LIMIT 1", companyId);
