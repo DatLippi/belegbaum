@@ -24,8 +24,15 @@ const TOLERANCE = 0.05;
 const KNOWN_RATES = [19, 7, 16, 5];
 
 const PAID = ['bezahlt', 'voll bezahlt', 'beglichen', 'ausgeglichen', 'erledigt', 'paid', 'settled', 'closed'];
-const UNPAID = ['offen', 'unbezahlt', 'versendet', 'verschickt', 'gesendet', 'fällig', 'überfällig', 'gemahnt', 'open', 'unpaid', 'sent', 'due', 'overdue', 'outstanding'];
-const NOT_ISSUED = ['entwurf', 'storniert', 'storno', 'draft', 'cancelled', 'canceled', 'void'];
+/** What an unpaid invoice is called, and words that only say that it was sent or reminded. */
+const UNPAID = ['offen', 'unbezahlt', 'fällig', 'überfällig', 'open', 'unpaid', 'due', 'overdue', 'outstanding'];
+const SENT = ['versendet', 'verschickt', 'gesendet', 'gemahnt', 'sent'];
+const PARTIAL = ['teilbezahlt', 'teilweise bezahlt', 'teilzahlung', 'partial', 'partially paid', 'partly paid'];
+/** Never issued, or no claim any more. */
+const NOT_OPEN = [
+  'entwurf', 'storniert', 'storno', 'gutgeschrieben', 'abgeschrieben', 'ausgebucht', 'uneinbringlich', 'erstattet',
+  'draft', 'cancelled', 'canceled', 'void', 'credited', 'refunded', 'written off', 'uncollectible',
+];
 
 /** Fields that describe the invoice, not a tax rate: every row may repeat them, but not contradict. */
 const HEAD = {
@@ -77,14 +84,16 @@ function readPaid(head, total) {
   const paid = readNumber(head.paid, 'Paid', null);
   const open = readNumber(head.open, 'Open', null);
   if (paid === null && open === null) {
-    if (!status || UNPAID.includes(status)) return 0;
+    // Never guess: a settled invoice taken for an open one would be reminded
+    if (!status) throw new Error('Nothing shows how much was paid: please fill in “Paid” (0 if nothing), “Open” or “Status”');
+    if (UNPAID.includes(status) || SENT.includes(status)) return 0;
     if (PAID.includes(status)) return total;
     throw new Error(`Status “${head.status}” does not show how much was paid: please fill in “Paid” or “Open”`);
   }
   const amount = round(paid === null ? total - open : paid);
   if (paid !== null && open !== null && Math.abs(total - paid - open) > 0.005) throw new Error(`Paid ${round(paid)} and open ${round(open)} do not add up to the total ${total}`);
   if (amount < 0 || amount > total) throw new Error(`The amount paid must be between 0 and the total ${total}`);
-  if (PAID.includes(status) && amount < total) throw new Error(`Status “${head.status}” contradicts the open amount ${round(total - amount)}`);
+  if (PAID.includes(status) ? amount < total : UNPAID.includes(status) && amount === total) throw new Error(`Status “${head.status}” contradicts the open amount ${round(total - amount)}`);
   return amount;
 }
 
@@ -102,7 +111,8 @@ async function takenBefore(ctx, number) {
 /** Check the rows of one invoice → record, or `{ skip }` with the reason. */
 async function prepare(ctx, number, rows) {
   const head = readHead(rows, number);
-  if (NOT_ISSUED.includes(head.status.toLowerCase())) return { skip: `Invoice “${number}” is a draft or cancelled and is not taken over` };
+  const status = head.status.toLowerCase();
+  if (NOT_OPEN.includes(status)) return { skip: `Invoice “${number}” has the status “${head.status}” and is not taken over` };
   const before = await takenBefore(ctx, number);
   if (before) return { skip: before };
   if (!head.client) throw new Error('Client missing');
@@ -140,6 +150,7 @@ async function prepare(ctx, number, rows) {
   return {
     number, client_id, date, due, service, currency, exchange, amounts, tax_mode, total,
     net: sum('net'), tax: sum('tax'), paid: readPaid(head, total),
+    unknownStatus: status && ![...PAID, ...UNPAID, ...SENT, ...PARTIAL].includes(status) ? head.status : '',
     notes: [...new Set(rows.map(({ r }) => r.notes).filter(Boolean))].join('\n'),
   };
 }
@@ -211,6 +222,7 @@ async function runLegacyInvoices(rows, ctx) {
             created.push({ id, rec });
             totals.total = round(totals.total + rec.total * rec.exchange);
             totals.paid = round(totals.paid + rec.paid * rec.exchange);
+            if (rec.unknownStatus && rec.paid < rec.total) res.warnings.push({ row, message: `Invoice “${number}” has the unknown status “${rec.unknownStatus}” and is taken over as open: please check` });
             if (!rec.due && rec.paid < rec.total) res.warnings.push({ row, message: `Invoice “${number}” is open and has no due date: it will not be reminded` });
           }
           await t.exec('RELEASE SAVEPOINT import_row');

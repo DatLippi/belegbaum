@@ -69,7 +69,8 @@ const BULK_OPTIONS = {
 };
 
 /** Question before bulk actions with consequences; `null` = run without a question. */
-function bulkConfirm(action, n, kind) {
+function bulkConfirm(action, n, kind, legacy) {
+  if (action === 'status:cancelled' && legacy) return confirmDialog(at('documents.legacy.bulk_undo', { n: legacy }), { title: at('documents.legacy.undo'), okLabel: at('documents.bulk.apply') });
   if (action === 'delete') return confirmDialog(kt(kind, 'bulk_delete', { n }));
   if (action === 'mark_paid')
     return confirmDialog(at('documents.bulk.confirm_mark_paid', { n }), { danger: false, okLabel: at('documents.bulk.mark_paid') });
@@ -178,7 +179,8 @@ export async function renderDocuments(container, ctx, kind) {
       const ids = selected().map((c) => Number(c.dataset.check));
       if (!ids.length) return toast(at('documents.bulk.none_selected'), 'error');
       const [action, status] = $('#bulk-action', container).value.split(':');
-      const ask = bulkConfirm(action, ids.length, kind);
+      const legacy = rows.filter((r) => r.is_legacy && r.status !== 'cancelled' && ids.includes(r.id)).length;
+      const ask = bulkConfirm(status === 'cancelled' ? `${action}:${status}` : action, ids.length, kind, legacy);
       if (ask && !(await ask)) return;
       try {
         const { data } = await api.post(`${meta.base}/bulk`, { action, status, ids });

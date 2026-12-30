@@ -134,7 +134,7 @@ const FIELDS = {
     tax_rate: field(['steuersatz', 'tax_rate'], ['mwst-satz', 'ust-satz', 'umsatzsteuersatz', 'vat rate']),
     tax_amount: field(['steuerbetrag', 'tax_amount'], ['mwst-betrag', 'ust-betrag', 'betrag ust', 'umsatzsteuer', 'steuer', 'mwst', 'ust', 'vat amount', 'tax', 'vat']),
     gross: field(['brutto', 'bruttobetrag', 'gross'], ['betrag brutto', 'summe brutto', 'gesamtbetrag', 'rechnungsbetrag', 'gross amount', 'total', 'betrag', 'amount']),
-    paid: field(['bezahlt', 'bezahlter betrag', 'paid'], ['zahlbetrag', 'gezahlt', 'bereits bezahlt', 'summe zahlungen', 'amount paid']),
+    paid: field(['bezahlt', 'bezahlter betrag', 'paid'], ['gezahlt', 'bereits bezahlt', 'summe zahlungen', 'amount paid']),
     open: field(['offen', 'offener betrag', 'open'], ['restbetrag', 'offener rest', 'saldo', 'open amount', 'balance', 'amount due']),
     status: field(['status', 'zahlungsstatus'], ['payment status']),
     currency: CURRENCY,

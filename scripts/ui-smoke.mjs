@@ -88,8 +88,10 @@ try {
   probe.invoice = await api('POST', '/invoices', { client_id: probe.client.id, status: 'sent', items: [item], notes: XSS, terms: XSS });
   // Taken over from another program: the page has fewer buttons than that of an own invoice
   const quoted = (s) => `"${s.replaceAll('"', '""')}"`;
+  // A client of its own: the import finds clients by name, and the name must be unique on a second run too
+  const switched = await api('POST', '/clients', { name: `Legacy ${Date.now()} ${XSS}` });
   const takenOver = await api('POST', '/import/legacy_invoices', {
-    csv: `Rechnungsnummer;Kunde;Datum;Brutto;Steuersatz;Bezahlt;Notiz\nLEGACY-${Date.now()};${quoted(probe.client.name)};2026-01-15;119;19;19;${quoted(XSS)}`,
+    csv: `Rechnungsnummer;Kunde;Datum;Brutto;Steuersatz;Bezahlt;Notiz\nLEGACY-${Date.now()};${quoted(switched.name)};2026-01-15;119;19;19;${quoted(XSS)}`,
   });
   if (!takenOver.created) throw new Error(`XSS probe: legacy invoice → ${JSON.stringify(takenOver)}`);
   probe.legacy = takenOver.documents[0];
@@ -186,7 +188,7 @@ try {
     const view = document.querySelector('#view') || document.querySelector('#portal-view') || document.querySelector('#app');
     const text = (view?.textContent || '').replace(/\s+/g, ' ').trim();
     // Recognise the router's error card (app.js) – also for messages without a status code
-    const errorCard = [...(view?.querySelectorAll('.card h2') || [])].some((h) => ['Fehler', 'Error'].includes(h.textContent.trim()));
+    const errorCard = [...(view?.querySelectorAll('.card h2') || [])].some((h) => ['Fehler', 'Error', 'Diese Seite ließ sich nicht laden', 'This page could not be loaded'].includes(h.textContent.trim()));
     const bad =
       missing ||
       !view ||

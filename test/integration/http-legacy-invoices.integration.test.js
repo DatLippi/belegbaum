@@ -163,6 +163,13 @@ test('faulty rows are left out and named, the others are imported', opts, async 
   assert.deepEqual(res.warnings.map((w) => w.row), [12, 13], 'cancelled; open without a due date');
 });
 
+test('the payment state is never guessed: settled invoices must not be reminded', opts, async () => {
+  const due = ';01.03.2026;01.04.2026;100;19;119;';
+  const rows = ['P-1;Altkunde' + due + ';', 'P-2;Altkunde' + due + '0;gutgeschrieben', 'P-3;Altkunde' + due + '119;offen', 'P-4;Altkunde' + due + '0;Phase 7', 'P-5;Altkunde' + due + '119;versendet'];
+  const res = await imp([HEAD, ...rows].join('\n'), { dry: true });
+  assert.deepEqual([res.created, res.errors.map((e) => e.row), res.warnings.map((w) => w.row), res.totals.open], [2, [1, 3], [2, 4], 119]);
+});
+
 test('open items, client balance and account statement count what is open', opts, async () => {
   const d = await report('aged-receivables');
   assert.equal(d.total, 1390);
@@ -282,6 +289,9 @@ test('reminder with a fee: the fee is booked, the old amount is not', opts, asyn
   ok(await a.put('/api/dunning/levels', { levels: [{ level: 1, days_after_due: 1, fee: 5 }] }));
   const res = await imp([HEAD, `ALT-9;Altkunde;${addDays(today, -40)};${addDays(today, -20)};100;19;119;19;`].join('\n'));
   const { id } = res.documents[0];
+  assert.deepEqual(ok(await a.get('/api/dunning/preview')), [], 'the days of the dunning levels count from the take-over');
+  assert.equal((await a.post(`/api/dunning/invoice/${id}`)).status, 400);
+  await db.run('UPDATE invoices SET legacy_since=? WHERE id=?', addDays(today, -2), id);
   const due = ok(await a.get('/api/dunning/preview'));
   assert.deepEqual(due.map((x) => [x.invoice.number, x.invoice.is_legacy, Number(x.invoice.balance)]), [['ALT-9', true, 100]]);
   const { addFee } = require('../../src/dunning');
@@ -292,6 +302,7 @@ test('reminder with a fee: the fee is booked, the old amount is not', opts, asyn
   const year = today.slice(0, 4);
   const fees = (await batch(`${year}-01-01`, `${year}-12-31`)).filter((l) => l[4] === 'ALT-9');
   assert.deepEqual(fees.map((l) => l[0]), ['5,00']);
+  assert.equal((await a.post(`/api/invoices/${id}/status`, { status: 'cancelled' })).status, 409, 'the fee has been booked');
   // Money for the invoice and the fee: 100.00 of the 119.00 and the 5.00
   const before = await kpis();
   ok(await a.post('/api/payments', { client_id: client, invoice_id: id, amount: 105, payment_date: today }), 201);
@@ -303,14 +314,31 @@ test('undoing the take-over: only without payments here, final, and the number i
   const csv = [HEAD, 'ALT-7;Altkunde;20.03.2026;;300;19;357;0;'].join('\n');
   const first = (await imp(csv)).documents[0].id;
   assert.equal((await viewer.post(`/api/invoices/${first}/status`, { status: 'cancelled' })).status, 403);
+  await db.run("INSERT INTO payment_attempts (company_id, client_id, invoice_id, gateway, method, token, amount, currency, status) VALUES (?,?,?,'stripe','sepa','alt-7',357,'EUR','pending')", company.id, client, first);
+  assert.equal((await a.post(`/api/invoices/${first}/status`, { status: 'cancelled' })).status, 409, 'an online payment is running');
+  await db.run("UPDATE payment_attempts SET status='failed' WHERE token='alt-7'");
   ok(await a.post(`/api/invoices/${first}/status`, { status: 'cancelled' }));
   assert.equal(Number(ok(await a.get(`/api/clients/${client}`)).open_balance), -119, 'only the credit note is left');
   assert.equal((await a.post(`/api/invoices/${first}/status`, { status: 'sent' })).status, 409);
   const second = await imp(csv.replace('300;19;357', '400;19;476'));
   assert.deepEqual([second.created, second.totals.total], [1, 476]);
+  const [txn] = await db.all("INSERT INTO bank_transactions (company_id, booking_date, amount, counterparty, reference, status) VALUES (?,?,476,'Altkunde','ALT-7','open') RETURNING id", company.id, today);
+  const match = ok(await a.get('/api/banks/suggestions')).find((s) => s.transaction_id === txn.id);
+  assert.deepEqual([match.sure, match.suggestions[0].invoice_id], [true, second.documents[0].id], 'the undone take-over does not get in the way');
+  await db.run('DELETE FROM bank_transactions WHERE id=?', txn.id);
   const paid = ok(await a.post('/api/import/payments', { csv: 'Rechnungsnummer;Betrag;Datum\nALT-7;76;2026-06-10' }));
   assert.deepEqual([paid.created, paid.errors], [1, []], 'the payment goes to the invoice that counts');
   assert.equal(Number(ok(await a.get(`/api/invoices/${second.documents[0].id}`)).balance), 400);
+});
+
+test('taxed on receipts: an EU service is still named in the month of its supply', opts, async () => {
+  ok(await a.post('/api/clients', { name: 'EU-Kunde', country: 'AT', vat_number: 'ATU12345675', tax_mode: 'reverse_charge' }), 201);
+  const res = await imp([HEAD, 'EU-1;EU-Kunde;15.02.2026;15.03.2026;5000;0;5000;0;offen'].join('\n'));
+  assert.deepEqual([res.created, ok(await a.get(`/api/invoices/${res.documents[0].id}`)).tax_mode], [1, 'reverse_charge']);
+  await receipts(true);
+  assert.deepEqual(await vat('2026-02'), { legacy: ['EU-1'] });
+  await receipts(false);
+  ok(await a.post(`/api/invoices/${res.documents[0].id}/status`, { status: 'cancelled' }));
 });
 
 test('foreign currency needs the exchange rate; sums are in the company currency', opts, async () => {

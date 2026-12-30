@@ -47,16 +47,20 @@ function daysUntil(dateStr, now = new Date()) {
   return dayDiff(businessToday(now), dateStr);
 }
 
-/** Determines the next dunning level due for an invoice (or null). */
+/**
+ * Determines the next dunning level due for an invoice (or null). For a legacy invoice the days count from the take-over at the
+ * earliest: which reminders the other program sent is unknown, and an import must not send the last level to every old client.
+ */
 async function nextLevelFor(invoice, levels) {
   const overdue = daysOverdue(invoice);
   if (overdue <= 0) return null;
+  const waiting = invoice.is_legacy ? Math.min(overdue, dayDiff(invoice.legacy_since, businessToday())) : overdue;
   // Reminders that were not delivered do not count – the level is tried again in the next run
   const sent = await db.all("SELECT level FROM invoice_reminders WHERE invoice_id=? AND status<>'failed'", invoice.id);
   const sentLevels = new Set(sent.map((s) => s.level));
   let candidate = null;
   for (const l of levels) {
-    if (overdue >= l.days_after_due && !sentLevels.has(l.level)) candidate = l;
+    if (waiting >= l.days_after_due && !sentLevels.has(l.level)) candidate = l;
   }
   return candidate;
 }

@@ -47,7 +47,11 @@ Grundsatz: Was vor der Übernahme geschah, steht im alten Programm. Was danach g
 - Voranmeldung, EÜR, Umsatzsteuer-Auswertung und DATEV-Prüfung nennen Altbelege, die in den gewählten Zeitraum fallen und dort fehlen.
   Im Monat des Umstiegs muss man die Zahlen beider Programme zusammenzählen.
 - Altbelege lassen sich nicht bearbeiten oder löschen. Ein Fehler beim Import wird durch Storno zurückgenommen; danach ist die Nummer für
-  einen neuen Import frei. Storno geht nur, solange hier keine Zahlung gebucht ist, und lässt sich nicht umkehren.
+  einen neuen Import frei. Storno geht nur, solange hier weder Zahlung noch Mahngebühr oder Gutschrift dazu
+  gebucht ist und keine Online-Zahlung läuft, und lässt sich nicht umkehren.
+- Mahnfristen zählen frühestens ab der Übernahme. Welche Mahnungen das alte Programm verschickt hat, ist unbekannt; sonst bekäme jeder
+  alte offene Kunde nach dem Import sofort die höchste Stufe. Verzugszinsen rechnen weiter ab der Fälligkeit.
+- Fehlt jede Angabe zum Zahlungsstand oder widersprechen sich Status und Beträge, wird die Zeile abgelehnt statt geraten.
 - Die Periodensperre gilt auch für Altbelege. Wer schon gesperrt hat, kann keine Rechnungen aus dieser Zeit übernehmen.
 
 Verworfen: ein eigener Wert in `invoice_type`. Viele Abfragen behandeln alles außer Proforma und Gutschrift als Rechnung; der neue Wert

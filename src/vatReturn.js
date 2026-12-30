@@ -178,6 +178,12 @@ function paymentShares(groups, factor, payments, paidBefore = 0) {
   });
 }
 
+/** Day on which a supply is declared: an EU delivery with its invoice, at the latest at the end of the following month. */
+function supplyDue(code, supply, issued) {
+  if (code !== '41' || !supply || issued <= supply) return supply;
+  return issued < endOfNextMonth(supply) ? issued : endOfNextMonth(supply);
+}
+
 /**
  * All entries of one invoice or credit note, each with the day that decides about the period.
  * @param {any} company
@@ -215,9 +221,7 @@ function invoiceEntries(company, invoice) {
       }
       continue;
     }
-    let due = supply;
-    if (credit) due = later(issued, supply);
-    else if (code === '41' && supply && issued > supply) due = issued < endOfNextMonth(supply) ? issued : endOfNextMonth(supply);
+    const due = credit ? later(issued, supply) : supplyDue(code, supply, issued);
     const rest = { net: total.net, tax: total.tax };
     if (invoice.is_legacy) rest.net = rest.tax = 0;
     else if (advances && !credit) {
@@ -247,7 +251,11 @@ function invoiceEntries(company, invoice) {
 function declaredElsewhere(company, invoice, { from, to }) {
   if (!invoice.is_legacy) return false;
   const supply = supplyDay(invoice);
-  if (!onReceipts(company, supply)) return supply >= from && supply <= to;
+  const code = invoice.items.map((it) => fieldCode(company, invoice, Number(it.tax_rate)).code).find((c) => BY_SUPPLY.includes(c || ''));
+  if (code || !onReceipts(company, supply)) {
+    const due = supplyDue(code, supply, day(invoice.invoice_date));
+    return due >= from && due <= to;
+  }
   return Number(invoice.legacy_paid) > 0 && day(invoice.invoice_date) <= to && day(invoice.legacy_since) >= from;
 }
 
