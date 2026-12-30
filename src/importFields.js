@@ -123,6 +123,24 @@ const FIELDS = {
     currency: CURRENCY,
     ...LINE,
   },
+  legacy_invoices: {
+    number: field(['rechnungsnummer', ...DOCUMENT_NUMBER], ['rechnungs-nr', 'rechnung nr', 're-nr', 'invoice number', 'invoice no']),
+    ...CLIENT,
+    date: field(['datum', 'rechnungsdatum', 'invoice_date', 'date'], ['belegdatum']),
+    due_date: field(['fällig', 'faellig', 'fälligkeit', 'faelligkeit', 'due_date'], ['fällig am', 'fälligkeitsdatum', 'zahlbar bis', 'due']),
+    service_from: field(['leistung von', 'leistungsdatum', 'leistungsbeginn', 'service_from', 'service_date'], ['lieferdatum', 'leistungszeitraum von', 'delivery date']),
+    service_to: field(['leistung bis', 'leistungsende', 'service_to'], ['leistungszeitraum bis']),
+    net: field(['netto', 'nettobetrag', 'net'], ['betrag netto', 'summe netto', 'netto gesamt', 'net amount', 'subtotal']),
+    tax_rate: field(['steuersatz', 'tax_rate'], ['mwst-satz', 'ust-satz', 'umsatzsteuersatz', 'vat rate']),
+    tax_amount: field(['steuerbetrag', 'tax_amount'], ['mwst-betrag', 'ust-betrag', 'betrag ust', 'umsatzsteuer', 'steuer', 'mwst', 'ust', 'vat amount', 'tax', 'vat']),
+    gross: field(['brutto', 'bruttobetrag', 'gross'], ['betrag brutto', 'summe brutto', 'gesamtbetrag', 'rechnungsbetrag', 'gross amount', 'total', 'betrag', 'amount']),
+    paid: field(['bezahlt', 'bezahlter betrag', 'paid'], ['zahlbetrag', 'gezahlt', 'bereits bezahlt', 'summe zahlungen', 'amount paid']),
+    open: field(['offen', 'offener betrag', 'open'], ['restbetrag', 'offener rest', 'saldo', 'open amount', 'balance', 'amount due']),
+    status: field(['status', 'zahlungsstatus'], ['payment status']),
+    currency: CURRENCY,
+    exchange_rate: field(['wechselkurs', 'exchange_rate'], ['kurs', 'umrechnungskurs', 'exchange rate']),
+    notes: NOTES,
+  },
   quotes: {
     number: field(['angebotsnummer', ...DOCUMENT_NUMBER], ['angebots-nr', 'angebot nr', 'quote number', 'quote no']),
     ...CLIENT,
@@ -144,6 +162,11 @@ const REQUIRED = {
   time_entries: [{ any: ['duration', 'minutes'], label: 'Duration' }],
   payments: [{ any: ['invoice_number'], label: 'Invoice number' }, { any: ['amount'], label: 'Amount' }],
   invoices: [{ any: ['number'], label: 'Document number' }, { any: ['client'], label: 'Client' }, { any: ['description'], label: 'Description' }],
+  // Without a column for what was paid, settled invoices would be reminded
+  legacy_invoices: [
+    { any: ['number'], label: 'Invoice number' }, { any: ['client'], label: 'Client' }, { any: ['date'], label: 'Date' },
+    { any: ['net', 'gross'], label: 'Amount' }, { any: ['paid', 'open', 'status'], label: 'Paid' },
+  ],
   quotes: [{ any: ['number'], label: 'Document number' }, { any: ['client'], label: 'Client' }, { any: ['description'], label: 'Description' }],
 };
 

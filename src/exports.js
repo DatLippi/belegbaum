@@ -71,6 +71,7 @@ async function invoiceList(company, { from = "", to = "" }) {
       { label: 'Offen', key: 'balance' },
       { label: 'Währung', key: 'currency' },
       { label: 'Skonto gezogen', key: 'cash_discount_taken' },
+      { label: 'Altbeleg', value: (r) => (r.is_legacy ? 'ja' : 'nein') },
     ],
     rows
   );

@@ -3,11 +3,11 @@
 const express = require('express');
 const db = require('../db');
 const { round, log, businessToday } = require('../utils');
-const { INV_SIGN, invMoney, SUMS, OPEN_ITEMS } = require('../invoiceAmounts');
+const { INV_SIGN, NOT_LEGACY, RECEIVED, SUMS, OPEN_ITEMS } = require('../invoiceAmounts');
 const { toCsv } = require('../exports');
 const { contentDisposition } = require('../http');
 const builder = require('../reportBuilder');
-const { vatSummary } = require('../taxReport');
+const { legacyInvoices, vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
 const { invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
@@ -167,7 +167,7 @@ router.get('/profit-loss', async (req, res) => {
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
 
   const revRows = await db.all(
-    `SELECT to_char(i.invoice_date,'YYYY-MM') AS m, COALESCE(SUM(${invMoney('amount_paid')}),0) AS v
+    `SELECT to_char(i.invoice_date,'YYYY-MM') AS m, COALESCE(SUM(${RECEIVED}),0) AS v
      FROM invoices i WHERE i.company_id=? AND i.status!='cancelled' AND to_char(i.invoice_date,'YYYY')=?
      GROUP BY 1`,
     cid,
@@ -224,7 +224,7 @@ router.get('/aged-receivables', async (req, res) => {
   const invoices = await db.all(
     // Only the columns displayed (no public_token and the like); a credit note stands next to the invoice it settles
     `WITH ${OPEN_ITEMS}
-     SELECT i.id, i.number, i.client_id, i.invoice_type, i.invoice_date, i.due_date, i.status, ${INV_SIGN} * i.total AS total,
+     SELECT i.id, i.number, i.client_id, i.invoice_type, i.is_legacy, i.invoice_date, i.due_date, i.status, ${INV_SIGN} * i.total AS total,
             ${INV_SIGN} * i.balance AS balance, i.currency, i.exchange_rate, c.name AS client_name,
             d.amount > 0 AS receivable, ?::date - CASE WHEN d.settled <> 0 THEN d.settles_from ELSE d.age_from END AS age_days
      FROM allocated d JOIN invoices i ON i.id=d.id JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
@@ -277,7 +277,8 @@ router.get('/tax-summary', async (req, res) => {
     return { count: numbers.length, numbers: numbers.slice(0, 10) };
   };
   const other_period = { issued: side(true), supplied: side(false) };
-  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, currency: req.company.currency } });
+  const legacy = await legacyInvoices(cid, from, to);
+  res.json({ data: { from, to, rows, totals, cash_discount, expenseTax, method: vatMethod(req.company, from, to), other_period, legacy, currency: req.company.currency } });
 });
 
 /** CSV columns of the cash basis report: one row per amount, so that every line of the form can be traced. */
@@ -351,7 +352,10 @@ router.get('/vat-return', async (req, res) => {
   res.json({ data: { ...report, currency: 'EUR' } });
 });
 
-/** Revenue per client: issued invoices less credit notes; `invoice_count` without credit notes. */
+/**
+ * Revenue per client: issued invoices less credit notes; `invoice_count` without credit notes. Without invoices from another
+ * program: their revenue is in its reports.
+ */
 router.get('/sales-by-client', async (req, res) => {
   // Fixed reports read other modules: their read right applies in addition to "reports"
   assertCan(req, 'invoices', 'read');
@@ -362,7 +366,7 @@ router.get('/sales-by-client', async (req, res) => {
     await db.all(
       `SELECT c.id, c.name, COUNT(*) FILTER (WHERE COALESCE(i.invoice_type,'invoice')='invoice') AS invoice_count, ${SUMS}
        FROM clients c JOIN invoices i ON i.client_id=c.id AND i.company_id=c.company_id AND i.status NOT IN ('draft','cancelled')
-         AND i.invoice_date BETWEEN ? AND ?
+         AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?
        WHERE c.company_id=? GROUP BY c.id, c.name
        HAVING COUNT(*) FILTER (WHERE i.invoice_type IS DISTINCT FROM 'proforma') > 0 OR SUM(i.amount_paid) <> 0
        ORDER BY total DESC, c.id`,

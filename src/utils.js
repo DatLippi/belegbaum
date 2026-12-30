@@ -142,6 +142,9 @@ function formatNumber(pattern, prefix, seq, now = new Date()) {
     .replace(/\{(0+)\}/g, (_, zeros) => String(seq).padStart(zeros.length, '0'));
 }
 
+/** Kinds whose numbers are stored in `invoices`. */
+const INVOICE_NUMBERS = ['invoice', 'credit', 'proforma'];
+
 /** Create the next number of a document type. */
 async function nextNumber(companyOrId, kind, q = db) {
   const companyId = typeof companyOrId === 'object' ? companyOrId.id : companyOrId;
@@ -157,13 +160,19 @@ async function nextNumber(companyOrId, kind, q = db) {
   const [prefixCol, nextCol, patternCol] = map[kind] || map.invoice;
   // Reading and counting up in ONE statement (row lock until the end of the transaction): parallel documents
   // never get the same number
-  const row = await q.get(
-    `UPDATE companies SET ${nextCol} = COALESCE(${nextCol}, 1) + 1 WHERE id = ?
-     RETURNING ${nextCol} - 1 AS seq, ${prefixCol} AS prefix, ${patternCol} AS pattern`,
-    companyId
-  );
-  if (!row) throw new Error('Company not found');
-  return formatNumber(row.pattern, row.prefix || '', row.seq);
+  for (;;) {
+    const row = await q.get(
+      `UPDATE companies SET ${nextCol} = COALESCE(${nextCol}, 1) + 1 WHERE id = ?
+       RETURNING ${nextCol} - 1 AS seq, ${prefixCol} AS prefix, ${patternCol} AS pattern`,
+      companyId
+    );
+    if (!row) throw new Error('Company not found');
+    const number = formatNumber(row.pattern, row.prefix || '', row.seq);
+    if (!INVOICE_NUMBERS.includes(kind)) return number;
+    // An invoice from another program may already have this number: it stays unique, so the next one counts
+    const taken = await q.get("SELECT 1 AS found FROM invoices WHERE company_id=? AND number=? AND is_legacy AND status <> 'cancelled'", companyId, number);
+    if (!taken || formatNumber(row.pattern, row.prefix || '', row.seq + 1) === number) return number;
+  }
 }
 
 function token(bytes = 24) {

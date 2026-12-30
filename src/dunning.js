@@ -199,6 +199,8 @@ async function addFee(invoiceId, fee, locale = 'de') {
   const label = mailLocale(locale) === 'en' ? 'Dunning fee' : 'Mahngebühr';
   mapped.push({ description: `${label} (${fmtDate(businessToday(), locale)})`, quantity: 1, unit_price: fee, tax_rate: 0, discount: 0, discount_exempt: true });
   const calc = calculateTotals(mapped, inv.discount, inv.is_amount_discount);
+  // The amounts of a legacy invoice are those of the original, which may have been rounded differently
+  if (inv.is_legacy) Object.assign(calc, { subtotal: round(inv.subtotal + fee), tax_total: inv.tax_total, total: round(inv.total + fee) });
   await db.run(
     `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, cash_discount_exempt=?, updated_at=now() WHERE id=?`,
     calc.subtotal,

@@ -14,6 +14,7 @@ const { serviceDates } = require('../serviceDate');
 const { schemeConflict } = require('../taxMode');
 const { discountOffer } = require('../cashDiscount');
 const archive = require('../archive');
+const { assertOriginalHere, assertStatusAllowed } = require('../legacyInvoices');
 const webhooks = require('../webhooks');
 const { assertOwned, itemProducts } = require('../ownership');
 const { enforceLockedPrices } = require('../pricing');
@@ -74,6 +75,16 @@ async function releaseDepositsFor(company, inv, opts = {}) {
 
 const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number} aufgehoben (Schlussrechnung ${inv.number} storniert/gelöscht)`;
 
+/** Sets the status under the row lock; for a legacy invoice only what `assertStatusAllowed()` permits. */
+const setStatus = (company, id, status) => db.tx(async (t) => {
+  const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
+  await assertStatusAllowed(t, inv, status);
+  await t.run(
+    `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=? AND company_id=?`,
+    status, status, id, company.id
+  );
+});
+
 /** Subject and message of an invoice mail from a template (default: the company's), with the placeholders filled in. */
 async function invoiceMail(company, inv, templateId = null) {
   const tpl = await getTemplate(company.id, 'invoice', company.locale, templateId);
@@ -88,6 +99,7 @@ async function invoiceMail(company, inv, templateId = null) {
 
 /** Sends an invoice and marks drafts as sent. Reusable for sending single and multiple invoices. */
 async function emailInvoice(company, inv, user, opts = {}) {
+  assertOriginalHere(inv);
   const client = inv.client || {};
   const to = opts.to || client.email;
   if (!to) return { ok: false, status: 400, error: 'No email address is stored for this client.' };
@@ -225,12 +237,7 @@ router.post('/bulk', async (req, res) => {
         assertStatusChange(inv, status);
         if (['sent', 'viewed', 'overdue'].includes(status)) assertSchemeFits(req.company, inv);
         const released = await releaseDepositsFor(req.company, inv, { status });
-        await db.run(
-          `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=?`,
-          status,
-          status,
-          id
-        );
+        await setStatus(req.company, id, status);
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
@@ -348,13 +355,7 @@ router.post('/:id/status', async (req, res) => {
   if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid status' });
   assertStatusChange(inv, status);
   const released = await releaseDepositsFor(req.company, inv, { status });
-  await db.run(
-    `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END,
-     updated_at=now() WHERE id=?`,
-    status,
-    status,
-    inv.id
-  );
+  await setStatus(req.company, inv.id, status);
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'status', `Status ${inv.number} → ${status}`);
   await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
   const updated = await docs.getInvoice(req.company.id, inv.id);
@@ -367,6 +368,7 @@ router.get('/:id/email', async (req, res) => {
   assertCan(req, 'invoices', 'write');
   const inv = await docs.getInvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  assertOriginalHere(inv);
   const mail = await invoiceMail(req.company, inv, req.query.template_id ? String(req.query.template_id) : null);
   const own = await db.all(`SELECT id, name, subject FROM email_templates WHERE company_id=? AND kind='invoice' ORDER BY is_default DESC, id`, req.company.id);
   res.json({ data: { to: (inv.client && inv.client.email) || '', ...mail, templates: own.map((t) => ({ id: t.id, name: t.name || t.subject })) } });
@@ -411,6 +413,7 @@ router.post('/:id/email', async (req, res) => {
 router.get('/:id/xrechnung/check', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  assertOriginalHere(inv);
   const profile = req.query.format === 'zugferd' ? 'en16931' : 'xrechnung';
   const issues = xrechnungIssues(inv, req.company, inv.client || {}, inv.items, { profile });
   res.json({ data: { valid: !issues.some((i) => i.level === 'error'), issues } });
@@ -424,6 +427,7 @@ router.get('/:id/xrechnung/check', async (req, res) => {
 router.get('/:id/xrechnung', async (req, res) => {
   const inv = await docs.getInvoiceForEinvoice(req.company.id, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  assertOriginalHere(inv);
   const xml = xrechnung(inv, req.company, inv.client || {}, inv.items);
   const valid = !xrechnungIssues(inv, req.company, inv.client || {}, inv.items).some((i) => i.level === 'error');
   res.setHeader('X-Einvoice-Valid', String(valid));

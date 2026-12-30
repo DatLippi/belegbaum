@@ -26,6 +26,9 @@
  * The proceeds of a sold asset have a line of their own (line 19, also for a small business: instructions for line 12), and so has
  * its remaining book value (line 39 in 2026). VAT stays in line 17.
  *
+ * An invoice taken over from another program (ADR-0018) counts with the payments that arrive after the take-over. What was paid
+ * before belongs to the other program; its day is unknown, so the notice names it for every year in which it can have arrived.
+ *
  * Not included: private use, withdrawals, mileage and home office allowances, financial years that are not
  * calendar years.
  */
@@ -173,10 +176,10 @@ const foreign = (company, currency, rate = 1) => !!currency && currency !== (com
  * The report from payments and expenses that are already loaded.
  * @param {any} company
  * @param {number} year
- * @param {{ payments: any[], expenses: any[], assets?: any[] }} data  payments in the order of the payment date, including the earlier ones
+ * @param {{ payments: any[], expenses: any[], assets?: any[], legacy?: { count: number, total: number } }} data  payments in the order of the payment date, including the earlier ones
  *   of the same invoices; assets only if the asset register is on
  */
-function buildReport(company, year, { payments, expenses, assets = [] }) {
+function buildReport(company, year, { payments, expenses, assets = [], legacy = { count: 0, total: 0 } }) {
   const form = FORMS[year] || null;
   const entries = [];
   const skipped = [];
@@ -189,6 +192,7 @@ function buildReport(company, year, { payments, expenses, assets = [] }) {
     vat_payments_missing: false,
     sold_without_invoice: [],
     withdrawn: [],
+    legacy,
   };
 
   const assetCost = new Map();
@@ -198,7 +202,7 @@ function buildReport(company, year, { payments, expenses, assets = [] }) {
   const paidBefore = new Map();
   for (const p of payments) {
     const id = p.invoice && p.invoice.id;
-    const before = paidBefore.get(id) || 0;
+    const before = paidBefore.get(id) ?? round((p.invoice && p.invoice.legacy_paid) || 0);
     if (id) paidBefore.set(id, round(before + Number(p.amount)));
     if (Number(p.date.slice(0, 4)) !== year) continue;
     const doc = { type: 'payment', id: p.id, date: p.date, number: p.invoice ? p.invoice.number : p.number, name: p.name || '', category: '' };
@@ -287,7 +291,7 @@ async function cashBasis(company, year) {
   const rows = await db.all(
     `SELECT p.id, p.number, p.payment_date, p.amount, c.name AS client_name,
             i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.exchange_rate, i.discount_total, i.currency, i.tax_mode,
-            i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id,
+            i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id, i.legacy_paid,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
              FROM invoice_items ii WHERE ii.invoice_id=i.id) AS items
@@ -317,7 +321,12 @@ async function cashBasis(company, year) {
     company.id, to, from, `${year + 1}-01-10`
   );
   const assets = company.asset_register ? await assetRegister.load(company.id) : [];
-  return { ...buildReport(company, year, { payments, expenses, assets }), asset_register: !!company.asset_register };
+  const legacy = await db.get(
+    `SELECT COUNT(*)::int AS count, ROUND(COALESCE(SUM(legacy_paid * exchange_rate), 0), 2) AS total FROM invoices
+     WHERE company_id=? AND legacy_paid > 0 AND status <> 'cancelled' AND invoice_date <= ? AND legacy_since >= ?`,
+    company.id, to, from
+  );
+  return { ...buildReport(company, year, { payments, expenses, assets, legacy: { count: legacy.count, total: Number(legacy.total) } }), asset_register: !!company.asset_register };
 }
 
 module.exports = { FORMS, assetEntries, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, paymentParts };
