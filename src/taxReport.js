@@ -74,13 +74,16 @@ function convertedGroups(invoice, items) {
 /**
  * What `paid` (in the currency of the invoice) consists of: net and VAT per tax rate in the company currency, in the
  * proportions of the invoice. Also splits a cash discount (UStAE 10.3 (1)). The parts add up to the payment to the cent; the rounding goes to the largest net amount.
+ * The whole document keeps its amounts: a converted total differs from their sum only by rounding, which must not scale rates that nearly cancel out.
  */
 function splitAmount(groups, factor, paid) {
   const total = atRate(paid, factor);
   const sum = [...groups.values()].reduce((s, g) => s + g.net + g.tax, 0);
   if (Math.abs(sum) < 0.005) return [{ rate: null, net: total, tax: 0 }];
-  const share = total / sum;
-  const parts = [...groups].map(([rate, g]) => ({ rate: Number(rate), net: round(g.net * share), tax: round(g.tax * share) }));
+  const share = Math.abs(total - sum) < 0.0075 ? 1 : total / sum;
+  // Halves away from zero, so that a credit note has the same parts as its invoice
+  const part = (n) => Math.sign(n) * round(Math.abs(n * share)) + 0;
+  const parts = [...groups].map(([rate, g]) => ({ rate: Number(rate), net: part(g.net), tax: part(g.tax) }));
   const rest = round(total - parts.reduce((s, p) => s + p.net + p.tax, 0));
   const largest = parts.reduce((a, b) => (Math.abs(b.net) > Math.abs(a.net) ? b : a));
   largest.net = round(largest.net + rest);

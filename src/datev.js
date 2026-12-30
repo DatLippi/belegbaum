@@ -21,7 +21,7 @@
  * (e.g. 8400 = 19 %), for expenses through the tax key. A separate VAT line would post the tax twice.
  */
 const db = require('./db');
-const { FEE, cashDiscounts, convertedGroups, legacyInvoices } = require('./taxReport');
+const { FEE, cashDiscounts, convertedGroups, documentGroups, legacyInvoices } = require('./taxReport');
 const { datevText } = require('./exports');
 const { euVatId, revenueKey } = require('./revenueKey');
 const { invoicesTaxedElsewhere } = require('./vatReturn');
@@ -144,10 +144,13 @@ function invoiceBookings(invoice, items, accounts, currency = 'EUR') {
   }
   const blocked = parts.find((p) => p.reason && p.gross);
   if (blocked) return { reason: blocked.reason };
+  // A cent per rate is rounding; more means that total and items do not belong together. Compared before the conversion, which spreads
+  // any difference over the rates
+  const own = documentGroups(invoice, items);
+  const sum = [...own.groups.values()].reduce((s, g) => s + g.net + g.tax, 0) / own.factor;
+  if (Math.abs(Number(invoice.total) - sum) > 0.01 * (parts.length + 1) + 0.001) return { reason: 'total' };
   const total = atRate(invoice.total, Number(invoice.exchange_rate) * (invoice.invoice_type === 'credit' ? -1 : 1));
   const difference = round(total - parts.reduce((s, p) => s + p.gross, 0));
-  // A cent per rate (in the document currency) is rounding; more means that total and items do not belong together
-  if (Math.abs(difference) > 0.01 * (parts.length + 1) * Math.max(1, Number(invoice.exchange_rate)) + 0.001) return { reason: 'total' };
   if (difference && parts.length) parts.reduce((a, b) => (Math.abs(b.gross) > Math.abs(a.gross) ? b : a)).gross += difference;
   return {
     bookings: parts.map((p) => ({

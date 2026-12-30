@@ -281,7 +281,8 @@ const statesReverseCharge = ({ einvoice_lines: lines, einvoice_taxes: taxes }) =
  * The return from documents that are already loaded.
  * @param {any} company
  * @param {ReturnType<typeof returnPeriod>} period
- * @param {{ invoices: any[], expenses: any[], payments?: any[] }} data  `payments`: those of the period that belong to no issued invoice
+ * @param {{ invoices: any[], expenses: any[], payments?: any[] }} data  `payments`: those of the period that belong to no issued invoice,
+ *   `amount` in the company currency, null without an exchange rate
  */
 function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   const { from, to } = period;
@@ -314,6 +315,9 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
       entries.push({ ...doc, ...e });
     }
   }
+
+  const open = payments.filter((p) => p.amount !== null);
+  for (const p of payments) if (p.amount === null) skipped.push({ type: 'payment', id: p.id, number: p.number, reason: 'currency' });
 
   let unmarked = 0;
   const foreignInput = [];
@@ -362,7 +366,7 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
     totals: { output_tax: outputTax, output_tax_line: OUTPUT_TAX_LINE, input_tax: inputTax, payable: round(outputTax - inputTax), payable_code: PAYABLE.code, payable_line: PAYABLE.line },
     notices: {
       unclear_zero: { net: round(unclear.reduce((s, e) => s + e.net, 0)), numbers: [...new Set(unclear.map((e) => e.number))] },
-      open_payments: { count: payments.length, total: round(payments.reduce((s, p) => s + Number(p.amount), 0)) },
+      open_payments: { count: open.length, total: round(open.reduce((s, p) => s + Number(p.amount), 0)) },
       invoiced_later: [...lateInvoices.values()],
       earlier_periods: earlier,
       credits_not_paid_out: unpaidCredits,
@@ -416,7 +420,7 @@ async function vatReturn(company, value) {
     company.id, from, to
   );
   const payments = await db.all(
-    `SELECT p.id, ${RECEIPT} AS amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
+    `SELECT p.id, COALESCE(i.number, p.number) AS number, ${RECEIPT} AS amount FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
      WHERE p.company_id=? AND p.payment_date BETWEEN ? AND ?
        AND (i.id IS NULL OR i.status IN ('draft','cancelled') OR i.invoice_type='proforma')`,
     company.id, from, to

@@ -82,3 +82,13 @@ test('a document in another currency: the rates and a dunning fee add up to the 
   const credit = convertedGroups({ ...doc.invoice, invoice_type: 'credit' }, doc.items);
   for (const [rate, g] of groups) assert.equal(credit.get(rate).net + g.net, 0, 'the credit note cancels it');
 });
+
+test('a document in another currency whose rates nearly cancel out is converted at its rate', () => {
+  // 1000 + 190 - 1112.10 - 77.85 = 0.05 -> 0.045 -> 0.05: 11 % more than the exact amount, but only by rounding
+  const doc = stored([line(1000, 19), line(-1112.1, 7)], { rate: 0.9 });
+  doc.invoice.total = doc.calc.total;
+  assert.equal(doc.calc.total, 0.05);
+  const groups = convertedGroups(doc.invoice, doc.items);
+  assert.deepEqual([groups.get(19).tax, groups.get(7).tax], [171, -70.07]);
+  assert.ok(Math.abs(groups.get(19).net - 900) <= 0.02 && Math.abs(groups.get(7).net + 1000.89) <= 0.02);
+});

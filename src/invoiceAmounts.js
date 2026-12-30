@@ -66,8 +66,8 @@ const receiptsByMonth = (where = '') => `
   WHERE p.company_id=? AND ${INVOICE_NO_RATE} IS NOT TRUE ${where} GROUP BY 1`;
 
 /**
- * Open items: what is left to pay. A paid document counts only when more was paid than its total, because it was reduced afterwards:
- * the client gets the difference back. The page of the client, the account statement and sales by client count that too.
+ * Open items: what is left to pay. A paid document counts only when more was paid than its total, because an earlier version let the
+ * user reduce it afterwards (`assertCoversPayments()`): the client gets the difference back. The page of the client, the account statement and sales by client count that too.
  */
 const OPEN = `${ISSUED} AND (i.status <> 'paid' OR i.balance < 0) AND i.balance <> 0`;
 

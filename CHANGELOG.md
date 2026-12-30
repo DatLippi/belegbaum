@@ -30,8 +30,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
-- Open items and dashboard include what a client gets back when an invoice was reduced after its payment. Before, only the page of the client
-  and sales by client showed it, so the two did not agree.
+- An issued invoice can no longer be reduced below what has been paid on it (409): the repayment could not be recorded anywhere. Write a credit note
+  for the difference. Open items and dashboard now include what clients get back for such invoices from earlier versions. Before, only
+  the page of the client and sales by client showed it.
 - Cash basis overview (preview): money on a pro forma or cancelled invoice is listed as a payment without an issued invoice, like in the VAT return.
   Before, the overview counted VAT in it that the VAT return did not contain. **VAT and revenue lines can change**, total income stays the same.
 - Report builder, payments: a paid out credit note counts as negative. Before, a refund increased the sum of the payments.

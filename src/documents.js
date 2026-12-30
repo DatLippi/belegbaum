@@ -326,6 +326,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
     keepIssuedTotal(calc, existing, oldItems);
+    assertCoversPayments(existing, calc.total);
     const currencyChanged = !!data.currency && String(data.currency).toUpperCase() !== String(existing.currency || '').toUpperCase();
     // The stored rate belongs to the stored currency: after a change without a new rate it would convert wrongly
     const rate = storedDecimals(Number(data.exchange_rate) || (currencyChanged ? 1 : existing.exchange_rate) || 1);
@@ -412,6 +413,19 @@ async function setExchangeRate(t, company, inv, rate, userId, { linkedOnly = fal
     await log(company.id, userId, 'invoice', doc.id, 'updated', `Wechselkurs der Rechnung ${doc.number}: ${Number(doc.exchange_rate)} → ${rate}`, t);
   }
   return changed.map((d) => d.id);
+}
+
+/**
+ * An issued document is not reduced below what has been paid on it: the money to be paid back could not be recorded anywhere, a refund
+ * needs a credit note. A pro forma invoice is no claim and has no credit note.
+ */
+function assertCoversPayments(existing, total) {
+  const settled = round(Number(existing.amount_paid) + Number(existing.cash_discount_taken));
+  if (['draft', 'cancelled'].includes(existing.status) || existing.invoice_type === 'proforma' || !(settled > 0)) return;
+  if (total >= settled || total >= Number(existing.total)) return;
+  throw httpError(409, existing.invoice_type === 'credit'
+    ? `${settled.toFixed(2)} ${existing.currency} have already been paid out on credit note ${existing.number}, so its total cannot be lower. If a payment was recorded by mistake, delete it first.`
+    : `${settled.toFixed(2)} ${existing.currency} have already been paid on invoice ${existing.number}, so its total cannot be lower. Write a credit note for the difference instead. If a payment was recorded by mistake, delete it first.`);
 }
 
 /**

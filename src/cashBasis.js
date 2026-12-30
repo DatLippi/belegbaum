@@ -134,6 +134,7 @@ function incomeEntries(company, payment, before = { paid: 0, discount: 0 }) {
 
 /** A sale of assets: everything except the VAT belongs in the line for sold assets. */
 function saleEntries(entries) {
+  if (entries.some((e) => e.code === 'unassigned')) return entries;
   const vat = entries.filter((e) => e.code === '140');
   const amount = round(entries.reduce((s, e) => s + (e.code === '140' ? 0 : e.amount), 0));
   return [{ code: '102', amount }, ...vat].filter((e) => e.amount);

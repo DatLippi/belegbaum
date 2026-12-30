@@ -50,11 +50,36 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('an invoice reduced after its payment: what the client gets back is an open item, as on the page of the client', opts, async () => {
+test('an invoice is not reduced below what has been paid; a credit note and its refund are the way', opts, async () => {
   const doc = await invoice([line(100, 19)]);
-  await pay(doc, 119);
-  await invoice([line(50, 19)]);
+  await pay(doc, 60);
   ok(await a.put(`/api/invoices/${doc.id}`, { items: [line(80, 19)] }));
+  await pay(doc, 35.2);
+  const res = await a.put(`/api/invoices/${doc.id}`, { items: [line(70, 19)] });
+  assert.equal(res.status, 409);
+  assert.match(res.data.error, /95,20 EUR bezahlt.*Gutschrift/);
+  const credit = ok(await a.post(`/api/invoices/${doc.id}/credit`), 201);
+  ok(await a.put(`/api/invoices/${credit.id}`, { items: [line(10, 19)] }));
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  await pay(credit, 11.9);
+  const smaller = await a.put(`/api/invoices/${credit.id}`, { items: [line(5, 19)] });
+  assert.deepEqual([smaller.status, /ausgezahlt/.test(smaller.data.error)], [409, true]);
+  assert.equal((await report('aged-receivables')).total, 0);
+  assert.deepEqual(await everywhere(), [83.3, 83.3, 83.3, 83.3]);
+  // A pro forma invoice is no claim
+  const draft = await invoice([line(100, 19)], { invoice_type: 'proforma' });
+  await pay(draft, 119);
+  ok(await a.put(`/api/invoices/${draft.id}`, { items: [line(80, 19)] }));
+});
+
+test('an invoice that was reduced after its payment: what the client gets back is an open item, as on the page of the client', opts, async () => {
+  const doc = await invoice([line(80, 19)]);
+  await invoice([line(50, 19)]);
+  // Up to version 0.13.1 the invoice could be reduced from 119.00 to 95.20 after the payment
+  await pay(doc, 95.2);
+  const { db } = require('../helpers/testDb');
+  await db.run('UPDATE payments SET amount=119 WHERE invoice_id=?', doc.id);
+  await db.run('UPDATE invoices SET amount_paid=119, balance=-23.8 WHERE id=?', doc.id);
   // 59.50 open, 119 − 95.20 = 23.80 to be paid back
   const aged = await report('aged-receivables');
   assert.deepEqual([aged.total, aged.buckets.current, aged.count], [35.7, -23.8, 2]);
@@ -73,6 +98,12 @@ test('money on a pro forma invoice: cash basis overview and VAT return both say 
     assert.deepEqual([r.rows, r.notices.open_payments], [[], { count: 1, total: 119 }]);
   }
   assert.deepEqual(await everywhere(), [119, 119, 119, 119]);
+
+  // In another currency without a rate: named, not counted as 0
+  const dollars = await invoice([line(500, 0)], { invoice_type: 'proforma', currency: 'USD' });
+  await pay(dollars, 500);
+  const r = await report('vat-return?period=2026-03');
+  assert.deepEqual([r.notices.open_payments, r.skipped.map((s) => [s.type, s.number, s.reason])], [{ count: 1, total: 119 }, [['payment', dollars.number, 'currency']]]);
 });
 
 test('report builder: a paid out credit note reduces the payments, as in all other reports', opts, async () => {

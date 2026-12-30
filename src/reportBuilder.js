@@ -267,7 +267,7 @@ const ENTITIES = {
       payment_date: { label: 'Zahlungsdatum', type: 'date', expr: 'p.payment_date' },
       amount: { label: 'Betrag', type: 'number', unit: 'money', expr: RECEIPT },
       document_amount: { label: 'Betrag in Belegwährung', type: 'number', expr: `${INV_SIGN} * p.amount` },
-      cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: atRate('p.cash_discount') },
+      cash_discount: { label: 'Skonto', type: 'number', unit: 'money', expr: atRate(`${INV_SIGN} * p.cash_discount`) },
     },
   },
   expenses: {
