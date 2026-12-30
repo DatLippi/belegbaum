@@ -15,7 +15,6 @@ const opts = { skip: !enabled };
 let app;
 let a;
 let utils;
-let db;
 let today;
 let companyA;
 const ids = {};
@@ -23,13 +22,11 @@ const expenses = [];
 
 const inv = async (client, net, extra = {}) =>
   (await a.post('/api/invoices', { client_id: client, status: 'sent', items: [{ description: 'X', quantity: 1, unit_price: net, tax_rate: 0 }], ...extra })).data.data;
-const setPaidAt = (id, date) => db.run('UPDATE invoices SET paid_at=? WHERE id=?', `${date} 12:00:00`, id);
 
 test.before(async () => {
   if (!enabled) return;
   app = await startApp();
   utils = require('../../src/utils');
-  db = require('../../src/db');
   today = utils.businessToday();
   await require('../helpers/testDb').reset();
   companyA = (await seedUser({ email: 'dash-a@test.de', companyName: 'Dash A' })).company;
@@ -49,7 +46,6 @@ test.before(async () => {
   // K1: paid (today), USD invoice half paid and overdue since yesterday (rate 0.5)
   ids.i1 = (await inv(ids.k1, 100)).id;
   await a.post('/api/payments', { client_id: ids.k1, invoice_id: ids.i1, amount: 100 });
-  await setPaidAt(ids.i1, today);
   ids.i2 = (await inv(ids.k1, 200, { currency: 'USD', exchange_rate: 0.5, due_date: utils.addDays(today, -1) })).id;
   await a.post('/api/payments', { client_id: ids.k1, invoice_id: ids.i2, amount: 50 });
   // K2: draft 300, cancelled 400
@@ -61,7 +57,6 @@ test.before(async () => {
   const old = utils.addDays(today, -400);
   ids.i6 = (await inv(ids.k3, 600, { invoice_date: old, due_date: old })).id;
   await a.post('/api/payments', { client_id: ids.k3, invoice_id: ids.i6, amount: 600, payment_date: old });
-  await setPaidAt(ids.i6, old);
 
   // Expenses: today, on 1 January, in the previous year, 13 months ago
   for (const [date, amount] of [[today, 10], [`${today.slice(0, 4)}-01-01`, 20], [`${Number(today.slice(0, 4)) - 1}-12-31`, 40], [utils.addDays(today, -400), 80]]) {
@@ -90,7 +85,7 @@ test('key figures in company currency, only the own company', opts, async () => 
     draftTotal: 300,
     expensesYear: sum((e) => e.date.startsWith(today.slice(0, 4))),
     expensesMonth: sum((e) => e.date.startsWith(today.slice(0, 7))),
-    revenueMonth: 100,
+    revenueMonth: 100 + 25, // the part payment counts as well
     clientCount: 3,
   });
 });
@@ -117,7 +112,7 @@ test('12-month series: revenue by month of payment, expenses by document date', 
   assert.deepEqual(d.revenueByMonth.map((r) => r.month), months);
   const expected = months.map((m) => ({
     month: m,
-    revenue: m === today.slice(0, 7) ? 100 : 0,
+    revenue: m === today.slice(0, 7) ? 125 : 0,
     expenses: expenses.filter((e) => e.date.startsWith(m)).reduce((s, e) => s + e.amount, 0),
   }));
   assert.deepEqual(d.revenueByMonth, expected);

@@ -1,0 +1,132 @@
+'use strict';
+
+/**
+ * E2E: dashboard and profit and loss count every payment in the month of its payment date, no matter when it was
+ * recorded or when the invoice was issued: backdated payments, part payments, turn of the year, credit notes, foreign
+ * currency, cash discount, pro forma and cancelled invoices, payments without an invoice.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startApp, seedUser } = require('../helpers/httpApp');
+
+const enabled = process.env.BELEGBAUM_TEST_DB === '1';
+const opts = { skip: !enabled };
+
+let app;
+let a;
+let db;
+let months;
+let client;
+
+const ok = (res, status) => {
+  assert.equal(res.status, status, JSON.stringify(res.data));
+  return res.data.data;
+};
+const invoice = async (total, date, extra = {}) =>
+  ok(await a.post('/api/invoices', {
+    client_id: client, status: 'sent', invoice_date: date, due_date: date,
+    items: [{ description: 'X', quantity: 1, unit_price: total, tax_rate: 0 }], ...extra,
+  }), 201);
+const pay = async (doc, amount, date, extra = {}) =>
+  ok(await a.post('/api/payments', { client_id: client, invoice_id: doc.id, amount, payment_date: date, ...extra }), 201);
+const nonZero = (rows) => Object.fromEntries(rows.filter((r) => r.revenue).map((r) => [r.month, r.revenue]));
+
+/** Receipts per month of the chart and of the reports of the same months; both have to agree. */
+async function receipts() {
+  const d = (await a.get('/api/dashboard')).data.data;
+  const years = [...new Set(months.map((m) => m.slice(0, 4)))];
+  const reports = await Promise.all(years.map((y) => a.get(`/api/reports/profit-loss?year=${y}`)));
+  const rows = reports.flatMap((r) => r.data.data.months).filter((r) => months.includes(r.month));
+  const chart = nonZero(d.revenueByMonth);
+  assert.deepEqual(nonZero(rows), chart, 'dashboard and profit and loss agree');
+  assert.equal(d.kpis.revenueMonth, chart[months.at(-1)] || 0, 'key figure and chart agree');
+  return { chart, total: d.kpis.totalRevenue };
+}
+
+test.before(async () => {
+  if (!enabled) return;
+  app = await startApp();
+  const { businessToday, lastMonths } = require('../../src/utils');
+  months = lastMonths(businessToday().slice(0, 7), 12);
+  db = require('../../src/db');
+});
+
+test.beforeEach(async () => {
+  if (!enabled) return;
+  await require('../helpers/testDb').reset();
+  await seedUser({ email: 'months@test.de', companyName: 'Months' });
+  a = app.client();
+  await a.login('months@test.de');
+  client = ok(await a.post('/api/clients', { name: 'K' }), 201).id;
+});
+
+test.after(async () => {
+  if (app) await app.close();
+});
+
+test('a payment recorded later counts in the month of its payment date', opts, async () => {
+  await pay(await invoice(100, `${months[7]}-10`), 100, `${months[9]}-28`);
+  assert.deepEqual(await receipts(), { chart: { [months[9]]: 100 }, total: 100 });
+});
+
+test('part payments count in their own months, also before the invoice is settled', opts, async () => {
+  const inv = await invoice(300, `${months[5]}-10`);
+  await pay(inv, 100, `${months[6]}-01`);
+  assert.deepEqual((await receipts()).chart, { [months[6]]: 100 });
+  await pay(inv, 200, `${months[8]}-01`);
+  assert.deepEqual(await receipts(), { chart: { [months[6]]: 100, [months[8]]: 200 }, total: 300 });
+});
+
+test('first and last day of a month and the turn of the year', opts, async () => {
+  const inv = await invoice(60, '2024-12-10');
+  await pay(inv, 10, '2024-12-31');
+  await pay(inv, 20, '2025-01-01');
+  await pay(inv, 30, '2025-01-31');
+  const year = async (y) => {
+    const d = (await a.get(`/api/reports/profit-loss?year=${y}`)).data.data;
+    return [nonZero(d.months), d.totals.revenue];
+  };
+  assert.deepEqual(await year(2024), [{ '2024-12': 10 }, 10]);
+  assert.deepEqual(await year(2025), [{ '2025-01': 50 }, 50]);
+});
+
+test('a changed or deleted payment moves or disappears', opts, async () => {
+  const { payment_id: id } = await pay(await invoice(100, `${months[6]}-10`), 100, `${months[7]}-05`);
+  ok(await a.put(`/api/payments/${id}`, { payment_date: `${months[8]}-05` }), 200);
+  assert.deepEqual((await receipts()).chart, { [months[8]]: 100 });
+  assert.equal((await a.del(`/api/payments/${id}`)).status, 200);
+  assert.deepEqual(await receipts(), { chart: {}, total: 0 });
+});
+
+test('a paid out credit note reduces the month of the refund', opts, async () => {
+  const inv = await invoice(500, `${months[5]}-10`);
+  await pay(inv, 500, `${months[6]}-10`);
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }), 200);
+  await pay(credit, 500, `${months[8]}-10`);
+  assert.deepEqual(await receipts(), { chart: { [months[6]]: 500, [months[8]]: -500 }, total: 0 });
+});
+
+test('foreign currency, cash discount, pro forma and cancelled invoices', opts, async () => {
+  await pay(await invoice(200, `${months[4]}-01`, { currency: 'USD', exchange_rate: 0.5 }), 200, `${months[4]}-10`);
+  const company = await db.get("SELECT id FROM companies WHERE name='Months'");
+  await db.run('UPDATE companies SET cash_discount_enabled=true WHERE id=?', company.id);
+  await pay(await invoice(100, `${months[5]}-01`), 98, `${months[5]}-05`, { cash_discount: 2 });
+  await pay(await invoice(400, `${months[6]}-01`, { invoice_type: 'proforma' }), 400, `${months[6]}-05`);
+  const cancelled = await invoice(70, `${months[7]}-01`);
+  await pay(cancelled, 70, `${months[7]}-05`);
+  await db.run("UPDATE invoices SET status='cancelled' WHERE id=?", cancelled.id);
+  assert.deepEqual(await receipts(), { chart: { [months[4]]: 100, [months[5]]: 98, [months[6]]: 400 }, total: 598 });
+});
+
+test('a payment without an invoice counts, one of another company does not', opts, async () => {
+  const { payment_id: id } = await pay(await invoice(80, `${months[6]}-01`), 80, `${months[6]}-05`);
+  ok(await a.put(`/api/payments/${id}`, { invoice_id: null }), 200);
+  await seedUser({ email: 'months-b@test.de', companyName: 'Months B' });
+  const b = app.client();
+  await b.login('months-b@test.de');
+  const other = ok(await b.post('/api/clients', { name: 'B' }), 201).id;
+  const doc = ok(await b.post('/api/invoices', { client_id: other, status: 'sent', items: [{ description: 'B', quantity: 1, unit_price: 999, tax_rate: 0 }] }), 201);
+  ok(await b.post('/api/payments', { client_id: other, invoice_id: doc.id, amount: 999, payment_date: `${months[6]}-05` }), 201);
+  assert.deepEqual(await receipts(), { chart: { [months[6]]: 80 }, total: 80 });
+});
