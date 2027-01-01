@@ -1,5 +1,7 @@
 import { api, downloadFile } from '../api.js';
 import { $, $$, money, number, date, toast, monthLabel, statusBadge, legacyBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
+import { checkNumbers, numeric } from '../numberInput.js';
+import { readField } from '../numberText.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/reports.js';
 import { categoryLabel } from './expenses.js';
@@ -400,17 +402,18 @@ async function renderBuilder(body, ctx) {
     const fd = field(f.field);
     const ops = fd.ops.map((o) => opt(o, meta.operators.find((x) => x.id === o).label, o === f.op));
     let val;
-    const t = fd.type === 'number' ? 'number' : fd.type === 'date' ? 'date' : 'text';
+    const t = fd.type === 'date' ? 'date' : 'text';
+    const attrs = (/** @type {any} */ v) => (fd.type === 'number' ? numeric(v?.unclear ? '' : v, { decimals: 6, text: v?.unclear }) : html`type="${t}" value="${v}"`);
     if (f.op === 'is_null' || (f.op !== 'between' && f.op !== 'in' && fd.type === 'bool')) {
       val = html`<select data-fv>${opt('true', at('common.word.yes'), f.value !== false)}${opt('false', at('common.word.no'), f.value === false)}</select>`;
     } else if (f.op === 'between') {
-      val = html`<input type="${t}" step="any" data-fv="0" value="${f.value[0]}"> <input type="${t}" step="any" data-fv="1" value="${f.value[1]}">`;
+      val = html`<input ${attrs(f.value[0])} data-fv="0"> <input ${attrs(f.value[1])} data-fv="1">`;
     } else if (f.op === 'in') {
       val = html`<input type="text" data-fv value="${(f.value || []).join(', ')}" placeholder="${at('reports.builder.value_sep')}">`;
     } else if (fd.values) {
       val = html`<input type="text" data-fv list="dl-${i}" value="${f.value}"><datalist id="dl-${i}">${fd.values.map((v) => html`<option value="${v}">`)}</datalist>`;
     } else {
-      val = html`<input type="${t}" step="any" data-fv value="${f.value}">`;
+      val = html`<input ${attrs(f.value)} data-fv>`;
     }
     return html`<div class="btn-group mb-0" data-frow="${i}" style="align-items:center;margin-bottom:6px">
       <select data-ff>${fieldOpts(ent().fields, f.field)}</select>
@@ -509,6 +512,7 @@ async function renderBuilder(body, ctx) {
   }
 
   async function run() {
+    if (!checkNumbers(body)) return;
     const box = $('#rb-result', body);
     box.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
     try {
@@ -523,6 +527,7 @@ async function renderBuilder(body, ctx) {
   }
 
   async function exportCsv() {
+    if (!checkNumbers(body)) return;
     try {
       const res = await fetch('/api/reports/builder/run?format=csv', {
         method: 'POST',
@@ -552,6 +557,7 @@ async function renderBuilder(body, ctx) {
   }
 
   async function saveNew() {
+    if (!checkNumbers(body)) return;
     openModal({
       title: at('reports.builder.save_as'),
       bodyHtml: html`<div class="field"><label>${at('reports.builder.name')}</label><input id="rb-name" maxlength="100" value="${loaded ? loaded.name : ''}"></div>`,
@@ -619,10 +625,11 @@ async function renderBuilder(body, ctx) {
       };
       $$('[data-fv]', row).forEach((inp) => {
         inp.addEventListener('input', () => {
+          const value = inp.dataset.number ? readField(inp).value ?? { unclear: inp.value } : inp.value;
           if (f.op === 'is_null' || field(f.field).type === 'bool') f.value = inp.value === 'true';
-          else if (f.op === 'between') f.value[Number(inp.dataset.fv)] = inp.value;
+          else if (f.op === 'between') f.value[Number(inp.dataset.fv)] = value;
           else if (f.op === 'in') f.value = inp.value.split(',').map((x) => x.trim()).filter(Boolean);
-          else f.value = inp.value;
+          else f.value = value;
         });
       });
       row.querySelector('[data-frm]').onclick = () => {
@@ -689,6 +696,7 @@ async function renderBuilder(body, ctx) {
     });
     on('#rb-save', 'click', async () => {
       if (!loaded) return saveNew();
+      if (!checkNumbers(body)) return;
       try {
         await api.put(`/reports/saved/${loaded.id}`, { definition: payload() });
         await refreshSaved();

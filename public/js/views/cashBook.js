@@ -1,5 +1,6 @@
 import { api, downloadFile } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, html, todayIso, icon } from '../ui.js';
+import { checkForm, numberOf, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/cashBook.js';
 
@@ -142,7 +143,7 @@ function renderStart(container, ctx, onStarted) {
     ${allowed ? html`<form id="cb-start">
       <div class="form-row">
         <div class="field"><label for="cb-start-date">${at('cashBook.start.date')}</label><input type="date" id="cb-start-date" name="date" value="${todayIso()}" min="2000-01-01" max="${todayIso()}" required></div>
-        <div class="field"><label for="cb-start-amount">${at('cashBook.start.amount')}</label><input type="number" step="0.01" min="0" id="cb-start-amount" name="amount" required></div>
+        <div class="field"><label for="cb-start-amount">${at('cashBook.start.amount')}</label><input ${numeric('', { min: 0 })} id="cb-start-amount" name="amount" required></div>
       </div>
       <p class="muted" style="max-width:65ch">${at('cashBook.start.hint')}</p>
       <button class="btn primary" type="submit">${at('cashBook.start.submit')}</button>
@@ -185,7 +186,7 @@ function openForm({ title, bodyHtml, okLabel, send, done, onForm = null }) {
       onForm?.(form);
       el.querySelector('[data-cancel]').onclick = close;
       const submit = async () => {
-        if (save.disabled || !form.reportValidity()) return;
+        if (save.disabled || !checkForm(form)) return;
         save.disabled = true;
         try {
           const message = await send(formToObject(form));
@@ -215,7 +216,7 @@ function openEntry(done) {
         <small class="muted" id="cb-kind-hint">${at('cashBook.entry.hint')}</small></div>
       <div class="form-row">
         <div class="field"><label for="cb-date">${at('common.field.date')}</label><input type="date" id="cb-date" name="date" value="${todayIso()}" max="${todayIso()}" required></div>
-        <div class="field"><label for="cb-amount">${at('common.field.amount')}</label><input type="number" step="0.01" min="0.01" id="cb-amount" name="amount" required></div>
+        <div class="field"><label for="cb-amount">${at('common.field.amount')}</label><input ${numeric('', { min: 0.01 })} id="cb-amount" name="amount" required></div>
       </div>
       <div class="field"><label for="cb-note">${at('cashBook.note')}</label><input id="cb-note" name="note" maxlength="500"></div>`,
     send: async (data) => {
@@ -232,14 +233,15 @@ function openCount(expected, cur, done) {
     okLabel: at('cashBook.count.submit'),
     bodyHtml: html`
       <p>${at('cashBook.count.intro', { amount: money(expected, cur) })}</p>
-      <div class="field"><label for="cb-counted">${at('cashBook.count.counted')}</label><input type="number" step="0.01" min="0" id="cb-counted" name="counted" aria-describedby="cb-diff" required>
+      <div class="field"><label for="cb-counted">${at('cashBook.count.counted')}</label><input ${numeric('', { min: 0 })} id="cb-counted" name="counted" aria-describedby="cb-diff" required>
         <small class="muted" id="cb-diff" aria-live="polite">${at('cashBook.count.hint')}</small></div>
       <div class="field"><label for="cb-note">${at('cashBook.note')}</label><input id="cb-note" name="note" maxlength="500"></div>`,
     onForm: (form) => {
       const input = form.querySelector('[name=counted]');
       input.oninput = () => {
-        const diff = Math.round((Number(input.value) - expected) * 100) / 100;
-        form.querySelector('#cb-diff').textContent = input.value === '' ? at('cashBook.count.hint')
+        const counted = numberOf(input);
+        const diff = Math.round((counted - expected) * 100) / 100;
+        form.querySelector('#cb-diff').textContent = !Number.isFinite(counted) ? at('cashBook.count.hint')
           : diff === 0 ? at('cashBook.count.match')
             : at(diff < 0 ? 'cashBook.count.short' : 'cashBook.count.over', { amount: money(Math.abs(diff), cur) });
       };
@@ -259,7 +261,7 @@ function openCorrection(entry, done) {
     okLabel: at('cashBook.correct.submit'),
     bodyHtml: html`
       <p>${at('cashBook.correct.intro')}</p>
-      <div class="field"><label for="cb-right">${at('cashBook.correct.amount')}</label><input type="number" step="0.01" min="0" id="cb-right" name="amount" value="${Math.abs(entry.amount)}" aria-describedby="cb-right-hint" required>
+      <div class="field"><label for="cb-right">${at('cashBook.correct.amount')}</label><input ${numeric(Math.abs(entry.amount), { min: 0 })} id="cb-right" name="amount" aria-describedby="cb-right-hint" required>
         ${opening ? '' : html`<small class="muted" id="cb-right-hint">${at('cashBook.correct.amount_hint')}</small>`}</div>
       <div class="field"><label for="cb-reason">${at('cashBook.correct.reason')}</label><input id="cb-reason" name="reason" maxlength="500" required></div>`,
     send: async (data) => {

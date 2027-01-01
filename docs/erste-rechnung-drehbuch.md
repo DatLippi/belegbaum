@@ -77,7 +77,4 @@ Behoben:
 - Am Handy lag „Speichern“ mehrere Bildschirme über dem letzten Feld der Rechnung.
 - Eine Seite, die langsam lud, konnte die danach geöffnete überschreiben.
 
-Offen: Ist der Browser auf Englisch eingestellt, kann er beim Tippen von „450,50“ das Komma verschlucken. Tausenderpunkte
-wie in „1.234,56“ versteht das Feld in keiner Sprache richtig. Nimm deshalb einen deutsch eingestellten Browser und achte auf den Betrag neben der Position.
-
 Den ganzen Weg geht auch ein automatischer Test: `test/integration/http-first-invoice.integration.test.js`.

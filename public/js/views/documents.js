@@ -2,6 +2,7 @@ import { currencyOptions, isForeign, openRateModal, rateMissing, rateNote, rateT
 import { api, downloadPdf } from '../api.js';
 import { mountAttachments } from '../widgets.js';
 import { $, $$, money, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
+import { checkForm, checkNumbers, fieldValue, numberOf, numeric, setNumber } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
@@ -670,7 +671,7 @@ function openDepositModal(quote, cur) {
             <option value="percent">${at('documents.deposit.mode_percent')}</option>
             <option value="amount">${at('documents.deposit.mode_amount')}</option>
           </select></div>
-          <div class="field"><label>${at('documents.deposit.value')}</label><input type="number" step="0.01" min="0.01" name="value" required placeholder="${at('documents.deposit.value_ph')}"></div>
+          <div class="field"><label>${at('documents.deposit.value')}</label><input ${numeric('', { min: 0.01 })} name="value" required placeholder="${at('documents.deposit.value_ph')}"></div>
         </div>
         <p class="muted">${at('documents.deposit.net_line', { net: money(quote.subtotal - (quote.discount_total || 0), cur) })} <strong>${money(quote.deposit_remaining ?? 0, cur)}</strong>.
           ${at('documents.deposit.explain')}</p>
@@ -682,7 +683,7 @@ function openDepositModal(quote, cur) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         const payload = { [data.mode === 'amount' ? 'amount' : 'percent']: Number(data.value) };
         try {
@@ -955,7 +956,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
         </select></div>
         ${kind === 'invoice' ? html`</div>
       <div class="form-row-3" id="f-rate-row" hidden>
-        <div class="field"><label for="f-rate" id="f-rate-label"></label><input type="number" step="0.000001" min="0.000001" id="f-rate" aria-describedby="f-rate-hint" value="${draft.exchange_rate && Number(draft.exchange_rate) !== 1 ? Number(draft.exchange_rate) : ''}"></div>
+        <div class="field"><label for="f-rate" id="f-rate-label"></label><input ${numeric(draft.exchange_rate && Number(draft.exchange_rate) !== 1 ? Number(draft.exchange_rate) : '', { decimals: 6, min: 0.000001 })} id="f-rate" aria-describedby="f-rate-hint"></div>
         <div class="field" style="grid-column:span 2"><p class="muted" id="f-rate-hint" role="status" style="margin:0"></p></div>
       </div>
       <div class="form-row-3">` : ''}
@@ -967,7 +968,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
         <div class="field" style="${kind === 'invoice' ? 'grid-column:span 2' : ''}"><p class="muted" id="tax-mode-hint" role="status" style="margin:0"></p></div>
       </div>
       ${withDiscount ? html`<div class="form-row-3">
-        <div class="field"><label for="f-cd-percent">${at('discount.percent')}</label><input type="number" step="0.01" min="0" max="50" id="f-cd-percent" value="${draft.cash_discount_percent ?? ''}" aria-describedby="cd-hint"></div>
+        <div class="field"><label for="f-cd-percent">${at('discount.percent')}</label><input ${numeric(draft.cash_discount_percent ?? '', { min: 0, max: 50 })} id="f-cd-percent" aria-describedby="cd-hint"></div>
         <div class="field"><label for="f-cd-days">${at('discount.days')}</label><input type="number" step="1" min="1" max="365" id="f-cd-days" value="${draft.cash_discount_days ?? ''}" aria-describedby="cd-hint"></div>
         <div class="field"><p class="muted" id="cd-hint" role="status" style="margin:0"></p></div>
       </div>` : ''}
@@ -1006,7 +1007,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
                   <option value="1" ${draft.is_amount_discount ? 'selected' : ''}>${at('common.field.amount')}</option>
                 </select>
               </span>
-              <input type="number" step="0.01" id="f-discount" value="${draft.discount || 0}" style="width:110px;text-align:right">
+              <input ${numeric(draft.discount || 0)} id="f-discount" style="width:110px;text-align:right">
             </div>
             <div class="row"><span>${at('documents.totals.vat')}</span><span id="t-tax">–</span></div>
             <div class="row total"><span>${at('common.word.total')}</span><span id="t-total">–</span></div>
@@ -1073,7 +1074,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       // locked prices follow the new client
       $$('.item-row', itemsRoot).forEach((row) => {
         const price = row.dataset.productId ? productPrice(row.dataset.productId) : null;
-        if (price != null) /** @type {any} */ (row.querySelector('[data-f=unit_price]')).value = price;
+        if (price != null) setNumber(row.querySelector('[data-f=unit_price]'), price);
       });
       refresh();
     }
@@ -1093,15 +1094,15 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       const input = taxInput(row);
       if (noVat && !input.readOnly) {
         // The rate from before the document was stored without VAT is unknown
-        const unknown = existing && existing.tax_mode && existing.tax_mode !== 'standard' && !Number(input.value) && row.dataset.exemptDescription === undefined;
-        row.dataset.rate = unknown ? UNKNOWN_RATE : input.value;
-        input.value = '0';
+        const unknown = existing && existing.tax_mode && existing.tax_mode !== 'standard' && !numberOf(input) && row.dataset.exemptDescription === undefined;
+        row.dataset.rate = unknown || Number.isNaN(numberOf(input)) ? UNKNOWN_RATE : String(numberOf(input) ?? '');
+        setNumber(input, 0);
       } else if (!noVat && input.readOnly) {
         // Offer the rate of the product, otherwise the usual one, and say so
         const product = productData.find((p) => String(p.id) === row.dataset.productId);
         const unknown = row.dataset.rate === UNKNOWN_RATE;
         guessed ||= unknown;
-        input.value = unknown ? String(product?.tax_rate ?? 19) : row.dataset.rate || '0';
+        setNumber(input, unknown ? product?.tax_rate ?? 19 : row.dataset.rate || 0);
       }
       input.readOnly = noVat;
     });
@@ -1138,24 +1139,24 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     return $$('.item-row', itemsRoot).map((row) => ({
       product_id: Number(row.dataset.productId) || null,
       description: row.querySelector('[data-f=description]').value,
-      quantity: Number(row.querySelector('[data-f=quantity]').value) || 0,
-      unit_price: Number(row.querySelector('[data-f=unit_price]').value) || 0,
-      tax_rate: Number(entered && taxInput(row).readOnly ? row.dataset.rate : taxInput(row).value) || 0,
-      discount: Number(row.querySelector('[data-f=discount]').value) || 0,
+      quantity: numberOf(row.querySelector('[data-f=quantity]')) || 0,
+      unit_price: numberOf(row.querySelector('[data-f=unit_price]')) || 0,
+      tax_rate: (entered && taxInput(row).readOnly ? Number(row.dataset.rate) : numberOf(taxInput(row))) || 0,
+      discount: numberOf(row.querySelector('[data-f=discount]')) || 0,
       // Dunning fee: stays without the document discount until the line is renamed
       discount_exempt: row.dataset.exemptDescription !== undefined && row.dataset.exemptDescription === row.querySelector('[data-f=description]').value,
     }));
   }
 
   /** Totals of the form, with the deposit deductions of a final invoice. */
-  const calc = (list) => documentTotals(list.concat(depositLines), Number($('#f-discount', container).value) || 0, Number($('#f-disc-type', container).value) === 1);
+  const calc = (list) => documentTotals(list.concat(depositLines), numberOf($('#f-discount', container)) || 0, Number($('#f-disc-type', container).value) === 1);
 
   function showDiscount(/** @type {ReturnType<typeof calc>} */ { total, items }, cur) {
     const hint = $('#cd-hint', container);
     if (!hint) return;
     const value = (/** @type {string} */ s) => /** @type {HTMLInputElement} */ ($(s, container)).value;
     const exempt = items.reduce((s, it) => s + (it.discount_exempt && !it.deposit_invoice_id ? it.line_total * (1 + it.tax_rate / 100) : 0), 0);
-    const offer = discountPreview({ percent: value('#f-cd-percent'), days: value('#f-cd-days'), total, exempt, invoiceDate: value('#f-date') });
+    const offer = discountPreview({ percent: numberOf($('#f-cd-percent', container)), days: value('#f-cd-days'), total, exempt, invoiceDate: value('#f-date') });
     hint.textContent = !offer
       ? ''
       : `${at('discount.preview', { until: date(offer.until), payable: money(offer.payable, cur), total: money(total, cur) })}${excludesDiscount(value('#f-terms')) ? ` ${at('discount.contradiction')}` : ''}`;
@@ -1178,10 +1179,10 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     row.className = 'item-row';
     row.innerHTML = String(html`
       <input class="item-desc" list="products-list" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
-      <label class="item-f"><span>${at('common.field.quantity')}</span><input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}"></label>
-      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}"></label>
-      <label class="item-f"><span>${at('documents.editor.col_vat')}</span><input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}"></label>
-      <label class="item-f"><span>${at('documents.editor.col_discount')}</span><input type="number" step="0.01" data-f="discount" value="${it.discount ?? 0}"></label>
+      <label class="item-f"><span>${at('common.field.quantity')}</span><input ${numeric(it.quantity ?? 1, { decimals: 4 })} data-f="quantity"></label>
+      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0)} data-f="unit_price"></label>
+      <label class="item-f"><span>${at('documents.editor.col_vat')}</span><input ${numeric(it.tax_rate ?? 19, { decimals: 3 })} data-f="tax_rate"></label>
+      <label class="item-f"><span>${at('documents.editor.col_discount')}</span><input ${numeric(it.discount ?? 0, { decimals: 3 })} data-f="discount"></label>
       <div class="line-total">–</div>
       <button class="btn ghost sm" title="${at('common.action.remove')}">✕</button>`);
     row.dataset.productId = it.product_id ? String(it.product_id) : '';
@@ -1194,7 +1195,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       priceInput.readOnly = locked;
       discountInput.readOnly = locked;
       priceInput.title = locked ? at('documents.editor.price_locked') : '';
-      if (locked) discountInput.value = '0';
+      if (locked) setNumber(discountInput, 0);
     };
     applyLock();
     applyTaxMode();
@@ -1209,9 +1210,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       const opt = Array.from($('#products-list', container).options).find((o) => o.value === descInput.value);
       if (opt) {
         row.dataset.productId = opt.dataset.id || '';
-        priceInput.value = opt.dataset.price;
+        setNumber(priceInput, opt.dataset.price);
         if (taxInput(row).readOnly) row.dataset.rate = opt.dataset.tax;
-        else taxInput(row).value = opt.dataset.tax;
+        else setNumber(taxInput(row), opt.dataset.tax);
         if (!descInput.value.includes(' – ') && opt.dataset.desc) {
           descInput.value = `${opt.value} – ${opt.dataset.desc}`;
         }
@@ -1243,14 +1244,14 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       const from = currency.value;
       const foreign = isForeign(own, from);
       /** @type {HTMLElement} */ ($('#f-rate-row', container)).hidden = !foreign;
-      if (changed) rate.value = ''; // belonged to the other currency
+      if (changed) setNumber(rate, ''); // belonged to the other currency
       if (!foreign) return;
       const hint = $('#f-rate-hint', container);
       $('#f-rate-label', container).textContent = at('currency.rate_label', { from, to: own });
       hint.textContent = `${at('currency.rate_hint', { to: own })} ${at('currency.rate_vat')}`;
       const stored = rate.value ? null : await storedRate(from);
       if (!stored || currency.value !== from || rate.value) return;
-      rate.value = String(stored.rate);
+      setNumber(rate, stored.rate);
       hint.textContent = `${at('currency.rate_stored', { date: date(stored.rate_date) })} ${hint.textContent}`;
     };
     currency.addEventListener('change', () => showRate(true));
@@ -1264,6 +1265,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   $('#save-doc', container).onclick = async () => {
     // A date changed just before the click: first the tax mode for it, the check below needs it
     await autoModeLoaded;
+    if (!checkNumbers(container)) return;
     const payload = {
       client_id: Number($('#f-client', container).value),
       number: $('#f-number', container).value.trim(),
@@ -1271,17 +1273,17 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       [meta.dateField]: $('#f-date', container).value,
       [kind === 'invoice' ? 'due_date' : 'valid_until']: $('#f-due', container).value,
       ...(kind === 'invoice' ? { service_from: $('#f-service-from', container).value, service_to: $('#f-service-to', container).value } : {}),
-      ...(withDiscount ? { cash_discount_percent: $('#f-cd-percent', container).value, cash_discount_days: $('#f-cd-days', container).value } : {}),
+      ...(withDiscount ? { cash_discount_percent: fieldValue($('#f-cd-percent', container)), cash_discount_days: $('#f-cd-days', container).value } : {}),
       status: $('#f-status', container).value,
       notes: $('#f-notes', container).value,
       terms: $('#f-terms', container).value,
       footer: $('#f-footer', container).value,
-      discount: Number($('#f-discount', container).value) || 0,
+      discount: numberOf($('#f-discount', container)) || 0,
       is_amount_discount: Number($('#f-disc-type', container).value) === 1,
       currency: $('#f-currency', container).value,
       // 1 = missing: an emptied field must not keep the previous rate
       ...(kind === 'invoice' && isForeign(ctx.company.currency, $('#f-currency', container).value)
-        ? { exchange_rate: Number($('#f-rate', container).value) || 1 } : {}),
+        ? { exchange_rate: numberOf($('#f-rate', container)) || 1 } : {}),
       ...(taxSelect.value && !taxModeLocked ? { tax_mode: taxSelect.value } : {}),
       // "Automatic": the server decides on the mode, with VAT it needs the entered rates
       items: readItems({ entered: !taxSelect.value }),
@@ -1326,7 +1328,7 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
     bodyHtml: html`
       <form id="pay-form">
         <div class="form-row">
-          <div class="field"><label>${at('documents.pay.amount')}</label><input type="number" step="0.01" name="amount" value="${preset.balance ?? ''}" required></div>
+          <div class="field"><label>${at('documents.pay.amount')}</label><input ${numeric(preset.balance ?? '')} name="amount" required></div>
           <div class="field"><label>${at('common.field.date')}</label><input type="date" name="payment_date" value="${todayIso()}"></div>
         </div>
         <div class="form-row">
@@ -1343,7 +1345,7 @@ export function openPaymentModal(ctx, preset = {}, onSaved) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         data.amount = Number(data.amount);
         data.client_id = preset.client_id;

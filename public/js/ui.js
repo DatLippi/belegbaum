@@ -1,6 +1,7 @@
 // UI helpers: formatting, badges, toasts, modals.
 import { at, fmtDate, fmtMoney, fmtNumber } from './i18n/admin.js';
 import './i18n/locales/common.js';
+import { fieldValue } from './numberText.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -249,9 +250,18 @@ export function qs(params) {
   return s ? `?${s}` : '';
 }
 
+/**
+ * Values of a form by name. Number fields (`numeric()` in numberInput.js) come with a point as decimal separator; if one is not clear,
+ * this throws, so check with `checkForm()` before.
+ * @param {any} form
+ */
 export function formToObject(form) {
   const obj = {};
-  new FormData(form).forEach((value, key) => {
+  const data = new FormData(form);
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (form.querySelectorAll('input[data-number][name]'))) {
+    if (!input.disabled) data.set(input.name, fieldValue(input));
+  }
+  data.forEach((value, key) => {
     if (key in obj) {
       if (!Array.isArray(obj[key])) obj[key] = [obj[key]];
       obj[key].push(value);

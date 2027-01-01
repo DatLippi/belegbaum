@@ -1,5 +1,6 @@
 import { api, downloadFile } from '../api.js';
 import { $, $$, money, date, number, toast, openModal, confirmDialog, formToObject, emptyState, debounce, html, todayIso, icon } from '../ui.js';
+import { checkForm, numberOf, numeric, setNumber } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/assets.js';
 
@@ -127,10 +128,10 @@ function assetForm(a, { candidates, invoices, small, cur }) {
     <div class="form-row">
       <div class="field"><label for="as-acquired">${at('assets.field.acquired')}</label><input type="date" id="as-acquired" name="acquired_on" value="${iso(a.acquired_on) || today}" min="1990-01-01" max="${today}" aria-describedby="as-acquired-hint" required>
         <small class="muted" id="as-acquired-hint">${at('assets.field.acquired_hint')}</small></div>
-      <div class="field"><label for="as-cost">${at('assets.field.cost')}</label><input type="number" step="0.01" min="0.01" id="as-cost" name="cost" value="${a.cost ?? ''}" aria-describedby="as-cost-hint" required>
+      <div class="field"><label for="as-cost">${at('assets.field.cost')}</label><input ${numeric(a.cost ?? '', { min: 0.01 })} id="as-cost" name="cost" aria-describedby="as-cost-hint" required>
         <small class="muted" id="as-cost-hint">${at(small ? 'assets.field.cost_hint_small' : 'assets.field.cost_hint')}</small></div>
     </div>
-    <div class="field" ${small || a.vat_included ? '' : 'hidden'}><label for="as-vat">${at('assets.field.vat')}</label><input type="number" step="0.01" min="0" id="as-vat" name="vat_included" value="${a.vat_included || ''}" aria-describedby="as-vat-hint">
+    <div class="field" ${small || a.vat_included ? '' : 'hidden'}><label for="as-vat">${at('assets.field.vat')}</label><input ${numeric(a.vat_included || '', { min: 0 })} id="as-vat" name="vat_included" aria-describedby="as-vat-hint">
       <small class="muted" id="as-vat-hint">${at('assets.field.vat_hint')}</small></div>
     <div class="form-row">
       <div class="field"><label for="as-method">${at('assets.field.method')}</label><select id="as-method" name="method" aria-describedby="as-method-hint">${METHODS.map((m) => option(m, at(`assets.method.${m}`), m === (a.method || 'linear')))}</select>
@@ -144,7 +145,7 @@ function assetForm(a, { candidates, invoices, small, cur }) {
       <p class="muted">${at('assets.opening.hint')}</p>
       <div class="form-row">
         <div class="field"><label for="as-opening-year">${at('assets.opening.year')}</label><input type="number" step="1" min="1991" max="${yearOf(today)}" id="as-opening-year" name="opening_year" value="${a.opening_year || ''}"></div>
-        <div class="field" data-life><label for="as-opening-value">${at('assets.opening.value')}</label><input type="number" step="0.01" min="0" id="as-opening-value" name="opening_value" value="${a.opening_value ?? ''}"></div>
+        <div class="field" data-life><label for="as-opening-value">${at('assets.opening.value')}</label><input ${numeric(a.opening_value ?? '', { min: 0 })} id="as-opening-value" name="opening_value"></div>
       </div></details>
     <details class="field" ${a.disposed_on ? 'open' : ''}><summary>${at('assets.disposal.title')}</summary>
       <p class="muted">${at('assets.disposal.hint')}</p>
@@ -157,7 +158,7 @@ function assetForm(a, { candidates, invoices, small, cur }) {
         ${a.disposal_invoice_id && !invoices.some((i) => i.id === a.disposal_invoice_id) ? option(a.disposal_invoice_id, a.disposal_invoice_number || `#${a.disposal_invoice_id}`, true) : ''}
         ${invoices.map((i) => option(i.id, `${i.number} · ${i.client_name || ''} · ${money(i.total, i.currency)}`, i.id === a.disposal_invoice_id))}
       </select><small class="muted" id="as-invoice-hint">${at('assets.disposal.invoice_hint')}</small></div>
-      <div class="field" data-disposal="withdrawn"><label for="as-value">${at('assets.disposal.value')}</label><input type="number" step="0.01" min="0" id="as-value" name="disposal_value" value="${a.disposal_value ?? ''}" aria-describedby="as-value-hint">
+      <div class="field" data-disposal="withdrawn"><label for="as-value">${at('assets.disposal.value')}</label><input ${numeric(a.disposal_value ?? '', { min: 0 })} id="as-value" name="disposal_value" aria-describedby="as-value-hint">
         <small class="muted" id="as-value-hint">${at('assets.disposal.value_hint')}</small></div></details>
     <div class="field"><label for="as-notes">${at('assets.field.notes')}</label><textarea id="as-notes" name="notes" rows="2" maxlength="1000">${a.notes || ''}</textarea></div>
     <div id="as-plan" aria-live="polite"></div>
@@ -170,7 +171,7 @@ function readForm(form) {
   const amount = (value) => (value === '' || value === undefined ? null : Number(value));
   const withLife = WITH_LIFE.includes(data.method);
   const special = {};
-  for (const input of form.querySelectorAll('[data-special-year]')) if (Number(input.value)) special[input.dataset.specialYear] = Number(input.value);
+  for (const input of form.querySelectorAll('[data-special-year]')) if (numberOf(input)) special[input.dataset.specialYear] = numberOf(input);
   const left = !!data.disposed_on;
   return {
     name: data.name, kind: data.kind, method: data.method, acquired_on: data.acquired_on, notes: data.notes,
@@ -225,9 +226,11 @@ async function openAsset(id, ctx, done, expenseId = null) {
         const first = yearOf(field('acquired_on').value);
         // A year that is still being typed (0002, 0202) must not replace the fields
         if (first < 1990 || special.dataset.first === String(first)) return;
-        for (const x of special.querySelectorAll('[data-special-year]')) entered[x.dataset.specialYear] = x.value;
+        // Redrawing would lose a number that is not clear (yet)
+        if ([...special.querySelectorAll('[data-special-year]')].some((x) => Number.isNaN(numberOf(x)))) return;
+        for (const x of special.querySelectorAll('[data-special-year]')) entered[x.dataset.specialYear] = numberOf(x) || '';
         special.dataset.first = String(first);
-        special.innerHTML = String(html`${Array.from({ length: 5 }, (_, i) => first + i).map((y) => html`<div class="field"><label for="as-special-${y}">${y}</label><input type="number" step="0.01" min="0" id="as-special-${y}" data-special-year="${y}" value="${entered[y] || ''}"></div>`)}`);
+        special.innerHTML = String(html`${Array.from({ length: 5 }, (_, i) => first + i).map((y) => html`<div class="field"><label for="as-special-${y}">${y}</label><input ${numeric(entered[y] || '', { min: 0 })} id="as-special-${y}" data-special-year="${y}"></div>`)}`);
       };
       const refresh = () => {
         const method = field('method').value;
@@ -241,8 +244,10 @@ async function openAsset(id, ctx, done, expenseId = null) {
         drawSpecial();
       };
       const calculate = async () => {
-        const data = readForm(form);
         const mine = ++latest;
+        // While a number is not clear (yet) there is nothing to calculate
+        const unclear = [...form.querySelectorAll('input[data-number]')].some((x) => Number.isNaN(numberOf(x)));
+        const data = unclear ? {} : readForm(form);
         if (!data.cost || !data.acquired_on || (WITH_LIFE.includes(data.method) && !data.useful_life)) {
           plan.innerHTML = '';
           return;
@@ -257,15 +262,15 @@ async function openAsset(id, ctx, done, expenseId = null) {
       const later = debounce(calculate, 300);
       /** Up to 800 euros net the immediate deduction is the usual choice; only a suggestion until somebody chooses. */
       const suggest = () => {
-        const net = Number(field('cost').value) - Number(field('vat_included').value || 0);
+        const net = numberOf(field('cost')) - numberOf(field('vat_included'));
         if (!methodChosen && net > 0) field('method').value = net <= IMMEDIATE_LIMIT && field('kind').value !== 'intangible' ? 'immediate' : 'linear';
       };
       const takeExpense = () => {
         const c = candidates.find((x) => x.id === Number(field('expense_id').value));
         if (!c || id) return;
         field('acquired_on').value = c.expense_date;
-        field('cost').value = c.available;
-        field('vat_included').value = c.vat_included || '';
+        setNumber(field('cost'), c.available);
+        setNumber(field('vat_included'), c.vat_included || '');
         if (c.vat_included) field('vat_included').closest('.field').hidden = false;
       };
       form.addEventListener('input', (e) => {
@@ -287,7 +292,7 @@ async function openAsset(id, ctx, done, expenseId = null) {
         if (save.disabled) return;
         // A field in a closed section cannot show its message
         for (const invalid of form.querySelectorAll('details:not([open]) :invalid')) invalid.closest('details').open = true;
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         save.disabled = true;
         try {
           if (id) await api.put(`/assets/${id}`, { ...readForm(form), expected_updated_at: asset.updated_at });

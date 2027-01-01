@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, toast, openModal, confirmDialog, formToObject, emptyState, debounce, html, icon } from '../ui.js';
+import { checkForm, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import '../i18n/locales/products.js';
@@ -10,14 +11,14 @@ const PRODUCT_FORM = (p = {}) => html`
     <div class="field"><label>${at('products.form.name')}</label><input name="name" value="${p.name}" required></div>
     <div class="field"><label>${at('common.field.description')}</label><textarea name="description">${p.description}</textarea></div>
     <div class="form-row-3">
-      <div class="field"><label>${at('products.form.price')}</label><input type="number" step="0.01" name="price" value="${p.price ?? 0}"></div>
+      <div class="field"><label>${at('products.form.price')}</label><input ${numeric(p.price ?? 0)} name="price"></div>
       <div class="field"><label>${at('products.form.unit')}</label><input name="unit" value="${p.unit || 'Stk.'}"></div>
-      <div class="field"><label>${at('products.form.tax_rate')}</label><input type="number" step="0.01" name="tax_rate" value="${p.tax_rate ?? 19}"></div>
+      <div class="field"><label>${at('products.form.tax_rate')}</label><input ${numeric(p.tax_rate ?? 19, { decimals: 3 })} name="tax_rate"></div>
     </div>
     ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
     <div class="form-row">
       <div class="field"><label class="inline"><input type="checkbox" name="track_stock" style="width:auto" ${p.track_stock ? 'checked' : ''}> ${at('products.form.track_stock')}</label></div>
-      <div class="field"><label>${at('products.form.stock')}</label><input type="number" step="0.001" name="stock_quantity" value="${p.stock_quantity ?? 0}"></div>
+      <div class="field"><label>${at('products.form.stock')}</label><input ${numeric(p.stock_quantity ?? 0, { decimals: 3 })} name="stock_quantity"></div>
     </div>
   </form>`;
 
@@ -31,7 +32,7 @@ function openProductModal(product, onSaved) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         data.price = Number(data.price);
         data.tax_rate = Number(data.tax_rate);

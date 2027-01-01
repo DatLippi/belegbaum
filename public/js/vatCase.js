@@ -1,6 +1,7 @@
 // Fields for expenses whose VAT is not simply on the invoice (src/vatCase.js): shared by the forms for expenses and recurring
 // expenses. Texts are in locales/expenses.js.
 import { html } from './ui.js';
+import { setNumber } from './numberInput.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/expenses.js';
 
@@ -33,7 +34,7 @@ export function bindVatCase(form) {
     const owed = SELF_ASSESSED.includes(kind.value);
     rate.closest('.field').hidden = !owed;
     rate.disabled = !owed;
-    if (owed && !tax.readOnly) { entered = tax.value; tax.value = '0'; }
+    if (owed && !tax.readOnly) { entered = tax.value; setNumber(tax, 0); }
     else if (!owed && tax.readOnly) tax.value = entered;
     tax.readOnly = owed;
     form.querySelector('#vat-case-hint').textContent = owed ? at('expenses.vat_case.owed_hint') : kind.value ? at('expenses.vat_case.import_hint') : '';
