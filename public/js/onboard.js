@@ -347,6 +347,9 @@ function dockSpot(el) {
   return window.innerHeight <= 500 || (window.innerWidth <= 700 && el.getBoundingClientRect().height > window.innerHeight * 0.45);
 }
 
+/** Has the user opened a dialog? The highlight would lie over it and block it. */
+const dialogOpen = () => !!document.querySelector('#modal-root .modal-overlay');
+
 /** How long after the view is drawn a list may still be loading before the substitute target applies. */
 const LIST_GRACE_MS = 900;
 
@@ -377,6 +380,7 @@ export async function spotlight({ route, target, field = false, title, text, bac
     if (location.hash !== wanted) return false; // gone elsewhere in the meantime
     // Search only once the view of the route has been drawn completely (app.js then sets `data-path`)
     if (document.querySelector('#view')?.getAttribute('data-path') !== path) continue;
+    if (dialogOpen()) return false; // already at work: no highlight any more
     drawnAt = drawnAt || Date.now();
     el = field ? firstField(target) : firstVisible(target);
     // The list loads after the view; only then is it certain that the suitable document is missing
@@ -397,6 +401,7 @@ export async function spotlight({ route, target, field = false, title, text, bac
     await new Promise((r) => setTimeout(r, 150));
     if (location.hash !== wanted) return false;
   }
+  if (dialogOpen()) return false;
   const d = factory({
     animate: true,
     overlayOpacity: 0.55,

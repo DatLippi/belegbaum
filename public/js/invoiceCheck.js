@@ -77,16 +77,56 @@ export function missingInvoiceDetails(invoice, company) {
   return missing;
 }
 
+/** An IBAN with a correct check number, in groups or in one piece. The check number tells it apart from words like "KW12 Lieferung". */
+function namesIban(text) {
+  const upper = text.toUpperCase();
+  return [...upper.matchAll(/(?:^|[^A-Z\d])(?=[A-Z]{2}\d{2})/g)].some((m) => {
+    let iban = '';
+    for (const [, group] of upper.slice(m.index + m[0].length).matchAll(/([A-Z\d]+)[\s-]{0,2}/gy)) {
+      iban += group;
+      if (iban.length > 34) return false;
+      if (iban.length >= 15 && iban.replace(/\D/g, '').length >= 10 && ibanRemainder(iban) === 1) return true;
+    }
+    return false;
+  });
+}
+
+/** ISO 7064 MOD 97-10: 1 for a valid IBAN. */
+const ibanRemainder = (/** @type {string} */ iban) => [...iban.slice(4) + iban.slice(0, 4)]
+  .reduce((rest, c) => [...String(parseInt(c, 36))].reduce((r, digit) => (r * 10 + Number(digit)) % 97, rest), 0);
+
+const WAY = String.raw`(?:\bIBAN\b|paypal|lastschrift|abgebucht|eingezogen|\bSEPA\b|kreditkarte|kartenzahlung|barzahlung|direct debit|\bcard\b|\bbar\b|\bcash\b)`;
+const PAYMENT_WAY = new RegExp(WAY, 'i');
+/** "Nicht in bar", "don't accept PayPal", "PayPal ist nicht möglich": only a "not" that belongs to the way to pay, unlike "kein Skonto bei PayPal". */
+const LINK = String.raw`(?:(?:mehr|in|per|mit|via|über|auf|by|with|pay|paid|payable|accept|take|any)\s+)*`;
+const REFUSED = new RegExp(String.raw`(?:\b(?:nicht|kein(?:e[nmrs]?)?|not?|never|cannot)|n['’]t)\s+${LINK}${WAY}(?:[a-zäöü]*-?\s+(?:oder|noch|or|nor)\s+${LINK}${WAY})*`
+  + String.raw`|${WAY}[a-zäöü]*\s+(?:(?:ist|sind|wird|werden|is|are|leider)\s+)*(?:nicht|not)\b`, 'gi');
+const DATE = /\b\d{1,2}\.\s?\d{1,2}\.(?:\d{4}|\d{2})?(?!\d)|\b\d{4}-\d{2}-\d{2}\b/g;
+/** "6 bar", but not "100 bar erhalten". */
+const PRESSURE = /\d\s*bar\b(?!\s+(?:erhalten|bezahlt|gezahlt|beglichen|kassiert))/gi;
+
+/** Does the text offer a way to pay? */
+const namesPayment = (/** @type {string} */ text) => namesIban(text) || PAYMENT_WAY.test(text.replace(DATE, ' – ').replace(PRESSURE, ' ').replace(REFUSED, ' '));
+
+/** Can the client pay this invoice online? That happens in the client portal, so the client needs access and a password: an invitation may never have arrived. */
+function payableOnline(invoice, company) {
+  // Members without the right for clients do not see the portal state (src/redact.js): then it does not decide
+  if (invoice.client?.portal_enabled === false || invoice.client?.portal_password_set === false) return false;
+  const total = Number(invoice.total);
+  const currency = String(invoice.currency || company.currency || 'EUR').toUpperCase();
+  return (company.online_payment || []).some((/** @type {any} */ way) => (way.min_amount == null || total >= Number(way.min_amount))
+    && (way.max_amount == null || total <= Number(way.max_amount)) && (!way.currencies || way.currencies.includes(currency)));
+}
+
 /**
  * Recommended before issuing, not mandatory and not in the API: without bank details the client does not know where to pay.
- * @param {Record<string, any>} invoice
- * @param {Record<string, any>} company
+ * @param {Record<string, any>} invoice  with `client`
+ * @param {Record<string, any>} company  `online_payment`: see `onlineWays()` in src/gatewayConfig.js
  * @returns {string[]}
  */
 export function missingPaymentDetails(invoice, company) {
-  const texts = [invoice.notes, invoice.terms, invoice.footer].join(' ');
-  const named = !blank(company.bank_details) || /\bIBAN\b|\b[A-Z]{2}\d{2} ?(?:[A-Z\d]{4} ?){2,7}[A-Z\d]{1,4}\b|paypal|lastschrift|abgebucht|eingezogen|\bSEPA\b|kreditkarte|kartenzahlung|direct debit|\bcard\b|\bbar\b|\bcash\b/i.test(texts);
-  return named || !(Number(invoice.total) > 0) ? [] : ['company.bank'];
+  if (!(Number(invoice.total) > 0) || !blank(company.bank_details) || payableOnline(invoice, company)) return [];
+  return namesPayment([invoice.notes, invoice.terms, invoice.footer].map((v) => v ?? '').join('\n')) ? [] : ['company.bank'];
 }
 
 /**

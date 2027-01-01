@@ -1560,6 +1560,7 @@ const GATEWAY_METHOD_KEY = {
 
 async function renderPaymentsSettings(body, container, ctx) {
   const c = (await api.get('/settings/company')).data;
+  ctx.company.online_payment = c.online_payment; // may have just changed below; documents ask for it before issuing
   const gateways = (await api.get('/gateways')).data;
   body.innerHTML = html`
     <div class="grid cols-2">

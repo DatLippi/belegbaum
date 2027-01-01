@@ -47,9 +47,10 @@ const COMPANY_FIELDS = [
 /** Value of a switch from JSON or a form. */
 const isOn = (v) => v === true || v === 'true' || v === 'on' || v === 1 || v === '1';
 
-router.get('/company', (req, res) =>
-  res.json({ data: req.can('admin', 'read') ? withoutSecrets(req.company) : require('../redact').companyForMember(req.company) })
-);
+router.get('/company', async (req, res) => {
+  const company = req.can('admin', 'read') ? withoutSecrets(req.company) : require('../redact').companyForMember(req.company);
+  res.json({ data: { ...company, online_payment: await require('../gatewayConfig').onlineWays(req.company) } });
+});
 
 router.put('/company', adminWrite, async (req, res) => {
   const b = req.body || {};

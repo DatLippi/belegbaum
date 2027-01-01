@@ -132,8 +132,8 @@ export const exceptions = [
   },
   {
     files: ['src/invoiceDetails.js', 'public/js/invoiceCheck.js'],
-    words: ['lastschrift', 'kreditkarte', 'firma', 'im', 'ustg', 'architektur', 'österreich', 'rumänien', 'dänemark', 'nicht'],
-    reason: 'country names, reasons for an exemption and ways to pay as users write them, the default name of a new company, addresses of the sources',
+    words: ['lastschrift', 'kreditkarte', 'firma', 'im', 'ustg', 'architektur', 'österreich', 'rumänien', 'dänemark', 'nicht', 'kein', 'sondern', 'aber'],
+    reason: 'country names, reasons for an exemption and ways to pay (or not to pay) as users write them, the default name of a new company, addresses of the sources',
   },
   {
     files: ['src/importer.js', 'src/importFields.js', 'src/legacyImport.js', 'src/csvTable.js', 'src/exports.js', 'src/routes/banks.js', 'src/csv.js'],

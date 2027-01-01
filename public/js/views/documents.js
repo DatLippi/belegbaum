@@ -4,6 +4,7 @@ import { mountAttachments } from '../widgets.js';
 import { $, $$, money, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { checkForm, checkNumbers, fieldValue, numberOf, numeric, setNumber } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
+import { loadInstance } from '../instance.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
@@ -738,21 +739,25 @@ function openApplyDepositsModal(inv, cur, onDone) {
 }
 
 /**
- * No mail server yet: say so before anybody writes a text, and offer what works without one, the PDF to send by hand.
+ * No mail server yet, or sending is blocked on this installation (`offline`, where a mail server would not help): say so before anybody writes a text, and offer what works without one, the PDF to send by hand.
  * @param {any} d invoice
- * @param {{ to: string, issues: boolean, settings: boolean }} o
+ * @param {{ to: string, issues: boolean, settings: boolean, offline: boolean }} o
  */
-function openNoMailServer(d, { to, issues, settings }) {
+function openNoMailServer(d, { to, issues, settings, offline }) {
+  const setUp = settings && !offline;
   openModal({
     title: at('documents.mail.title', { number: d.number }),
-    bodyHtml: html`<p class="mt-0">${at('documents.mail.no_server')}</p>
+    bodyHtml: html`<p class="mt-0">${at(offline ? 'documents.mail.offline' : 'documents.mail.no_server')}</p>
       <p>${issues ? at('documents.mail.no_server_draft') : at('documents.mail.no_server_pdf', { to })}</p>
-      <p class="muted mb-0">${at(settings ? 'documents.mail.no_server_setup' : 'documents.mail.no_server_ask')}</p>`,
-    footerHtml: html`${settings ? html`<a class="btn${issues ? ' primary' : ''}" href="#/settings?tab=email" data-setup>${at('documents.mail.setup')}</a>` : ''}
+      ${offline ? '' : html`<p class="muted mb-0">${at(settings ? 'documents.mail.no_server_setup' : 'documents.mail.no_server_ask')}</p>`}`,
+    footerHtml: html`${setUp ? html`<a class="btn${issues ? ' primary' : ''}" href="#/settings?tab=email" data-setup>${at('documents.mail.setup')}</a>` : ''}
+      ${issues && !setUp ? html`<button class="btn primary" data-close>${at('common.action.close')}</button>` : ''}
       ${issues ? '' : html`<button class="btn primary" data-pdf>${icon('download')} ${at('documents.mail.get_pdf')}</button>`}`,
     onMount({ el, close }) {
       const setup = el.querySelector('[data-setup]');
       if (setup) setup.onclick = close;
+      const ok = el.querySelector('[data-close]');
+      if (ok) ok.onclick = close;
       const pdf = el.querySelector('[data-pdf]');
       if (pdf) pdf.onclick = () => { close(); $('#btn-pdf')?.click(); };
     },
@@ -765,10 +770,10 @@ function openNoMailServer(d, { to, issues, settings }) {
  * @param {{ issues: boolean, settings: boolean, busy: (on: boolean) => void, onSent: () => void }} o `issues`: sending issues the draft; `settings`: may set up the mail server;
  *   `busy`: a mail is on its way, even if the dialog has been closed meanwhile
  */
-async function openMailDialog(d, { issues, settings, busy, onSent }) {
+export async function openMailDialog(d, { issues, settings, busy, onSent }) {
   const load = async (/** @type {string} */ template) => (await api.get(`/invoices/${d.id}/email${qs({ template_id: template })}`)).data;
-  const [mail, snippets] = await Promise.all([load(''), loadSnippets()]);
-  if (!mail.mail_server) return openNoMailServer(d, { to: mail.to, issues, settings });
+  const [mail, snippets, { offline }] = await Promise.all([load(''), loadSnippets(), loadInstance()]);
+  if (offline || !mail.mail_server) return openNoMailServer(d, { to: mail.to, issues, settings, offline: !!offline });
   openModal({
     title: at('documents.mail.title', { number: d.number }),
     wide: true,
@@ -1298,7 +1303,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
       const sums = calc(readItems());
-      const draftNow = { due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: sums.tax_total, total: sums.total, items: sums.items, notes: payload.notes, terms: payload.terms, footer: payload.footer, client };
+      const draftNow = { due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: sums.tax_total, total: sums.total, currency: payload.currency, items: sums.items, notes: payload.notes, terms: payload.terms, footer: payload.footer, client };
       const gaps = [...missingInvoiceDetails(draftNow, ctx.company), ...missingPaymentDetails(draftNow, ctx.company)];
       const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;

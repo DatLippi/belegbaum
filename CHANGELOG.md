@@ -28,6 +28,11 @@ Notable changes to Belegbaum. Every version has a tag and a
   of the browser. In an English browser "450,50" became 45,050.00, and "1.234,56" became 1.23456 in German ones, too. Both notations now give the same amount in every
   browser. For "1.234" Belegbaum asks which number is meant, and nothing is saved until that is clear. On iPhones the number pad has no minus sign; enter
   negative items on another device.
+- The reminder about missing bank details also appears when the text only looks like a way to pay ("KW12 Lieferung", "Nicht in bar"). It no longer appears
+  when the client can pay the invoice online in the client portal. `GET /api/auth/me` and `GET /api/settings/company` name these ways in `online_payment`.
+- With `BELEGBAUM_OFFLINE=1`, "Send email" says that this installation sends nothing, instead of advising to set up a mail server.
+- Leaving the tutorial while it loads no longer uses up the completion page of "Your first invoice".
+- On a slow connection, the highlight of "Show me" no longer covers a dialog that is already open.
 - A page that loaded slowly could draw over the page opened after it.
 - "Show me" in the tutorial opens the page even if the highlight cannot be loaded.
 

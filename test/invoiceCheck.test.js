@@ -18,6 +18,35 @@ test('bank details are recommended unless the invoice names a way to pay', async
   for (const notes of ['Betrag bar erhalten', 'Paid in cash', 'PayPal: shop@example.org', 'DE89 3704 0044 0532 0130 00', 'DE89370400440532013000', 'NL91 ABNA 0417 1643 00', 'Der Betrag wird per Lastschrift eingezogen', 'We charge your card']) assert.deepEqual(check({ notes }), [], notes);
 });
 
+test('words that only look like a way to pay do not count', async () => {
+  const { missingPaymentDetails } = await load();
+  const check = (/** @type {string} */ notes) => missingPaymentDetails({ total: 119, notes }, {});
+  for (const notes of ['KW12 Lieferung', 'KW12 LIEFERUNG AB LAGER', 'Nicht in bar', 'Keine Barzahlung, keine Kartenzahlung', 'No cash', "We don't accept PayPal", 'Prüfdruck 6 bar', 'DE89 3704 0044 0532 0130 01', 'PayPal ist leider nicht möglich', 'Keine PayPal- oder Kreditkartenzahlung', 'Hochdruckreiniger 2000 bar']) {
+    assert.deepEqual(check(notes), ['company.bank'], notes);
+  }
+  for (const notes of ['de89 3704 0044 0532 0130 00', 'Konto:DE89370400440532013000.', 'Bitte an DE89 3704 0044 0532 0130 00 überweisen', 'GB82 WEST 1234 5698 7654 32', 'Nicht überweisen, sondern bar zahlen', 'Zahlbar ohne Abzug per PayPal', 'Bar bezahlt',
+    'Kein Skonto bei Zahlung per PayPal', 'Bitte die Rechnungsnummer nicht vergessen und per PayPal zahlen', 'Do not forget to pay by card', 'Nicht in bar, sondern per PayPal',
+    'Am 12.03.2026 bar erhalten', 'Zahlbar bis 15.01.2027 bar oder per Überweisung', 'Anzahlung 100 bar erhalten', 'Barzahlung bei Abholung',
+    'DE89 3704 0044 0532 0130 00/COBADEFFXXX', 'Konto=DE89370400440532013000']) {
+    assert.deepEqual(check(notes), [], notes);
+  }
+});
+
+test('no bank details needed when the client can pay online', async () => {
+  const { missingPaymentDetails } = await load();
+  const way = { method: 'paypal', min_amount: null, max_amount: null, currencies: null };
+  const check = (/** @type {any} */ limits, /** @type {any} */ invoice = {}) => missingPaymentDetails({ total: 119, currency: 'EUR', client: { portal_enabled: true }, ...invoice }, { currency: 'EUR', online_payment: [{ ...way, ...limits }] });
+  assert.deepEqual(check({}), []);
+  assert.deepEqual(check({ min_amount: 119, max_amount: 119, currencies: ['EUR'] }), []);
+  assert.deepEqual(check({}, { client: { portal_enabled: false } }), ['company.bank'], 'paying online needs the client portal');
+  assert.deepEqual(check({}, { client: { portal_enabled: true, portal_password_set: false } }), ['company.bank'], 'the invitation has not been accepted yet');
+  assert.deepEqual(check({}, { client: { portal_enabled: true, portal_password_set: true } }), []);
+  assert.deepEqual(check({}, { client: {} }), [], 'a member without the right for clients does not see the portal state');
+  assert.deepEqual(check({ min_amount: 120 }), ['company.bank']);
+  assert.deepEqual(check({ max_amount: 100 }), ['company.bank']);
+  assert.deepEqual(check({ currencies: ['EUR'] }, { currency: 'USD' }), ['company.bank']);
+});
+
 test('complete invoice: nothing is missing', async () => {
   const { missingInvoiceDetails } = await load();
   assert.deepEqual(missingInvoiceDetails(INVOICE, COMPANY), []);

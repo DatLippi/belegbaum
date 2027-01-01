@@ -123,6 +123,30 @@ function isReady(entry) {
   return !!(d && entry.enabled && !entry.config_error && d.isConfigured(entry.config));
 }
 
+/** Without a usable public address every checkout is refused (production only). */
+function hasReturnAddress() {
+  try {
+    require('./onlinePayments').configuredBaseUrl();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Ways to pay real money online in the client portal, without credentials: limits and currencies (`null`: all) per payment method.
+ * The interface uses them to decide whether an invoice without bank details can be paid. A provider in test mode takes no money.
+ */
+async function onlineWays(company) {
+  if (!company || require('./offline').isOffline() || !hasReturnAddress()) return [];
+  const real = (/** @type {any} */ e) => e.gateway !== 'bank_transfer' && !e.test_mode && !String(e.config.secret_key || '').startsWith('sk_test') && isReady(e);
+  return (await load(company)).filter(real).flatMap((e) => {
+    const driver = gateways.get(e.gateway);
+    return e.methods.filter((m) => driver.methods.includes(m))
+      .map((method) => ({ method, min_amount: e.min_amount, max_amount: e.max_amount, currencies: driver.currencies?.[method] || null }));
+  });
+}
+
 /** Output for the administration – without secrets. */
 function view(entry, baseUrl, showWebhook = false) {
   const d = driverFor(entry.gateway);
@@ -234,4 +258,4 @@ async function findForWebhook(id, key) {
   return fromRow(row);
 }
 
-module.exports = { sandboxOnly, load, get, save, view, isReady, findForWebhook, rotateWebhookKey };
+module.exports = { sandboxOnly, load, get, save, view, isReady, onlineWays, findForWebhook, rotateWebhookKey };
