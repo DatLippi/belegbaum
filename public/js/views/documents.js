@@ -6,7 +6,7 @@ import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
-import { missingInvoiceDetails, dueDateFor } from '../invoiceCheck.js';
+import { missingInvoiceDetails, missingPaymentDetails, dueDateFor } from '../invoiceCheck.js';
 import { documentTotals } from '../documentTotals.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 import { bindDiscount, discountField, discountPreview, excludesDiscount, offerText } from '../cashDiscount.js';
@@ -243,6 +243,7 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
   const meta = KIND[kind];
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   const d = (await api.get(`${meta.base}/${id}`)).data;
+  if (!container.isConnected) return; // another page is open by now: do not open the mail dialog over it
   const cur = d.currency || ctx.company.currency;
 
   const eff = d.effective_status || d.status;
@@ -413,11 +414,11 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
   // Issued is final: without an item with a description neither issue nor send
   const described = d.items.some((it) => String(it.description || '').trim());
   // Name missing details and lead to them before the invoice is issued
-  const missing = canIssue && d.invoice_type === 'invoice' ? missingInvoiceDetails(d, ctx.company) : [];
-  const editClient = async (focus = '') => {
+  const missing = canIssue && d.invoice_type === 'invoice' ? [...missingInvoiceDetails(d, ctx.company), ...missingPaymentDetails(d, ctx.company)] : [];
+  const editClient = async (focus = '', { note = '', thenMail = false } = {}) => {
     try {
       const client = (await api.get(`/clients/${d.client_id}`)).data;
-      await openClientModal(client, () => renderDocumentDetail(container, ctx, kind, id));
+      await openClientModal(client, (saved) => renderDocumentDetail(container, ctx, kind, id, { mail: thenMail && !!saved?.email }), { note });
       if (focus) /** @type {HTMLElement | null} */ (document.querySelector(`#client-form [name="${focus}"]`))?.focus();
     } catch (e) {
       toast(e.message, 'error');
@@ -427,6 +428,9 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
   const askIncomplete = (/** @type {any} */ question, /** @type {string} */ okLabel) => new Promise((resolve) => {
     const has = (/** @type {string} */ scope) => missing.some((m) => m.startsWith(scope));
     const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.name') ? 'name' : '', missing.some((m) => ['company.tax', 'company.vat_id'].includes(m)) ? 'vat_number' : ''].filter(Boolean).join(',');
+    // The bank details have their own tab; whatever belongs into the company form comes first
+    const bankOnly = has('company') && !need;
+    const fixCompany = `#/settings?tab=${bankOnly ? 'payments&need=bank_details' : `company&need=${need}`}&back=${encodeURIComponent(`#${meta.base}/${d.id}`)}`;
     openModal({
       title: at('documents.incomplete.title'),
       bodyHtml: html`<p style="margin-top:0">${at('documents.incomplete.intro')}</p>
@@ -435,7 +439,7 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
       footerHtml: html`<button class="btn ghost" data-ok>${okLabel}</button>
         ${has('invoice') ? html`<a class="btn" href="#${meta.base}/${d.id}/edit" data-close>${at('documents.xr.fix_invoice')}</a>` : ''}
         ${has('client') && d.client_id && ctx.can('clients', 'write') ? html`<button class="btn${has('company') ? '' : ' primary'}" data-fix-client>${at('documents.xr.fix_client')}</button>` : ''}
-        ${has('company') && ctx.can('admin', 'write') ? html`<a class="btn primary" href="#/settings?tab=company&need=${need}&back=${encodeURIComponent(`#${meta.base}/${d.id}`)}" data-close>${at('documents.xr.fix_company')}</a>` : ''}`,
+        ${has('company') && ctx.can('admin', 'write') ? html`<a class="btn primary" href="${fixCompany}" data-close>${at(bankOnly ? 'documents.incomplete.fix_bank' : 'documents.xr.fix_company')}</a>` : ''}`,
       onClose: () => resolve(false),
       onMount({ el, close }) {
         el.querySelectorAll('[data-close]').forEach((/** @type {any} */ a) => { a.onclick = close; });
@@ -452,14 +456,13 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
       if (canIssue && !described) return toast(at('documents.editor.describe_item'), 'error');
       const to = d.client?.email;
       if (!to && d.client_id && ctx.can('clients', 'write')) {
-        await editClient('email'); // first the dialog: it clears existing notes away
-        return toast(at('documents.detail.send_needs_email'), 'info');
+        return editClient('email', { note: at('documents.detail.send_needs_email'), thenMail: true });
       }
       if (!to) return toast(at('documents.mail.no_address'), 'error');
       if (missing.length && !(await askIncomplete(at('documents.mail.issues_draft'), at('documents.incomplete.write_anyway')))) return;
       sendBtn.disabled = true;
       try {
-        await openMailDialog(d, { issues: canIssue, busy: (on) => { sendBtn.disabled = on; }, onSent: () => { if (sendBtn.isConnected) renderDocumentDetail(container, ctx, kind, id); } });
+        await openMailDialog(d, { issues: canIssue, settings: ctx.can('admin', 'write'), busy: (on) => { sendBtn.disabled = on; }, onSent: () => { if (sendBtn.isConnected) renderDocumentDetail(container, ctx, kind, id); } });
       } catch (e) {
         toast(e.message, 'error');
       } finally {
@@ -734,14 +737,37 @@ function openApplyDepositsModal(inv, cur, onDone) {
 }
 
 /**
+ * No mail server yet: say so before anybody writes a text, and offer what works without one, the PDF to send by hand.
+ * @param {any} d invoice
+ * @param {{ to: string, issues: boolean, settings: boolean }} o
+ */
+function openNoMailServer(d, { to, issues, settings }) {
+  openModal({
+    title: at('documents.mail.title', { number: d.number }),
+    bodyHtml: html`<p class="mt-0">${at('documents.mail.no_server')}</p>
+      <p>${issues ? at('documents.mail.no_server_draft') : at('documents.mail.no_server_pdf', { to })}</p>
+      <p class="muted mb-0">${at(settings ? 'documents.mail.no_server_setup' : 'documents.mail.no_server_ask')}</p>`,
+    footerHtml: html`${settings ? html`<a class="btn${issues ? ' primary' : ''}" href="#/settings?tab=email" data-setup>${at('documents.mail.setup')}</a>` : ''}
+      ${issues ? '' : html`<button class="btn primary" data-pdf>${icon('download')} ${at('documents.mail.get_pdf')}</button>`}`,
+    onMount({ el, close }) {
+      const setup = el.querySelector('[data-setup]');
+      if (setup) setup.onclick = close;
+      const pdf = el.querySelector('[data-pdf]');
+      if (pdf) pdf.onclick = () => { close(); $('#btn-pdf')?.click(); };
+    },
+  });
+}
+
+/**
  * Mail with an invoice: choose a template, adjust subject and message, send. The recipient is the client's address.
  * @param {any} d invoice
- * @param {{ issues: boolean, busy: (on: boolean) => void, onSent: () => void }} o `issues`: sending issues the draft;
+ * @param {{ issues: boolean, settings: boolean, busy: (on: boolean) => void, onSent: () => void }} o `issues`: sending issues the draft; `settings`: may set up the mail server;
  *   `busy`: a mail is on its way, even if the dialog has been closed meanwhile
  */
-async function openMailDialog(d, { issues, busy, onSent }) {
+async function openMailDialog(d, { issues, settings, busy, onSent }) {
   const load = async (/** @type {string} */ template) => (await api.get(`/invoices/${d.id}/email${qs({ template_id: template })}`)).data;
   const [mail, snippets] = await Promise.all([load(''), loadSnippets()]);
+  if (!mail.mail_server) return openNoMailServer(d, { to: mail.to, issues, settings });
   openModal({
     title: at('documents.mail.title', { number: d.number }),
     wide: true,
@@ -987,7 +1013,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
           </div>
         </div>
       </div>
-    </div>`;
+    </div>
+    <div class="right mt-16"><button class="btn primary" id="save-doc-end">${at('common.action.save')}</button></div>`;
 
   bindSnippets(container, snippets);
   const itemsRoot = $('#items', container);
@@ -1232,6 +1259,8 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   $('#add-item', container).onclick = () => { addItem(); refresh(); };
   refresh();
 
+  // At the end of the form too: on a phone the button at the top is several screens away
+  $('#save-doc-end', container).onclick = () => $('#save-doc', container).click();
   $('#save-doc', container).onclick = async () => {
     // A date changed just before the click: first the tax mode for it, the check below needs it
     await autoModeLoaded;
@@ -1266,7 +1295,9 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     // Saved as "Offen", the invoice is issued: on this way too, say beforehand what is missing
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
-      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: calc(readItems()).tax_total, items: calc(readItems()).items, notes: payload.notes, terms: payload.terms, footer: payload.footer, client }, ctx.company);
+      const sums = calc(readItems());
+      const draftNow = { due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: sums.tax_total, total: sums.total, items: sums.items, notes: payload.notes, terms: payload.terms, footer: payload.footer, client };
+      const gaps = [...missingInvoiceDetails(draftNow, ctx.company), ...missingPaymentDetails(draftNow, ctx.company)];
       const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }

@@ -1856,6 +1856,7 @@ paths['/api/invoices/{id}/email'] = {
       type: 'object',
       properties: {
         to: { type: 'string', description: 'Email address of the client' },
+        mail_server: { type: 'boolean', description: 'Whether the company has a mail server; without one nothing is sent' },
         template_id: { oneOf: [{ type: 'integer' }, { type: 'string', enum: ['builtin'] }] },
         subject: { type: 'string' },
         body: { type: 'string' },

@@ -78,6 +78,18 @@ export function missingInvoiceDetails(invoice, company) {
 }
 
 /**
+ * Recommended before issuing, not mandatory and not in the API: without bank details the client does not know where to pay.
+ * @param {Record<string, any>} invoice
+ * @param {Record<string, any>} company
+ * @returns {string[]}
+ */
+export function missingPaymentDetails(invoice, company) {
+  const texts = [invoice.notes, invoice.terms, invoice.footer].join(' ');
+  const named = !blank(company.bank_details) || /\bIBAN\b|\b[A-Z]{2}\d{2} ?(?:[A-Z\d]{4} ?){2,7}[A-Z\d]{1,4}\b|paypal|lastschrift|abgebucht|eingezogen|\bSEPA\b|kreditkarte|kartenzahlung|direct debit|\bcard\b|\bbar\b|\bcash\b/i.test(texts);
+  return named || !(Number(invoice.total) > 0) ? [] : ['company.bank'];
+}
+
+/**
  * Due date from the invoice date and the company's payment term. Empty without a valid date; without a payment term
  * 14 days apply as in the backend (src/db.js), 0 means due immediately.
  * @param {string} invoiceDate  YYYY-MM-DD

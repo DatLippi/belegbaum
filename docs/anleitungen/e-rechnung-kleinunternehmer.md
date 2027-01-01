@@ -36,8 +36,8 @@ UStG)“, und der Kunde zahlt 160 €.
 1. Schalte unter **Einstellungen → Firma & Nummern → Kleinunternehmer** „Ich bin Kleinunternehmer und berechne keine
    Umsatzsteuer“ ein.
 2. Schreib die Rechnung wie gewohnt. Der Hinweis auf die Steuerbefreiung kommt von selbst dazu.
-3. Schick das PDF. Brauchst du doch eine E-Rechnung, lädst du unter **Weitere → XRechnung (XML)** eine herunter oder
-   schaltest auf der Seite aus Schritt 1 ZUGFeRD ein. Auch dort steht der Grund für die Steuerbefreiung.
+3. Schick das PDF. Bei neuen Firmen steckt die E-Rechnung schon darin (ZUGFeRD), bei älteren schaltest du das auf der Seite
+   aus Schritt 1 ein. Eine XRechnung lädst du unter **Weitere → XRechnung (XML)** herunter. Auch dort steht der Grund für die Steuerbefreiung.
 
 Belegbaum überwacht deine Umsatzgrenzen nicht. Was beim Wechsel, bei Anzahlungen und bei Kunden im Ausland gilt, steht im
 [Tutorial](../tutorial.md#kleinunternehmer-im-einzelnen).
