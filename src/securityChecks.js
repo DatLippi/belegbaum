@@ -31,6 +31,10 @@ async function startupWarnings() {
     warnings.push('BELEGBAUM_SMTP_HOST without a sender address – mail servers refuse such mails. Set BELEGBAUM_SMTP_FROM.');
   }
 
+  if (mail.verificationRequired() && !mail.systemMailConfigured()) {
+    warnings.push('BELEGBAUM_REGISTRATION_VERIFY=1 without BELEGBAUM_SMTP_HOST – confirmation links and invitations to new addresses reach nobody. Set up the mail server of the instance.');
+  }
+
   // Push: FCM credentials that are set but unusable silently switch push off – that should be noticed
   const pushProblem = require('./push').configProblem();
   if (pushProblem) warnings.push(pushProblem);

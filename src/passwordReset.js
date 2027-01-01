@@ -99,7 +99,7 @@ async function requestReset(email, baseUrl, uiLocale = 'de') {
   if (!user.email_verified_at && accountVerify.verificationRequired()) return { status: 'unverified' };
   const token = crypto.randomBytes(32).toString('base64url');
   await db.tx(async (t) => {
-    await t.run("UPDATE user_tokens SET used_at=now() WHERE user_id=? AND purpose='reset' AND used_at IS NULL", user.id);
+    await revokeResets(user.id, t);
     await t.run(
       `INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES (?, 'reset', ?, now() + make_interval(mins => ?::int))`,
       user.id,
@@ -110,6 +110,11 @@ async function requestReset(email, baseUrl, uiLocale = 'de') {
   const tx = TEXTS[accountLocale(uiLocale || user.locale)];
   const link = `${baseUrl}/#/password-reset/${token}`;
   return accountVerify.sendSystemMail({ to: user.email, subject: tx.reset_subject, text: tx.reset_text(RESET_MINUTES, link) });
+}
+
+/** Ends the open reset links of an account, e.g. after a change of its address or password. */
+async function revokeResets(userId, q = db) {
+  await q.run("UPDATE user_tokens SET used_at=now() WHERE user_id=? AND purpose='reset' AND used_at IS NULL", userId);
 }
 
 /** Open, valid reset link → account (without using it up) or null. */
@@ -137,7 +142,7 @@ async function consumeReset(token, passwordHash) {
       hashToken(token)
     );
     if (!row) return null;
-    await t.run("UPDATE user_tokens SET used_at=now() WHERE user_id=? AND purpose='reset' AND used_at IS NULL", row.user_id);
+    await revokeResets(row.user_id, t);
     await t.run('UPDATE users SET password_hash=? WHERE id=?', passwordHash, row.user_id);
     await bumpTokenVersion(row.user_id, t);
     return t.get('SELECT id, email, locale FROM users WHERE id=?', row.user_id);
@@ -158,4 +163,4 @@ async function sendChangedNotice(user, baseUrl) {
   return accountVerify.sendSystemMail({ to: user.email, subject: tx.changed_subject, text: tx.changed_text(baseUrl) });
 }
 
-module.exports = { RESET_MINUTES, PER_ADDRESS_MAX, TEXTS, DISABLED_TEXT, enabled, requestReset, pendingReset, consumeReset, logReset, sendChangedNotice, perAddress };
+module.exports = { RESET_MINUTES, PER_ADDRESS_MAX, TEXTS, DISABLED_TEXT, enabled, requestReset, revokeResets, pendingReset, consumeReset, logReset, sendChangedNotice, perAddress };

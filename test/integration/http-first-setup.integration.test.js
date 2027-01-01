@@ -62,3 +62,24 @@ test('the start warns about a mail server without a sender address', opts, async
     delete process.env.BELEGBAUM_SMTP_FROM;
   }
 });
+
+test('the start warns if addresses have to be confirmed but no mail server can send the links', opts, async () => {
+  const { startupWarnings } = require('../../src/securityChecks');
+  const warned = async () => (await startupWarnings()).some((w) => w.includes('BELEGBAUM_REGISTRATION_VERIFY'));
+  assert.equal(await warned(), false);
+  delete process.env.BELEGBAUM_SMTP_HOST;
+  process.env.BELEGBAUM_REGISTRATION_VERIFY = '1';
+  try {
+    assert.equal(await warned(), true);
+  } finally {
+    process.env.BELEGBAUM_SMTP_HOST = SETTINGS.BELEGBAUM_SMTP_HOST;
+    delete process.env.BELEGBAUM_REGISTRATION_VERIFY;
+  }
+});
+
+test('wrong setup codes are limited, whatever address the request names', opts, async () => {
+  await require('../helpers/testDb').reset();
+  // One wrong attempt from the first test already counts
+  for (let i = 0; i < 4; i++) assert.equal((await register(`guess-${i}@example.org`, 'wrong')).status, 403);
+  assert.equal((await register('guess-5@example.org', SETTINGS.BELEGBAUM_SETUP_CODE)).status, 429);
+});

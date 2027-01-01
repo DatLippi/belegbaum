@@ -165,6 +165,12 @@ export const exceptions = [
     reason: 'names of downloaded files, and the title of the customer portal',
   },
   {
+    files: ['src/redact.js'],
+    kinds: ['string'],
+    words: ['kundennummer'],
+    reason: 'column name of the client number',
+  },
+  {
     files: ['src/routes/invoices.js', 'src/routes/quotes.js', 'src/routes/vendors.js', 'src/routes/portal.js', 'src/routes/public.js', 'src/onlinePayments.js', 'src/expenseEinvoice.js', 'src/expensePayment.js', 'src/cashBasis.js', 'src/einvoiceImport.js', 'src/routes/reports.js', 'src/routes/audit.js', 'src/routes/projects.js', 'src/zugferd.js', 'public/js/views/expenses.js'],
     kinds: ['string'],
     reason: 'notes, references, line items and categories stored with documents, archive reasons, and the official GoBD document',

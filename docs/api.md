@@ -133,9 +133,13 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 - **Periodensperre:** Das Sperrdatum reicht höchstens bis heute (400).
 - **Team:** `POST /api/companies/users` lädt jede Adresse ein (202), niemand wird direkt eingetragen. Eine neue Adresse
   legt ihr Konto mit eigenem Passwort über `POST /api/auth/invite/register` an. Mit Mail-Bestätigung bleibt `link` für
-  neue Adressen leer (`link_withheld`), die Einladung geht nur an die Adresse. Stellt der Mailversand der Firma nicht
+  neue Adressen leer (`link_withheld`), die Einladung geht nur an die Adresse und nur über den Mailserver der Instanz. Stellt der Mailversand der Firma sonst nicht
   zu (keiner eingerichtet, Fehler, Offline-Betrieb), geht die Einladung über den Mailserver der Instanz
   (`BELEGBAUM_SMTP_HOST`); `mailed` sagt, ob sie zugestellt wurde.
+  Eine Einladung endet, wenn die einladende Person die Firma verlässt oder keine Team-Rechte mehr hat.
+- **Rechte:** Ohne Leserecht für Kunden enthält `client` in Rechnungen, Angeboten und Projekten nur Anschrift und Kontaktdaten, keine Notizen und
+  eigenen Felder. Die Preise je Kunde und Kundengruppe brauchen auch das Leserecht für Produkte.
+- **Mailserver und Postfach:** Ein leeres Passwort behält das gespeicherte nur, solange der Server (`host`) derselbe bleibt; sonst 400.
 - **Eigene E-Mail-Adresse:** Mit Mail-Bestätigung gilt eine neue Adresse aus `PUT /api/settings/profile` erst nach dem
   Link an diese Adresse (`email_pending`, Einlösen mit `POST /api/auth/email/confirm`, angemeldet als dasselbe Konto).
 - **CSV-Import:** höchstens 5000 Zeilen, 200 Spalten und 10 000 Zeichen je Zelle (400). `POST /api/import/<art>/columns` und

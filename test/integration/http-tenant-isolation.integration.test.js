@@ -23,6 +23,7 @@ const path = require('node:path');
 const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
 const { endpoints, inCode, registered, SRC } = require('../helpers/endpoints');
 const { readZip } = require('../helpers/zipReader');
+const { pdfText } = require('../helpers/pdfText');
 
 const opts = { skip: process.env.BELEGBAUM_TEST_DB !== '1' };
 /** In every text of company A, in any case. */
@@ -586,15 +587,18 @@ function addressOf(p, of) {
     return encodeURIComponent(kind[0] === '=' ? kind.slice(1) : of(kind, position++));
   });
 }
+/** Address with the IDs of company B. */
+const plainOf = (p) => addressOf(p, (kind) => b[kind]) + (p === '/api/sync/deleted' ? `?since=${require('../../src/utils').addDays(TODAY(), -1)}` : '');
 const idCount = (p) => paramsOf(p).filter((x) => x.kind && x.kind[0] !== '=').length;
 
 /** The client that may call this address at all. */
 const clientFor = (p) => (p.startsWith('/api/portal/') ? b.portal : p.startsWith('/api/devices') ? b.phone : b.http);
 
-/** All text of an answer: headers, body and the files in a ZIP. */
+/** All text of an answer: headers, body, the files in a ZIP and the lines of a PDF. */
 function textOf(res) {
   let body = res.data.toString('utf8');
   if (res.data.subarray(0, 2).toString() === 'PK') body = [...readZip(res.data)].map(([name, data]) => `${name}\n${data.toString('utf8')}`).join('\n');
+  if (res.data.subarray(0, 5).toString() === '%PDF-') body = pdfText(res.data);
   return `${JSON.stringify([...res.headers])}\n${body}`;
 }
 
@@ -637,6 +641,58 @@ function finish() {
   assert.equal(found.length, 0, `\n${[...new Set(found)].join('\n')}`);
 }
 
+/**
+ * What someone with the role "read only" may send: functions that only read, and what belongs to the own account.
+ * @type {RegExp}
+ */
+const VIEWER_MAY = /^(POST \/api\/(reports\/builder\/run|reports\/saved\/\{id\}\/run|feedback|onboard\/welcome|companies\/\{id\}\/switch|2fa\/\w+|passkeys(\/options)?)|PUT \/api\/settings\/(profile|password)|DELETE \/api\/passkeys\/\{id\}|DELETE \/api\/auth\/app\/sessions\/\{id\})$/;
+
+/** Text that only the records of one module carry. */
+const SECRET_OF = { invoices: 'nurrechnung', quotes: 'nurangebot', clients: 'nurkunde', products: 'nurprodukt', payments: 'nurzahlung', expenses: 'nurausgabe', projects: 'nurprojekt' };
+
+/** Members of company B with other roles and rights: reading only, and one module after the other taken away. */
+async function rolesWithin(addresses) {
+  const member = async (role, permissions = null) => {
+    const email = `${crypto.randomUUID()}@${b.text}.example`;
+    const { user } = await seedUser({ email, companyId: b.company, role });
+    await db.run('UPDATE company_users SET permissions=? WHERE company_id=? AND user_id=?', permissions && JSON.stringify(permissions), b.company, user.id);
+    const http = app.client();
+    await http.login(email);
+    return http;
+  };
+  const viewer = await member('viewer');
+  for (const [label, c] of Object.entries(CASES)) {
+    const [method, p] = label.split(' ');
+    if (VIEWER_MAY.test(label) || /^\/api\/(portal|devices)/.test(p)) continue;
+    const fields = (c.form || c.body || (() => ({})))(b);
+    const res = await viewer.request(method, addressOf(p, (kind) => b[kind]), c.form ? { form: formOf(fields, c.file && c.file()), raw: true } : { body: fields, raw: true });
+    if (res.status !== 403) report(label, `${res.status} instead of 403 for the role "read only"`);
+  }
+
+  for (const [table, set] of Object.entries({
+    invoices: `notes='${SECRET_OF.invoices}'`, quotes: `notes='${SECRET_OF.quotes}'`, clients: `notes='${SECRET_OF.clients}', quelle='${SECRET_OF.clients}'`,
+    products: `name='${SECRET_OF.products}', description='${SECRET_OF.products}'`, payments: `notes='${SECRET_OF.payments}', transaction_reference='${SECRET_OF.payments}'`,
+    bank_transactions: `reference='${SECRET_OF.payments}'`, expenses: `notes='${SECRET_OF.expenses}', vendor='${SECRET_OF.expenses}'`, vendors: `name='${SECRET_OF.expenses}'`,
+    projects: `name='${SECRET_OF.projects}'`, tasks: `description='${SECRET_OF.projects}'`, time_entries: `description='${SECRET_OF.projects}'`,
+  })) await db.run(`UPDATE ${table} SET ${set} WHERE company_id=?`, b.company);
+  // The archive holds the client as it was when the document was stored
+  const invoice = await require('../../src/documents').getInvoice(b.company, b.invoice);
+  await require('../../src/archive').archiveDocument(await db.get('SELECT * FROM companies WHERE id=?', b.company), 'invoice', invoice, null);
+  const version = (await db.get("SELECT MAX(version) AS v FROM archive_documents WHERE company_id=? AND entity='invoice' AND entity_id=?", b.company, invoice.id)).v;
+  assert.ok(textOf(await b.http.get(`/api/audit/archive/invoice/${invoice.id}/${version}`, { raw: true })).includes(SECRET_OF.clients));
+  for (const [mod, secret] of Object.entries(SECRET_OF)) {
+    const http = await member('member', { [mod]: 'none' });
+    let seen = 0;
+    for (const p of addresses.filter((x) => !/^\/api\/(portal|devices)/.test(x))) {
+      const url = p === '/api/audit/archive/{entity}/{id}/{version}' ? `/api/audit/archive/invoice/${invoice.id}/${version}` : plainOf(p);
+      if (textOf(await b.http.get(url, { raw: true })).includes(secret)) seen += 1;
+      const res = await http.get(url, { raw: true });
+      if (textOf(res).includes(secret)) report(`GET ${p}`, `shows "${secret}" without the right for ${mod}`);
+    }
+    if (seen < 2) report(mod, `only ${seen} answers contain "${secret}" at all: this proves nothing`);
+  }
+}
+
 /** Query parameters that the GET handlers read and that choose a record. */
 const QUERY = ['client_id', 'group_id', 'invoice_id', 'project_id', 'template_id', 'entity_id', 'assigned', 'include'];
 const valueOf = (c, kind) => (Array.isArray(kind) ? [c[kind[0]]] : c[kind]);
@@ -662,7 +718,7 @@ test('every endpoint keeps the companies apart', opts, async (t) => {
     .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d(:?\d\d)?)?/g, 'T')
     .replace(/\d+\.\d+\.\d{4}, \d\d:\d\d:\d\d/g, 'T')
     .replace(/"elapsed_seconds":\d+/, '');
-  const plain = (p) => addressOf(p, (kind) => b[kind]) + (p === '/api/sync/deleted' ? `?since=${require('../../src/utils').addDays(TODAY(), -1)}` : '');
+  const plain = plainOf;
   // One-time links and PDFs (random font names, compressed) are compared by nothing but their status below
   const comparable = gets.filter(([, p]) => !/\{key\}|pdf|\/me$/.test(p));
 
@@ -755,6 +811,22 @@ test('every endpoint keeps the companies apart', opts, async (t) => {
         await send(label, 'GET', `${addressOf(p, (kind) => b[kind])}?q=${MARK.slice(0, 6)}`);
       }
       await checkRows('reading');
+      finish();
+    });
+
+    await t.test('a PDF shows its own company, so that the other one would be found in it too', async () => {
+      const pdfs = gets.filter(([, p]) => p.endsWith('/pdf'));
+      assert.ok(pdfs.length >= 6);
+      for (const [, p] of pdfs) {
+        const res = await send(`GET ${p}`, 'GET', plain(p));
+        assert.equal(res.data.subarray(0, 5).toString(), '%PDF-', p);
+        assert.ok(textOf(res).includes(b.text), p);
+      }
+      finish();
+    });
+
+    await t.test('roles within one company', async () => {
+      await rolesWithin(comparable.map(([, p]) => p));
       finish();
     });
 

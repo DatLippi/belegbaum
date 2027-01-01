@@ -59,4 +59,21 @@ function openText(value) {
   }
 }
 
-module.exports = { seal, open, sealText, openText, isSealed };
+const hostName = (v) => String(v || '').trim().toLowerCase();
+
+/**
+ * Password to store with the settings of a mail server. An empty field keeps the stored one, but only for the same server; otherwise
+ * whoever may change the settings could have it sent to a server of their own. Without a server there is no password either.
+ * @param {{ host: unknown, password: string }} stored as in the database, `password` sealed
+ * @param {{ host: unknown, password: unknown }} next new settings, `password` as entered
+ * @returns {string} sealed
+ */
+function passwordForHost(stored, next) {
+  if (next.password === null) return ''; // remove it
+  if (next.password !== undefined && next.password !== '') return sealText(String(next.password));
+  if (!stored.password || hostName(stored.host) === hostName(next.host)) return stored.password || '';
+  if (!hostName(next.host)) return '';
+  throw Object.assign(new Error('The stored password belongs to another server. Please enter the password for the new server.'), { status: 400 });
+}
+
+module.exports = { passwordForHost, seal, open, sealText, openText, isSealed };

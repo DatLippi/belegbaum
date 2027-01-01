@@ -13,7 +13,7 @@ const { assertOwned } = require('../ownership');
 const { clientWithoutSecrets } = require('../redact');
 const portalLogin = require('../portalLogin');
 const { MIN_PASSWORD, weakPassword, hashPassword, denyApiToken } = require('../auth');
-const { assertCan, forbidden } = require('../permissions');
+const { assertCan, forbidden, requireModule } = require('../permissions');
 const { assertPriceChangeAllowed } = require('../pricing');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
@@ -228,7 +228,7 @@ router.post('/:id/portal', async (req, res) => {
   const hash = b.password ? await hashPassword(String(b.password)) : c.portal_password_hash;
   // Without a password only if access is already active (by invitation) – sign-in then by invitation/sign-in link.
   if (enabled && !hash && !c.portal_enabled) return res.status(400).json({ error: 'Portal access requires a password – or send an invitation.' });
-  // A new password or disabling ends all running portal sessions (token version)
+  // A new password or disabling ends all running portal sessions (token version) and open links
   const revoke = !enabled || !!b.password;
   await db.run(
     'UPDATE clients SET portal_enabled=?, portal_password_hash=?, portal_token_version=portal_token_version+? WHERE id=?',
@@ -237,7 +237,7 @@ router.post('/:id/portal', async (req, res) => {
     revoke ? 1 : 0,
     c.id
   );
-  if (!enabled) await portalLogin.revokeTokens(c.id);
+  if (revoke) await portalLogin.revokeTokens(c.id);
   await log(req.company.id, req.user.id, 'client', c.id, 'portal', `Portalzugang ${enabled ? 'aktiviert' : 'deaktiviert'} für ${c.name}`);
   res.json({ ok: true, portal_enabled: enabled });
 });
@@ -303,7 +303,7 @@ router.get('/:id/statement.pdf', async (req, res) => {
 });
 
 /** Prices for individual clients. */
-router.get('/:id/prices', async (req, res) => {
+router.get('/:id/prices', requireModule('products', 'read'), async (req, res) => {
   const rows = await db.all(
     `SELECT cpp.id, cpp.product_id, cpp.price, p.name, p.price AS standard_price
      FROM client_product_prices cpp JOIN products p ON p.id=cpp.product_id
