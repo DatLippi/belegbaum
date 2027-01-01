@@ -7,10 +7,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
+const { endpoints } = require('../helpers/endpoints');
 
-const SRC = path.join(__dirname, '..', '..', 'src');
 const COOKIE = '__Host-belegbaum_token';
 /** Writing methods that change no data (READING_POSTS in src/demoMode.js). A new entry needs a reason. */
 const ALLOWED = ['POST /api/reports/builder/run', 'POST /api/reports/saved/{id}/run', 'POST /api/demo/preferences'];
@@ -31,38 +29,6 @@ async function fingerprint() {
   }
   return out;
 }
-
-/** `[method, path]` of all endpoints in the API description. */
-function documented() {
-  const out = [];
-  for (const [p, methods] of Object.entries(require('../../src/openapi').paths)) {
-    for (const method of Object.keys(methods)) out.push([method.toUpperCase(), p.startsWith('/api') ? p : `/api${p}`]);
-  }
-  return out;
-}
-
-/** `[method, path]` of all endpoints in the code: mounts in src/server.js with the routes of their files. */
-function inCode() {
-  const server = fs.readFileSync(path.join(SRC, 'server.js'), 'utf8');
-  const out = [...server.matchAll(/\b(app|api)\.(get|post|put|patch|delete)\('([^']+)'/g)]
-    .map((m) => [m[2].toUpperCase(), (m[1] === 'api' ? '/api' : '') + m[3]])
-    .filter(([, p]) => p.startsWith('/api'));
-  const files = new Set();
-  for (const m of server.matchAll(/\b(app|api)\.use\('([^']+)'.*?require\('\.\/routes\/([^']+)'\)\)/g)) {
-    files.add(`${m[3]}.js`);
-    const base = ((m[1] === 'api' ? '/api' : '') + m[2]).replace(/\/$/, '');
-    let code = fs.readFileSync(path.join(SRC, 'routes', `${m[3]}.js`), 'utf8');
-    if (code.includes('orderDocumentRoutes')) code += fs.readFileSync(path.join(SRC, 'orderDocumentRoutes.js'), 'utf8');
-    for (const r of code.matchAll(/\brouter\.(get|post|put|patch|delete)\(\s*'([^']+)'/g)) {
-      out.push([r[1].toUpperCase(), (base + r[2]).replace(/\/$/, '').replace(/:(\w+)/g, '{$1}')]);
-    }
-  }
-  const unmounted = fs.readdirSync(path.join(SRC, 'routes')).filter((f) => f.endsWith('.js') && !files.has(f));
-  assert.deepEqual(unmounted, [], 'route files whose mount this test does not find');
-  return out;
-}
-
-const endpoints = (wanted) => [...new Map([...documented(), ...inCode()].filter(([m]) => wanted(m)).map((e) => [e.join(' '), e])).values()];
 
 test('demo mode', { skip: process.env.BELEGBAUM_TEST_DB !== '1' }, async (t) => {
   const { fetch } = globalThis;
