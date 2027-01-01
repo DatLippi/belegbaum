@@ -125,6 +125,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | `monitoring.js`, `sentry.js` | Fehlerprotokoll, Metriken, optionale Sentry-Weiterleitung |
 | `securityHeaders.js`, `securityChecks.js`, `netGuard.js`, `secretBox.js`, `redact.js` | HTTP-Schutz, Startwarnungen, SSRF-Schutz, Verschlüsselung, Schwärzung |
 | `integrations/`, `onlinePayments.js`, `gatewayConfig.js`, `payments.js` | Zahlungsanbieter, Bezahlablauf, Anbieterkonfiguration, Zahlungsarten |
+| `companyExport.js`, `companyExportPage.js`, `zip.js` | Alle Daten einer Firma als ZIP: liest Archiv, Belege und Datensätze stückweise, dazu Übersichtsseite und Prüfsummen |
 | `exports.js`, `zugferd.js`, `einvoiceImport.js`, `expenseEinvoice.js`, `einvoiceInbox.js`, `xml.js` | Exporte und E-Rechnung |
 | `expenses.js`, `expenseReceipts.js`, `expenseDrafts.js` | Ausgabe anlegen, Belege, Entwürfe aus dem Postfach |
 | `pdf.js`, `pdfService.js`, `mailer.js`, `i18n.js` | PDF, Mail, Übersetzungen |

@@ -49,8 +49,8 @@ const deDate = (d) => {
   return y && m && day ? `${day}.${m}.${y}` : '';
 };
 
-async function invoiceList(company, { from = "", to = "" }) {
-  const rows = await db.all(
+async function invoiceList(company, { from = "", to = "" }, q = db) {
+  const rows = await q.all(
     `SELECT i.*, c.name AS client_name FROM invoices i JOIN clients c ON c.id=i.client_id
      WHERE i.company_id=? ${from ? 'AND i.invoice_date >= ?' : ''} ${to ? 'AND i.invoice_date <= ?' : ''}
      ORDER BY i.invoice_date`,
@@ -78,8 +78,8 @@ async function invoiceList(company, { from = "", to = "" }) {
   );
 }
 
-async function expenseList(company, { from = "", to = "" }) {
-  const rows = await db.all(
+async function expenseList(company, { from = "", to = "" }, q = db) {
+  const rows = await q.all(
     `SELECT e.*, c.name AS client_name, v.name AS vendor_name FROM expenses e
      LEFT JOIN clients c ON c.id=e.client_id LEFT JOIN vendors v ON v.id=e.vendor_id
      WHERE e.company_id=? ${from ? 'AND e.expense_date >= ?' : ''} ${to ? 'AND e.expense_date <= ?' : ''}
@@ -106,8 +106,8 @@ async function expenseList(company, { from = "", to = "" }) {
   );
 }
 
-async function paymentList(company, { from = "", to = "" }) {
-  const rows = await db.all(
+async function paymentList(company, { from = "", to = "" }, q = db) {
+  const rows = await q.all(
     `SELECT p.*, c.name AS client_name, i.number AS invoice_number FROM payments p
      JOIN clients c ON c.id=p.client_id LEFT JOIN invoices i ON i.id=p.invoice_id
      WHERE p.company_id=? ${from ? 'AND p.payment_date >= ?' : ''} ${to ? 'AND p.payment_date <= ?' : ''}
@@ -129,8 +129,8 @@ async function paymentList(company, { from = "", to = "" }) {
   );
 }
 
-async function clientList(company) {
-  const rows = await db.all('SELECT * FROM clients WHERE company_id=? ORDER BY name', company.id);
+async function clientList(company, q = db) {
+  const rows = await q.all('SELECT * FROM clients WHERE company_id=? ORDER BY name', company.id);
   return toCsv(
     [
       { label: 'Name', key: 'name' },
@@ -148,8 +148,8 @@ async function clientList(company) {
   );
 }
 
-async function productList(company) {
-  const rows = await db.all('SELECT * FROM products WHERE company_id=? ORDER BY name', company.id);
+async function productList(company, q = db) {
+  const rows = await q.all('SELECT * FROM products WHERE company_id=? ORDER BY name', company.id);
   return toCsv(
     [
       { label: 'Bezeichnung', key: 'name' },

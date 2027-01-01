@@ -528,6 +528,9 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 /* Settings, Export & DATEV: accounts and the result of a DATEV download */
 .datev-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 14px; }
 .export-note { margin-top: 16px; padding: 12px 14px; background: var(--info-soft); border: 1px solid var(--info); border-radius: var(--radius-sm); }
+.export-all-text { max-width: 75ch; margin: 0 0 12px; }
+#ex-all-status { margin: 12px 0 0; }
+#ex-all-status:empty { display: none; }
 .export-note p, .export-note ul { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
 .export-note p + p, .export-note ul { margin-top: 6px; }
 .export-note ul { padding-inline-start: 20px; }

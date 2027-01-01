@@ -1633,6 +1633,13 @@ async function renderExport(body, ctx) {
       </div>
       <div id="datev-result" role="status"></div>
     </div>
+    ${ctx.can('admin', 'write') ? html`<div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.export.all_title')}</h2></div>
+      <p class="muted export-all-text">${at('settings.export.all_intro')}</p>
+      <p class="muted export-all-text">${at('settings.export.all_private')}</p>
+      <button class="btn" id="ex-all">${icon('download')} ${at('settings.export.all_button')}</button>
+      <p class="muted export-all-text" id="ex-all-status" role="status"></p>
+    </div>` : ''}
     <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.export.datev_title')}</h2></div>
       <p class="muted">${at('settings.export.datev_intro')}</p>
@@ -1653,6 +1660,29 @@ async function renderExport(body, ctx) {
   };
   chart.onchange = showDefaults;
   showDefaults();
+  const all = $('#ex-all', body);
+  if (all) {
+    all.onclick = async () => {
+      const status = $('#ex-all-status', body);
+      status.textContent = '';
+      all.disabled = true;
+      try {
+        // The browser saves the file itself while it arrives; it can be larger than the memory of a tab
+        const { url } = (await api.post('/exports/company')).data;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '';
+        document.body.append(a);
+        a.click();
+        a.remove();
+        status.textContent = at('settings.export.all_started');
+      } catch (e) {
+        toast(e.message, 'error');
+      } finally {
+        all.disabled = false;
+      }
+    };
+  }
   $$('[data-ex]', body).forEach((b) => {
     b.onclick = async () => {
       const q = `?from=${$('#ex-from', body).value}&to=${$('#ex-to', body).value}`;

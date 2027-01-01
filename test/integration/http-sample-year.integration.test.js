@@ -12,7 +12,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { readZip } = require('../helpers/zipReader');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -416,4 +418,35 @@ test('cash basis accounting, with the VAT paid until 10 January', opts, async ()
 test('hash chain and archive are intact after the year', opts, async () => {
   const res = await a.get('/api/audit/verify?deep=1');
   assert.equal(res.data.data?.ok ?? res.data.ok, true);
+});
+
+test('the company export contains every invoice, every receipt and checksums that fit', opts, async () => {
+  const receipts = new Map();
+  for (const label of Object.keys(expenses).slice(0, 12)) {
+    const file = Buffer.from(`%PDF-1.4\nBeleg ${label}\n%%EOF`);
+    const form = new FormData();
+    form.append('file', new Blob([file]), `${label}.pdf`);
+    await ok(a.request('POST', `/api/expenses/${expenses[label].id}/receipts`, { form }));
+    receipts.set(expenses[label].id, file);
+  }
+  const { url } = await ok(a.post('/api/exports/company'));
+  const files = readZip((await a.get(url, { raw: true })).data);
+  const page = files.get('index.html').toString();
+  const versions = JSON.parse(files.get('protokoll/archiv.json').toString());
+  const list = JSON.parse(files.get('daten/invoices.json').toString());
+  for (const [label, { id }] of Object.entries(invoices)) assert.ok(list.some((inv) => inv.id === id), label);
+  assert.ok(list.length >= 100, String(list.length));
+  for (const inv of list) {
+    assert.ok(page.includes(`<strong>${inv.number}</strong>`), inv.number);
+    const own = versions.filter((v) => v.entity === 'invoice' && v.entity_id === inv.id);
+    // The original of a legacy invoice is in the old program
+    if (inv.is_legacy) continue;
+    assert.ok(own.some((v) => files.get(v.file)?.subarray(0, 5).toString() === '%PDF-'), inv.number);
+    for (const v of own) assert.ok(page.includes(`href="${v.file.split('/').map(encodeURIComponent).join('/')}"`), v.file);
+  }
+  for (const [id, file] of receipts) assert.ok(versions.some((v) => v.entity === 'expense' && v.entity_id === id && files.get(v.file)?.equals(file)), String(id));
+  const sums = files.get('pruefsummen.sha256').toString().trim().split('\n').map((l) => l.split('  '));
+  assert.equal(sums.length, files.size - 1);
+  for (const [sum, name] of sums) assert.equal(crypto.createHash('sha256').update(files.get(name)).digest('hex'), sum, name);
+  assert.equal(files.get('listen/kassenbuch.csv').toString().trim().split('\r\n').length - 1, JSON.parse(files.get('daten/cash_entries.json').toString()).length);
 });

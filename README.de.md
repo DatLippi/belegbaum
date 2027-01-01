@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:f617487d942c -->
+<!-- translated-from: README.md sha256:bbb51e2e88d3 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -58,6 +58,8 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   Vorlage für die Verfahrensdokumentation.
 - **Kleinunternehmer (§ 19 UStG)**, **Skonto** mit Berichtigung der Umsatzsteuer, **Kennzahlen für die
   Umsatzsteuer-Voranmeldung** und **EÜR-Übersicht** nach den Zeilen der amtlichen Vordrucke, **Anlagenverzeichnis mit Abschreibung**, **Kassenbuch**, das bare Zahlungen von selbst übernimmt (keine Registrierkasse, keine TSE), und **DATEV-Export** (alles Vorschau, nicht steuerlich geprüft), CSV, Berichts-Baukasten.
+- **Deine Daten gehören dir**: Ein Knopf packt alles, was zu einer Firma gehört, in eine ZIP-Datei: Belege im Original, alle Datensätze,
+  Prüfsummen und eine Übersichtsseite, die ohne Belegbaum aufgeht.
 - **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch, Anmeldung per Passkey.
 - **REST-API** mit OpenAPI-Beschreibung (`/docs`), API-Tokens und Webhooks.
 - **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken.
@@ -112,7 +114,7 @@ gewöhnlichem Docker, nicht auf den Geräten selbst.
 
 ## Ohne Docker
 
-Voraussetzungen: Node.js 22 oder neuer, PostgreSQL 14 oder neuer.
+Voraussetzungen: Node.js 22.2 oder neuer, PostgreSQL 14 oder neuer.
 
 ```bash
 npm install

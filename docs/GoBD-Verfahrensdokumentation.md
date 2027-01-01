@@ -447,6 +447,7 @@ jetzige Stand bleibt in der Sicherung „Vor Wiederherstellung“.
 | DATEV-Buchungsstapel | CSV | Übergabe an die Finanzbuchhaltung |
 | CSV-Exporte | CSV | Rechnungen, Ausgaben, Zahlungen, Kunden, Produkte |
 | Audit-Export | JSON | Integritätsnachweis / Betriebsprüfung |
+| Datenauszug der Firma | ZIP (PDF, Originale, XML, JSON, CSV, SHA-256) | Archivierte Dokumente, Belege, Stammdaten und Protokoll zum Aufbewahren oder Mitnehmen; jeder Abruf wird protokolliert |
 | REST-API | JSON (OpenAPI 3.0) | maschineller Datenzugriff, dokumentiert unter `/docs` |
 
 Der Datenzugriff im Sinne der GoBD (Direktzugriff, mittelbarer Zugriff,
@@ -486,7 +487,7 @@ Für den Datenzugriff der Finanzverwaltung (Z1, Z2, Z3) stehen bereit:
 
 - **Direktzugriff:** Lesezugriff auf die Datenbank (nur auf Anforderung, protokolliert),
 - **Mittelbarer Zugriff:** Exporte (CSV, DATEV, XRechnung, Audit-JSON),
-- **Datenträgerüberlassung:** vollständiger Audit-Export.
+- **Datenträgerüberlassung:** vollständiger Audit-Export, Datenauszug der Firma (ZIP).
 
 Die Integrität kann durch Nachrechnen der Hash-Kette und der Archiv-Hashes jederzeit
 nachvollzogen werden. Der Stand der Kette wird bei jeder Prüfung mit Zeitstempel

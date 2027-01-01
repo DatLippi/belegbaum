@@ -303,7 +303,7 @@ Vorlage.
 | `BELEGBAUM_BACKUP_UPLOAD_MAX_MB` | `1024` | höchste Größe hochgeladener Backup-Dateien |
 | `BELEGBAUM_RESTORE_MAX_BYTES` | 20 GiB | höchste Größe eines Restore-Uploads |
 | `BELEGBAUM_PG_DUMP` / `BELEGBAUM_PG_RESTORE` / `BELEGBAUM_PSQL` | `pg_dump` / `pg_restore` / `psql` | Pfade zu den Werkzeugen (Wiederherstellen: `pg_restore` erzeugt das SQL, `psql` führt es in einer Transaktion aus) |
-| `BELEGBAUM_EXPORT_CONCURRENCY` / `BELEGBAUM_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe |
+| `BELEGBAUM_EXPORT_CONCURRENCY` / `BELEGBAUM_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe; „Alle Daten mitnehmen“ zählt getrennt von den übrigen Exporten |
 | `BELEGBAUM_METRICS_TOKEN` | leer = aus | Bearer-Token für `/api/metrics` |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | leer = aus | optionale Weiterleitung an Sentry |
 
@@ -562,7 +562,7 @@ jeder Änderung ab.
 - **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `created_at` und `paid_at` stehen in der
   Sitzungszeit der Datenbank (meist UTC). Auswertungen nach Monat rechnen mit den Datumsfeldern der Belege und Zahlungen,
   nicht mit diesen Zeitstempeln.
-- **Backup und Restore** gelten immer für die ganze Instanz.
+- **Backup und Restore** gelten immer für die ganze Instanz. Eine einzelne Firma lässt sich als ZIP mitnehmen ([Tutorial](tutorial.md#alle-daten-mitnehmen)), aber nicht wieder einlesen. Die Datensätze liegen dabei kurz im Ordner für temporäre Dateien (`TMPDIR`), die Dokumente nicht.
 - **Import:** Angebote und Rechnungen werden Entwürfe mit neuer Nummer. Originalnummer und Zahlungsstand behalten nur „Altbelege“
   ([ADR-0018](adr/0018-altbelege-aus-dem-vorgaengerprogramm.md)). Gutschriften, Positionen, der Tag früherer Zahlungen und das
   Original-PDF werden nicht übernommen, und in gesperrte Zeiträume geht kein Import.
@@ -571,7 +571,7 @@ jeder Änderung ab.
 
 | Umgebung | Version | Quelle |
 |---|---|---|
-| Node.js | 22 oder neuer | `package.json` (`engines`) |
+| Node.js | 22.2 oder neuer | `package.json` (`engines`) |
 | PostgreSQL | 14 oder neuer; CI und Compose nutzen 16 | `.github/workflows/ci.yml`, `docker-compose.yml` |
 | Docker-Image | `node:22-bookworm-slim`, `postgresql-client-16`/`-17`, Start ohne root | `Dockerfile`, `scripts/docker-start.sh` |
 | Browser | aktuelle Browser mit ES-Modulen | `public/js/` |
