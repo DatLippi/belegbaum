@@ -4,13 +4,13 @@
  * E-invoice mailbox (protected, module "admin" – contains credentials, like SMTP/payment providers):
  *
  * - `GET /api/einvoice-inbox` – configuration without the password, status, latest failures.
- * - `PUT /api/einvoice-inbox` – save the configuration. An empty password leaves the stored one unchanged.
+ * - `PUT /api/einvoice-inbox` – save the configuration. An empty password leaves the stored one unchanged as long as the server stays the same.
  * - `POST /api/einvoice-inbox/test` – check connection + mailbox without fetching mails.
  * - `POST /api/einvoice-inbox/run` – fetch now (otherwise only via the scheduler, `src/scheduler.js`).
  */
 const express = require('express');
 const db = require('../db');
-const { sealText } = require('../secretBox');
+const { passwordForHost } = require('../secretBox');
 const { log } = require('../utils');
 const { assertCan } = require('../permissions');
 const einvoiceInbox = require('../einvoiceInbox');
@@ -60,7 +60,7 @@ router.put('/', async (req, res) => {
   const secure = b.secure !== undefined ? toBool(b.secure) : current.secure;
   const enabled = b.enabled !== undefined ? toBool(b.enabled) : current.enabled;
   const receiptDrafts = b.receipt_drafts !== undefined ? toBool(b.receipt_drafts) : current.receipt_drafts;
-  const password = b.password === undefined || b.password === '' ? current.password : sealText(String(b.password));
+  const password = passwordForHost(current, { host, password: b.password });
   if (enabled && (!host || !username || !password)) {
     throw httpError(400, 'To activate, store host, username and password.');
   }

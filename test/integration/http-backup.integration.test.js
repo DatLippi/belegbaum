@@ -186,6 +186,55 @@ test('restore upload: tampered or foreign archives are rejected', opts, async ()
   assert.equal((await admin.get('/api/clients')).status, 200);
 });
 
+test('a restore ends one-time links and invitations that were open at the time of the backup', opts, async () => {
+  const { db } = require('../helpers/testDb');
+  await owner.login('owner@test.de'); // the restores before have ended the session
+  const invite = await owner.post('/api/companies/users', { email: 'gast@test.de', role: 'viewer' });
+  const token = invite.data.data.link.split('/invite/')[1];
+  const user = await db.get("SELECT id FROM users WHERE email='owner@test.de'");
+  const client = (await owner.post('/api/clients', { name: 'Portal AG', email: 'portal@test.de' })).data.data;
+  const company = await db.get('SELECT company_id AS id FROM clients WHERE id=?', client.id);
+  await db.run("INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES (?, 'reset', 'offen', now() + interval '1 hour')", user.id);
+  await require('../../src/portalLogin').issueToken({ companyId: company.id, clientId: client.id, purpose: 'invite' });
+  await admin.login(ADMIN_EMAIL);
+  const { name } = (await admin.post('/api/backups')).data.data;
+  assert.equal((await owner.del(`/api/companies/invites/${invite.data.data.id}`)).status, 200);
+
+  assert.equal((await admin.post(`/api/backups/${name}/restore`, { password: PASSWORD })).status, 200);
+  assert.equal((await app.client().post('/api/auth/invite/preview', { token })).status, 404, 'revoked after the backup');
+  for (const table of ['user_tokens', 'portal_login_tokens']) {
+    const rows = await db.all(`SELECT used_at FROM ${table}`);
+    assert.ok(rows.length && rows.every((r) => r.used_at), table);
+  }
+});
+
+test('commands for psql hidden in a dump are not carried out', opts, async () => {
+  const { db } = require('../helpers/testDb');
+  const marker = path.join(app.tmpDir, 'psql-marker');
+  const command = `1;\n\\! touch ${marker}\n--`;
+  // The definition of a view stands unencrypted in the dump and comes out as SQL; its text is replaced in the same length
+  const placeholder = `'${'Q'.repeat(command.length - 2)}'::text`;
+  await db.run(`CREATE VIEW planted AS SELECT ${placeholder} AS x`);
+  await admin.login(ADMIN_EMAIL);
+  const { name } = (await admin.post('/api/backups')).data.data;
+  await db.run('DROP VIEW planted');
+  const evil = repack(path.join(process.env.BELEGBAUM_BACKUP_DIR, name), (dir) => {
+    const file = path.join(dir, 'db.dump');
+    const text = fs.readFileSync(file).toString('latin1');
+    const quoted = `'${'Q'.repeat(command.length - 2)}'`;
+    assert.ok(text.includes(quoted), 'the text of the view is in the dump');
+    const changed = Buffer.from(text.replaceAll(quoted, command), 'latin1');
+    fs.writeFileSync(file, changed);
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    manifest.db_sha256 = require('crypto').createHash('sha256').update(changed).digest('hex');
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+  });
+  const res = await uploadRestore(admin, evil);
+  assert.equal(fs.existsSync(marker), false, 'no command was run on the server');
+  assert.equal(res.status, 500, JSON.stringify(res.data));
+  assert.equal((await admin.get('/api/clients')).status, 200, 'the previous state is still there');
+});
+
 test('manual backups can be deleted', opts, async () => {
   const created = (await admin.post('/api/backups')).data.data;
   assert.equal((await admin.del(`/api/backups/${created.name}`)).status, 200);

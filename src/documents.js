@@ -952,6 +952,30 @@ async function recordDepositChange(company, userId, depositIds, message) {
   }
 }
 
+/**
+ * Delete a draft under the row lock: an invoice that is being issued at the same moment stays (GoBD: issued documents are kept). The
+ * deletion note in the archive, the log entry and the released deposits belong to the same transaction.
+ * @param {any} company
+ * @param {number|string} id
+ * @param {number} userId
+ * @param {(inv: any) => string} message log entry
+ * @returns {Promise<{ inv: any, released: number[] } | null>} null if the invoice does not exist
+ */
+async function deleteDraftInvoice(company, id, userId, message) {
+  return db.tx(async (t) => {
+    if (!(await t.get('SELECT id FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id))) return null;
+    const inv = await getInvoice(company.id, id, t);
+    if (inv.status !== 'draft') throw httpError(409, 'Issued invoices cannot be deleted – please cancel them (GoBD).');
+    assertPeriodOpen(company, inv.invoice_date);
+    await assertDepositNotApplied(company.id, inv, t);
+    const released = await releaseDeposits(company.id, inv.id, t);
+    await archive.archiveDeletion(company, 'invoice', inv, userId, t);
+    await t.run('DELETE FROM invoices WHERE id=? AND company_id=?', inv.id, company.id);
+    await log(company.id, userId, 'invoice', inv.id, 'deleted', message(inv), t);
+    return { inv, released };
+  });
+}
+
 /** Deposits that can be applied to a draft final invoice (same client, currency and tax mode). */
 async function availableDeposits(companyId, inv) {
   if (!inv || inv.invoice_type !== 'invoice' || inv.is_deposit || inv.status !== 'draft') return [];
@@ -1060,6 +1084,7 @@ module.exports = {
   createDepositInvoice,
   applyDeposits,
   releaseDeposits,
+  deleteDraftInvoice,
   listQuoteDeposits,
   availableDeposits,
   assertDepositNotApplied,

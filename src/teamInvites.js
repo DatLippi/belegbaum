@@ -31,26 +31,37 @@ const ROLE_LABEL_EN = { owner: 'Owner', admin: 'Administrator', member: 'Member'
  * mail sending; if nothing went out there (none set up, error, offline mode) and the instance has a mail server
  * (`BELEGBAUM_SMTP_HOST`), as a system mail. The inviting person gets the link too, to pass it on themselves without
  * mail – except for a new address with active mail confirmation (`link_withheld`): then it goes only to the
- * address.
+ * address, and only as a system mail.
  * @param {any} req request of the team administration (req.company, req.user)
  * @param {{ email: string, role: string, overrides: Record<string, string> | null, newAccount?: boolean }} invite
  */
 async function createInvite(req, { email, role, overrides, newAccount = false }) {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
-  await db.run('DELETE FROM company_invites WHERE company_id=? AND email=? AND accepted_at IS NULL', req.company.id, email);
-  const info = await db.run(
-    'INSERT INTO company_invites (company_id, email, role, permissions, token_hash, invited_by, expires_at) VALUES (?,?,?,?,?,?,?)',
-    req.company.id,
-    email,
-    role,
-    overrides ? JSON.stringify(overrides) : null,
-    sha256(token),
-    req.user.id,
-    expires
-  );
+  const info = await db.tx(async (t) => {
+    // Same lock as a change of roles or a removal: the invitation of a person who loses the right at this moment must not outlive it
+    await t.get('SELECT id FROM companies WHERE id=? FOR UPDATE', req.company.id);
+    const members = await t.all('SELECT user_id, role FROM company_users WHERE company_id=?', req.company.id);
+    const own = members.find((m) => m.user_id === req.user.id);
+    // Companies from old data can be without any member; their owner has no role there
+    if (members.length && !(own && (own.role === 'owner' || (own.role === 'admin' && role !== 'owner')))) {
+      throw httpError(403, 'Not permitted: team management is only for owners and administrators.');
+    }
+    await t.run('DELETE FROM company_invites WHERE company_id=? AND email=? AND accepted_at IS NULL', req.company.id, email);
+    return t.run(
+      'INSERT INTO company_invites (company_id, email, role, permissions, token_hash, invited_by, expires_at) VALUES (?,?,?,?,?,?,?)',
+      req.company.id,
+      email,
+      role,
+      overrides ? JSON.stringify(overrides) : null,
+      sha256(token),
+      req.user.id,
+      expires
+    );
+  });
   const base = portalBaseUrl(req);
   const link = base ? `${base}/#/invite/${token}` : '';
+  const withhold = newAccount && accountVerify.verificationRequired();
   let mailed = false;
   if (link) {
     const inviter = req.user.name || req.user.email;
@@ -71,17 +82,18 @@ async function createInvite(req, { email, role, overrides, newAccount = false })
         `${step}\n${link}\n\n` +
         'Wenn du diese Einladung nicht erwartet hast, kannst du die Nachricht ignorieren.';
     const subject = en ? `Invitation to the team of ${req.company.name}` : `Einladung ins Team von ${req.company.name}`;
-    const sent = await mailer.sendMail(req.company, { to: email, subject, text, entity: 'company', entityId: req.company.id });
-    mailed = sent.status === 'sent';
-    const withheld = newAccount && accountVerify.verificationRequired();
-    if (!mailed && (accountVerify.systemMailConfigured() || withheld)) {
-      // Nothing went out via the company's mail sending (none set up, error or offline mode):
+    // The company runs its own mail server and could read a withheld link there: such a link goes only through the instance
+    if (!withhold) {
+      const sent = await mailer.sendMail(req.company, { to: email, subject, text, entity: 'company', entityId: req.company.id });
+      mailed = sent.status === 'sent';
+    }
+    if (!mailed && (accountVerify.systemMailConfigured() || withhold)) {
+      // Withheld, or nothing went out via the company's mail sending (none set up, error or offline mode):
       // deliver via the mail server of the instance – for new and existing accounts. Without a mail server a
       // withheld link ends up only in the log (development with BELEGBAUM_REGISTRATION_VERIFY=1).
       mailed = (await accountVerify.sendSystemMail({ to: email, subject, text })).status === 'sent';
     }
   }
-  const withhold = newAccount && accountVerify.verificationRequired();
   await log(
     req.company.id,
     req.user.id,

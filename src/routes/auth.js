@@ -23,7 +23,7 @@ const {
   MIN_PASSWORD,
   weakPassword,
 } = require('../auth');
-const { loginThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure } = require('../security');
+const { loginThrottle, linkThrottle, setupThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure, checkSecondFactor } = require('../security');
 const { rateLimit } = require('../http');
 const { withoutSecrets } = require('../redact');
 const { setCookie, clearCookie } = require('../sessionCookies');
@@ -38,7 +38,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 let dummyHash = null;
 const timingDummy = async () => (dummyHash = dummyHash || (await hashPassword('belegbaum-login-dummy')));
 
-router.post('/register', loginThrottle, async (req, res) => {
+router.post('/register', setupThrottle, async (req, res) => {
   const { email, password, name, company_name, setup_code } = req.body || {};
   let firstSetup = false;
   if (!registrationOpen()) {
@@ -106,7 +106,7 @@ router.post('/register', loginThrottle, async (req, res) => {
 });
 
 /** Redeem the confirmation link and sign in; this needs the link **and** the password from the registration. */
-router.post('/verify', loginThrottle, async (req, res) => {
+router.post('/verify', linkThrottle, async (req, res) => {
   const { token, password } = req.body || {};
   if (!password) return res.status(400).json({ error: 'Please enter the password you chose when registering.', password_required: true });
   const result = await require('../accountVerify').consumeVerification(token, String(password));
@@ -146,7 +146,7 @@ router.post('/password/forgot', forgotLimit, loginThrottle, async (req, res) => 
 });
 
 /** Set a new password with the link; after that all sessions have ended and a new sign-in is needed (2FA stays). */
-router.post('/password/reset', loginThrottle, async (req, res) => {
+router.post('/password/reset', linkThrottle, async (req, res) => {
   const pr = require('../passwordReset');
   if (!pr.enabled()) return resetDisabled(res);
   const { token, password } = req.body || {};
@@ -204,7 +204,9 @@ async function checkCredentials(req, res) {
       return null;
     }
     // Every code is valid only once (protection against codes intercepted or read by others)
-    if (!(await consumeTotp(user, totp))) {
+    const ok = await checkSecondFactor(res, `user:${user.id}`, () => consumeTotp(user, totp));
+    if (ok === null) return null;
+    if (!ok) {
       recordLoginFailure(req);
       res.status(401).json({ error: 'Invalid two-factor code', totp_required: true });
       return null;
@@ -308,7 +310,7 @@ router.post('/invite/accept', requireSession, async (req, res) => {
  * 404/410, so that the acceptance page causes no error in the browser console; without the switch the
  * error status stays.
  */
-router.post('/invite/preview', loginThrottle, async (req, res) => {
+router.post('/invite/preview', linkThrottle, async (req, res) => {
   try {
     res.json({ data: await require('../teamInvites').invitePreview((req.body || {}).token) });
   } catch (e) {
@@ -322,7 +324,7 @@ router.post('/invite/preview', loginThrottle, async (req, res) => {
  * Create an account through a team invitation (new address): own password, then signed in and a member. Also applies
  * with self-registration closed – the invitation is the permission, the link the proof of the mailbox.
  */
-router.post('/invite/register', loginThrottle, async (req, res) => {
+router.post('/invite/register', linkThrottle, async (req, res) => {
   const { token, password, name } = req.body || {};
   const locale = require('../errorMessages').errorLocale(req);
   const result = await require('../teamInvites').registerViaInvite(token, { password, name, locale });

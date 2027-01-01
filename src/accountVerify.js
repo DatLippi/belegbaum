@@ -206,6 +206,8 @@ async function consumeEmailChange(userId, token) {
     if (!row || !row.new_email) return null;
     const taken = await t.get('SELECT id FROM users WHERE lower(email)=? AND id<>?', row.new_email, userId);
     if (taken) return 'taken';
+    // A link for a new password is in the previous mailbox
+    await require('./passwordReset').revokeResets(userId, t);
     return t.get(
       'UPDATE users SET email=?, email_verified_at=now(), token_version=token_version+1 WHERE id=? RETURNING *',
       row.new_email,

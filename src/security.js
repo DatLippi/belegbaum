@@ -15,40 +15,49 @@ const throttle = new LoginThrottle({
   store: require('./throttleStore'),
 });
 
+const shortHash = (value) => crypto.createHash('sha256').update(value).digest('hex').slice(0, 32);
+
 /** Key per email + IP; the email only as a short hash (input of any length takes up no memory). */
 // Same normalisation as the account lookup (normalizeEmail: trim, lower case), shorten only after that – otherwise
 // leading spaces would yield any number of keys for the same address.
 function throttleKey(req) {
   const email = req.body && req.body.email ? String(req.body.email).trim().toLowerCase().slice(0, 320) : '';
-  return `${crypto.createHash('sha256').update(email).digest('hex').slice(0, 32)}|${limitKeyIp(req)}`;
+  return `${shortHash(email)}|${limitKeyIp(req)}`;
 }
 
-/** Middleware: blocks locked keys with HTTP 429 (also locks from the database, e.g. from before a restart). */
-async function loginThrottle(req, res, next) {
-  const key = throttleKey(req);
-  if (await throttle.isLockedShared(key)) {
-    res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
-  }
+/** Answers 429 with the remaining time of the lock. */
+function refuseLocked(res, key) {
+  res.setHeader('Retry-After', String(throttle.retryAfter(key)));
+  res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
+}
+
+/**
+ * Middleware: blocks locked keys with HTTP 429 (also locks from the database, e.g. from before a restart). Every kind of sign-in has
+ * keys of its own: success in one must not reset the counter of another.
+ * @param {(req: any) => string} keyOf
+ */
+const throttleBy = (keyOf) => async (req, res, next) => {
+  const key = keyOf(req);
+  if (await throttle.isLockedShared(key)) return refuseLocked(res, key);
   req.loginThrottleKey = key;
   next();
-}
+};
+
+/** Sign-in of the administration, per email and IP. */
+const loginThrottle = throttleBy(throttleKey);
+/** Sign-in of the customer portal, per email and IP. */
+const portalThrottle = throttleBy((req) => `portal|${throttleKey(req)}`);
+/** One-time links, per link and IP. The request does not choose whose counter it changes. */
+const linkThrottle = throttleBy((req) => `link|${shortHash(String((req.body && req.body.token) || '').slice(0, 2000))}|${limitKeyIp(req)}`);
+/** First setup, per IP: there is only one code, whatever email the request names. */
+const setupThrottle = throttleBy((req) => `setup|${limitKeyIp(req)}`);
 
 /**
  * Like `loginThrottle`, for signing in with a passkey: there is no email in the request, so the lock applies per passkey and
  * IP. A signature cannot be guessed; one device with a removed passkey must not lock out everyone behind the same address.
  * The key is separate from the password sign-in, which stays open.
  */
-async function passkeyThrottle(req, res, next) {
-  const id = String((req.body && req.body.id) || '').slice(0, 2000);
-  const key = `passkey|${crypto.createHash('sha256').update(id).digest('hex').slice(0, 32)}|${limitKeyIp(req)}`;
-  if (await throttle.isLockedShared(key)) {
-    res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    return res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
-  }
-  req.loginThrottleKey = key;
-  next();
-}
+const passkeyThrottle = throttleBy((req) => `passkey|${shortHash(String((req.body && req.body.id) || '').slice(0, 2000))}|${limitKeyIp(req)}`);
 
 function recordLoginFailure(req) {
   if (req.loginThrottleKey) throttle.fail(req.loginThrottleKey);
@@ -66,11 +75,33 @@ function clearLoginFailure(req) {
 function accountThrottle(req, res) {
   const key = `account:${req.user.id}`;
   if (throttle.isLocked(key)) {
-    res.setHeader('Retry-After', String(throttle.retryAfter(key)));
-    res.status(429).json({ error: 'Too many failed attempts. Please try again later.' });
+    refuseLocked(res, key);
     return null;
   }
   return key;
 }
 
-module.exports = { throttle, loginThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure, throttleKey, accountThrottle };
+/**
+ * Checks a code of the second factor at sign-in, limited per account: six digits can be guessed from many addresses at once. Only
+ * someone who already has the password or a link gets this far, so strangers cannot lock the account. The attempt counts before the
+ * check, otherwise requests at the same time would all pass the limit.
+ * @param {any} res
+ * @param {string} account
+ * @param {() => Promise<boolean>} check
+ * @returns {Promise<boolean | null>} result of the check, or null if locked (the 429 response has then already been sent)
+ */
+async function checkSecondFactor(res, account, check) {
+  const key = `second-factor|${account}`;
+  if ((await throttle.isLockedShared(key)) || throttle.isLocked(key)) {
+    refuseLocked(res, key);
+    return null;
+  }
+  throttle.fail(key);
+  const ok = await check();
+  if (ok) throttle.reset(key);
+  return ok;
+}
+
+module.exports = {
+  throttle, loginThrottle, portalThrottle, linkThrottle, setupThrottle, passkeyThrottle, recordLoginFailure, clearLoginFailure, throttleKey, accountThrottle, checkSecondFactor,
+};

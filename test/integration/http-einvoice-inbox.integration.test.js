@@ -155,13 +155,13 @@ test('PUT: the password stays with an empty field, the secret is encrypted and n
 
 test('SSRF: internal targets are rejected in the connection test (as with SMTP)', opts, async () => {
   for (const host of ['127.0.0.1', 'localhost', '169.254.169.254']) {
-    await owner.put('/api/einvoice-inbox', { host });
+    assert.equal((await owner.put('/api/einvoice-inbox', { host, password: 'geheim-123' })).status, 200);
     const res = await owner.post('/api/einvoice-inbox/test');
     assert.equal(res.status, 200);
     assert.equal(res.data.data.ok, false);
     assert.match(res.data.data.error, /interne Adresse|gesperrt/);
   }
-  await owner.put('/api/einvoice-inbox', { host: 'example.com' });
+  await owner.put('/api/einvoice-inbox', { host: 'example.com', password: 'geheim-123' });
 });
 
 test('POST /run without an activated mailbox -> 400', opts, async () => {

@@ -16,6 +16,16 @@ Notable changes to Belegbaum. Every version has a tag and a
 - The templates for Unraid and Coolify have fields for the mail server.
 - The PDF of a credit note names the number and date of the invoice it corrects, no longer as the client's order number.
 
+### Changed
+
+- Sign-in, the customer portal, one-time links and the first setup each count failed attempts for themselves, and codes of the second factor are also counted per account.
+- Open links end with what they were based on: a reset link when the address or the password changes, an invitation when the person who sent it leaves the company or
+  loses the rights for it, portal links when the client gets a new password, all one-time links when a backup is restored.
+- With mail confirmation switched on, invitations to new addresses go only through the mail server of the instance (`BELEGBAUM_SMTP_HOST`). The start warns if it is missing.
+- A new SMTP or IMAP host needs the password again. Leaving the field empty keeps the stored one only for the same host. This also applies to the API.
+- Members without the right for clients see on invoices, quotes and projects only the address and contact details of the client, no notes or custom fields. Client prices and group
+  prices also need the right to read products. The same applies to the documents in the archive and the audit export.
+
 ### Fixed
 
 - **Docker Compose: settings in `.env` that never reached the program.** `docker-compose.yml` left out the mail server (`BELEGBAUM_SMTP_*`), so "forgot password"
@@ -29,6 +39,7 @@ Notable changes to Belegbaum. Every version has a tag and a
   company names stay in their place. Archived PDFs are unchanged.
 - PDFs show what the calculation needs: the discount of a single item below its description, and with several VAT rates the net amount for each rate
   (§ 14 Abs. 4 Nr. 7 UStG), including the part without VAT. Quantities and rates in German PDFs have a decimal comma.
+- An invoice that is issued at the same moment as somebody deletes its draft is kept.
 - Documents and payments of the same day keep a fixed order in the client view, the customer portal, the statement of account and the CSV exports.
 
 ## 0.15.0 – beta (2027-01-01)

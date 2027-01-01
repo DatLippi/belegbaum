@@ -6,7 +6,7 @@ const mailer = require('../mailer');
 const { log } = require('../utils');
 const netGuard = require('../netGuard');
 const { SELECTOR, domainOf, checkSender } = require('../senderCheck');
-const { sealText } = require('../secretBox');
+const { passwordForHost } = require('../secretBox');
 const { requireModule, actionFor } = require('../permissions');
 const router = express.Router();
 
@@ -44,15 +44,18 @@ router.put('/settings', async (req, res) => {
   const vals = [];
   for (const f of SMTP_FIELDS) {
     if (b[f] === undefined) continue;
-    if (f === 'smtp_pass' && b[f] === '') continue; // do not overwrite with an empty password
+    if (f === 'smtp_pass') continue; // see below
     if (f === 'smtp_port' && b[f] !== '' && b[f] !== null && !(Number.isInteger(Number(b[f])) && Number(b[f]) >= 1 && Number(b[f]) <= 65535)) {
       return res.status(400).json({ error: 'Invalid SMTP port' });
     }
     cols.push(`${f}=?`);
-    if (f === 'smtp_pass') vals.push(sealText(b[f])); // store only encrypted
-    else vals.push(BOOL_FIELDS.includes(f) ? isTrue(b[f]) : f === 'smtp_port' ? Number(b[f]) || 587 : b[f]);
+    vals.push(BOOL_FIELDS.includes(f) ? isTrue(b[f]) : f === 'smtp_port' ? Number(b[f]) || 587 : b[f]);
   }
-  if (cols.length) await db.run(`UPDATE companies SET ${cols.join(',')} WHERE id=?`, ...vals, req.company.id);
+  await db.tx(async (t) => {
+    const stored = await t.get('SELECT smtp_host AS host, smtp_pass AS password FROM companies WHERE id=? FOR UPDATE', req.company.id);
+    const pass = passwordForHost(stored, { host: b.smtp_host === undefined ? stored.host : b.smtp_host, password: b.smtp_pass });
+    await t.run(`UPDATE companies SET ${[...cols, 'smtp_pass=?'].join(',')} WHERE id=?`, ...vals, pass, req.company.id);
+  });
   res.json({ ok: true });
 });
 

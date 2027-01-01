@@ -5,6 +5,7 @@ const { contentDisposition } = require('../http');
 const db = require('../db');
 const { hashPassword, verifyPassword, denyApiToken, isAdminEmail, bumpTokenVersion, renewSession, MIN_PASSWORD, weakPassword } = require('../auth');
 const { throttle, accountThrottle } = require('../security');
+const { revokeResets } = require('../passwordReset');
 const { normalizeEmail, log, planLockChange, businessToday, addDays, isIsoDate } = require('../utils');
 const { httpError } = require('../errorHandler');
 const { SECRET_FIELDS, withoutSecrets } = require('../redact');
@@ -282,6 +283,7 @@ router.put('/profile', denyApiToken, async (req, res) => {
     req.user.id
   );
   if (nextEmail) {
+    await revokeResets(req.user.id); // such a link is in the previous mailbox
     const updated = await bumpTokenVersion(req.user.id);
     renewSession(res, updated);
     await log(req.company.id, req.user.id, 'user', req.user.id, 'email_changed', `E-Mail-Adresse von ${req.user.email} auf ${nextEmail} geändert`);
@@ -307,6 +309,7 @@ router.put('/password', denyApiToken, async (req, res) => {
   const weak = weakPassword(next, { email: req.user.email });
   if (weak) return res.status(400).json({ error: weak });
   await db.run('UPDATE users SET password_hash=? WHERE id=?', await hashPassword(String(next)), req.user.id);
+  await revokeResets(req.user.id);
   const updated = await bumpTokenVersion(req.user.id);
   renewSession(res, updated);
   await log(req.company.id, req.user.id, 'user', req.user.id, 'password_changed', 'Passwort geändert, andere Sitzungen beendet');

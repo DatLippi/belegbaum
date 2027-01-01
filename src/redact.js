@@ -89,4 +89,31 @@ function clientWithoutSecrets(client) {
   return out;
 }
 
-module.exports = { customerDocument, customerItem, companyForMember, SECRET_FIELDS, CLIENT_SECRET_FIELDS, withoutSecrets, publicCompany, publicClient, clientWithoutSecrets };
+/** What a document or project shows of its client to members without the right for clients. */
+const DOCUMENT_CLIENT_FIELDS = [
+  'id', ...PUBLIC_CLIENT_FIELDS, 'phone', 'currency', 'tax_mode', 'typ', 'kundennummer', 'buyer_reference', 'updated_at',
+];
+
+/**
+ * Document or archive version (`content`) for members without the right for clients: its client is reduced to what the document
+ * needs. Notes, custom fields, source and portal state stay out.
+ */
+function withReducedClient(doc) {
+  if (!doc || typeof doc !== 'object') return doc;
+  const out = { ...doc };
+  if (out.client && typeof out.client === 'object') out.client = pick(out.client, DOCUMENT_CLIENT_FIELDS);
+  if (out.content && typeof out.content === 'object') out.content = withReducedClient(out.content);
+  return out;
+}
+
+/** The same for an answer of the API: its `data`, and `current` of a conflict. */
+function withoutClientRecord(body) {
+  if (!body || typeof body !== 'object') return body;
+  const out = { ...body };
+  for (const key of ['data', 'current']) {
+    if (out[key]) out[key] = Array.isArray(out[key]) ? out[key].map(withReducedClient) : withReducedClient(out[key]);
+  }
+  return out;
+}
+
+module.exports = { withReducedClient, withoutClientRecord, customerDocument, customerItem, companyForMember, SECRET_FIELDS, CLIENT_SECRET_FIELDS, withoutSecrets, publicCompany, publicClient, clientWithoutSecrets };

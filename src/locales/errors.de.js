@@ -403,6 +403,7 @@ const MESSAGES = {
   'Invalid setting: {0}': 'Ungültige Einstellung: {0}',
   'Invalid signature': 'Ungültige Signatur',
   'Invalid SMTP port': 'Ungültiger SMTP-Port',
+  'The stored password belongs to another server. Please enter the password for the new server.': 'Das gespeicherte Passwort gehört zu einem anderen Server. Bitte gib das Passwort für den neuen Server ein.',
   'Invalid status': 'Ungültiger Status',
   'Invalid status – allowed: {0}': 'Ungültiger Status – erlaubt: {0}',
   'Invalid subject': 'Ungültiger Betreff',

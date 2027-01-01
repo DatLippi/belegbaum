@@ -1769,7 +1769,7 @@ paths['/api/einvoice-inbox'] = {
     summary: 'Set up/change the e-invoice mailbox',
     description:
       'One IMAP mailbox per company from which the scheduler regularly fetches new mails with an XRechnung XML or ZUGFeRD PDF attachment and records them as ' +
-      'an expense like an upload (`src/expenseEinvoice.js`). An empty password leaves the stored one unchanged; encrypted via `src/secretBox.js`. ' +
+      'an expense like an upload (`src/expenseEinvoice.js`). An empty password leaves the stored one unchanged as long as the host stays the same; a new host needs the password again (400). It is encrypted via `src/secretBox.js`. ' +
       'With `receipt_drafts`, PDFs and pictures without an e-invoice become a draft (`/api/expenses/drafts`). ' +
       'Mails without a suitable attachment are skipped; mails WITH an attachment that cannot be read or posted are listed in `recent_failures`.',
     requestBody: jsonBody(
@@ -1781,7 +1781,7 @@ paths['/api/einvoice-inbox'] = {
           port: { type: 'integer', minimum: 1, maximum: 65535 },
           secure: { type: 'boolean', description: 'TLS on connect (port 993); off = STARTTLS (port 143) if the server offers it' },
           username: { type: 'string' },
-          password: { type: 'string', description: 'Empty = stored password unchanged' },
+          password: { type: 'string', description: 'Empty = stored password unchanged (only for the same host)' },
           folder: { type: 'string', description: 'Default INBOX' },
           receipt_drafts: { type: 'boolean', description: 'Take over PDFs and pictures as drafts; on for a new mailbox' },
         },
@@ -3581,7 +3581,12 @@ crud('/api/text-snippets', 'Text snippets', { input: 'TextSnippetInput', model: 
 /* --- Email --- */
 paths['/api/email/settings'] = {
   get: { tags: ['E-Mail'], summary: 'Read the SMTP settings', responses: { 200: out('OK') } },
-  put: { tags: ['E-Mail'], summary: 'Save the SMTP settings', responses: { 200: out('OK') } },
+  put: {
+    tags: ['E-Mail'],
+    summary: 'Save the SMTP settings',
+    description: 'An empty password leaves the stored one unchanged as long as the host stays the same; a new host needs the password again.',
+    responses: { 200: out('OK'), 400: ERR('The new host needs its password') },
+  },
 };
 paths['/api/email/templates'] = {
   get: { tags: ['E-Mail'], summary: 'Templates incl. the default', responses: { 200: out('OK') } },

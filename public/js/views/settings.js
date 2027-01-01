@@ -668,7 +668,11 @@ async function renderEmail(body, ctx) {
     const data = formToObject(e.target);
     data.smtp_secure = e.target.querySelector('[name=smtp_secure]').checked;
     data.track_email_opens = e.target.querySelector('[name=track_email_opens]').checked;
-    await api.put('/email/settings', data);
+    try {
+      await api.put('/email/settings', data);
+    } catch (err) {
+      return toast(err.message, 'error');
+    }
     toast(at('settings.email.toast.saved'), 'success');
     renderEmail(body, ctx);
   };

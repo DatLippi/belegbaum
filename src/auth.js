@@ -10,6 +10,7 @@ const permissions = require('./permissions');
 const { normalizeEmail } = require('./utils');
 const { setCookie, readCookie } = require('./sessionCookies');
 const demoMode = require('./demoMode');
+const { withoutClientRecord } = require('./redact');
 
 const JWT_SECRET = process.env.BELEGBAUM_SECRET || 'belegbaum-dev-secret-change-me';
 const COOKIE = 'belegbaum_token';
@@ -357,6 +358,10 @@ async function attachRole(req, res, next) {
     // Restricted API token: at most its own rights
     req.permissions = permissions.restrict(permissions.resolve(role, overrides), req.apiTokenScopes);
     req.can = (mod, action = 'read') => permissions.can(req.permissions, mod, action);
+    if (!req.can('clients')) {
+      const json = res.json.bind(res);
+      res.json = (body) => json(withoutClientRecord(body));
+    }
     next();
   } catch (e) {
     next(e);

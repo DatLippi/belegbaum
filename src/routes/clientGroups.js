@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../db');
 const { round, log } = require('../utils');
 const { assertOwned } = require('../ownership');
+const { requireModule } = require('../permissions');
 const { assertPriceChangeAllowed } = require('../pricing');
 const router = express.Router();
 
@@ -54,7 +55,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 /** Product prices for the whole group. */
-router.get('/:id/prices', async (req, res) => {
+router.get('/:id/prices', requireModule('products', 'read'), async (req, res) => {
   const g = await db.get('SELECT id FROM client_groups WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!g) return res.status(404).json({ error: 'Client group not found' });
   const rows = await db.all(

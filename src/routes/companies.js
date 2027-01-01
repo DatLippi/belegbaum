@@ -89,8 +89,8 @@ function parseOverrides(value) {
   return r.value;
 }
 
-async function ownerCount(companyId) {
-  return Number((await db.get("SELECT COUNT(*) AS n FROM company_users WHERE company_id=? AND role='owner'", companyId)).n);
+async function ownerCount(companyId, t) {
+  return Number((await t.get("SELECT COUNT(*) AS n FROM company_users WHERE company_id=? AND role='owner'", companyId)).n);
 }
 
 const memberView = (row) => ({
@@ -160,6 +160,9 @@ router.delete('/invites/:id', requireTeamAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Open invitations of a person who may no longer invite for the role end with that right. */
+const revokeInvitesBy = (t, companyId, userId) => t.run('DELETE FROM company_invites WHERE company_id=? AND invited_by=? AND accepted_at IS NULL', companyId, userId);
+
 router.put('/users/:userId', requireTeamAdmin, async (req, res) => {
   const b = req.body || {};
   const target = await db.get(
@@ -178,12 +181,15 @@ router.put('/users/:userId', requireTeamAdmin, async (req, res) => {
   if (role === 'owner' && target.role !== 'owner' && !isOwnerCaller) {
     throw httpError(403, 'Only owners (not via API token) can assign the “owner” role.');
   }
-  if (target.role === 'owner' && role !== 'owner' && (await ownerCount(req.company.id)) <= 1) {
-    return res.status(400).json({ error: 'The last owner cannot be downgraded.' });
-  }
   let overrides = Object.prototype.hasOwnProperty.call(b, 'permissions') ? parseOverrides(b.permissions) : target.permissions || null;
   if (permissions.isFullRole(role)) overrides = null; // owner/admin always have all rights
-  await db.run('UPDATE company_users SET role=?, permissions=? WHERE id=?', role, overrides ? JSON.stringify(overrides) : null, target.id);
+  await db.tx(async (t) => {
+    // Lock the company row: two owners who downgrade each other at the same time never leave the company without one
+    await t.get('SELECT id FROM companies WHERE id=? FOR UPDATE', req.company.id);
+    if (target.role === 'owner' && role !== 'owner' && (await ownerCount(req.company.id, t)) <= 1) throw httpError(400, 'The last owner cannot be downgraded.');
+    await t.run('UPDATE company_users SET role=?, permissions=? WHERE id=?', role, overrides ? JSON.stringify(overrides) : null, target.id);
+    if (role !== target.role && role !== 'owner') await revokeInvitesBy(t, req.company.id, target.user_id);
+  });
   const changes = [];
   if (role !== target.role) changes.push(`Rolle ${target.role} → ${role}`);
   if (JSON.stringify(overrides || null) !== JSON.stringify(target.permissions || null)) {
@@ -208,9 +214,9 @@ router.delete('/users/:userId', requireTeamAdmin, async (req, res) => {
     // Lock the company row: two simultaneous removals never leave the company without an owner
     await t.get('SELECT id FROM companies WHERE id=? FOR UPDATE', req.company.id);
     if (target.role === 'owner') {
-      const owners = await t.get("SELECT COUNT(*)::int AS n FROM company_users WHERE company_id=? AND role='owner'", req.company.id);
-      if (owners.n <= 1) throw httpError(400, 'The last owner cannot be removed.');
+      if ((await ownerCount(req.company.id, t)) <= 1) throw httpError(400, 'The last owner cannot be removed.');
     }
+    await revokeInvitesBy(t, req.company.id, target.user_id);
     await t.run('DELETE FROM company_users WHERE id=?', target.id);
     await t.run('UPDATE tasks SET assigned_user_id=NULL WHERE company_id=? AND assigned_user_id=?', req.company.id, target.user_id);
     // Remove their API tokens of this company – otherwise they would become valid again if the person is added again

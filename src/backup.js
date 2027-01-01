@@ -658,6 +658,18 @@ async function readRestoreLog(limit = 50) {
   return entries;
 }
 
+/** Ends all open one-time links, invitations and requests. Without migrations (rollback) a table may not exist yet. */
+async function endOneTimeLinks() {
+  for (const [table, sql] of [
+    ['user_tokens', 'UPDATE user_tokens SET used_at = now() WHERE used_at IS NULL'],
+    ['portal_login_tokens', 'UPDATE portal_login_tokens SET used_at = now() WHERE used_at IS NULL'],
+    ['company_invites', 'DELETE FROM company_invites WHERE accepted_at IS NULL'],
+    ['passkey_challenges', 'DELETE FROM passkey_challenges'],
+  ]) {
+    if ((await db.get('SELECT to_regclass(?) IS NOT NULL AS found', table)).found) await db.run(sql);
+  }
+}
+
 /**
  * Restores the entire instance from an archive.
  * `migrate: false` (only `scripts/maintenance.js rollback`): leave the state of the backup as it is – the way back to the
@@ -705,6 +717,8 @@ async function restoreBackup({ archivePath, label, userId = null, migrate = true
       // portal clients) → end all sessions; everyone signs in again with the state of the backup.
       await db.run('UPDATE users SET token_version = token_version + 1');
       await db.run('UPDATE clients SET portal_token_version = portal_token_version + 1');
+      // The same goes for one-time links that were used or revoked after the backup
+      await endOneTimeLinks();
       const uploads = await copyFlatFiles(path.join(staging, 'uploads'), uploadDir());
 
       // Document the restore itself in the GoBD chain of every company and verify the chain.

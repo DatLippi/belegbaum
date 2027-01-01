@@ -7,6 +7,7 @@ const path = require('path');
 const db = require('../db');
 const archive = require('../archive');
 const { forbidden } = require('../permissions');
+const { withReducedClient } = require('../redact');
 const { receiptType } = require('../expenseReceipts');
 const { translateError } = require('../errorMessages');
 const router = express.Router();
@@ -130,7 +131,9 @@ router.get('/export', async (req, res) => {
     chain,
     cash_book: cashEntries,
     asset_register: assets,
-    archive: docs,
+    archive: req.can('clients', 'read') ? docs : docs.map(withReducedClient),
+    // without the right for clients their records in the documents are reduced, so the content hash cannot be recalculated from them
+    clients_reduced: !req.can('clients', 'read'),
     // document types without a read right are missing from the export
     archive_omitted: Object.keys(ARCHIVE_MODULE).filter((e) => !readable.includes(e)),
   };

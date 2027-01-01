@@ -15,7 +15,7 @@ const { acceptQuote, getInvoiceForEinvoice } = require('../documents');
 const payments = require('../payments');
 const onlinePayments = require('../onlinePayments');
 const webhooks = require('../webhooks');
-const { throttle, loginThrottle, recordLoginFailure, clearLoginFailure } = require('../security');
+const { throttle, portalThrottle, linkThrottle, recordLoginFailure, clearLoginFailure, checkSecondFactor } = require('../security');
 const { rateLimit, contentDisposition, limitKeyIp } = require('../http');
 const portalLogin = require('../portalLogin');
 const { weakPassword, hashPassword, verifyPassword } = require('../auth');
@@ -65,7 +65,9 @@ async function secondFactorOk(req, res, client, code) {
     res.json({ totp_required: true });
     return false;
   }
-  if (!(await consumePortalTotp(client, code))) {
+  const ok = await checkSecondFactor(res, `client:${client.id}`, () => consumePortalTotp(client, code));
+  if (ok === null) return false;
+  if (!ok) {
     recordLoginFailure(req);
     res.status(401).json({ error: 'Invalid two-factor code.', totp_required: true });
     return false;
@@ -100,7 +102,7 @@ function renewSession(res, client) {
  * All clients with active portal access are checked; if the password matches several, the client
  * selects the company and signs in again with `client_id` (the password is checked again).
  */
-router.post('/login', loginThrottle, async (req, res) => {
+router.post('/login', portalThrottle, async (req, res) => {
   const { email, password, client_id: clientId, code } = req.body || {};
   // With a company selected (client_id) check only this one candidate; otherwise at most 10 (one bcrypt comparison
   // each)
@@ -163,7 +165,7 @@ router.post('/link-info', async (req, res) => {
  * Redeem a sign-in link – only via POST: the frontend route `#/portal/magic/<token>` shows a button first,
  * so that link scanners in mail programs do not use up the one-time link.
  */
-router.post('/magic-link/consume', loginThrottle, async (req, res) => {
+router.post('/magic-link/consume', linkThrottle, async (req, res) => {
   const { token, code } = req.body || {};
   const found = await portalLogin.findToken(token, 'magic');
   if (!found) return res.status(400).json({ error: LINK_INVALID });
@@ -174,7 +176,7 @@ router.post('/magic-link/consume', loginThrottle, async (req, res) => {
 });
 
 /** Accept an invitation: set a password, use up the token and sign in. */
-router.post('/invite/accept', loginThrottle, async (req, res) => {
+router.post('/invite/accept', linkThrottle, async (req, res) => {
   const { token, password, code } = req.body || {};
   if (String(password || '').length < MIN_PASSWORD) {
     return res.status(400).json({ error: `The password must have at least ${MIN_PASSWORD} characters.` });
@@ -192,6 +194,7 @@ router.post('/invite/accept', loginThrottle, async (req, res) => {
     await hashPassword(String(password)),
     found.client.id
   );
+  await portalLogin.revokeTokens(client.id);
   await log(client.company_id, null, 'client', client.id, 'portal_invite_accepted', `Portal-Einladung angenommen von ${client.name}`);
   res.json(await startSession(res, client));
 });
@@ -251,6 +254,7 @@ router.post('/password', requirePortalAuth, async (req, res) => {
     await hashPassword(String(next)),
     c.id
   );
+  await portalLogin.revokeTokens(c.id);
   await log(c.company_id, null, 'client', c.id, 'portal_password', `Kundenportal: Passwort von ${c.name} geändert`);
   renewSession(res, updated);
   res.json({ ok: true });
@@ -272,11 +276,18 @@ router.post('/2fa/enable', requirePortalAuth, async (req, res) => {
   const c = req.portalClient;
   if (c.portal_totp_enabled) return res.status(400).json({ error: 'Two-factor sign-in is already active.' });
   if (!c.portal_totp_secret) return res.status(400).json({ error: 'Please start the setup first.' });
+  const key = accountThrottle(req, res);
+  if (!key) return;
   // If a password is set, confirm it (a hijacked session should not lock the client out)
   if (c.portal_password_hash && !(await verifyPassword(String((req.body || {}).password || ''), c.portal_password_hash))) {
+    throttle.fail(key);
     return res.status(400).json({ error: 'Please enter your password to confirm.' });
   }
-  if (!(await consumePortalTotp(c, (req.body || {}).code))) return res.status(400).json({ error: 'The code is invalid.' });
+  if (!(await consumePortalTotp(c, (req.body || {}).code))) {
+    throttle.fail(key);
+    return res.status(400).json({ error: 'The code is invalid.' });
+  }
+  throttle.reset(key);
   const updated = await db.get(
     'UPDATE clients SET portal_totp_enabled=true, portal_token_version=portal_token_version+1 WHERE id=? RETURNING *',
     c.id

@@ -63,12 +63,6 @@ async function markInvoicePaid(company, userId, invoiceId, { date, method }) {
   });
 }
 
-/** Before a deletion: check the deposit rules and release the deposits of a final invoice again (returns: released IDs). */
-async function releaseDepositsFor(company, inv) {
-  await docs.assertDepositNotApplied(company.id, inv);
-  return docs.releaseDeposits(company.id, inv.id);
-}
-
 const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number} aufgehoben (Schlussrechnung ${inv.number} storniert/gelöscht)`;
 
 /**
@@ -93,6 +87,7 @@ async function assertCancellable(t, inv, status) {
  */
 const setStatus = (company, id, status) => db.tx(async (t) => {
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
+  if (!inv) throw httpError(404, 'Invoice not found');
   await assertStatusAllowed(t, inv, status);
   await assertCancellable(t, inv, status);
   await t.run(
@@ -283,13 +278,9 @@ router.post('/bulk', async (req, res) => {
         if (!r.ok) throw httpError(400, r.error);
         if (inv.status === 'draft') issued = issuedDetails(inv, req.company);
       } else {
-        if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
-        const released = await releaseDepositsFor(req.company, inv);
-        // Do not delete without a deletion note in the archive (GoBD) – errors abort
-        await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
-        await db.run('DELETE FROM invoices WHERE id=?', id);
-        await log(req.company.id, req.user.id, 'invoice', id, 'deleted', `Rechnung ${inv.number} gelöscht (Sammelaktion)`);
-        await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
+        const done = await docs.deleteDraftInvoice(req.company, id, req.user.id, (d) => `Rechnung ${d.number} gelöscht (Sammelaktion)`);
+        if (!done) throw new Error('not found');
+        await docs.recordDepositChange(req.company, req.user.id, done.released, releasedMessage(inv));
       }
       results.succeeded += 1;
       results.items.push({ id, number: inv.number, ok: true, ...issued });
@@ -386,17 +377,10 @@ router.put('/:id/exchange-rate', async (req, res) => {
 });
 
 router.delete('/:id', async (req, res) => {
-  const inv = await docs.getInvoice(req.company.id, req.params.id);
-  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-  // Delete only drafts; issued invoices are cancelled (GoBD: documents are kept)
-  if (inv.status !== 'draft') return res.status(409).json({ error: 'Issued invoices cannot be deleted – please cancel them (GoBD).' });
-  assertPeriodOpen(req.company, inv.invoice_date);
-  const released = await releaseDepositsFor(req.company, inv);
-  // Do not delete without a deletion note in the archive (GoBD) – errors abort
-  await archive.archiveDeletion(req.company, 'invoice', inv, req.user.id);
-  await db.run('DELETE FROM invoices WHERE id=?', inv.id);
-  await log(req.company.id, req.user.id, 'invoice', inv.id, 'deleted', `Rechnung ${inv.number} gelöscht`);
-  await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
+  // Only drafts; issued invoices are cancelled (GoBD: documents are kept)
+  const done = await docs.deleteDraftInvoice(req.company, req.params.id, req.user.id, (inv) => `Rechnung ${inv.number} gelöscht`);
+  if (!done) return res.status(404).json({ error: 'Invoice not found' });
+  await docs.recordDepositChange(req.company, req.user.id, done.released, releasedMessage(done.inv));
   res.json({ ok: true });
 });
 

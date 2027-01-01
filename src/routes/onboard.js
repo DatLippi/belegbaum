@@ -238,13 +238,13 @@ router.delete('/demo-data', requireAuth, requireDemoRights, async (req, res) => 
   };
 
   for (const id of await demoIds(company.id, 'invoice')) {
-    const inv = await docs.getInvoice(company.id, id);
-    if (!inv) { await forget('invoice', id); continue; }
-    if (inv.status !== 'draft' || !isOpen(inv.invoice_date)) { kept++; continue; }
-    // Do not delete without a deletion note in the archive (GoBD) – errors abort
-    await archive.archiveDeletion(company, 'invoice', inv, req.user.id);
-    await db.run('DELETE FROM invoices WHERE id=? AND company_id=?', inv.id, company.id);
-    await log(company.id, req.user.id, 'invoice', inv.id, 'deleted', `Beispielrechnung ${inv.number} gelöscht`);
+    try {
+      await docs.deleteDraftInvoice(company, id, req.user.id, (inv) => `Beispielrechnung ${inv.number} gelöscht`);
+    } catch (e) {
+      // Issued in the meantime, or in a locked period
+      if (e && (e.status === 409 || e.status === 423)) { kept++; continue; }
+      throw e;
+    }
     await forget('invoice', id);
   }
 
