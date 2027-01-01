@@ -6,6 +6,15 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.16.0 – beta (2027-01-01)
+
+### Before you update
+
+- **Docker Compose: look through your `.env`.** Entries that had no effect so far now apply. Check `BELEGBAUM_SMTP_*`, `BELEGBAUM_REGISTRATION_VERIFY`,
+  `BELEGBAUM_SCHEDULER`, the limits, and above all `BELEGBAUM_UPDATE_ON_START`: with `0` this update would run without its check and its backup.
+- With a mail server in `.env`, new accounts have to confirm their address. Existing accounts are not affected.
+- After the update, a change of the SMTP or IMAP host needs the password again, also through the API.
+
 ### Added
 
 - **More mandatory details are checked before issuing:** the company name, the VAT IDs of both sides for EU supplies and for reverse charge with clients in other EU countries
@@ -37,8 +46,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 - Saving an invoice at the same moment as somebody cancels it no longer undoes the cancellation.
 - **Docker Compose: settings in `.env` that never reached the program.** `docker-compose.yml` left out the mail server (`BELEGBAUM_SMTP_*`), so "forgot password"
   stayed off and no system mail was sent, and also the feedback settings, the setup code, the login lock, most limits and the background jobs. They now apply after
-  `git pull` and `docker compose up -d`. **Look through your `.env` first:** entries without effect so far now count, and with a mail server new accounts
-  have to confirm their address. Put a password with `$` or `#` in single quotes.
+  `git pull` and `docker compose up -d`. Put a password with `$` or `#` in single quotes.
 - The first account created with the setup code no longer has to confirm its address by mail. With a mistyped mail server nobody could sign in any more.
 - System mails that fail are in the server log with the reason, and the start warns if the sender address is missing.
 - **PDFs with many items or long texts:** the table header is repeated on every page, number, quantity and amount stand at the beginning of their item even if its

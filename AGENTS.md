@@ -235,7 +235,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## Releases
 
 1. In a pull request: raise `version` (`npm version <x.y.z> --no-git-tag-version`), move the entries under "Unreleased" in
-   `CHANGELOG.md` to a heading with version and date, adjust the version in the README and its translations.
+   `CHANGELOG.md` to a heading with version and date, adjust the version in `deploy/synology/example.env`. The READMEs name
+   no version; the badge shows the latest release.
 2. After the merge: `gh release create v<x.y.z> --target main --notes-file <file>`. The tag starts
    `.github/workflows/image.yml`, which tries the image on an empty system and publishes it.
 3. Wait for `.github/workflows/published-image.yml`: it loads the published image without signing in and uses it on amd64
