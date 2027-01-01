@@ -1,8 +1,9 @@
 name: Installation
 
 # Installs Belegbaum on an empty system exactly as described and uses it: first account, invoice, PDF, backup, restart.
-# `compose` runs the commands from the README, `host` the setup for a server of one's own, `templates` the files for
-# Synology, Unraid and Coolify with plain Docker (the devices and their interfaces are not covered).
+# `compose` runs the commands from the README, `host` the setup for a server of one's own, `offsite` its encrypted backup at a
+# second place up to the restore on an empty server, `templates` the files for Synology, Unraid and Coolify with plain Docker
+# (the devices and their interfaces are not covered).
 # Not a required check: with a path filter it would stay pending on other pull requests (AGENTS.md, "Tests").
 on:
   pull_request:
@@ -17,6 +18,8 @@ on:
       - scripts/docker-*.sh
       - scripts/db-app-role.sql
       - scripts/install-check.mjs
+      - scripts/maintenance.js
+      - src/restoreDrill.js
       - scripts/unraid-run.mjs
       - docs/nas-coolify.md
       - src/migrations/**
@@ -110,6 +113,112 @@ jobs:
         run: |
           sudo docker logs --tail 100 belegbaum-invoices || true
           sudo docker logs --tail 50 belegbaum-proxy || true
+
+  # The second place is an SFTP account on the runner itself, reached from the containers like any other server
+  offsite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ADDRESS: invoices.localhost
+      NODE_TLS_REJECT_UNAUTHORIZED: '0'
+      PLACE: sftp://keeper@172.17.0.1//home/keeper/belegbaum
+      STATUS: /srv/belegbaum/instanzen/invoices/data/backups/offsite-status.json
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Server with an invoice, and an SFTP account
+        run: |
+          echo "127.0.0.1 $ADDRESS" | sudo tee -a /etc/hosts
+          sudo deploy/belegbaum-host setup "$ADDRESS" admin@example.org
+          code=$(sudo deploy/belegbaum-host setup-code invoices | sed -n 's/^ *Setup code: //p')
+          node scripts/install-check.mjs first "https://$ADDRESS" "$code" > "$RUNNER_TEMP/account.json"
+          sudo useradd --create-home keeper
+          sudo systemctl start ssh
+          cat > "$RUNNER_TEMP/allow.sh" <<'EOF'
+          # First call of `offsite setup`: it prints the public key and stops
+          if sudo deploy/belegbaum-host offsite setup "$PLACE" | tee "$RUNNER_TEMP/setup.txt"; then exit 1; fi
+          grep '^ssh-ed25519 ' "$RUNNER_TEMP/setup.txt" | sudo install -D -o keeper -g keeper -m 600 /dev/stdin /home/keeper/.ssh/authorized_keys
+          sudo chown keeper:keeper /home/keeper/.ssh
+          sudo chmod 700 /home/keeper/.ssh
+          EOF
+
+      - name: Set up the second place
+        run: |
+          bash -eo pipefail "$RUNNER_TEMP/allow.sh"
+          sudo deploy/belegbaum-host seal invoices --json | jq .firmen > "$RUNNER_TEMP/seal-before.json"
+          sudo deploy/belegbaum-host offsite setup "$PLACE" </dev/null
+          sudo jq -e '.backup.ok_at != "" and .test.ok_at != "" and .backup.failed_at == "" and .test.failed_at == ""' "$STATUS"
+          systemctl is-enabled belegbaum-offsite-backup.timer belegbaum-offsite-test.timer
+          sudo deploy/belegbaum-host offsite key | grep -oE '([0-9a-f]{4}-){7}[0-9a-f]{4}' > "$RUNNER_TEMP/key"
+
+      - name: The jobs of the timers run, and the instance stays as it was
+        run: |
+          sudo systemctl start belegbaum-offsite-backup.service belegbaum-offsite-test.service
+          sudo deploy/belegbaum-host offsite status
+          sudo deploy/belegbaum-host offsite list invoices
+          sudo deploy/belegbaum-host seal invoices --json | jq .firmen | diff "$RUNNER_TEMP/seal-before.json" -
+          [ -z "$(docker ps -aq --filter name=offsite-test)$(docker volume ls -q --filter name=offsite-test)" ]
+
+      - name: At the second place, nothing can be read
+        run: |
+          [ "$(sudo find /home/keeper/belegbaum/data -type f | wc -l)" -gt 0 ]
+          if sudo grep -rqaE 'Example GmbH|PGDMP|BELEGBAUM_SECRET' /home/keeper/belegbaum; then exit 1; fi
+
+      - name: A wrong key is reported
+        run: |
+          echo 0000-0000-0000-0000-0000-0000-0000-0000 | sudo tee /srv/belegbaum/offsite/key
+          if sudo deploy/belegbaum-host offsite test; then exit 1; fi
+          if sudo deploy/belegbaum-host offsite backup; then exit 1; fi
+          sudo jq -e '.test.reason == "key" and .backup.reason == "key"' "$STATUS"
+          sudo cp "$RUNNER_TEMP/key" /srv/belegbaum/offsite/key
+
+      - name: A damaged backup is reported
+        run: |
+          sudo cp -a /home/keeper/belegbaum "$RUNNER_TEMP/intact"
+          # 16 bytes in the middle of every data file
+          sudo find /home/keeper/belegbaum/data -type f -exec sh -c '
+            for f; do chmod u+w "$f"; head -c 16 /dev/urandom | dd of="$f" bs=1 seek=$(($(stat -c %s "$f") / 2)) conv=notrunc status=none; done' sh {} +
+          if sudo deploy/belegbaum-host offsite test; then exit 1; fi
+          sudo jq -e '.test.reason == "failed" and .test.failed_at != ""' "$STATUS"
+          sudo rm -rf /home/keeper/belegbaum
+          sudo mv "$RUNNER_TEMP/intact" /home/keeper/belegbaum
+          sudo deploy/belegbaum-host offsite backup
+          sudo deploy/belegbaum-host offsite test
+          sudo jq -e '.test.failed_at == "" and .backup.failed_at == ""' "$STATUS"
+
+      - name: The server is lost
+        run: |
+          docker rm -fv $(docker ps -aq)
+          docker network prune -f
+          docker volume prune -af
+          sudo systemctl disable --now belegbaum-offsite-backup.timer belegbaum-offsite-test.timer
+          sudo rm -rf /srv/belegbaum /etc/systemd/system/belegbaum-offsite-*
+
+      - name: New server, with nothing but the backup and the key
+        run: |
+          sudo deploy/belegbaum-host proxy admin@example.org
+          bash -eo pipefail "$RUNNER_TEMP/allow.sh"
+          if echo 1111-1111 | sudo deploy/belegbaum-host offsite setup "$PLACE"; then exit 1; fi
+          sudo deploy/belegbaum-host offsite setup "$PLACE" < "$RUNNER_TEMP/key"
+          sudo deploy/belegbaum-host offsite restore invoices
+          node scripts/install-check.mjs restored "https://$ADDRESS" "$(cat "$RUNNER_TEMP/account.json")"
+          sudo deploy/belegbaum-host check invoices
+          sudo deploy/belegbaum-host seal invoices --json | jq .firmen | diff "$RUNNER_TEMP/seal-before.json" -
+          answer=$(docker exec belegbaum-invoices-db-1 psql -U belegbaum -d belegbaum -tAc \
+            "SELECT r.rolname, r.rolsuper FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid='invoices'::regclass")
+          echo "$answer"; [ "$answer" = "belegbaum_app|f" ]
+
+      - name: The new server goes on with the backups
+        run: |
+          sudo deploy/belegbaum-host offsite backup
+          sudo deploy/belegbaum-host offsite test
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sudo docker ps -a || true
+          sudo docker logs --tail 100 belegbaum-invoices || true
+          sudo journalctl -n 100 --no-pager -u 'belegbaum-offsite-*' -u ssh || true
 
   templates:
     runs-on: ubuntu-latest

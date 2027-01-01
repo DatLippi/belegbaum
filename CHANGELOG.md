@@ -8,6 +8,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- **Encrypted backup at a second place, tested every week.** On a server of your own, `deploy/belegbaum-host offsite setup <place>` backs up database, attachments and
+  settings of every instance each night, to any server with SSH, S3 storage, a restic REST server or a mounted drive. Every Sunday it restores the latest backup into a
+  throwaway database and checks the hash chain and the archive there. If a backup or a test fails or is overdue, or the key does not fit, the instance admins are told.
+  `offsite restore` brings an instance back on a new server with nothing but the backup and the key. Keep that key outside the server:
+  [`docs/selbst-hosten.md`](docs/selbst-hosten.md#sicherung-an-einen-zweiten-ort) (German).
 - **Firefox and the engine of Safari are checked with every change.** Ten journeys, from creating the account to the client who opens the invoice in the portal,
   run automatically in Firefox and WebKit: on desktop and phone width, with the browser set to German and to English (`npm run test:browsers`). WebKit
   on Linux is not Safari on an iPhone; what remains untested is in [`docs/betrieb.md`](docs/betrieb.md#kompatibilität) (German).

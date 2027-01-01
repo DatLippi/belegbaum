@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:aece640e66f6 -->
+<!-- translated-from: README.md sha256:8b76a9528302 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -136,7 +136,8 @@ Todos los ajustes son variables de entorno: [`.env.example`](.env.example) es la
 guardados. Establece `BELEGBAUM_REGISTRATION=closed` cuando ya existan todas las cuentas.
 
 Las copias de seguridad se hacen de forma automática en Compose (cada 24 horas) o en *Settings → Backups*. Guarda una copia
-cifrada en otro lugar.
+cifrada en otro lugar: en tu propio servidor, `deploy/belegbaum-host offsite setup <lugar>` lo hace cada noche y prueba la restauración cada
+semana.
 
 ```bash
 git pull && docker compose pull belegbaum && docker compose up -d     # Docker Compose

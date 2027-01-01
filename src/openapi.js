@@ -933,7 +933,7 @@ paths['/api/health/alerts'] = {
     summary: 'Open faults, for monitoring from outside',
     description:
       'Answers 200 only if the installation watches itself and no fault is open, otherwise 503. `status`: `ok`, `fault` (kinds in `faults`: `backup`, `jobs`, `disk`, ' +
-      '`chain`, `mail`, `company_mail`), `stale` (the checks have stopped), `off` (switched off, or background jobs off) or `unavailable` (no database). ' +
+      '`chain`, `mail`, `company_mail`, `offsite`, `offsite_test`), `stale` (the checks have stopped), `off` (switched off, or background jobs off) or `unavailable` (no database). ' +
       'Authentication with `Authorization: Bearer <BELEGBAUM_METRICS_TOKEN>`. During a restore it answers 503 like the rest of the API.',
     security: [],
     responses: { 200: out('No open fault: { status, faults, last_check_at }'), 401: ERR('Token missing or wrong'), 404: ERR('Disabled'), 503: { description: 'Open fault, or the state is unknown: { status, faults, last_check_at }' } },

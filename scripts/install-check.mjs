@@ -5,21 +5,23 @@
  *
  * Usage: node scripts/install-check.mjs first <url> [setup-code]   on an empty instance; prints the sign-in as JSON
  *        node scripts/install-check.mjs again <url> <json>         after a restart: the data is still there
+ *        node scripts/install-check.mjs restored <url> <json>      on a new server: as `again`, without the app's own backups
  */
 const [mode, base, extra = ''] = process.argv.slice(2);
-if (!['first', 'again'].includes(mode) || !base) {
-  console.error('Usage: install-check.mjs first <url> [setup-code] | again <url> <json>');
+if (!['first', 'again', 'restored'].includes(mode) || !base) {
+  console.error('Usage: install-check.mjs first <url> [setup-code] | again|restored <url> <json>');
   process.exit(2);
 }
 const api = `${base.replace(/\/+$/, '')}/api`;
 let token = '';
+const ATTACHMENT = 'Signed contract';
 
 /** Request with the expected status; anything else ends the check with the answer of the server. */
-async function call(method, path, { body, status = 200, raw = false } = {}) {
+async function call(method, path, { body, form, status = 200, raw = false } = {}) {
   const res = await fetch(api + path, {
     method,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    body: form || (body ? JSON.stringify(body) : undefined),
   });
   const bytes = Buffer.from(await res.arrayBuffer());
   if (res.status !== status) throw new Error(`${method} ${path}: expected ${status}, got ${res.status} ${bytes.toString('utf8').slice(0, 300)}`);
@@ -64,16 +66,27 @@ if (mode === 'first') {
   if (Number(invoice.total) !== 119) throw new Error(`Invoice total ${invoice.total} instead of 119`);
   done('client and invoice');
   await pdfAndChain(invoice.id);
+  const form = new FormData();
+  form.set('entity', 'client');
+  form.set('entity_id', String(client.id));
+  form.set('file', new Blob([ATTACHMENT], { type: 'text/plain' }), 'contract.txt');
+  const attachment = (await call('POST', '/attachments', { form, status: 201 })).data;
+  done('attachment');
   // Needs pg_dump in the image that matches the database, and a data folder the application may write to
   await call('POST', '/backups', { body: {}, status: 201 });
   if (!(await call('GET', '/backups')).data.length) throw new Error('The backup is not in the list');
   done('backup by the instance admin');
-  console.log(JSON.stringify({ email, password, invoice: invoice.id }));
+  console.log(JSON.stringify({ email, password, invoice: invoice.id, attachment: attachment.id }));
 } else {
-  const { email, password, invoice } = JSON.parse(extra);
+  const { email, password, invoice, attachment } = JSON.parse(extra);
   token = (await call('POST', '/auth/login', { body: { email, password } })).token;
   done('sign-in with the account from before');
   await pdfAndChain(invoice);
-  if (!(await call('GET', '/backups')).data.length) throw new Error('The backup is gone');
-  done('backup still there');
+  const file = await call('GET', `/attachments/${attachment}/download`, { raw: true });
+  if (file.toString('utf8') !== ATTACHMENT) throw new Error('The attachment has changed');
+  done('attachment still there');
+  if (mode === 'again') {
+    if (!(await call('GET', '/backups')).data.length) throw new Error('The backup is gone');
+    done('backup still there');
+  }
 }

@@ -215,13 +215,23 @@ export const exceptions = [
     reason: 'former German names of scripts, commands, options and settings, which keep working (test/oldNames.test.js)',
   },
   {
-    files: ['deploy/belegbaum-host', 'deploy/instance*.compose.yml', 'scripts/maintenance.js'],
+    files: ['deploy/belegbaum-host', 'deploy/offsite.sh', 'deploy/instance*.compose.yml', 'scripts/maintenance.js'],
     words: [
       'angehalten', 'anlegen', 'bauen', 'einrichten', 'einrichtungscode', 'hilfe', 'hinweis', 'instanz', 'instanzen', 'konto',
       'letzter', 'liste', 'loeschen', 'lokal', 'protokoll', 'pruefen', 'rueckweg', 'sicherung', 'sicherungen', 'siegel',
       'sperrhinweis', 'veraendert', 'vergleiche', 'vermerken', 'vorher', 'wartung', 'zurueck',
     ],
     reason: 'folders, files and image tags on existing servers, and the former German commands, options and settings',
+  },
+  {
+    files: ['deploy/offsite.sh'],
+    words: ['selbst'],
+    reason: 'the German guide docs/selbst-hosten.md',
+  },
+  {
+    files: ['src/restoreDrill.js', 'test/integration/restoreDrill.integration.test.js', '.github/workflows/install.yml'],
+    words: ['anzahl', 'archiv', 'ausstehend', 'befunde', 'firmen', 'grund', 'kette', 'migrationen', 'neu', 'schritt', 'tabelle', 'unbekannt', 'unvollstaendig'],
+    reason: 'fields of the update log and of the result of src/updateProcedure.js, as stored on existing installations',
   },
   {
     files: ['deploy/belegbaum-host'],

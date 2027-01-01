@@ -12,6 +12,8 @@
  *   node scripts/maintenance.js seal      [--json]                   last hash of chain and archive per company
  *                                                                    (for keeping outside the database)
  *   node scripts/maintenance.js seal --compare < seal.json           check an earlier seal against today's state
+ *   node scripts/maintenance.js check-restored                       verdict on a restored backup (src/restoreDrill.js),
+ *                                                                    called by `belegbaum-host offsite`
  *
  * The German names of the commands and options (and the script name scripts/wartung.js) keep working, see
  * OLD_COMMANDS and OLD_OPTIONS.
@@ -437,6 +439,20 @@ async function compareSeal(opts) {
   return ok ? 0 : 1;
 }
 
+/** Verdict on a backup that `belegbaum-host offsite` has just restored. */
+async function commandCheckRestored() {
+  const r = await require('../src/restoreDrill').verdict();
+  for (const text of r.notes) line('·', 'Note', text);
+  for (const text of r.findings) line('✗', 'Finding', text);
+  const { count } = procedure;
+  const what = [
+    count(r.companies, 'company', 'companies'), count(r.links, 'chain link', 'chain links'),
+    count(r.documents, 'archive version', 'archive versions'), count(r.files, 'attachment', 'attachments'),
+  ].join(', ');
+  line(r.ok ? '✓' : '✗', 'Restored', `${what}, checked deeply`);
+  return r.ok ? 0 : 1;
+}
+
 function parseArguments(argv) {
   const allowed = new Set(['fast', 'json', 'always-backup', 'ignore-connections', 'ignore-tools', 'compare', 'yes', 'accept-losses']);
   const withValue = new Set(['known-chain-fault']);
@@ -479,6 +495,7 @@ async function main() {
     update: commandUpdate,
     log: commandLog,
     seal: commandSeal,
+    'check-restored': commandCheckRestored,
     rollback: (o) => commandRollback(o, a.file),
     'record-rollback': (o) => commandRecordRollback(o, a.file),
   };

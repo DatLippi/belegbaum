@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:aece640e66f6 -->
+<!-- translated-from: README.md sha256:8b76a9528302 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -134,7 +134,8 @@ Alle Einstellungen sind Umgebungsvariablen: [`.env.example`](.env.example) ist d
 gespeicherte Zugangsdaten. Setze `BELEGBAUM_REGISTRATION=closed`, sobald alle Konten angelegt sind.
 
 Sicherungen laufen in Compose automatisch (alle 24 Stunden) oder unter *Einstellungen → Backups*. Bewahre eine verschlüsselte
-Kopie an einem anderen Ort auf.
+Kopie an einem anderen Ort auf: Auf dem eigenen Server erledigt das `deploy/belegbaum-host offsite setup <ort>` jede Nacht und probt jede Woche das
+Zurückspielen.
 
 ```bash
 git pull && docker compose pull belegbaum && docker compose up -d     # Docker Compose

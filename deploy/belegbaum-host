@@ -71,6 +71,11 @@ Operation:
   check [<name>]                      check database and chain of evidence, changes nothing (all instances or one)
   seal <name>                         last hash of chain and archive per company (for keeping outside)
 
+Encrypted backup at a second place:
+  offsite setup <place>               set it up, with a daily backup and a weekly restore test
+  offsite restore <name>              create an instance from its backup, for example on a new server
+  offsite help                        all commands for it
+
 Update (after `git pull` in this folder):
   update                              per instance: back up, check, migrate, verify the chain, then start
   update-log <name>                   the latest update runs of an instance
@@ -119,6 +124,20 @@ instance_compose() {
   BELEGBAUM_MAIL_NETWORK="$mail_network" docker compose --env-file "$dir/instanz.env" "${files[@]}" "$@"
 }
 
+# SQL that sets up the role. Password via stdin instead of an argument: it does not show up in the process list then
+role_script() {
+  printf '\\set app_role %s\n\\set app_password %s\n' "$1" "$2"
+  cat "$REPO/scripts/db-app-role.sql"
+}
+
+# An update refuses to run next to other connections, and a backup must not see a half-finished one: whoever works on the
+# databases holds this lock until the script (or its subshell) ends
+lock_databases() {
+  command -v flock >/dev/null || return 0
+  exec {DATABASE_LOCK}>"$BELEGBAUM_HOME/.database.lock"
+  flock -n "$DATABASE_LOCK" || { info "Waiting for a running update or offsite backup …"; flock "$DATABASE_LOCK"; }
+}
+
 # The application works with a role without superuser rights (PGUSER_APP); otherwise a manipulated backup restored
 # through the interface would run with full rights on the database server (COPY … PROGRAM). Creates the role and its
 # password in instanz.env if it is missing, and hands over database, schema and all objects to it.
@@ -135,8 +154,7 @@ set_up_role() {
   [[ "$role" =~ ^[a-z_][a-z0-9_]*$ && "$password" =~ ^[0-9a-f]{16,}$ ]] ||
     fail "PGUSER_APP/PGPASSWORD_APP in $env are invalid (role: lower-case letters/_; password: hex)."
   instance_compose "$name" up -d --wait db >/dev/null
-  # Password via stdin instead of an argument: it does not show up in the process list then
-  { printf '\\set app_role %s\n\\set app_password %s\n' "$role" "$password"; cat "$REPO/scripts/db-app-role.sql"; } |
+  role_script "$role" "$password" |
     instance_compose "$name" exec -T db psql -q -X -U belegbaum -d belegbaum -v ON_ERROR_STOP=1 >/dev/null ||
     fail "The database role $role for $name could not be set up."
   info "Database role of the application: $role (no superuser)"
@@ -189,6 +207,13 @@ cmd_proxy() {
   done
   reload_proxy
   info "The proxy is running (ports ${BELEGBAUM_HTTP_PORT:-80} and ${BELEGBAUM_HTTPS_PORT:-443})."
+}
+
+# Entrance of an instance at the proxy
+write_site() {
+  printf '# Instance %s\n%s {\n\tencode zstd gzip\n\treverse_proxy belegbaum-%s:3000\n}\n' "$1" "$2" "$1" \
+    >"$BELEGBAUM_HOME/proxy/sites/$1.caddy"
+  chmod 644 "$BELEGBAUM_HOME/proxy/sites/$1.caddy"
 }
 
 cmd_new() {
@@ -257,8 +282,7 @@ EOF
       echo "BELEGBAUM_FEEDBACK_MAIL=$feedback_mail"; } >>"$dir/instanz.env"
   fi
   umask 022
-  printf '# Instance %s\n%s {\n\tencode zstd gzip\n\treverse_proxy belegbaum-%s:3000\n}\n' "$name" "$address" "$name" \
-    >"$BELEGBAUM_HOME/proxy/sites/$name.caddy"
+  write_site "$name" "$address"
   set_up_role "$name"
   info "Starting instance $name …"
   instance_compose "$name" up -d --wait
@@ -465,6 +489,7 @@ update_instance() {
 
 cmd_update() {
   require_tools
+  lock_databases
   # Keep the running image of every instance as the way back – but only for instances without a halted update. There,
   # $IMAGE is the failed version; the previous image of the instance stays the last good one.
   local d n
@@ -518,6 +543,7 @@ cmd_rollback() {
   echo "and starts $name with the program version from before the last update ($previous)."
   read -r -p "Type the name to confirm: " answer
   [ "$answer" = "$name" ] || fail "Cancelled."
+  lock_databases
   instance_compose "$name" stop app >/dev/null 2>&1 || true
   instance_compose "$name" up -d --wait db >/dev/null
   instance_compose "$name" exec -T db psql -q -U belegbaum -d postgres -v ON_ERROR_STOP=1 \
@@ -548,6 +574,10 @@ cmd_delete() {
   docker run --rm -v "$dir":/instanz postgres:16-alpine sh -c 'rm -rf /instanz/pgdata /instanz/data /instanz/sicherungen'
   rm -rf "${dir:?}"
   info "Instance $name deleted."
+  if [ -f "$BELEGBAUM_HOME/offsite/offsite.env" ]; then
+    rm -f "$BELEGBAUM_HOME/offsite/state/${name:?}"
+    info "Its backups at the second place are still there. Delete them too: belegbaum-host offsite forget $name"
+  fi
 }
 
 cmd_setup() {
@@ -600,6 +630,7 @@ case "$command" in
   check) cmd_check "$@" ;;
   update-log) check_name "${1:-}"; instance_maintenance "$1" protokoll ;;
   seal) cmd_seal "$@" ;;
+  offsite) . "$DEPLOY/offsite.sh"; cmd_offsite "$@" ;;
   rollback) cmd_rollback "$@" ;;
   delete) cmd_delete "$@" ;;
   help) usage ;;
