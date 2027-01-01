@@ -25,7 +25,7 @@ test('brand: the mark has one colour, the icon adds only white', () => {
 test('every README takes the version from the latest release, none is written by hand', () => {
   for (const file of ['README.md', 'README.de.md', 'README.es.md', 'README.pt-BR.md']) {
     const text = read(file);
-    assert.ok(text.includes('https://img.shields.io/github/v/release/DatLippi/belegbaum'), file);
+    assert.ok(text.includes('/github/v/release/DatLippi/belegbaum?'), file);
     assert.match(text, /^\*\*Beta\.\*\*/m, `${file}: no version number behind "Beta", it would become outdated`);
   }
 });
