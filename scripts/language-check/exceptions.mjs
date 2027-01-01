@@ -230,7 +230,7 @@ export const exceptions = [
   },
   {
     files: ['src/restoreDrill.js', 'test/integration/restoreDrill.integration.test.js', '.github/workflows/install.yml'],
-    words: ['anzahl', 'archiv', 'ausstehend', 'befunde', 'firmen', 'grund', 'kette', 'migrationen', 'neu', 'schritt', 'tabelle', 'unbekannt', 'unvollstaendig'],
+    words: ['anzahl', 'archiv', 'ausstehend', 'befunde', 'firmen', 'grund', 'instanzen', 'kette', 'migrationen', 'neu', 'schritt', 'tabelle', 'unbekannt', 'unvollstaendig'],
     reason: 'fields of the update log and of the result of src/updateProcedure.js, as stored on existing installations',
   },
   {

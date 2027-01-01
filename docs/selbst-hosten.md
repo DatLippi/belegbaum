@@ -251,7 +251,7 @@ täglichen Sicherungen der Anwendung sind nicht dabei, weil sie dieselben Daten 
 Während der Sicherung liegt ein unkomprimierter Auszug der Datenbank auf dem Server; er braucht bis zum Doppelten ihrer Größe.
 
 **Was die Probe macht:** Sie holt die jüngste Sicherung vom zweiten Ort, spielt sie in eine Wegwerf-Datenbank ein und prüft dort
-Hash-Kette, Belegarchiv, Schreibschutz und Anhänge. Danach löscht sie alles wieder. Die laufende Instanz fasst sie nicht an.
+Hash-Kette, Belegarchiv, Schreibschutz und ob die Dateien der Anhänge da sind. Danach löscht sie alles wieder. Die laufende Instanz fasst sie nicht an.
 Zusätzlich liest sie jede Woche ein zufälliges Zwanzigstel aller gespeicherten Daten nach, um Schäden in älteren Ständen zu finden.
 Nur nach einer bestandenen Probe werden alte Stände gelöscht: Es bleiben 14 Tage, 8 Wochen und 12 Monate. Ändern kannst du das mit
 `OFFSITE_KEEP` in `/srv/belegbaum/offsite/offsite.env`; `off` löscht nie etwas.
@@ -288,6 +288,8 @@ Der alte Server ist weg, du hast nur die Sicherung am zweiten Ort und den Schlü
 
 3. Den zweiten Ort verbinden, mit derselben Angabe wie damals. Der Befehl erkennt die vorhandene Sicherung und fragt nach dem
    Schlüssel. Bei SFTP zeigt er vorher eine neue Zeile für `authorized_keys`, denn der neue Server hat einen eigenen SSH-Schlüssel.
+
+   Leg vorher keine neue Instanz mit dem alten Namen an, sonst steht die leere Instanz der Sicherung im Weg.
 
    ```bash
    deploy/belegbaum-host offsite setup sftp://sicherung@nas.example.org//belegbaum

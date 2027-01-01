@@ -5,7 +5,7 @@
 # restic (BSD 2-Clause, https://restic.net) does the work in a container; nothing is installed on the server. Every
 # backup of an instance is one snapshot with the instance as its host name:
 #   /belegbaum/database.dump   the database (pg_dump)
-#   /belegbaum/data            attachments and the update log; not the app's own backups, which hold the same data again
+#   /belegbaum/data            attachments, update log and restore log; not the app's own backups, which hold the same data again
 #   /belegbaum/instanz.env     the settings, with the passwords and BELEGBAUM_SECRET
 #   /belegbaum/systemmail.env  mail server for system mails, if there is one
 #   /belegbaum/backup.env      name, time and program version
@@ -85,6 +85,8 @@ offsite_state() { [ -f "$OFFSITE/state/$1" ] && env_value "$OFFSITE/state/$1" "$
 # offsite_record <name> <BACKUP|TEST> ok <time> | failed <key|failed>
 offsite_record() {
   local name="$1" part="$2" result="$3" value="$4" file="$OFFSITE/state/$1" json
+  # Deleted while the job was running: do not bring its folder back
+  [ -f "$(instance_dir "$name")/instanz.env" ] || return 0
   [ -f "$file" ] || echo "SINCE=$(now_utc)" >"$file"
   if [ "$result" = ok ]; then
     printf '%s_OK=%s\n%s_FAILED=\n%s_REASON=\n' "$part" "$value" "$part" "$part" >>"$file"
@@ -98,7 +100,7 @@ offsite_record() {
     "$(offsite_state "$name" BACKUP_OK)" "$(offsite_state "$name" BACKUP_FAILED)" "$(offsite_state "$name" BACKUP_REASON)" \
     "$(offsite_state "$name" TEST_OK)" "$(offsite_state "$name" TEST_FAILED)" "$(offsite_state "$name" TEST_REASON)")"
   # Through a container: the folder belongs to the application, and a link placed there must not lead out of it
-  printf '%s\n' "$json" | docker run --rm -i --network none -v "$(instance_dir "$name")/data:/data" "$PG_IMAGE" sh -c '
+  printf '%s\n' "$json" | docker run --rm -i --network none --mount "type=bind,src=$(instance_dir "$name")/data,dst=/data" "$PG_IMAGE" sh -c '
     set -e; cd /data; mkdir -p backups; rm -rf backups/.offsite-status
     cat >backups/.offsite-status; chown 1000:1000 backups backups/.offsite-status
     mv -f backups/.offsite-status backups/offsite-status.json' ||
@@ -114,7 +116,7 @@ offsite_names() {
   fi
   local dir
   for dir in "$BELEGBAUM_HOME"/instanzen/*/; do
-    [ -f "$dir/instanz.env" ] && basename "$dir"
+    [ -f "$dir/instanz.env" ] && [ ! -f "$dir/$RESTORE_MARKER" ] && basename "$dir"
   done
   return 0
 }
@@ -166,7 +168,7 @@ offsite_backup_one() {
     -v "$dir/instanz.env:/belegbaum/instanz.env:ro" -v "$dir/data:/belegbaum/data:ro")
   [ ! -f "$BELEGBAUM_HOME/systemmail.env" ] || mounts+=(-v "$BELEGBAUM_HOME/systemmail.env:/belegbaum/systemmail.env:ro")
   local arguments=(backup --quiet --host "$name" --group-by host --exclude '/belegbaum/data/backups/*'
-    --exclude '!/belegbaum/data/backups/update-log.jsonl' /belegbaum)
+    --exclude '!/belegbaum/data/backups/update-log.jsonl' --exclude '!/belegbaum/data/backups/restore-log.jsonl' /belegbaum)
   run_restic "${mounts[@]}" -- "${arguments[@]}" || code=$?
   if [ "$code" = "$RESTIC_INCOMPLETE" ]; then
     # An attachment was deleted while it was being read: once more
@@ -193,6 +195,13 @@ offsite_backup() {
 }
 
 # --- Restore test ---
+
+# However the script ends: no unencrypted dump, no test database and no half-restored instance stays behind
+offsite_cleanup() {
+  offsite_test_clean
+  rm -rf "${OFFSITE:?}"/work/*
+  [ -z "${OFFSITE_RESTORING:-}" ] || offsite_discard "$OFFSITE_RESTORING"
+}
 
 offsite_test_clean() {
   local id="${OFFSITE_TEST:-}"
@@ -245,8 +254,8 @@ offsite_drill() {
   docker run --rm --network "$id" -v "$id:/restored:ro" -e PGHOST=db -e PGPORT=5432 -e PGDATABASE=belegbaum \
     -e "PGUSER=$APP_ROLE" -e "PGPASSWORD=$password" -e BELEGBAUM_SECRET=restore-test -e BELEGBAUM_OFFLINE=1 \
     -e BELEGBAUM_UPLOAD_DIR=/restored/data/uploads -e BELEGBAUM_BACKUP_DIR=/restored/data/backups \
-    "$(image_for "$name")" node scripts/maintenance.js check-restored || code=$?
-  [ "$code" != 64 ] || warn "The program image is older than this script. First: belegbaum-host update"
+    "$IMAGE" node scripts/maintenance.js check-restored || code=$?
+  [ "$code" != 64 ] || return 64
   [ "$code" = 0 ] || return 1
   info "$name: the backup of $created can be restored."
 }
@@ -259,7 +268,6 @@ offsite_test() {
   # Structure of everything, and a different twentieth of the data every week: this also finds damage in older backups
   info "Checking the second place …"
   run_restic -- --no-cache check --quiet --read-data-subset=5% || code=$?
-  trap offsite_test_clean EXIT
   for name in $names; do
     echo "== $name"
     test_code="$code"
@@ -271,6 +279,10 @@ offsite_test() {
     fi
     if [ "$test_code" = 0 ]; then
       offsite_record "$name" TEST ok "$(now_utc)" || failed=1
+    elif [ "$test_code" = 64 ]; then
+      # Says nothing about the backup, so it is no failed test; without a test for too long, the instance reports that
+      failed=1
+      warn "$name: not tested, the program image is older than this script. First: belegbaum-host update"
     else
       failed=1
       warn "$name: restore test NOT passed. The running instance was not touched."
@@ -291,15 +303,17 @@ offsite_test() {
 # Value from an earlier setup, if there was one
 offsite_old_setting() { [ ! -f "$OFFSITE/offsite.env" ] || env_value "$OFFSITE/offsite.env" "$1"; }
 
-# offsite_credential <file> <variable> <question> [optional]: from the environment, the earlier setup of this place, or asked for
+# offsite_credential <file> <variable> <question> [optional]: from the environment or asked for; an empty answer keeps the value
+# from the earlier setup of this place
 offsite_credential() {
-  local file="$1" name="$2" question="$3" value="${!2:-}"
-  if [ -z "$value" ] && [ "$(offsite_old_setting OFFSITE_TARGET)" = "$(env_value "$file" OFFSITE_TARGET)" ]; then
-    value="$(offsite_old_setting "$name")"
+  local file="$1" name="$2" question="$3" value="${!2:-}" old=""
+  if [ "$(offsite_old_setting OFFSITE_TARGET)" = "$(env_value "$file" OFFSITE_TARGET)" ]; then
+    old="$(offsite_old_setting "$name")"
   fi
   if [ -z "$value" ]; then
-    read -r -s -p "$question: " value || true
+    read -r -s -p "$question${old:+ (Enter keeps the stored value)}: " value || true
     echo
+    value="${value:-$old}"
   fi
   [ -n "$value" ] || [ "${4:-}" = optional ] || fail "$question is missing."
   [ -z "$value" ] || printf '%s=%s\n' "$name" "$value" >>"$file"
@@ -367,6 +381,24 @@ EOF
   info "Timers: backup every night, restore test every Sunday (systemctl list-timers 'belegbaum-offsite-*')."
 }
 
+# An instance of the same name as one in an existing backup would become the latest state there. That is right if it is the
+# same one, and hides the real backup if it is a new, empty one.
+offsite_same_instances() {
+  local name names found answer
+  names="$(offsite_names)"
+  for name in $names; do
+    found="$(run_restic -- snapshots --host "$name" --json)" || fail "The backups at the second place cannot be listed."
+    [[ "$found" == *'"id"'* ]] || continue
+    echo "The backup already contains an instance \"$name\", and there is one on this server."
+    echo "To get the data from the backup, cancel, delete the instance here and run: belegbaum-host offsite restore $name"
+    read -r -p "Only if it is the same instance: type its name to go on with its backups: " answer || true
+    if [ "$answer" != "$name" ]; then
+      rm -f "$OFFSITE/key.new" "$OFFSITE/offsite.env.new"
+      fail "Cancelled. Nothing was changed."
+    fi
+  done
+}
+
 offsite_setup() {
   local target="${1:-}" repository new="$OFFSITE/offsite.env.new" code=0 created=0 log keep given
   [ -n "$target" ] || { offsite_usage; exit 2; }
@@ -432,6 +464,7 @@ EOF
       rm -f "$OFFSITE/key.new"
       fail "This key does not open the backup. Nothing was changed."
     fi
+    offsite_same_instances
   elif [ "$code" = "$RESTIC_NO_REPOSITORY" ]; then
     run_restic -- init --quiet || fail "The second place could not be set up (message above)."
     [ "$OFFSITE_KEY" = "$OFFSITE/key" ] || created=1
@@ -487,6 +520,18 @@ offsite_fetch() {
   offsite_load "$(env_value "$dir/instanz.env" PGUSER_APP)" instance_compose "$name" exec -T db <"$dump"
 }
 
+# Removes what a failed restore has created
+offsite_discard() {
+  local name="$1" dir
+  dir="$(instance_dir "$name")"
+  [ -f "$dir/$RESTORE_MARKER" ] || return 0
+  [ ! -f "$dir/instanz.env" ] || instance_compose "$name" down --volumes >/dev/null 2>&1 || true
+  # The marker goes last, so that another attempt can clean up after this one
+  docker run --rm --network none -v "$dir:/restored" "$PG_IMAGE" sh -c "find /restored -mindepth 1 -maxdepth 1 ! -name $RESTORE_MARKER -exec rm -rf {} +" || true
+  rm -f "$dir/$RESTORE_MARKER"
+  rmdir "$dir" || true
+}
+
 offsite_restore() {
   local name="${1:-}" snapshot=latest address="" dir
   check_name "$name"; shift
@@ -501,19 +546,23 @@ offsite_restore() {
   done
   [[ "$snapshot" =~ ^(latest|[0-9a-f]{8,64})$ ]] || fail "--snapshot expects an ID from: belegbaum-host offsite list $name"
   dir="$(instance_dir "$name")"
+  lock_databases
+  offsite_discard "$name"
   [ ! -e "$dir" ] || fail "There already is an instance \"$name\" ($dir). This command never overwrites one."
   docker image inspect "$IMAGE" >/dev/null 2>&1 || cmd_build
   docker ps --format '{{.Names}}' | grep -qx belegbaum-proxy || fail "The proxy is not running yet: belegbaum-host proxy <mail>"
   mkdir -p "$dir"
+  echo "belegbaum-host offsite restore was cut off; repeat it." >"$dir/$RESTORE_MARKER"
+  OFFSITE_RESTORING="$name"
   info "Fetching $name from the second place …"
   if ! offsite_fetch "$name" "$snapshot" "$address"; then
-    [ ! -f "$dir/instanz.env" ] || instance_compose "$name" down --volumes >/dev/null 2>&1 || true
-    docker run --rm --network none -v "$dir:/restored" "$PG_IMAGE" sh -c 'rm -rf /restored/* /restored/.[!.]*' || true
-    rmdir "$dir" || true
     fail "$name could not be restored (message above). The backup is unchanged; you can try again."
   fi
   address="$(env_value "$dir/instanz.env" BELEGBAUM_PUBLIC_URL)"
+  OFFSITE_RESTORING=""
+  rm -f "$dir/$RESTORE_MARKER"
   write_site "$name" "${address#https://}"
+  reload_proxy
   if ! instance_maintenance "$name" check-restored; then
     warn "The data of $name is restored, but the check has findings. The instance is not started; the backup is unchanged."
     warn "Start it anyway: belegbaum-host start $name. Other backups: belegbaum-host offsite list $name"
@@ -522,7 +571,6 @@ offsite_restore() {
   info "Starting $name …"
   instance_compose "$name" up -d --wait || fail "$name is restored but does not start. Log: belegbaum-host logs $name"
   connect_proxy "$name"
-  reload_proxy
   info "$name is running with the data of $(env_value "$dir/backup.env" CREATED) (UTC)."
   echo "  Address: $address (its DNS entry has to point to this server)"
   echo "  All accounts and passwords are those of the backup. If the old server still exists, stop the instance there,"
@@ -581,6 +629,7 @@ cmd_offsite() {
   [ "$action" = setup ] || offsite_required
   umask 077
   case "$action" in backup | test | restore | forget | off) offsite_lock ;; esac
+  case "$action" in setup | backup | test | restore) trap offsite_cleanup EXIT ;; esac
   case "$action" in
     setup) offsite_setup "$@" ;;
     backup) offsite_backup "$@" ;;

@@ -26,6 +26,8 @@ export BELEGBAUM_IMAGE="$IMAGE"
 PREVIOUS_IMAGE_BASE="${BELEGBAUM_IMAGE_PREVIOUS:-${BELEGBAUM_IMAGE_VORHER:-${IMAGE%:*}:vorher}}"
 # If this file is in the instance folder, the instance runs with its previous image until the next successful `update`
 HALTED_MARKER="UPDATE-ANGEHALTEN"
+# If this file is there, `offsite restore` was cut off: the database is incomplete, no update and no backup touches it
+RESTORE_MARKER="RESTORE-INCOMPLETE"
 DEFAULT_NOTICE="${BELEGBAUM_NOTICE_DEFAULT:-${BELEGBAUM_HINWEIS_STANDARD:-}}"
 # Texts for the users of a beta instance (the interface is German by default)
 BETA_NOTICE="Beta-Testlauf · keine Transaktionen möglich"
@@ -134,7 +136,9 @@ role_script() {
 # databases holds this lock until the script (or its subshell) ends
 lock_databases() {
   command -v flock >/dev/null || return 0
-  exec {DATABASE_LOCK}>"$BELEGBAUM_HOME/.database.lock"
+  # Opened for reading only: the file may belong to root (timers) while somebody else runs the next update
+  [ -e "$BELEGBAUM_HOME/.database.lock" ] || (umask 022; : >"$BELEGBAUM_HOME/.database.lock")
+  exec {DATABASE_LOCK}<"$BELEGBAUM_HOME/.database.lock"
   flock -n "$DATABASE_LOCK" || { info "Waiting for a running update or offsite backup …"; flock "$DATABASE_LOCK"; }
 }
 
@@ -494,7 +498,7 @@ cmd_update() {
   # $IMAGE is the failed version; the previous image of the instance stays the last good one.
   local d n
   for d in "$BELEGBAUM_HOME"/instanzen/*/; do
-    [ -f "$d/instanz.env" ] || continue
+    [ -f "$d/instanz.env" ] && [ ! -f "$d/$RESTORE_MARKER" ] || continue
     n="$(basename "$d")"
     if [ -f "$d/$HALTED_MARKER" ]; then
       if docker image inspect "$(previous_image "$n")" >/dev/null 2>&1; then
@@ -515,6 +519,7 @@ cmd_update() {
   local base="$BELEGBAUM_HOME/instanzen" ok=() previous=() halted=()
   for dir in "$base"/*/; do
     [ -f "$dir/instanz.env" ] || continue
+    [ ! -f "$dir/$RESTORE_MARKER" ] || { warn "$(basename "$dir") is skipped: its restore was cut off. Repeat it: belegbaum-host offsite restore $(basename "$dir")"; continue; }
     local name code=0; name="$(basename "$dir")"
     # in the condition of an if, set -e does not abort, not even with return value 1 or 2
     if update_instance "$name"; then code=0; else code=$?; fi
@@ -566,6 +571,7 @@ cmd_delete() {
   echo "This deletes the instance $name with ALL data in $dir (database, attachments, backups)."
   read -r -p "Type the name to confirm: " answer
   [ "$answer" = "$name" ] || fail "Cancelled."
+  lock_databases
   docker network disconnect "belegbaum-$name-proxy" belegbaum-proxy 2>/dev/null || true
   instance_compose "$name" down --volumes
   rm -f "${BELEGBAUM_HOME:?}/proxy/sites/${name:?}.caddy"
@@ -575,7 +581,7 @@ cmd_delete() {
   rm -rf "${dir:?}"
   info "Instance $name deleted."
   if [ -f "$BELEGBAUM_HOME/offsite/offsite.env" ]; then
-    rm -f "$BELEGBAUM_HOME/offsite/state/${name:?}"
+    rm -rf "$BELEGBAUM_HOME/offsite/state/${name:?}" "$BELEGBAUM_HOME/offsite/work/${name:?}"
     info "Its backups at the second place are still there. Delete them too: belegbaum-host offsite forget $name"
   fi
 }

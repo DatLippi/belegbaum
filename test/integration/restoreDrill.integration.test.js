@@ -80,6 +80,11 @@ test('attachments: one missing file is a note, all missing is a finding', opts, 
   assert.deepEqual([one.ok, one.files, one.notes], [true, 1, ['1 of 2 attachments have no file.']]);
   fs.rmSync(path.join(uploads, 'a.pdf'));
   assert.deepEqual((await verdict()).findings, ['2 of 2 attachments have no file.']);
+  for (let i = 0; i < 20; i++) fs.writeFileSync(path.join(uploads, `${i}.pdf`), 'x');
+  for (let i = 0; i < 20; i++) await attach(`${i}.pdf`);
+  await attach('lost-1.pdf');
+  await attach('lost-2.pdf');
+  assert.deepEqual((await verdict()).findings, ['4 of 24 attachments have no file.'], 'more than a few are a loss');
 });
 
 test('a backup from before the last update passes with a note, one from a newer version does not', opts, async () => {

@@ -29,6 +29,7 @@ case "$all" in
       [ "$key" = "$(cat "$DUMMY/repository")" ] || exit 12
     fi
     [ "$command" = init ] && echo "$key" >"$DUMMY/repository"
+    [ "$command" = snapshots ] && echo '[{"id":"0123456789abcdef"}]'
     [ "$command" = stats ] && echo '{"total_size":1000,"total_file_count":1}'
     # Only the way back restores into a folder, the test into a volume
     if [ "$command" = restore ] && [[ "$target" == /* ]]; then cp "$DUMMY/backup.env" "$DUMMY/saved/instanz.env" "$target/"; echo dump >"$target/database.dump"; fi
@@ -41,6 +42,7 @@ case "$all" in
   *'offsite-status.json'*' -i '*|*' -i '*'offsite-status.json'*) cat >"$DUMMY/status.json" ;;
   *' cat /restored/backup.env '*) cat "$DUMMY/backup.env" ;;
   *' --entrypoint ssh-keygen '*) for a in "$@"; do case "$a" in *:/ssh) touch "\${a%%:*}/id_ed25519" ;; esac; done ;;
+  *'find /restored'*) for a in "$@"; do case "$a" in *:/restored) find "\${a%%:*}" -mindepth 1 -maxdepth 1 ! -name RESTORE-INCOMPLETE -exec rm -rf {} + ;; esac; done ;;
   *' --entrypoint cat '*) echo 'ssh-ed25519 AAAA belegbaum-offsite' ;;
   ' ps '*) echo belegbaum-proxy ;;
   ' info -f '*) echo / ;;
@@ -130,7 +132,7 @@ test('backup fails: reported, the last success stays known', (t) => {
 
 test('restore test: a damaged backup, a wrong key and a broken chain are reported, and old backups stay', (t) => {
   const s = withOffsite(t);
-  for (const [fail, reason] of [['check=1', 'failed'], ['check=12', 'key'], ['restore=1', 'failed'], ['restore=12', 'key'], ['load=1', 'failed'], ['verdict=1', 'failed'], ['verdict=64', 'failed']]) {
+  for (const [fail, reason] of [['check=1', 'failed'], ['check=12', 'key'], ['restore=1', 'failed'], ['restore=12', 'key'], ['load=1', 'failed'], ['verdict=1', 'failed']]) {
     const r = s.run(['offsite', 'test'], { fail });
     assert.equal(r.status, 1, fail);
     assert.equal(s.status().test.reason, reason, fail);
@@ -141,6 +143,34 @@ test('restore test: a damaged backup, a wrong key and a broken chain are reporte
   assert.equal(good.status, 0, good.out);
   assert.equal(s.status().test.failed_at, '');
   assert.match(good.docker, / forget .*--keep-daily 14 .*--prune/);
+});
+
+test('restore test: an image that does not know the check says nothing about the backup', (t) => {
+  const s = withOffsite(t);
+  const r = s.run(['offsite', 'test'], { fail: 'verdict=64' });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /belegbaum-host update/);
+  assert.equal(s.status().test.failed_at, '');
+});
+
+test('setup on an existing backup: an instance of the same name has to be confirmed', (t) => {
+  const s = withOffsite(t);
+  const key = s.key();
+  fs.rmSync(path.join(s.home, 'offsite', 'key'));
+  const no = s.run(['offsite', 'setup', s.place], { input: `${key}\n\n` });
+  assert.equal(no.status, 1);
+  assert.match(no.out, /offsite restore one/);
+  assert.doesNotMatch(no.docker, / backup --quiet /);
+  const yes = s.run(['offsite', 'setup', s.place], { input: `${key}\none\n` });
+  assert.equal(yes.status, 0, yes.out);
+});
+
+test('a restore that was cut off is skipped by update and backup, and can be repeated', (t) => {
+  const s = withOffsite(t);
+  fs.writeFileSync(path.join(s.instance, 'RESTORE-INCOMPLETE'), '');
+  assert.match(s.run(['offsite', 'backup']).out, /No instances yet/);
+  assert.match(s.run(['update']).out, /one is skipped/);
+  assert.match(s.run(['offsite', 'restore', 'one']).docker, /find \/restored -mindepth 1/);
 });
 
 test('restore test: works on a volume, a network and a database of its own, and removes them', (t) => {
@@ -197,8 +227,8 @@ test('new server: setup asks for the key, a wrong one changes nothing, restore c
   const dir = path.join(other, 'instanzen', 'one');
   for (const fail of ['restore=1', 'restore=12', 'load=1']) {
     assert.equal(s.run(['offsite', 'restore', 'one'], { env, fail }).status, 1);
+    assert.equal(fs.existsSync(dir), false, `${fail}: nothing stays behind`);
   }
-  fs.rmSync(dir, { recursive: true, force: true }); // the dummy does not delete through the container
   const r = s.run(['offsite', 'restore', 'one', '--address', 'new.example.org'], { env });
   assert.equal(r.status, 0, r.out);
   const settings = fs.readFileSync(path.join(dir, 'instanz.env'), 'utf8');

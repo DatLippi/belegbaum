@@ -50,8 +50,10 @@ async function verdict() {
     (confirmed ? notes : findings).push(`Company ${c.id}: ${c.grund}${confirmed ? ' (confirmed during an update)' : ''}.`);
   }
   const files = await attachments();
-  // A single file can be deleted between the copy of the database and that of the files, or be missing in the instance itself
-  if (files.missing) (files.missing === files.count ? findings : notes).push(`${files.missing} of ${files.count} attachments have no file.`);
+  // A few files can be deleted between the copy of the database and that of the files. More means that the backup or the instance has lost some,
+  // and then the older backups must stay
+  const many = files.missing === files.count || files.missing > Math.max(3, files.count / 100);
+  if (files.missing) (many ? findings : notes).push(`${files.missing} of ${files.count} attachments have no file.`);
   return result(files.count - files.missing);
 }
 
