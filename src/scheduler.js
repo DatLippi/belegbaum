@@ -26,6 +26,7 @@ const maintenance = require('./maintenance');
 const monitoring = require('./monitoring');
 const sync = require('./sync');
 const push = require('./push');
+const offline = require('./offline');
 const { readEnv } = require('./envAliases');
 
 let timer = null;
@@ -115,13 +116,13 @@ async function runCompanyJobs(company, summary) {
   }
   try {
     // Automatic dunning run only if the company has switched it on (opt-in)
-    const r = company.dunning_enabled ? await dunning.run(company, MAIL_BUDGET) : { count: 0 };
+    const r = company.dunning_enabled && !offline.isOffline() ? await dunning.run(company, { automatic: true, ...MAIL_BUDGET }) : { count: 0 };
     summary.reminders += r.count || 0;
   } catch (e) {
     jobFailed(summary, 'dunning', company, e);
   }
   try {
-    const r = await dunning.runBeforeDue(company, MAIL_BUDGET);
+    const r = offline.isOffline() ? { count: 0 } : await dunning.runBeforeDue(company, { automatic: true, ...MAIL_BUDGET });
     summary.reminders_before += r.count || 0;
   } catch (e) {
     jobFailed(summary, 'reminders-before', company, e);

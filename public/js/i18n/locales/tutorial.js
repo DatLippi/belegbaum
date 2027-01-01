@@ -82,7 +82,7 @@ registerMessages('tutorial', {
     'step.numbers.text': 'Rechnungsnummern müssen fortlaufend sein, und jede darf nur einmal vorkommen. Lege Präfix und nächste Nummer fest, bevor du die erste echte Rechnung ausstellst; die Vorlage darunter baut daraus z. B. RE-2026-0001.',
     'step.numbers.show': 'Hier steht das Kürzel vor der Nummer, daneben die nächste Nummer. Führst du Rechnungen aus einem anderen Programm fort, trag dort die nächste freie ein und klick „Nummernkreise speichern“.',
     'step.mail.title': 'Mailversand einrichten',
-    'step.mail.text': 'Damit Rechnungen und Mahnungen per E-Mail rausgehen, trägst du unter E-Mail / SMTP den Server deines Postfachs ein. Mit „Testmail senden“ prüfst du es. Ohne SMTP werden Mails nur simuliert.',
+    'step.mail.text': 'Damit Rechnungen und Mahnungen per E-Mail rausgehen, trägst du unter E-Mail / SMTP den Server deines Postfachs ein. Mit „Testmail senden“ prüfst du es. Ohne SMTP geht keine Mail raus.',
     'step.mail.show': 'Trag den SMTP-Server deines Postfachs ein, darunter Port, Benutzer und Passwort; die Angaben nennt dir dein Mailanbieter. Speichern, dann „Testmail senden“: Kommt sie an, hak den Schritt ab.',
 
     'step.client.title': 'Ersten Kunden anlegen',
@@ -109,7 +109,7 @@ registerMessages('tutorial', {
     'step.invoice_pdf.then': 'Dieser Knopf lädt die Rechnung als PDF herunter und hakt den Schritt ab.',
     'step.invoice_pdf.missing': 'Noch gibt es keine Rechnung. Leg hier zuerst eine an.',
     'step.invoice_send.title': 'Rechnung per E-Mail senden',
-    'step.invoice_send.text': 'In der Rechnung sendet „E-Mail senden“ das PDF an den Kunden; der Text kommt aus deinen E-Mail-Vorlagen. Dafür muss der Mailversand eingerichtet sein (Kapitel 1); ohne ihn wird die Mail nur simuliert und der Schritt bleibt offen.',
+    'step.invoice_send.text': 'In der Rechnung sendet „E-Mail senden“ das PDF an den Kunden; der Text kommt aus deinen E-Mail-Vorlagen. Dafür muss der Mailversand eingerichtet sein (Kapitel 1); ohne ihn geht nichts raus und der Schritt bleibt offen.',
     'step.invoice_send.show': 'Diese Rechnung ist ausgestellt. Klick sie an, dann zeige ich dir „E-Mail senden“.',
     'step.invoice_send.then': 'Hier geht die Rechnung mit PDF an den Kunden. Vor dem Senden siehst du Adresse und Text und kannst den Text ändern; fehlt die Adresse noch, öffnet sich der Kunde zum Ergänzen.',
     'step.invoice_send.missing': 'Noch ist keine Rechnung ausgestellt. Leg eine an und stell sie aus, dann kannst du sie senden.',
@@ -147,7 +147,7 @@ registerMessages('tutorial', {
     'step.dunning_levels.text': 'Im Reiter „Mahnstufen“ bestimmst du, nach wie vielen Tagen erinnert oder gemahnt wird, mit welcher Gebühr und welchem Text. Verzugszinsen trägst du dort ebenfalls ein.',
     'step.dunning_levels.show': 'Klick auf den Reiter. Dort stehen je Stufe die Tage nach Fälligkeit, die Gebühr und der Text; pass sie an deinen Ton an und speichere.',
     'step.dunning_run.title': 'Mahnlauf starten',
-    'step.dunning_run.text': '„Mahnlauf starten“ verschickt alle fälligen Mahnungen auf einmal und vermerkt sie in der Historie. Ohne SMTP werden die Mails nur simuliert.',
+    'step.dunning_run.text': '„Mahnlauf starten“ verschickt alle fälligen Mahnungen auf einmal und vermerkt sie in der Historie. Ohne SMTP geht nichts raus, und es kommt keine Gebühr dazu.',
     'step.dunning_run.show': 'Die Zahl im Knopf sagt, wie viele Mahnungen rausgehen. Prüf vorher die Liste darunter; nach einem Klick fragt Belegbaum noch einmal und verschickt sie dann alle.',
     'step.dunning_run.missing': 'Gerade ist keine Rechnung überfällig, deshalb gibt es nichts zu mahnen. Sobald eine Frist abläuft, steht sie in der Liste, und dieser Knopf zählt sie mit.',
 
@@ -296,7 +296,7 @@ registerMessages('tutorial', {
     'step.numbers.text': 'Invoice numbers must be sequential, and each may be used only once. Set prefix and next number before issuing your first real invoice; the pattern below turns it into e.g. RE-2026-0001.',
     'step.numbers.show': 'This is the prefix, next to it the next number. If you continue from another program, enter the next free number there and click “Save number ranges”.',
     'step.mail.title': 'Set up email delivery',
-    'step.mail.text': 'To send invoices and reminders by email, enter your mailbox server under Email / SMTP. “Send test email” checks it. Without SMTP, mails are only simulated.',
+    'step.mail.text': 'To send invoices and reminders by email, enter your mailbox server under Email / SMTP. “Send test email” checks it. Without SMTP, no mail is sent.',
     'step.mail.show': 'Enter the SMTP server of your mailbox, then port, user and password; your mail provider has these details. Save, then “Send test email”: once it arrives, tick the step.',
 
     'step.client.title': 'Create your first client',
@@ -323,7 +323,7 @@ registerMessages('tutorial', {
     'step.invoice_pdf.then': 'This button downloads the invoice as a PDF and ticks the step.',
     'step.invoice_pdf.missing': 'There is no invoice yet. Create one here first.',
     'step.invoice_send.title': 'Send the invoice by email',
-    'step.invoice_send.text': 'In the invoice, “Send email” sends the PDF to the client; the text comes from your email templates. This needs outgoing mail to be set up (chapter 1); without it the mail is only simulated and the step stays open.',
+    'step.invoice_send.text': 'In the invoice, “Send email” sends the PDF to the client; the text comes from your email templates. This needs outgoing mail to be set up (chapter 1); without it nothing is sent and the step stays open.',
     'step.invoice_send.show': 'This invoice has been issued. Click it and I will show you “Send email”.',
     'step.invoice_send.then': 'This sends the invoice with its PDF to the client. You see the address and the text before it goes out and can change the text; if the address is missing, the client opens so you can add it.',
     'step.invoice_send.missing': 'No invoice has been issued yet. Create one and issue it, then you can send it.',
@@ -361,7 +361,7 @@ registerMessages('tutorial', {
     'step.dunning_levels.text': 'In the “Dunning levels” tab you decide after how many days to remind or dun, with which fee and text. Default interest is set there too.',
     'step.dunning_levels.show': 'Click this tab. Each level has its days after the due date, its fee and its text; adapt them to your tone and save.',
     'step.dunning_run.title': 'Start a dunning run',
-    'step.dunning_run.text': '“Start dunning run” sends all due reminders at once and records them in the history. Without SMTP, the mails are only simulated.',
+    'step.dunning_run.text': '“Start dunning run” sends all due reminders at once and records them in the history. Without SMTP, nothing is sent and no fee is added.',
     'step.dunning_run.show': 'The number in the button tells you how many reminders go out. Check the list below first; after a click Belegbaum asks once more and then sends them all.',
     'step.dunning_run.missing': 'No invoice is overdue right now, so there is nothing to send. As soon as a due date passes it appears in the list and this button counts it.',
 

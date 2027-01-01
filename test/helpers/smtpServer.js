@@ -19,8 +19,12 @@ function decodeBody(raw) {
   return body;
 }
 
-/** Starts the receiver on a free port; `mails` fills up with `{ to, data, text }`. */
-function smtpServer() {
+/**
+ * Starts the receiver on a free port; `mails` fills up with `{ to, data, text }`.
+ * @param {{ answer?: (command: string, address: string) => string | undefined }} [opts] `answer`: reply to RCPT, MAIL or DATA (`address` is
+ *   empty for DATA) instead of the usual one, e.g. `550 no such user`
+ */
+function smtpServer({ answer = () => undefined } = {}) {
   const mails = [];
   const server = net.createServer((sock) => {
     let data = false;
@@ -46,8 +50,15 @@ function smtpServer() {
         const cmd = line.slice(0, 4).toUpperCase();
         if (cmd === 'EHLO' || cmd === 'HELO') sock.write('250 test\r\n');
         else if (cmd === 'RCPT') {
-          mail.to.push(line.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1'));
-          sock.write('250 OK\r\n');
+          const address = line.replace(/^RCPT TO:\s*<?([^>]*)>?.*$/i, '$1');
+          const refused = answer('RCPT', address);
+          if (!refused) mail.to.push(address);
+          sock.write(`${refused || '250 OK'}\r\n`);
+        } else if (cmd === 'MAIL') {
+          mail = { to: [], data: '', text: '' };
+          sock.write(`${answer('MAIL', line.replace(/^MAIL FROM:\s*<?([^>]*)>?.*$/i, '$1')) || '250 OK'}\r\n`);
+        } else if (cmd === 'DATA' && answer('DATA', '')) {
+          sock.write(`${answer('DATA', '')}\r\n`);
         } else if (cmd === 'DATA') {
           data = true;
           sock.write('354 go ahead\r\n');

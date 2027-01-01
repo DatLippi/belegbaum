@@ -15,6 +15,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { startApp, seedUser } = require('../helpers/httpApp');
 const { readZip } = require('../helpers/zipReader');
+const { smtpServer } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -69,6 +70,8 @@ test('the derivations in the tables add up to their results', () => {
 
 let app;
 let a;
+/** Without a mail server no reminder goes out, and none costs a fee. */
+let smtp;
 let today = '';
 let count = 0;
 /** Clients, invoices and expenses by label. @type {Record<string, any>} */
@@ -290,7 +293,8 @@ async function goTo(date) {
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp({ BELEGBAUM_TIMEZONE: 'Europe/Berlin' });
+  smtp = await smtpServer();
+  app = await startApp({ BELEGBAUM_TIMEZONE: 'Europe/Berlin', BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1' });
   await require('../helpers/testDb').reset();
   await seedUser({ email: 'muster@test.de', companyName: 'Tischlerei Muster' });
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T11:00:00Z') });
@@ -298,6 +302,7 @@ test.before(async () => {
   await ok(a.put('/api/settings/company', {
     cash_basis_report: true, vat_return_report: true, asset_register: true, cash_book: true, cash_discount_enabled: true, datev_chart: '03',
   }));
+  await ok(a.put('/api/email/settings', { mail_from: 'muster@test.de', smtp_host: '127.0.0.1', smtp_port: smtp.port }));
   await ok(a.put('/api/dunning/levels', { levels: [{ level: 1, days_after_due: 14, fee: 5 }] }));
   for (const c of CLIENTS) clients[c.name] = (await ok(a.post('/api/clients', { ...c, email: 'kunde@test.de' }))).id;
   /** @type {[string, () => any][]} */
@@ -311,6 +316,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
+  if (smtp) smtp.server.close();
   mock.timers.reset();
   if (app) await app.close();
 });

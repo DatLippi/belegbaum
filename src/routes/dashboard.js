@@ -51,7 +51,7 @@ router.get('/', async (req, res) => {
     !canInv ? none() : db.all(
       `SELECT i.status, COUNT(*) AS count,
               COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total
-       FROM invoices i WHERE i.company_id=? GROUP BY i.status`,
+       FROM invoices i WHERE i.company_id=? GROUP BY i.status ORDER BY i.status`,
       cid
     ),
     !canInv ? none() : db.get(

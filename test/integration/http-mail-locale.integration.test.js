@@ -20,12 +20,15 @@ mailer.sendMail = async (company, msg) => {
 };
 
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { smtpServer } = require('../helpers/smtpServer');
 const { addDays } = require('../../src/utils');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 
 let app;
+/** Mail server of the companies: without one nothing counts as sent. */
+let smtp;
 let db;
 let en;
 let de;
@@ -48,7 +51,8 @@ async function invoiceFor(client) {
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp();
+  smtp = await smtpServer();
+  app = await startApp({ BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1' });
   await require('../helpers/testDb').reset();
   db = require('../helpers/testDb').db;
   companyEn = (await seedUser({ email: 'en@test.de', companyName: 'English Ltd' })).company;
@@ -57,10 +61,12 @@ test.before(async () => {
   await en.login('en@test.de');
   de = app.client();
   await de.login('de@test.de');
+  for (const c of [en, de]) assert.equal((await c.put('/api/email/settings', { smtp_host: '127.0.0.1', smtp_port: smtp.port })).status, 200);
   assert.equal((await en.put('/api/settings/company', { locale: 'en' })).status, 200);
 });
 
 test.after(async () => {
+  if (smtp) smtp.server.close();
   mailer.sendMail = originalSendMail;
   if (app) await app.close();
 });

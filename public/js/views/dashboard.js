@@ -6,12 +6,14 @@ import '../i18n/locales/tutorial.js';
 import { tutorialSummary } from './tutorial.js';
 import { skippedNote } from '../currency.js';
 import { fillReviewNote } from './updateReview.js';
+import { loadMailFailures, mailFailuresCard, bindMailFailures } from './mailFailures.js';
 
 export async function renderDashboard(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   let d;
+  let failures;
   try {
-    d = (await api.get('/dashboard')).data;
+    [d, failures] = await Promise.all([api.get('/dashboard').then((r) => r.data), loadMailFailures(ctx)]);
   } catch (e) {
     container.innerHTML = html`<div class="card card-pad">${at('common.error.prefix', { message: e.message })}</div>`;
     return;
@@ -115,6 +117,7 @@ export async function renderDashboard(container, ctx) {
   }
 
   container.innerHTML = html`
+    ${mailFailuresCard(failures, ctx)}
     ${start}
     <div class="grid cols-4">
       <div class="card kpi accent"><div class="label">${at('dashboard.kpi.revenue_total')}</div><div class="value">${km(k.totalRevenue)}</div><div class="sub">${at('dashboard.kpi.revenue_month', { amount: km(k.revenueMonth) })}</div></div>
@@ -160,5 +163,6 @@ export async function renderDashboard(container, ctx) {
         </div>
       </div>
     </div>`;
+  bindMailFailures(container, failures.items, () => renderDashboard(container, ctx));
   fillReviewNote(container.querySelector('#review-note'), ctx);
 }

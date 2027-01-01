@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 
 process.env.BELEGBAUM_PUBLIC_URL = 'https://belege.example.test';
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { smtpServer } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -16,6 +17,8 @@ const opts = { skip: !enabled };
 const GIF_MAGIC = 'GIF89a';
 
 let app;
+/** Mail server of the companies: without one nothing counts as sent. */
+let smtp;
 let db;
 let a;
 let b;
@@ -33,7 +36,8 @@ const pixel = (token) => a.request('GET', `/api/public/track/${token}.gif`, { ra
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp();
+  smtp = await smtpServer();
+  app = await startApp({ BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1' });
   await require('../helpers/testDb').reset();
   db = require('../helpers/testDb').db;
   const companyA = (await seedUser({ email: 'a@test.de', companyName: 'Firma A' })).company;
@@ -50,6 +54,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
+  if (smtp) smtp.server.close();
   if (app) await app.close();
 });
 
@@ -75,7 +80,7 @@ test('the viewer may not change the tracking setting', opts, async () => {
 });
 
 test('switch on: sending creates a token, the pixel sets opened_at once and counts up', opts, async () => {
-  assert.equal((await a.put('/api/email/settings', { track_email_opens: true })).status, 200);
+  assert.equal((await a.put('/api/email/settings', { track_email_opens: true, smtp_host: '127.0.0.1', smtp_port: smtp.port })).status, 200);
   assert.equal((await a.get('/api/email/settings')).data.data.track_email_opens, true);
   assert.equal((await a.get('/api/settings/company')).data.data.track_email_opens, true);
 

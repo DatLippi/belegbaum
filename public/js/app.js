@@ -82,7 +82,7 @@ const ROUTES = [
   { p: '/invoices', titleKey: 'app.nav.invoices', render: (v) => renderDocuments(v, ctx(), 'invoice') },
   { p: '/invoices/new', titleKey: 'app.title.new_invoice', render: (v, q) => renderDocumentEditor(v, ctx(), 'invoice', null, q) },
   { p: '/invoices/:id/edit', titleKey: 'app.title.edit_invoice', render: (v, q, id) => renderDocumentEditor(v, ctx(), 'invoice', Number(id), q) },
-  { p: '/invoices/:id', titleKey: 'app.title.invoice', render: (v, q, id) => renderDocumentDetail(v, ctx(), 'invoice', Number(id)) },
+  { p: '/invoices/:id', titleKey: 'app.title.invoice', render: (v, q, id) => renderDocumentDetail(v, ctx(), 'invoice', Number(id), { mail: q.mail === '1' }) },
   { p: '/quotes', titleKey: 'app.nav.quotes', render: (v) => renderDocuments(v, ctx(), 'quote') },
   { p: '/quotes/new', titleKey: 'app.title.new_quote', render: (v, q) => renderDocumentEditor(v, ctx(), 'quote', null, q) },
   { p: '/quotes/:id/edit', titleKey: 'app.title.edit_quote', render: (v, q, id) => renderDocumentEditor(v, ctx(), 'quote', Number(id), q) },

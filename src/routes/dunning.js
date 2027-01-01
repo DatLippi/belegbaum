@@ -5,6 +5,7 @@ const db = require('../db');
 const dunning = require('../dunning');
 const { assertCan } = require('../permissions');
 const { log } = require('../utils');
+const { assertOnline } = require('../offline');
 const router = express.Router();
 
 router.get('/levels', async (req, res) => {
@@ -46,11 +47,13 @@ router.get('/preview-reminders', async (req, res) => {
 });
 
 router.post('/run-reminders', async (req, res) => {
+  assertOnline();
   res.json({ data: await dunning.runBeforeDue(req.company) });
 });
 
 router.post('/run', async (req, res) => {
   const dryRun = !!(req.body && req.body.dry_run);
+  if (!dryRun) assertOnline();
   res.json({ data: await dunning.run(req.company, { dryRun }) });
 });
 
@@ -65,15 +68,21 @@ router.get('/history', async (req, res) => {
 });
 
 router.post('/invoice/:id', async (req, res) => {
+  assertOnline();
   const found = await db.get('SELECT id FROM invoices WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!found) return res.status(404).json({ error: 'Invoice not found' });
   // As in the dunning run: only issued invoices with a due date on which the client owes something (less credit notes)
   const inv = await dunning.owedInvoice(req.company.id, found.id);
   if (!inv) return res.status(400).json({ error: 'This invoice cannot be sent a reminder.' });
-  const levels = await dunning.getLevels(req.company.id);
-  const level = await dunning.nextLevelFor(inv, levels);
-  if (!level) return res.status(400).json({ error: 'No dunning level is currently due for this invoice.' });
-  res.json({ data: await dunning.sendReminder(req.company, inv, level) });
+  const due = await dunning.dueReminder(req.company, inv.id);
+  if (!due) return res.status(400).json({ error: 'No dunning level is currently due for this invoice.' });
+  // A higher level can cost a fee: never send another one than the user has seen
+  const expected = req.body?.level;
+  if (expected !== undefined && Number(expected) !== Number(due.level.level)) {
+    return res.status(409).json({ error: 'Another dunning level is due by now. Please reload the page.' });
+  }
+  const send = due.level.level === 0 ? dunning.sendPreDueReminder : dunning.sendReminder;
+  res.json({ data: await send(req.company, due.invoice, due.level) });
 });
 
 module.exports = router;

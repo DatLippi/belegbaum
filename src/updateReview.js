@@ -27,6 +27,7 @@ const LIMITS = {
   '0.13.0': '0063_legacy_invoices',
   '0.13.1': '0064_recurring_anchor_day',
   '0.14.0': '0066_update_review',
+  '0.15.0': '0067_mail_failures',
 };
 
 /** Documents named per check; `count` is the full number. */
@@ -476,6 +477,16 @@ const CHECKS = [
       const saved = await db.get("SELECT 1 AS found FROM saved_reports WHERE company_id=? AND created_at < ?::timestamp AND definition->>'entity'='payments' LIMIT 1", c.company.id, c.before);
       return saved ? payments("i.invoice_type='credit'")(c) : [];
     },
+  },
+  {
+    // Without a mail server the reminder was only "simulated", but its fee was added to the invoice
+    id: 'fee_not_received', fixed: '0.15.0', modules: ['invoices'], reports: ['invoice', 'dunning'],
+    find: ({ company, before }) => db.all(
+      `SELECT ${INVOICE} FROM invoices i WHERE i.company_id=? AND i.status <> 'cancelled'
+         AND EXISTS (SELECT 1 FROM invoice_reminders r WHERE r.invoice_id=i.id AND r.status='simulated' AND r.fee > 0 AND r.sent_at < ?::timestamp)
+       ORDER BY i.invoice_date, i.id`,
+      company.id, before
+    ),
   },
 ];
 

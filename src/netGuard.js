@@ -158,6 +158,21 @@ function lookup(hostname, options, callback) {
 }
 
 /**
+ * DNS queries for the check of a sender address (src/senderCheck.js): short time limit, blocked in offline mode. They only read entries;
+ * nothing connects to the addresses in them.
+ */
+function dnsQueries() {
+  offline.assertOnline();
+  const resolver = new dns.promises.Resolver({ timeout: 2500, tries: 2 });
+  return {
+    txt: async (name) => (await resolver.resolveTxt(name)).map((parts) => parts.join('')),
+    mx: async (name) => (await resolver.resolveMx(name)).map((r) => r.exchange),
+    a: (name) => resolver.resolve4(name),
+    aaaa: (name) => resolver.resolve6(name),
+  };
+}
+
+/**
  * Checks a URL entered by the user when saving (without a DNS query): only http(s), no credentials in the
  * URL, no `localhost` and no internal IP as a literal. `lookup` checks the resolved address again on
  * every delivery.
@@ -180,4 +195,4 @@ function checkUrl(value, env = process.env) {
   return null;
 }
 
-module.exports = { isPrivateAddress, isAllowed, resolvePublic, lookup, checkUrl, allowList };
+module.exports = { isPrivateAddress, isAllowed, resolvePublic, dnsQueries, lookup, checkUrl, allowList };

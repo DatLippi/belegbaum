@@ -8,11 +8,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { smtpServer } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 
 let app;
+/** Mail server of the companies: without one nothing counts as sent. */
+let smtp;
 let db;
 let owner;
 let company;
@@ -21,17 +24,20 @@ const item = (over = {}) => ({ description: 'X', quantity: 1, unit_price: 100, t
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp();
+  smtp = await smtpServer();
+  app = await startApp({ BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1' });
   const testDb = require('../helpers/testDb');
   await testDb.reset();
   db = testDb.db;
   company = (await seedUser({ email: 'logik-owner@test.de', companyName: 'Logik GmbH' })).company;
   owner = app.client();
   await owner.login('logik-owner@test.de');
+  assert.equal((await owner.put('/api/email/settings', { smtp_host: '127.0.0.1', smtp_port: smtp.port })).status, 200);
   clientId = (await owner.post('/api/clients', { name: 'Kunde', email: 'kunde@logik.de' })).data.data.id;
 });
 
 test.after(async () => {
+  if (smtp) smtp.server.close();
   if (app) await app.close();
 });
 

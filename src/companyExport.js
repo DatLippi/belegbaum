@@ -120,7 +120,7 @@ const LEFT_OUT = {
 
 /** Columns with the ID of a user, in the exported tables, the log and the archive: everyone named there appears in team.json. */
 const USER_COLUMNS = {
-  activity_log: 'user_id', archive_documents: 'archived_by', audit_chain: 'user_id', cash_entries: 'created_by', expense_receipts: 'created_by',
+  activity_log: 'user_id', archive_documents: 'archived_by', audit_chain: 'user_id', cash_entries: 'created_by', email_log: 'resolved_by', expense_receipts: 'created_by',
   running_timers: 'user_id', saved_reports: 'user_id', signatures: 'recorded_by_user_id', tasks: 'assigned_user_id', time_entries: 'user_id',
 };
 

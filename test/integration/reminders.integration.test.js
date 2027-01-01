@@ -4,15 +4,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const { db, init, reset, seedCompany } = require('../helpers/testDb');
+const { smtpServer } = require('../helpers/smtpServer');
 const dunning = require('../../src/dunning');
 const { addDays, businessToday } = require('../../src/utils');
 
+/** Mail server of the company: without one no reminder counts as sent. */
+let smtp;
+
 test.before(async () => {
-  if (enabled) await init();
+  if (!enabled) return;
+  process.env.BELEGBAUM_OUTBOUND_ALLOW = '127.0.0.1';
+  smtp = await smtpServer();
+  await init();
 });
 
 // Close the pool, otherwise the process waits 30 s for the idle timeout of the connections.
 test.after(async () => {
+  if (smtp) smtp.server.close();
   if (enabled) await db.pool.end();
 });
 
@@ -21,6 +29,7 @@ async function setup({ enabledBefore = true } = {}) {
   const { company, client } = await seedCompany();
   await db.run("UPDATE clients SET email='kunde@example.de' WHERE id=?", client.id);
   await db.run('UPDATE companies SET reminder_before_enabled=?, reminder_before_days=? WHERE id=?', enabledBefore, 3, company.id);
+  await db.run("UPDATE companies SET smtp_host='127.0.0.1', smtp_port=? WHERE id=?", smtp.port, company.id);
   const fresh = await db.get('SELECT * FROM companies WHERE id=?', company.id);
   const inv = await db.run(
     `INSERT INTO invoices (company_id, client_id, number, invoice_date, due_date, status, total, balance, public_token)
@@ -60,6 +69,7 @@ async function setupOverdue(rate) {
   const { company, client } = await seedCompany();
   await db.run("UPDATE clients SET email='kunde@example.de' WHERE id=?", client.id);
   await db.run('UPDATE companies SET dunning_interest_rate=? WHERE id=?', rate, company.id);
+  await db.run("UPDATE companies SET smtp_host='127.0.0.1', smtp_port=? WHERE id=?", smtp.port, company.id);
   const fresh = await db.get('SELECT * FROM companies WHERE id=?', company.id);
   const mk = (number, type) =>
     db.run(

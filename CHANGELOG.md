@@ -17,15 +17,29 @@ Notable changes to Belegbaum. Every version has a tag and a
   everything and change nothing, language and look apply only to their own session. The server creates the sample company itself, without any
   password, and does not start with a database that contains other accounts. Setup: [`docs/betrieb.md`](docs/betrieb.md#vorführung-ohne-anmeldung)
   (German). API: `GET /api/instance` returns `demo_mode`, `POST /api/demo/preferences`.
+- **Mails that did not arrive** are at the top of the dashboard: which invoice or reminder, to whom, why in plain words, and "Send again". The note
+  disappears once the mail has been accepted or you mark it as settled. Only mails from this version on are listed, earlier ones are in the mail log. API:
+  `GET /api/mail-failures`, `POST /api/mail-failures/{id}/settle`.
+- **Check the sender address** (Settings → Email / SMTP): reads the SPF, DKIM and DMARC entries of your domain and says what is missing or wrong and who can change it.
+  If the answer cannot be certain, it says so, for example for DKIM without its selector. API: `POST /api/email/sender-check`.
 
 ### Changed
 
 - Several companies on one installation: an automatic test now calls every API endpoint with the IDs of another company and checks that the answer
   shows nothing of it and that none of its data changes. It runs with every change to the code. It found no gap in the current endpoints.
 - Belegbaum needs Node.js 22.2 or newer (before: 22.0). The Docker image already has it.
+- **Without a mail server nothing counts as sent any more.** Before, the mail was "simulated", and the invoice was then marked as sent although the client never got it. Now it
+  stays a draft; "Issue" still issues it without a mail. API: `POST /api/invoices/{id}/email` then answers `ok: false`.
+- The automatic dunning run tries a reminder that failed again about once a day instead of with every run.
 
 ### Fixed
 
+- Dunning without a mail server added the fee to the invoice and used up the level, although no reminder was sent. The check after the update names the
+  invoices concerned (`fee_not_received`).
+- If the mail server refused only some of several addresses of a client, nobody was told. The refused ones are now named.
+- Sending several invoices at once counted mails that failed as done, and the webhook `invoice.sent` was called for them too.
+- A reminder before the due date that failed was never tried again.
+- The invoices by status on the dashboard could change their order from one visit to the next.
 - The notice line (`BELEGBAUM_NOTICE`) covered the end of long pages, on phones most of all.
 
 ## 0.14.0 – beta (2027-01-01)

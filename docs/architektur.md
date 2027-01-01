@@ -288,7 +288,7 @@ in der Oberfläche `state.limit/offset` wie in `public/js/views/documents.js`.
 | TOTP-Code beim zweiten Mal abgelehnt | Codes gelten einmal | Nächsten Code abwarten. |
 | Magic-Link „ungültig“, obwohl frisch | Mail-Scanner hat ihn per GET geöffnet | Neuen Link anfordern; eingelöst wird nur per POST. |
 | Öffentliches PDF zeigt alte Firmendaten | 60-Sekunden-Cache für öffentliche PDFs | Bis zu 60 s warten; Belegänderungen erneuern sofort. |
-| E-Mail im Protokoll „simuliert“ | kein Firmen-SMTP | *Einstellungen → E-Mail* einrichten. |
+| E-Mail im Protokoll „nicht gesendet“ (`simulated`) | kein Firmen-SMTP | *Einstellungen → E-Mail* einrichten. |
 | Server startet nicht: „Update procedure aborted“ | Beim Start standen Migrationen aus, die Prüfung hat einen Befund | `npm run db:check`; Exit-Codes und Rückweg in [`betrieb.md`](betrieb.md#updates). |
 | Backup oder Wiederherstellung scheitert an `pg_dump`/`pg_restore` | Werkzeugversion passt nicht zur Server-Hauptversion | Client in der Hauptversion des Servers installieren oder `BELEGBAUM_PG_DUMP`/`BELEGBAUM_PG_RESTORE` setzen. |
 | Integrationstests teilen sich eine Datenbank oder hängen | Kopien fehlen oder Pool bleibt offen | `npm run test:integration` verwenden; Testdateien ohne `startApp()` schließen den Pool mit `test.after(() => db.pool.end())`. |

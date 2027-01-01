@@ -102,7 +102,10 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    Soll sie jedes Jahr bei 1 beginnen, trag am 1. Januar als nächste Nummer 1 ein, bevor du die erste Rechnung schreibst.
    Das geht nur, wenn das Jahr in der Vorlage steht.
 4. **Mailversand einrichten.** Einstellungen → E-Mail / SMTP: Server, Port, Benutzer und Passwort deines Postfachs, dann
-   „Testmail senden“. Ohne SMTP werden Mails nur simuliert und im Mailprotokoll vermerkt.
+   „Testmail senden“. Ohne SMTP geht nichts raus; das Mailprotokoll vermerkt den Versuch.
+   Darunter liest „Absenderadresse prüfen“ die Einträge SPF, DKIM und DMARC deiner Domain. Fehlen sie, landen Rechnungen leicht im
+   Spam. Belegbaum sagt, welcher Eintrag fehlt oder falsch ist und wer ihn ändern kann. DKIM lässt sich nur mit dem Selektor sicher
+   prüfen; er steht in den DKIM-Einstellungen deines Mailanbieters.
 
 ## Kapitel 2: Kunden und Produkte
 
@@ -136,7 +139,7 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 4. **Rechnung per E-Mail senden.** „E-Mail senden“ öffnet die Mail an den Kunden mit dem PDF im Anhang; fehlt die
    Adresse, öffnet sich der Kunde zum Ergänzen. Vor dem Senden siehst du Betreff und Nachricht, kannst beides ändern und
    eine andere Vorlage wählen. Vorlagen legst du unter Einstellungen → E-Mail / SMTP an; je Art wird eine davon automatisch
-   verwendet, zum Beispiel beim Mahnlauf. Ohne eingerichteten Mailversand (Kapitel 1) wird die Mail nur simuliert; der Haken kommt erst
+   verwendet, zum Beispiel beim Mahnlauf. Ohne eingerichteten Mailversand (Kapitel 1) geht nichts raus und ein Entwurf bleibt ein Entwurf; der Haken kommt erst
    mit einem echten Versand.
 
 **GiroCode.** Neben der Bankverbindung druckt Belegbaum einen QR-Code auf die Rechnung. Dein Kunde scannt ihn mit der
@@ -850,8 +853,14 @@ zwischen Soll und Ist wechselst.
 GoBD-relevant und bleiben. Hat der Kunde die Rechnung schon, korrigierst du sie mit einer Gutschrift (Rechnung →
 Weitere → Gutschrift). Bearbeitest du sie stattdessen, bewahrt das Archiv jede Version auf.
 
-**Eine Mail ist nicht angekommen.** Einstellungen → E-Mail / SMTP prüfen und „Testmail senden“. Ohne eingerichteten
-Server werden Mails nur simuliert; das Mailprotokoll in denselben Einstellungen zeigt jeden Versuch.
+**Eine Mail ist nicht angekommen.** Konnte Belegbaum eine Rechnung oder Mahnung nicht zustellen, steht das ganz oben im Dashboard, mit dem
+Grund und „Erneut senden“. Der Hinweis verschwindet, sobald die Mail rausgegangen ist oder du „Erledigt“ klickst. Bis dahin bleibt ein
+Entwurf ein Entwurf, und eine Mahnung kostet keine Gebühr. Der automatische Mahnlauf versucht es etwa einmal am Tag erneut, nach „Erledigt“
+bei dieser Stufe nicht mehr. Hat der Kunde mehrere Adressen und nur eine davon klappt, gilt die Rechnung als gesendet, und der Hinweis nennt die andere.
+
+Steht kein Hinweis da, hat der Mailserver die Mail angenommen. Sieht der Kunde sie trotzdem nicht, liegt sie vielleicht im Spam: Prüf die
+Absenderadresse unter Einstellungen → E-Mail / SMTP. Kommt eine Mail erst später als unzustellbar zurück, landet die Meldung im Postfach deiner
+Absenderadresse, Belegbaum sieht sie nicht. Das Mailprotokoll in denselben Einstellungen zeigt jeden Versuch.
 
 **„Diese Periode ist gesperrt (GoBD)“ beim Speichern.** Das Datum des Belegs liegt vor dem Sperrdatum (Kapitel 10). Den Beleg mit einem
 Datum nach dem Sperrdatum anlegen oder als Eigentümer die Sperre innerhalb von 24 Stunden zurücknehmen.

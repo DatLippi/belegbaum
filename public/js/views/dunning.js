@@ -7,6 +7,10 @@ const HISTORY_STATUS = { sent: 'dunning.history.status.sent', simulated: 'dunnin
 /** Label of the sending status of a reminder (unknown values stay unchanged). */
 const historyStatus = (s) => (HISTORY_STATUS[s] ? at(HISTORY_STATUS[s]) : s);
 
+/** After several failures in a row a run stops: `remaining` were not tried. */
+const runToast = (/** @type {{ count: number, failed: number, remaining: number }} */ { count, failed, remaining }, /** @type {string} */ done) =>
+  (failed ? toast([at('dunning.run.toast_failed', { count, failed }), remaining ? at('dunning.run.toast_remaining', { n: remaining }) : ''].join(' ').trim(), 'error') : toast(at(done, { count }), 'success'));
+
 export async function renderDunning(container, ctx) {
   const cur = ctx.company.currency;
   let tab = 'preview';
@@ -57,7 +61,7 @@ export async function renderDunning(container, ctx) {
           // Goes to all clients at once: name the number and have it confirmed
           if (!(await confirmDialog(at('dunning.run.confirm', { n: preview.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run');
-          toast(at('dunning.run.toast_processed', { count: res.data.count }), 'success');
+          runToast(res.data, 'dunning.run.toast_processed');
           draw();
         };
     } else if (tab === 'reminders') {
@@ -77,7 +81,7 @@ export async function renderDunning(container, ctx) {
         runRem.onclick = async () => {
           if (!(await confirmDialog(at('dunning.run.confirm_reminders', { n: previewReminders.length }), { danger: false, okLabel: at('dunning.run.confirm_ok') }))) return;
           const res = await api.post('/dunning/run-reminders');
-          toast(at('dunning.run.toast_reminders', { count: res.data.count }), 'success');
+          runToast(res.data, 'dunning.run.toast_reminders');
           draw();
         };
     } else if (tab === 'levels') {
@@ -140,7 +144,7 @@ export async function renderDunning(container, ctx) {
         <tbody>${history.length ? history.map((r) => html`<tr>
           <td>${date(r.sent_at)}</td><td><strong>${r.number}</strong></td><td>${r.client_name}</td>
           <td>${at('dunning.level_n', { level: r.level })}</td><td class="num">${money(r.fee, cur)}</td><td class="num">${r.interest ? money(r.interest, cur) : '–'}</td><td>${r.to_email}</td>
-          <td><span class="badge ${r.status === 'sent' ? 'paid' : 'neutral'}">${historyStatus(r.status)}</span></td>
+          <td><span class="badge ${r.status === 'sent' ? 'paid' : r.status === 'failed' ? 'failed' : 'neutral'}">${historyStatus(r.status)}</span></td>
         </tr>`) : html`<tr><td colspan="8">${emptyState(at('dunning.history.empty'))}</td></tr>`}</tbody>
       </table></div></div>`;
     }

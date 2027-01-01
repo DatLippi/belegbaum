@@ -382,7 +382,7 @@ export async function renderClientDetail(container, ctx, id) {
           };
           try {
             const r = await api.post(`/clients/${id}/portal-invite`);
-            if (r.mail_status === 'sent') {
+            if (r.mail_status === 'sent' || r.mail_status === 'partial') {
               box('var(--success-soft)', 'var(--success)', at('clients.portal.invite_sent', { email: c.email, n: r.expires_in_days }));
               toast(at('clients.portal.toast_invited'), 'success');
             } else if (r.mail_status === 'simulated') {

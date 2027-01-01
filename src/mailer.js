@@ -10,6 +10,7 @@ const db = require('./db');
 const netGuard = require('./netGuard');
 const { openText } = require('./secretBox');
 const { clientWithoutSecrets } = require('./redact');
+const { causeOf, causeText, rejectionCause } = require('./mailCauses');
 
 const DEFAULT_TEMPLATES = {
   invoice: {
@@ -248,15 +249,29 @@ function buildHtml(text, html = '', token = '') {
   return out;
 }
 
-async function sendMail(company, { to, subject, text, html = '', replyTo = '', attachments = [], entity = '', entityId = null }) {
+/**
+ * Sends a mail over the mail server of the company and logs it. `kind` and `level` mark invoices and reminders, whose failures the
+ * dashboard shows (src/mailFailures.js).
+ * @returns {Promise<{ status: 'sent' | 'partial' | 'failed' | 'simulated', error: string, cause: string, message: string, rejected: string[], id: number }>}
+ *   `error`: words of the mail server, `message`: the cause in plain words
+ */
+async function sendMail(company, { to, subject, text, html = '', replyTo = '', attachments = [], entity = '', entityId = null, kind = '', level = null }) {
   const from = company.mail_from || company.email || 'belegbaum@localhost';
   const fromName = company.mail_from_name || company.name || 'Belegbaum';
+  /** @type {'sent' | 'partial' | 'failed' | 'simulated'} */
   let status = 'sent';
   let error = '';
+  let cause = '';
+  /** @type {string[]} */
+  let rejected = [];
   const token = trackingTokenFor(company);
 
-  if (!company.smtp_host) {
+  if (!String(to || '').trim()) {
+    status = 'failed';
+    cause = 'no_address';
+  } else if (!company.smtp_host) {
     status = 'simulated';
+    cause = 'no_server';
   } else {
     try {
       // Only SMTP servers that are public or allowed by BELEGBAUM_OUTBOUND_ALLOW.
@@ -293,29 +308,41 @@ async function sendMail(company, { to, subject, text, html = '', replyTo = '', a
       const overall = new Promise((_, reject) => {
         timer = setTimeout(() => {
           transport.close();
-          reject(new Error('SMTP timeout exceeded'));
+          reject(Object.assign(new Error('SMTP timeout exceeded'), { code: 'ETIMEDOUT' }));
         }, MAIL_TIMEOUT_MS);
       });
-      await Promise.race([sending, overall]).finally(() => clearTimeout(timer));
+      const info = await Promise.race([sending, overall]).finally(() => clearTimeout(timer));
+      // nodemailer only fails when every address is refused
+      if (info.rejected?.length) {
+        status = 'partial';
+        rejected = info.rejected.map((a) => (typeof a === 'string' ? a : a.address));
+        cause = rejectionCause(info.rejectedErrors || []);
+        error = (info.rejectedErrors || []).map((e) => e.message).join(' | ');
+      }
     } catch (e) {
       status = 'failed';
       error = e.message;
+      cause = causeOf(e);
     }
   }
 
   const info = await db.run(
-    `INSERT INTO email_log (company_id, entity, entity_id, to_email, subject, status, error, tracking_token)
-     VALUES (?,?,?,?,?,?,?,?)`,
+    `INSERT INTO email_log (company_id, entity, entity_id, to_email, subject, status, error, tracking_token, kind, level, cause, rejected)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     company.id,
     entity,
     entityId,
-    to,
+    String(to || ''),
     subject,
     status,
     error,
-    token || null
+    token || null,
+    kind,
+    level,
+    cause,
+    rejected.join(', ')
   );
-  return { status, error, id: info.lastInsertRowid };
+  return { status, error, cause, message: cause ? causeText(cause) : '', rejected, id: info.lastInsertRowid };
 }
 
 module.exports = { BUILTIN, render, getTemplate, buildContext, sendMail, escapeHtml, buildHtml, trackingBaseUrl, newTrackingToken, trackingTokenFor, DEFAULT_TEMPLATES, DEFAULT_TEMPLATES_EN, fmtMoney, fmtDate, mailLocale };

@@ -8,11 +8,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { smtpServer } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
 
 let app;
+/** Mail server of the companies: without one nothing counts as sent. */
+let smtp;
 let db;
 let a;
 let company;
@@ -24,18 +27,21 @@ const invoice = async (body) => (await a.post('/api/invoices', { client_id: clie
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp();
+  smtp = await smtpServer();
+  app = await startApp({ BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1' });
   const testDb = require('../helpers/testDb');
   await testDb.reset();
   db = testDb.db;
   company = (await seedUser({ email: 'gobd-a@test.de', companyName: 'GoBD GmbH' })).company;
   a = app.client();
   await a.login('gobd-a@test.de');
+  assert.equal((await a.put('/api/email/settings', { smtp_host: '127.0.0.1', smtp_port: smtp.port })).status, 200);
   clientA = (await a.post('/api/clients', { name: 'Kunde A', email: 'a@kunde.de' })).data.data.id;
   clientB = (await a.post('/api/clients', { name: 'Kunde B' })).data.data.id;
 });
 
 test.after(async () => {
+  if (smtp) smtp.server.close();
   if (app) await app.close();
 });
 
