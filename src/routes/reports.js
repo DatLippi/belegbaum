@@ -12,6 +12,7 @@ const { cashBasis } = require('../cashBasis');
 const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, INVOICE_NO_RATE, withoutRate } = require('../companyCurrency');
 const { invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
+const review = require('../updateReview');
 const router = express.Router();
 
 /* ------------------------------------------------------------------
@@ -405,6 +406,19 @@ router.get('/expenses-by-category', async (req, res) => {
   const total = round(rows.reduce((s, r) => s + r.total, 0));
   const skipped = await withoutRate(cid, { expenses: { where: 'e.expense_date BETWEEN ? AND ?', params: [from, to] } });
   res.json({ data: { from, to, rows, total, skipped, currency: req.company.currency } });
+});
+
+/** After an update: which figures of the past have changed or are still wrong (`src/updateReview.js`). */
+router.get('/update-review', async (req, res) => res.json({ data: await review.updateReview(req.company, req.can) }));
+
+/** Only the number of points, for the note on the dashboard. */
+router.get('/update-review/summary', async (req, res) => res.json({ data: await review.summary(req.company, req.can) }));
+
+router.put('/update-review/:check', async (req, res) => {
+  const { done } = req.body || {};
+  if (typeof done !== 'boolean') return res.status(400).json({ error: 'Please state with `done` whether the point is settled.' });
+  if (!(await review.setDone(req.company, req.can, req.user.id, req.params.check, done))) return res.status(404).json({ error: 'Point not found' });
+  res.json({ data: { id: req.params.check, done } });
 });
 
 /** Activity log. */

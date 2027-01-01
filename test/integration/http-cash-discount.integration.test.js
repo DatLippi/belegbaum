@@ -87,7 +87,8 @@ test('invoice in March, payment in April: paid, VAT corrected in April only (§ 
   const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
   assert.deepEqual([credit.total, credit.tax_total, credit.cash_discount_percent], [116.62, 18.62, null]);
   ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
-  assert.deepEqual((await vat('2026-01-01', '2026-12-31')).totals, { net: 0, tax: 0 });
+  // The credit note is from today
+  assert.deepEqual((await vat('2026-01-01', require('../../src/utils').businessToday())).totals, { net: 0, tax: 0 });
 
   // Removing the payment reopens the invoice in full
   const [p] = paid.payments;

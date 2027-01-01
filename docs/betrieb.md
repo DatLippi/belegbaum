@@ -338,6 +338,9 @@ Vorlage.
 Befehle, Optionen und Ausgaben sind seit dem 28.12.2026 englisch. Die früheren deutschen Namen gelten weiter, auch in
 Cronjobs und `.env`-Dateien ([Liste](#frühere-namen)).
 
+Korrekturen an Berechnungen können auch ältere Zahlen ändern. Betroffene Firmen sehen danach im Dashboard einen Hinweis mit ihren
+Belegen; was geprüft wird und was sich nicht erkennen lässt, steht in [`nach-dem-update.md`](nach-dem-update.md).
+
 Ein Update ist ein Befehl. Er prüft, sichert, migriert und weist nach, dass die GoBD-Nachweiskette danach unverändert
 und intakt ist (`src/updateProcedure.js`, ADR-0013).
 

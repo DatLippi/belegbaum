@@ -7,7 +7,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser } = require('../helpers/httpApp');
+const { startApp, seedUser, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -82,7 +82,8 @@ const lastToken = (email, kind) => {
   return mail.text.match(new RegExp(`/#/portal/${kind}/([A-Za-z0-9_-]+)`))[1];
 };
 
-test('2FA: set-up, activation and sign-in in two steps', opts, async () => {
+test('2FA: set-up, activation and sign-in in two steps', opts, async (t) => {
+  holdClock(t);
   const k = await portalClient('Kunde 2FA', 'zwei@kunde.de');
   const { p } = await session('zwei@kunde.de');
   const other = (await session('zwei@kunde.de')).p;
@@ -128,7 +129,8 @@ test('2FA: set-up, activation and sign-in in two steps', opts, async () => {
   assert.equal((await ok.p.get('/api/portal/me')).data.client.id, k.id);
 });
 
-test('2FA also applies to the sign-in link and the invitation; the token is only used up with a valid code', opts, async () => {
+test('2FA also applies to the sign-in link and the invitation; the token is only used up with a valid code', opts, async (t) => {
+  holdClock(t);
   await portalClient('Kunde Link 2FA', 'link2fa@kunde.de');
   const secret = await enable2fa((await session('link2fa@kunde.de')).p, -1);
   const k = (await db.get("SELECT id FROM clients WHERE email='link2fa@kunde.de'"));
@@ -154,7 +156,8 @@ test('2FA also applies to the sign-in link and the invitation; the token is only
   assert.equal((await q.get('/api/portal/me')).status, 200);
 });
 
-test('revoking: sign out everywhere, change of password, switch off 2FA, password set by the administration', opts, async () => {
+test('revoking: sign out everywhere, change of password, switch off 2FA, password set by the administration', opts, async (t) => {
+  holdClock(t);
   const k = await portalClient('Kunde Widerruf', 'widerruf@kunde.de');
 
   // sign out everywhere
@@ -195,7 +198,8 @@ test('revoking: sign out everywhere, change of password, switch off 2FA, passwor
   assert.equal((await g.get('/api/portal/me')).status, 200);
 });
 
-test('admin: reset 2FA (only own clients, not as viewer), secret never in responses', opts, async () => {
+test('admin: reset 2FA (only own clients, not as viewer), secret never in responses', opts, async (t) => {
+  holdClock(t);
   const k = await portalClient('Kunde Reset', 'reset@kunde.de');
   const p = (await session('reset@kunde.de')).p;
   const secret = await enable2fa(p);
@@ -272,7 +276,8 @@ test('branding: logo, brand colour and greeting before and after signing in – 
   assert.equal(info.totp_required, false);
 });
 
-test('changing the password with active 2FA only with a code (a hijacked session cannot make itself permanent)', opts, async () => {
+test('changing the password with active 2FA only with a code (a hijacked session cannot make itself permanent)', opts, async (t) => {
+  holdClock(t);
   await portalClient('Code-Pflicht', 'codepflicht@kunde.de');
   const { p } = await session('codepflicht@kunde.de');
   const secret = await enable2fa(p);

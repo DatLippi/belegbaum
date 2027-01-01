@@ -395,4 +395,4 @@ async function report(company, period) {
   };
 }
 
-module.exports = { MANUAL, isStarted, lockCompany, paymentState, syncPayment, syncInvoice, syncExpense, start, addManual, addCount, correct, report, periodOf, fromPayment, fromExpense };
+module.exports = { MANUAL, isStarted, misbooked, lockCompany, paymentState, syncPayment, syncInvoice, syncExpense, start, addManual, addCount, correct, report, periodOf, fromPayment, fromExpense };

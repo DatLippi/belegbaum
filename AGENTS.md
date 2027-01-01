@@ -20,6 +20,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `docs/tutorial.md` | user guide in eleven chapters, same steps as the tutorial in the app; last section: how to maintain both |
 | `docs/anleitungen/` | guides for questions people search for (e-invoices, switching programs, bank statements), each with official sources and the date they were read |
 | `docs/musterbetrieb.md` | invented business with a full year calculated by hand; `test/integration/http-sample-year.integration.test.js` reads its tables. Never copy a figure from Belegbaum into it |
+| `docs/nach-dem-update.md` | errors of earlier versions that change figures of the past: how `src/updateReview.js` recognises the documents, and what leaves no trace |
 | `docs/architektur.md` | structure, request path, mechanisms, modules, database, typical changes, troubleshooting |
 | `docs/api.md` | REST API: sign-in, rights, resources, conventions |
 | `docs/selbst-hosten.md` | server operation with `deploy/belegbaum-host` (Caddy, one instance per company, internal networks) |
@@ -101,6 +102,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    abort before the migrations leaves database, backups and chain unchanged.
    *Reason:* only this way is every update backed up beforehand and afterwards shown to leave the chain unchanged
    (ADR-0013).
+
+7b. A correction that changes figures of the past needs a check in `src/updateReview.js` with texts in DE and EN, a case in
+   `test/fixtures/old-versions/scenarios.js` and a line in `docs/nach-dem-update.md`.
+   *Reason:* whoever has already handed figures to the tax office otherwise never learns that they were wrong.
 
 ### Tenants and data
 

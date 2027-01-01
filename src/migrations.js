@@ -32,7 +32,8 @@ function loadMigrations(baseline) {
   return list;
 }
 
-async function runMigrations(baseline, { logger = console } = {}) {
+/** `until`: stop after this migration (tests use it for the schema of an earlier version). */
+async function runMigrations(baseline, { logger = console, until = '' } = {}) {
   await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id TEXT PRIMARY KEY,
     applied_at TIMESTAMP NOT NULL DEFAULT now()
@@ -50,6 +51,7 @@ async function runMigrations(baseline, { logger = console } = {}) {
     });
     newlyApplied.push(m.id);
     logger.log(`  ✓ Migration applied: ${m.id}`);
+    if (m.id === until) break;
   }
   return { applied: newlyApplied, total: migrations.length };
 }

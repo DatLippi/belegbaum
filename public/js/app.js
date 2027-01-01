@@ -12,6 +12,7 @@ import { renderExpenses } from './views/expenses.js';
 import { renderCashBook } from './views/cashBook.js';
 import { renderAssets } from './views/assets.js';
 import { renderReports } from './views/reports.js';
+import { renderUpdateReview } from './views/updateReview.js';
 import { renderArchive } from './views/archive.js';
 import { renderSearch } from './views/search.js';
 import { renderSettings } from './views/settings.js';
@@ -106,6 +107,7 @@ const ROUTES = [
   { p: '/time', titleKey: 'app.nav.time', render: (v) => renderTime(v, ctx()) },
   { p: '/vendors', titleKey: 'app.title.vendors', render: (v) => renderVendors(v, ctx()) },
   { p: '/reports', titleKey: 'app.nav.reports', render: (v) => renderReports(v, ctx()) },
+  { p: '/update-review', titleKey: 'updateReview.title', render: (v) => renderUpdateReview(v, ctx()) },
   { p: '/archive', titleKey: 'app.nav.archive', render: (v) => renderArchive(v, ctx()) },
   { p: '/search', titleKey: 'app.title.search', render: (v, q) => renderSearch(v, ctx(), q) },
   { p: '/settings', titleKey: 'app.nav.settings', render: (v) => renderSettings(v, ctx()) },

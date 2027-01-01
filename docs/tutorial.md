@@ -339,6 +339,12 @@ Alle Berichte rechnen in der Währung deiner Firma. Bei Belegen in einer anderen
    Hinweis „Diese Periode ist gesperrt (GoBD)“. Ein Versehen kann der Eigentümer innerhalb von 24 Stunden mit Begründung zurücknehmen;
    danach rückt die Sperre nur noch vor.
 
+**Nach einem Update.** Seit Version 0.9.0 sind einige Rechenfehler behoben worden. Sind Belege von dir betroffen, steht im Dashboard ein
+Hinweis mit dem Link „Betroffene Belege ansehen“. Dort steht zu jedem Fehler, was falsch war, welche Belege es betrifft und was du tun kannst.
+Hast du Zahlen daraus schon ans Finanzamt oder an die Steuerberatung gegeben, vergleich sie. Belegbaum ändert davon nichts von
+selbst. Ohne Hinweis bist du nicht betroffen. Die ganze Liste, auch mit dem, was Belegbaum nicht erkennen kann:
+[Nach dem Update](nach-dem-update.md).
+
 ![Berichte: Gewinn- und Verlustrechnung nach Monaten](media/tutorial/15-berichte.png)
 
 ### DATEV-Export im Einzelnen

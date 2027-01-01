@@ -70,6 +70,8 @@ const MESSAGES = {
   'This entry comes from a payment or an expense. Please change it there, the cash book follows.': 'Dieser Eintrag stammt aus einer Zahlung oder Ausgabe. Bitte änder ihn dort, das Kassenbuch zieht nach.',
   'This entry has already been corrected.': 'Dieser Eintrag ist schon korrigiert.',
   'Unknown kind of cash entry.': 'Unbekannte Art von Kasseneintrag.',
+  'Please state with `done` whether the point is settled.': 'Bitte gib mit `done` an, ob der Punkt erledigt ist.',
+  'Point not found': 'Punkt nicht gefunden',
   'Invalid period (YYYY-MM or YYYY).': 'Ungültiger Zeitraum (JJJJ-MM oder JJJJ).',
   'Booking date missing': 'Buchungsdatum fehlt',
   'Cash discount is switched off. You can switch it on in the settings of the company.': 'Skonto ist ausgeschaltet. Du kannst es in den Einstellungen der Firma einschalten.',

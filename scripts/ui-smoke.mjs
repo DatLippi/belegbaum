@@ -146,7 +146,7 @@ try {
   const ROUTES = [
     '/dashboard', '/invoices', '/invoices/new', '/invoices/1', '/invoices/1/edit',
     '/quotes', '/quotes/new', '/quotes/1', '/order-confirmations', '/delivery-notes', '/clients', '/clients/1',
-    '/products', '/payments', '/banks', '/cash-book', '/assets', '/expenses', '/reports', '/archive', '/search', '/settings',
+    '/products', '/payments', '/banks', '/cash-book', '/assets', '/expenses', '/reports', '/update-review', '/archive', '/search', '/settings',
     '/recurring', '/dunning', '/projects', '/tasks', '/time', '/vendors', '/tutorial',
     // Settings tabs that load data of their own (instance admin: demo user = first user)
     '/settings?tab=payments', '/settings?tab=snippets', '/settings?tab=email', '/settings?tab=inbox', '/settings?tab=account', '/settings?tab=team', '/settings?tab=api', '/settings?tab=backup', '/settings?tab=system',

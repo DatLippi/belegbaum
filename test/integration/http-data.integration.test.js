@@ -7,7 +7,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -93,7 +93,8 @@ test('2.8: a quote can be accepted only once, only when open and not expired –
   assert.equal((await p.post(`/api/portal/quotes/${open.id}/accept`, sig)).status, 400, 'already accepted');
 });
 
-test('2.9: TOTP secret, SMTP password and old Stripe keys are encrypted; old data stays readable', opts, async () => {
+test('2.9: TOTP secret, SMTP password and old Stripe keys are encrypted; old data stays readable', opts, async (t) => {
+  holdClock(t);
   const totp = require('../../src/totp');
   const { isSealed, openText } = require('../../src/secretBox');
   const codeAt = (secret, steps = 0) => totp.totp(secret, Date.now() + steps * 30000);

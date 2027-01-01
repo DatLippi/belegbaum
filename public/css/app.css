@@ -533,6 +533,19 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .export-note ul { padding-inline-start: 20px; }
 .export-note[data-skipped] { margin-bottom: 16px; }
 
+/* Check after the update (views/updateReview.js) */
+.review { display: grid; gap: 32px; max-width: 860px; }
+.review p { max-width: 75ch; margin: 0; }
+.review-intro, .review-group { display: grid; gap: 12px; }
+.review-group h2, .review-point h3 { margin: 0; text-wrap: balance; }
+.review-point { display: grid; gap: 10px; }
+.review-count { font-weight: 600; }
+.review-docs { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.review-more summary { cursor: pointer; font-weight: 600; padding-block: 4px; }
+.review-more .review-docs { margin-block: 6px; }
+.review-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-top: 6px; }
+@media (pointer: coarse) { .review-more summary { min-height: 44px; display: flex; align-items: center; } .review-docs a { display: inline-block; padding-block: 8px; } }
+
 /* Missing mandatory details (from the XRechnung check) */
 .need-note { background: var(--warning-soft); color: var(--warning); border-inline-start: 3px solid var(--warning-fill); padding: 10px 14px; margin: 0 0 16px; font-weight: 600; }
 .field.need input, .field.need select { border-color: var(--warning-fill); box-shadow: 0 0 0 3px var(--warning-soft); }
