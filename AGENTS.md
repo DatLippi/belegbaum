@@ -353,6 +353,9 @@ npm run db:update -- --known-chain-fault "<reason>"   # update despite a confirm
   `scripts/ui-smoke.mjs` fails on unescaped values (XSS probe) and on double escaping (visible tags/entities). Cookies only via `src/sessionCookies.js`
   helpers (`__Host-` in production); download headers via `contentDisposition()`; writing API requests need a JSON or
   multipart body (else 415).
+- Number fields for money, quantities, rates and exchange rates: `<input ${numeric(value, { decimals, min, max })}>` from `public/js/numberInput.js`, never
+  `type="number"` (it reads "450,50" depending on the language of the browser). Read with `formToObject()`, `fieldValue()` or `numberOf()`, never `.value`; fill with
+  `setNumber()`; call `checkForm()` or `checkNumbers()` before saving. Enforced by `test/numberFields.test.js`.
 - DB helpers: `?` placeholders (auto-converted to `$n`); `db.all/get/run` take varargs, but
   `t.query(sql, paramsArray)` inside `db.tx` takes an array. A **single array argument** is treated as the whole
   parameter list — wrap it for `= ANY(?)`: `db.all(sql, [ids])`.

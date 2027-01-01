@@ -1,5 +1,6 @@
 import { api, downloadFile } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon, METHOD_LABEL } from '../ui.js';
+import { checkForm, checkNumbers, numberOf, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
 import { mountReceipts } from '../receipts.js';
@@ -59,7 +60,7 @@ function dayAfter(iso) {
 
 /** Field for what an expense in another currency cost in that of the company. */
 const baseField = (value, company, { hidden = false, credit = false } = {}) => html`<div class="field" data-base style="grid-column:span 2" ${hidden ? 'hidden' : ''}>
-    <label for="exp-base">${at('currency.base', { to: company.currency })}</label><input type="number" step="0.01" id="exp-base" name="base_amount" aria-describedby="exp-base-hint" value="${value ?? ''}">
+    <label for="exp-base">${at('currency.base', { to: company.currency })}</label><input ${numeric(value ?? '')} id="exp-base" name="base_amount" aria-describedby="exp-base-hint">
     <small class="muted" id="exp-base-hint">${at('currency.base_hint')}${credit ? ` ${at('currency.base_hint_credit')}` : ''}</small></div>`;
 
 function expenseForm(e = {}, clients = [], company = {}) {
@@ -76,8 +77,8 @@ function expenseForm(e = {}, clients = [], company = {}) {
       <div class="field receipts" id="exp-receipts"></div>
       <div class="form-row-3">
         <div class="field"><label>${at('common.field.date')}</label><input type="date" name="expense_date" value="${(e.expense_date || todayIso()).slice(0, 10)}"></div>
-        <div class="field"><label>${at('expenses.form.amount')}</label><input type="number" step="0.01" name="amount" value="${e.amount ?? ''}" required></div>
-        <div class="field"><label>${at('expenses.form.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="${e.tax_amount ?? 0}"></div>
+        <div class="field"><label>${at('expenses.form.amount')}</label><input ${numeric(e.amount ?? '')} name="amount" required></div>
+        <div class="field"><label>${at('expenses.form.tax_amount')}</label><input ${numeric(e.tax_amount ?? 0)} name="tax_amount"></div>
       </div>
       <div class="form-row-3">
         <div class="field"><label for="exp-currency">${at('common.field.currency')}</label><select id="exp-currency" name="currency">${currencyOptions(e.currency, company.currency)}</select></div>
@@ -295,6 +296,7 @@ async function previewEinvoice(file, onSaved, company) {
       el.querySelector('[data-cancel]').onclick = close;
       const btn = /** @type {HTMLButtonElement} */ (el.querySelector('[data-import]'));
       btn.onclick = async () => {
+        if (!checkNumbers(body)) return;
         btn.disabled = true;
         const data = formToObject(body.querySelector('form'));
         const commit = new FormData();
@@ -375,7 +377,8 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
       let stale = isEdit && baseInput.value !== '';
       baseInput.oninput = () => { stale = false; };
       const dropStale = () => {
-        if (!stale || (Number(amount.value) === Number(expense.amount) && currency.value === String(expense.currency).toUpperCase())) return;
+        if (Number.isNaN(numberOf(amount))) return; // decided once the number is clear
+        if (!stale || (numberOf(amount) === Number(expense.amount) && currency.value === String(expense.currency).toUpperCase())) return;
         baseInput.value = '';
         stale = false;
       };
@@ -388,7 +391,7 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
       const save = /** @type {HTMLButtonElement} */ (el.querySelector('[data-save]'));
       save.onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         data.amount = Number(data.amount);
         data.tax_amount = Number(data.tax_amount) || 0;

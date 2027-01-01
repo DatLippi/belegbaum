@@ -167,7 +167,7 @@ test('company details, client and draft, each step leading to the next', opts, a
   location.hash = '#/invoices/new';
   await see('#save-doc-end');
   $('.item-row [data-f=description]').value = 'Regal nach Maß';
-  $('.item-row [data-f=unit_price]').value = '450.50';
+  $('.item-row [data-f=unit_price]').value = '450,50';
   await click('#save-doc-end');
 });
 

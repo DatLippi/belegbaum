@@ -1,6 +1,7 @@
 // Cash discount (Skonto) in the payment dialogs and in the invoice editor. The server decides what is allowed
 // (src/cashDiscount.js); the calculation here is only the preview while typing.
 import { money, date, html, todayIso } from './ui.js';
+import { numeric, setNumber } from './numberInput.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/discount.js';
 
@@ -33,7 +34,7 @@ export const offerText = (offer, total, cur) =>
 /** Field for the discount in a payment dialog; the line below names what was agreed on the invoice. */
 export const discountField = () => html`<div class="field">
     <label for="pay-discount">${at('discount.field')}</label>
-    <input type="number" step="0.01" min="0" name="cash_discount" id="pay-discount" aria-describedby="pay-discount-hint">
+    <input ${numeric('', { min: 0 })} name="cash_discount" id="pay-discount" aria-describedby="pay-discount-hint">
     <p class="muted mt-8 mb-0" id="pay-discount-hint" role="status"></p>
     <button type="button" class="btn sm mt-8" id="pay-discount-apply" hidden>${at('discount.apply')}</button>
   </div>`;
@@ -63,13 +64,13 @@ export function bindDiscount(body, fallbackCurrency) {
   apply.onclick = () => {
     const offer = invoice?.cash_discount;
     if (!offer) return;
-    input('amount').value = offer.payable.toFixed(2);
-    input('cash_discount').value = offer.amount.toFixed(2);
+    setNumber(input('amount'), offer.payable.toFixed(2));
+    setNumber(input('cash_discount'), offer.amount.toFixed(2));
   };
   input('payment_date').addEventListener('change', show);
   return (next = null) => {
     // A discount entered for one invoice must not end up on another one
-    if (invoice && next !== invoice) input('cash_discount').value = '';
+    if (invoice && next !== invoice) setNumber(input('cash_discount'), '');
     invoice = next;
     input('cash_discount').disabled = !invoice;
     show();

@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { $, $$, toast, confirmDialog, date, number, html, icon } from './ui.js';
+import { fieldValue, numeric } from './numberInput.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/widgets.js';
 
@@ -16,7 +17,7 @@ export function customFieldsHtml(fields, values = {}) {
     .map((f) => {
       const v = values && values[f.name] != null ? values[f.name] : '';
       let input;
-      if (f.field_type === 'number') input = html`<input type="number" step="0.01" data-cf="${f.name}" value="${v}">`;
+      if (f.field_type === 'number') input = html`<input ${numeric(v)} data-cf="${f.name}">`;
       else if (f.field_type === 'date') input = html`<input type="date" data-cf="${f.name}" value="${String(v).slice(0, 10)}">`;
       else input = html`<input data-cf="${f.name}" value="${v}">`;
       return html`<div class="field"><label>${f.label || f.name}</label>${input}</div>`;
@@ -26,7 +27,7 @@ export function customFieldsHtml(fields, values = {}) {
 
 export function collectCustomFields(scope) {
   const out = {};
-  $$('[data-cf]', scope).forEach((i) => (out[i.dataset.cf] = i.value));
+  $$('[data-cf]', scope).forEach((i) => (out[i.dataset.cf] = i.dataset.number ? fieldValue(i) : i.value));
   return out;
 }
 

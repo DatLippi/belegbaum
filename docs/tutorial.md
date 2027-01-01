@@ -127,6 +127,9 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 ![Neue Rechnung: Kunde, Daten, Positionen, Summen rechts](media/tutorial/06-neue-rechnung.png)
 
+Beträge kannst du mit Komma oder Punkt schreiben, auch mit Tausenderpunkten: `450,50`, `450.50` und `1.234,56` versteht Belegbaum in
+jedem Browser gleich. Bei `1.234` fragt es nach, ob du 1234 meinst, und speichert erst, wenn das klar ist.
+
 1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
    ändern und auch löschen kannst. „Fällig am“ ist mit deinem Zahlungsziel vorbelegt (Einstellungen → Firma &
