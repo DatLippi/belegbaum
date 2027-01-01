@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.15.0 – beta (2027-01-01)
+
 ### Added
 
 - **Take all your data with you** (Settings → Export & DATEV): one ZIP file with everything of a company: every archived version of the
