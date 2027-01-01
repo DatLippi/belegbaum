@@ -226,6 +226,8 @@ async function openAsset(id, ctx, done, expenseId = null) {
         const first = yearOf(field('acquired_on').value);
         // A year that is still being typed (0002, 0202) must not replace the fields
         if (first < 1990 || special.dataset.first === String(first)) return;
+        // Redrawing would lose a number that is not clear (yet)
+        if ([...special.querySelectorAll('[data-special-year]')].some((x) => Number.isNaN(numberOf(x)))) return;
         for (const x of special.querySelectorAll('[data-special-year]')) entered[x.dataset.specialYear] = numberOf(x) || '';
         special.dataset.first = String(first);
         special.innerHTML = String(html`${Array.from({ length: 5 }, (_, i) => first + i).map((y) => html`<div class="field"><label for="as-special-${y}">${y}</label><input ${numeric(entered[y] || '', { min: 0 })} id="as-special-${y}" data-special-year="${y}"></div>`)}`);

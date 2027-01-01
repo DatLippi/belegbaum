@@ -100,6 +100,8 @@ app.get('/api/instance', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: '
       blocked_text: offline.blockedText(),
       registration: auth.registrationOpen(),
       setup: await auth.setupPending(),
+      // Empty and open for registration: the sign-in page starts with creating the account
+      first_account: await auth.awaitsFirstAccount(),
       demo: await auth.demoAccountExists(),
       // Public demo without sign-in (BELEGBAUM_DEMO_MODE): the interface leaves out everything that needs an account of one's own
       demo_mode: DEMO,

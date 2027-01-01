@@ -51,8 +51,8 @@ dort. Dafür kümmerst du dich selbst um Einrichtung, Updates und Sicherungen. E
    [auf einem eigenen Server](../selbst-hosten.md).
 2. Trag unter **Einstellungen → Firma & Nummern** Anschrift, E-Mail, Telefon und deine USt-IdNr. oder Steuernummer ein.
    Die Bankverbindung kommt unter **Zahlungen & Bank** dazu.
-3. Schalte auf derselben Seite wie die Firmendaten im Abschnitt **E-Rechnung** „Rechnungs-PDFs als ZUGFeRD / Factur-X
-   erzeugen“ ein. Ab Werk ist das aus.
+3. Bei neuen Firmen ist auf derselben Seite im Abschnitt **E-Rechnung** „Rechnungs-PDFs als ZUGFeRD / Factur-X erzeugen“
+   schon eingeschaltet. Nutzt du Belegbaum seit 2026 oder länger, schalte es dort ein.
 4. Leg den Kunden mit Anschrift und E-Mail-Adresse an, schreib die Rechnung und klick auf **Ausstellen**.
 5. Der Knopf heißt jetzt **PDF (ZUGFeRD)**. Eine XRechnung bekommst du unter **Weitere → XRechnung (XML)**. Beide Dateien
    kannst du deinem Kunden per E-Mail schicken.

@@ -177,7 +177,7 @@ function openingChapter(facts, manual, can, query) {
 /** The invoice issued last for the completion of the track; without an answer the document is left out. */
 async function latestIssued() {
   try {
-    return (await api.get('/invoices?limit=20')).data.find((i) => i.status !== 'draft' && Number(i.total) > 0) || null;
+    return (await api.get('/invoices?limit=20')).data.find((i) => !['draft', 'cancelled'].includes(i.status) && !i.is_legacy && Number(i.total) > 0) || null;
   } catch (_) {
     return null;
   }
@@ -289,7 +289,9 @@ export async function renderTutorial(container, ctx, query = {}) {
             <div class="tut-finish-next">
               <h3>${at('tutorial.mission.next_title')}</h3>
               <span class="btn-group">
-                ${sendOpen ? html`<button class="btn primary" data-show="invoice_send">${icon('mail')} ${at('tutorial.mission.next_send')}</button>` : ''}
+                ${!sendOpen ? '' : receipt
+                  ? html`<a class="btn primary" href="#/invoices/${receipt.id}?mail=1">${icon('mail')} ${at('tutorial.mission.next_send')}</a>`
+                  : html`<button class="btn primary" data-show="invoice_send">${icon('mail')} ${at('tutorial.mission.next_send')}</button>`}
                 <button class="btn" data-ch="firma">${at('tutorial.mission.next_company')}</button>
               </span>
             </div>
@@ -430,29 +432,7 @@ export async function renderTutorial(container, ctx, query = {}) {
     });
     $$('[data-show]', container).forEach((b) => {
       b.onclick = () => {
-        const found = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => s.id === b.dataset.show);
-        if (!found) return;
-        const before = found.s.fact ? facts?.[found.s.fact] : null;
-        /** @type {import('../tutorial/guide.js').Guide} */
-        const guide = {
-          step: found.s.id,
-          chapter: found.c.id,
-          repeat: stepState(found.s, facts || {}, manual, can) === 'done',
-          before: typeof before === 'number' ? before : null,
-          mission: b.dataset.from === 'mission',
-        };
-        startGuide(guide);
-        const spot = spotFor(found.s, facts);
-        spotlight({
-          route: spot.route,
-          target: spot.target,
-          field: !!found.s.field && spot.text === 'show',
-          title: stepT(found.s.id, 'title'),
-          text: stepT(found.s.id, spot.text),
-          ...(found.s.then ? { then: { target: found.s.then, text: stepT(found.s.id, 'then') } } : {}),
-          ...(found.s.fallback ? { fallback: { target: found.s.fallback, text: stepT(found.s.id, 'missing') } } : {}),
-          backHash: guideBack(guide),
-        });
+        showStep(b.dataset.show, { facts, manual, can, fromMission: b.dataset.from === 'mission' });
       };
     });
     $('#tut-refresh', container).onclick = async () => {
@@ -493,9 +473,49 @@ export async function renderTutorial(container, ctx, query = {}) {
 }
 
 /**
+ * "Zeig es mir": remember the step, open its page and highlight the target. If the button of the step is already on the
+ * open page (the draft just saved has "Ausstellen"), the highlight goes there without the way through the list.
+ * @param {string | undefined} id
+ * @param {{ facts: Record<string, number | boolean | null> | null, manual: Set<string>, can: (mod: string, level?: string) => boolean, fromMission: boolean }} o
+ */
+function showStep(id, { facts, manual, can, fromMission }) {
+  const found = CHAPTERS.flatMap((c) => c.steps.map((s) => ({ c, s }))).find(({ s }) => s.id === id);
+  if (!found) return;
+  const before = found.s.fact ? facts?.[found.s.fact] : null;
+  /** @type {import('../tutorial/guide.js').Guide} */
+  const guide = {
+    step: found.s.id,
+    chapter: found.c.id,
+    repeat: stepState(found.s, facts || {}, manual, can) === 'done',
+    before: typeof before === 'number' ? before : null,
+    mission: fromMission,
+  };
+  startGuide(guide);
+  const title = stepT(found.s.id, 'title');
+  const backHash = guideBack(guide);
+  const open = location.hash.slice(1).split('?')[0];
+  if (found.s.then && open.startsWith(`${found.s.route}/`) && $('#view')?.querySelector(found.s.then)) {
+    void spotlight({ route: location.hash.slice(1), target: found.s.then, title, text: stepT(found.s.id, 'then'), backHash });
+    return;
+  }
+  const spot = spotFor(found.s, facts);
+  void spotlight({
+    route: spot.route,
+    target: spot.target,
+    field: !!found.s.field && spot.text === 'show',
+    title,
+    text: stepT(found.s.id, spot.text),
+    ...(found.s.then ? { then: { target: found.s.then, text: stepT(found.s.id, 'then') } } : {}),
+    ...(found.s.fallback ? { fallback: { target: found.s.fallback, text: stepT(found.s.id, 'missing') } } : {}),
+    backHash,
+  });
+}
+
+/**
  * Bar at the bottom during a tour from the tutorial ("Zeig es mir"): names the step and leads back to the tutorial.
  * While the highlight is open, it stays hidden (CSS): there is only ever one way back.
- * When the server reports the step as done, it turns green. In the tutorial itself it disappears.
+ * When the server reports the step as done, it turns green; on the track "Deine erste Rechnung" its button then leads
+ * straight to the next step. In the tutorial itself it disappears.
  * @param {string} path current route
  * @param {(mod: string, level?: string) => boolean} can
  */
@@ -509,7 +529,9 @@ export async function updateGuidePill(path, can) {
   }
   const facts = await loadFacts();
   if (currentGuide()?.step !== guide.step) return; // ended in the meantime
-  const done = guideDone(found, facts, loadManual(), can, guide);
+  const manual = loadManual();
+  const done = guideDone(found, facts, manual, can, guide);
+  const next = done && guide.mission ? mission(facts, manual, can)?.next?.step : undefined;
   if (!pill) {
     pill = document.createElement('div');
     pill.id = 'guide-pill';
@@ -517,15 +539,22 @@ export async function updateGuidePill(path, can) {
     document.body.appendChild(pill);
   }
   // Rewrite only on a change: `role=status` would otherwise be read out every time
-  const shown = `${guide.step}:${done}:${document.documentElement.lang}`;
+  const shown = `${guide.step}:${done}:${next || ''}:${document.documentElement.lang}`;
   if (pill.dataset.shown === shown) return;
   pill.dataset.shown = shown;
   pill.className = `guide-pill${done ? ' done' : ''}`;
   pill.innerHTML = String(html`${icon(done ? 'check' : 'map')}
     <span class="guide-pill-text"><strong>${done ? at('tutorial.guide.done', { step: stepT(found.id, 'title') }) : stepT(found.id, 'title')}</strong>
       <span>${chT(guide.chapter, 'title')}</span></span>
-    <a class="btn sm${done ? ' primary' : ''}" href="${guideBack(guide)}" aria-label="${at('tutorial.back')}">${icon('back')} <span class="guide-pill-back">${at('tutorial.back')}</span><span class="guide-pill-short">${at('tutorial.title')}</span></a>
+    ${next
+      ? html`<button type="button" class="btn sm primary" data-next aria-label="${at('tutorial.guide.next', { step: stepT(next, 'title') })}"><span class="guide-pill-back">${at('tutorial.guide.next', { step: stepT(next, 'title') })}</span><span class="guide-pill-short">${at('tutorial.guide.next_short')}</span> ${icon('arrow')}</button>`
+      : html`<a class="btn sm${done ? ' primary' : ''}" href="${guideBack(guide)}" aria-label="${at('tutorial.back')}">${icon('back')} <span class="guide-pill-back">${at('tutorial.back')}</span><span class="guide-pill-short">${at('tutorial.title')}</span></a>`}
     <button type="button" class="guide-pill-close" aria-label="${at('tutorial.guide.close')}">×</button>`);
+  const nextBtn = /** @type {HTMLButtonElement | null} */ (pill.querySelector('[data-next]'));
+  if (nextBtn) nextBtn.onclick = () => {
+    showStep(next, { facts, manual: loadManual(), can, fromMission: true });
+    void updateGuidePill(path, can);
+  };
   /** @type {HTMLButtonElement} */ (pill.querySelector('.guide-pill-close')).onclick = () => {
     endGuide();
     pill?.remove();

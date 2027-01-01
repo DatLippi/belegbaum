@@ -124,6 +124,7 @@ Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
 | Aufbewahrungspflicht des Kunden bei Arbeiten an einem Grundstück | Nr. 9 | **prüft Belegbaum nicht**, der Satz gehört in die Hinweise (Anleitung, Kapitel zu Rechnungen) |
 | „Gutschrift“, wenn der Kunde abrechnet | Nr. 10 | nicht vorgesehen; Gutschriften in Belegbaum berichtigen eine eigene Rechnung und nennen sie |
 | USt-IdNr. beider Seiten | § 14a Abs. 1 und 3 UStG | nennt bei EU-Lieferungen und bei Reverse-Charge mit Kunden im EU-Ausland |
+| Bankverbindung | keine Pflicht | nur die Oberfläche erinnert daran (`missingPaymentDetails()`), nicht bei einem Hinweis auf IBAN, PayPal oder Barzahlung im Text |
 | „Steuerschuldnerschaft des Leistungsempfängers“ | § 14a Abs. 1 und 5 UStG | steht bei Reverse-Charge auf dem PDF |
 | Hinweis auf die Befreiung für Kleinunternehmer | § 34a UStDV | steht auf dem PDF |
 

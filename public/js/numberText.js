@@ -25,7 +25,8 @@ const unreadable = () => /** @type {NumberRead} */ ({ problem: 'unreadable' });
  */
 export function parseNumber(text, decimals = 2, separator = decimalSeparator()) {
   const entered = String(text ?? '').trim().replace(/^(?:\p{Sc}|EUR)\s*|\s*(?:\p{Sc}|EUR)$/giu, '');
-  if (!entered) return String(text ?? '').trim() ? unreadable() : { value: '' };
+  // Only blanks are no empty field: `required` would let them pass, and they would count as 0
+  if (!entered) return text ? unreadable() : { value: '' };
   const sign = /^[-−–]/.test(entered) ? '-' : '';
   let s = entered.replace(/^[-−–+]\s*/, '');
 

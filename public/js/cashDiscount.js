@@ -70,7 +70,7 @@ export function bindDiscount(body, fallbackCurrency) {
   input('payment_date').addEventListener('change', show);
   return (next = null) => {
     // A discount entered for one invoice must not end up on another one
-    if (invoice && next !== invoice) input('cash_discount').value = '';
+    if (invoice && next !== invoice) setNumber(input('cash_discount'), '');
     invoice = next;
     input('cash_discount').disabled = !invoice;
     show();

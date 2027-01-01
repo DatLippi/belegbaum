@@ -19,6 +19,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `CONTRIBUTING.md` | workflow for contributions, tests, style |
 | `docs/tutorial.md` | user guide in eleven chapters, same steps as the tutorial in the app; last section: how to maintain both |
 | `docs/anleitungen/` | guides for questions people search for (e-invoices, switching programs, bank statements), each with official sources and the date they were read |
+| `docs/erste-rechnung-drehbuch.md` | script for watching a newcomer from the empty installation to the first e-invoice; `test/integration/http-first-invoice.integration.test.js` clicks the same way |
 | `docs/musterbetrieb.md` | invented business with a full year calculated by hand; `test/integration/http-sample-year.integration.test.js` reads its tables. Never copy a figure from Belegbaum into it |
 | `docs/nach-dem-update.md` | errors of earlier versions that change figures of the past: how `src/updateReview.js` recognises the documents, and what leaves no trace |
 | `docs/architektur.md` | structure, request path, mechanisms, modules, database, typical changes, troubleshooting |

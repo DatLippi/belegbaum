@@ -9,11 +9,12 @@ export { fieldValue, numberOf };
 /**
  * Attributes of a number field, including its value. `inputmode` brings up the number pad on phones.
  * @param {any} value  number or text with a point as decimal separator; null, undefined and '' leave the field empty
- * @param {{ decimals?: number, min?: number, max?: number }} [options]  `decimals` like the column in the database
+ * @param {{ decimals?: number, min?: number, max?: number, text?: string }} [options]  `decimals` like the column in the
+ *   database; `text` was typed before the field was drawn again and is not clear yet
  */
-export function numeric(value, { decimals = 2, min, max } = {}) {
+export function numeric(value, { decimals = 2, min, max, text } = {}) {
   const shown = formatNumber(value);
-  return html`type="text" inputmode="decimal" autocomplete="off" data-number="${decimals}"${min === undefined ? '' : html` data-min="${min}"`}${max === undefined ? '' : html` data-max="${max}"`} data-raw="${value ?? ''}" data-shown="${shown}" value="${shown}"`;
+  return html`type="text" inputmode="decimal" autocomplete="off" data-number="${decimals}"${min === undefined ? '' : html` data-min="${min}"`}${max === undefined ? '' : html` data-max="${max}"`} data-raw="${value ?? ''}" data-shown="${shown}" value="${text ?? shown}"`;
 }
 
 /** Fill a number field from the program. */
@@ -53,6 +54,7 @@ function review(/** @type {HTMLInputElement} */ input) {
   for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (box.querySelectorAll('[data-reading]'))) {
     button.onclick = (e) => {
       e.preventDefault(); // the field may be inside a <label>
+      if (input.readOnly) return;
       setNumber(input, button.dataset.reading);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));

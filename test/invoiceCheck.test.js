@@ -8,6 +8,16 @@ const load = () => import(pathToFileURL(path.join(__dirname, '..', 'public/js/in
 const COMPANY = { name: 'Muster GmbH', address1: 'Weg 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE1', tax_number: '30/1' };
 const INVOICE = { service_from: '2026-03-01', due_date: '2026-03-15', client: { address1: 'Gasse 2', postal_code: '20095', city: 'Hamburg' } };
 
+test('bank details are recommended unless the invoice names a way to pay', async () => {
+  const { missingPaymentDetails } = await load();
+  const check = (/** @type {any} */ invoice, bank = '') => missingPaymentDetails({ total: 119, terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', ...invoice }, { bank_details: bank });
+  assert.deepEqual(check({}), ['company.bank'], '"Zahlbar" is not "bar"');
+  assert.deepEqual(check({}, '  '), ['company.bank']);
+  assert.deepEqual(check({}, 'IBAN DE89 3704 0044 0532 0130 00'), []);
+  assert.deepEqual(check({ total: 0 }), []);
+  for (const notes of ['Betrag bar erhalten', 'Paid in cash', 'PayPal: shop@example.org', 'DE89 3704 0044 0532 0130 00', 'DE89370400440532013000', 'NL91 ABNA 0417 1643 00', 'Der Betrag wird per Lastschrift eingezogen', 'We charge your card']) assert.deepEqual(check({ notes }), [], notes);
+});
+
 test('complete invoice: nothing is missing', async () => {
   const { missingInvoiceDetails } = await load();
   assert.deepEqual(missingInvoiceDetails(INVOICE, COMPANY), []);

@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { $, toast, html } from '../ui.js';
-import { loadInstance, showBlocked } from '../instance.js';
+import { loadInstance, forgetInstance, showBlocked } from '../instance.js';
 import { at, getAdminLocale, setAdminLocale, SUPPORTED_LOCALES, LOCALE_NAMES } from '../i18n/admin.js';
 import { passkeysUsable, passkeyCancelled, signInWithPasskey } from '../passkeys.js';
 import '../i18n/locales/auth.js';
@@ -26,14 +26,15 @@ export function renderAuth(container, onSuccess) {
       <div class="auth-wrap">
         <div class="auth-card">
           <div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
-          <p class="muted">${at(setup ? 'auth.setup.intro' : mode === 'login' ? 'auth.intro.login' : 'auth.intro.register')}</p>
+          <p class="muted">${at(setup ? 'auth.setup.intro' : mode === 'register' && info.first_account ? 'auth.first.intro' : mode === 'login' ? 'auth.intro.login' : 'auth.intro.register')}</p>
           ${needsHttps(info) ? html`<div class="need-note" role="alert"><strong>${at('auth.https.title')}</strong> ${at('auth.https.text')}</div>` : ''}
           <form id="auth-form">
             ${mode === 'register' ? html`
               <div class="field"><label>${at('auth.field.name')}</label><input name="name" placeholder="${at('auth.field.name_ph')}" required></div>
               <div class="field"><label>${at('auth.field.company')}</label><input name="company_name" placeholder="${at('auth.field.company_ph')}"></div>` : ''}
             <div class="field"><label>${at('auth.field.email')}</label><input type="email" name="email" placeholder="${at('auth.field.email_ph')}" required autocomplete="username"></div>
-            <div class="field"><label>${at('auth.field.password')}</label><input type="password" name="password" placeholder="••••••••" required ${mode === 'register' ? html`minlength="8" autocomplete="new-password"` : html`autocomplete="current-password"`}></div>
+            <div class="field"><label>${at('auth.field.password')}</label><input type="password" name="password" placeholder="••••••••" required ${mode === 'register' ? html`minlength="8" autocomplete="new-password" aria-describedby="auth-password-hint"` : html`autocomplete="current-password"`}>
+              ${mode === 'register' ? html`<small class="muted" id="auth-password-hint">${at('auth.field.password_hint')}</small>` : ''}</div>
             ${setup ? html`<div class="field"><label>${at('auth.setup.code')}</label><input name="setup_code" required autocomplete="off" spellcheck="false">
               <small class="muted">${at('auth.setup.code_hint')}</small></div>` : ''}
             <button class="btn primary" style="width:100%;justify-content:center" type="submit" ${needsHttps(info) ? 'disabled' : ''}>${at(mode === 'login' ? 'auth.submit.login' : 'auth.submit.register')}</button>
@@ -99,12 +100,16 @@ export function renderAuth(container, onSuccess) {
       const data = Object.fromEntries(new FormData(e.target));
       try {
         const res = await api.post(`/auth/${mode}`, data);
+        if (mode === 'register') {
+          forgetInstance(); // it is no longer empty: signing out leads to the sign-in
+          info = { ...info, setup: false, first_account: false };
+        }
         // Confirmation by mail needed: no session yet, only show a note
         if (res.verify_required) {
           container.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
             <h2>${at('auth.verify.sent_title')}</h2><p>${at('auth.verify.sent')}</p>
             <p><a class="btn" href="#/" id="verify-back">${at('auth.verify.to_login')}</a></p></div></div>`);
-          $('#verify-back', container).onclick = (ev) => { ev.preventDefault(); draw(); };
+          $('#verify-back', container).onclick = (ev) => { ev.preventDefault(); mode = 'login'; draw(); };
           return;
         }
         if (mode === 'login' && res.user?.locale) setAdminLocale(res.user.locale);
@@ -137,7 +142,7 @@ export function renderAuth(container, onSuccess) {
     if (passkeyBtn) passkeyBtn.hidden = !passkeysUsable(info.passkey_origin);
     // Empty instance: begin with the first setup right away, as long as nothing has been typed yet
     const form = container.querySelector('#auth-form');
-    if (info.setup && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
+    if ((info.setup || info.first_account) && mode === 'login' && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {
       mode = 'register';
       draw();
     } else if (mode === 'login' && (showDemoHint(info) || info.password_reset) && form && ![...form.querySelectorAll('input')].some((i) => i.value)) {

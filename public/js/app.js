@@ -231,7 +231,11 @@ async function route() {
   }
 
   if (!app.querySelector('.layout')) renderShell();
-  const view = $('#view', app);
+  // A fresh element per page: a page still loading then draws into the old one instead of over the page opened after it
+  const previous = $('#view', app);
+  const view = previous.cloneNode(false);
+  previous.replaceWith(view);
+  watchView(view);
 
   let matched = null;
   for (const r of ROUTES) {
@@ -266,6 +270,7 @@ async function route() {
   view.dataset.dirty = '';
   try {
     await matched.route.render(view, query, ...matched.params);
+    if (!view.isConnected) return; // another page has been opened meanwhile
     view.dataset.path = path;
     // If a tour from the tutorial is running, the bar at the bottom checks the step (loading fresh facts)
     updateGuidePill(path, tutorialCan).then(() => updateTutorialBadge());
@@ -273,12 +278,20 @@ async function route() {
     // Initialise tooltips for newly rendered views
     initCoreTooltips();
   } catch (e) {
-    if (e.status === 401) return;
+    if (e.status === 401 || !view.isConnected) return;
     console.error(e);
     view.innerHTML = html`<div class="card card-pad"><h2>${at('app.error.title')}</h2><p class="muted">${e.message}</p>
       <button class="btn primary mt-8" id="view-retry">${at('app.error.retry')}</button></div>`;
     $('#view-retry', view).onclick = () => route();
   }
+}
+
+/** Label list cells for phones (`table.stack`, no matter when the view redraws) and remember input in forms (search and filters do not count); the language switch then asks first. */
+function watchView(/** @type {HTMLElement} */ view) {
+  new MutationObserver(() => labelStackTables(view)).observe(view, { childList: true, subtree: true });
+  view.addEventListener('input', (e) => {
+    if (/** @type {Element} */ (e.target).closest('form') || view.querySelector('#save-doc')) view.dataset.dirty = '1';
+  });
 }
 
 /** Navigation without menu items that lack a read right or are switched off in the settings; empty groups are dropped. */
@@ -504,13 +517,6 @@ function renderShell() {
       </div>
     </div>`;
 
-  // Lists with `table.stack` get their column names in every cell, no matter when the view redraws
-  const view = $('#view', app);
-  new MutationObserver(() => labelStackTables(view)).observe(view, { childList: true, subtree: true });
-  // Remember input in forms (search and filters do not count); the language switch then asks first
-  view.addEventListener('input', (e) => {
-    if (/** @type {Element} */ (e.target).closest('form') || $('#save-doc', view)) view.dataset.dirty = '1';
-  });
   wireDrawer($('.layout', app));
   const globalSearch = $('#global-search', app);
   if (globalSearch)

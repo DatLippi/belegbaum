@@ -6,12 +6,30 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- **From the empty installation to the first e-invoice:** the bar at the bottom leads from each step of "Your first invoice" straight to the next one. A script for
+  watching a newcomer on this way is in [`docs/erste-rechnung-drehbuch.md`](docs/erste-rechnung-drehbuch.md) (German); an integration test clicks the whole way
+  from the empty database to the e-invoice in the mailbox.
+- Without a mail server, "Send email" offers the PDF to send by hand and the way to the settings, instead of failing after the text has been written.
+- Before issuing, the interface recommends adding bank details if the invoice names no way to pay. The API field `missing_details` stays as it was.
+- `GET /api/invoices/{id}/email` says in `mail_server` whether the company has a mail server.
+- The invoice form has a second save button at its end.
+
+### Changed
+
+- **New companies send e-invoices from the start:** ZUGFeRD is switched on for them. Existing companies keep their setting (Settings → Company & numbering).
+- An empty installation with open registration starts with creating the account, not with the sign-in.
+- "Send test email" saves the details in the form first.
+
 ### Fixed
 
 - **Amounts with a comma or a thousands separator:** the fields for money, quantities, tax rates and exchange rates read a number according to the language
   of the browser. In an English browser "450,50" became 45,050.00, and "1.234,56" became 1.23456 in German ones, too. Both notations now give the same amount in every
   browser. For "1.234" Belegbaum asks which number is meant, and nothing is saved until that is clear. On iPhones the number pad has no minus sign; enter
   negative items on another device.
+- A page that loaded slowly could draw over the page opened after it.
+- "Show me" in the tutorial opens the page even if the highlight cannot be loaded.
 
 ## 0.16.0 – beta (2027-01-01)
 

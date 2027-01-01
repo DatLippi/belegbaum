@@ -377,6 +377,7 @@ function openExpenseModal(expense, clients, onSaved, { lock = '', draft = null, 
       let stale = isEdit && baseInput.value !== '';
       baseInput.oninput = () => { stale = false; };
       const dropStale = () => {
+        if (Number.isNaN(numberOf(amount))) return; // decided once the number is clear
         if (!stale || (numberOf(amount) === Number(expense.amount) && currency.value === String(expense.currency).toUpperCase())) return;
         baseInput.value = '';
         stale = false;

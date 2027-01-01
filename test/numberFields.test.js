@@ -51,7 +51,7 @@ function type(/** @type {HTMLInputElement} */ el, /** @type {string} */ value) {
 }
 
 const BOTH = [
-  ['', ''], ['  ', ''], ['0', '0'], ['450', '450'], ['1234', '1234'], ['450,50', '450.5'], ['450.50', '450.5'], ['450,5', '450.5'],
+  ['', ''], ['0', '0'], ['450', '450'], ['1234', '1234'], ['450,50', '450.5'], ['450.50', '450.5'], ['450,5', '450.5'],
   ['1.234,56', '1234.56'], ['1,234.56', '1234.56'], ['1.234.567,89', '1234567.89'], ['1,234,567.89', '1234567.89'],
   ['1.234.567', '1234567'], ['1,234,567', '1234567'], ['1 234,56', '1234.56'], ['1\u00a0234.56', '1234.56'], ["1'234.56", '1234.56'], ['12 345', '12345'],
   ['1.234,56 €', '1234.56'], ['€1,234.56', '1234.56'], ['450,50 EUR', '450.5'], [',5', '0.5'], ['5,', '5'], ['0,50', '0.5'], ['007', '7'],
@@ -79,7 +79,7 @@ test('with three decimals only the decimal separator of the interface language i
 });
 
 test('refuses what is no number and too many decimals', () => {
-  for (const entered of ['abc', '12a', '1.23.4', '1234.567,89', '1,23,456', '12.34,56', '.', ',', '-', '€', '1e5', '1 23', '--5']) {
+  for (const entered of [' ', '\u00a0', 'abc', '12a', '1.23.4', '1234.567,89', '1,23,456', '12.34,56', '.', ',', '-', '€', '1e5', '1 23', '--5']) {
     assert.deepEqual(text.parseNumber(entered), { problem: 'unreadable' }, `"${entered}"`);
   }
   assert.deepEqual(text.parseNumber('0,005'), { problem: 'decimals' });
@@ -133,6 +133,23 @@ test('limits apply, and a form with an unclear number is not submitted', () => {
     submit();
     assert.equal(submitted, count, entered);
   }
+});
+
+test('a VAT case that locks the tax field also ends the question about its number', async () => {
+  const { bindVatCase } = await load('vatCase.js');
+  doc.body.innerHTML = String(ui.html`<form><select id="vat-case"><option value="" selected></option><option value="reverse_charge"></option></select>
+    <div class="field"><select id="vat-case-rate"></select></div><small id="vat-case-hint"></small><input ${input.numeric(0)} name="tax_amount"></form>`);
+  const tax = /** @type {HTMLInputElement} */ (doc.querySelector('[name=tax_amount]'));
+  const kind = /** @type {HTMLSelectElement} */ (doc.querySelector('#vat-case'));
+  const choose = (/** @type {string} */ value) => { kind.value = value; kind.dispatchEvent(new Event('change', { bubbles: true })); };
+  bindVatCase(tax.form);
+  type(tax, '1.234');
+  choose('reverse_charge');
+  assert.equal(input.numberOf(tax), 0);
+  assert.equal(doc.querySelector('.number-hint'), null);
+  choose('');
+  assert.equal(tax.value, '1.234', 'what was typed comes back');
+  assert.equal(input.checkNumbers(doc), false, 'and is still not clear');
 });
 
 /* ---------- No field past the common way ---------- */

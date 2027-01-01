@@ -403,7 +403,7 @@ async function renderBuilder(body, ctx) {
     const ops = fd.ops.map((o) => opt(o, meta.operators.find((x) => x.id === o).label, o === f.op));
     let val;
     const t = fd.type === 'date' ? 'date' : 'text';
-    const attrs = (/** @type {any} */ v) => (fd.type === 'number' ? numeric(v, { decimals: 6 }) : html`type="${t}" value="${v}"`);
+    const attrs = (/** @type {any} */ v) => (fd.type === 'number' ? numeric(v?.unclear ? '' : v, { decimals: 6, text: v?.unclear }) : html`type="${t}" value="${v}"`);
     if (f.op === 'is_null' || (f.op !== 'between' && f.op !== 'in' && fd.type === 'bool')) {
       val = html`<select data-fv>${opt('true', at('common.word.yes'), f.value !== false)}${opt('false', at('common.word.no'), f.value === false)}</select>`;
     } else if (f.op === 'between') {
@@ -625,7 +625,7 @@ async function renderBuilder(body, ctx) {
       };
       $$('[data-fv]', row).forEach((inp) => {
         inp.addEventListener('input', () => {
-          const value = inp.dataset.number ? readField(inp).value ?? '' : inp.value;
+          const value = inp.dataset.number ? readField(inp).value ?? { unclear: inp.value } : inp.value;
           if (f.op === 'is_null' || field(f.field).type === 'bool') f.value = inp.value === 'true';
           else if (f.op === 'between') f.value[Number(inp.dataset.fv)] = value;
           else if (f.op === 'in') f.value = inp.value.split(',').map((x) => x.trim()).filter(Boolean);

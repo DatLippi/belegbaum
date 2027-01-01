@@ -63,7 +63,7 @@ export async function renderSettings(container, ctx) {
     });
     const body = $('#settings-body', container);
     if (tab === 'company') await renderCompany(body, ctx);
-    else if (tab === 'payments') await renderPaymentsSettings(body, container);
+    else if (tab === 'payments') await renderPaymentsSettings(body, container, ctx);
     else if (tab === 'email') await renderEmail(body, ctx);
     else if (tab === 'inbox') await renderEinvoiceInbox(body);
     else if (tab === 'account') await renderAccount(body, ctx);
@@ -663,15 +663,15 @@ async function renderEmail(body, ctx) {
       ? log.map((l) => html`<tr><td class="muted">${date(l.created_at)}</td><td><span class="badge ${l.status === 'sent' ? 'paid' : l.status === 'simulated' ? 'neutral' : 'failed'}">${at(`settings.email.status.${l.status}`)}</span></td><td>${l.to_email}${l.error ? html`<br><span class="muted" style="font-size:12px;overflow-wrap:anywhere">${l.error}</span>` : ''}</td><td class="stack-title">${(l.subject || '–').slice(0, 30)}</td><td class="muted">${l.opened_at ? `${date(l.opened_at)}${l.open_count > 1 ? ` (${l.open_count}×)` : ''}` : l.tracked ? at('settings.email.log_not_yet') : '–'}</td></tr>`).join('')
       : html`<tr><td colspan="5" class="muted">${at('settings.email.log_empty')}</td></tr>`;
   };
-  await loadLog();
 
+  const mailSettings = () => {
+    const form = $('#smtp-form', body);
+    return { ...formToObject(form), smtp_secure: form.querySelector('[name=smtp_secure]').checked, track_email_opens: form.querySelector('[name=track_email_opens]').checked };
+  };
   $('#smtp-form', body).onsubmit = async (e) => {
     e.preventDefault();
-    const data = formToObject(e.target);
-    data.smtp_secure = e.target.querySelector('[name=smtp_secure]').checked;
-    data.track_email_opens = e.target.querySelector('[name=track_email_opens]').checked;
     try {
-      await api.put('/email/settings', data);
+      await api.put('/email/settings', mailSettings());
     } catch (err) {
       return toast(err.message, 'error');
     }
@@ -696,9 +696,19 @@ async function renderEmail(body, ctx) {
     }
   };
   $('#test-mail', body).onclick = async () => {
-    const res = await api.post('/email/test', {});
-    toast(res.data.status === 'sent' ? at('settings.email.toast.test_sent') : at('settings.email.toast.test_failed', { error: res.data.error }), res.data.status === 'sent' ? 'success' : 'error');
-    loadLog();
+    const button = /** @type {HTMLButtonElement} */ ($('#test-mail', body));
+    button.disabled = true;
+    try {
+      // The test uses what is stored: save first, otherwise it reports a mail server as missing that stands in the form
+      await api.put('/email/settings', mailSettings());
+      const res = await api.post('/email/test', {});
+      toast(res.data.status === 'sent' ? at('settings.email.toast.test_sent') : at('settings.email.toast.test_failed', { error: res.data.error }), res.data.status === 'sent' ? 'success' : 'error');
+      await loadLog();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
   };
   $('#new-tpl', body).onclick = () => tplModal(null, tpl.data, loadTplReload);
   function loadTplReload() {
@@ -716,6 +726,7 @@ async function renderEmail(body, ctx) {
       }
     };
   });
+  await loadLog(); // last, so that the buttons work while it is still loading
 }
 
 const placeLabel = (/** @type {string} */ field) => at(`snippets.place.${field || 'any'}`);
@@ -1547,7 +1558,7 @@ const GATEWAY_METHOD_KEY = {
   bank_transfer: 'settings.payments.method_bank_transfer',
 };
 
-async function renderPaymentsSettings(body, container) {
+async function renderPaymentsSettings(body, container, ctx) {
   const c = (await api.get('/settings/company')).data;
   const gateways = (await api.get('/gateways')).data;
   body.innerHTML = html`
@@ -1594,12 +1605,17 @@ async function renderPaymentsSettings(body, container) {
             ${g.webhook_url ? html`<button class="btn" type="button" data-rotate-webhook>${at('settings.payments.rotate_webhook')}</button>` : ''}</div>
         </form>
       </div>`)}</div>`;
+  markCompanyNeeds(body);
   $('#bank-form', body).onsubmit = async (e) => {
     e.preventDefault();
     const girocode = /** @type {HTMLInputElement} */ (e.target.querySelector('[name=girocode]')).checked;
     try {
-      await api.put('/settings/company', { ...formToObject(e.target), girocode });
+      const saved = formToObject(e.target);
+      await api.put('/settings/company', { ...saved, girocode });
+      ctx.company.bank_details = saved.bank_details; // documents ask for it before issuing
       toast(at('common.state.saved'), 'success');
+      const back = backTarget();
+      if (back) location.hash = back;
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -1618,7 +1634,7 @@ async function renderPaymentsSettings(body, container) {
           config,
         });
         toast(at('settings.payments.toast.gateway_saved', { gateway: id }), 'success');
-        await renderPaymentsSettings(body, container);
+        await renderPaymentsSettings(body, container, ctx);
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -1629,7 +1645,7 @@ async function renderPaymentsSettings(body, container) {
       try {
         await api.post(`/gateways/${id}/rotate-webhook-key`);
         toast(at('settings.payments.toast.webhook_rotated'), 'success');
-        await renderPaymentsSettings(body, container);
+        await renderPaymentsSettings(body, container, ctx);
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -2077,18 +2093,19 @@ function backTarget() {
 }
 
 /** Fields per finding (`need=phone,address`): from the XRechnung check or from the question when issuing. */
-const NEED_FIELDS = { name: ['name'], street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
+const NEED_FIELDS = { name: ['name'], street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'], bank_details: ['bank_details'] };
 
 /** If the way comes from the XRechnung check: mark missing fields, explain briefly, jump to the first. */
 function markCompanyNeeds(body) {
   const need = (new URLSearchParams(location.hash.split('?')[1] || '').get('need') || '').split(',').filter((n) => NEED_FIELDS[n]);
   if (!need.length) return;
-  const inputs = need.flatMap((n) => NEED_FIELDS[n]).map((name) => $(`#company-form [name="${name}"]`, body)).filter(Boolean);
+  const inputs = need.flatMap((n) => NEED_FIELDS[n]).map((name) => $(`#company-form [name="${name}"], #bank-form [name="${name}"]`, body)).filter(Boolean);
+  if (!inputs.length) return;
   inputs.forEach((input) => input.closest('.field')?.classList.add('need'));
   const note = document.createElement('p');
   note.className = 'need-note';
   note.textContent = at(backTarget() ? 'settings.company.need_back' : 'settings.company.need');
-  $('#company-form', body).before(note);
+  inputs[0].closest('form')?.before(note);
   inputs[0]?.focus();
   inputs[0]?.scrollIntoView({ block: 'center' });
 }

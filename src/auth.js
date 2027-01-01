@@ -296,7 +296,7 @@ async function register(email, password, name, locale = 'de') {
     );
     const userId = info.lastInsertRowid;
     const cInfo = await t.run(
-      `INSERT INTO companies (user_id, name, email, invoice_terms, invoice_footer) VALUES (?,?,?,?,?)`,
+      `INSERT INTO companies (user_id, name, email, invoice_terms, invoice_footer, zugferd) VALUES (?,?,?,?,?,true)`,
       userId,
       name || 'Meine Firma',
       email,
@@ -409,6 +409,12 @@ async function setupPending() {
   return !(await db.get('SELECT id FROM users LIMIT 1'));
 }
 
+/** true if anybody may register and nobody has yet: the sign-in page then starts with creating the account. */
+async function awaitsFirstAccount() {
+  if (demoMode.enabled() || !registrationOpen()) return false;
+  return !(await db.get('SELECT id FROM users LIMIT 1'));
+}
+
 /** Compares the entered setup code in constant time. */
 function setupCodeMatches(input) {
   const want = Buffer.from(setupCode());
@@ -470,6 +476,7 @@ module.exports = {
   instanceAdminEmails,
   registrationOpen,
   setupPending,
+  awaitsFirstAccount,
   demoAccountExists,
   setupCodeMatches,
   DEMO_EMAILS,
