@@ -8,17 +8,23 @@
  * - Files come unchanged from the archive, never newly made. Only the XRechnung of an invoice is made now, because Belegbaum does not
  *   store it; it is left out where the archived PDF already contains the e-invoice.
  * - The file goes to the receiver piece by piece. Only one document and the list of all documents (without content) are in memory.
- * - Records come from one snapshot of the database. The archive and the chain only grow, so the last ID of the snapshot is their limit.
+ * - Records come from one snapshot of the database. They go into a temporary file first, so that a slow receiver does not keep the
+ *   transaction open. The archive and the chain only grow, so the last ID of the snapshot is their limit.
+ * - A restore in the meantime ends the export: otherwise the file would mix two states of the database.
  * - `TABLES` says what is exported. test/integration/http-company-export.integration.test.js fails for a new table that is
  *   neither there nor in `LEFT_OUT`, and for a column that looks like a credential.
  */
 
+const crypto = require('crypto');
+const fs = require('fs');
 const fsp = require('fs/promises');
+const os = require('os');
 const path = require('path');
 const db = require('./db');
 const lists = require('./exports');
 const cashBook = require('./cashBook');
 const documents = require('./documents');
+const maintenance = require('./maintenance');
 const { uploadDir } = require('./backup');
 const { receiptType } = require('./expenseReceipts');
 const { withoutSecrets, CLIENT_SECRET_FIELDS } = require('./redact');
@@ -112,6 +118,12 @@ const LEFT_OUT = {
   feedback: 'messages to the operator, not business records',
 };
 
+/** Columns with the ID of a user, in the exported tables, the log and the archive: everyone named there appears in team.json. */
+const USER_COLUMNS = {
+  activity_log: 'user_id', archive_documents: 'archived_by', audit_chain: 'user_id', cash_entries: 'created_by', expense_receipts: 'created_by',
+  running_timers: 'user_id', saved_reports: 'user_id', signatures: 'recorded_by_user_id', tasks: 'assigned_user_id', time_entries: 'user_id',
+};
+
 /** Mail server of the company: where it is and who signs in there is nobody's business outside. */
 const COMPANY_OMIT = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_secure'];
 
@@ -124,13 +136,21 @@ const day = (v) => (v ? String(v).slice(0, 10) : '');
 
 /* ---------- File names ---------- */
 
+/** Bytes of one part of a file name. Three parts and their additions stay below 200: Linux allows 255, Windows 260 characters for the whole path. */
+const MAX_PART = 55;
+
 /** Part of a file name that is harmless on every system: no folders, no control or direction characters, not too long. */
-function safeName(value, max = 80) {
+function safeName(value, max = MAX_PART) {
   const text = String(value ?? '').normalize('NFC')
     .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
     .replace(/[<>:"/\\|?*\s]+/g, '_')
     .replace(/^[._~-]+/, '');
-  return Array.from(text).slice(0, max).join('').replace(/[._]+$/, '');
+  let short = '';
+  for (const ch of text) {
+    if (Buffer.byteLength(short + ch) > max) break;
+    short += ch;
+  }
+  return short.replace(/[._]+$/, '');
 }
 
 /** Stem and ending of an uploaded file name. */
@@ -195,8 +215,8 @@ const team = (t, companyId) =>
   t.all(
     `SELECT u.id, u.name, CASE WHEN cu.id IS NULL THEN NULL ELSE u.email END AS email, cu.role, cu.permissions
        FROM users u LEFT JOIN company_users cu ON cu.user_id=u.id AND cu.company_id=?
-      WHERE cu.id IS NOT NULL OR u.id IN (SELECT user_id FROM activity_log WHERE company_id=?) ORDER BY u.id`,
-    companyId, companyId
+      WHERE cu.id IS NOT NULL OR u.id IN (${Object.entries(USER_COLUMNS).map(([table, column]) => `SELECT ${column} FROM ${table} WHERE company_id=?`).join(' UNION ')}) ORDER BY u.id`,
+    [companyId, ...Object.keys(USER_COLUMNS).map(() => companyId)]
   );
 
 const single = async function* (rows) { yield rows; };
@@ -235,8 +255,8 @@ const attachedTo = (a) => `${String(a.entity || '').toLowerCase().replace(/s$/, 
 async function planFiles(t, companyId, docs) {
   const place = pathGiver();
   const expenses = new Map(docs.expenses.map((e) => [e.id, e]));
-  const receiptNames = new Map((await t.all('SELECT expense_id, archive_version, filename FROM expense_receipts WHERE company_id=?', companyId))
-    .map((r) => [`${r.expense_id}:${r.archive_version}`, r.filename]));
+  const receipts = new Map((await t.all('SELECT expense_id, archive_version, filename, removed_at FROM expense_receipts WHERE company_id=?', companyId))
+    .map((r) => [`${r.expense_id}:${r.archive_version}`, r]));
   const expenseParts = (e) => [day(e.date), e.name];
 
   const versions = [];
@@ -252,7 +272,8 @@ async function planFiles(t, companyId, docs) {
         const folder = `${FOLDER[v.entity] || 'weitere'}/${day(v.document_date).slice(0, 4) || 'ohne-datum'}`;
         if (v.entity === 'expense') {
           const expense = expenses.get(v.entity_id) || { date: v.document_date, name: '' };
-          const filename = receiptNames.get(`${v.entity_id}:${v.version}`);
+          const { filename, removed_at: removedAt } = receipts.get(`${v.entity_id}:${v.version}`) || {};
+          v.removed = !!removedAt;
           const type = receiptType(head);
           v.file = place(folder, [...expenseParts(expense), filename ? splitName(filename).stem : v.number || `beleg-${v.entity_id}`], type ? type.split('/')[1].replace('jpeg', 'jpg') : 'xml');
         } else v.file = place(folder, [v.number || `${v.entity}-${v.entity_id}`, `v${v.version}`], 'pdf');
@@ -297,8 +318,6 @@ function withoutCredentials(row) {
 function writeRecords(zip, company, locale) {
   return db.tx(async (t) => {
     await t.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    // A slow receiver must not end the transaction; a receiver that takes nothing at all is given up by ZipWriter
-    await t.exec('SET LOCAL idle_in_transaction_session_timeout = 0');
     const fresh = await t.get('SELECT * FROM companies WHERE id=?', company.id);
     const own = withoutSecrets(fresh);
     for (const column of COMPANY_OMIT) delete own[column];
@@ -346,12 +365,13 @@ async function writeLog(zip, companyId, { plan, chain }) {
  * Archived files, uploads and waiting receipts, one after the other.
  * @returns {Promise<{ embedded: Map<number, number>, missing: Set<string> }>} invoices whose PDF contains the e-invoice (ID → version), files that are not there
  */
-async function writeFiles(zip, companyId, plan) {
+async function writeFiles(zip, companyId, plan, assertSameState) {
   /** @type {Map<number, number>} */
   const embedded = new Map();
   const missing = new Set();
   for (const v of plan.versions) {
     if (!v.file) continue;
+    assertSameState();
     const row = await db.get('SELECT pdf FROM archive_documents WHERE id=? AND company_id=?', v.id, companyId);
     if (!row || !row.pdf) {
       missing.add(v.file);
@@ -377,10 +397,11 @@ async function writeFiles(zip, companyId, plan) {
 }
 
 /** XRechnung of every issued invoice whose PDF does not contain it. @returns {Promise<Map<number, string>>} invoice ID → file */
-async function writeEinvoices(zip, company, docs, plan, embedded) {
+async function writeEinvoices(zip, company, docs, plan, embedded, assertSameState) {
   const files = new Map();
   for (const inv of docs.invoices) {
     if (inv.is_legacy || embedded.has(inv.id) || ['draft', 'cancelled'].includes(inv.status) || !['invoice', 'credit'].includes(inv.invoice_type || 'invoice')) continue;
+    assertSameState();
     const full = await documents.getInvoiceForEinvoice(company.id, inv.id);
     if (!full || lists.xrechnungIssues(full, company, full.client || {}, full.items).some((i) => i.level === 'error')) continue;
     const file = plan.place(`rechnungen/${day(inv.date).slice(0, 4) || 'ohne-datum'}`, [inv.number, 'xrechnung'], 'xml');
@@ -391,6 +412,42 @@ async function writeEinvoices(zip, company, docs, plan, embedded) {
 }
 
 /**
+ * Runs `work` with the ZIP file going into a temporary file, then passes that on to the receiver. The file has no name from the start, so nobody
+ * else can open it and nothing stays behind if the process ends.
+ * @template T
+ * @param {InstanceType<typeof ZipWriter>} zip
+ * @param {() => Promise<T>} work
+ * @returns {Promise<T>}
+ */
+async function viaTemporaryFile(zip, work) {
+  const name = path.join(os.tmpdir(), `belegbaum-export-${crypto.randomBytes(12).toString('hex')}`);
+  const handle = await fsp.open(name, 'wx+', 0o600);
+  /** @type {Error | null} */
+  let failed = null;
+  try {
+    await fsp.unlink(name);
+    const receiver = zip.out;
+    const spool = fs.createWriteStream(name, { fd: handle.fd, autoClose: false });
+    spool.on('error', (e) => { failed = e; });
+    zip.out = spool;
+    const result = await work();
+    await new Promise((resolve, reject) => {
+      spool.once('error', reject);
+      if (failed) reject(failed);
+      else spool.end(() => resolve(undefined));
+    });
+    zip.out = receiver;
+    await zip.pass(fs.createReadStream(name, { fd: handle.fd, start: 0, autoClose: false }));
+    return result;
+  } catch (e) {
+    // A full disk is the cause, not a receiver that has gone away
+    throw failed || e;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
  * Writes the whole export to a stream; the caller ends it.
  * @param {import('stream').Writable} out
  * @param {any} company
@@ -398,16 +455,19 @@ async function writeEinvoices(zip, company, docs, plan, embedded) {
  */
 async function writeCompanyExport(out, company, { locale = 'de', now = new Date() } = {}) {
   const zip = new ZipWriter(out, { now });
-  const state = await writeRecords(zip, company, locale);
+  const assertSameState = maintenance.watch();
+  const state = await viaTemporaryFile(zip, () => writeRecords(zip, company, locale));
+  assertSameState();
   await writeLog(zip, company.id, state);
-  const { embedded, missing } = await writeFiles(zip, company.id, state.plan);
-  const einvoices = await writeEinvoices(zip, state.company, state.docs, state.plan, embedded);
+  const { embedded, missing } = await writeFiles(zip, company.id, state.plan, assertSameState);
+  const einvoices = await writeEinvoices(zip, state.company, state.docs, state.plan, embedded, assertSameState);
+  assertSameState();
 
   /** Document → files, newest version first */
   const files = new Map();
   const add = (key, file) => files.set(key, [...(files.get(key) || []), file]);
   const known = (file) => ({ file, link: LINKABLE.test(file), missing: missing.has(file) });
-  for (const v of [...state.plan.versions].reverse()) if (v.file) add(`${v.entity}:${v.entity_id}`, { ...known(v.file), version: v.version });
+  for (const v of [...state.plan.versions].reverse()) if (v.file) add(`${v.entity}:${v.entity_id}`, { ...known(v.file), version: v.version, removed: v.removed });
   for (const a of state.plan.uploads) add(attachedTo(a), { ...known(a.file), upload: true });
   await zip.addText('index.html', overviewPage({
     company: state.company, docs: state.docs, files, einvoices, embedded, versions: state.plan.versions,
@@ -419,4 +479,4 @@ async function writeCompanyExport(out, company, { locale = 'de', now = new Date(
   return { files: zip.entries.length, bytes: zip.offset };
 }
 
-module.exports = { writeCompanyExport, TABLES, LEFT_OUT, COMPANY_OMIT, CHECKSUMS, safeName, pathGiver };
+module.exports = { writeCompanyExport, TABLES, LEFT_OUT, COMPANY_OMIT, USER_COLUMNS, CHECKSUMS, safeName, pathGiver };

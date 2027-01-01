@@ -194,6 +194,9 @@ test('names of files stay in their folder and work on every system', opts, async
     assert.ok(name.split('/').every((part) => part && part.length < 200), name);
   }
   const { safeName, pathGiver } = require('../../src/companyExport');
+  // Linux counts bytes, and these letters have two or three each
+  const long = pathGiver()('belege/2026', ['2026-10-05', 'Ж'.repeat(90), '漢'.repeat(90)], 'pdf').split('/')[2];
+  assert.ok(Buffer.byteLength(long) < 200, String(Buffer.byteLength(long)));
   assert.equal(safeName('../..\\C:\u202egnp.exe\n'), 'C_gnp.exe');
   const place = pathGiver();
   assert.deepEqual([place('a', ['CON'], 'pdf'), place('a', ['x'], 'pdf'), place('a', ['X'], 'pdf'), place('a', ['', '..'], '')], ['a/_CON.pdf', 'a/x.pdf', 'a/X-2.pdf', 'a/datei']);
@@ -257,6 +260,50 @@ test('an upload that is missing on the server is named instead of ending the exp
   const { files } = await download(owner);
   const doc = new JSDOM(files.get('index.html').toString()).window.document;
   assert.match(doc.querySelector('#expenses').textContent, /weg\.pdf \(fehlte auf dem Server\)/);
+});
+
+test('a receipt taken off the expense is marked and not among the valid ones', opts, async () => {
+  const wrong = await upload(owner, `/api/expenses/${expenseId}/receipts`, pdf('wrong one'), 'falsch.pdf');
+  assert.equal((await owner.del(`/api/expenses/${expenseId}/receipts/${wrong.id}`)).status, 200);
+  const { files } = await download(owner);
+  const lines = [...new JSDOM(files.get('index.html').toString()).window.document.querySelectorAll('#expenses .files div')].map((d) => d.textContent);
+  assert.match(lines.find((l) => l.includes('falsch')), /^von der Ausgabe entfernt/);
+  assert.doesNotMatch(lines.find((l) => l.includes('beleg')), /entfernt/);
+});
+
+test('everyone named in a record is in team.json, former members without their address', opts, async () => {
+  const { TABLES, USER_COLUMNS } = require('../../src/companyExport');
+  const columns = await db.all("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema=current_schema() AND column_name ~ '(user_id|_by)$'");
+  const known = columns.filter((c) => TABLES[c.table_name] || ['audit_chain', 'archive_documents'].includes(c.table_name)).map((c) => `${c.table_name}.${c.column_name}`);
+  assert.deepEqual(known.sort(), Object.entries(USER_COLUMNS).map(([table, column]) => `${table}.${column}`).sort());
+
+  const { user } = await seedUser({ email: 'export-gone@test.de', companyId: company.id, role: 'member', name: 'Frida Früher' });
+  const project = await ok(owner.post('/api/projects', { name: 'Umbau', client_id: clientId }));
+  await db.run('INSERT INTO time_entries (company_id, project_id, user_id, entry_date, minutes) VALUES (?,?,?,?,?)', company.id, project.id, user.id, '2026-10-07', 30);
+  await db.run('DELETE FROM company_users WHERE user_id=?', user.id);
+  const { files } = await download(owner);
+  assert.deepEqual(json(files, 'daten/team.json').find((u) => u.id === user.id), { id: user.id, name: 'Frida Früher', email: null, role: null, permissions: null });
+});
+
+test('a restore in the meantime ends the export instead of mixing two states', opts, async () => {
+  const { Writable } = require('node:stream');
+  const maintenance = require('../../src/maintenance');
+  const { writeCompanyExport } = require('../../src/companyExport');
+  let pieces = 0;
+  const out = new Writable({
+    write(_chunk, _enc, cb) {
+      // Over again before the next file is read: the export has to notice it all the same
+      if (++pieces === 3) { maintenance.enter('restore'); maintenance.leave(); }
+      cb();
+    },
+  });
+  await assert.rejects(writeCompanyExport(out, company), /restore/);
+});
+
+test('the download does not keep others from their CSV files', opts, async () => {
+  const { url } = await ok(owner.post('/api/exports/company'));
+  const [zip, csv] = await Promise.all([owner.get(url, { raw: true }), owner.get('/api/exports/invoices.csv')]);
+  assert.deepEqual([zip.status, csv.status], [200, 200]);
 });
 
 test('the page follows the language of the user', opts, async () => {

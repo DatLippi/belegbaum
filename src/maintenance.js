@@ -7,10 +7,11 @@
  * like rate limits – per process.
  */
 
-const state = { active: false, reason: '', since: null, inflight: 0 };
+const state = { active: false, reason: '', since: null, inflight: 0, entered: 0 };
 
 function enter(reason = 'maintenance') {
   state.active = true;
+  state.entered += 1;
   state.reason = reason;
   state.since = new Date().toISOString();
 }
@@ -23,6 +24,17 @@ function leave() {
 
 function active() {
   return state.active;
+}
+
+/**
+ * For work that goes on for minutes: the function returned throws as soon as maintenance has started since now, even if it is over again.
+ * @returns {() => void}
+ */
+function watch() {
+  const before = state.entered;
+  return () => {
+    if (state.active || state.entered !== before) throw Object.assign(new Error('Maintenance mode: a restore is running. Please try again shortly.'), { status: 503 });
+  };
 }
 
 function status() {
@@ -63,4 +75,4 @@ function middleware() {
   };
 }
 
-module.exports = { enter, leave, active, status, waitForIdle, middleware };
+module.exports = { enter, leave, active, watch, status, waitForIdle, middleware };

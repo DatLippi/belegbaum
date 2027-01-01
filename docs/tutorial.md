@@ -784,8 +784,8 @@ beim Export eine XRechnung (`…_xrechnung.xml`) aus den aktuellen Daten, sofern
 Zu Altbelegen gibt es keine Datei, ihr Original liegt beim alten Programm.
 
 Die ZIP-Datei ist nicht verschlüsselt. Bewahr sie so auf wie deine Buchhaltung. Passwörter und Zugangsdaten sind nicht enthalten: Mailserver, Postfach,
-Zahlungsanbieter, Webhooks, API-Tokens, Anmeldung am Kundenportal. Belegbaum kann die Datei nicht wieder einlesen; zum Wiederherstellen
-ist das Backup der ganzen Installation da. Ob der Auszug für eine Betriebsprüfung reicht, klär mit deiner Steuerberatung.
+Zahlungsanbieter, Webhooks, API-Tokens, Anmeldung am Kundenportal. Im Protokoll können Namen von Mailservern stehen, weil es unverändert bleibt. Belegbaum kann die Datei
+nicht wieder einlesen; zum Wiederherstellen ist das Backup der ganzen Installation da. Ob der Auszug für eine Betriebsprüfung reicht, klär mit deiner Steuerberatung.
 
 ### Umstieg aus einem anderen Programm
 

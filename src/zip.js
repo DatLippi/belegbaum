@@ -75,6 +75,14 @@ class ZipWriter {
     });
   }
 
+  /** Passes on a part of the file that was written elsewhere; its bytes are already counted. @param {import('stream').Readable} part */
+  async pass(part) {
+    for await (const data of part) {
+      await this.write(data);
+      this.offset -= data.length;
+    }
+  }
+
   /** Header in front of a file. Sizes that are not known yet are 0 and follow after the data. */
   localHeader(e) {
     const name = Buffer.from(e.name, 'utf8');

@@ -62,7 +62,7 @@ dl dd:last-child { margin-bottom: 0; }
 @media print { header { background: none; color: #0f1728; padding-inline: 0; } header p { color: #56627a; } nav { display: none; } .scroll { overflow: visible; } }
 `;
 
-/** @typedef {{ file: string, link: boolean, missing: boolean, version?: number, upload?: boolean }} ExportFile */
+/** @typedef {{ file: string, link: boolean, missing: boolean, version?: number, upload?: boolean, removed?: boolean }} ExportFile */
 
 /**
  * The page in pieces.
@@ -92,7 +92,11 @@ function* overviewPage({ company, docs, files, einvoices, embedded, versions, dr
     const all = files.get(key) || [];
     const archived = all.filter((f) => !f.upload);
     const lines = [];
-    if (key.startsWith('expense:')) lines.push(...archived.map((f) => fileHtml(f)));
+    if (key.startsWith('expense:')) {
+      // Taken off the expense, but the archive keeps it: must not look like a valid receipt
+      lines.push(...archived.filter((f) => !f.removed).map((f) => fileHtml(f)));
+      lines.push(...archived.filter((f) => f.removed).map((f) => `<span class="muted">${esc(tx.removed)}</span> ${fileHtml(f)}`));
+    }
     else if (archived.length) {
       const [newest, ...older] = archived;
       lines.push(fileHtml(newest));
