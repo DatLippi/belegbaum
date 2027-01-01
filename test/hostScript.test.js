@@ -31,6 +31,8 @@ printf '%s\\n' "$* [image=$BELEGBAUM_IMAGE mail=$BELEGBAUM_MAIL_NETWORK]" >> "${
 case "$1" in
   ps) echo belegbaum-proxy ;;
   inspect) echo running ;;
+  # Reads its input like psql: otherwise the script is sometimes still writing when the pipe closes, and fails
+  compose) case "$*" in *' psql '*) cat >/dev/null ;; esac ;;
   run) case "$*" in *envAliases.js*) [ -z "$OLD_IMAGE" ]; exit ;; esac ;;
 esac
 exit 0
