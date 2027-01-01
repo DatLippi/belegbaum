@@ -4,6 +4,7 @@ const db = require('./db');
 const { calculateTotals, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
 const archive = require('./archive');
 const cashBook = require('./cashBook');
+const stock = require('./stock');
 const push = require('./push');
 const { fillProductDefaults } = require('./pricing');
 const { clientWithoutSecrets } = require('./redact');
@@ -112,22 +113,6 @@ async function getQuote(companyId, id, q = db) {
   quote.items = await loadItems(q, 'quote_items', 'quote_id', id);
   quote.client = clientWithoutSecrets(await q.get('SELECT * FROM clients WHERE id = ? AND company_id = ?', quote.client_id, companyId)) || null;
   return quote;
-}
-
-/** Stock change caused by document items (direction -1 = consumption, +1 = return). */
-async function stockMove(q, items, direction, companyId) {
-  for (const it of items || []) {
-    if (!it.product_id) continue;
-    // Only products of the own company (defence in depth in addition to assertOwned in the routes)
-    const p = await q.get('SELECT id, track_stock FROM products WHERE id = ? AND company_id = ?', it.product_id, companyId);
-    if (!p || !p.track_stock) continue;
-    await q.run(
-      'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ? AND company_id = ?',
-      direction * (Number(it.quantity) || 0),
-      it.product_id,
-      companyId
-    );
-  }
 }
 
 /** Tax mode of a document: its own, otherwise from client and company on the date of supply. */
@@ -258,8 +243,7 @@ async function createInvoiceTx(t, company, data, opts = {}) {
     feeTotal(calc.items)
   );
   await saveItems(t, 'invoice_items', 'invoice_id', info.lastInsertRowid, calc.items);
-  if (kind === 'invoice') await stockMove(t, calc.items, -1, company.id);
-  else if (kind === 'credit') await stockMove(t, calc.items, 1, company.id);
+  await stock.bookItems(t, { id: info.lastInsertRowid, company_id: company.id, invoice_type: kind }, calc.items);
   return getInvoice(company.id, info.lastInsertRowid, t);
 }
 
@@ -293,6 +277,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     if (!existing) return null;
     assertEditable(existing);
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
+    // Checked again under the lock: a cancellation at the same moment must not be overwritten
+    if (data.status && data.status !== existing.status) throw badInput('Please change the status via the status action.');
     assertPeriodOpen(company, existing.invoice_date);
     assertPeriodOpen(company, data.invoice_date);
     await assertDepositNotApplied(company.id, existing, t);
@@ -334,9 +320,6 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       await assertRateOpen(t, company, existing);
       if (!currencyChanged) rateChanged.push(...(await setExchangeRate(t, company, existing, rate, userId, { linkedOnly: true })));
     }
-    // Book back the stock of the old items
-    if (existing.invoice_type === 'invoice') await stockMove(t, oldItems, 1, company.id);
-    else if (existing.invoice_type === 'credit') await stockMove(t, oldItems, -1, company.id);
     // New recipient → new public link: whoever has the old link does not see the new client's document
     if (data.client_id && Number(data.client_id) !== Number(existing.client_id)) {
       await t.run('UPDATE invoices SET public_token=? WHERE id=? AND company_id=?', token(), existing.id, company.id);
@@ -352,7 +335,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       data.po_number ?? existing.po_number,
       data.invoice_date || existing.invoice_date,
       emptyToNull(data.due_date ?? existing.due_date),
-      data.status || existing.status,
+      existing.status,
       data.notes ?? existing.notes,
       data.terms ?? existing.terms,
       data.footer ?? existing.footer,
@@ -376,8 +359,8 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       company.id
     );
     await saveItems(t, 'invoice_items', 'invoice_id', id, calc.items);
-    if (existing.invoice_type === 'invoice') await stockMove(t, calc.items, -1, company.id);
-    else if (existing.invoice_type === 'credit') await stockMove(t, calc.items, 1, company.id);
+    // A cancelled invoice holds no stock
+    if (existing.status !== 'cancelled') await stock.bookItems(t, existing, calc.items, oldItems);
     // Derive the status again from payments/due date (e.g. keep paid/partial)
     await recalcInvoicePayment(id, t);
     // Cash payments on it are in the cash book, which knows only one currency
@@ -954,7 +937,7 @@ async function recordDepositChange(company, userId, depositIds, message) {
 
 /**
  * Delete a draft under the row lock: an invoice that is being issued at the same moment stays (GoBD: issued documents are kept). The
- * deletion note in the archive, the log entry and the released deposits belong to the same transaction.
+ * deletion note in the archive, the log entry, the returned stock and the released deposits belong to the same transaction.
  * @param {any} company
  * @param {number|string} id
  * @param {number} userId
@@ -969,6 +952,7 @@ async function deleteDraftInvoice(company, id, userId, message) {
     assertPeriodOpen(company, inv.invoice_date);
     await assertDepositNotApplied(company.id, inv, t);
     const released = await releaseDeposits(company.id, inv.id, t);
+    await stock.giveBack(t, inv);
     await archive.archiveDeletion(company, 'invoice', inv, userId, t);
     await t.run('DELETE FROM invoices WHERE id=? AND company_id=?', inv.id, company.id);
     await log(company.id, userId, 'invoice', inv.id, 'deleted', message(inv), t);

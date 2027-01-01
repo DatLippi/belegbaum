@@ -22,6 +22,7 @@ const { assertOwned, itemProducts } = require('../ownership');
 const { enforceLockedPrices } = require('../pricing');
 const { METHODS } = require('../payments');
 const cashBook = require('../cashBook');
+const stock = require('../stock');
 const { httpError, itemError } = require('../errorHandler');
 const { isForeign } = require('../companyCurrency');
 const { assertCan } = require('../permissions');
@@ -83,7 +84,7 @@ async function assertCancellable(t, inv, status) {
 
 /**
  * Sets the status under the row lock; for a legacy invoice only what `assertStatusAllowed()` permits. Cancelling a final invoice
- * releases its deposits in the same transaction (returns: released IDs).
+ * releases its deposits in the same transaction (returns: released IDs). Cancelling gives the stock back, reactivating takes it again.
  */
 const setStatus = (company, id, status) => db.tx(async (t) => {
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
@@ -94,6 +95,8 @@ const setStatus = (company, id, status) => db.tx(async (t) => {
     `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=? AND company_id=?`,
     status, status, id, company.id
   );
+  if (status === 'cancelled' && inv.status !== 'cancelled') await stock.giveBack(t, inv);
+  if (status !== 'cancelled' && inv.status === 'cancelled') await stock.bookAgain(t, inv);
   return status === 'cancelled' && inv.status !== 'cancelled' ? docs.releaseDeposits(company.id, inv.id, t) : [];
 });
 

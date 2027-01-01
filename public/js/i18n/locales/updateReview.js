@@ -42,6 +42,8 @@ registerMessages('updateReview', {
     'doc.right_date': 'richtig wäre der {date}',
     'doc.missing': 'von {amount} fehlen {missing}',
     'doc.unnumbered': 'Zahlung',
+    'doc.stock_low': '{quantity} zu wenig',
+    'doc.stock_high': '{quantity} zu viel',
 
     'report.dashboard': 'Dashboard',
     'report.profit_loss': 'Gewinn & Verlust',
@@ -61,6 +63,7 @@ registerMessages('updateReview', {
     'report.import': 'CSV-Import',
     'report.recurring': 'Wiederkehrende Vorlagen',
     'report.time': 'Zeiterfassung',
+    'report.stock': 'Lagerbestand',
 
     'check.vat_discount.title': 'Der Bericht „Umsatzsteuer“ hat den Rabatt auf die Rechnung nicht abgezogen',
     'check.vat_discount.text': 'Bei Rechnungen mit Gesamtrabatt standen Netto und Umsatzsteuer zu hoch im Bericht, bei Gutschriften zu niedrig. Das gilt auch für steuerfreie Umsätze. Die Rechnungen selbst waren richtig.',
@@ -179,6 +182,9 @@ registerMessages('updateReview', {
     'check.fee_not_received.title': 'Mahngebühren für Mahnungen, die nie rausgingen',
     'check.fee_not_received.text': 'Ohne eingerichteten Mailserver wurde die Mahnung nur simuliert, die Gebühr aber trotzdem auf die Rechnung geschlagen.',
     'check.fee_not_received.todo': 'Hat der Kunde die Mahnung nicht auf anderem Weg bekommen, schreib eine Gutschrift über die Gebühr.',
+    'check.stock_not_returned.title': 'Lagerbestand nach gelöschten oder stornierten Rechnungen',
+    'check.stock_not_returned.text': 'Eine Rechnung nimmt ihre Artikel schon als Entwurf aus dem Bestand. Beim Löschen und Stornieren kamen sie nicht zurück. Die Abweichung steht beim Produkt. Hast du den Bestand seitdem gezählt und neu eingetragen, stimmt er schon.',
+    'check.stock_not_returned.todo': 'Zähl die genannten Produkte nach und trag den richtigen Bestand unter „Produkte“ ein. Ab jetzt bucht Belegbaum beides von selbst zurück.',
   },
   en: {
     'title': 'Check after the update',
@@ -219,6 +225,8 @@ registerMessages('updateReview', {
     'doc.right_date': 'the right day is {date}',
     'doc.missing': '{missing} of {amount} is missing',
     'doc.unnumbered': 'Payment',
+    'doc.stock_low': '{quantity} too few',
+    'doc.stock_high': '{quantity} too many',
 
     'report.dashboard': 'Dashboard',
     'report.profit_loss': 'Profit & loss',
@@ -238,6 +246,7 @@ registerMessages('updateReview', {
     'report.import': 'CSV import',
     'report.recurring': 'Recurring templates',
     'report.time': 'Time tracking',
+    'report.stock': 'Stock',
 
     'check.vat_discount.title': 'The VAT report did not deduct the discount on the invoice',
     'check.vat_discount.text': 'For invoices with a discount on the whole document, net amount and VAT were too high in the report, for credit notes too low. This includes tax-free sales. The invoices themselves were correct.',
@@ -356,5 +365,8 @@ registerMessages('updateReview', {
     'check.fee_not_received.title': 'Dunning fees for reminders that were never sent',
     'check.fee_not_received.text': 'Without a mail server the reminder was only simulated, but the fee was added to the invoice all the same.',
     'check.fee_not_received.todo': 'If the client did not get the reminder in another way, write a credit note for the fee.',
+    'check.stock_not_returned.title': 'Stock after deleted or cancelled invoices',
+    'check.stock_not_returned.text': 'An invoice takes its items out of the stock already as a draft. Deleting or cancelling it did not put them back. The difference is shown next to the product. If you have counted and entered the stock since then, it is already right.',
+    'check.stock_not_returned.todo': 'Count the products listed here and enter the right stock under “Products”. From now on Belegbaum puts the items back by itself in both cases.',
   },
 });

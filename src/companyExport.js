@@ -47,6 +47,7 @@ const TABLES = {
   client_product_prices: {},
   vendors: {},
   products: {},
+  stock_bookings: {},
   invoices: { omit: ['public_token'] },
   invoice_items: { of: ['invoices', 'invoice_id'] },
   invoice_reminders: {},

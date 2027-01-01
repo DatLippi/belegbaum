@@ -28,6 +28,7 @@ const LIMITS = {
   '0.13.1': '0064_recurring_anchor_day',
   '0.14.0': '0066_update_review',
   '0.15.0': '0067_mail_failures',
+  '0.16.0': '0068_stock_bookings',
 };
 
 /** Documents named per check; `count` is the full number. */
@@ -486,6 +487,23 @@ const CHECKS = [
          AND EXISTS (SELECT 1 FROM invoice_reminders r WHERE r.invoice_id=i.id AND r.status='simulated' AND r.fee > 0 AND r.sent_at < ?::timestamp)
        ORDER BY i.invoice_date, i.id`,
       company.id, before
+    ),
+  },
+  {
+    // Only documents cancelled before the correction still have bookings; of a deleted draft the archive keeps the items
+    id: 'stock_not_returned', fixed: '0.16.0', modules: ['invoices', 'products'], reports: ['stock'],
+    find: ({ company, before }) => db.all(
+      `SELECT 'product' AS type, p.id, p.name AS number, NULL AS date, SUM(x.missing) AS missing FROM (
+         SELECT b.product_id::text AS product_id, -b.quantity AS missing FROM stock_bookings b
+           JOIN invoices i ON i.id=b.invoice_id AND i.company_id=b.company_id WHERE b.company_id=? AND i.status='cancelled'
+         UNION ALL
+         SELECT it->>'product_id', round((it->>'quantity')::numeric, 3) * CASE WHEN a.content->>'invoice_type'='credit' THEN -1 ELSE 1 END
+           FROM archive_documents a CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(a.content->'items')='array' THEN a.content->'items' END) it
+           WHERE a.company_id=? AND a.entity='invoice' AND a.status='deleted' AND a.created_at < ?::timestamp
+             AND a.content->>'invoice_type' IN ('invoice','credit')
+       ) x JOIN products p ON p.id::text=x.product_id AND p.company_id=? AND p.track_stock
+       GROUP BY p.id, p.name HAVING SUM(x.missing) <> 0 ORDER BY p.name, p.id`,
+      company.id, company.id, before, company.id
     ),
   },
 ];

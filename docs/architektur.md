@@ -72,6 +72,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Gespeicherte Zugangsdaten | `src/redact.js`, `src/secretBox.js`, `src/gatewayConfig.js` | AES-256-GCM mit Schlüssel aus `BELEGBAUM_SECRET`. Schreiben mit `sealText()`, lesen mit `openText()`; `SECRET_FIELDS` werden nie ausgeliefert. |
 | E-Rechnung | `src/exports.js`, `src/zugferd.js`, `src/pdf.js`, `src/einvoiceImport.js`, `src/expenseEinvoice.js`, `src/einvoiceInbox.js`, `src/xml.js` | XRechnung 3.0 (UBL 2.1) einschließlich Gutschriften; ZUGFeRD/Factur-X als PDF/A-3b, Profil EN 16931, mit eingebetteten Schriften. Empfang per Upload oder IMAP; XML nur über `src/xml.js` (kein DOCTYPE, keine Entitäten); Originale unverändert über `archiveOriginal()` (ADR-0006). |
 | Report-Builder | `src/reportBuilder.js` | SQL nur aus Whitelists, Werte als Parameter, `company_id` erzwungen, `SET LOCAL jit = off`, höchstens 5000 Zeilen. |
+| Lagerbestand | `src/stock.js`, `src/routes/products.js` | Rechnungen nehmen Artikel aus dem Bestand, Gutschriften legen sie zurück, beide schon als Entwurf. `stock_bookings` hält je Beleg und Produkt fest, was wirklich gebucht wurde. Löschen und Stornieren geben genau das zurück, unter der Zeilensperre des Belegs und damit einmal. Wer Positionen oder Status einer Rechnung schreibt, ruft `bookItems()`, `giveBack()` oder `bookAgain()` in derselben Transaktion auf. |
 | Preise | `src/pricing.js`, `src/documents.js` (`acceptQuote`) | Kundenpreis vor Gruppenpreis vor Listenpreis abzüglich Gruppenrabatt. Preissperre über `enforceLockedPrices`. Angebotsannahme genau einmal, protokolliert und archiviert. |
 | Online-Zahlungen | `src/integrations/`, `src/onlinePayments.js`, `src/routes/pay.js` | Anbieter als Plugins, jeder Bezahlversuch in `payment_attempts`, idempotente Buchung bei Rückkehr und Webhook (ADR-0004). Experimentell, siehe [`zahlungen.md`](zahlungen.md). |
 | Konflikte und Abgleich | `src/concurrency.js`, `src/sync.js`, `src/routes/sync.js` | `If-Match` bzw. `expected_updated_at` → 409 bei fremder Änderung; `updated_since` für Deltas; Löschvermerke über `/api/sync/deleted` (ADR-0011). |
@@ -132,7 +133,8 @@ Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
 | `server.js` | Express-App, öffentliche und geschützte Router, Fehlerhandler, SPA-Fallback |
 | `db.js` | Pool, Query-Helfer `all/get/run/tx/exec`, Baseline-Schema |
 | `auth.js` | Login, Registrierung, JWT, `requireAuth`, `attachRole`, `weakPassword()` |
-| `documents.js` | Rechnungen und Angebote: Summen, Lager, Nummern, Annahme |
+| `documents.js` | Rechnungen und Angebote: Summen, Nummern, Annahme |
+| `stock.js` | Lagerbestand: was ein Beleg gebucht hat und was er zurückgibt |
 | `orderDocuments.js`, `orderDocumentRoutes.js` | Auftragsbestätigungen und Lieferscheine: Übernahme aus Angebot oder Rechnung, offene Mengen, Status |
 | `archive.js` | Hash-Kette, WORM-Archiv, Verifikation, Audit-Export |
 | `utils.js` | `calculateTotals`, `taxGroups`, `nextNumber`, `log()`, `assertPeriodOpen`, Geschäftsdatum |

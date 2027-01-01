@@ -196,7 +196,8 @@ und – nur bei Entwürfen – Löschen.
   du den ersten aus dem Angebot und den zweiten aus der Rechnung erstellst. Positionen mit Menge 0 fehlen im PDF.
   Änderst du nach einer Lieferung den Text einer Position, erkennt Belegbaum sie nur wieder, wenn ein Artikel hinterlegt
   ist. Sonst schlägt der nächste Lieferschein wieder die volle Menge vor. Prüf dann die Mengen im Entwurf.
-- **Lagerbestand:** Er sinkt mit der Rechnung. Der Lieferschein ändert ihn nicht, sonst ginge die Ware zweimal ab.
+- **Lagerbestand:** Er sinkt mit der Rechnung, schon beim Entwurf. Der Lieferschein ändert ihn nicht, sonst ginge die Ware zweimal ab.
+  Löschst du den Entwurf oder stornierst du die Rechnung, kommt die Menge zurück. Eine Gutschrift bucht sie ebenfalls zurück.
 - **Ändern:** Nur Entwürfe lassen sich ändern oder löschen. Einen ausgestellten Beleg stornierst du und erstellst einen
   neuen. Je Angebot gibt es eine gültige Auftragsbestätigung. Liegt ein Entwurf in einem gesperrten Monat, gib ihm zuerst
   ein Datum danach.

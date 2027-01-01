@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { $, $$, money, date, html, icon, toast, emptyState } from '../ui.js';
 import { at } from '../i18n/admin.js';
+import '../i18n/locales/currency.js';
 import '../i18n/locales/updateReview.js';
 
 const LIST_URL = 'https://github.com/DatLippi/belegbaum/blob/main/docs/nach-dem-update.md';
@@ -50,6 +51,11 @@ function describe(d, cur) {
       return { what: html`<a href="#/cash-book">${at('updateReview.doc.cash', { number: d.number })}</a>`, details: [d.name, amount] };
     case 'time':
       return { what: html`<a href="#/time">${d.number}</a>`, details: [at('updateReview.doc.right_date', { date: date(d.right_date) })] };
+    case 'product':
+      return {
+        what: html`<a href="#/products">${d.number}</a>`,
+        details: [at(d.missing > 0 ? 'updateReview.doc.stock_low' : 'updateReview.doc.stock_high', { quantity: Math.abs(d.missing).toLocaleString(at('currency.number_locale'), { maximumFractionDigits: 3 }) })],
+      };
     case 'log':
       return {
         what: html`<a href="#/payments">${d.number || at('updateReview.doc.unnumbered')}</a>`,

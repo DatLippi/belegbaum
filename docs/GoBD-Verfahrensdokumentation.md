@@ -192,6 +192,7 @@ technisch ausgeschlossen.
    ein alter Beleg seinen Auftrag dauerhaft blockiert: Ein liegen gebliebener Entwurf kann auf ein Datum in einer offenen
    Periode verschoben werden, und ein ausgestellter Beleg kann storniert werden; Archiv und Hash-Kette halten das unter dem
    Tag der Stornierung fest. Beide Belege buchen nichts: Der Lagerbestand sinkt allein mit der Rechnung.
+   Wird deren Entwurf gelöscht oder die Rechnung storniert, wird die entnommene Menge in derselben Transaktion zurückgebucht.
 10. **Kassenbuch (optional, je Firma einschaltbar):** Es beginnt mit einem gezählten Anfangsbestand. Zahlungen mit der Zahlungsart
     „Bar“ (auf Gutschriften als Auszahlung) und bar bezahlte Ausgaben werden in derselben Datenbanktransaktion eingetragen, in der sie gespeichert werden. Von Hand
     werden nur Privateinlagen und -entnahmen, Bankabhebungen und -einzahlungen sowie Kassenstürze erfasst.
