@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:f617487d942c -->
+<!-- translated-from: README.md sha256:bbb51e2e88d3 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -60,6 +60,8 @@ não oferece garantias jurídicas nem fiscais. A interface está em alemão e in
   (Umsatzsteuer-Voranmeldung), **resumo de receitas e despesas por data de pagamento (EÜR)** nas linhas dos formulários
   oficiais, **registro de bens com depreciação**, **livro-caixa (Kassenbuch)** que registra sozinho os pagamentos em dinheiro (não é uma caixa registradora, sem TSE) e **exportação DATEV** (tudo em versão preliminar, não revisado por consultor fiscal),
   CSV, construtor de relatórios.
+- **Seus dados são seus**: um botão reúne tudo de uma empresa em um arquivo ZIP, com os documentos originais, todos os registros,
+  somas de verificação e uma página de visão geral que abre sem o Belegbaum.
 - **Portal do cliente**, várias empresas por instância, papéis e permissões por módulo, 2FA opcional, login com passkeys.
 - **API REST** com especificação OpenAPI (`/docs`), tokens de API e webhooks.
 - **Operação**: backup e restauração pela interface, registro de erros, métricas do Prometheus.
@@ -114,7 +116,7 @@ comum, não nos próprios dispositivos.
 
 ## Sem Docker
 
-Requisitos: Node.js 22 ou superior, PostgreSQL 14 ou superior.
+Requisitos: Node.js 22.2 ou superior, PostgreSQL 14 ou superior.
 
 ```bash
 npm install

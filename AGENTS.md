@@ -107,6 +107,9 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    `test/fixtures/old-versions/scenarios.js` and a line in `docs/nach-dem-update.md`.
    *Reason:* whoever has already handed figures to the tax office otherwise never learns that they were wrong.
 
+7c. A new table goes into `TABLES` or, with the reason, into `LEFT_OUT` of `src/companyExport.js`; a column with a credential goes into `omit`.
+   *Reason:* whoever takes their data along must get all of it, and never a password or key (`http-company-export.integration.test.js`).
+
 ### Tenants and data
 
 8. Every foreign ID from body or params (`client_id`, `invoice_id`, item `product_id`, `project_id`, `task_id`,
@@ -241,7 +244,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - No PEPPOL; ZUGFeRD only EN 16931; e-invoice receipt only with plausibility checks; mailbox without OAuth2.
 - Interface, documents and portal only in German and English.
 - Rate limits, maintenance mode and metrics are held in memory; the scheduler runs per process.
-- Backup and restore apply to the whole instance.
+- Backup and restore apply to the whole instance. A single company can be taken along as a ZIP file (`src/companyExport.js`), but not read in again.
 - `paid_at` and `created_at` are in the database time zone (mostly UTC), and `paid_at` is the moment of recording, not the payment
   date. Never assign amounts to a month with them; money received per month comes from `receiptsByMonth()` (`src/invoiceAmounts.js`).
 

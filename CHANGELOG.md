@@ -8,10 +8,19 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- **Take all your data with you** (Settings → Export & DATEV): one ZIP file with everything of a company: every archived version of the
+  invoices and quotes as PDF, receipts and uploads as they arrived, e-invoices, all records as JSON, the main lists as CSV, the cash book, the log with its
+  hash chain and a SHA-256 of every file. The page `index.html` in it lists every document and works without Belegbaum and without the
+  internet. Passwords and credentials are not included. Only owners and administrators can make the file, and each request is logged. API:
+  `POST /api/exports/company`, then `GET` the address it returns.
 - **Public demo without sign-in** (`BELEGBAUM_DEMO_MODE=1`, off by default): opening the address shows an invoice of the sample company. Visitors can look at
   everything and change nothing, language and look apply only to their own session. The server creates the sample company itself, without any
   password, and does not start with a database that contains other accounts. Setup: [`docs/betrieb.md`](docs/betrieb.md#vorführung-ohne-anmeldung)
   (German). API: `GET /api/instance` returns `demo_mode`, `POST /api/demo/preferences`.
+
+### Changed
+
+- Belegbaum needs Node.js 22.2 or newer (before: 22.0). The Docker image already has it.
 
 ### Fixed
 

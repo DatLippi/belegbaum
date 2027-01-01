@@ -181,6 +181,9 @@ const MESSAGES = {
   'Amount must not be 0': 'Betrag darf nicht 0 sein',
   'An account already exists for this address. Please sign in and accept the invitation.':
     'Für diese Adresse gibt es schon ein Konto. Bitte anmelden und die Einladung annehmen.',
+  'The receiver of the ZIP file has gone away.': 'Der Empfänger der ZIP-Datei hat die Verbindung beendet.',
+  '{0} is too large for the ZIP file.': '{0} ist zu groß für die ZIP-Datei.',
+  'This download has expired. Please start it again.': 'Dieser Download ist abgelaufen. Bitte starte ihn neu.',
   'An export is already running – please wait a moment and try again.': 'Es läuft bereits ein Export – bitte kurz warten und erneut versuchen.',
   'An import is already running – please wait a moment and try again.': 'Es läuft bereits ein Import – bitte kurz warten und erneut versuchen.',
   'API token no longer valid: its creator is no longer a member of this company.':

@@ -20,6 +20,7 @@
  */
 const db = require('./db');
 const { httpError } = require('./errorHandler');
+const { toCsv } = require('./exports');
 const { paidOn } = require('./expensePayment');
 const { round, log, assertPeriodOpen, periodLocked, businessToday, isIsoDate } = require('./utils');
 
@@ -365,10 +366,9 @@ function periodOf(value) {
   return { from: `${m[0]}-01`, to: new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10) };
 }
 
-/** Entries of a month or year with running balance, opening and closing balance. */
-async function report(company, period) {
-  const { from, to } = periodOf(period);
-  const entries = await db.all(
+/** Entries of a time span with the running balance since the start. */
+async function entriesBetween(q, companyId, from, to) {
+  const entries = await q.all(
     `SELECT * FROM (
        SELECT e.id, e.seq, e.entry_date, e.recorded_on, e.kind, e.amount, e.counted, e.reference, e.note, e.payment_id, e.expense_id,
               e.reverses_id, o.seq AS reverses_seq, r.seq AS reversed_by_seq, u.name AS user_name,
@@ -379,8 +379,46 @@ async function report(company, period) {
        LEFT JOIN users u ON u.id=e.created_by
        WHERE e.company_id=? AND e.entry_date <= ?) x
      WHERE entry_date >= ? ORDER BY entry_date, seq`,
-    company.id, to, from
+    companyId, to, from
   );
+  return entries.map((e) => ({ ...e, balance: round(e.balance) }));
+}
+
+/** Kinds of entries in the CSV file, German and English. */
+const KIND_NAMES = {
+  opening: ['Anfangsbestand', 'Opening balance'],
+  payment: ['Zahlung', 'Payment'],
+  refund: ['Rückzahlung', 'Refund'],
+  expense: ['Ausgabe', 'Expense'],
+  private_in: ['Privateinlage', 'Private deposit'],
+  private_out: ['Privatentnahme', 'Private withdrawal'],
+  bank_in: ['Abhebung von der Bank', 'Cash from the bank'],
+  bank_out: ['Einzahlung auf die Bank', 'Cash to the bank'],
+  count: ['Kassensturz', 'Cash count'],
+};
+const fixed = (n) => (n === null ? '' : n.toFixed(2));
+const COLUMNS = [
+  { de: 'Nr.', en: 'No.', value: (r) => r.seq },
+  { de: 'Datum', en: 'Date', value: (r) => r.entry_date },
+  { de: 'Art', en: 'Type', value: (r, en) => KIND_NAMES[r.kind][en ? 1 : 0] },
+  { de: 'Beleg', en: 'Document', value: (r) => r.reference },
+  { de: 'Text', en: 'Text', value: (r) => r.note },
+  { de: 'Einnahme', en: 'Received', value: (r) => (r.amount > 0 ? fixed(r.amount) : '') },
+  { de: 'Ausgabe', en: 'Paid out', value: (r) => (r.amount < 0 ? fixed(-r.amount) : '') },
+  { de: 'Bestand', en: 'Balance', value: (r) => fixed(r.balance) },
+  { de: 'Gezählt', en: 'Counted', value: (r) => fixed(r.counted) },
+  { de: 'Gegenbuchung zu Nr.', en: 'Reverses no.', value: (r) => r.reverses_seq ?? '' },
+  { de: 'Erfasst am', en: 'Recorded on', value: (r) => r.recorded_on },
+  { de: 'Erfasst von', en: 'Recorded by', value: (r) => r.user_name || '' },
+];
+
+/** Entries as CSV, headings in German or English. @param {any[]} entries @param {boolean} en */
+const entriesCsv = (entries, en) => toCsv(COLUMNS.map((c) => ({ label: en ? c.en : c.de, value: (r) => c.value(r, en) })), entries);
+
+/** Entries of a month or year with running balance, opening and closing balance. */
+async function report(company, period) {
+  const { from, to } = periodOf(period);
+  const entries = await entriesBetween(db, company.id, from, to);
   const before = await db.get('SELECT COALESCE(SUM(amount),0) AS s FROM cash_entries WHERE company_id=? AND entry_date < ?', company.id, from);
   const sum = (sign) => round(entries.reduce((s, e) => s + (Math.sign(e.amount) === sign ? e.amount : 0), 0));
   const opening = round(before.s);
@@ -391,8 +429,8 @@ async function report(company, period) {
     current_balance: await currentBalance(db, company.id),
     opening, received: sum(1), paid_out: round(-sum(-1)), closing: round(opening + sum(1) + sum(-1)),
     misbooked: await misbooked(db, company.id),
-    entries: entries.map((e) => ({ ...e, balance: round(e.balance) })),
+    entries,
   };
 }
 
-module.exports = { MANUAL, isStarted, misbooked, lockCompany, paymentState, syncPayment, syncInvoice, syncExpense, start, addManual, addCount, correct, report, periodOf, fromPayment, fromExpense };
+module.exports = { MANUAL, isStarted, misbooked, lockCompany, paymentState, syncPayment, syncInvoice, syncExpense, start, addManual, addCount, correct, report, entriesBetween, entriesCsv, periodOf, fromPayment, fromExpense };

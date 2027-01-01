@@ -265,7 +265,7 @@ export const exceptions = [
     reason: 'official name of the advance VAT return and of its field codes, and web addresses of the forms',
   },
   {
-    files: ['src/cashBook.js', 'src/routes/cashBook.js'],
+    files: ['src/cashBook.js'],
     kinds: ['string'],
     reason: 'names of the entries in the hash chain, and columns and values of the CSV file for the German tax adviser',
   },
@@ -273,6 +273,12 @@ export const exceptions = [
     files: ['src/cashBook.js', 'public/js/views/cashBook.js'],
     words: ['im', 'teil', 'zweiter', 'abschnitt', 'erster', 'inhalt'],
     reason: 'web addresses of the official sources for the cash book',
+  },
+  {
+    files: ['src/companyExport.js', 'src/openapi.js', 'test/integration/http-company-export.integration.test.js', 'test/integration/http-sample-year.integration.test.js'],
+    kinds: ['string'],
+    words: ['rechnungen', 'angebote', 'belege', 'beleg', 'datei', 'weitere', 'ohne', 'datum', 'noch', 'nicht', 'gebucht', 'daten', 'ausgaben', 'zahlungen', 'kunden', 'produkte', 'protokoll', 'kette'],
+    reason: 'folders and files in the company export, which German users and their tax advisers open',
   },
   {
     files: ['src/assets.js', 'src/routes/assets.js'],

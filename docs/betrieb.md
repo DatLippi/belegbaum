@@ -562,7 +562,7 @@ jeder Änderung ab.
 - **Geschäftsdatum** gilt in `BELEGBAUM_TIMEZONE` für alle Firmen. Zeitstempel wie `created_at` und `paid_at` stehen in der
   Sitzungszeit der Datenbank (meist UTC). Auswertungen nach Monat rechnen mit den Datumsfeldern der Belege und Zahlungen,
   nicht mit diesen Zeitstempeln.
-- **Backup und Restore** gelten immer für die ganze Instanz.
+- **Backup und Restore** gelten immer für die ganze Instanz. Eine einzelne Firma lässt sich als ZIP mitnehmen ([Tutorial](tutorial.md#alle-daten-mitnehmen)), aber nicht wieder einlesen.
 - **Import:** Angebote und Rechnungen werden Entwürfe mit neuer Nummer. Originalnummer und Zahlungsstand behalten nur „Altbelege“
   ([ADR-0018](adr/0018-altbelege-aus-dem-vorgaengerprogramm.md)). Gutschriften, Positionen, der Tag früherer Zahlungen und das
   Original-PDF werden nicht übernommen, und in gesperrte Zeiträume geht kein Import.
@@ -571,7 +571,7 @@ jeder Änderung ab.
 
 | Umgebung | Version | Quelle |
 |---|---|---|
-| Node.js | 22 oder neuer | `package.json` (`engines`) |
+| Node.js | 22.2 oder neuer | `package.json` (`engines`) |
 | PostgreSQL | 14 oder neuer; CI und Compose nutzen 16 | `.github/workflows/ci.yml`, `docker-compose.yml` |
 | Docker-Image | `node:22-bookworm-slim`, `postgresql-client-16`/`-17`, Start ohne root | `Dockerfile`, `scripts/docker-start.sh` |
 | Browser | aktuelle Browser mit ES-Modulen | `public/js/` |

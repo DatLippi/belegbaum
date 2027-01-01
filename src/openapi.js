@@ -2926,6 +2926,32 @@ for (const [ep, summary] of [
     get: { tags: ['Export & import'], summary, responses: { 200: { description: 'CSV', content: { 'text/csv': { schema: { type: 'string' } } } } } },
   };
 }
+paths['/api/exports/company'] = {
+  post: {
+    tags: ['Export & import'],
+    summary: 'Ask for everything of the company as one ZIP file',
+    description: 'Needs read access to every module and write access to the administration (owner or administrator, or a token with these rights). Writes a log entry and answers with the address of the download, which works once, for the same user, within two minutes.',
+    responses: {
+      201: out('Created', { type: 'object', properties: { url: { type: 'string', example: '/api/exports/company/3q2-7w' }, expires_in: { type: 'integer', description: 'Seconds' } } }),
+      403: ERR('A right is missing'),
+      429: ERR('An export is already running'),
+    },
+  },
+};
+paths['/api/exports/company/{key}'] = {
+  get: {
+    tags: ['Export & import'],
+    summary: 'Download the ZIP file asked for',
+    description: 'Archived documents, receipts and uploads unchanged, all records as JSON (`daten/`), tables as CSV (`listen/`), the log with its hash chain (`protokoll/`), SHA-256 of every file (`pruefsummen.sha256`) and an overview page (`index.html`). Passwords and credentials are not included. The size is not known in advance; if the connection closes early, the file is incomplete.',
+    parameters: [{ name: 'key', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      200: { description: 'ZIP file', content: { 'application/zip': { schema: { type: 'string', format: 'binary' } } } },
+      403: ERR('A right is missing'),
+      404: ERR('Unknown, expired or already used'),
+      429: ERR('An export is already running'),
+    },
+  },
+};
 const DATEV_RANGE = [
   { name: 'from', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 1 January of the year of `to`, else of the current year' },
   { name: 'to', in: 'query', schema: { type: 'string', format: 'date' }, description: 'Default: 31 December of the same year. The period must stay within one calendar year.' },

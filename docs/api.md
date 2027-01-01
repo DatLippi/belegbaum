@@ -88,7 +88,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
 | `/api/email` | Versandeinstellungen, Vorlagen (`is_default`: wird für diese Art automatisch verwendet), Protokoll `log`, `test` |
 | `/api/text-snippets` | Textbausteine; Lesen mit Leserecht für Rechnungen oder Angebote, Ändern nur mit dem Modul `admin` |
-| `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv`, `datev/check` |
+| `/api/exports` | `invoices.csv`, `expenses.csv`, `payments.csv`, `clients.csv`, `products.csv`, `datev.csv`, `datev/check`; alle Daten der Firma als ZIP: `POST company` liefert die Adresse, `GET` darauf die Datei (einmal, innerhalb von zwei Minuten; nur mit allen Rechten) |
 | `/api/import` | `/<art>[?dry_run=1]` für Kunden, Produkte, Ausgaben, Zahlungen, Projekte, Aufgaben, Lieferanten, Zeiten, Angebote, Rechnungen, Altbelege (`legacy_invoices`); Vorlagen `templates/:kind` |
 | `/api/attachments` | Hochladen, Liste, `/:id/download`, Löschen |
 | `/api/custom-fields`, `/api/exchange-rates` | Zusatzfelder, Wechselkurse |

@@ -760,6 +760,33 @@ Einstellungen → Import ein, Kontoauszüge unter Finanzen → Bankabgleich. Bei
 - **Derselbe Kontoauszug zweimal:** Umsätze, die schon da sind, lässt Belegbaum aus, siehe
   [Kontoauszüge](#kontoauszüge-im-einzelnen).
 
+### Alle Daten mitnehmen
+
+Unter Einstellungen → Export & DATEV → „Alle Daten mitnehmen“ lädst du alles, was zu einer Firma gehört, als eine ZIP-Datei. Das hilft, wenn du
+das Programm wechselst, Belege für die Aufbewahrung ablegst oder der Steuerberatung alles auf einmal geben willst. Den Knopf sehen nur Eigentümer
+und Administratoren, und jeder Abruf steht im Protokoll. Bei mehreren Firmen lädst du jede für sich.
+
+Entpack die Datei ganz und öffne `index.html`. Die Seite listet jede Rechnung, jede Ausgabe und jedes Angebot mit Links zu den Dateien. Sie
+braucht weder Belegbaum noch Internet.
+
+| Ordner oder Datei | Inhalt |
+|---|---|
+| `rechnungen/`, `angebote/`, `auftragsbestaetigungen/`, `lieferscheine/` | jede archivierte Fassung als PDF, unverändert, nach Jahren |
+| `belege/` | Belege und empfangene E-Rechnungen im Original, auch die noch nicht gebuchten |
+| `anhaenge/` | übrige hochgeladene Dateien |
+| `listen/` | Rechnungen, Ausgaben, Zahlungen, Kunden, Produkte und Kassenbuch als CSV |
+| `daten/` | alle Datensätze als JSON |
+| `protokoll/` | Protokoll mit Hash-Kette und Inhalt des Archivs |
+| `pruefsummen.sha256` | SHA-256 jeder Datei |
+
+Die E-Rechnung steckt im PDF, wenn ZUGFeRD beim Ausstellen eingeschaltet war. Für alle anderen ausgestellten Rechnungen erzeugt Belegbaum
+beim Export eine XRechnung (`…_xrechnung.xml`) aus den aktuellen Daten, sofern keine Pflichtangaben fehlen. Maßgeblich bleibt das PDF aus dem Archiv.
+Zu Altbelegen gibt es keine Datei, ihr Original liegt beim alten Programm.
+
+Die ZIP-Datei ist nicht verschlüsselt. Bewahr sie so auf wie deine Buchhaltung. Passwörter und Zugangsdaten sind nicht enthalten: Mailserver, Postfach,
+Zahlungsanbieter, Webhooks, API-Tokens, Anmeldung am Kundenportal. Belegbaum kann die Datei nicht wieder einlesen; zum Wiederherstellen
+ist das Backup der ganzen Installation da. Ob der Auszug für eine Betriebsprüfung reicht, klär mit deiner Steuerberatung.
+
 ### Umstieg aus einem anderen Programm
 
 Rechnungen, die du schon verschickt hast, liest du als **Altbelege** ein. Sie behalten Nummer, Datum und Zahlungsstand. Offene
@@ -849,6 +876,9 @@ steht im [Abschnitt zum Skonto](#skonto-im-einzelnen).
 
 **Ich komme von einem anderen Rechnungsprogramm.** Kunden und bereits verschickte Rechnungen liest du als CSV ein, die Nummern bleiben.
 Wie das geht, steht unter [Umstieg aus einem anderen Programm](#umstieg-aus-einem-anderen-programm).
+
+**Wie komme ich wieder an meine Daten?** Einstellungen → Export & DATEV → „Alle Daten mitnehmen“ packt alles in eine ZIP-Datei, die du ohne
+Belegbaum lesen kannst. Was darin liegt, steht unter [Alle Daten mitnehmen](#alle-daten-mitnehmen).
 
 **Ist Belegbaum an PEPPOL angeschlossen?** Nein. E-Rechnungen verschickst und empfängst du als Datei: XRechnung (XML) oder
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen

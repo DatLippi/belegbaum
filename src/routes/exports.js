@@ -4,7 +4,11 @@ const express = require('express');
 const { contentDisposition, exclusive } = require('../http');
 const exports_ = require('../exports');
 const datev = require('../datev');
-const { requireModule } = require('../permissions');
+const crypto = require('crypto');
+const { requireModule, assertCan, MODULE_IDS } = require('../permissions');
+const { writeCompanyExport } = require('../companyExport');
+const { log, businessToday } = require('../utils');
+const monitoring = require('../monitoring');
 const router = express.Router();
 
 // Exports load all rows of the period into memory (deliberately not truncated – accounting data). So that parallel
@@ -40,5 +44,54 @@ router.get('/datev.csv', ...needs('invoices', 'expenses'), async (req, res) => {
 router.get('/datev/check', ...needs('invoices', 'expenses'), async (req, res) =>
   res.json({ data: await datev.checkBatch(req.company, { from: req.query.from, to: req.query.to }) })
 );
+
+/* ---------- Everything of the company in one ZIP file ---------- */
+
+/** The file holds every module including the team, so every right is needed; only owners and administrators have them all. */
+function assertEverything(req) {
+  for (const mod of MODULE_IDS) assertCan(req, mod, mod === 'admin' ? 'write' : 'read');
+}
+
+/**
+ * Downloads that were asked for and not fetched yet: key → who may fetch it. The POST writes the log entry, the GET only reads, so that
+ * the browser can save the file while it arrives instead of holding it in memory.
+ * @type {Map<string, { companyId: number, userId: number, expires: number }>}
+ */
+const tickets = new Map();
+const TICKET_MS = 2 * 60 * 1000;
+
+router.post('/company', async (req, res) => {
+  assertEverything(req);
+  for (const [key, t] of tickets) if (t.expires < Date.now() || (t.companyId === req.company.id && t.userId === req.user.id)) tickets.delete(key);
+  await log(req.company.id, req.user.id, 'company', req.company.id, 'data_export', 'Alle Daten der Firma als ZIP-Datei angefordert');
+  const key = crypto.randomBytes(24).toString('base64url');
+  tickets.set(key, { companyId: req.company.id, userId: req.user.id, expires: Date.now() + TICKET_MS });
+  res.status(201).json({ data: { url: `/api/exports/company/${key}`, expires_in: TICKET_MS / 1000 } });
+});
+
+router.get('/company/:key', async (req, res) => {
+  assertEverything(req);
+  const ticket = tickets.get(req.params.key);
+  if (!ticket || ticket.expires < Date.now() || ticket.companyId !== req.company.id || ticket.userId !== req.user.id) {
+    return res.status(404).json({ error: 'This download has expired. Please start it again.' });
+  }
+  if (req.method === 'HEAD') return res.end();
+  tickets.delete(req.params.key);
+  const name = String(req.company.name || '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', contentDisposition('attachment', `belegbaum-${name ? `${name}-` : ''}${businessToday()}.zip`));
+  try {
+    await writeCompanyExport(res, req.company, { locale: req.user.locale === 'en' ? 'en' : 'de' });
+    res.end();
+  } catch (e) {
+    if (!res.headersSent && !res.destroyed) {
+      res.removeHeader('Content-Disposition');
+      throw e;
+    }
+    // Part of the file is already on its way: break off, so that the browser reports a failed download instead of saving half a file
+    if (!res.destroyed) monitoring.captureError(e, { source: 'export', req });
+    res.destroy();
+  }
+});
 
 module.exports = router;
