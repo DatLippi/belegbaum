@@ -4,7 +4,17 @@ Notable changes to Belegbaum. Every version has a tag and a
 [release on GitHub](https://github.com/DatLippi/belegbaum/releases); `main` may already contain more. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version 0.9.0 was never published as a release.
 
-## Unreleased
+## 0.17.0 – beta (2027-01-02)
+
+### Before you update
+
+- **Check the amounts you have typed in so far.** Up to 0.16.0, a browser set to English turned "450,50" into 45,050.00, and German browsers, too, could turn
+  "1.234,56" into 1.23. This version reads them correctly, but does not change what is stored. Who is affected and how to check:
+  [`docs/nach-dem-update.md`](docs/nach-dem-update.md#eingetippte-beträge-vor-0170) (German).
+- New companies send e-invoices (ZUGFeRD) from the start. Existing companies keep their setting.
+- Emails about failures need `BELEGBAUM_SMTP_HOST`. With a mail server in place they are on after the update; `BELEGBAUM_ALERTS=0` turns them off. With Docker Compose,
+  run `git pull` first, otherwise `BELEGBAUM_ALERTS` and `BELEGBAUM_ALERT_DISK_PERCENT` do not reach the program.
+- Migration 0069 adds a table for the state of these alerts. It changes no existing data.
 
 ### Added
 
@@ -28,13 +38,13 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- **Amounts with a comma or a thousands separator:** the fields for money, quantities, tax rates and exchange rates read a number according to the language
+  of the browser. In an English browser "450,50" became 45,050.00. "1.234,56" became 1.23 in German browsers, too, above all in the items of invoices, quotes and
+  recurring templates. Both notations now give the same amount in every browser. For "1.234" Belegbaum asks which number is meant, and nothing is saved until
+  that is clear. On iPhones the number pad has no minus sign; enter negative items on another device.
 - **Automatic backups did not run if the server was restarted more often than the interval.** They are now due by the age of the last one. After a failure the next attempt
   follows an hour later.
 - Verifying the hash chain and the archive no longer loads all entries into memory at once.
-- **Amounts with a comma or a thousands separator:** the fields for money, quantities, tax rates and exchange rates read a number according to the language
-  of the browser. In an English browser "450,50" became 45,050.00, and "1.234,56" became 1.23456 in German ones, too. Both notations now give the same amount in every
-  browser. For "1.234" Belegbaum asks which number is meant, and nothing is saved until that is clear. On iPhones the number pad has no minus sign; enter
-  negative items on another device.
 - The reminder about missing bank details also appears when the text only looks like a way to pay ("KW12 Lieferung", "Nicht in bar"). It no longer appears
   when the client can pay the invoice online in the client portal. `GET /api/auth/me` and `GET /api/settings/company` name these ways in `online_payment`.
 - With `BELEGBAUM_OFFLINE=1`, "Send email" says that this installation sends nothing, instead of advising to set up a mail server.
