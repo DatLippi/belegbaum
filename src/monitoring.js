@@ -257,6 +257,12 @@ function renderPrometheus({ pool = db.pool, maintenanceActive = require('./maint
   metric('belegbaum_backup_last_failure_timestamp_seconds', 'gauge', 'Time of the last failed backup');
   out.push(`belegbaum_backup_last_failure_timestamp_seconds ${ts(backups.last_failure_at)}`);
 
+  const alerts = require('./failureAlerts').snapshot();
+  metric('belegbaum_failure_alert', 'gauge', '1 while a fault of this kind is open (src/failureAlerts.js)');
+  for (const [kind, open] of Object.entries(alerts.faults)) out.push(`belegbaum_failure_alert${labels({ kind })} ${open ? 1 : 0}`);
+  metric('belegbaum_failure_alerts_last_check_timestamp_seconds', 'gauge', 'Time of the last run of the failure alerts');
+  out.push(`belegbaum_failure_alerts_last_check_timestamp_seconds ${ts(alerts.last_check_at)}`);
+
   const mem = process.memoryUsage();
   metric('belegbaum_process_uptime_seconds', 'gauge', 'Uptime of the process');
   out.push(`belegbaum_process_uptime_seconds ${Math.round(process.uptime())}`);

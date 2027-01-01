@@ -7,13 +7,15 @@ import { tutorialSummary } from './tutorial.js';
 import { skippedNote } from '../currency.js';
 import { fillReviewNote } from './updateReview.js';
 import { loadMailFailures, mailFailuresCard, bindMailFailures } from './mailFailures.js';
+import { loadFailureAlerts, failureAlertsCard } from './failureAlerts.js';
 
 export async function renderDashboard(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   let d;
   let failures;
+  let alerts;
   try {
-    [d, failures] = await Promise.all([api.get('/dashboard').then((r) => r.data), loadMailFailures(ctx)]);
+    [d, failures, alerts] = await Promise.all([api.get('/dashboard').then((r) => r.data), loadMailFailures(ctx), loadFailureAlerts(ctx)]);
   } catch (e) {
     container.innerHTML = html`<div class="card card-pad">${at('common.error.prefix', { message: e.message })}</div>`;
     return;
@@ -112,11 +114,12 @@ export async function renderDashboard(container, ctx) {
 
   // Completely new company (no payments or expenses either): only the start path, no empty key figures and tables
   if (start && !d.recentPayments.length && !d.revenueByMonth.some((m) => m.expenses > 0)) {
-    container.innerHTML = start;
+    container.innerHTML = html`${failureAlertsCard(alerts)}${start}`;
     return;
   }
 
   container.innerHTML = html`
+    ${failureAlertsCard(alerts)}
     ${mailFailuresCard(failures, ctx)}
     ${start}
     <div class="grid cols-4">

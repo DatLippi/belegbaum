@@ -14,6 +14,8 @@
  *
  * The complete run holds a global lock; a manual run of a company locks only this company.
  *  - BELEGBAUM_BACKUP_INTERVAL_H      automatic backups every N hours (default 0 = off)
+ *
+ * Whether these jobs and backups really run is watched by src/failureAlerts.js, on a timer of its own.
  */
 
 const db = require('./db');
@@ -31,6 +33,8 @@ const { readEnv } = require('./envAliases');
 
 let timer = null;
 let backupTimer = null;
+/** Interval and start of the timer, for src/failureAlerts.js. @type {{ minutes: number, since: number } | null} */
+let active = null;
 let running = false;
 /** Companies for which a manual run from the settings is in progress (locked per company, not globally). */
 const companyRuns = new Set();
@@ -164,15 +168,36 @@ function start({ logger = console, intervalMinutes = 0 } = {}) {
     runAllJobs({ logger }).catch((e) => logger.error('Scheduler run failed:', e.message));
   }, minutes * 60 * 1000);
   if (timer.unref) timer.unref();
+  active = { minutes, since: Date.now() };
   logger.log(`  Scheduler active: every ${minutes} min (recurring documents/expenses, dunning).`);
 
   const backupHours = Number(process.env.BELEGBAUM_BACKUP_INTERVAL_H || 0);
   if (backupHours > 0 && !backupTimer) {
-    backupTimer = setInterval(() => runAutoBackup({ logger }), backupHours * 60 * 60 * 1000);
+    const hour = 60 * 60 * 1000;
+    backupTimer = setInterval(
+      () => backupIfDue(backupHours * hour, { logger }).catch((e) => logger.error('Automatic backup failed:', e.message)),
+      Math.min(5 * 60 * 1000, backupHours * hour)
+    );
     if (backupTimer.unref) backupTimer.unref();
     logger.log(`  Automatic backups active: every ${backupHours} h.`);
   }
+  require('./failureAlerts').start({ logger });
   return timer;
+}
+
+let lastBackupAttempt = 0;
+
+/**
+ * Backup if the newest automatic one is older than the interval. Counted from that backup and not from the start of the server: an
+ * installation that is restarted every day would otherwise never get one. After a failure the next attempt follows an hour later.
+ */
+async function backupIfDue(intervalMs, { logger = console, now = Date.now() } = {}) {
+  if (now - lastBackupAttempt < Math.min(intervalMs, 60 * 60 * 1000)) return null;
+  // If the folder cannot be read, the attempt itself fails and is recorded as a failed backup
+  const newest = (await require('./backup').listBackups().catch(() => [])).find((b) => b.kind === 'auto');
+  if (newest && now - new Date(newest.created_at).getTime() < intervalMs) return null;
+  lastBackupAttempt = now;
+  return runAutoBackup({ logger });
 }
 
 /** Automatic backup + tidying up old automatic backups (BELEGBAUM_BACKUP_KEEP). */
@@ -194,11 +219,16 @@ function stop() {
   if (backupTimer) clearInterval(backupTimer);
   timer = null;
   backupTimer = null;
+  active = null;
+  require('./failureAlerts').stop();
 }
+
+/** Interval in minutes and start of the running timer, or null if the background jobs are off in this process. */
+const schedule = () => active;
 
 /** true while a run is active (e.g. so that a restore can wait for it). */
 function isRunning() {
   return running || companyRuns.size > 0;
 }
 
-module.exports = { MAIL_BUDGET, runAllJobs, runAutoBackup, start, stop, isRunning };
+module.exports = { MAIL_BUDGET, runAllJobs, runAutoBackup, backupIfDue, schedule, start, stop, isRunning };

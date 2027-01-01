@@ -225,6 +225,15 @@ function sameReason(noted, reason) {
   return noted === reason || noted === legacyReason(reason);
 }
 
+/** Findings that the operator confirmed for the last update (`--known-chain-fault`). The chain cannot be repaired, so they stay for good. */
+async function knownChainFindings() {
+  const last = (await readUpdateLog()).find((e) => e.ok === true && e.schritt !== 'zurueck'); // newest first
+  return (last && last.kette_befunde) || [];
+}
+
+/** Is the result of `archive.verify` for this company one of them? */
+const isKnownChainFinding = (known, companyId, result) => known.some((k) => k.id === companyId && sameReason(k.grund, reasonWithPlace(result)));
+
 /** Core tables whose rows an update must never lose (users, companies and their documents), with a label. */
 const COUNT_TABLES = [
   ['users', 'user', 'users'],
@@ -943,4 +952,4 @@ async function onStart({ logger = console } = {}) {
   return r;
 }
 
-module.exports = { INCOMPLETE_MARKER, recordCounts, recordCountText, recordDeviations, programVersion, openRun, inContainer, composeCommands, count, connectionsText, connectionErrorText, sameReason, check, update, onStart, schemaState, wormState, WORM_STATE_TEXT, otherConnections, companyState, compareState, readUpdateLog, recordRollback, updateLogFile, LOCK_KEY };
+module.exports = { INCOMPLETE_MARKER, recordCounts, recordCountText, recordDeviations, programVersion, openRun, inContainer, composeCommands, count, connectionsText, connectionErrorText, sameReason, reasonWithPlace, knownChainFindings, isKnownChainFinding, check, update, onStart, schemaState, wormState, WORM_STATE_TEXT, otherConnections, companyState, compareState, readUpdateLog, recordRollback, updateLogFile, LOCK_KEY };

@@ -241,23 +241,49 @@ async function archiveDeletion(company, entity, record, userId, executor) {
  * Verification
  * ------------------------------------------------------------------ */
 
+/** Rows read at once. The check also runs in the background (src/failureAlerts.js) and must not load a whole archive into memory. */
+const CHAIN_PAGE = 1000;
+const ARCHIVE_PAGE = 200;
+
+/** Yields the rows of a query page by page. `next` gets the last row (null at first) and returns the following page. */
+async function* paged(size, next) {
+  let last = null;
+  for (;;) {
+    const rows = await next(last);
+    yield* rows;
+    if (rows.length < size) return;
+    last = rows[rows.length - 1];
+  }
+}
+
+/** Number of rows of a company, for the result of a check that stopped early. */
+const countOf = async (table, companyId) => (await db.get(`SELECT COUNT(*) AS n FROM ${table} WHERE company_id=?`, companyId)).n;
+
 async function verifyChain(companyId) {
-  const rows = await db.all(
-    'SELECT seq, event_type, entity, entity_id, user_id, message, payload, payload_hash, prev_hash, hash, occurred_at FROM audit_chain WHERE company_id=? ORDER BY seq',
-    companyId
+  // Counted first: entries written during the check are then missing here and not in the chain, which would look like a fault
+  const activity = await db.get('SELECT COUNT(*) AS n FROM activity_log WHERE company_id=?', companyId);
+  const links = paged(CHAIN_PAGE, (last) =>
+    db.all(
+      `SELECT id, seq, event_type, entity, entity_id, user_id, message, payload, payload_hash, prev_hash, hash, occurred_at
+       FROM audit_chain WHERE company_id=? ${last ? 'AND (seq, id) > (?, ?)' : ''} ORDER BY seq, id LIMIT ${CHAIN_PAGE}`,
+      ...[companyId, ...(last ? [last.seq, last.id] : [])]
+    )
   );
+  const broken = async (r, reason) => ({ ok: false, count: await countOf('audit_chain', companyId), broken_at: r.seq, reason });
   let prev = '';
   let expectedSeq = 1;
-  for (const r of rows) {
+  let count = 0;
+  let lastLink = null;
+  for await (const r of links) {
     if (r.seq !== expectedSeq) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: `Gap in the chain (expected seq ${expectedSeq})` };
+      return broken(r, `Gap in the chain (expected seq ${expectedSeq})`);
     }
     if (r.prev_hash !== prev) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Previous hash does not match (chain broken)' };
+      return broken(r, 'Previous hash does not match (chain broken)');
     }
     const payload_hash = hashPayload(r.payload);
     if (payload_hash !== r.payload_hash) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Payload was changed' };
+      return broken(r, 'Payload was changed');
     }
     const expected = chainHash({
       prev_hash: r.prev_hash,
@@ -271,46 +297,54 @@ async function verifyChain(companyId) {
       occurred_at: r.occurred_at,
     });
     if (expected !== r.hash) {
-      return { ok: false, count: rows.length, broken_at: r.seq, reason: 'Hash of the link does not match' };
+      return broken(r, 'Hash of the link does not match');
     }
     prev = r.hash;
     expectedSeq += 1;
+    count += 1;
+    lastLink = r;
   }
-  const activity = await db.get('SELECT COUNT(*) AS n FROM activity_log WHERE company_id=?', companyId);
-  const completeness = activity && activity.n > rows.length ? { ok: false, activity: activity.n, chained: rows.length } : { ok: true, activity: activity ? activity.n : 0, chained: rows.length };
+  const completeness = activity && activity.n > count ? { ok: false, activity: activity.n, chained: count } : { ok: true, activity: activity ? activity.n : 0, chained: count };
   return {
     ok: true,
-    count: rows.length,
-    last_seq: rows.length ? rows[rows.length - 1].seq : 0,
+    count,
+    last_seq: lastLink ? lastLink.seq : 0,
     last_hash: prev,
-    last_occurred_at: rows.length ? rows[rows.length - 1].occurred_at : null,
+    last_occurred_at: lastLink ? lastLink.occurred_at : null,
     completeness,
   };
 }
 
 async function verifyArchive(companyId, { deep = false } = {}) {
-  // Never load PDF bytes into memory: in the deep check PostgreSQL computes the hash (sha256 from PG 11)
-  const rows = await db.all(
-    `SELECT entity, entity_id, version, number, document_date, status, content, content_hash,
+  // Never load PDF bytes into memory: in the deep check PostgreSQL computes the hash (sha256 from PG 11). The IDs of a page are chosen first,
+  // so that it does so only for the rows of this page.
+  const versions = paged(ARCHIVE_PAGE, (last) => db.all(
+    `SELECT id, entity, entity_id, version, number, document_date, status, content, content_hash,
             ${deep ? "CASE WHEN pdf IS NULL THEN NULL ELSE encode(sha256(pdf), 'hex') END" : 'NULL'} AS pdf_actual_hash,
             pdf_hash, prev_hash, hash, occurred_at
-     FROM archive_documents WHERE company_id=? ORDER BY id`,
-    companyId
-  );
+     FROM archive_documents
+     JOIN (SELECT id FROM archive_documents WHERE company_id=? ${last ? 'AND id > ?' : ''} ORDER BY id LIMIT ${ARCHIVE_PAGE}) page USING (id)
+     ORDER BY id`,
+    ...[companyId, ...(last ? [last.id] : [])]
+  ));
+  const broken = async (r, reason) => ({
+    ok: false, count: await countOf('archive_documents', companyId), broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason,
+  });
   let prev = '';
-  for (const r of rows) {
+  let count = 0;
+  for await (const r of versions) {
     if (r.prev_hash !== prev) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Previous hash does not match' };
+      return broken(r, 'Previous hash does not match');
     }
     const content_hash = hashPayload(r.content);
     if (content_hash !== r.content_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Document content was changed' };
+      return broken(r, 'Document content was changed');
     }
     if (deep && r.pdf_hash && !r.pdf_actual_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archived PDF is missing' };
+      return broken(r, 'Archived PDF is missing');
     }
     if (deep && r.pdf_actual_hash && r.pdf_actual_hash !== r.pdf_hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Archived PDF was changed' };
+      return broken(r, 'Archived PDF was changed');
     }
     const expected = archiveHash({
       prev_hash: r.prev_hash,
@@ -325,11 +359,12 @@ async function verifyArchive(companyId, { deep = false } = {}) {
       occurred_at: r.occurred_at,
     });
     if (expected !== r.hash) {
-      return { ok: false, count: rows.length, broken_at: { entity: r.entity, entity_id: r.entity_id, version: r.version }, reason: 'Hash of the archive version does not match' };
+      return broken(r, 'Hash of the archive version does not match');
     }
     prev = r.hash;
+    count += 1;
   }
-  return { ok: true, count: rows.length, last_hash: prev };
+  return { ok: true, count, last_hash: prev };
 }
 
 async function verify(companyId, opts = {}) {

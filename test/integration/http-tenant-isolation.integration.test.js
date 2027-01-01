@@ -167,6 +167,7 @@ const EXEMPT = {
   'POST /api/auth/email/confirm': 'the token from the mail is the proof',
   'POST /api/demo/preferences': 'exists only in the public demo, which has one company',
   'GET /api/metrics': 'figures of the whole installation, only with the token of its operator',
+  'GET /api/health/alerts': 'faults of the whole installation, only with the token of its operator',
   'GET /api/pay/return/{token}': 'return from the payment provider, the token is the proof',
   'GET /api/pay/cancel/{token}': 'as above',
   'POST /api/pay/webhook/{id}/{key}': 'message of the payment provider, the key is the proof',
@@ -355,8 +356,8 @@ async function fill(text) {
   c.exportKey = (await ok(http.post('/api/exports/company'))).url.split('/').pop();
   return c;
 }
-/** Tables that hold nothing of a company. */
-const WITHOUT_COMPANY = ['login_throttle', 'revoked_sessions', 'schema_migrations', 'sync_resets'];
+/** Tables that hold nothing of a company; `failure_alerts` is the state of the whole installation, only for its admins. */
+const WITHOUT_COMPANY = ['failure_alerts', 'login_throttle', 'revoked_sessions', 'schema_migrations', 'sync_resets'];
 
 /** The same e-invoice for both companies: a comparison across companies would report it as a duplicate. */
 function einvoiceXml(number = 'WN-5001') {

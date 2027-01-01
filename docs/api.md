@@ -103,7 +103,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/public` | öffentliche Beleglinks `invoice/:token[/pdf]`, `quote/:token[/pdf]`, Angebotsannahme `quote/:token/approve`, Öffnungs-Pixel |
 | `/api/portal` | Anmeldung, Einmal-Links, Passwort, 2FA, eigene Rechnungen, Angebote, Zahlungen, Profil |
 | `/api/pay` | Rückkehr und Abbruch der Zahlungsanbieter, Webhooks (siehe [`zahlungen.md`](zahlungen.md)) |
-| `/api/health`, `/api/ready`, `/api/metrics` | Betrieb, siehe [`betrieb.md`](betrieb.md#überwachung-und-logs) |
+| `/api/health`, `/api/health/alerts`, `/api/ready`, `/api/metrics` | Betrieb, siehe [`betrieb.md`](betrieb.md#überwachung-und-logs) |
 
 ## Konventionen
 

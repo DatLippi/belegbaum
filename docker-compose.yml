@@ -122,6 +122,9 @@ services:
       - BELEGBAUM_BACKUP_UPLOAD_MAX_MB=${BELEGBAUM_BACKUP_UPLOAD_MAX_MB:-}
       - BELEGBAUM_RESTORE_MAX_BYTES=${BELEGBAUM_RESTORE_MAX_BYTES:-}
       - BELEGBAUM_UPDATE_ON_START=${BELEGBAUM_UPDATE_ON_START:-}
+      # Mail to the instance administrators if something fails; disk space in percent from which it is reported
+      - BELEGBAUM_ALERTS=${BELEGBAUM_ALERTS:-}
+      - BELEGBAUM_ALERT_DISK_PERCENT=${BELEGBAUM_ALERT_DISK_PERCENT:-}
       - BELEGBAUM_METRICS_TOKEN=${BELEGBAUM_METRICS_TOKEN:-}
       # Offline mode (1 = no outgoing connections) and notice line at the bottom of the interface
       - BELEGBAUM_OFFLINE=${BELEGBAUM_OFFLINE:-}
