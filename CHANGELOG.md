@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.14.0 – beta (2027-01-01)
+
 ### Added
 
 - **Check after the update:** several versions since 0.9.0 corrected errors in calculations, so figures for past months and years can look different.
