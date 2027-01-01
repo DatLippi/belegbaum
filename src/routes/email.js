@@ -170,7 +170,7 @@ const checkLimiter = new (require('../http').RateLimiter)({ windowMs: 60 * 60 * 
 router.post('/sender-check', async (req, res) => {
   require('../offline').assertOnline();
   const address = String(req.company.mail_from || req.company.email || '').trim();
-  const selector = String((req.body && req.body.selector) || '').trim().replace(/\._domainkey.*$/i, '');
+  const selector = String((req.body && req.body.selector) || '').trim().split(/\._domainkey/i, 1)[0];
   if (!domainOf(address)) return res.status(400).json({ error: 'Enter a sender address first and save it.' });
   if (selector && !SELECTOR.test(selector)) return res.status(400).json({ error: 'Invalid DKIM selector' });
   if (!checkLimiter.check(`sender-check:${req.company.id}`).allowed) return res.status(429).json({ error: 'Too many checks – please try again later.' });
