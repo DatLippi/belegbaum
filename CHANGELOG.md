@@ -39,6 +39,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 - If the mail server refused only some of several addresses of a client, nobody was told. The refused ones are now named.
 - Sending several invoices at once counted mails that failed as done, and the webhook `invoice.sent` was called for them too.
 - A reminder before the due date that failed was never tried again.
+- The invoices by status on the dashboard could change their order from one visit to the next.
 - The notice line (`BELEGBAUM_NOTICE`) covered the end of long pages, on phones most of all.
 
 ## 0.14.0 – beta (2027-01-01)
