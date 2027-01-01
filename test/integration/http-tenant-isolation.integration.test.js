@@ -356,8 +356,8 @@ async function fill(text) {
   c.exportKey = (await ok(http.post('/api/exports/company'))).url.split('/').pop();
   return c;
 }
-/** Tables that hold nothing of a company. */
-const WITHOUT_COMPANY = ['login_throttle', 'revoked_sessions', 'schema_migrations', 'sync_resets'];
+/** Tables that hold nothing of a company; `failure_alerts` is the state of the whole installation, only for its admins. */
+const WITHOUT_COMPANY = ['failure_alerts', 'login_throttle', 'revoked_sessions', 'schema_migrations', 'sync_resets'];
 
 /** The same e-invoice for both companies: a comparison across companies would report it as a duplicate. */
 function einvoiceXml(number = 'WN-5001') {
