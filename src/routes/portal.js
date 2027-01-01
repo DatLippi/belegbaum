@@ -328,7 +328,7 @@ router.get('/summary', requirePortalAuth, async (req, res) => {
 router.get('/invoices', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
     `SELECT id, number, invoice_date, service_from, service_to, due_date, status, total, amount_paid, cash_discount_taken, balance, currency, invoice_type, is_legacy, ${PAYABLE} AS payable
-     FROM invoices i WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC`,
+     FROM invoices i WHERE client_id=? AND status NOT IN ('draft','cancelled') ORDER BY invoice_date DESC, id DESC`,
     req.portalClient.id
   );
   const pending = await onlinePayments.pendingByInvoice(req.portalCompany.id, rows.map((r) => r.id));
@@ -355,7 +355,7 @@ async function ownInvoice(req, id) {
 router.get('/invoices/:id', requirePortalAuth, async (req, res) => {
   const inv = await ownInvoice(req, req.params.id);
   if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-  inv.payments = await db.all('SELECT number, payment_date, amount, cash_discount, method FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, inv.company_id);
+  inv.payments = await db.all('SELECT number, payment_date, amount, cash_discount, method FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date, id', inv.id, inv.company_id);
   inv.payment_pending = (await onlinePayments.pendingByInvoice(inv.company_id, [inv.id])).has(inv.id);
   res.json({ data: customerDocument(inv) });
 });
@@ -412,7 +412,7 @@ router.post('/invoices/:id/confirm', requirePortalAuth, async (req, res) => {
 router.get('/quotes', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
     `SELECT id, number, quote_date, valid_until, status, total, currency FROM quotes
-     WHERE client_id=? AND status NOT IN ('converted','draft') ORDER BY quote_date DESC`,
+     WHERE client_id=? AND status NOT IN ('converted','draft') ORDER BY quote_date DESC, id DESC`,
     req.portalClient.id
   );
   res.json({ data: rows });
@@ -476,7 +476,7 @@ router.put('/profile', requirePortalAuth, async (req, res) => {
 router.get('/payments', requirePortalAuth, async (req, res) => {
   const rows = await db.all(
     `SELECT p.number, p.payment_date, p.amount, p.cash_discount, p.method, i.number AS invoice_number
-     FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id WHERE p.client_id=? ORDER BY p.payment_date DESC`,
+     FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id WHERE p.client_id=? ORDER BY p.payment_date DESC, p.id DESC`,
     req.portalClient.id
   );
   res.json({ data: rows });

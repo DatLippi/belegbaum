@@ -6,6 +6,15 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Fixed
+
+- **PDFs with many items or long texts:** the table header is repeated on every page, number, quantity and amount stand at the beginning of their item even if its
+  description runs over several pages, and the totals are never split. Long notes no longer run into the text below them. Very large amounts and very long
+  company names stay in their place. Archived PDFs are unchanged.
+- PDFs show what the calculation needs: the discount of a single item below its description, and with several VAT rates the net amount for each rate
+  (§ 14 Abs. 4 Nr. 7 UStG), including the part without VAT. Quantities and rates in German PDFs have a decimal comma.
+- Documents and payments of the same day keep a fixed order in the client view, the customer portal, the statement of account and the CSV exports.
+
 ## 0.15.0 – beta (2027-01-01)
 
 ### Added
