@@ -185,10 +185,35 @@ BELEGBAUM_SMTP_FROM=belegbaum@example.org
 BELEGBAUM_PUBLIC_URL=https://belegbaum.example.org   # Grundlage der Links in den Mails
 ```
 
+Mit Docker Compose stehen diese Zeilen in der `.env`, danach `docker compose up -d`. Enthält das Passwort Zeichen wie `$`
+oder `#`, setze es in einfache Anführungszeichen: `BELEGBAUM_SMTP_PASS='a$b#c'`. Sonst kommt es verstümmelt an. Bis
+Version 0.15.0 reichte `docker-compose.yml` die Mail-Einstellungen nicht weiter; dafür brauchst du die neue Fassung der Datei.
+
+Ist der Benutzername keine E-Mail-Adresse, trage `BELEGBAUM_SMTP_FROM` ein; fehlt es, warnt der Serverstart. Kommt eine Mail nicht
+an, steht der Grund im Log in einer Zeile mit `"type":"system-mail"`.
+
 Passwort vergessen antwortet für bekannte und unbekannte Adressen gleich und schickt je Adresse höchstens drei Mails
 je Stunde (je IP 20 Anforderungen). Nach dem Setzen enden alle Sitzungen des Kontos; eine eingerichtete
 Zwei-Faktor-Anmeldung bleibt und wird beim nächsten Login verlangt. Die Aktion steht als `password_reset` im
 Protokoll jeder Firma, in der das Konto Mitglied ist.
+
+## Rückmeldungen lesen
+
+Was jemand über *Hilfe → Feedback* schreibt, landet in der Datenbank dieser Installation. Das Belegbaum-Projekt bekommt es
+nicht; der Dialog sagt das und verlinkt für Fehler im Programm die öffentlichen Meldungen auf GitHub. Der Link überträgt keine
+Daten aus der Installation.
+
+- **Per Mail:** `BELEGBAUM_FEEDBACK_MAIL` und der Mailserver aus dem Abschnitt darüber.
+- **Mit Docker Compose nachsehen** (Standardnamen der Datenbank):
+
+  ```bash
+  docker compose exec db psql -U belegbaum -d belegbaum \
+    -c "SELECT created_at, kind, page, message FROM feedback ORDER BY created_at DESC LIMIT 50"
+  ```
+
+- **Mit `belegbaum-host`:** `deploy/belegbaum-host feedback`.
+
+`BELEGBAUM_FEEDBACK_NAME` nennt im Dialog, wer die Nachrichten liest, etwa `Muster GmbH, IT`.
 
 ## Überwachung und Logs
 
@@ -226,7 +251,8 @@ Protokoll jeder Firma, in der das Konto Mitglied ist.
 ## Umgebungsvariablen
 
 Diese Liste umfasst alle Variablen, die der Code liest. [`.env.example`](../.env.example) ist die kommentierte
-Vorlage.
+Vorlage. `docker-compose.yml` reicht alle Einträge daraus weiter, außer denen, die im Container feststehen: `NODE_ENV`,
+`BELEGBAUM_UPLOAD_DIR`, `BELEGBAUM_BACKUP_DIR` und die Pfade zu den PostgreSQL-Werkzeugen.
 
 **Datenbank**
 
@@ -269,8 +295,9 @@ Vorlage.
 | `BELEGBAUM_BLOCKED_TEXT` | leer | Text im Pop-up, wenn jemand eine gesperrte Funktion anklickt (Versand, Registrierung); leer = „Diese Funktion ist auf dieser Installation nicht verfügbar.“ |
 | `BELEGBAUM_DEMO_MODE` | `0` | `1` = öffentliche Vorführung ohne Anmeldung, nur mit eigener, leerer Datenbank ([Abschnitt](#vorführung-ohne-anmeldung)) |
 | `BELEGBAUM_DEMO_IMPRINT_URL`, `BELEGBAUM_DEMO_PRIVACY_URL` | leer | https-Adressen für die Links „Impressum“ und „Datenschutz“ in der Hinweiszeile der Vorführung |
-| `BELEGBAUM_SETUP_CODE` | leer | Einrichtungscode für das erste Konto bei geschlossener Registrierung; gilt nur, solange es kein Konto gibt. `deploy/belegbaum-host` setzt ihn. |
+| `BELEGBAUM_SETUP_CODE` | leer | Einrichtungscode für das erste Konto bei geschlossener Registrierung; gilt nur, solange es kein Konto gibt. Dieses Konto muss seine Adresse nicht per Mail bestätigen. `deploy/belegbaum-host` setzt ihn. |
 | `BELEGBAUM_FEEDBACK` | `internal` | Feedback-Knopf: `internal` (Tabelle `feedback`), eine https-Adresse (Knopf öffnet sie) oder `off`. |
+| `BELEGBAUM_FEEDBACK_NAME` | leer | bei `internal`: wer die Rückmeldungen liest, so steht es im Dialog (höchstens 80 Zeichen); leer = „die Person oder Firma, die Belegbaum unter … betreibt“. Der Name steht auch ohne Anmeldung in `/api/instance` |
 | `BELEGBAUM_FEEDBACK_MAIL` | – | bei `internal` zusätzlich eine Mail je Rückmeldung an diese Adressen (Komma-Liste), über `BELEGBAUM_SMTP_*`; scheitert sie, bleibt die Rückmeldung gespeichert |
 | `BELEGBAUM_MAIL_NETWORK` | – | nur `deploy/belegbaum-host`: internes Docker-Netz zum Mailserver des Betreibers (`deploy/instance.mail.compose.yml`) |
 | `BELEGBAUM_FCM_CREDENTIALS` | leer = aus | Service-Account für Push-Nachrichten an die Begleit-App (JSON-Text oder Pfad zu einer JSON-Datei) |

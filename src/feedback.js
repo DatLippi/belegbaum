@@ -8,6 +8,8 @@
  *   `deploy/belegbaum-host feedback`. Also works in offline mode.
  * - an https address (e.g. the issue page of the repo on GitHub): the button opens this page.
  * - `off`: no button.
+ * `BELEGBAUM_FEEDBACK_NAME`: who reads internal feedback, named in the dialog; without it the dialog says that whoever
+ * runs this installation reads it.
  * The API keeps the values `intern` and `aus` in `mode`; clients rely on them.
  *
  * `BELEGBAUM_FEEDBACK_MAIL` (comma-separated list): with internal feedback, a notification also goes to these
@@ -22,14 +24,20 @@ const { readEnv } = require('./envAliases');
 
 const KINDS = ['bug', 'stoert', 'idee'];
 
-/** `{ mode: 'intern' }`, `{ mode: 'link', url }` or `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
+/** Internal feedback, with the name of the reader if the operator has set one. @param {NodeJS.ProcessEnv} env */
+function internal(env) {
+  const recipient = String(env.BELEGBAUM_FEEDBACK_NAME || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return recipient ? { mode: 'intern', recipient } : { mode: 'intern' };
+}
+
+/** `{ mode: 'intern', recipient? }`, `{ mode: 'link', url }` or `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
 function target(env = process.env) {
   if (require('./demoMode').enabled(env)) return { mode: 'aus' };
   const v = readEnv('BELEGBAUM_FEEDBACK', env).trim();
-  if (!v || v.toLowerCase() === 'internal') return { mode: 'intern' };
+  if (!v || v.toLowerCase() === 'internal') return internal(env);
   if (['off', '0', 'false'].includes(v.toLowerCase())) return { mode: 'aus' };
   if (/^https:\/\/[^\s"'<>]+$/i.test(v)) return { mode: 'link', url: v };
-  return { mode: 'intern' };
+  return internal(env);
 }
 
 /** Stores a piece of feedback; throws 400 if the message is empty or too long. */

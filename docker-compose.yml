@@ -55,6 +55,12 @@ services:
       - PGUSER_APP=${PGUSER_APP:-belegbaum_app}
       - PGPASSWORD_APP=${PGPASSWORD_APP:-}
       - PORT=3000
+      # Every other setting of .env.example: empty means the default named there. A new one needs a line here, otherwise it
+      # never reaches the application (test/composeSettings.test.js, which also names what is left out and why).
+      - PGPOOL_MAX=${PGPOOL_MAX:-}
+      - PGPOOL_CONNECT_TIMEOUT_MS=${PGPOOL_CONNECT_TIMEOUT_MS:-}
+      - BELEGBAUM_DB_STATEMENT_TIMEOUT_MS=${BELEGBAUM_DB_STATEMENT_TIMEOUT_MS:-}
+      - BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS=${BELEGBAUM_DB_IDLE_TX_TIMEOUT_MS:-}
       # Mandatory: long random value (at least 32 characters, e.g. `openssl rand -hex 32`); without it the server does not start.
       - BELEGBAUM_SECRET=${BELEGBAUM_SECRET:?set BELEGBAUM_SECRET in .env (openssl rand -hex 32)}
       # Required for Stripe/PayPal in production (HTTPS return and webhook URLs).
@@ -66,6 +72,20 @@ services:
       - BELEGBAUM_ADMIN_EMAILS=${BELEGBAUM_ADMIN_EMAILS:-}
       # Self-registration: open (default, needed for the first account) or closed – close it after the set-up
       - BELEGBAUM_REGISTRATION=${BELEGBAUM_REGISTRATION:-open}
+      - BELEGBAUM_REGISTRATION_VERIFY=${BELEGBAUM_REGISTRATION_VERIFY:-}
+      # With registration closed, the first account only with this code
+      - BELEGBAUM_SETUP_CODE=${BELEGBAUM_SETUP_CODE:-}
+      # Mail server of the instance: "forgot password", confirmations, invitations, feedback (docs/betrieb.md)
+      - BELEGBAUM_SMTP_HOST=${BELEGBAUM_SMTP_HOST:-}
+      - BELEGBAUM_SMTP_PORT=${BELEGBAUM_SMTP_PORT:-}
+      - BELEGBAUM_SMTP_SECURE=${BELEGBAUM_SMTP_SECURE:-}
+      - BELEGBAUM_SMTP_USER=${BELEGBAUM_SMTP_USER:-}
+      - BELEGBAUM_SMTP_PASS=${BELEGBAUM_SMTP_PASS:-}
+      - BELEGBAUM_SMTP_FROM=${BELEGBAUM_SMTP_FROM:-}
+      # Feedback button: where it goes, who is named as the reader, and who gets a mail
+      - BELEGBAUM_FEEDBACK=${BELEGBAUM_FEEDBACK:-}
+      - BELEGBAUM_FEEDBACK_NAME=${BELEGBAUM_FEEDBACK_NAME:-}
+      - BELEGBAUM_FEEDBACK_MAIL=${BELEGBAUM_FEEDBACK_MAIL:-}
       # Time zone for document/due dates ("today"), empty = Europe/Berlin
       - BELEGBAUM_TIMEZONE=${BELEGBAUM_TIMEZONE:-}
       # Webhooks/SMTP only to public targets; allow internal targets (e.g. an SMTP relay) here
@@ -77,18 +97,44 @@ services:
       - BELEGBAUM_CSRF=${BELEGBAUM_CSRF:-}
       - BELEGBAUM_PUBLIC_API_DOCS=${BELEGBAUM_PUBLIC_API_DOCS:-}
       - BELEGBAUM_RATELIMIT_PUBLIC_MAX=${BELEGBAUM_RATELIMIT_PUBLIC_MAX:-}
+      # Further limits, login lock and the IP address in the log
+      - BELEGBAUM_RATELIMIT_WINDOW_MS=${BELEGBAUM_RATELIMIT_WINDOW_MS:-}
+      - BELEGBAUM_RATELIMIT_MAX=${BELEGBAUM_RATELIMIT_MAX:-}
+      - BELEGBAUM_RATELIMIT_AUTH_MAX=${BELEGBAUM_RATELIMIT_AUTH_MAX:-}
+      - BELEGBAUM_TRACK_RATELIMIT_MAX=${BELEGBAUM_TRACK_RATELIMIT_MAX:-}
+      - BELEGBAUM_MAGIC_LINK_IP_MAX=${BELEGBAUM_MAGIC_LINK_IP_MAX:-}
+      - BELEGBAUM_MAGIC_LINK_EMAIL_MAX=${BELEGBAUM_MAGIC_LINK_EMAIL_MAX:-}
+      - BELEGBAUM_LOGIN_MAX_ATTEMPTS=${BELEGBAUM_LOGIN_MAX_ATTEMPTS:-}
+      - BELEGBAUM_LOGIN_LOCK_MIN=${BELEGBAUM_LOGIN_LOCK_MIN:-}
+      - BELEGBAUM_LOG_IP=${BELEGBAUM_LOG_IP:-}
+      # Payment providers offered (empty = all)
+      - BELEGBAUM_GATEWAYS=${BELEGBAUM_GATEWAYS:-}
+      # Background jobs and load limits
+      - BELEGBAUM_SCHEDULER=${BELEGBAUM_SCHEDULER:-}
+      - BELEGBAUM_SCHEDULER_INTERVAL_MIN=${BELEGBAUM_SCHEDULER_INTERVAL_MIN:-}
+      - BELEGBAUM_DUNNING_MAX=${BELEGBAUM_DUNNING_MAX:-}
+      - BELEGBAUM_DUNNING_SECONDS=${BELEGBAUM_DUNNING_SECONDS:-}
+      - BELEGBAUM_EXPORT_CONCURRENCY=${BELEGBAUM_EXPORT_CONCURRENCY:-}
+      - BELEGBAUM_IMPORT_CONCURRENCY=${BELEGBAUM_IMPORT_CONCURRENCY:-}
       - BELEGBAUM_BACKUP_INTERVAL_H=${BELEGBAUM_BACKUP_INTERVAL_H:-24}
       - BELEGBAUM_BACKUP_KEEP=${BELEGBAUM_BACKUP_KEEP:-14}
       - BELEGBAUM_BACKUP_KEEP_UPDATE=${BELEGBAUM_BACKUP_KEEP_UPDATE:-5}
+      - BELEGBAUM_BACKUP_UPLOAD_MAX_MB=${BELEGBAUM_BACKUP_UPLOAD_MAX_MB:-}
+      - BELEGBAUM_RESTORE_MAX_BYTES=${BELEGBAUM_RESTORE_MAX_BYTES:-}
+      - BELEGBAUM_UPDATE_ON_START=${BELEGBAUM_UPDATE_ON_START:-}
       - BELEGBAUM_METRICS_TOKEN=${BELEGBAUM_METRICS_TOKEN:-}
       # Offline mode (1 = no outgoing connections) and notice line at the bottom of the interface
       - BELEGBAUM_OFFLINE=${BELEGBAUM_OFFLINE:-}
       - BELEGBAUM_NOTICE=${BELEGBAUM_NOTICE:-${BELEGBAUM_HINWEIS:-}}
+      - BELEGBAUM_BLOCKED_TEXT=${BELEGBAUM_BLOCKED_TEXT:-}
       # Public demo without sign-in, only with a new, empty database (docs/betrieb.md)
       - BELEGBAUM_DEMO_MODE=${BELEGBAUM_DEMO_MODE:-}
       - BELEGBAUM_DEMO_IMPRINT_URL=${BELEGBAUM_DEMO_IMPRINT_URL:-}
       - BELEGBAUM_DEMO_PRIVACY_URL=${BELEGBAUM_DEMO_PRIVACY_URL:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-}
+      # Push for the app: JSON text, or a path inside the container such as /app/data/fcm.json
+      - BELEGBAUM_FCM_CREDENTIALS=${BELEGBAUM_FCM_CREDENTIALS:-}
     volumes:
       # Attachments + backups survive rebuilds (also keep copies of the backups elsewhere!)
       - belegbaum-data:/app/data

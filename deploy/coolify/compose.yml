@@ -56,6 +56,14 @@ services:
       - BELEGBAUM_BACKUP_INTERVAL_H=24
       # Stripe/PayPal are experimental: only test keys and sandbox
       - BELEGBAUM_SANDBOX_ONLY=1
+      # Mail server for "forgot password" and invitations: fill these in under "Environment Variables".
+      # _FROM is required if _USER is not a mail address
+      - BELEGBAUM_SMTP_HOST=${BELEGBAUM_SMTP_HOST:-}
+      - BELEGBAUM_SMTP_PORT=${BELEGBAUM_SMTP_PORT:-}
+      - BELEGBAUM_SMTP_SECURE=${BELEGBAUM_SMTP_SECURE:-}
+      - BELEGBAUM_SMTP_USER=${BELEGBAUM_SMTP_USER:-}
+      - BELEGBAUM_SMTP_PASS=${BELEGBAUM_SMTP_PASS:-}
+      - BELEGBAUM_SMTP_FROM=${BELEGBAUM_SMTP_FROM:-}
       # Add further settings from docs/betrieb.md here, one line each
     volumes:
       - belegbaum-data:/app/data

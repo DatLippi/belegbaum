@@ -40,6 +40,7 @@ const timingDummy = async () => (dummyHash = dummyHash || (await hashPassword('b
 
 router.post('/register', loginThrottle, async (req, res) => {
   const { email, password, name, company_name, setup_code } = req.body || {};
+  let firstSetup = false;
   if (!registrationOpen()) {
     // First setup: first account only with the setup code; after that registration stays closed
     const { setupPending, setupCodeMatches } = require('../auth');
@@ -50,6 +51,7 @@ router.post('/register', loginThrottle, async (req, res) => {
       recordLoginFailure(req);
       return res.status(403).json({ error: 'The setup code is incorrect.' });
     }
+    firstSetup = true;
   }
   if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
   if (String(email).length > 254 || String(name || '').length > 200 || String(company_name || '').length > 200) {
@@ -63,7 +65,9 @@ router.post('/register', loginThrottle, async (req, res) => {
   const weak = weakPassword(password, { email: addr });
   if (weak) return res.status(400).json({ error: weak });
   const verify = require('../accountVerify');
-  if (verify.verificationRequired()) {
+  // Whoever has the setup code runs the instance. Confirming by mail would lock them out for good if the mail server is entered
+  // wrongly: the code is only valid as long as there is no account.
+  if (verify.verificationRequired() && !firstSetup) {
     // Same response for new and known addresses (no account enumeration); sign-in only after confirmation
     const base = require('../portalLogin').portalBaseUrl(req);
     const mailLang = require('../errorMessages').errorLocale(req);

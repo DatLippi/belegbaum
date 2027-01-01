@@ -11,10 +11,19 @@ Notable changes to Belegbaum. Every version has a tag and a
 - **More mandatory details are checked before issuing:** the company name, the VAT IDs of both sides for EU supplies and for reverse charge with clients in other EU countries
   (§ 14a UStG), and the reason for items at 0 % (§ 14 Abs. 4 Nr. 8 UStG). The API names the same gaps in `missing_details` when a request issues an invoice; it
   refuses nothing. Which detail is checked where: [`docs/architektur.md`](docs/architektur.md#pflichtangaben-auf-der-rechnung) (German).
+- The feedback dialog says who reads the message: whoever runs the installation, or the name in `BELEGBAUM_FEEDBACK_NAME`. For bugs in the program it
+  links to the public reports on GitHub; the link carries nothing from the installation.
+- The templates for Unraid and Coolify have fields for the mail server.
 - The PDF of a credit note names the number and date of the invoice it corrects, no longer as the client's order number.
 
 ### Fixed
 
+- **Docker Compose: settings in `.env` that never reached the program.** `docker-compose.yml` left out the mail server (`BELEGBAUM_SMTP_*`), so "forgot password"
+  stayed off and no system mail was sent, and also the feedback settings, the setup code, the login lock, most limits and the background jobs. They now apply after
+  `git pull` and `docker compose up -d`. **Look through your `.env` first:** entries without effect so far now count, and with a mail server new accounts
+  have to confirm their address. Put a password with `$` or `#` in single quotes.
+- The first account created with the setup code no longer has to confirm its address by mail. With a mistyped mail server nobody could sign in any more.
+- System mails that fail are in the server log with the reason, and the start warns if the sender address is missing.
 - **PDFs with many items or long texts:** the table header is repeated on every page, number, quantity and amount stand at the beginning of their item even if its
   description runs over several pages, and the totals are never split. Long notes no longer run into the text below them. Very large amounts and very long
   company names stay in their place. Archived PDFs are unchanged.

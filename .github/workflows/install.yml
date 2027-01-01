@@ -65,6 +65,16 @@ jobs:
           docker compose up -d
           node scripts/install-check.mjs again http://127.0.0.1:3000 "$(cat "$RUNNER_TEMP/account.json")"
 
+      - name: Mail settings from .env switch on "forgot password"
+        run: |
+          reset() { curl -sf http://127.0.0.1:3000/api/instance | jq .password_reset; }
+          [ "$(reset)" = false ]
+          printf '%s\n' BELEGBAUM_SMTP_HOST=mail.example.org BELEGBAUM_SMTP_USER=invoices "BELEGBAUM_SMTP_PASS='a\$b#c d'" \
+            BELEGBAUM_PUBLIC_URL=https://invoices.example.org >> .env
+          docker compose up -d --wait
+          [ "$(docker compose exec -T belegbaum printenv BELEGBAUM_SMTP_PASS)" = 'a$b#c d' ]
+          [ "$(reset)" = true ]
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs --tail 100 || true

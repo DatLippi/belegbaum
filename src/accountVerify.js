@@ -68,6 +68,14 @@ function systemMailConfigured(env = process.env) {
 }
 
 /**
+ * Sender of system mails: BELEGBAUM_SMTP_FROM, otherwise the user if it is an address; '' if neither is (many relays have users
+ * such as `apikey`, and a bare name is not a valid sender).
+ */
+function systemMailSender(env = process.env) {
+  return [env.BELEGBAUM_SMTP_FROM, env.BELEGBAUM_SMTP_USER].map((v) => String(v || '').trim()).find((v) => v.includes('@')) || '';
+}
+
+/**
  * System mail via the mail server of the instance (BELEGBAUM_SMTP_*); without a server only to the log (development).
  * Deliberately does not go through `netGuard`: the server is set by the operator, not by a company, and system mails
  * (confirmation, invitation, forgot password, feedback) therefore also work in offline mode (`BELEGBAUM_OFFLINE=1`).
@@ -88,9 +96,11 @@ async function sendSystemMail({ to, subject, text }) {
     socketTimeout: 30000,
   });
   try {
-    await transport.sendMail({ from: process.env.BELEGBAUM_SMTP_FROM || process.env.BELEGBAUM_SMTP_USER || 'belegbaum@localhost', to, subject, text, disableFileAccess: true, disableUrlAccess: true });
+    await transport.sendMail({ from: systemMailSender() || 'belegbaum@localhost', to, subject, text, disableFileAccess: true, disableUrlAccess: true });
     return { status: 'sent' };
   } catch (e) {
+    // The person waiting for the mail must not learn it (no account enumeration), so the operator has to find it here
+    console.error(JSON.stringify({ level: 'warn', type: 'system-mail', error: e.message }));
     return { status: 'failed', error: e.message };
   }
 }
@@ -207,6 +217,7 @@ async function consumeEmailChange(userId, token) {
 module.exports = {
   verificationRequired,
   systemMailConfigured,
+  systemMailSender,
   sendSystemMail,
   sendVerification,
   sendAlreadyRegistered,
