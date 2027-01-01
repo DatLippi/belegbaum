@@ -61,7 +61,7 @@ const THEMES = {
     head: { h: 22, fill: '#f1f5f9', accentFill: false, color: GRAY, size: 9, textDy: 7 },
     rows: { size: 9, start: 30, minH: 12, gap: 6, line: '#e2e8f0', zebra: null, limit: 730, top: 60 },
     totals: { size: 9, gap: 14, totalSize: 12, totalGap: 18, box: false },
-    text: { size: 9, limit: 740 },
+    text: { size: 9 },
     footer: { y: 805, size: 7, rule: false },
   },
   modern: {
@@ -80,7 +80,7 @@ const THEMES = {
     head: { h: 24, fill: null, accentFill: true, color: '#ffffff', size: 9, textDy: 8 },
     rows: { size: 9, start: 32, minH: 12, gap: 8, line: '#e2e8f0', zebra: '#f1f5f9', limit: 730, top: 60 },
     totals: { size: 9, gap: 14, totalSize: 12, totalGap: 22, box: true },
-    text: { size: 9, limit: 740 },
+    text: { size: 9 },
     footer: { y: 805, size: 7, rule: true },
   },
   compact: {
@@ -99,7 +99,7 @@ const THEMES = {
     head: { h: 18, fill: '#f1f5f9', accentFill: false, color: GRAY, size: 8, textDy: 5 },
     rows: { size: 8, start: 24, minH: 10, gap: 3, line: '#e2e8f0', zebra: null, limit: 760, top: 45 },
     totals: { size: 8, gap: 12, totalSize: 10, totalGap: 15, box: false },
-    text: { size: 8, limit: 745 },
+    text: { size: 8 },
     footer: { y: 815, size: 6.5, rule: false },
   },
 };
@@ -141,7 +141,7 @@ function createContext(pdf, doc, { company, client, items, logo, accent: accentO
     noPrices: doc.kind === 'delivery_note',
     tr: translator(locale),
     quantity: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 4 }),
-    percent: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 2 }),
+    percent: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 3 }), // stored with three decimals
     num: (n) => (Number(n) || 0).toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     dfmt: (d) => {
       if (!d) return '';
@@ -274,9 +274,89 @@ function drawHeader(ctx) {
   ctx.tableTop = Math.max(boxY + 16 + addressHeight + r.tableGap, r.tableMinY);
 }
 
-/** Item table with header row, row separators, optional zebra rows and page break. */
+/** Lines of text as they fit into `width` with the current font. Line breaks in the text are kept, words that are too long are cut. */
+function wrapText(pdf, text, width) {
+  const fits = (s) => pdf.widthOfString(s.trimEnd()) <= width;
+  const lines = [];
+  for (const paragraph of String(text ?? '').replace(/\r\n?/g, '\n').trimEnd().split('\n')) {
+    let line = '';
+    // Break after spaces, and after a hyphen or slash inside a word
+    for (const word of paragraph.split(/(?<=[ \t])(?![ \t])|(?<=[^\s/-][/-])(?=\p{L})/u)) {
+      if (fits(line + word)) {
+        line += word;
+        continue;
+      }
+      if (line) lines.push(line.trimEnd());
+      line = '';
+      if (fits(word)) {
+        line = word;
+        continue;
+      }
+      for (const ch of word) {
+        if (line && !fits(line + ch)) {
+          lines.push(line);
+          line = '';
+        }
+        line += ch;
+      }
+    }
+    lines.push(line.trimEnd());
+  }
+  return lines;
+}
+
+/** One line of text that gets smaller instead of wrapping when it is wider than `width`. Keeps the current font size. */
+function fitLine(pdf, text, x, y, width, align = 'right') {
+  const size = pdf._fontSize;
+  const needed = pdf.widthOfString(text);
+  if (needed > width) {
+    const smaller = Math.max(1, Math.floor((size * width * 10) / needed) / 10);
+    // Same baseline as the other columns of the line
+    const shift = pdf.currentLineHeight();
+    pdf.fontSize(smaller);
+    y += (shift - pdf.currentLineHeight()) * 0.78;
+  }
+  pdf.text(text, align === 'right' ? x + width - pdf.widthOfString(text) : x, y, { lineBreak: false });
+  pdf.fontSize(size);
+}
+
+/** One line of text, cut with an ellipsis when it is wider than `width`. */
+function cutLine(pdf, text, width) {
+  if (pdf.widthOfString(text) <= width) return text;
+  let chars = [...text].slice(0, 300);
+  while (chars.length && pdf.widthOfString(`${chars.join('').trimEnd()}…`) > width) chars = chars.slice(0, -1);
+  return `${chars.join('').trimEnd()}…`;
+}
+
+/** Starts a new page; `ctx.y` is then at its top. */
+function newPage(ctx) {
+  ctx.pdf.addPage();
+  ctx.y = ctx.theme.rows.top;
+}
+
+/** Lowest edge of text and totals: above the footer and within the margin, beyond which pdfkit would break the page itself. */
+const pageBottom = (ctx) => Math.min(ctx.theme.footer.y - 20, ctx.pdf.page.maxY());
+
+/** Number of lines that stay together where a text is split across pages. */
+const KEEP_LINES = 3;
+/** Descriptions up to this many lines are never split, they move to the next page as a whole. */
+const UNSPLIT_LINES = 10;
+
+/**
+ * How many of `left` lines go onto the page when `room` lines fit: all, none (start on a new page) or so many that
+ * neither side is left with fewer than KEEP_LINES. `first` is true for the beginning of the text, `fresh` on an empty page.
+ */
+function linesForPage(left, room, { first, fresh }) {
+  if (left <= room) return left;
+  if (!fresh && first && left <= UNSPLIT_LINES) return 0;
+  const take = Math.min(room, left - KEEP_LINES);
+  if (take >= KEEP_LINES) return take;
+  return fresh ? Math.max(1, Math.min(room, left)) : 0;
+}
+
+/** Item table: header row on every page, row separators, optional zebra rows. Long descriptions continue on the next page. */
 function drawItems(ctx) {
-  const { pdf, items, theme, tr, num, dark, accent, tableTop, rightEdge, noPrices } = ctx;
+  const { pdf, items, theme, tr, num, dark, accent, rightEdge, noPrices } = ctx;
   const { regular, bold } = theme.fonts;
   // Small business: the amount in one sum, without a rate or a VAT amount (§ 34a no. 5 UStDV)
   const noVat = ctx.doc.tax_mode === 'small_business';
@@ -290,105 +370,167 @@ function drawItems(ctx) {
   const h = theme.head;
   const rw = theme.rows;
 
-  pdf.rect(50, tableTop, rightEdge - 50, h.h).fill(h.accentFill ? accent : h.fill);
-  pdf.fillColor(h.color).font(bold).fontSize(h.size);
-  const ty = tableTop + h.textDy;
-  pdf.text(tr('col_pos'), cols.pos, ty);
-  pdf.text(tr('col_description'), cols.desc, ty);
-  pdf.text(tr('col_qty'), cols.qty, ty, { width: qtyWidth, align: 'right' });
-  if (!noPrices) {
-    pdf.text(tr('col_unit_price'), cols.price, ty, { width: 60, align: 'right' });
-    if (!noVat) pdf.text(tr('col_tax'), cols.tax, ty, { width: 40, align: 'right' });
-    pdf.text(tr('col_total'), cols.total, ty, { width: 58, align: 'right' });
-  }
-
-  let y = tableTop + rw.start;
-  pdf.font(regular).fontSize(rw.size);
-  items.forEach((it, i) => {
-    const desc = it.description || '';
-    const descHeight = pdf.heightOfString(desc, { width: descWidth });
-    if (y + descHeight + 10 > rw.limit) {
-      pdf.addPage();
-      y = rw.top;
-    }
-    const rowH = Math.max(descHeight, rw.minH) + rw.gap;
-    if (rw.zebra && i % 2 === 1) {
-      pdf.rect(50, y - 4, rightEdge - 50, rowH).fill(rw.zebra);
-    }
-    pdf.fillColor(dark).text(String(i + 1), cols.pos, y);
-    pdf.text(desc, cols.desc, y, { width: descWidth });
-    pdf.text(ctx.doc.source ? ctx.quantity(it.quantity) : String(it.quantity), cols.qty, y, { width: qtyWidth, align: 'right' });
+  const tableHead = () => {
+    pdf.rect(50, ctx.y, rightEdge - 50, h.h).fill(h.accentFill ? accent : h.fill);
+    pdf.fillColor(h.color).font(bold).fontSize(h.size);
+    const ty = ctx.y + h.textDy;
+    pdf.text(tr('col_pos'), cols.pos, ty);
+    pdf.text(tr('col_description'), cols.desc, ty);
+    fitLine(pdf, tr('col_qty'), cols.qty, ty, qtyWidth);
     if (!noPrices) {
-      pdf.text(num(it.unit_price), cols.price, y, { width: 60, align: 'right' });
-      if (!noVat) pdf.text(`${it.tax_rate}%`, cols.tax, y, { width: 40, align: 'right' });
-      pdf.text(num(it.line_total), cols.total, y, { width: 58, align: 'right' });
+      fitLine(pdf, tr('col_unit_price'), cols.price, ty, 60);
+      if (!noVat) fitLine(pdf, tr('col_tax'), cols.tax, ty, 40);
+      fitLine(pdf, tr('col_total'), cols.total, ty, 58);
     }
-    y += rowH;
-    pdf.moveTo(50, y - 3).lineTo(rightEdge, y - 3).strokeColor(rw.line).lineWidth(0.5).stroke();
+    ctx.y += rw.start;
+    pdf.font(regular).fontSize(rw.size);
+  };
+
+  pdf.font(regular).fontSize(rw.size);
+  const lineHeight = pdf.currentLineHeight(true);
+  const room = () => Math.floor((rw.limit - 10 - ctx.y) / lineHeight);
+
+  ctx.y = ctx.tableTop;
+  const itemLines = (it) => [
+    ...wrapText(pdf, it.description, descWidth),
+    // Otherwise quantity × unit price does not give the amount
+    ...(!noPrices && Number(it.discount) > 0 ? [tr('item_discount', { percent: ctx.percent(it.discount) })] : []),
+  ];
+  // Not a table header alone at the bottom of a page
+  const begin = items.length ? itemLines(items[0]).length : 0;
+  if (ctx.y + rw.start + (begin > UNSPLIT_LINES ? KEEP_LINES : begin) * lineHeight > rw.limit - 10) newPage(ctx);
+  tableHead();
+  let fresh = false; // the first page also carries the letterhead: a row may still move to an empty page
+  items.forEach((it, i) => {
+    let lines = itemLines(it);
+    let first = true;
+    while (lines.length) {
+      const take = linesForPage(lines.length, room(), { first, fresh });
+      if (!take) {
+        newPage(ctx);
+        tableHead();
+        fresh = true;
+        continue;
+      }
+      const part = lines.slice(0, take);
+      lines = lines.slice(take);
+      const rowH = Math.max(part.length * lineHeight, rw.minH) + rw.gap;
+      const y = ctx.y;
+      if (rw.zebra && i % 2 === 1) pdf.rect(50, y - 4, rightEdge - 50, rowH).fill(rw.zebra);
+      pdf.fillColor(dark);
+      if (first) {
+        fitLine(pdf, String(i + 1), cols.pos, y, cols.desc - cols.pos - 4, 'left');
+        fitLine(pdf, ctx.quantity(it.quantity), cols.qty, y, qtyWidth);
+        if (!noPrices) {
+          fitLine(pdf, num(it.unit_price), cols.price, y, 60);
+          if (!noVat) fitLine(pdf, `${ctx.percent(it.tax_rate)}%`, cols.tax, y, 40);
+          fitLine(pdf, num(it.line_total), cols.total, y, 58);
+        }
+      }
+      part.forEach((line, n) => line && pdf.text(line, cols.desc, y + n * lineHeight, { lineBreak: false }));
+      first = false;
+      fresh = false;
+      ctx.y += rowH;
+      if (lines.length) {
+        newPage(ctx);
+        tableHead();
+        fresh = true;
+      } else {
+        pdf.moveTo(50, ctx.y - 3).lineTo(rightEdge, ctx.y - 3).strokeColor(rw.line).lineWidth(0.5).stroke();
+      }
+    }
   });
-  ctx.y = y;
 }
 
-/** Totals block (subtotal, discount, tax, total, paid/open balance if applicable). */
+/** Totals block (subtotal, discount, tax, total, paid/open balance if applicable); never split across pages. */
 function drawTotals(ctx) {
   const { pdf, doc, theme, tr, num, gray, dark, accent, currency, isQuote, rightEdge } = ctx;
   const { regular, bold } = theme.fonts;
   const t = theme.totals;
-  let y = ctx.y + 8;
-  const sumLabelX = 340;
+  const sumLabelX = 320;
   const sumValX = 440;
-  const line = (label, value, opts = {}) => {
-    pdf.font(opts.bold ? bold : regular).fontSize(opts.size || t.size).fillColor(opts.color || gray);
-    pdf.text(label, sumLabelX, y, { width: 100, align: 'right' });
-    pdf.fillColor(opts.valueColor || dark).text(value, sumValX, y, { width: 105, align: 'right' });
-    y += opts.gap || t.gap;
-  };
   const noVat = doc.tax_mode === 'small_business';
-  if (!noVat || doc.discount_total > 0) line(tr('subtotal'), num(doc.subtotal));
-  if (doc.discount_total > 0) line(tr('discount'), `- ${num(doc.discount_total)}`);
-  // With several tax rates show the tax per rate (e.g. 19 % and 7 %), otherwise one line
-  const rates = (doc.tax_breakdown || []).filter((g) => g.rate > 0);
+
+  const before = [];
+  if (!noVat || doc.discount_total > 0) before.push([tr('subtotal'), num(doc.subtotal)]);
+  if (doc.discount_total > 0) before.push([tr('discount'), `- ${num(doc.discount_total)}`]);
+  // With several rates the net amount and the tax per rate (§ 14 Abs. 4 Nr. 7 and 8 UStG), otherwise one line
+  const groups = (doc.tax_breakdown || []).filter((g) => g.net || g.tax); // not the rate of an item that costs nothing
   if (noVat) {
     // no VAT line, the note is in the text blocks
-  } else if (rates.length > 1) {
-    for (const g of rates) line(tr('tax_rate', { rate: g.rate }), num(g.tax));
+  } else if (groups.length > 1) {
+    for (const g of groups) before.push([tr('tax_rate_on', { rate: ctx.percent(g.rate), net: num(g.net) }), num(g.tax)]);
   } else {
-    line(tr('tax'), num(doc.tax_total));
+    before.push([tr('tax'), num(doc.tax_total)]);
   }
+  const after = [];
+  if (!isQuote && doc.amount_paid > 0) {
+    after.push([tr('amount_paid'), `- ${num(doc.amount_paid)} ${currency}`]);
+    if (doc.cash_discount_taken > 0) after.push([tr('cash_discount'), `- ${num(doc.cash_discount_taken)} ${currency}`]);
+    after.push([tr('balance'), `${num(doc.balance)} ${currency}`, { bold: true, color: dark, gap: t.totalGap }]);
+  }
+
+  const height = 8 + (before.length + after.length) * t.gap + 4 + 2 * t.totalGap;
+  if (ctx.y + height > pageBottom(ctx)) newPage(ctx);
+  let y = ctx.y + 8;
+  const line = (label, value, opts = {}) => {
+    pdf.font(opts.bold ? bold : regular).fontSize(opts.size || t.size).fillColor(opts.color || gray);
+    fitLine(pdf, label, sumLabelX, y, 120);
+    pdf.fillColor(opts.valueColor || dark);
+    fitLine(pdf, value, sumValX + 4, y, 101);
+    y += opts.gap || t.gap;
+  };
+  for (const row of before) line(...row);
   y += 4;
   if (t.box) {
-    pdf.rect(sumLabelX - 20, y - 6, rightEdge - (sumLabelX - 20), t.totalGap).fill(accent);
+    pdf.rect(sumLabelX, y - 6, rightEdge - sumLabelX, t.totalGap).fill(accent);
     line(tr('total'), `${num(doc.total)} ${currency}`, {
       bold: true, size: t.totalSize, color: '#ffffff', valueColor: '#ffffff', gap: t.totalGap,
     });
   } else {
-    pdf.moveTo(sumLabelX - 20, y - 4).lineTo(rightEdge, y - 4).strokeColor(accent).lineWidth(1).stroke();
+    pdf.moveTo(sumLabelX, y - 4).lineTo(rightEdge, y - 4).strokeColor(accent).lineWidth(1).stroke();
     line(tr('total'), `${num(doc.total)} ${currency}`, { bold: true, size: t.totalSize, color: dark, gap: t.totalGap });
   }
-  if (!isQuote && doc.amount_paid > 0) {
-    line(tr('amount_paid'), `- ${num(doc.amount_paid)} ${currency}`);
-    if (doc.cash_discount_taken > 0) line(tr('cash_discount'), `- ${num(doc.cash_discount_taken)} ${currency}`);
-    line(tr('balance'), `${num(doc.balance)} ${currency}`, { bold: true, color: dark, gap: t.totalGap });
+  for (const row of after) line(...row);
+  ctx.y = y + 12;
+}
+
+/** Heading with a text below it; a long text continues on the next page. */
+function drawTextBlock(ctx, label, value) {
+  const { pdf, theme, gray, dark } = ctx;
+  const { regular, bold } = theme.fonts;
+  if (!value || !String(value).trim()) return;
+  pdf.font(regular).fontSize(theme.text.size);
+  const lineHeight = pdf.currentLineHeight(true) + 2;
+  let lines = wrapText(pdf, value, 495);
+  let first = true;
+  let fresh = false;
+  while (lines.length) {
+    const head = first ? 12 : 0;
+    const take = linesForPage(lines.length, Math.floor((pageBottom(ctx) - ctx.y - head) / lineHeight), { first, fresh });
+    if (!take) {
+      newPage(ctx);
+      fresh = true;
+      continue;
+    }
+    if (first) pdf.font(bold).fillColor(gray).text(label, 50, ctx.y, { lineBreak: false });
+    pdf.font(regular).fillColor(dark);
+    lines.slice(0, take).forEach((line, n) => line && pdf.text(line, 50, ctx.y + head + n * lineHeight, { lineBreak: false }));
+    lines = lines.slice(take);
+    ctx.y += head + take * lineHeight;
+    first = false;
+    if (lines.length) {
+      newPage(ctx);
+      fresh = true;
+    }
   }
-  y += 12;
-  ctx.y = y;
+  ctx.y += 10;
 }
 
 /** Text blocks: terms, bank details, tax note, notes, footer text. */
 function drawTextBlocks(ctx) {
-  const { pdf, doc, company, theme, tr, num, gray, dark, currency } = ctx;
-  const { regular, bold } = theme.fonts;
-  const size = theme.text.size;
-  const textBlock = (label, value) => {
-    if (!value) return;
-    if (ctx.y > theme.text.limit) {
-      pdf.addPage();
-      ctx.y = theme.rows.top;
-    }
-    pdf.font(bold).fontSize(size).fillColor(gray).text(label, 50, ctx.y);
-    pdf.font(regular).fontSize(size).fillColor(dark).text(value, 50, ctx.y + 12, { width: 495, lineGap: 2 });
-    ctx.y += 12 + pdf.heightOfString(value, { width: 495 }) + 10;
-  };
+  const { doc, company, tr, num, currency } = ctx;
+  const textBlock = (label, value) => drawTextBlock(ctx, label, value);
   if (ctx.noPrices) {
     textBlock(tr('notes'), doc.notes);
     drawReceipt(ctx);
@@ -428,17 +570,20 @@ function drawBankDetails(ctx) {
   ].filter(Boolean).join(' ');
 
   pdf.font(regular).fontSize(theme.text.size);
-  const bankHeight = pdf.heightOfString(company.bank_details, textOptions);
-  const height = Math.max(12 + bankHeight + 6 + pdf.heightOfString(hint, textOptions), QR_SIDE + quiet);
-  // Beyond maxY() pdfkit breaks the text itself and would tear the block apart
-  const limit = Math.min(theme.footer.y - 20, pdf.page.maxY());
-  if (ctx.y > theme.text.limit || (ctx.y + height > limit && ctx.y > theme.rows.top)) {
-    pdf.addPage();
-    ctx.y = theme.rows.top;
+  const hintHeight = pdf.heightOfString(hint, textOptions);
+  let bank = company.bank_details;
+  let bankHeight = pdf.heightOfString(bank, textOptions);
+  // Longer than a page: the text as an ordinary block, and only the hint next to the code
+  if (theme.rows.top + 18 + bankHeight + hintHeight > pageBottom(ctx)) {
+    drawTextBlock(ctx, tr('bank_details'), bank);
+    bank = '';
+    bankHeight = -6;
   }
+  const height = Math.max(12 + bankHeight + 6 + hintHeight, QR_SIDE + quiet);
+  if (ctx.y + height > pageBottom(ctx)) newPage(ctx);
   const top = ctx.y;
   pdf.font(bold).fontSize(theme.text.size).fillColor(gray).text(tr('bank_details'), 50, top, { width });
-  pdf.font(regular).fillColor(dark).text(company.bank_details, 50, top + 12, textOptions);
+  pdf.font(regular).fillColor(dark).text(bank, 50, top + 12, textOptions);
   pdf.fillColor(gray).text(hint, 50, top + 12 + bankHeight + 6, textOptions);
 
   // One path for all modules: filled one by one, viewers show hairlines between them
@@ -458,10 +603,7 @@ function drawBankDetails(ctx) {
 /** Delivery note: line for the signature of the person who receives the goods. */
 function drawReceipt(ctx) {
   const { pdf, theme, tr, gray, dark } = ctx;
-  if (ctx.y + 64 > theme.text.limit) {
-    pdf.addPage();
-    ctx.y = theme.rows.top;
-  }
+  if (ctx.y + 72 > pageBottom(ctx)) newPage(ctx);
   pdf.font(theme.fonts.regular).fontSize(theme.text.size).fillColor(dark).text(tr('goods_received'), 50, ctx.y + 8, { width: 495 });
   const lineY = ctx.y + 56;
   pdf.moveTo(50, lineY).lineTo(290, lineY).strokeColor(gray).lineWidth(0.5).stroke();
@@ -481,7 +623,7 @@ function drawFooter(ctx) {
     if (f.rule) pdf.moveTo(50, f.y - 8).lineTo(545, f.y - 8).strokeColor(accent).lineWidth(0.75).stroke();
     pdf.font(theme.fonts.regular).fontSize(f.size).fillColor(gray);
     const footerLine = [company.name, company.email, company.website].filter(Boolean).join(' · ');
-    pdf.text(footerLine, 50, f.y, { width: 380, align: 'left', lineBreak: false });
+    pdf.text(cutLine(pdf, footerLine, 400), 50, f.y, { lineBreak: false });
     pdf.text(`${tr('page')} ${i + 1} ${tr('of')} ${range.count}`, 430, f.y, { width: 115, align: 'right', lineBreak: false });
     pdf.page.margins.bottom = oldBottom;
   }
