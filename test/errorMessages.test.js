@@ -15,6 +15,7 @@ const NOT_IN_CATALOGUE = {
   'src/integrations/index.js': { texts: ['Gateway needs an id'], why: 'programming error of a payment plugin' },
   'src/integrations/paypal.js': { texts: ['PayPal: {0}'], why: 'status code of the provider' },
   'src/integrations/stripe.js': { texts: ['Stripe: HTTP {0}'], why: 'status code of the provider' },
+  'src/demoMode.js': { texts: [/^BELEGBAUM_DEMO_MODE makes /, /^The sample data of the demo /], why: 'operator, at start' },
   'src/migrations.js': { texts: [/^Invalid migration/], why: 'operator, at start' },
   'src/ownership.js': { texts: [/^Unknown reference type/], why: 'programming error' },
   'src/portalAuth.js': { texts: ['wrong scope', 'no portal access', 'session revoked', 'session signed out'], why: 'caught, the answer is 401' },

@@ -16,6 +16,7 @@
 const QRCode = require('qrcode');
 const { bankAccount } = require('./exports');
 const { round } = require('./utils');
+const demoMode = require('./demoMode');
 
 const EEA = new Set('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' '));
 const SEPA_WITH_BIC = new Set('AD AL CH GB GI MC MD ME MK RS SM VA'.split(' '));
@@ -49,6 +50,8 @@ function accountHolder(text) {
  * @returns {{ name: string, iban: string, amount: number, reference: string, payload: string } | null}
  */
 function girocode(doc, company) {
+  // Nobody should try out a transfer for an invented invoice of the public demo
+  if (demoMode.enabled()) return null;
   if (!company || !company.girocode || doc.kind !== 'invoice' || doc.invoice_type !== 'invoice') return null;
   if (doc.credited || ['paid', 'cancelled'].includes(doc.status)) return null;
   if (String(doc.currency || company.currency || 'EUR').toUpperCase() !== 'EUR') return null;

@@ -14,6 +14,7 @@ const { assertProductionSecret } = require('./utils');
 const { createErrorHandler } = require('./errorHandler');
 const { securityHeaders, sameOriginGuard, contentTypeGuard, apiDocsPublic } = require('./securityHeaders');
 const maintenance = require('./maintenance');
+const demoMode = require('./demoMode');
 const monitoring = require('./monitoring');
 const db = require('./db');
 
@@ -28,6 +29,8 @@ let server = null;
 // Security headers (CSP, clickjacking, nosniff, HSTS in production) for all responses
 app.disable('x-powered-by');
 app.use(securityHeaders());
+const DEMO = demoMode.enabled();
+if (DEMO) app.use(demoMode.noIndex());
 
 // Keep the raw body for checking webhook signatures (Stripe/PayPal)
 const keepRaw = (req, _res, buf) => {
@@ -54,6 +57,8 @@ const ANON_PREFIXES = ['/api/auth', '/api/portal', '/api/public'];
 // Error messages in the language of the interface: before parsers, guards and routes, so that every JSON response is
 // covered – including 413/415 of the parser below
 app.use('/api', require('./errorMessages').localizeErrors);
+// Demo mode: nothing that writes gets any further, not even to the body parser
+if (DEMO) app.use('/api', demoMode.guard(), demoMode.expensiveLimit());
 app.use((req, res, next) => {
   const p = req.path.toLowerCase();
   return ANON_PREFIXES.some((x) => p === x || p.startsWith(`${x}/`)) ? parseSmall(req, res, next) : next();
@@ -96,6 +101,9 @@ app.get('/api/instance', rateLimit({ windowMs: RL_WINDOW, max: RL_MAX, prefix: '
       registration: auth.registrationOpen(),
       setup: await auth.setupPending(),
       demo: await auth.demoAccountExists(),
+      // Public demo without sign-in (BELEGBAUM_DEMO_MODE): the interface leaves out everything that needs an account of one's own
+      demo_mode: DEMO,
+      demo_links: DEMO ? demoMode.links() : undefined,
       feedback: require('./feedback').target(),
       // "Forgot password" only with a mail server of the instance (BELEGBAUM_SMTP_HOST); otherwise the sign-in hides
       // the link
@@ -168,6 +176,7 @@ api.use(requireAuth);
 // Large bodies only after rate limit and sign-in
 api.use((req, res, next) => (/^\/banks\/import\/?$/i.test(req.path) ? parseStatement : parseLarge)(req, res, next));
 api.use(attachRole);
+if (DEMO) api.post('/demo/preferences', demoMode.preferences);
 api.use('/dashboard', require('./routes/dashboard')); // without a lock: key figures filtered by read right
 api.use('/clients', requireModule('clients'), require('./routes/clients'));
 api.use('/client-groups', requireModule('clients'), require('./routes/clientGroups'));
@@ -234,6 +243,7 @@ api.use('/', require('./routes/projects')); // /projects, /tasks, /time – modu
 app.use('/api', api);
 
 // --- Static frontend ---
+if (DEMO) app.use(demoMode.entrance());
 app.use(express.static(PUBLIC_DIR));
 
 // SPA fallback
@@ -249,6 +259,8 @@ async function start() {
   // Pending migrations only via the checked update procedure (pre-check, backup, proof), otherwise no start
   await require('./updateProcedure').onStart();
   await db.init();
+  // Demo mode: create the sample company, or refuse a database with other data
+  await demoMode.prepare();
   // Load login locks from the database (they survive restarts and crash loops)
   await require('./security').throttle.restore();
   await require('./securityChecks').logStartupWarnings();

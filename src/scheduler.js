@@ -149,6 +149,10 @@ function jobFailed(summary, job, company, e) {
 }
 
 function start({ logger = console, intervalMinutes = 0 } = {}) {
+  if (require('./demoMode').enabled()) {
+    logger.log('  Scheduler disabled (demo mode).');
+    return null;
+  }
   if (process.env.BELEGBAUM_SCHEDULER === '0') {
     logger.log('  Scheduler disabled (BELEGBAUM_SCHEDULER=0).');
     return null;

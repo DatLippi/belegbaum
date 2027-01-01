@@ -18,12 +18,14 @@
 
 const { httpError } = require('./errorHandler');
 const { readEnv } = require('./envAliases');
+const demoMode = require('./demoMode');
 
 const OFFLINE_MESSAGE =
   'This installation makes no outbound connections. Sending mail, fetching mailboxes, online payments, push and webhooks are switched off.';
 
 /** @param {NodeJS.ProcessEnv} [env] */
 function isOffline(env = process.env) {
+  if (demoMode.enabled(env)) return true;
   return ['1', 'true', 'yes', 'on', 'ja'].includes(String(env.BELEGBAUM_OFFLINE || '').trim().toLowerCase());
 }
 
@@ -54,6 +56,7 @@ const DEFAULT_BLOCKED = 'This feature is not available on this installation.';
 
 /** Text of the pop-up for blocked functions (at most 300 characters). @param {NodeJS.ProcessEnv} [env] */
 function blockedText(env = process.env) {
+  if (demoMode.enabled(env)) return demoMode.BLOCKED_TEXT;
   return readEnv('BELEGBAUM_BLOCKED_TEXT', env).replace(/\s+/g, ' ').trim().slice(0, 300) || DEFAULT_BLOCKED;
 }
 

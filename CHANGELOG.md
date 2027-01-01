@@ -6,6 +6,17 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Added
+
+- **Public demo without sign-in** (`BELEGBAUM_DEMO_MODE=1`, off by default): opening the address shows an invoice of the sample company. Visitors can look at
+  everything and change nothing, language and look apply only to their own session. The server creates the sample company itself, without any
+  password, and does not start with a database that contains other accounts. Setup: [`docs/betrieb.md`](docs/betrieb.md#vorführung-ohne-anmeldung)
+  (German). API: `GET /api/instance` returns `demo_mode`, `POST /api/demo/preferences`.
+
+### Fixed
+
+- The notice line (`BELEGBAUM_NOTICE`) covered the end of long pages, on phones most of all.
+
 ## 0.14.0 – beta (2027-01-01)
 
 ### Added

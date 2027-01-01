@@ -748,6 +748,7 @@ const MESSAGES = {
   'This email address is reserved for instance administration and cannot be created here.':
     'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert und kann hier nicht angelegt werden.',
   'This email address is reserved for instance administration.': 'Diese E-Mail-Adresse ist für die Instanz-Administration reserviert.',
+  'Switched off in the demo. It works in your own installation.': 'In der Vorführung abgeschaltet. In deiner eigenen Installation geht das.',
   'This feature is not available on this installation.': 'Diese Funktion ist auf dieser Installation nicht verfügbar.',
   'This installation makes no outbound connections. Sending mail, fetching mailboxes, online payments, push and webhooks are switched off.':
     'Diese Installation baut keine Verbindungen nach außen auf. Mailversand, Postfach-Abruf, Online-Zahlungen, Push und Webhooks sind abgeschaltet.',

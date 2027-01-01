@@ -267,6 +267,8 @@ Vorlage.
 | `BELEGBAUM_OFFLINE` | `0` | `1` sperrt alle ausgehenden Verbindungen: Mailversand (Mails werden als „simuliert“ protokolliert, Rechnungen als versendet markiert), IMAP, Stripe/PayPal, Push, Webhooks, Sentry |
 | `BELEGBAUM_NOTICE` | leer | Hinweiszeile unten in der Oberfläche (höchstens 200 Zeichen), z. B. für einen Testbetrieb |
 | `BELEGBAUM_BLOCKED_TEXT` | leer | Text im Pop-up, wenn jemand eine gesperrte Funktion anklickt (Versand, Registrierung); leer = „Diese Funktion ist auf dieser Installation nicht verfügbar.“ |
+| `BELEGBAUM_DEMO_MODE` | `0` | `1` = öffentliche Vorführung ohne Anmeldung, nur mit eigener, leerer Datenbank ([Abschnitt](#vorführung-ohne-anmeldung)) |
+| `BELEGBAUM_DEMO_IMPRINT_URL`, `BELEGBAUM_DEMO_PRIVACY_URL` | leer | https-Adressen für die Links „Impressum“ und „Datenschutz“ in der Hinweiszeile der Vorführung |
 | `BELEGBAUM_SETUP_CODE` | leer | Einrichtungscode für das erste Konto bei geschlossener Registrierung; gilt nur, solange es kein Konto gibt. `deploy/belegbaum-host` setzt ihn. |
 | `BELEGBAUM_FEEDBACK` | `internal` | Feedback-Knopf: `internal` (Tabelle `feedback`), eine https-Adresse (Knopf öffnet sie) oder `off`. |
 | `BELEGBAUM_FEEDBACK_MAIL` | – | bei `internal` zusätzlich eine Mail je Rückmeldung an diese Adressen (Komma-Liste), über `BELEGBAUM_SMTP_*`; scheitert sie, bleibt die Rückmeldung gespeichert |
@@ -479,6 +481,32 @@ Es gibt keine Release-Linien; Korrekturen erscheinen auf `main` ([`SECURITY.md`]
 Rate-Limits, Wartungsmodus und Metriken liegen im Speicher und gelten je Prozess. Der Scheduler läuft in jedem
 Prozess; bei mehreren Instanzen auf allen außer einer `BELEGBAUM_SCHEDULER=0` setzen. Login-Sperren liegen zusätzlich in
 der Datenbank und gelten instanzübergreifend.
+
+## Vorführung ohne Anmeldung
+
+Mit `BELEGBAUM_DEMO_MODE=1` zeigt eine Installation die Beispielfirma jedem, der die Adresse öffnet. Ändern kann dort niemand etwas.
+
+**Einrichten:** neue, leere Datenbank, eigener Datenordner, eigenes `BELEGBAUM_SECRET`,
+`NODE_ENV=production`, HTTPS und hinter einem Proxy `BELEGBAUM_TRUST_PROXY=1` (sonst teilen sich alle Besucher eine Grenze). Beim ersten Start
+legt der Server die Beispielfirma an (etwa 10 bis 20 Sekunden) und nimmt erst danach Anfragen an. Ein `npm run seed` ist nicht nötig. Enthält die
+Datenbank andere Konten oder Firmen, startet der Server nicht.
+
+| Adresse | Ergebnis |
+|---|---|
+| `/` oder `/demo` | Rechnung mit Teilzahlung |
+| `/demo?to=dashboard`, `/demo?to=dunning` | Dashboard, Mahnwesen |
+| `/demo?lang=de`, `/demo?lang=en` | Sprache; ohne Angabe gilt die Sprache des Browsers |
+
+- **Nur lesen:** Jede schreibende Anfrage an die API endet mit 403, auch Anmeldung, Registrierung, Uploads und Änderungen am Konto. Ausgenommen
+  sind der Auswertungs-Baukasten (rechnet nur) und die Wahl von Sprache und Aussehen, die nur für die eigene Sitzung gilt.
+- **Konten:** ein Inhaber und ein Besucher mit der Rolle „Nur Lesen“, beide ohne Passwort. Eine Sitzung gilt vier Stunden; je Adresse sind 30
+  neue Sitzungen in zehn Minuten möglich und 40 aufwendige Anfragen (PDF, Export, Suche) je Minute.
+- **Abgeschaltet:** Verbindungen nach außen, Hintergrundaufgaben, Rückmeldeknopf, Verwaltung und Sicherungen, GiroCode im PDF. Alle Antworten
+  tragen `X-Robots-Tag: noindex`.
+- **Zurücksetzen:** Die Beispieldaten rechnen vom Tag ihrer Anlage aus und veralten. Deshalb jede Nacht eine zweite Installation mit
+  leerer Datenbank und leerem Datenordner starten, `/api/ready` und `/demo` prüfen und dann umschalten. Belegbaum setzt sich
+  nicht selbst zurück, die Hinweiszeile kündigt es den Besuchern aber an.
+- **Systemmails:** keine `BELEGBAUM_SMTP_*`-Werte setzen.
 
 ## Last- und Performancetest
 

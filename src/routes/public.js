@@ -8,6 +8,7 @@ const { discountOffer } = require('../cashDiscount');
 const { acceptQuote, getInvoiceForEinvoice } = require('../documents');
 const { publicCompany, publicClient, customerDocument, customerItem } = require('../redact');
 const { rateLimit, limitKeyIp, contentDisposition } = require('../http');
+const demoMode = require('../demoMode');
 const router = express.Router();
 
 const companyFor = (companyId) => db.get('SELECT * FROM companies WHERE id=?', companyId);
@@ -37,7 +38,7 @@ router.get('/track/:token.gif', async (req, res) => {
   res.set({ 'Content-Type': 'image/gif', 'Cache-Control': 'no-store, max-age=0', 'X-Content-Type-Options': 'nosniff' });
   const token = String(req.params.token || '');
   // When the limit is exceeded, still deliver the image but stop counting.
-  if (TRACK_TOKEN.test(token) && trackLimiter.check(limitKeyIp(req)).allowed) {
+  if (!demoMode.enabled() && TRACK_TOKEN.test(token) && trackLimiter.check(limitKeyIp(req)).allowed) {
     await db.run(
       `UPDATE email_log SET opened_at = COALESCE(opened_at, now()), open_count = LEAST(open_count + 1, ?)
        WHERE tracking_token = ?`,
@@ -54,7 +55,7 @@ router.get('/invoice/:token', async (req, res) => {
   const company = await companyFor(inv.company_id);
   const client = await db.get('SELECT * FROM clients WHERE id=?', inv.client_id);
   const items = await db.all('SELECT * FROM invoice_items WHERE invoice_id=? ORDER BY sort_order', inv.id);
-  if (inv.status === 'sent') {
+  if (inv.status === 'sent' && !demoMode.enabled()) {
     // conditional: do not overwrite a parallel cancellation or the like
     await db.run(`UPDATE invoices SET status='viewed' WHERE id=? AND status='sent'`, inv.id);
   }
@@ -84,7 +85,7 @@ router.get('/quote/:token', async (req, res) => {
   const company = await companyFor(q.company_id);
   const client = await db.get('SELECT * FROM clients WHERE id=?', q.client_id);
   const items = await db.all('SELECT * FROM quote_items WHERE quote_id=? ORDER BY sort_order', q.id);
-  if (q.status === 'sent') await db.run(`UPDATE quotes SET status='viewed' WHERE id=? AND status='sent'`, q.id);
+  if (q.status === 'sent' && !demoMode.enabled()) await db.run(`UPDATE quotes SET status='viewed' WHERE id=? AND status='sent'`, q.id);
   res.json({ data: { quote: customerDocument(q), company: publicCompany(company), client: publicClient(client), items: items.map(customerItem) } });
 });
 

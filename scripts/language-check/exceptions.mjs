@@ -126,7 +126,7 @@ export const exceptions = [
     reason: 'labels that the API returns and the interface translates',
   },
   {
-    files: ['src/seed.js', 'src/routes/onboard.js', 'src/routes/settings.js', 'src/routes/companies.js', 'src/auth.js', 'src/commonPasswords.js'],
+    files: ['src/seed.js', 'src/demoMode.js', 'src/routes/onboard.js', 'src/routes/settings.js', 'src/routes/companies.js', 'src/auth.js', 'src/commonPasswords.js'],
     kinds: ['string'],
     reason: 'demo data, default texts of a new company, the sample document, and German passwords to reject',
   },
@@ -226,6 +226,11 @@ export const exceptions = [
     files: ['docker-compose.yml', 'scripts/docker-db-init.sh'],
     words: ['datenbank', 'selbst'],
     reason: 'point to the German guides docs/selbst-hosten.md and docs/betrieb.md',
+  },
+  {
+    files: ['public/js/instance.js'],
+    words: ['schnellstart', 'mit'],
+    reason: 'address of a heading in README.de.md',
   },
   {
     files: ['public/js/views/archive.js', 'scripts/smoke.sh', 'src/openapi.js'],

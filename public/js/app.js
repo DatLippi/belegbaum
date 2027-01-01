@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { mountNotice, mountFeedbackMenuItem } from './instance.js';
+import { mountNotice, mountFeedbackMenuItem, loadInstance, isDemo, setDemo, renderDemoEnded } from './instance.js';
 import { $, $$, html, toast, icon, labelStackTables, wireDrawer, closeDrawer, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, initDemoButtons } from './onboard.js';
@@ -136,6 +136,18 @@ function ctx() {
   };
 }
 
+/** Sign-in page; the public demo has none. @param {string} [locale] language of a demo session that has ended */
+function renderSignIn(locale) {
+  if (isDemo()) renderDemoEnded(app, locale);
+  else renderAuth(app, onAuthSuccess);
+}
+
+/** Save language or look: in the profile, in the public demo only for this session. @param {{ locale?: string, look?: string }} change */
+const savePreference = (change) => (isDemo() ? api.post('/demo/preferences', change) : api.put('/settings/profile', change));
+
+/** Pages for entering data and for an account of one's own: the public demo leaves them out of the menu. */
+const NOT_IN_DEMO = ['/tutorial', '/settings'];
+
 const isPortalPath = (path) => path === '/portal' || path.startsWith('/portal/');
 
 /** Area per group of the navigation and per first path segment. */
@@ -213,7 +225,7 @@ async function route() {
   }
 
   if (!state.user) {
-    renderAuth(app, onAuthSuccess);
+    renderSignIn();
     return;
   }
 
@@ -270,7 +282,7 @@ async function route() {
 
 /** Navigation without menu items that lack a read right or are switched off in the settings; empty groups are dropped. */
 function visibleNav() {
-  const items = NAV.filter((item) => item.groupKey || (canRead(item.module) && (!item.setting || state.company?.[item.setting])));
+  const items = NAV.filter((item) => item.groupKey || (!(isDemo() && NOT_IN_DEMO.includes(item.path)) && canRead(item.module) && (!item.setting || state.company?.[item.setting])));
   return items.filter((item, i) => !item.groupKey || (items[i + 1] && !items[i + 1].groupKey));
 }
 
@@ -426,6 +438,8 @@ const navHtml = () => html`${visibleNav().map((item) =>
 
 function renderShell() {
   const look = normalizeLook(state.user?.look);
+  const demo = isDemo();
+  mountNotice(); // again after a change of language
   app.innerHTML = html`
     <div class="layout">
       <aside class="sidebar" id="sidebar">
@@ -448,8 +462,8 @@ function renderShell() {
             <div class="dropdown" id="help-dropdown">
               <button class="btn ghost icon-btn" id="help-btn" data-menu-toggle aria-expanded="false" aria-label="${at('app.topbar.help')}">${icon('help')}</button>
               <div class="dropdown-menu" id="help-menu">
-                <a class="dropdown-item help-context" id="help-context" href="#/tutorial" hidden></a>
-                <a class="dropdown-item" href="#/tutorial">${icon('map')} ${at('tutorial.help.tutorial')}</a>
+                ${demo ? '' : html`<a class="dropdown-item help-context" id="help-context" href="#/tutorial" hidden></a>
+                <a class="dropdown-item" href="#/tutorial">${icon('map')} ${at('tutorial.help.tutorial')}</a>`}
                 <a class="dropdown-item" href="${GUIDE_URL}" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.help.guide')}</a>
               </div>
             </div>
@@ -464,7 +478,7 @@ function renderShell() {
                   <span class="muted">${state.user?.email || ''}</span>
                   <span class="muted">${state.company?.name || ''}</span>
                 </div>
-                <a class="dropdown-item" href="#/settings?tab=account">${icon('user')} ${at('tutorial.menu.account')}</a>
+                ${demo ? '' : html`<a class="dropdown-item" href="#/settings?tab=account">${icon('user')} ${at('tutorial.menu.account')}</a>`}
                 <div class="user-menu-row">
                   <span class="user-menu-label">${at('tutorial.menu.language')}</span>
                   <div class="seg" role="group" aria-label="${at('tutorial.menu.language')}">
@@ -477,9 +491,9 @@ function renderShell() {
                     ${LOOKS.map((l) => html`<button data-look="${l}" class="${l === look ? 'active' : ''}" aria-pressed="${l === look ? 'true' : 'false'}">${at(`tutorial.menu.look_${l}`)}</button>`)}
                   </div>
                 </div>
-                <a class="dropdown-item" href="#/portal">${icon('clients')} ${at('tutorial.menu.portal')}</a>
+                ${demo ? '' : html`<a class="dropdown-item" href="#/portal">${icon('clients')} ${at('tutorial.menu.portal')}</a>`}
                 <a class="dropdown-item" href="/docs" target="_blank" rel="noopener">${icon('external-link')} ${at('tutorial.menu.api_docs')}</a>
-                <button class="dropdown-item" id="logout">${icon('logout')} ${at('tutorial.menu.logout')}</button>
+                ${demo ? '' : html`<button class="dropdown-item" id="logout">${icon('logout')} ${at('tutorial.menu.logout')}</button>`}
               </div>
             </div>
           </div>
@@ -511,14 +525,15 @@ function renderShell() {
   $$('#user-menu [data-look]', app).forEach((b) => {
     b.onclick = () => changeLook(b.dataset.look);
   });
-  $('#logout', app).onclick = async () => {
+  const logout = $('#logout', app);
+  if (logout) logout.onclick = async () => {
     await api.post('/auth/logout');
     endGuide();
     state.user = null;
     state.company = null;
     document.getElementById('guide-pill')?.remove();
     location.hash = '#/dashboard';
-    renderAuth(app, onAuthSuccess);
+    renderSignIn();
   };
   updateTutorialBadge(true);
 }
@@ -533,7 +548,7 @@ async function changeLook(value) {
   });
   savingLook = true; // saves only the look, not the input of the page
   try {
-    await api.put('/settings/profile', { look });
+    await savePreference({ look });
     if (state.user) state.user.look = look;
   } catch (e) {
     toast(e.message, 'error');
@@ -548,7 +563,7 @@ async function changeLocale(value) {
   const locale = setAdminLocale(value);
   document.title = at('app.doc_title');
   try {
-    await api.put('/settings/profile', { locale });
+    await savePreference({ locale });
     if (state.user) state.user.locale = locale;
   } catch (e) {
     toast(at('app.toast.language_failed', { message: e.message }), 'error');
@@ -572,6 +587,7 @@ function onAuthSuccess() {
  * @param {number | string} userId
  */
 async function startOnboarding(userId) {
+  if (isDemo()) return;
   await loadOnboardStatus(userId);
   if (seenWelcome()) {
     initCoreTooltips();
@@ -586,6 +602,7 @@ async function startOnboarding(userId) {
 }
 
 function setSession(user, company, me = {}) {
+  if (me.demo) setDemo();
   state.user = user;
   state.company = company;
   state.role = me.role || null;
@@ -630,7 +647,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('belegbaum:unauthorized', () => {
   if (state.user) {
     state.user = null;
-    renderAuth(app, onAuthSuccess);
+    renderSignIn(getAdminLocale());
   }
 });
 
@@ -685,7 +702,10 @@ window.addEventListener('belegbaum:unauthorized', () => {
     // optional=1: without a sign-in the answer is `{ user: null }` instead of a 401 error
     const res = await api.get('/auth/me?optional=1');
     if (!res.user) {
-      renderAuth(app, onAuthSuccess);
+      await loadInstance();
+      // First visit to the public demo; `?demo`: the browser has just been there and did not keep the session
+      if (isDemo() && !new URLSearchParams(location.search).has('demo')) location.replace('/demo');
+      else renderSignIn();
       return;
     }
     setSession(res.user, res.company, res);
@@ -695,7 +715,7 @@ window.addEventListener('belegbaum:unauthorized', () => {
   } catch (e) {
     // Only "not signed in" leads to the sign-in; overload or a server error do not end a valid session
     if (!e.status || e.status === 401) {
-      renderAuth(app, onAuthSuccess);
+      renderSignIn();
       return;
     }
     app.innerHTML = html`<div class="auth-wrap"><div class="auth-card"><h2>${at('app.error.title')}</h2>

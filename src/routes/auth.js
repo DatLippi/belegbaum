@@ -356,6 +356,7 @@ router.get('/me', (req, res, next) => (req.query.optional === '1' ? optionalAuth
     locale: req.user.locale || 'de',
     role: req.companyRole,
     permissions: req.permissions,
+    ...(require('../demoMode').enabled() ? { demo: true } : {}),
   });
 });
 
