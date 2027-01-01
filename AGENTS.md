@@ -146,6 +146,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 13. New router: create `src/routes/<name>.js`, mount it in `src/server.js` with `requireModule('<modul>')` (one-line
     format) **and** document it in `src/openapi.js`.
     *Reason:* `test/openapi.test.js` enforces the documentation — otherwise `npm test` fails.
+13a. A GET handler never writes to the database; where it has to (status "viewed", tracking pixel), it asks `demoMode.enabled()` first. Every other
+    method is refused in the public demo (`src/demoMode.js`); a POST that only reads goes into `READING_POSTS` and into `ALLOWED` of
+    `test/integration/http-demo-mode.integration.test.js`, with its reason.
+    *Reason:* in the demo, strangers use the API without an account; the test calls every endpoint and compares the database before and after.
 14. Check rights only via `req.can()`, never via `req.companyRole` alone; endpoints that act beyond their own module are
     secured with `assertCan(req, modul, aktion)`. API tokens act with the minimum of the creator's and the token's rights
     (`api_tokens.scopes`). Instance functions (backups, monitoring) only behind `requireInstanceAdmin`, never via an API

@@ -2852,6 +2852,16 @@ paths['/api/settings/run-jobs'] = {
 };
 
 /* --- Onboarding --- */
+paths['/api/demo/preferences'] = {
+  post: {
+    tags: ['Onboarding'],
+    summary: 'Language and look of the visitor, only for this session (only in the public demo, BELEGBAUM_DEMO_MODE)',
+    requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { locale: { type: 'string', enum: ['de', 'en'] }, look: { type: 'string', enum: ['leitsystem', 'klassisch'] } } } } } },
+    responses: {
+      200: out('OK, new session cookie', { type: 'object', properties: { data: { type: 'object', properties: { locale: { type: 'string' }, look: { type: 'string' } } } } }),
+    },
+  },
+};
 paths['/api/onboard/status'] = {
   get: {
     tags: ['Onboarding'],

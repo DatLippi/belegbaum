@@ -5,6 +5,7 @@
 // user the steps ticked off by hand (only steps without a data rule). New companies first see a short track
 // "Deine erste Rechnung" (MISSION); the chapters lie collapsed below it.
 import { api } from '../api.js';
+import { isDemo } from '../instance.js';
 import { $, $$, html, icon, confirmDialog, money, date, statusBadge } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/tutorial.js';
@@ -21,6 +22,7 @@ const hiddenKey = () => `bb-tutorial:sidebar-hidden:v1:${window.__belegbaum?.use
 
 /** Has the user removed the tutorial from the sidebar? (help menu and dashboard still lead there) */
 export function sidebarHidden() {
+  if (isDemo()) return true;
   try {
     return localStorage.getItem(hiddenKey()) === '1';
   } catch (_) {
@@ -129,6 +131,7 @@ const mission = (facts, manual, can) => missionState(CHAPTERS, MISSION, facts, m
  * @param {(mod: string, level?: string) => boolean} can
  */
 export async function tutorialSummary(can) {
+  if (isDemo()) return null; // its steps enter data, which the demo does not allow
   const facts = lastFacts ?? (await loadFacts());
   if (!facts) return null;
   const manual = loadManual();

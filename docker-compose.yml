@@ -84,6 +84,10 @@ services:
       # Offline mode (1 = no outgoing connections) and notice line at the bottom of the interface
       - BELEGBAUM_OFFLINE=${BELEGBAUM_OFFLINE:-}
       - BELEGBAUM_NOTICE=${BELEGBAUM_NOTICE:-${BELEGBAUM_HINWEIS:-}}
+      # Public demo without sign-in, only with a new, empty database (docs/betrieb.md)
+      - BELEGBAUM_DEMO_MODE=${BELEGBAUM_DEMO_MODE:-}
+      - BELEGBAUM_DEMO_IMPRINT_URL=${BELEGBAUM_DEMO_IMPRINT_URL:-}
+      - BELEGBAUM_DEMO_PRIVACY_URL=${BELEGBAUM_DEMO_PRIVACY_URL:-}
       - SENTRY_DSN=${SENTRY_DSN:-}
     volumes:
       # Attachments + backups survive rebuilds (also keep copies of the backups elsewhere!)

@@ -9,6 +9,7 @@ const { openText } = require('./secretBox');
 const permissions = require('./permissions');
 const { normalizeEmail } = require('./utils');
 const { setCookie, readCookie } = require('./sessionCookies');
+const demoMode = require('./demoMode');
 
 const JWT_SECRET = process.env.BELEGBAUM_SECRET || 'belegbaum-dev-secret-change-me';
 const COOKIE = 'belegbaum_token';
@@ -167,6 +168,7 @@ async function resolveCompany(userId, requested) {
  */
 async function sessionUser(t) {
   const payload = /** @type {any} */ (jwt.verify(t, JWT_SECRET, { algorithms: ['HS256'] }));
+  if (!demoMode.sessionFits(payload)) return { error: 'Session expired' };
   const row = await db.get('SELECT id, email, name, locale, look, totp_enabled, created_at, token_version FROM users WHERE id = ?', payload.uid);
   if (!row) return { error: 'User not found' };
   const { token_version: tokenVersion, ...user } = row;
@@ -175,7 +177,7 @@ async function sessionUser(t) {
   if (await require('./sessions').isRevoked(payload.jti)) return { error: 'Session expired' };
   // Access token of the mobile app: the matching app session must still be active (device signed out/blocked)
   if (payload.sid != null && !(await require('./appSessions').isActive(payload.sid, user.id))) return { error: 'Session expired' };
-  return { user, appSessionId: payload.sid != null ? Number(payload.sid) : null };
+  return { user: demoMode.asVisitor(user, payload), appSessionId: payload.sid != null ? Number(payload.sid) : null };
 }
 
 /**
@@ -376,6 +378,7 @@ function instanceAdminEmails() {
  * Is self-registration allowed? Can be switched off with `BELEGBAUM_REGISTRATION=closed`; default: open (as before).
  */
 function registrationOpen() {
+  if (demoMode.enabled()) return false;
   return !['closed', '0', 'false', 'off'].includes(String(process.env.BELEGBAUM_REGISTRATION || '').trim().toLowerCase());
 }
 
@@ -397,7 +400,7 @@ async function demoAccountExists() {
 }
 
 async function setupPending() {
-  if (registrationOpen() || !setupCode()) return false;
+  if (demoMode.enabled() || registrationOpen() || !setupCode()) return false;
   return !(await db.get('SELECT id FROM users LIMIT 1'));
 }
 
@@ -420,7 +423,8 @@ function isAdminEmail(email) {
  * upper/lower case does not count.
  */
 async function isInstanceAdmin(user) {
-  if (!user || !user.id) return false;
+  // Backups contain the whole database: nobody gets at them in the public demo
+  if (!user || !user.id || demoMode.enabled()) return false;
   const emails = instanceAdminEmails();
   if (emails.length) return emails.includes(String(user.email || ''));
   const first = await db.get('SELECT id, email FROM users ORDER BY id LIMIT 1');
@@ -451,6 +455,7 @@ async function requireInstanceAdmin(req, res, next) {
 
 module.exports = {
   requireAuth,
+  sessionUser,
   optionalAuth,
   revokeSession,
   requireSession,

@@ -114,6 +114,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
   `skipped`. Wer bei einer Ausgabe `amount` oder `currency` ändert, schickt `base_amount` mit, sonst wird es geleert.
 - **Fehler** antworten mit `{ "error": "…" }` und passendem Status. Serverfehler (5xx) nennen nur eine `request_id`;
   die Details stehen im Fehlerprotokoll. Die Sprache der Meldungen folgt `X-UI-Locale` bzw. der Kontosprache.
+- **Vorführung** (`BELEGBAUM_DEMO_MODE=1`): Schreibende Anfragen enden mit 403 und `demo: true`. `GET /api/instance` meldet `demo_mode`.
 - **423 Locked:** Der Vorgang fällt in eine gesperrte Periode.
 - **409 Conflict:** Dublette (etwa eine schon empfangene E-Rechnung) oder ein Änderungskonflikt. Wer `If-Match` bzw.
   `expected_updated_at` mit dem zuletzt gelesenen `updated_at` sendet, bekommt bei fremder Änderung 409 mit

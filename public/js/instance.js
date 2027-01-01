@@ -5,7 +5,7 @@
 // event `belegbaum:blocked`, and the pop-up opens here (text from BELEGBAUM_BLOCKED_TEXT).
 import { api, uiLocale } from './api.js';
 import { html, icon, toast, openModal } from './ui.js';
-import { at } from './i18n/admin.js';
+import { at, getAdminLocale } from './i18n/admin.js';
 import './i18n/locales/instance.js';
 
 /** Answers by interface language: the text of the pop-up comes in the language of the request. @type {Map<string, Promise<any>>} */
@@ -18,11 +18,19 @@ export function loadInstance() {
   if (!info) {
     info = fetch('/api/instance', { credentials: 'same-origin', headers: { 'X-UI-Locale': locale } })
       .then((r) => (r.ok ? r.json() : {}))
+      .then((/** @type {any} */ data) => {
+        if (data.demo_mode) demo = true;
+        return data;
+      })
       .catch(() => ({}));
     cached.set(locale, info);
   }
   return info;
 }
+
+/** Public demo (BELEGBAUM_DEMO_MODE)? Known after the first `loadInstance()`, which the page start waits for. */
+let demo = false;
+export const isDemo = () => demo;
 
 /** Ask again next time, e.g. after the first passkey has been added or the last one removed. */
 export const forgetInstance = () => cached.clear();
@@ -41,16 +49,47 @@ export async function showBlocked(text = '') {
 
 window.addEventListener('belegbaum:blocked', (e) => showBlocked(/** @type {CustomEvent} */ (e).detail || ''));
 
-/** Notice line at the bottom (BELEGBAUM_NOTICE), independent of sign-in and view. */
+/** Quick start in the README, in the language of the interface. */
+const INSTALL_URL = {
+  de: 'https://github.com/DatLippi/belegbaum/blob/main/README.de.md#schnellstart-mit-docker',
+  en: 'https://github.com/DatLippi/belegbaum#quick-start-with-docker',
+};
+
+/** Text of the demo with the way back to the project and the links of the operator. @param {{ imprint?: string, privacy?: string }} links */
+const demoNotice = (links = {}) => html`<span class="notice-text">${at('instance.demo.notice')}</span>
+  <span class="notice-links"><a href="${INSTALL_URL[getAdminLocale()] || INSTALL_URL.en}" target="_blank" rel="noopener">${at('instance.demo.install')}</a>
+  ${links.imprint ? html`<a href="${links.imprint}" target="_blank" rel="noopener">${at('instance.demo.imprint')}</a>` : ''}
+  ${links.privacy ? html`<a href="${links.privacy}" target="_blank" rel="noopener">${at('instance.demo.privacy')}</a>` : ''}</span>`;
+
+/**
+ * Notice line at the bottom (BELEGBAUM_NOTICE, or the text of the demo), independent of sign-in and view. Call it again after
+ * the language has changed.
+ */
 export async function mountNotice() {
-  const { notice } = await loadInstance();
-  if (!notice || document.getElementById('instance-notice')) return;
-  const bar = document.createElement('div');
-  bar.id = 'instance-notice';
-  bar.setAttribute('role', 'note');
-  bar.textContent = notice;
-  document.body.appendChild(bar);
-  document.body.classList.add('has-instance-notice');
+  const { notice, demo_mode: demoMode, demo_links: links } = await loadInstance();
+  if (!notice && !demoMode) return;
+  let bar = document.getElementById('instance-notice');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'instance-notice';
+    bar.setAttribute('role', 'note');
+    document.body.appendChild(bar);
+    document.body.classList.add('has-instance-notice');
+    // The line wraps on narrow screens: page, menu and messages keep as much room as it really takes
+    const line = bar;
+    new ResizeObserver(() => document.body.style.setProperty('--notice-height', `${Math.ceil(line.getBoundingClientRect().height)}px`)).observe(line);
+  }
+  if (demoMode) bar.innerHTML = String(demoNotice(links));
+  else bar.textContent = notice;
+}
+
+/** Instead of the sign-in, which the demo does not have: the session has expired or the browser accepts no cookies. @param {HTMLElement} root */
+export function renderDemoEnded(root) {
+  mountNotice();
+  root.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
+    <h2>${at('instance.demo.ended')}</h2>
+    <p class="muted">${at('instance.demo.cookie')}</p>
+    <a class="btn primary" href="/demo?lang=${getAdminLocale()}">${at('instance.demo.reopen')}</a></div></div>`);
 }
 
 /**

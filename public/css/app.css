@@ -758,10 +758,19 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
   padding: 6px 16px; text-align: center; font-size: 13px; line-height: 1.4;
   background: var(--sidebar); color: var(--sidebar-text); border-top: 1px solid var(--sidebar-line);
 }
-body.has-instance-notice { padding-bottom: 34px; }
-body.has-instance-notice .sidebar { bottom: 34px; }
-body.has-instance-notice #toast-root { bottom: 54px; }
-@media print { #instance-notice { display: none; } body.has-instance-notice { padding-bottom: 0; } }
+#instance-notice .notice-text { margin-inline-end: 14px; }
+#instance-notice .notice-links { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; }
+#instance-notice a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+#instance-notice a:hover { text-decoration-thickness: 2px; }
+#instance-notice a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 600px) { #instance-notice .notice-text { display: block; margin-inline-end: 0; } }
+/* --notice-height: measured height of the line (public/js/instance.js), which wraps on narrow screens */
+/* On #app, not on body: body is only as high as the window, so its padding adds nothing below a longer page */
+body.has-instance-notice #app { padding-bottom: var(--notice-height, 34px); }
+body.has-instance-notice .sidebar { bottom: var(--notice-height, 34px); }
+body.has-instance-notice .guide-pill { bottom: calc(var(--notice-height, 34px) + 16px); }
+body.has-instance-notice #toast-root { bottom: calc(var(--notice-height, 34px) + 20px); }
+@media print { #instance-notice { display: none; } body.has-instance-notice #app { padding-bottom: 0; } }
 
 /* ---------- Onboarding: Empty States 2.0 ---------- */
 .empty {

@@ -62,7 +62,7 @@ async function startupWarnings() {
 
   // Without BELEGBAUM_ADMIN_EMAILS the first user is instance admin (backups/restore of all tenants) – on a
   // demo instance that is the account with the publicly known password.
-  if (!admins.length) {
+  if (!admins.length && !require('./demoMode').enabled()) {
     const first = await db.get('SELECT email FROM users ORDER BY id LIMIT 1');
     if (first) {
       warnings.push(

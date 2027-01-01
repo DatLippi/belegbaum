@@ -205,7 +205,20 @@ async function run() {
     );
   }
 
-  const user = await register(DEMO_EMAIL, DEMO_PASSWORD, 'Max Mustermann');
+  await createDemoCompany(await register(DEMO_EMAIL, DEMO_PASSWORD, 'Max Mustermann'));
+
+  console.log('\n  Demo data created!');
+  console.log('  ─────────────────────────────');
+  console.log(`  Email:    ${DEMO_EMAIL}`);
+  console.log(`  Password: ${DEMO_PASSWORD}\n`);
+}
+
+/**
+ * Fills the company of a freshly registered account with the sample business: one year of documents. Also used by the demo mode
+ * (src/demoMode.js), whose account has no password.
+ * @param {{ id: number }} user
+ */
+async function createDemoCompany(user) {
   await db.run(
     `UPDATE companies SET name=?, email=?, phone=?, website=?, address1=?, city=?, postal_code=?, country=?,
       vat_number=?, currency=?, invoice_terms=?, invoice_footer=?, tax_number=?, bank_details=?, zugferd=true, dunning_enabled=true WHERE user_id=?`,
@@ -445,11 +458,7 @@ async function run() {
     due_days: 14,
     items: lineItems([['care', 3, 'Wartung für drei Monate']]),
   });
-
-  console.log('\n  Demo data created!');
-  console.log('  ─────────────────────────────');
-  console.log(`  Email:    ${DEMO_EMAIL}`);
-  console.log(`  Password: ${DEMO_PASSWORD}\n`);
+  return company;
 }
 
 if (require.main === module) {
@@ -461,4 +470,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { productionRefusal, forceResetRefusal, daysFromNow, workdayFromNow, numberInYear, demoExpenses, DEMO_CLIENTS, DEMO_PRODUCTS, DEMO_INVOICES };
+module.exports = { createDemoCompany, productionRefusal, forceResetRefusal, daysFromNow, workdayFromNow, numberInYear, demoExpenses, DEMO_CLIENTS, DEMO_PRODUCTS, DEMO_INVOICES };

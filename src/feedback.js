@@ -24,6 +24,7 @@ const KINDS = ['bug', 'stoert', 'idee'];
 
 /** `{ mode: 'intern' }`, `{ mode: 'link', url }` or `{ mode: 'aus' }`. @param {NodeJS.ProcessEnv} [env] */
 function target(env = process.env) {
+  if (require('./demoMode').enabled(env)) return { mode: 'aus' };
   const v = readEnv('BELEGBAUM_FEEDBACK', env).trim();
   if (!v || v.toLowerCase() === 'internal') return { mode: 'intern' };
   if (['off', '0', 'false'].includes(v.toLowerCase())) return { mode: 'aus' };
