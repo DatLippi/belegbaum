@@ -6,6 +6,7 @@
 import { api, uiLocale } from './api.js';
 import { html, icon, toast, openModal } from './ui.js';
 import { at, getAdminLocale } from './i18n/admin.js';
+import { PROJECT_ISSUES_URL, recipientText } from './feedbackTarget.js';
 import './i18n/locales/instance.js';
 
 /** Answers by interface language: the text of the pop-up comes in the language of the request. @type {Map<string, Promise<any>>} */
@@ -112,16 +113,18 @@ export async function mountFeedbackMenuItem(menu) {
     /** @type {HTMLAnchorElement} */ (item).target = '_blank';
     /** @type {HTMLAnchorElement} */ (item).rel = 'noopener';
   } else {
-    item.onclick = openFeedback;
+    item.onclick = () => openFeedback(feedback);
   }
   menu.appendChild(item);
 }
 
-function openFeedback() {
+/** @param {{ recipient?: string }} feedback */
+function openFeedback(feedback) {
   const page = location.hash || '#/';
   const modal = openModal({
     title: at('instance.feedback.title'),
     bodyHtml: html`<form id="feedback-form">
+      <p style="margin-top:0">${at(...recipientText(feedback, location.host))}</p>
       <div class="field"><label>${at('instance.feedback.kind')}</label>
         <select name="kind">
           <option value="bug">${at('instance.feedback.kind.bug')}</option>
@@ -131,7 +134,9 @@ function openFeedback() {
       <div class="field"><label>${at('instance.feedback.message')}</label>
         <textarea name="message" rows="6" maxlength="5000" required placeholder="${at('instance.feedback.message_ph')}"></textarea></div>
       <p class="muted" style="font-size:12px">${at('instance.feedback.page_hint')}</p>
-    </form>`,
+    </form>
+    <p class="muted" style="font-size:13px;margin-bottom:0">${at('instance.feedback.public')}
+      <a href="${PROJECT_ISSUES_URL}" target="_blank" rel="noopener noreferrer">${at('instance.feedback.public_link')}</a></p>`,
     footerHtml: html`<button class="btn" data-cancel>${at('instance.feedback.cancel')}</button>
       <button class="btn primary" data-send>${at('instance.feedback.send')}</button>`,
   });

@@ -119,9 +119,11 @@ entfernst du dann aus der Vorlage. Ist der Port weiter offen, lass das Feld leer
 ## Weitere Einstellungen
 
 Alle Einstellungen stehen unter [Betrieb](betrieb.md#umgebungsvariablen), zum Beispiel der Mailserver für „Passwort vergessen“.
-Auf Synology trägst du sie zusätzlich in `.env` ein und erstellst das Projekt neu. Auf Unraid fügst du sie in der Vorlage mit
-**Add another Path, Port, Variable** hinzu. In Coolify ergänzt du beim Dienst `belegbaum` in der `compose.yml` je eine Zeile unter
-`environment`.
+Auf Synology trägst du sie zusätzlich in `.env` ein und erstellst das Projekt neu. Auf Unraid stehen die Felder für den Mailserver
+unter den erweiterten Einstellungen, alles andere fügst du mit **Add another Path, Port, Variable** hinzu. In Coolify füllst du
+die Werte `BELEGBAUM_SMTP_…` unter **Environment Variables** aus; für alles andere ergänzt du beim Dienst `belegbaum` in der
+`compose.yml` je eine Zeile unter `environment`. Wer Belegbaum mit einer älteren Vorlage eingerichtet hat, fügt auch die Werte für
+den Mailserver so hinzu.
 
 ## Sicherung
 

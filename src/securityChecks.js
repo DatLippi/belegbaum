@@ -26,6 +26,11 @@ async function startupWarnings() {
     warnings.push(`BELEGBAUM_TIMEZONE: “${tz}” is not a valid time zone – ${DEFAULT_TIMEZONE} applies. Use an IANA name such as Europe/Vienna.`);
   }
 
+  const mail = require('./accountVerify');
+  if (mail.systemMailConfigured() && !mail.systemMailSender()) {
+    warnings.push('BELEGBAUM_SMTP_HOST without a sender address – mail servers refuse such mails. Set BELEGBAUM_SMTP_FROM.');
+  }
+
   // Push: FCM credentials that are set but unusable silently switch push off – that should be noticed
   const pushProblem = require('./push').configProblem();
   if (pushProblem) warnings.push(pushProblem);

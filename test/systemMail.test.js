@@ -47,3 +47,10 @@ test('systemMailConfigured: only with BELEGBAUM_SMTP_HOST', () => {
   assert.equal(systemMailConfigured({ BELEGBAUM_SMTP_HOST: '  ' }), false);
   assert.equal(systemMailConfigured({ BELEGBAUM_SMTP_HOST: 'mail.example.org' }), true);
 });
+
+test('systemMailSender: the sender set, otherwise the user if it is an address', () => {
+  const { systemMailSender } = require('../src/accountVerify');
+  assert.equal(systemMailSender({ BELEGBAUM_SMTP_FROM: 'a@example.org', BELEGBAUM_SMTP_USER: 'b@example.org' }), 'a@example.org');
+  assert.equal(systemMailSender({ BELEGBAUM_SMTP_FROM: '', BELEGBAUM_SMTP_USER: 'b@example.org' }), 'b@example.org');
+  assert.equal(systemMailSender({ BELEGBAUM_SMTP_USER: 'apikey' }), '');
+});

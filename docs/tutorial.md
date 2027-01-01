@@ -73,7 +73,8 @@ Die Suche findet Kunden, Rechnungen, Angebote und mehr: Begriff mit mindestens z
 Klassisch), Kundenportal, API-Dokumentation und Abmelden. Sprache und Optik gelten für dein Konto auf jedem Gerät.
 
 **Hilfe-Menü** (Fragezeichen): „Hilfe zu dieser Seite“ springt ins Tutorial-Kapitel, das die offene Seite erklärt.
-Darunter: das Tutorial und diese Anleitung. Die kurze Tour durch die Oberfläche und die Willkommensseite startest du unten
+Darunter: das Tutorial, diese Anleitung und **Feedback**. Der Dialog sagt dir, wer deine Nachricht liest, und führt für
+Fehler im Programm zu den öffentlichen Meldungen des Projekts auf GitHub. Die kurze Tour durch die Oberfläche und die Willkommensseite startest du unten
 auf der Tutorial-Seite.
 
 **Dashboard.** Vier Kennzahlen (Umsatz, offene Forderungen, Überfälliges, Ausgaben), der Verlauf der letzten zwölf

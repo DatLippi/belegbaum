@@ -23,6 +23,12 @@
   <Config Name="Trust the proxy" Target="BELEGBAUM_TRUST_PROXY" Default="" Mode="" Description="1 only if nothing but the reverse proxy can reach the port; Belegbaum then counts failed sign-ins per device" Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Backup interval" Target="BELEGBAUM_BACKUP_INTERVAL_H" Default="24" Mode="" Description="Hours between automatic backups" Type="Variable" Display="advanced" Required="true" Mask="false"/>
   <Config Name="Payment providers only in test mode" Target="BELEGBAUM_SANDBOX_ONLY" Default="1" Mode="" Description="Stripe and PayPal are experimental: 1 accepts only test keys and the sandbox" Type="Variable" Display="advanced" Required="true" Mask="false"/>
+  <Config Name="Mail server" Target="BELEGBAUM_SMTP_HOST" Default="" Mode="" Description="Mail server for &quot;forgot password&quot; and invitations; empty = off" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Mail server: port" Target="BELEGBAUM_SMTP_PORT" Default="" Mode="" Description="Empty = 587" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Mail server: TLS from the start" Target="BELEGBAUM_SMTP_SECURE" Default="" Mode="" Description="1 for port 465, otherwise empty" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Mail server: user" Target="BELEGBAUM_SMTP_USER" Default="" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Mail server: password" Target="BELEGBAUM_SMTP_PASS" Default="" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Mail server: sender address" Target="BELEGBAUM_SMTP_FROM" Default="" Mode="" Description="Required if the user is not a mail address" Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="Database host" Target="PGHOST" Default="belegbaum-db" Mode="" Description="Name of the database container" Type="Variable" Display="advanced" Required="true" Mask="false"/>
   <Config Name="Database" Target="PGDATABASE" Default="belegbaum" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>
   <Config Name="Database role" Target="PGUSER" Default="belegbaum_app" Mode="" Description="Do not change" Type="Variable" Display="advanced" Required="true" Mask="false"/>

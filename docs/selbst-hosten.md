@@ -109,6 +109,7 @@ deploy/belegbaum-host start <name>      # starten
 Der Eintrag „Feedback“ im Hilfe-Menü nimmt Fehler, Störendes und Ideen auf, samt der Seite, auf der die Person gerade war.
 `BELEGBAUM_FEEDBACK` in `instanz.env` legt fest, wohin das geht: `internal` (Standard, bleibt in der Instanz),
 eine https-Adresse (z. B. die Issue-Seite des Projekts auf GitHub; der Knopf öffnet sie) oder `off`.
+Der Dialog nennt als Empfänger, wer die Instanz betreibt; mit `BELEGBAUM_FEEDBACK_NAME=Muster GmbH` steht dort dieser Name.
 
 Per Mail benachrichtigt: Läuft auf dem Server ein eigener Mailserver, legt man einmal `/srv/belegbaum/systemmail.env`
 an (nur root lesbar), etwa
