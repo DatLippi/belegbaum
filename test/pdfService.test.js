@@ -163,3 +163,13 @@ test('createPdfCache: errors are not cached, at most max entries', async () => {
   await cached('z', build('z-neu'));
   assert.equal(builds, before + 1);
 });
+
+test('credit note: the PDF names the invoice it corrects, not as an order number', async () => {
+  const { buildPdfBuffer } = require('../src/pdf');
+  const { pdfLayout } = require('./helpers/pdfLayout');
+  const record = { number: 'GS-1', invoice_type: 'credit', invoice_date: '2027-01-02', po_number: 'RE-1', credit_for: { number: 'RE-1', invoice_date: '2027-01-01' }, items: [] };
+  const text = async (r) => pdfLayout(await buildPdfBuffer(toDocShape(r, 'invoice'), { company: { name: 'Muster GmbH' }, client: {}, items: [], compress: false })).flat().map((t) => t.text).join('');
+  assert.match(await text(record), /Rechnung RE-1 vom 01\.01\.2027/);
+  assert.doesNotMatch(await text(record), /Bestellnr/);
+  assert.match(await text({ ...record, po_number: 'B-7' }), /Bestellnr\.: B-7/);
+});

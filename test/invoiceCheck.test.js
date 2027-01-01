@@ -5,7 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const load = () => import(pathToFileURL(path.join(__dirname, '..', 'public/js/invoiceCheck.js')).href);
-const COMPANY = { address1: 'Weg 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE1', tax_number: '30/1' };
+const COMPANY = { name: 'Muster GmbH', address1: 'Weg 1', postal_code: '10115', city: 'Berlin', vat_number: 'DE1', tax_number: '30/1' };
 const INVOICE = { service_from: '2026-03-01', due_date: '2026-03-15', client: { address1: 'Gasse 2', postal_code: '20095', city: 'Hamburg' } };
 
 test('complete invoice: nothing is missing', async () => {
@@ -26,10 +26,10 @@ test('every empty detail is named, one by one and in the order of the document',
     assert.deepEqual(missingInvoiceDetails(INVOICE, { ...COMPANY, vat_number: empty, tax_number: empty }), ['company.tax']);
     assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty }, COMPANY), ['invoice.service_date']);
     assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty, is_deposit: true }, COMPANY), [], 'deposit: before the supply');
-    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty, is_deposit: true, tax_mode: 'intra_eu' }, COMPANY), ['invoice.service_date']);
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, service_from: empty, is_deposit: true, tax_mode: 'intra_eu', client: { ...INVOICE.client, vat_number: 'ATU12345678' } }, COMPANY), ['invoice.service_date']);
     assert.deepEqual(missingInvoiceDetails({ ...INVOICE, due_date: empty }, COMPANY), ['invoice.due_date']);
   }
-  assert.deepEqual(missingInvoiceDetails({}, {}), ['company.address', 'company.tax', 'client.address', 'invoice.service_date', 'invoice.due_date']);
+  assert.deepEqual(missingInvoiceDetails({}, {}), ['company.name', 'company.address', 'company.tax', 'client.address', 'invoice.service_date', 'invoice.due_date']);
 });
 
 test('due date: invoice date plus payment term, across month and year boundaries and the clock change', async () => {
@@ -44,4 +44,50 @@ test('due date: invoice date plus payment term, across month and year boundaries
   assert.equal(dueDateFor('2026-03-01', 7.9), '2026-03-08');
   for (const none of ['', null, undefined, -1, 'x']) assert.equal(dueDateFor('2026-03-01', none), '2026-03-15', `default for ${none}`);
   for (const bad of ['', null, undefined, '1.3.2026']) assert.equal(dueDateFor(bad, 14), '');
+});
+
+test('VAT IDs of both sides for EU supplies and for reverse charge abroad (§ 14a UStG)', async () => {
+  const { missingInvoiceDetails } = await load();
+  const company = { ...COMPANY, vat_number: '' };
+  const both = ['company.vat_id', 'client.vat_id'];
+  const abroad = { ...INVOICE, client: { ...INVOICE.client, country: 'Österreich' } };
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'intra_eu' }, company), both);
+  assert.deepEqual(missingInvoiceDetails({ ...abroad, tax_mode: 'reverse_charge' }, company), both);
+  for (const country of ['', 'DE', 'Deutschland']) {
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'reverse_charge', client: { ...INVOICE.client, country } }, company), [], `§ 13b within Germany: "${country}"`);
+  }
+  assert.deepEqual(missingInvoiceDetails({ ...abroad, tax_mode: 'reverse_charge', client: { ...abroad.client, vat_number: 'ATU12345678' } }, COMPANY), []);
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'intra_eu' }, { ...company, tax_number: '' }), ['company.tax', 'client.vat_id'], 'named only once');
+});
+
+test('items at 0 % need a reason unless the tax mode prints one', async () => {
+  const { missingInvoiceDetails } = await load();
+  const items = [{ tax_rate: 19, line_total: 10 }, { tax_rate: 0, line_total: 5 }];
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items }, COMPANY), ['invoice.exemption_reason']);
+  for (const field of ['notes', 'terms', 'footer']) assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items, [field]: 'Steuerfrei nach § 4 Nr. 21 UStG' }, COMPANY), []);
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items, tax_mode: 'export' }, COMPANY), []);
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items: [{ tax_rate: 0, line_total: 0 }] }, COMPANY), [], 'an item that costs nothing');
+});
+
+test('interface and server name the same details, and every code has its texts', async () => {
+  const ui = await load();
+  const server = require('../src/invoiceDetails');
+  const pick = (values) => (n) => values[n % values.length];
+  const seen = new Set();
+  for (let n = 0; n < 3 * 2 * 2 * 5 * 3 * 2 * 3 * 2; n++) {
+    let rest = n;
+    const next = (values) => { const v = pick(values)(rest); rest = Math.floor(rest / values.length); return v; };
+    const company = { ...COMPANY, small_business: n % 11 === 0, name: next(['Muster GmbH', 'Meine Firma', '']), vat_number: next(['DE1', '']), tax_number: next(['30/1', ' ']) };
+    const invoice = {
+      ...INVOICE, tax_mode: next(['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business']), is_deposit: next([0, 1]),
+      client: next([{}, { ...INVOICE.client, country: 'Frankreich' }, { ...INVOICE.client, country: 'germany', vat_number: 'DE2' }]),
+      service_from: next(['2026-03-01', null]), notes: next(['', 'Grund', null]), due_date: n % 7 ? '2026-03-15' : null, tax_total: 1, items: [{ tax_rate: 0, line_total: 1 }],
+    };
+    const codes = server.missingInvoiceDetails(invoice, company);
+    assert.deepEqual(ui.missingInvoiceDetails(invoice, company), codes, JSON.stringify({ invoice, company }));
+    codes.forEach((c) => seen.add(c));
+  }
+  assert.deepEqual([...seen, 'company.address'].sort(), [...server.DETAIL_CODES].sort());
+  const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'public/js/i18n/locales/documents.js'), 'utf8');
+  for (const code of server.DETAIL_CODES) assert.equal(source.split(`'incomplete.${code}'`).length - 1, 2, `${code} in German and English`);
 });

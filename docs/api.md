@@ -125,6 +125,8 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 - **Körpergröße:** `/api/auth`, `/api/portal` und `/api/public` nehmen höchstens 64 KB unkomprimiertes JSON (413 bzw.
   415 bei `Content-Encoding`). Die übrige API nimmt bis 2 MB und liest den Körper erst nach Rate-Limit und Anmeldung;
   `/api/pay` nach seinem Rate-Limit.
+- **Pflichtangaben:** Stellt eine Anfrage eine Rechnung aus (`POST /api/invoices` mit `status: sent`, `/:id/status`, `/:id/email`), nennt
+  die Antwort neben `data` in `missing_details`, was noch fehlt, etwa `client.address`. Die Rechnung ist trotzdem ausgestellt.
 - **Status:** Ausgestellte Rechnungen gehen nicht zurück auf `draft` (409, Korrektur über Storno oder Gutschrift). Mit Zahlungen ist auch `cancelled` nicht möglich (409), nur eine Gutschrift;
   angenommene oder umgewandelte Angebote behalten ihren Status (409). Ein Kundenwechsel erneuert den öffentlichen Link
   (`public_token`) des Belegs.

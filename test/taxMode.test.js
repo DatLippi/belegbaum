@@ -115,7 +115,8 @@ test('interface: same period as the server, a document of the wrong scheme is na
       assert.equal(ui.isSmallBusiness(c, d), isSmallBusiness(c, d), `${JSON.stringify(c)} on ${d}`);
     }
   }
-  const missing = (inv, c) => ui.missingInvoiceDetails({ due_date: '2026-09-15', client: { ...client, address1: 'Weg 2' }, ...inv }, { ...company, ...c });
+  const ids = { vat_number: 'DE123456789' }; // § 14a UStG asks for both with some modes, that is not the point here
+  const missing = (inv, c) => ui.missingInvoiceDetails({ due_date: '2026-09-15', client: { ...client, address1: 'Weg 2', ...ids }, ...inv }, { ...company, ...ids, ...c });
   const vat = { tax_mode: 'standard', tax_total: 19, service_from: '2026-06-01', service_to: '2026-06-01' };
   assert.deepEqual(missing(vat, year2026), ['invoice.vat_charged']);
   assert.deepEqual(missing(vat, {}), []);

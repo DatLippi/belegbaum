@@ -2071,7 +2071,7 @@ function backTarget() {
 }
 
 /** Fields per finding (`need=phone,address`): from the XRechnung check or from the question when issuing. */
-const NEED_FIELDS = { street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
+const NEED_FIELDS = { name: ['name'], street: ['address1'], email: ['email'], phone: ['phone'], address: ['postal_code', 'city'], country: ['country'], vat_number: ['vat_number', 'tax_number'] };
 
 /** If the way comes from the XRechnung check: mark missing fields, explain briefly, jump to the first. */
 function markCompanyNeeds(body) {

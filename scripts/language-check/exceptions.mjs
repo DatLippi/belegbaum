@@ -131,6 +131,11 @@ export const exceptions = [
     reason: 'demo data, default texts of a new company, the sample document, and German passwords to reject',
   },
   {
+    files: ['src/invoiceDetails.js', 'public/js/invoiceCheck.js'],
+    words: ['firma', 'im', 'ustg', 'architektur'],
+    reason: 'the default name of a new company, and the addresses of the official sources and of the German document',
+  },
+  {
     files: ['src/importer.js', 'src/importFields.js', 'src/legacyImport.js', 'src/csvTable.js', 'src/exports.js', 'src/routes/banks.js', 'src/csv.js'],
     kinds: ['string', 'identifier'],
     reason: 'column names, country names and values that German CSV files contain; exported files keep their columns',

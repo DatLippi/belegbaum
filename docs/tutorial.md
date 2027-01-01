@@ -131,7 +131,10 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    steht auf dem PDF, in der E-Rechnung, im Kundenportal und in der Ansicht hinter dem öffentlichen Link. Entsteht der
    Entwurf aus einem Angebot, ist das Feld leer.
 2. **Rechnung ausstellen.** Im Entwurf „Ausstellen“ klicken und bestätigen. Fehlen deine Anschrift, deine Steuernummer,
-   die Anschrift des Kunden, das Leistungsdatum oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Ab jetzt ist die Rechnung
+   die Anschrift des Kunden, das Leistungsdatum oder die Fälligkeit, nennt Belegbaum sie und führt dich dorthin. Das gilt auch
+   für die USt-IdNrn. bei Kunden im EU-Ausland und für den Grund, wenn eine Position 0 % hat. Arbeitest du für Privatleute an
+   Haus oder Grundstück, schreib in die Hinweise, dass sie die Rechnung zwei Jahre aufbewahren müssen (§ 14 Abs. 4 Nr. 9
+   UStG); das prüft Belegbaum nicht. Ab jetzt ist die Rechnung
    gültig: Sie steht im unveränderbaren Archiv und lässt sich nicht mehr löschen. Hat der Kunde sie schon, korrigierst
    du sie mit einer Gutschrift. Technisch lässt sie sich noch bearbeiten; jede Änderung bleibt als neue Version im Archiv.
 3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
