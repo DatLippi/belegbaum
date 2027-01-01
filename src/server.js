@@ -199,6 +199,7 @@ api.use('/settings', require('./routes/settings')); // PUT /company + run-jobs: 
 api.use('/onboard', require('./routes/onboard')); // Onboarding: state for everyone signed in, sample data only for owner/admin (in the router)
 api.use('/companies', require('./routes/companies'));
 api.use('/dunning', requireModule('invoices'), require('./routes/dunning'));
+api.use('/mail-failures', requireModule('invoices'), require('./routes/mailFailures'));
 api.use('/recurring', requireModule('invoices'), require('./routes/recurring'));
 api.use('/vendors', requireModule('expenses'), require('./routes/vendors'));
 api.use('/attachments', require('./routes/attachments')); // right according to the module of the linked entity

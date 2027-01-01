@@ -16,6 +16,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { startApp, seedUser } = require('../helpers/httpApp');
+const { smtpServer } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const SEQUENCES = Number(process.env.BELEGBAUM_SEQUENCES) || 25;
@@ -57,6 +58,7 @@ function random(seed) {
 }
 
 let app;
+let smtp;
 let db;
 let user;
 /** How often each step was accepted and refused. @type {Map<string, { done: number, refused: number }>} */
@@ -87,9 +89,9 @@ class Sequence {
   async start() {
     this.goTo(START);
     const c = await db.run(
-      `INSERT INTO companies (user_id, name, email, currency, cash_basis_report, vat_return_report, cash_book, cash_discount_enabled, datev_chart, small_business)
-       VALUES (?,?,?,'EUR',true,true,true,true,'03',?)`,
-      user.id, `Folge ${this.seed}`, 'folge@test.de', this.smallBusiness
+      `INSERT INTO companies (user_id, name, email, currency, cash_basis_report, vat_return_report, cash_book, cash_discount_enabled, datev_chart, small_business, smtp_host, smtp_port)
+       VALUES (?,?,?,'EUR',true,true,true,true,'03',?,'127.0.0.1',?)`,
+      user.id, `Folge ${this.seed}`, 'folge@test.de', this.smallBusiness, smtp.port
     );
     this.companyId = c.lastInsertRowid;
     await db.run('INSERT INTO company_users (company_id, user_id, role) VALUES (?,?,?)', this.companyId, user.id, 'owner');
@@ -584,7 +586,8 @@ async function run(seed, everyStep = false) {
 
 test.before(async () => {
   if (!enabled) return;
-  app = await startApp({ BELEGBAUM_TIMEZONE: 'Europe/Berlin', BELEGBAUM_RATELIMIT_MAX: '1000000000' });
+  smtp = await smtpServer(); // a reminder that does not go out costs no fee
+  app = await startApp({ BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1', BELEGBAUM_TIMEZONE: 'Europe/Berlin', BELEGBAUM_RATELIMIT_MAX: '1000000000' });
   const testDb = require('../helpers/testDb');
   db = testDb.db;
   await testDb.reset();
@@ -594,6 +597,7 @@ test.before(async () => {
 
 test.after(async () => {
   mock.timers.reset();
+  if (smtp) smtp.server.close();
   if (app) await app.close();
 });
 

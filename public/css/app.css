@@ -470,6 +470,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 .badge.cancelled::before, .badge.expired::before { background: transparent; border: 2px solid var(--border); }
 .badge.converted { color: var(--info); --mark: var(--info); }
 .badge.neutral { color: var(--muted); --mark: var(--border); }
+.badge.failed { color: var(--danger); --mark: var(--danger); }
 
 :root[data-look="klassisch"] .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; text-transform: none; letter-spacing: 0; font-weight: 600; text-decoration: none; }
 :root[data-look="klassisch"] .badge::before { display: none; }
@@ -481,6 +482,7 @@ button.badge { border: 0; cursor: pointer; background: none; font-family: inheri
 :root[data-look="klassisch"] .badge.cancelled, :root[data-look="klassisch"] .badge.expired { background: #f1f5f9; color: #64748b; }
 :root[data-look="klassisch"] .badge.converted { background: #ede9fe; color: #6d28d9; }
 :root[data-look="klassisch"] .badge.neutral { background: #f1f5f9; color: #475569; }
+:root[data-look="klassisch"] .badge.failed { background: var(--danger-soft); color: var(--danger); }
 
 /* Notes on surfaces (e.g. integrity check in the archive) */
 .status-card { border-color: var(--success-fill); background: var(--success-soft); }
@@ -1292,6 +1294,23 @@ body.has-instance-notice #toast-root { bottom: calc(var(--notice-height, 34px) +
 .next-text { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; }
 .next-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .next-item .icon { color: var(--muted); }
+/* Mails that did not arrive (views/mailFailures.js) */
+.mail-failures-card { margin-bottom: 16px; border-color: var(--danger); }
+.mail-failures-card h2 { display: flex; align-items: center; gap: 8px; }
+.mail-failures-card h2 .next-mark { --tone: var(--danger); }
+.mail-failures { list-style: none; margin: 0; padding: 0; }
+.mail-failure { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 12px; border-top: 1px solid var(--line); }
+.mail-failure > div:first-child { flex: 1 1 420px; min-width: 0; }
+.mail-failure p { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .mail-failure > div:first-child { flex-basis: 100%; } }
+
+/* Check of the sender address (settings, email) */
+.sender-check { display: grid; gap: 0; margin: 16px 0 0; }
+.sender-check > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-top: 1px solid var(--line); }
+.sender-check p { margin: 0; max-width: 75ch; }
+.sender-check p + p { margin-top: 4px; }
+.sender-check code { overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 560px) { .sender-check > div { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1100px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } }
 .nav a[hidden] { display: none; }
 .help-context { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 10px; align-items: flex-start; }

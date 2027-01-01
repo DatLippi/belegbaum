@@ -588,8 +588,24 @@ async function renderDemoData(body) {
   };
 }
 
+/** One line per DNS entry of the sender address: state, what it means, what to do, the entry itself. */
+const CHECK_BADGE = { ok: 'paid', missing: 'failed', wrong: 'failed', unclear: 'neutral' };
+function senderCheckResult(r) {
+  const values = { domain: r.domain };
+  const line = (/** @type {string} */ label, /** @type {any} */ f) => html`<div>
+    <div><strong>${label}</strong><br><span class="badge ${CHECK_BADGE[f.status]}">${at(`settings.email.check.status.${f.status}`)}</span></div>
+    <div><p>${at(`settings.email.check.code.${f.code}`, { ...values, name: f.name, selector: f.selector || '', server: f.server || '', target: f.target || '' })}</p>
+      ${f.code === 'dmarc_missing' && !r.mailbox_provider ? html`<p>${at('settings.email.check.dmarc_example')} <code>${f.name} TXT "v=DMARC1; p=none"</code></p>` : ''}
+      ${f.record ? html`<p class="muted"><code>${f.record.slice(0, 300)}${f.record.length > 300 ? '…' : ''}</code></p>` : ''}</div>
+  </div>`;
+  const open = [r.spf, r.dkim, r.dmarc].some((f) => f.status !== 'ok');
+  return html`<div class="sender-check">${line('SPF', r.spf)}${line('DKIM', r.dkim)}${line('DMARC', r.dmarc)}</div>
+    ${open ? html`<p class="mb-0" style="max-width:75ch">${at(r.mailbox_provider ? 'settings.email.check.who_provider' : 'settings.email.check.who', values)}</p>` : ''}`;
+}
+
 async function renderEmail(body, ctx) {
   const [s, tpl] = await Promise.all([api.get('/email/settings').then((r) => r.data), api.get('/email/templates')]);
+  const sender = s.mail_from || ctx.company.email;
   body.innerHTML = html`
     <div class="grid cols-2">
       <div class="card card-pad">
@@ -611,9 +627,20 @@ async function renderEmail(body, ctx) {
       </div>
       <div class="card card-pad">
         <div class="section-title"><h2>${at('settings.email.log_title')}</h2></div>
-        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.email.log_time')}</th><th>${at('settings.email.log_to')}</th><th>${at('settings.field.subject')}</th><th>${at('common.field.status')}</th><th>${at('settings.email.log_opened')}</th></tr></thead>
+        <div class="table-wrap"><table class="stack stack-full"><thead><tr><th>${at('settings.email.log_time')}</th><th>${at('common.field.status')}</th><th>${at('settings.email.log_to')}</th><th>${at('settings.field.subject')}</th><th>${at('settings.email.log_opened')}</th></tr></thead>
         <tbody id="mail-log"></tbody></table></div>
       </div>
+    </div>
+    <div class="card card-pad mt-16">
+      <div class="section-title"><h2>${at('settings.email.check.title')}</h2></div>
+      <p class="muted mt-0" style="max-width:70ch">${at('settings.email.check.intro')}</p>
+      ${sender ? html`<form id="sender-check-form">
+        <p>${at('settings.email.check.address')} <strong>${sender}</strong></p>
+        <div class="form-row"><div class="field"><label for="dkim-selector">${at('settings.email.check.selector')}</label><input id="dkim-selector" maxlength="100" autocomplete="off" placeholder="selector1" aria-describedby="dkim-selector-hint">
+        <p class="muted mb-0" id="dkim-selector-hint" style="font-size:12px">${at('settings.email.check.selector_hint')}</p></div></div>
+        <button class="btn" type="submit">${at('settings.email.check.run')}</button>
+      </form>
+      <div id="sender-check" aria-live="polite"></div>` : html`<p class="mb-0">${at('settings.email.check.no_address')}</p>`}
     </div>
     <div class="card card-pad mt-16">
       <div class="section-title"><h2>${at('settings.email.templates_title')}</h2></div>
@@ -631,7 +658,7 @@ async function renderEmail(body, ctx) {
   const loadLog = async () => {
     const log = (await api.get('/email/log')).data;
     $('#mail-log', body).innerHTML = log.length
-      ? log.map((l) => html`<tr><td class="muted">${date(l.created_at)}</td><td>${l.to_email}</td><td class="stack-title">${(l.subject || '–').slice(0, 30)}</td><td><span class="badge ${l.status === 'sent' ? 'paid' : l.status === 'failed' ? 'overdue' : 'neutral'}">${l.status}</span></td><td class="muted">${l.opened_at ? `${date(l.opened_at)}${l.open_count > 1 ? ` (${l.open_count}×)` : ''}` : l.tracked ? at('settings.email.log_not_yet') : '–'}</td></tr>`).join('')
+      ? log.map((l) => html`<tr><td class="muted">${date(l.created_at)}</td><td><span class="badge ${l.status === 'sent' ? 'paid' : l.status === 'simulated' ? 'neutral' : 'failed'}">${at(`settings.email.status.${l.status}`)}</span></td><td>${l.to_email}${l.error ? html`<br><span class="muted" style="font-size:12px;overflow-wrap:anywhere">${l.error}</span>` : ''}</td><td class="stack-title">${(l.subject || '–').slice(0, 30)}</td><td class="muted">${l.opened_at ? `${date(l.opened_at)}${l.open_count > 1 ? ` (${l.open_count}×)` : ''}` : l.tracked ? at('settings.email.log_not_yet') : '–'}</td></tr>`).join('')
       : html`<tr><td colspan="5" class="muted">${at('settings.email.log_empty')}</td></tr>`;
   };
   await loadLog();
@@ -643,10 +670,28 @@ async function renderEmail(body, ctx) {
     data.track_email_opens = e.target.querySelector('[name=track_email_opens]').checked;
     await api.put('/email/settings', data);
     toast(at('settings.email.toast.saved'), 'success');
+    renderEmail(body, ctx);
+  };
+  const checkForm = $('#sender-check-form', body);
+  if (checkForm) checkForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const button = $('button', checkForm);
+    const result = $('#sender-check', body);
+    button.disabled = true;
+    result.innerHTML = html`<p class="muted mt-16 mb-0">${at('settings.email.check.running')}</p>`;
+    try {
+      const { data } = await api.post('/email/sender-check', { selector: $('#dkim-selector', body).value.trim() });
+      result.innerHTML = senderCheckResult(data);
+    } catch (err) {
+      result.innerHTML = '';
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
   };
   $('#test-mail', body).onclick = async () => {
     const res = await api.post('/email/test', {});
-    toast(res.data.status === 'sent' ? at('settings.email.toast.test_sent') : at('settings.email.toast.test_result', { status: res.data.status, detail: res.data.error || at('settings.email.no_smtp') }), res.data.status === 'failed' ? 'error' : 'success');
+    toast(res.data.status === 'sent' ? at('settings.email.toast.test_sent') : at('settings.email.toast.test_failed', { error: res.data.error }), res.data.status === 'sent' ? 'success' : 'error');
     loadLog();
   };
   $('#new-tpl', body).onclick = () => tplModal(null, tpl.data, loadTplReload);

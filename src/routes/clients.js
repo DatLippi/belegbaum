@@ -244,7 +244,7 @@ router.post('/:id/portal', async (req, res) => {
 
 /**
  * Invitation to the customer portal by email: enables access if needed and sends a one-time link valid for
- * 7 days for setting the password. `mail_status` = sent | simulated (no SMTP) | failed.
+ * 7 days for setting the password. `mail_status` = sent | partial | simulated (no SMTP) | failed.
  */
 router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
   assertPortalAdmin(req);
@@ -256,7 +256,7 @@ router.post('/:id/portal-invite', denyApiToken, async (req, res) => {
   const mail = await portalLogin.sendInvite(req, req.company, { ...c, email: String(c.email).trim() });
   if (!c.portal_enabled) await db.run('UPDATE clients SET portal_enabled=true WHERE id=?', c.id);
   await log(req.company.id, req.user.id, 'client', c.id, 'portal_invite', `Portal-Einladung an ${c.email} (${mail.status})`);
-  res.json({ ok: true, portal_enabled: true, mail_status: mail.status, mail_error: mail.error || undefined, expires_in_days: portalLogin.INVITE_DAYS });
+  res.json({ ok: true, portal_enabled: true, mail_status: mail.status, mail_error: mail.message || undefined, expires_in_days: portalLogin.INVITE_DAYS });
 });
 
 /** Reset the two-factor sign-in of a portal client (e.g. phone lost); ends their sessions. */

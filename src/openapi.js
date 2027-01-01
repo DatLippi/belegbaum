@@ -8,6 +8,8 @@
  * in human-readable form under /docs.
  */
 
+const { CAUSES } = require('./mailCauses');
+
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const jsonBody = (schema, required = false) => ({
   required,
@@ -696,6 +698,16 @@ const schemas = {
     },
   },
   Ok: { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean', enum: [true] } } },
+  MailStatus: {
+    type: 'string',
+    enum: ['sent', 'partial', 'failed', 'simulated'],
+    description: '`partial`: the mail server refused some of several addresses; `simulated`: no mail server set up, nothing was sent',
+  },
+  MailCause: {
+    type: 'string',
+    enum: ['', ...Object.keys(CAUSES)],
+    description: 'Why a mail did not arrive; empty if it did',
+  },
   Timer: {
     type: 'object',
     description: 'Running timer of the user (at most one per company)',
@@ -1241,7 +1253,7 @@ paths['/api/clients/{id}/portal-invite'] = {
     summary: 'Send an invitation to the customer portal by email',
     description:
       'Activates portal access if necessary and sends a single-use link valid for 7 days (`#/portal/invite/<token>`) for setting ' +
-      'the password; older open invitations become invalid. `mail_status`: `sent`, `simulated` (no SMTP – nothing sent) or `failed`.',
+      'the password; older open invitations become invalid. `mail_status`: `sent`, `partial` (some of several addresses refused), `simulated` (no SMTP – nothing sent) or `failed`.',
     parameters: [p('id')],
     responses: {
       200: out('Invitation created (`mail_status`)', {
@@ -1249,7 +1261,7 @@ paths['/api/clients/{id}/portal-invite'] = {
         properties: {
           ok: { type: 'boolean' },
           portal_enabled: { type: 'boolean' },
-          mail_status: { type: 'string', enum: ['sent', 'simulated', 'failed'] },
+          mail_status: ref('MailStatus'),
           mail_error: { type: 'string' },
           expires_in_days: { type: 'integer' },
         },
@@ -1846,15 +1858,18 @@ paths['/api/invoices/{id}/email'] = {
   post: {
     tags: ['Invoices'],
     summary: 'Send by email (SMTP)',
+    description: 'A draft is issued only if the mail server accepted the mail for at least one address. Otherwise the answer is still 200, with `ok: false`, and the draft stays a draft.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { to: { type: 'string' }, subject: { type: 'string' }, body: { type: 'string' }, template_id: { type: 'string', description: 'Template for whatever `subject` and `body` leave out (ID or `builtin`)' }, attach_pdf: { type: 'boolean' } } }),
     responses: {
       200: out('Sending status', {
         type: 'object',
         properties: {
-          ok: { type: 'boolean' },
-          status: { type: 'string', description: '`sent` or `simulated` (no SMTP configured)' },
-          error: { type: 'string', nullable: true },
+          ok: { type: 'boolean', description: 'At least one address was accepted (`sent` or `partial`)' },
+          status: ref('MailStatus'),
+          error: { type: 'string', description: 'Why it did not arrive (everywhere), in plain words; otherwise empty' },
+          cause: ref('MailCause'),
+          rejected: { type: 'array', items: { type: 'string' }, description: 'Addresses the mail server refused although it accepted others' },
           message: { type: 'string' },
         },
       }),
@@ -2668,13 +2683,77 @@ paths['/api/reports/saved/{id}/run'] = {
 };
 
 /* --- Dunning / recurring / bank --- */
+paths['/api/mail-failures'] = {
+  get: {
+    tags: ['E-Mail'],
+    summary: 'Invoices and reminders whose last mail did not arrive',
+    description: 'The newest mail per invoice and kind, as long as it was not delivered (completely) and the note is not settled; at most 20, `total` names all. ' +
+      'Send again with `POST /api/invoices/{id}/email` or `POST /api/dunning/invoice/{id}`; a successful mail ends the note.',
+    responses: {
+      200: out('OK', {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'integer' },
+                kind: { type: 'string', enum: ['invoice', 'reminder', 'reminder_before'] },
+                level: { type: 'integer', nullable: true, description: 'Dunning level' },
+                status: ref('MailStatus'),
+                cause: ref('MailCause'),
+                error: { type: 'string', description: 'The cause in plain words' },
+                rejected: { type: 'string', description: 'With `partial`: the refused addresses, separated by commas' },
+                to_email: { type: 'string' },
+                created_at: { type: 'string', format: 'date-time' },
+                invoice_id: { type: 'integer' },
+                number: { type: 'string' },
+                invoice_type: { type: 'string' },
+                invoice_status: { type: 'string' },
+                client_id: { type: 'integer' },
+                client_name: { type: 'string' },
+                next: {
+                  type: 'object',
+                  nullable: true,
+                  description: 'For reminders: what `POST /api/dunning/invoice/{id}` would send now, perhaps a higher level than the failed one; `null` if nothing is due',
+                  properties: { level: { type: 'integer', description: '0 = reminder before the due date' }, fee: { type: 'number' }, currency: { type: 'string' } },
+                },
+              },
+            },
+          },
+          total: { type: 'integer' },
+        },
+      }),
+    },
+  },
+};
+paths['/api/mail-failures/{id}/settle'] = {
+  post: {
+    tags: ['E-Mail'],
+    summary: 'Mark a note as settled',
+    description: 'The note disappears. The scheduler then no longer tries this reminder by itself.',
+    parameters: [p('id')],
+    responses: { 200: out('OK', ref('Ok')), 404: ERR('Entry not found') },
+  },
+};
 paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', description: 'Issued, overdue invoices. `invoice.balance` is what the client still owes, i.e. less the open amount of issued credit notes.', responses: { 200: out('OK') } } };
-paths['/api/dunning/run'] = { post: { tags: ['Automation'], summary: 'Start a dunning run', responses: { 200: out('Result') } } };
+paths['/api/dunning/run'] = { post: { tags: ['Automation'], summary: 'Start a dunning run', description: 'Result: `count` reminders were tried, `failed` of them did not go out. A level counts as sent, and its fee is charged, only if the mail server accepted the mail.', responses: { 200: out('Result') } } };
 paths['/api/dunning/preview-reminders'] = {
   get: { tags: ['Automation'], summary: 'Determine reminders before the due date', description: 'Issued invoices only; `invoice.balance` is less the open amount of issued credit notes.', responses: { 200: out('OK') } },
 };
 paths['/api/dunning/run-reminders'] = {
-  post: { tags: ['Automation'], summary: 'Send reminders before the due date', responses: { 200: out('Result') } },
+  post: { tags: ['Automation'], summary: 'Send reminders before the due date', description: 'Result: `count` reminders were tried, `failed` of them did not go out.', responses: { 200: out('Result') } },
+};
+paths['/api/dunning/invoice/{id}'] = {
+  post: {
+    tags: ['Automation'],
+    summary: 'Send the reminder that is due for one invoice',
+    description: 'The dunning level due, or before the due date the reminder, if it is switched on and has not gone out. With `level` it is only sent if exactly this level is due.',
+    parameters: [p('id')],
+    requestBody: jsonBody({ type: 'object', properties: { level: { type: 'integer', description: 'Expected level, 0 = reminder before the due date' } } }),
+    responses: { 200: out('Result; `status` says whether the mail went out'), 400: ERR('Nothing is due'), 404: ERR('Invoice not found'), 409: ERR('Another level is due') },
+  },
 };
 paths['/api/recurring/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring invoices', responses: { 200: out('Result') } } };
 paths['/api/recurring-expenses/run'] = { post: { tags: ['Automation'], summary: 'Generate due recurring expenses', responses: { 200: out('Result') } } };
@@ -3520,7 +3599,51 @@ paths['/api/email/test'] = {
     tags: ['E-Mail'],
     summary: 'Send a test mail',
     description: 'SMTP servers in the internal network are only contacted when allowed (`BELEGBAUM_OUTBOUND_ALLOW`).',
-    responses: { 200: out('OK (Status sent/simulated/failed)') },
+    responses: {
+      200: out('Sending status', one({
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          status: ref('MailStatus'),
+          cause: ref('MailCause'),
+          error: { type: 'string', description: 'The cause in plain words' },
+          detail: { type: 'string', description: 'Words of the mail server' },
+        },
+      })),
+    },
+  },
+};
+const senderFinding = (description) => ({
+  type: 'object',
+  description,
+  properties: {
+    status: { type: 'string', enum: ['ok', 'missing', 'wrong', 'unclear'] },
+    code: { type: 'string', example: 'spf_missing', description: 'What exactly was found' },
+    name: { type: 'string', description: 'Name of the DNS entry' },
+    record: { type: 'string', description: 'The entry found' },
+  },
+});
+paths['/api/email/sender-check'] = {
+  post: {
+    tags: ['E-Mail'],
+    summary: 'Check SPF, DKIM and DMARC of the saved sender address',
+    description: 'Only DNS queries, no mail. `unclear` means that the answer cannot be given from outside, e.g. DKIM without its selector. Not in offline mode (503).',
+    requestBody: jsonBody({ type: 'object', properties: { selector: { type: 'string', description: 'DKIM selector; without it, common ones are tried', example: 'selector1' } } }),
+    responses: {
+      200: out('OK', one({
+        type: 'object',
+        properties: {
+          address: { type: 'string' },
+          domain: { type: 'string' },
+          mailbox_provider: { type: 'boolean', description: 'The domain belongs to a mailbox provider; only the provider can change its entries' },
+          spf: senderFinding('May the mail server send for this domain?'),
+          dkim: senderFinding('Key for the signature of the mails'),
+          dmarc: senderFinding('What receivers do with mails that fail both'),
+        },
+      })),
+      400: ERR('No sender address saved or invalid selector'),
+      429: ERR('More than 30 checks per hour'),
+    },
   },
 };
 
@@ -3827,7 +3950,7 @@ schemas.TeamMemberInput = {
 
 /** Path prefix → module whose right is required (GET/HEAD = read, otherwise write). */
 const MODULE_BY_PREFIX = [
-  ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
+  ['/api/invoices', 'invoices'], ['/api/dunning', 'invoices'], ['/api/mail-failures', 'invoices'], ['/api/recurring-quotes', 'quotes'], ['/api/recurring-expenses', 'expenses'],
   ['/api/recurring', 'invoices'], ['/api/quotes', 'quotes'], ['/api/order-confirmations', 'quotes'], ['/api/delivery-notes', 'invoices'], ['/api/client-groups', 'clients'], ['/api/clients', 'clients'],
   ['/api/products', 'products'], ['/api/payments', 'payments'], ['/api/cash-book', 'payments'], ['/api/banks', 'payments'], ['/api/expenses', 'expenses'], ['/api/assets', 'expenses'],
   ['/api/vendors', 'expenses'], ['/api/projects', 'projects'], ['/api/tasks', 'projects'], ['/api/time', 'projects'],

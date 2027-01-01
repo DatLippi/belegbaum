@@ -238,7 +238,8 @@ async function showZugferdHint(el, id) {
   </div>`);
 }
 
-export async function renderDocumentDetail(container, ctx, kind, id) {
+/** `mail`: open the mail dialog at once (link from the dashboard, `#/invoices/7?mail=1`) */
+export async function renderDocumentDetail(container, ctx, kind, id, { mail = false } = {}) {
   const meta = KIND[kind];
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
   const d = (await api.get(`${meta.base}/${id}`)).data;
@@ -465,6 +466,10 @@ export async function renderDocumentDetail(container, ctx, kind, id) {
         sendBtn.disabled = false;
       }
     };
+    if (mail) {
+      history.replaceState(null, '', `#${meta.base}/${id}`); // otherwise the dialog opens again with every reload
+      sendBtn.click();
+    }
   }
   const xrBtn = $('#btn-xrechnung', container);
   if (xrBtn) {
@@ -790,11 +795,11 @@ async function openMailDialog(d, { issues, busy, onSent }) {
         try {
           const res = await api.post(`/invoices/${d.id}/email`, { subject: subject.value, body: text.value });
           // Not delivered: the dialog stays open, so that the text is not lost
-          if (res.status === 'failed') {
+          if (!res.ok) {
             lock(false);
-            return toast(res.error ? at('documents.mail.failed', { error: res.error }) : res.message, 'error');
+            return toast(at('documents.mail.failed', { error: res.error }), 'error');
           }
-          toast(res.message || at('documents.toast.email_processed'), 'success');
+          toast(res.message, res.status === 'sent' ? 'success' : 'error');
           close();
           onSent();
         } catch (err) {

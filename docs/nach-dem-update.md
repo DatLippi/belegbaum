@@ -65,6 +65,7 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 | `einvoice_return` | 0.14.0 | E-Rechnung mit Rabatt und Rückgabe wich vom PDF ab | Rabatt und negative Zeilen mit eigenem Steuersatz |
 | `deposit_refund` | 0.14.0 | zurückgezahlter steuerfreier Abschlag in der Voranmeldung abgezogen | bezahlte Gutschriften zu steuerfreien Abschlägen ohne Schlussrechnung |
 | `builder_refunds` | 0.14.0 | eigene Auswertungen zählten Rückzahlungen dazu | ausgezahlte Gutschriften, wenn es gespeicherte Auswertungen über Zahlungen gibt |
+| `fee_not_received` | 0.15.0 | Mahngebühr für eine Mahnung, die ohne Mailserver nur simuliert war | Mahnung im Status „simuliert“ mit Gebühr |
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.
 

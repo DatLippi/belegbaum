@@ -45,7 +45,7 @@ const SCENARIOS = [
     async run(b) {
       const inv = await b.invoice([item(1000)], { discount: 10, due_date: b.day(-10) });
       await b.dun(inv, 5);
-      return { vat_discount: [inv.number], fee_discounted: [inv.number] };
+      return { vat_discount: [inv.number], fee_discounted: [inv.number], fee_not_received: [inv.number] };
     },
   },
   {
@@ -151,7 +151,7 @@ const SCENARIOS = [
       const final = await b.invoice([item(1000)], { status: 'draft', client_id: dep.client_id });
       await b.post(`/invoices/${final.id}/apply-deposits`, { deposit_ids: [dep.id] });
       await b.status(final, 'sent');
-      return { deposit_fee: [final.number] };
+      return { deposit_fee: [final.number], ...(b.before('0.12.0') && { fee_not_received: [dep.number] }) };
     },
   },
   {
@@ -159,7 +159,7 @@ const SCENARIOS = [
     async run(b) {
       const inv = await b.invoice([item(500)], { tax_mode: 'reverse_charge', due_date: b.day(-10) });
       await b.dun(inv, 5);
-      return { datev_fee_account: [inv.number] };
+      return { datev_fee_account: [inv.number], fee_not_received: [inv.number] };
     },
   },
   {
@@ -321,7 +321,7 @@ const SCENARIOS = [
       const inv = await b.invoice([item(1000)], { due_date: b.day(-10) });
       await b.pay(inv, 500);
       await b.dun(inv, 5);
-      return { fee_split: [inv.number], receipt_month: ['ZA-1'] };
+      return { fee_split: [inv.number], receipt_month: ['ZA-1'], fee_not_received: [inv.number] };
     },
   },
   {
@@ -332,7 +332,7 @@ const SCENARIOS = [
       const inv = await b.invoice([item(1000)], { due_date: b.day(-10), cash_discount_percent: 2, cash_discount_days: 10 });
       await b.dun(inv, 5);
       await b.pay(inv, 1171.2, { cash_discount: 23.8 });
-      return { fee_cash_discount: [inv.number] };
+      return { fee_cash_discount: [inv.number], fee_not_received: [inv.number] };
     },
   },
   {
@@ -340,7 +340,7 @@ const SCENARIOS = [
     async run(b) {
       const inv = await b.invoice([item(0.125, 19, { quantity: 1000 })], { due_date: b.day(-10) });
       await b.dun(inv, 5);
-      return { fee_lines: b.before('0.10.0') ? null : [inv.number] };
+      return { fee_lines: b.before('0.10.0') ? null : [inv.number], fee_not_received: [inv.number] };
     },
   },
   {

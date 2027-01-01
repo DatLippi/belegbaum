@@ -176,6 +176,9 @@ registerMessages('updateReview', {
     'check.builder_refunds.title': 'Eigene Auswertungen haben Rückzahlungen dazugezählt',
     'check.builder_refunds.text': 'Eine ausgezahlte Gutschrift hat die Summe der Zahlungen erhöht. Jetzt wird sie abgezogen.',
     'check.builder_refunds.todo': 'Führ deine gespeicherten Auswertungen über Zahlungen neu aus, wenn du die alten Summen verwendet hast.',
+    'check.fee_not_received.title': 'Mahngebühren für Mahnungen, die nie rausgingen',
+    'check.fee_not_received.text': 'Ohne eingerichteten Mailserver wurde die Mahnung nur simuliert, die Gebühr aber trotzdem auf die Rechnung geschlagen.',
+    'check.fee_not_received.todo': 'Hat der Kunde die Mahnung nicht auf anderem Weg bekommen, schreib eine Gutschrift über die Gebühr.',
   },
   en: {
     'title': 'Check after the update',
@@ -350,5 +353,8 @@ registerMessages('updateReview', {
     'check.builder_refunds.title': 'Your own reports added refunds',
     'check.builder_refunds.text': 'A credit note that was paid out increased the sum of the payments. It is now deducted.',
     'check.builder_refunds.todo': 'Run your saved reports on payments again if you have used the old sums.',
+    'check.fee_not_received.title': 'Dunning fees for reminders that were never sent',
+    'check.fee_not_received.text': 'Without a mail server the reminder was only simulated, but the fee was added to the invoice all the same.',
+    'check.fee_not_received.todo': 'If the client did not get the reminder in another way, write a credit note for the fee.',
   },
 });

@@ -4,6 +4,8 @@ const express = require('express');
 const db = require('../db');
 const mailer = require('../mailer');
 const { log } = require('../utils');
+const netGuard = require('../netGuard');
+const { SELECTOR, domainOf, checkSender } = require('../senderCheck');
 const { sealText } = require('../secretBox');
 const { requireModule, actionFor } = require('../permissions');
 const router = express.Router();
@@ -137,7 +139,7 @@ router.get('/log', async (req, res) => {
   res.json({
     data: await db.all(
       `SELECT id, company_id, entity, entity_id, to_email, subject, status, error, created_at,
-              opened_at, open_count, (tracking_token IS NOT NULL) AS tracked
+              kind, level, cause, rejected, resolved_at, opened_at, open_count, (tracking_token IS NOT NULL) AS tracked
        FROM email_log WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 200`,
       ...params
     ),
@@ -160,7 +162,19 @@ router.post('/test', async (req, res) => {
     entity: 'test',
   });
   await log(req.company.id, req.user.id, 'email', null, 'tested', `Testmail an ${to} (${result.status})`);
-  res.json({ data: result });
+  res.json({ data: { id: result.id, status: result.status, cause: result.cause, error: result.message, detail: result.error } });
+});
+
+/** Checks SPF, DKIM and DMARC of the saved sender address. Only DNS queries, but each can cause several more: limited per company. */
+const checkLimiter = new (require('../http').RateLimiter)({ windowMs: 60 * 60 * 1000, max: 30 });
+router.post('/sender-check', async (req, res) => {
+  require('../offline').assertOnline();
+  const address = String(req.company.mail_from || req.company.email || '').trim();
+  const selector = String((req.body && req.body.selector) || '').trim().replace(/\._domainkey.*$/i, '');
+  if (!domainOf(address)) return res.status(400).json({ error: 'Enter a sender address first and save it.' });
+  if (selector && !SELECTOR.test(selector)) return res.status(400).json({ error: 'Invalid DKIM selector' });
+  if (!checkLimiter.check(`sender-check:${req.company.id}`).allowed) return res.status(429).json({ error: 'Too many checks – please try again later.' });
+  res.json({ data: { address, ...(await checkSender({ address, smtpHost: req.company.smtp_host, selector }, netGuard.dnsQueries())) } });
 });
 
 module.exports = router;

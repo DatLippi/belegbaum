@@ -9,6 +9,7 @@ const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, openAmount, busi
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
 const { BUILTIN, getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
+const { delivered } = require('../mailCauses');
 const { xrechnung, xrechnungIssues } = require('../exports');
 const { serviceDates } = require('../serviceDate');
 const { schemeConflict } = require('../taxMode');
@@ -129,11 +130,12 @@ async function emailInvoice(company, inv, user, opts = {}) {
     await docs.attachCreditFor(company.id, inv);
     attachments = [{ filename: `${inv.number}.pdf`, content: await generateInvoicePdf(inv, company, { einvoice: true }) }];
   }
-  const mail = await sendMail(company, { to, subject, text: body, attachments, entity: 'invoice', entityId: inv.id });
-  // Only a delivered sending (or a simulated one without SMTP) issues the draft – conditionally, so that parallel
+  const mail = await sendMail(company, { to, subject, text: body, attachments, entity: 'invoice', entityId: inv.id, kind: 'invoice' });
+  const arrived = delivered(mail.status);
+  // Only a mail that at least one address accepted issues the draft – conditionally, so that parallel
   // status changes are not overwritten; after that a new archive version (status "sent")
   let issued = false;
-  if (inv.status === 'draft' && mail.status !== 'failed') {
+  if (inv.status === 'draft' && arrived) {
     const r = await db.run(
       `UPDATE invoices SET status='sent', sent_at=COALESCE(sent_at, now()) WHERE id=? AND company_id=? AND status='draft'`,
       inv.id,
@@ -147,8 +149,8 @@ async function emailInvoice(company, inv, user, opts = {}) {
       .archiveDocument(company, 'invoice', await docs.getInvoice(company.id, inv.id), user && user.id)
       .catch((e) => console.error('GoBD archiving:', e.message));
   }
-  webhooks.dispatch(company.id, 'invoice.sent', { ...inv, to }).catch(() => {});
-  return { ok: true, status: mail.status, error: mail.error, to };
+  if (arrived) webhooks.dispatch(company.id, 'invoice.sent', { ...inv, to }).catch(() => {});
+  return { ok: arrived, status: mail.status, error: mail.message, cause: mail.cause, rejected: mail.rejected, to };
 }
 
 router.get('/', async (req, res) => {
@@ -275,7 +277,7 @@ router.post('/bulk', async (req, res) => {
       } else if (action === 'email') {
         assertSchemeFits(req.company, inv);
         const r = await emailInvoice(req.company, inv, req.user, {});
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) throw httpError(400, r.error);
       } else {
         if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
         const released = await releaseDepositsFor(req.company, inv);
@@ -443,14 +445,11 @@ router.post('/:id/email', async (req, res) => {
   }
   if (b.subject && /[\r\n]/.test(b.subject)) return res.status(400).json({ error: 'Invalid subject' });
   const r = await emailInvoice(req.company, inv, req.user, b);
-  if (!r.ok) return res.status(r.status).json({ error: r.error });
-  res.json({
-    ok: true,
-    status: r.status,
-    error: r.error,
-    message:
-      r.status !== 'simulated' ? `Email sent to ${r.to}.` : 'Email simulated (no SMTP configured).',
-  });
+  if (typeof r.status === 'number') return res.status(r.status).json({ error: r.error });
+  let message = r.error;
+  if (r.status === 'sent') message = `Email sent to ${r.to}.`;
+  if (r.status === 'partial') message = `Email sent, but the mail server rejected ${r.rejected.join(', ')}.`;
+  res.json({ ok: r.ok, status: r.status, error: r.error, cause: r.cause, rejected: r.rejected, message });
 });
 
 /** Load an invoice for the XRechnung; credit notes with a reference to the original invoice (BG-3). */

@@ -67,6 +67,7 @@ const IDS = {
   '/api/import/{kind}': '=clients',
   '/api/import/templates/{kind}': '=clients',
   '/api/invoices/{id}': 'invoice',
+  '/api/mail-failures/{id}': 'mailFailure',
   '/api/order-confirmations/{id}': 'orderConfirmation',
   '/api/passkeys/{id}': 'passkey',
   '/api/payments/{id}': 'payment',
@@ -337,6 +338,7 @@ async function fill(text) {
 
   // What only other servers, other programs or the scheduler write
   c.passkey = await insert('passkeys', { user_id: user.id, rp_id: 'localhost', credential_id: text, user_handle: text, public_key: text, name: text });
+  c.mailFailure = await insert('email_log', { company_id: c.company, entity: 'invoice', entity_id: c.invoice, to_email: c.clientEmail, subject: text, status: 'failed', kind: 'invoice', cause: 'auth' });
   await insert('email_log', { company_id: c.company, entity: 'invoice', entity_id: c.invoice, to_email: c.clientEmail, subject: text, status: 'sent' });
   await insert('invoice_reminders', { company_id: c.company, invoice_id: c.invoice, level: 1, to_email: c.clientEmail });
   await insert('payment_attempts', { company_id: c.company, client_id: c.client, invoice_id: c.invoice, gateway: 'stripe', method: 'card', token: text, amount: 5, currency: 'EUR' });
@@ -414,6 +416,8 @@ const CASES = {
   'POST /api/recurring-quotes/run': {},
   'PUT /api/dunning/levels': { body: () => ({ levels: [{ level: 1, days_after_due: 14, subject: 'Mahnung', body: 'Bitte zahlen', fee: 5 }] }) },
   'POST /api/dunning/invoice/{id}': { own: async () => ({ invoice: await make.invoice(b) }) },
+  'POST /api/mail-failures/{id}/settle': {},
+  'POST /api/email/sender-check': {},
   'POST /api/dunning/run': {},
   'POST /api/dunning/run-reminders': {},
 
@@ -643,6 +647,9 @@ test('every endpoint keeps the companies apart', opts, async (t) => {
   });
   const helper = require('../helpers/testDb');
   db = helper.db;
+  // The check of the sender address asks no real name server
+  const nothing = async () => [];
+  t.mock.method(require('../../src/netGuard'), 'dnsQueries', () => ({ txt: nothing, mx: nothing, a: nothing, aaaa: nothing }));
   await helper.reset();
   const sequences = (await db.all('SELECT sequencename AS name, COALESCE(last_value, 0) AS last FROM pg_sequences WHERE schemaname=current_schema() ORDER BY 1'));
   const all = endpoints();
@@ -817,7 +824,7 @@ test('every endpoint keeps the companies apart', opts, async (t) => {
       finish();
     });
   } finally {
-    for (const s of sequences) await db.get('SELECT setval(?::regclass, GREATEST(?::bigint, 1), ?)', s.name, s.last, Number(s.last) > 0);
+    for (const s of sequences) await db.get('SELECT setval(?::regclass, GREATEST(?::bigint, min_value), ?) FROM pg_sequences WHERE schemaname=current_schema() AND sequencename=?', s.name, s.last, Number(s.last) > 0, s.name);
     await helper.reset();
     await app.close();
   }

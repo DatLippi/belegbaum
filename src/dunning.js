@@ -7,6 +7,8 @@ const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLoca
 const { recalcInvoicePayment, getInvoice } = require('./documents');
 const { log } = require('./utils');
 const { PAYABLE } = require('./invoiceAmounts');
+const { delivered } = require('./mailCauses');
+const { mayRetry } = require('./mailFailures');
 
 const DEFAULT_LEVELS = [
   { level: 1, days_after_due: 14, fee: 0 },
@@ -113,11 +115,42 @@ async function previewBeforeDue(company) {
   const invoices = await owedInvoices(company.id, 'i.due_date >= d.today AND i.due_date <= d.today + ?::int', days);
   const result = [];
   for (const inv of invoices) {
-    const already = await db.get('SELECT id FROM invoice_reminders WHERE invoice_id=? AND level=0 LIMIT 1', inv.id);
+    const already = await db.get("SELECT id FROM invoice_reminders WHERE invoice_id=? AND level=0 AND status<>'failed' LIMIT 1", inv.id);
     if (!already) result.push({ invoice: inv, days_until_due: 0 - Number(inv.days_overdue) });
   }
   return result;
 }
+
+/**
+ * The reminder that would go out for an invoice now, or `null`: the dunning level due, or before the due date the reminder (level 0) if it is
+ * switched on and has not gone out.
+ * @returns {Promise<{ invoice: any, level: any } | null>}
+ */
+async function dueReminder(company, invoiceId) {
+  const invoice = await owedInvoice(company.id, invoiceId);
+  if (!invoice) return null;
+  const level = await nextLevelFor(invoice, await getLevels(company.id));
+  if (level) return { invoice, level };
+  return (await previewBeforeDue(company)).some((x) => x.invoice.id === invoice.id) ? { invoice, level: { level: 0, fee: 0 } } : null;
+}
+
+/**
+ * Claims a level before sending (unique index per invoice and level): parallel runs do not send twice.
+ * @returns {Promise<any>} nothing if the level has already been sent or is being sent
+ */
+const claimLevel = (company, invoice, level, interest, to) =>
+  db.get(
+    `INSERT INTO invoice_reminders (company_id, invoice_id, level, fee, interest, to_email, status) VALUES (?,?,?,0,?,?,'sending')
+     ON CONFLICT (invoice_id, level) WHERE status NOT IN ('failed','duplicate') DO NOTHING RETURNING id`,
+    company.id,
+    invoice.id,
+    level,
+    interest,
+    to
+  );
+
+/** A reminder that nobody received has failed, also without a mail server: its level stays due. */
+const reminderStatus = (mail) => (delivered(mail.status) ? 'sent' : 'failed');
 
 /** Sends a payment reminder before the due date (level 0). */
 async function sendPreDueReminder(company, invoice) {
@@ -131,31 +164,44 @@ async function sendPreDueReminder(company, invoice) {
     { ...invoice, balance: fmtMoney(invoice.balance, cur, loc), total: fmtMoney(invoice.total, cur, loc), due_date: fmtDate(invoice.due_date, loc) },
     { kind: 'invoice' }
   );
+  const to = String(client?.email || '').trim();
+  const claim = await claimLevel(company, invoice, 0, 0, to);
+  if (!claim) return { invoice_id: invoice.id, status: 'skipped' };
   const mail = await sendMail(company, {
-    to: client?.email || '',
+    to,
     subject: render(tpl.subject, ctx),
     text: render(tpl.body, ctx),
     entity: 'invoice',
     entityId: invoice.id,
+    kind: 'reminder_before',
+    level: 0,
   });
-  await db.run(
-    `INSERT INTO invoice_reminders (company_id, invoice_id, level, fee, to_email, status) VALUES (?,?,?,?,?,?)`,
-    company.id,
-    invoice.id,
-    0,
-    0,
-    client?.email || '',
-    mail.status
-  );
-  await log(company.id, null, 'invoice', invoice.id, 'reminder_before', `Zahlungserinnerung für ${invoice.number} versendet (${mail.status})`);
-  return { invoice_id: invoice.id, status: mail.status };
+  await db.run('UPDATE invoice_reminders SET status=? WHERE id=?', reminderStatus(mail), claim.id);
+  await log(company.id, null, 'invoice', invoice.id, 'reminder_before', `Zahlungserinnerung für ${invoice.number} ${delivered(mail.status) ? 'versendet' : 'nicht versendet'} (${mail.status})`);
+  return { invoice_id: invoice.id, status: mail.status, error: mail.message };
 }
 
-/** Runs the reminders before the due date. */
-async function runBeforeDue(company, budget = {}) {
-  const list = await previewBeforeDue(company);
-  const results = await sendBudgeted(list, budget, (x) => sendPreDueReminder(company, x.invoice));
-  return { count: results.length, items: results, remaining: list.length - results.length };
+const undelivered = (r) => r?.status === 'failed' || r?.status === 'simulated';
+
+/** Result of a run; `failed` of the `count` reminders did not go out. */
+const runResult = (list, results) => ({ count: results.length, failed: results.filter(undelivered).length, items: results, remaining: list.length - results.length });
+
+/** Leaves out what an automatic run should not try again yet. */
+async function retryable(company, list, kind, levelOf) {
+  const out = [];
+  for (const x of list) if (await mayRetry(company.id, x.invoice.id, kind, levelOf(x))) out.push(x);
+  return out;
+}
+
+/**
+ * Runs the reminders before the due date. `automatic`: run of the scheduler, which does not repeat every failure at once.
+ * @param {any} company
+ * @param {{ automatic?: boolean, maxPerRun?: number, deadlineMs?: number }} [opts]
+ */
+async function runBeforeDue(company, { automatic = false, ...budget } = {}) {
+  let list = await previewBeforeDue(company);
+  if (automatic) list = await retryable(company, list, 'reminder_before', () => 0);
+  return runResult(list, await sendBudgeted(list, budget, (x) => sendPreDueReminder(company, x.invoice)));
 }
 
 /** After this many failed mails in a row a run aborts (mail server apparently out of order). */
@@ -177,7 +223,7 @@ async function sendBudgeted(list, { maxPerRun = Infinity, deadlineMs = Infinity 
   for (const x of list) {
     if (results.length >= maxPerRun || Date.now() > stopAt || failedInRow >= MAX_FAILED_IN_ROW) break;
     const r = await send(x);
-    failedInRow = r && r.status === 'failed' ? failedInRow + 1 : 0;
+    failedInRow = undelivered(r) ? failedInRow + 1 : 0;
     results.push(r);
   }
   return results;
@@ -243,44 +289,34 @@ async function sendReminder(company, invoice, level) {
   const subject = render(tpl.subject, ctx);
   const body = render(tpl.body, ctx);
   const to = String(client?.email || '').trim();
-  // Claim the level before sending (unique index per invoice+level): parallel runs do not send twice
-  const claim = await db.get(
-    `INSERT INTO invoice_reminders (company_id, invoice_id, level, fee, interest, to_email, status) VALUES (?,?,?,0,?,?,'sending')
-     ON CONFLICT (invoice_id, level) WHERE status NOT IN ('failed','duplicate') DO NOTHING RETURNING id`,
-    company.id,
-    invoice.id,
-    level.level,
-    interest,
-    to
-  );
+  const claim = await claimLevel(company, invoice, level.level, interest, to);
   if (!claim) return { invoice_id: invoice.id, level: level.level, status: 'skipped', fee: 0, interest };
-  const mail = to
-    ? await sendMail(company, { to, subject, text: body, entity: 'invoice', entityId: invoice.id })
-    : { status: 'failed', error: 'No email address' };
+  const mail = await sendMail(company, { to, subject, text: body, entity: 'invoice', entityId: invoice.id, kind: 'reminder', level: level.level });
   // Fee only for a delivered reminder and only in an open period (it changes the invoice amount, GoBD)
-  const delivered = mail.status !== 'failed';
-  const fee = delivered && Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0;
+  const arrived = delivered(mail.status);
+  const fee = arrived && Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0;
   if (fee > 0) await addFee(invoice.id, fee, company.locale);
-  await db.run('UPDATE invoice_reminders SET status=?, fee=? WHERE id=?', mail.status, fee, claim.id);
-  await log(company.id, null, 'invoice', invoice.id, 'reminded', `Mahnstufe ${level.level} für ${invoice.number} versendet (${mail.status})`);
+  await db.run('UPDATE invoice_reminders SET status=?, fee=? WHERE id=?', reminderStatus(mail), fee, claim.id);
+  await log(company.id, null, 'invoice', invoice.id, 'reminded', `Mahnstufe ${level.level} für ${invoice.number} ${arrived ? 'versendet' : 'nicht versendet'} (${mail.status})`);
   if (fee > 0) {
     const archive = require('./archive');
     await archive.archiveDocument(company, 'invoice', await getInvoice(company.id, invoice.id), null).catch((e) => console.error('GoBD archiving:', e.message));
   }
-  return { invoice_id: invoice.id, level: level.level, status: mail.status, fee, interest };
+  return { invoice_id: invoice.id, level: level.level, status: mail.status, error: mail.message, fee, interest };
 }
 
 /**
  * Executes the dunning run (or simulates it). `maxPerRun`/`deadlineMs` limit the run (see `sendBudgeted`);
  * `remaining` names the reminders that wait for the next run.
  * @param {any} company
- * @param {{ dryRun?: boolean, maxPerRun?: number, deadlineMs?: number }} [opts]
+ * @param {{ dryRun?: boolean, automatic?: boolean, maxPerRun?: number, deadlineMs?: number }} [opts] `automatic`: see `runBeforeDue`
  */
-async function run(company, { dryRun = false, ...budget } = {}) {
-  const list = await preview(company);
+async function run(company, { dryRun = false, automatic = false, ...budget } = {}) {
+  let list = await preview(company);
+  if (automatic) list = await retryable(company, list, 'reminder', (x) => x.level.level);
   if (dryRun) return { dry_run: true, count: list.length, items: list.map((x) => ({ number: x.invoice.number, level: x.level.level, days_overdue: x.days_overdue, interest: x.interest })) };
   const results = await sendBudgeted(list, budget, (x) => sendReminder(company, x.invoice, x.level));
-  return { dry_run: false, count: results.length, items: results, remaining: list.length - results.length };
+  return { dry_run: false, ...runResult(list, results) };
 }
 
-module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, owedInvoice, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, daysOverdue, daysUntil, businessToday, nextLevelFor };
+module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, owedInvoice, dueReminder, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, daysOverdue, daysUntil, businessToday, nextLevelFor };
