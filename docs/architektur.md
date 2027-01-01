@@ -99,6 +99,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Frontend-Sicherheit | `public/js/ui.js` (`html`, `raw`), `scripts/ui-smoke.mjs` | HTML nur über den Template-Tag `html`, der automatisch maskiert. Der UI-Smoke prüft fehlende und doppelte Maskierung. |
 | Paginierung | `src/pagination.js` | Antwort `{ data, total, limit, offset }`. Ausnahme `/api/expenses`: `total` ist die Summe, `count` die Anzahl. |
 | Fehlerprotokoll | `src/errorHandler.js`, `src/monitoring.js`, `src/sentry.js` | `error_events` gruppiert nach Fingerabdruck; `/api/metrics` im Prometheus-Format; Sentry optional, ohne Körper, Cookies und Mails. |
+| Ausfälle melden | `src/failureAlerts.js`, `src/failureAlertTexts.js`, `public/js/views/failureAlerts.js` | Eigener Takt neben dem Scheduler, damit auffällt, wenn dieser steht. Jede Prüfung in `CHECKS` liefert Störung, keine, nicht geprüft oder nichts Neues; `settle()` entscheidet über Mail, Erinnerung und Entwarnung. Der Stand liegt in `failure_alerts` und übersteht Neustarts. Die Störung `mail` endet erst, wenn die Entwarnung zugestellt ist. Neue Prüfung: `KINDS`, `CHECKS`, Texte für Mail und Oberfläche, Tabelle in [`betrieb.md`](betrieb.md#ausfälle-melden). |
 | Backup | `src/backup.js`, `src/maintenance.js` | `tar.gz` aus `pg_dump`, Anhängen und Manifest. Wiederherstellung ersetzt die ganze Instanz, im Wartungsmodus, mit Sicherheits-Backup vorab. |
 | Auslastung | `src/http.js` (`exclusive`) | Höchstens zwei Exporte und zwei Importe gleichzeitig; bcrypt gedrosselt. |
 | API-Vertrag | `src/openapi.js`, `test/openapi.test.js` | Jeder in `src/server.js` eingehängte Router muss in der Spezifikation stehen, sonst schlägt `npm test` fehl. |
@@ -149,6 +150,7 @@ Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
 | `backup.js`, `maintenance.js` | Backup und Wiederherstellung, Wartungsmodus |
 | `updateProcedure.js` | Update-Prozedur und Instandhaltungsprüfung von Datenbank und Nachweiskette (CLI: `scripts/maintenance.js`) |
 | `monitoring.js`, `sentry.js` | Fehlerprotokoll, Metriken, optionale Sentry-Weiterleitung |
+| `failureAlerts.js`, `failureAlertTexts.js` | Selbstüberwachung: Störungen an die Instanz-Admins melden |
 | `securityHeaders.js`, `securityChecks.js`, `netGuard.js`, `secretBox.js`, `redact.js` | HTTP-Schutz, Startwarnungen, SSRF-Schutz, Verschlüsselung, Schwärzung |
 | `integrations/`, `onlinePayments.js`, `gatewayConfig.js`, `payments.js` | Zahlungsanbieter, Bezahlablauf, Anbieterkonfiguration, Zahlungsarten |
 | `companyExport.js`, `companyExportPage.js`, `zip.js` | Alle Daten einer Firma als ZIP: liest Archiv, Belege und Datensätze stückweise, dazu Übersichtsseite und Prüfsummen |

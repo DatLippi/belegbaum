@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:ba21ade1b562 -->
+<!-- translated-from: README.md sha256:aece640e66f6 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -62,7 +62,7 @@ gibt keine rechtlichen oder steuerlichen Garantien. Die Oberfläche gibt es auf 
   Prüfsummen und eine Übersichtsseite, die ohne Belegbaum aufgeht.
 - **Kundenportal**, mehrere Firmen je Instanz, Rollen und Rechte je Modul, 2FA auf Wunsch, Anmeldung per Passkey.
 - **REST-API** mit OpenAPI-Beschreibung (`/docs`), API-Tokens und Webhooks.
-- **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken.
+- **Betrieb**: Sicherung und Wiederherstellung in der Oberfläche, Fehlerprotokoll, Prometheus-Metriken und eine Mail an den Betreiber, wenn eine Sicherung scheitert, ein Hintergrundjob steht oder die Platte voll wird.
 
 ## Was Belegbaum nicht ist
 

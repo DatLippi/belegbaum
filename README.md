@@ -60,7 +60,7 @@ gives no legal or tax guarantees. The interface is in German and English, the do
   and an overview page that opens without Belegbaum.
 - **Customer portal**, several companies per instance, roles and rights per module, optional 2FA, sign-in with passkeys.
 - **REST API** with an OpenAPI specification (`/docs`), API tokens and webhooks.
-- **Operation**: backup and restore from the interface, error log, Prometheus metrics.
+- **Operation**: backup and restore from the interface, error log, Prometheus metrics, and an email to the operator when a backup fails, a job stops or the disk fills up.
 
 ## What Belegbaum is not
 

@@ -8,6 +8,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- **Belegbaum reports its own failures.** The instance admins get an email if a backup failed or is too old, the background jobs have stopped, the disk is more than
+  80 % full, the hash chain does not verify, or email does not go out. One email per fault, a reminder after a week and then every 30 days, and an all-clear. It
+  needs `BELEGBAUM_SMTP_HOST`; without it, faults are on the dashboard and under Settings → System & errors. For monitoring from outside there is `GET /api/health/alerts`.
+  New settings: `BELEGBAUM_ALERTS`, `BELEGBAUM_ALERT_DISK_PERCENT`. What it cannot report: [`docs/betrieb.md`](docs/betrieb.md#ausfälle-melden) (German).
 - **From the empty installation to the first e-invoice:** the bar at the bottom leads from each step of "Your first invoice" straight to the next one. A script for
   watching a newcomer on this way is in [`docs/erste-rechnung-drehbuch.md`](docs/erste-rechnung-drehbuch.md) (German); an integration test clicks the whole way
   from the empty database to the e-invoice in the mailbox.
@@ -24,6 +28,9 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
+- **Automatic backups did not run if the server was restarted more often than the interval.** They are now due by the age of the last one. After a failure the next attempt
+  follows an hour later.
+- Verifying the hash chain and the archive no longer loads all entries into memory at once.
 - A page that loaded slowly could draw over the page opened after it.
 - "Show me" in the tutorial opens the page even if the highlight cannot be loaded.
 

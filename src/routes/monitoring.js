@@ -52,6 +52,11 @@ router.get('/status', async (req, res) => {
   });
 });
 
+/** Failure alerts: state of every check, for the dashboard and the tab "System & errors". */
+router.get('/alerts', async (req, res) => {
+  res.json({ data: await require('../failureAlerts').overview() });
+});
+
 /** Grouped errors; `resolved=0` (default) open, `1` resolved, `all` all. */
 router.get('/errors', async (req, res) => {
   const filter = req.query.resolved === '1' ? 'resolved' : req.query.resolved === 'all' ? 'TRUE' : 'NOT resolved';

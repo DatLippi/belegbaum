@@ -115,6 +115,7 @@ const LEFT_OUT = {
   sync_resets: 'state of the program',
   update_review_done: 'state of the program',
   schema_migrations: 'state of the program',
+  failure_alerts: 'state of the program, all companies',
   error_events: 'state of the program, all companies',
   feedback: 'messages to the operator, not business records',
 };

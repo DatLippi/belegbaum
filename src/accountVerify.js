@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const db = require('./db');
+const { causeOf, SERVER_CAUSES } = require('./mailCauses');
 
 const VERIFY_HOURS = 24;
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -86,8 +87,28 @@ async function sendSystemMail({ to, subject, text }) {
     console.log(JSON.stringify({ level: 'info', msg: 'System mail (no BELEGBAUM_SMTP_HOST)', to, subject, text }));
     return { status: 'simulated' };
   }
-  const transport = nodemailer.createTransport({
-    host,
+  const transport = systemTransport();
+  try {
+    await transport.sendMail({ from: systemMailSender() || 'belegbaum@localhost', to, subject, text, disableFileAccess: true, disableUrlAccess: true });
+    serverRefusals = 0;
+    return { status: 'sent' };
+  } catch (e) {
+    const cause = causeOf(e);
+    if (SERVER_CAUSES.includes(cause)) serverRefusals += 1;
+    // The person waiting for the mail must not learn it (no account enumeration), so the operator has to find it here
+    console.error(JSON.stringify({ level: 'warn', type: 'system-mail', error: e.message }));
+    return { status: 'failed', error: e.message, cause };
+  }
+}
+
+/** System mails in a row that failed because of the mail server, not because of an address (src/failureAlerts.js). */
+let serverRefusals = 0;
+const systemMailRefusals = () => serverRefusals;
+
+/** Connection to the mail server of the instance. */
+function systemTransport() {
+  return nodemailer.createTransport({
+    host: process.env.BELEGBAUM_SMTP_HOST,
     port: Number(process.env.BELEGBAUM_SMTP_PORT) || 587,
     secure: ['1', 'true'].includes(String(process.env.BELEGBAUM_SMTP_SECURE || '').toLowerCase()),
     auth: process.env.BELEGBAUM_SMTP_USER ? { user: process.env.BELEGBAUM_SMTP_USER, pass: process.env.BELEGBAUM_SMTP_PASS || '' } : undefined,
@@ -95,13 +116,19 @@ async function sendSystemMail({ to, subject, text }) {
     greetingTimeout: 10000,
     socketTimeout: 30000,
   });
+}
+
+/** Does the mail server of the instance answer and accept the sign-in? Sends nothing. */
+async function probeSystemMail() {
+  const transport = systemTransport();
   try {
-    await transport.sendMail({ from: systemMailSender() || 'belegbaum@localhost', to, subject, text, disableFileAccess: true, disableUrlAccess: true });
-    return { status: 'sent' };
+    await transport.verify();
+    return true;
   } catch (e) {
-    // The person waiting for the mail must not learn it (no account enumeration), so the operator has to find it here
-    console.error(JSON.stringify({ level: 'warn', type: 'system-mail', error: e.message }));
-    return { status: 'failed', error: e.message };
+    console.error(JSON.stringify({ level: 'warn', type: 'system-mail-probe', error: e.message }));
+    return false;
+  } finally {
+    transport.close();
   }
 }
 
@@ -221,6 +248,8 @@ module.exports = {
   systemMailConfigured,
   systemMailSender,
   sendSystemMail,
+  probeSystemMail,
+  systemMailRefusals,
   sendVerification,
   sendAlreadyRegistered,
   revokeVerifications,
