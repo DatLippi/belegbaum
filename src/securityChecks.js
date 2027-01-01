@@ -30,6 +30,11 @@ async function startupWarnings() {
   const pushProblem = require('./push').configProblem();
   if (pushProblem) warnings.push(pushProblem);
 
+  // Behind a proxy every visitor would have its address, and the limits of the demo would lock out all of them together
+  if (require('./demoMode').enabled() && process.env.NODE_ENV === 'production' && !process.env.BELEGBAUM_TRUST_PROXY) {
+    warnings.push('BELEGBAUM_DEMO_MODE without BELEGBAUM_TRUST_PROXY – behind a reverse proxy all visitors share one limit. Set BELEGBAUM_TRUST_PROXY=1.');
+  }
+
   // 1.6: Anyone can register an admin address that is listed but not registered yet.
   const admins = instanceAdminEmails();
   // Accounts with a spelling variant of an admin address: before the fix a way to take over (no effect today),

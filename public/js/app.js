@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { mountNotice, mountFeedbackMenuItem, loadInstance, isDemo, renderDemoEnded } from './instance.js';
+import { mountNotice, mountFeedbackMenuItem, loadInstance, isDemo, setDemo, renderDemoEnded } from './instance.js';
 import { $, $$, html, toast, icon, labelStackTables, wireDrawer, closeDrawer, confirmDialog } from './ui.js';
 import { renderAuth, renderVerify, renderEmailConfirm, renderPasswordForgot, renderPasswordReset } from './views/auth.js';
 import { loadOnboardStatus, showWelcomeScreen, initCoreTooltips, seenWelcome, initDemoButtons } from './onboard.js';
@@ -136,9 +136,9 @@ function ctx() {
   };
 }
 
-/** Sign-in page; the public demo has none. */
-function renderSignIn() {
-  if (isDemo()) renderDemoEnded(app);
+/** Sign-in page; the public demo has none. @param {string} [locale] language of a demo session that has ended */
+function renderSignIn(locale) {
+  if (isDemo()) renderDemoEnded(app, locale);
   else renderAuth(app, onAuthSuccess);
 }
 
@@ -602,6 +602,7 @@ async function startOnboarding(userId) {
 }
 
 function setSession(user, company, me = {}) {
+  if (me.demo) setDemo();
   state.user = user;
   state.company = company;
   state.role = me.role || null;
@@ -646,7 +647,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('belegbaum:unauthorized', () => {
   if (state.user) {
     state.user = null;
-    renderSignIn();
+    renderSignIn(getAdminLocale());
   }
 });
 
@@ -697,12 +698,14 @@ window.addEventListener('belegbaum:unauthorized', () => {
     renderPasswordReset(app, path.slice('/password-reset/'.length));
     return;
   }
-  await loadInstance(); // before anything is drawn: is this the public demo?
   try {
     // optional=1: without a sign-in the answer is `{ user: null }` instead of a 401 error
     const res = await api.get('/auth/me?optional=1');
     if (!res.user) {
-      renderSignIn();
+      await loadInstance();
+      // First visit to the public demo; `?demo`: the browser has just been there and did not keep the session
+      if (isDemo() && !new URLSearchParams(location.search).has('demo')) location.replace('/demo');
+      else renderSignIn();
       return;
     }
     setSession(res.user, res.company, res);

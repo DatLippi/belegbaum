@@ -17,20 +17,24 @@ export function loadInstance() {
   let info = cached.get(locale);
   if (!info) {
     info = fetch('/api/instance', { credentials: 'same-origin', headers: { 'X-UI-Locale': locale } })
-      .then((r) => (r.ok ? r.json() : {}))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((/** @type {any} */ data) => {
         if (data.demo_mode) demo = true;
         return data;
       })
-      .catch(() => ({}));
+      .catch(() => {
+        cached.delete(locale); // ask again next time
+        return {};
+      });
     cached.set(locale, info);
   }
   return info;
 }
 
-/** Public demo (BELEGBAUM_DEMO_MODE)? Known after the first `loadInstance()`, which the page start waits for. */
+/** Public demo (BELEGBAUM_DEMO_MODE)? Known from `/auth/me` or, without a session, from `loadInstance()`. */
 let demo = false;
 export const isDemo = () => demo;
+export const setDemo = () => { demo = true; };
 
 /** Ask again next time, e.g. after the first passkey has been added or the last one removed. */
 export const forgetInstance = () => cached.clear();
@@ -83,13 +87,13 @@ export async function mountNotice() {
   else bar.textContent = notice;
 }
 
-/** Instead of the sign-in, which the demo does not have: the session has expired or the browser accepts no cookies. @param {HTMLElement} root */
-export function renderDemoEnded(root) {
+/** Instead of the sign-in, which the demo does not have: the session has expired or the browser accepts no cookies. @param {HTMLElement} root @param {string} [locale] language of the session that has ended */
+export function renderDemoEnded(root, locale) {
   mountNotice();
   root.innerHTML = String(html`<div class="auth-wrap"><div class="auth-card"><div class="brand"><span class="logo" aria-hidden="true"></span> Belegbaum</div>
     <h2>${at('instance.demo.ended')}</h2>
     <p class="muted">${at('instance.demo.cookie')}</p>
-    <a class="btn primary" href="/demo?lang=${getAdminLocale()}">${at('instance.demo.reopen')}</a></div></div>`);
+    <a class="btn primary" href="/demo${locale ? `?lang=${locale}` : ''}">${at('instance.demo.reopen')}</a></div></div>`);
 }
 
 /**

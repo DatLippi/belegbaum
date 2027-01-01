@@ -49,7 +49,7 @@ function guard() {
 }
 
 /** Requests that cost much computing time: PDF, e-invoice, exports, integrity check, report builder. */
-const EXPENSIVE = /\/(pdf|pdf-preview|xrechnung|verfahrensdokumentation|verify|export|run)\/?$|^\/exports\/|^\/search/i;
+const EXPENSIVE = /[/.]pdf\/?$|\/(pdf-preview|xrechnung|xrechnung\/check|verfahrensdokumentation|verify|export|run)\/?$|^\/exports\/|^\/search/i;
 
 /** Tighter limit per address for expensive requests: here anyone may make them, without an account. */
 function expensiveLimit() {
@@ -150,7 +150,7 @@ const TOO_MANY = {
   en: 'The demo was opened too often. Please try again in a few minutes.',
 };
 
-/** `/demo?to=invoice|dashboard|dunning&lang=de|en`, and the start page for browsers without a session. */
+/** `/demo?to=invoice|dashboard|dunning&lang=de|en`. The interface leads browsers without a session here (public/js/app.js). */
 function entrance() {
   const db = require('./db');
   const { RateLimiter, rateLimit, limitKeyIp } = require('./http');
@@ -170,14 +170,8 @@ function entrance() {
       startSession(res, user, { locale, look: visitor ? visitor.look : undefined });
     }
     const to = pick(req.query.to, Object.keys(TARGETS)) || 'invoice';
-    // `?demo` tells the start page below that the browser has just been here: without cookies it would go round in circles
+    // `?demo` tells the interface that the browser has just been here: without cookies it would go round in circles
     res.redirect(302, `/?demo#${await TARGETS[to](db)}`);
-  });
-
-  router.get('/', pageLimit, async (req, res, next) => {
-    if (req.query.demo !== undefined || (await currentVisitor(req))) return next();
-    res.setHeader('Cache-Control', 'no-store');
-    res.redirect(302, '/demo');
   });
   return router;
 }
@@ -199,6 +193,6 @@ function links(env = process.env) {
 }
 
 module.exports = {
-  enabled, guard, expensiveLimit, noIndex, prepare, entrance, preferences, links, sessionFits, asVisitor,
+  enabled, guard, EXPENSIVE, expensiveLimit, noIndex, prepare, entrance, preferences, links, sessionFits, asVisitor,
   BLOCKED_TEXT, READING_POSTS, OWNER_EMAIL, VISITOR_EMAIL, NO_PASSWORD,
 };

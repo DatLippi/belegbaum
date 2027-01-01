@@ -102,9 +102,9 @@ test('demo mode', { skip: process.env.BELEGBAUM_TEST_DB !== '1' }, async (t) => 
 
     await t.test('a browser without cookies lands on the invoice with the part payment', async () => {
       visitor = app.client();
-      const start = await visitor.get('/');
-      assert.equal(start.status, 302);
-      assert.equal(start.headers.get('location'), '/demo');
+      // The interface asks these two and then goes to /demo
+      assert.deepEqual((await visitor.get('/api/auth/me?optional=1')).data, { user: null });
+      assert.equal((await visitor.get('/api/instance')).data.demo_mode, true);
       const entry = await visitor.get('/demo', { headers: { 'Accept-Language': 'de-DE,de;q=0.9' } });
       assert.equal(entry.status, 302);
       const [, id] = /^\/\?demo#\/invoices\/(\d+)$/.exec(entry.headers.get('location')) || [];
@@ -116,8 +116,7 @@ test('demo mode', { skip: process.env.BELEGBAUM_TEST_DB !== '1' }, async (t) => 
       assert.ok(invoice.data.data.amount_paid > 0 && invoice.data.data.balance > 0);
       const pdf = await visitor.get(`/api/invoices/${id}/pdf`, { raw: true });
       assert.equal(pdf.data.subarray(0, 5).toString(), '%PDF-');
-      assert.equal((await visitor.get('/')).status, 200, 'with a session, the start page opens');
-      assert.equal((await app.client().get('/?demo')).status, 200, 'without cookies there is no endless redirect');
+      assert.equal((await visitor.get('/api/auth/me')).data.demo, true);
     });
 
     await t.test('the link chooses language and page, but only from the list', async () => {
@@ -218,6 +217,12 @@ test('demo mode', { skip: process.env.BELEGBAUM_TEST_DB !== '1' }, async (t) => 
       const check = await visitor.get('/api/audit/verify?deep=1');
       assert.equal(check.status, 200);
       assert.equal((check.data.data || check.data).ok, true);
+    });
+
+    await t.test('every endpoint that renders a PDF or exports data has the tighter limit', () => {
+      const costly = endpoints((m) => m === 'GET').map(([, p]) => p).filter((p) => /pdf|xrechnung|export|verify/.test(p) && !/pdf-designs|datev\/check|^\/api\/(public|portal)/.test(p));
+      assert.ok(costly.length > 10);
+      assert.deepEqual(costly.filter((p) => !demoMode.EXPENSIVE.test(p.replace('/api', '').replace(/\{\w+\}/g, '1'))), []);
     });
 
     await t.test('limits: new sessions and expensive requests', async () => {

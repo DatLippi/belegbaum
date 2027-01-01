@@ -484,9 +484,10 @@ der Datenbank und gelten instanzübergreifend.
 
 ## Vorführung ohne Anmeldung
 
-Mit `BELEGBAUM_DEMO_MODE=1` zeigt eine Installation die Beispielfirma jedem, der die Adresse öffnet. Ansehen geht, ändern nicht.
+Mit `BELEGBAUM_DEMO_MODE=1` zeigt eine Installation die Beispielfirma jedem, der die Adresse öffnet. Ändern kann dort niemand etwas.
 
-**Einrichten:** neue, leere Datenbank, eigener Datenordner, eigenes `BELEGBAUM_SECRET`, `NODE_ENV=production`, HTTPS. Beim ersten Start
+**Einrichten:** neue, leere Datenbank, eigener Datenordner, eigenes `BELEGBAUM_SECRET`,
+`NODE_ENV=production`, HTTPS und hinter einem Proxy `BELEGBAUM_TRUST_PROXY=1` (sonst teilen sich alle Besucher eine Grenze). Beim ersten Start
 legt der Server die Beispielfirma an (etwa 10 bis 20 Sekunden) und nimmt erst danach Anfragen an. Ein `npm run seed` ist nicht nötig. Enthält die
 Datenbank andere Konten oder Firmen, startet der Server nicht.
 
@@ -503,8 +504,8 @@ Datenbank andere Konten oder Firmen, startet der Server nicht.
 - **Abgeschaltet:** Verbindungen nach außen, Hintergrundaufgaben, Rückmeldeknopf, Verwaltung und Sicherungen, GiroCode im PDF. Alle Antworten
   tragen `X-Robots-Tag: noindex`.
 - **Zurücksetzen:** Die Beispieldaten rechnen vom Tag ihrer Anlage aus und veralten. Deshalb jede Nacht eine zweite Installation mit
-  leerer Datenbank und leerem Datenordner starten, `/api/ready` und `/demo` prüfen und dann umschalten. Das übernimmt der Betreiber, Belegbaum setzt
-  sich nicht selbst zurück; die Hinweiszeile verspricht es aber.
+  leerer Datenbank und leerem Datenordner starten, `/api/ready` und `/demo` prüfen und dann umschalten. Belegbaum setzt sich
+  nicht selbst zurück, die Hinweiszeile kündigt es den Besuchern aber an.
 - **Systemmails:** keine `BELEGBAUM_SMTP_*`-Werte setzen.
 
 ## Last- und Performancetest
