@@ -18,11 +18,27 @@ const DETAIL_CODES = [
   'invoice.exemption_reason', 'invoice.vat_missing', 'invoice.vat_charged', 'invoice.mode_exempt',
 ];
 
-/** Supply to another EU country, or reverse charge for a client abroad: VAT IDs of both sides (§ 14a Abs. 1 and 3 UStG). */
+/** EU countries except Germany, as code or name (the spellings of `countryCode()` in src/exports.js). */
+const EU_COUNTRY = new RegExp(`^(${[
+  'at|be|bg|cy|cz|dk|ee|es|fi|fr|gr|hr|hu|ie|it|lt|lu|lv|mt|nl|pl|pt|ro|se|si|sk',
+  'österreich|oesterreich|austria|frankreich|france|italien|italy|spanien|spain|portugal|niederlande|netherlands|holland|belgien|belgium',
+  'luxemburg|luxembourg|polen|poland|tschechien|czechia|czech republic|slowakei|slovakia|slowenien|slovenia|ungarn|hungary|kroatien|croatia',
+  'rumänien|romania|bulgarien|bulgaria|griechenland|greece|zypern|cyprus|malta|dänemark|daenemark|denmark|schweden|sweden|finnland|finland',
+  'irland|ireland|estland|estonia|lettland|latvia|litauen|lithuania',
+].join('|')})$`, 'i');
+const EU_VAT_ID = /^(AT|BE|BG|CY|CZ|DK|EE|EL|ES|FI|FR|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)(?=.*\d.*\d)[0-9A-Z+*]{2,13}$/;
+
+/** Supply to another EU country, or reverse charge for a client there: VAT IDs of both sides (§ 14a Abs. 1 and 3 UStG). */
 function needsVatIds(invoice, client) {
   if (invoice.tax_mode === 'intra_eu') return true;
-  return invoice.tax_mode === 'reverse_charge' && !blank(client.country) && !/^(de|deu|d|brd|deutschland|germany)$/i.test(String(client.country).trim());
+  if (invoice.tax_mode !== 'reverse_charge') return false;
+  // The VAT ID decides: the form fills in Germany as the country
+  const vat = String(client.vat_number || '').toUpperCase().replace(/[\s.-]/g, '');
+  return EU_VAT_ID.test(vat) || (!/^DE\d/.test(vat) && EU_COUNTRY.test(String(client.country || '').trim()));
 }
+
+/** Words or a paragraph that say why an item has no VAT, for example "§ 4 Nr. 21 UStG" or "§ 12 Abs. 3 UStG". */
+const EXEMPTION = /steuerfrei|befreit|befreiung|nicht steuerbar|nullsteuersatz|exempt|zero.rate|§\s*\d/i;
 
 /**
  * @param {Record<string, any>} invoice  with `client` and `items`
@@ -45,8 +61,10 @@ function missingInvoiceDetails(invoice, company) {
   if (invoice.tax_mode !== 'small_business' && (!invoice.is_deposit || invoice.tax_mode === 'intra_eu') && blank(invoice.service_from)) missing.push('invoice.service_date');
   if (blank(invoice.due_date)) missing.push('invoice.due_date');
   // An exemption needs its reason (§ 14 Abs. 4 Nr. 8 UStG); the other tax modes print one themselves
-  const untaxed = (invoice.items || []).some((it) => !Number(it.tax_rate) && Number(it.line_total) > 0);
-  if ((invoice.tax_mode || 'standard') === 'standard' && untaxed && [invoice.notes, invoice.terms, invoice.footer].every(blank)) missing.push('invoice.exemption_reason');
+  const items = invoice.items || [];
+  const untaxed = items.some((it) => !Number(it.tax_rate) && Number(it.line_total) > 0);
+  const texts = [invoice.notes, invoice.terms, invoice.footer, ...items.map((it) => it.description)];
+  if ((invoice.tax_mode || 'standard') === 'standard' && untaxed && !texts.some((v) => EXEMPTION.test(String(v ?? '')))) missing.push('invoice.exemption_reason');
   // Loaded here: src/openapi.js needs only the codes, and ./taxMode loads the database
   const conflict = require('./taxMode').schemeConflict(company, invoice);
   if (conflict) missing.push(`invoice.${conflict}`);

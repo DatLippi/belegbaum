@@ -53,17 +53,31 @@ test('VAT IDs of both sides for EU supplies and for reverse charge abroad (§ 14
   const abroad = { ...INVOICE, client: { ...INVOICE.client, country: 'Österreich' } };
   assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'intra_eu' }, company), both);
   assert.deepEqual(missingInvoiceDetails({ ...abroad, tax_mode: 'reverse_charge' }, company), both);
-  for (const country of ['', 'DE', 'Deutschland']) {
-    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'reverse_charge', client: { ...INVOICE.client, country } }, company), [], `§ 13b within Germany: "${country}"`);
+  for (const country of ['', 'DE', 'Deutschland', 'Bundesrepublik Deutschland', 'Schweiz', 'USA', 'unbekannt']) {
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'reverse_charge', client: { ...INVOICE.client, country } }, company), [], `not in another EU country: "${country}"`);
   }
   assert.deepEqual(missingInvoiceDetails({ ...abroad, tax_mode: 'reverse_charge', client: { ...abroad.client, vat_number: 'ATU12345678' } }, COMPANY), []);
+  // The form fills in Germany, and the API needs no country: the VAT ID decides
+  for (const country of ['', 'Deutschland']) {
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'reverse_charge', client: { ...INVOICE.client, country, vat_number: 'ATU 12345678' } }, company), ['company.vat_id']);
+  }
+  const { countryCode } = require('../src/exports');
+  const { EU_COUNTRIES } = require('../src/revenueKey');
+  const names = require('node:fs').readFileSync(path.join(__dirname, '..', 'src/exports.js'), 'utf8').match(/const COUNTRY_CODES = \{([\s\S]*?)\n\};/)[1];
+  for (const [, quoted, plain] of names.matchAll(/(?:'([^']+)'|([\p{L}]+)): '/gu)) {
+    const country = quoted || plain;
+    const eu = EU_COUNTRIES.includes(countryCode(country));
+    assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'reverse_charge', client: { ...INVOICE.client, country } }, COMPANY), eu ? ['client.vat_id'] : [], country);
+  }
   assert.deepEqual(missingInvoiceDetails({ ...INVOICE, tax_mode: 'intra_eu' }, { ...company, tax_number: '' }), ['company.tax', 'client.vat_id'], 'named only once');
 });
 
 test('items at 0 % need a reason unless the tax mode prints one', async () => {
   const { missingInvoiceDetails } = await load();
   const items = [{ tax_rate: 19, line_total: 10 }, { tax_rate: 0, line_total: 5 }];
-  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items }, COMPANY), ['invoice.exemption_reason']);
+  const usual = { terms: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.', footer: 'Vielen Dank für Ihren Auftrag!' };
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items, ...usual }, COMPANY), ['invoice.exemption_reason'], 'the texts of a new company are no reason');
+  assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items: [{ tax_rate: 0, line_total: 5, description: 'Kurs, umsatzsteuerfrei' }] }, COMPANY), []);
   for (const field of ['notes', 'terms', 'footer']) assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items, [field]: 'Steuerfrei nach § 4 Nr. 21 UStG' }, COMPANY), []);
   assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items, tax_mode: 'export' }, COMPANY), []);
   assert.deepEqual(missingInvoiceDetails({ ...INVOICE, items: [{ tax_rate: 0, line_total: 0 }] }, COMPANY), [], 'an item that costs nothing');
@@ -81,7 +95,7 @@ test('interface and server name the same details, and every code has its texts',
     const invoice = {
       ...INVOICE, tax_mode: next(['standard', 'reverse_charge', 'intra_eu', 'export', 'small_business']), is_deposit: next([0, 1]),
       client: next([{}, { ...INVOICE.client, country: 'Frankreich' }, { ...INVOICE.client, country: 'germany', vat_number: 'DE2' }]),
-      service_from: next(['2026-03-01', null]), notes: next(['', 'Grund', null]), due_date: n % 7 ? '2026-03-15' : null, tax_total: 1, items: [{ tax_rate: 0, line_total: 1 }],
+      service_from: next(['2026-03-01', null]), notes: next(['', 'Steuerfrei', null]), due_date: n % 7 ? '2026-03-15' : null, tax_total: 1, items: [{ tax_rate: 0, line_total: 1 }],
     };
     const codes = server.missingInvoiceDetails(invoice, company);
     assert.deepEqual(ui.missingInvoiceDetails(invoice, company), codes, JSON.stringify({ invoice, company }));

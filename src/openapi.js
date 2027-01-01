@@ -855,7 +855,7 @@ const schemas = {
         description: 'Result per document; in case of errors the message is in `error`',
         items: {
           type: 'object',
-          properties: { id: { type: 'integer' }, number: { type: 'string', nullable: true }, ok: { type: 'boolean' }, error: { type: 'string' } },
+          properties: { id: { type: 'integer' }, number: { type: 'string', nullable: true }, ok: { type: 'boolean' }, error: { type: 'string' }, missing_details: MISSING_DETAILS },
         },
       },
     },

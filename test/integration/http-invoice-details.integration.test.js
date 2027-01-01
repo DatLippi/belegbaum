@@ -41,6 +41,9 @@ test('created as issued, issued by status or by email: the answer names what is 
   assert.equal(issued.status, 200);
   assert.equal(issued.data.data.status, 'sent');
   assert.deepEqual(issued.data.missing_details, gaps);
+  const other = (await owner.post('/api/invoices', body)).data.data.id;
+  const bulk = await owner.post('/api/invoices/bulk', { action: 'status', status: 'sent', ids: [other] });
+  assert.deepEqual(bulk.data.data.items[0].missing_details, gaps);
   const again = await owner.post(`/api/invoices/${draft.data.data.id}/status`, { status: 'viewed' });
   assert.equal(again.data.missing_details, undefined, 'only when it is issued');
 });

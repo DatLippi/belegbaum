@@ -118,10 +118,10 @@ Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
 | Menge und Bezeichnung der Leistung | Nr. 5 | die Oberfläche verlangt eine beschriebene Position, die API nicht |
 | Zeitpunkt der Leistung | Nr. 6 | nennt; nicht bei Kleinunternehmern (§ 34a UStDV) und Anzahlungen |
 | Entgelt je Steuersatz, vereinbarte Minderungen | Nr. 7 | PDF zeigt bei mehreren Sätzen Netto und Steuer je Satz, dazu Rabatt und Skonto |
-| Steuersatz und Betrag oder Hinweis auf die Befreiung | Nr. 8 | Hinweis je Steuerart auf dem PDF; nennt Positionen mit 0 %, wenn Hinweise, Zahlungsbedingungen und Fußtext leer sind |
+| Steuersatz und Betrag oder Hinweis auf die Befreiung | Nr. 8 | Hinweis je Steuerart auf dem PDF; nennt Positionen mit 0 %, wenn kein Text auf der Rechnung einen Grund erkennen lässt („steuerfrei“, „§ 4 …“) |
 | Aufbewahrungspflicht des Kunden bei Arbeiten an einem Grundstück | Nr. 9 | **prüft Belegbaum nicht**, der Satz gehört in die Hinweise (Anleitung, Kapitel zu Rechnungen) |
 | „Gutschrift“, wenn der Kunde abrechnet | Nr. 10 | nicht vorgesehen; Gutschriften in Belegbaum berichtigen eine eigene Rechnung und nennen sie |
-| USt-IdNr. beider Seiten | § 14a Abs. 1 und 3 UStG | nennt bei EU-Lieferungen und bei Reverse-Charge mit Kunden im Ausland |
+| USt-IdNr. beider Seiten | § 14a Abs. 1 und 3 UStG | nennt bei EU-Lieferungen und bei Reverse-Charge mit Kunden im EU-Ausland |
 | „Steuerschuldnerschaft des Leistungsempfängers“ | § 14a Abs. 1 und 5 UStG | steht bei Reverse-Charge auf dem PDF |
 | Hinweis auf die Befreiung für Kleinunternehmer | § 34a UStDV | steht auf dem PDF |
 

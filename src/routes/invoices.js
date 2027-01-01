@@ -247,6 +247,7 @@ router.post('/bulk', async (req, res) => {
   const results = { action, requested: ids.length, succeeded: 0, failed: 0, items: [] };
   for (const id of ids) {
     let inv;
+    let issued = {};
     try {
       inv = await docs.getInvoice(req.company.id, id);
       if (!inv) throw new Error('not found');
@@ -257,6 +258,7 @@ router.post('/bulk', async (req, res) => {
         await docs.assertDepositStatusChange(req.company.id, inv, status);
         const released = await setStatus(req.company, id, status);
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
+        if (inv.status === 'draft' && !['draft', 'cancelled'].includes(status)) issued = issuedDetails(inv, req.company);
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
           .catch((e) => console.error('GoBD archiving:', e.message));
@@ -279,6 +281,7 @@ router.post('/bulk', async (req, res) => {
         assertSchemeFits(req.company, inv);
         const r = await emailInvoice(req.company, inv, req.user, {});
         if (!r.ok) throw httpError(400, r.error);
+        if (inv.status === 'draft') issued = issuedDetails(inv, req.company);
       } else {
         if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
         const released = await releaseDepositsFor(req.company, inv);
@@ -289,7 +292,7 @@ router.post('/bulk', async (req, res) => {
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
       }
       results.succeeded += 1;
-      results.items.push({ id, number: inv.number, ok: true });
+      results.items.push({ id, number: inv.number, ok: true, ...issued });
     } catch (e) {
       results.failed += 1;
       results.items.push({ id, number: inv && inv.number, error: itemError(e, { req }) });

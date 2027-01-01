@@ -8,7 +8,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
-- **More mandatory details are checked before issuing:** the company name, the VAT IDs of both sides for EU supplies and for reverse charge with clients abroad
+- **More mandatory details are checked before issuing:** the company name, the VAT IDs of both sides for EU supplies and for reverse charge with clients in other EU countries
   (§ 14a UStG), and the reason for items at 0 % (§ 14 Abs. 4 Nr. 8 UStG). The API names the same gaps in `missing_details` when a request issues an invoice; it
   refuses nothing. Which detail is checked where: [`docs/architektur.md`](docs/architektur.md#pflichtangaben-auf-der-rechnung) (German).
 - The PDF of a credit note names the number and date of the invoice it corrects, no longer as the client's order number.
