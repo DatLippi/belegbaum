@@ -108,7 +108,7 @@ function withReducedClient(doc) {
 
 /** The same for an answer of the API: its `data`, and `current` of a conflict. */
 function withoutClientRecord(body) {
-  if (!body || typeof body !== 'object') return body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
   const out = { ...body };
   for (const key of ['data', 'current']) {
     if (out[key]) out[key] = Array.isArray(out[key]) ? out[key].map(withReducedClient) : withReducedClient(out[key]);
