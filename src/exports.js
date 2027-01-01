@@ -53,7 +53,7 @@ async function invoiceList(company, { from = "", to = "" }, q = db) {
   const rows = await q.all(
     `SELECT i.*, c.name AS client_name FROM invoices i JOIN clients c ON c.id=i.client_id
      WHERE i.company_id=? ${from ? 'AND i.invoice_date >= ?' : ''} ${to ? 'AND i.invoice_date <= ?' : ''}
-     ORDER BY i.invoice_date`,
+     ORDER BY i.invoice_date, i.id`,
     ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
   );
   return toCsv(
@@ -83,7 +83,7 @@ async function expenseList(company, { from = "", to = "" }, q = db) {
     `SELECT e.*, c.name AS client_name, v.name AS vendor_name FROM expenses e
      LEFT JOIN clients c ON c.id=e.client_id LEFT JOIN vendors v ON v.id=e.vendor_id
      WHERE e.company_id=? ${from ? 'AND e.expense_date >= ?' : ''} ${to ? 'AND e.expense_date <= ?' : ''}
-     ORDER BY e.expense_date`,
+     ORDER BY e.expense_date, e.id`,
     ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
   );
   return toCsv(
@@ -111,7 +111,7 @@ async function paymentList(company, { from = "", to = "" }, q = db) {
     `SELECT p.*, c.name AS client_name, i.number AS invoice_number FROM payments p
      JOIN clients c ON c.id=p.client_id LEFT JOIN invoices i ON i.id=p.invoice_id
      WHERE p.company_id=? ${from ? 'AND p.payment_date >= ?' : ''} ${to ? 'AND p.payment_date <= ?' : ''}
-     ORDER BY p.payment_date`,
+     ORDER BY p.payment_date, p.id`,
     ...[company.id, ...(from ? [from] : []), ...(to ? [to] : [])]
   );
   return toCsv(

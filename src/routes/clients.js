@@ -99,7 +99,7 @@ router.get('/:id', async (req, res) => {
   if (req.can('invoices', 'read')) {
     client.invoices = await db.all(
       `SELECT id, number, invoice_date, due_date, status, total, balance, currency, invoice_type, is_legacy FROM invoices
-       WHERE client_id=? AND company_id=? ORDER BY invoice_date DESC`,
+       WHERE client_id=? AND company_id=? ORDER BY invoice_date DESC, id DESC`,
       client.id,
       req.company.id
     );
@@ -117,14 +117,14 @@ router.get('/:id', async (req, res) => {
   }
   if (req.can('quotes', 'read')) {
     client.quotes = await db.all(
-      `SELECT id, number, quote_date, status, total FROM quotes WHERE client_id=? AND company_id=? ORDER BY quote_date DESC`,
+      `SELECT id, number, quote_date, status, total FROM quotes WHERE client_id=? AND company_id=? ORDER BY quote_date DESC, id DESC`,
       client.id,
       req.company.id
     );
   }
   if (req.can('payments', 'read')) {
     client.payments = await db.all(`SELECT p.*, COALESCE(i.currency, '') AS currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
-       WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date DESC`, client.id, req.company.id);
+       WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date DESC, p.id DESC`, client.id, req.company.id);
   }
   res.json({ data: clientWithoutSecrets(client) });
 });
@@ -286,13 +286,13 @@ router.get('/:id/statement.pdf', async (req, res) => {
     `SELECT i.number, i.invoice_date, i.invoice_type, ${INV_SIGN} * i.total AS total,
             CASE WHEN i.invoice_type='proforma' THEN 0 ELSE ${INV_SIGN} * i.balance END AS balance, i.currency, i.is_legacy, i.legacy_paid, i.legacy_since
      FROM invoices i WHERE i.client_id=? AND i.company_id=? AND i.status NOT IN ('draft','cancelled')
-       AND (i.invoice_type IS DISTINCT FROM 'proforma' OR i.amount_paid <> 0) ORDER BY i.invoice_date`,
+       AND (i.invoice_type IS DISTINCT FROM 'proforma' OR i.amount_paid <> 0) ORDER BY i.invoice_date, i.id`,
     c.id,
     req.company.id
   );
   const payments = await db.all(
     `SELECT p.number, p.payment_date, ${INV_SIGN} * p.amount AS amount, p.cash_discount, p.invoice_id, i.currency FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
-     WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date`,
+     WHERE p.client_id=? AND p.company_id=? ORDER BY p.payment_date, p.id`,
     c.id,
     req.company.id
   );

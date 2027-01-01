@@ -13,6 +13,7 @@ Notable changes to Belegbaum. Every version has a tag and a
   company names stay in their place. Archived PDFs are unchanged.
 - PDFs show what the calculation needs: the discount of a single item below its description, and with several VAT rates the net amount for each rate
   (§ 14 Abs. 4 Nr. 7 UStG), including the part without VAT. Quantities and rates in German PDFs have a decimal comma.
+- Documents and payments of the same day keep a fixed order in the client view, the customer portal, the statement of account and the CSV exports.
 
 ## 0.15.0 – beta (2027-01-01)
 

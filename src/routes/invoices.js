@@ -303,7 +303,7 @@ router.get('/:id', async (req, res) => {
   inv.effective_status = deriveInvoiceStatus(inv);
   // Payments belong to the module "payments": include them only with its read right (as in the client detail)
   if (req.can('payments', 'read')) {
-    inv.payments = await db.all('SELECT * FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date', inv.id, req.company.id);
+    inv.payments = await db.all('SELECT * FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date, id', inv.id, req.company.id);
   }
   inv.available_deposits = await docs.availableDeposits(req.company.id, inv);
   inv.order_documents = await listForSource(req.company.id, { invoiceId: inv.id }, req.can('quotes', 'read') ? ['order_confirmation', 'delivery_note'] : ['delivery_note']);
