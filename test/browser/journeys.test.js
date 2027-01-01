@@ -54,7 +54,7 @@ if (!chosen.length) throw new Error(`BELEGBAUM_BROWSER_DEVICE is desktop or phon
 
 for (const run of chosen) describe(`${engine}: ${run.name}`, { skip }, () => journeys(run));
 
-/* global document, window */ // used in functions that run in the page
+/* global document */ // used in functions that run in the page
 function journeys(/** @type {typeof RUNS[number]} */ run) {
   const touch = run.device === PHONE;
   /** @type {any} */
@@ -116,7 +116,8 @@ function journeys(/** @type {typeof RUNS[number]} */ run) {
   }
 
   async function fits(/** @type {any} */ tab) {
-    const extra = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // Not `innerWidth`: a browser on a phone may zoom out for a page that is too wide, and then it grows along
+    const extra = (await tab.evaluate(() => document.documentElement.scrollWidth)) - run.device.viewport.width;
     assert.ok(extra <= 1, `the page ${tab.url()} is ${extra}px wider than the screen`);
   }
   const press = (/** @type {string} */ selector, tab = page) => (touch ? tab.locator(selector).first().tap() : tab.locator(selector).first().click());
@@ -125,6 +126,14 @@ function journeys(/** @type {typeof RUNS[number]} */ run) {
     const field = tab.locator(selector).first();
     await field.fill('');
     await field.pressSequentially(text);
+  }
+  /** Saving where the page stays as it is. The success message is no sign: the one of an earlier save may still be there. */
+  async function saved(/** @type {string} */ url, /** @type {() => Promise<void>} */ save) {
+    const [res] = await Promise.all([
+      page.waitForResponse((/** @type {any} */ r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === url),
+      save(),
+    ]);
+    assert.equal(res.status(), 200, url);
   }
   const modal = (/** @type {string} */ selector) => `#modal-root ${selector}`;
   const modalGone = () => page.locator('#modal-root > *').first().waitFor({ state: 'detached' });
@@ -176,12 +185,10 @@ function journeys(/** @type {typeof RUNS[number]} */ run) {
     for (const [name, value] of Object.entries({ address1: 'Beispielweg 1', postal_code: '12345', city: 'Musterstadt', tax_number: '12/345/67890' })) {
       await type(`#company-form [name=${name}]`, value);
     }
-    await press('#company-form [type=submit]');
-    await page.locator('.toast.success').first().waitFor();
+    await saved('/api/settings/company', () => press('#company-form [type=submit]'));
     await page.goto(`${app.base}/#/settings?tab=payments`);
     await type('#bank-form [name=bank_details]', 'IBAN DE89 3704 0044 0532 0130 00');
-    await press('#bank-form [type=submit]');
-    await page.locator('.toast.success').first().waitFor();
+    await saved('/api/settings/company', () => press('#bank-form [type=submit]'));
     const company = await get('/settings/company');
     assert.equal(company.city, 'Musterstadt');
     assert.match(company.bank_details, /DE89/);
