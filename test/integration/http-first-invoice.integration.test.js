@@ -7,12 +7,7 @@
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const net = require('net');
-const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
-const { once } = require('events');
 const { pathToFileURL } = require('url');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
@@ -60,42 +55,11 @@ const submit = (form) => $(form).dispatchEvent(new window.Event('submit', { bubb
 /** The bar at the bottom names the next step and leads there. */
 const nextStep = (title) => until(`next step: ${title}`, () => [...document.querySelectorAll('#guide-pill [data-next]')].find((b) => b.textContent.includes(title)));
 
-/** The server as a process of its own: with the browser globals of jsdom around it, PDFKit would look for its files on the web. */
-async function startServer() {
-  const probe = net.createServer().listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = /** @type {net.AddressInfo} */ (probe.address());
-  await new Promise((resolve) => probe.close(resolve));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'belegbaum-first-'));
-  let log = '';
-  const child = spawn(process.execPath, [path.join(__dirname, '../../src/server.js')], {
-    env: {
-      ...process.env, PORT: String(port), NODE_ENV: 'test', BELEGBAUM_SCHEDULER: '0', BELEGBAUM_OUTBOUND_ALLOW: '127.0.0.1', BELEGBAUM_ADMIN_EMAILS: '',
-      BELEGBAUM_BACKUP_DIR: path.join(dir, 'backups'), BELEGBAUM_UPLOAD_DIR: path.join(dir, 'uploads'),
-    },
-  });
-  for (const out of [child.stdout, child.stderr]) out.on('data', (d) => { log = (log + d).slice(-4000); });
-  const base = `http://127.0.0.1:${port}`;
-  for (const end = Date.now() + 15000; ; ) {
-    if (await fetch(`${base}/api/health`).then((r) => r.ok, () => false)) break;
-    if (child.exitCode !== null || Date.now() > end) throw new Error(`The server did not start:\n${log}`);
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return {
-    base,
-    async close() {
-      const gone = once(child, 'exit');
-      child.kill();
-      await gone;
-      fs.rmSync(dir, { recursive: true, force: true });
-    },
-  };
-}
-
 before(async () => {
   if (!enabled) return;
   const { HttpClient } = require('../helpers/httpApp');
   const { smtpServer } = require('../helpers/smtpServer');
+  const { startServer } = require('../helpers/serverProcess');
   const testDb = require('../helpers/testDb');
   await testDb.init();
   await testDb.reset(); // the copy may still hold what another test file left
