@@ -1840,7 +1840,7 @@ paths['/api/invoices/{id}/status'] = {
   post: {
     tags: ['Invoices'],
     summary: 'Set the status',
-    description: 'A document with payments cannot be cancelled (409): write a credit note for the invoice, or delete a payment recorded by mistake first. Cancelling gives back the stock the document has moved, setting a cancelled one to another status moves it again.',
+    description: 'A document with payments cannot be cancelled (409): write a credit note for the invoice, or delete a payment recorded by mistake first. The same applies to an invoice with a credit note: delete or cancel that first. Cancelling gives back the stock the document has moved, setting a cancelled one to another status moves it again.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
     responses: { 200: out('Status set', one(ref('Invoice'), { missing_details: MISSING_DETAILS })), 400: ERR('Invalid status'), 409: ERR('Status not possible, for example cancelling a paid invoice'), 423: ERR('Period locked') },

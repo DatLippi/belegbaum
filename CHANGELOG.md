@@ -32,6 +32,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   put them back. Now exactly what the document has taken comes back, once, also in bulk actions and when the sample data is removed. A deleted or cancelled credit
   note takes its items out again, and reactivating a cancelled invoice books them again. **Stock that is already wrong is not changed:** after the update, "Check
   after the update" names the products and the difference.
+- An invoice with a credit note can only be cancelled after the credit note has been deleted or cancelled (409). Otherwise its amount was taken out of the
+  figures twice, and its items would come back twice.
 - Saving an invoice at the same moment as somebody cancels it no longer undoes the cancellation.
 - **Docker Compose: settings in `.env` that never reached the program.** `docker-compose.yml` left out the mail server (`BELEGBAUM_SMTP_*`), so "forgot password"
   stayed off and no system mail was sent, and also the feedback settings, the setup code, the login lock, most limits and the background jobs. They now apply after

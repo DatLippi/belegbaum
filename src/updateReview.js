@@ -490,20 +490,16 @@ const CHECKS = [
     ),
   },
   {
-    // Only documents cancelled before the correction still have bookings; of a deleted draft the archive keeps the items
+    // What migration 0068 found and nobody has settled since (src/stock.js). An invoice with a credit note got its goods back that way
     id: 'stock_not_returned', fixed: '0.16.0', modules: ['invoices', 'products'], reports: ['stock'],
-    find: ({ company, before }) => db.all(
-      `SELECT 'product' AS type, p.id, p.name AS number, NULL AS date, SUM(x.missing) AS missing FROM (
-         SELECT b.product_id::text AS product_id, -b.quantity AS missing FROM stock_bookings b
-           JOIN invoices i ON i.id=b.invoice_id AND i.company_id=b.company_id WHERE b.company_id=? AND i.status='cancelled'
-         UNION ALL
-         SELECT it->>'product_id', round((it->>'quantity')::numeric, 3) * CASE WHEN a.content->>'invoice_type'='credit' THEN -1 ELSE 1 END
-           FROM archive_documents a CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(a.content->'items')='array' THEN a.content->'items' END) it
-           WHERE a.company_id=? AND a.entity='invoice' AND a.status='deleted' AND a.created_at < ?::timestamp
-             AND a.content->>'invoice_type' IN ('invoice','credit')
-       ) x JOIN products p ON p.id::text=x.product_id AND p.company_id=? AND p.track_stock
-       GROUP BY p.id, p.name HAVING SUM(x.missing) <> 0 ORDER BY p.name, p.id`,
-      company.id, company.id, before, company.id
+    find: ({ company }) => db.all(
+      `SELECT 'product' AS type, p.id, p.name AS number, NULL AS date, -SUM(b.quantity) AS missing FROM stock_bookings b
+         JOIN products p ON p.id=b.product_id AND p.company_id=b.company_id AND p.track_stock
+         LEFT JOIN invoices i ON i.id=b.invoice_id AND i.company_id=b.company_id
+       WHERE b.company_id=? AND (b.invoice_id IS NULL OR (i.status='cancelled' AND NOT EXISTS (
+         SELECT 1 FROM invoices cn WHERE cn.company_id=i.company_id AND cn.credit_for_invoice_id=i.id AND cn.status <> 'cancelled')))
+       GROUP BY p.id, p.name HAVING SUM(b.quantity) <> 0 ORDER BY p.name, p.id`,
+      company.id
     ),
   },
 ];

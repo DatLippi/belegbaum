@@ -191,9 +191,18 @@ function assertDocumentInput(data) {
   }
 }
 
+/** Under the lock of the invoice: nobody can cancel or credit it at the same moment. */
+async function assertCreditable(t, companyId, id) {
+  const inv = await t.get('SELECT status FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, companyId);
+  if (!inv || ['draft', 'cancelled'].includes(inv.status)) throw badInput('A credit note is only possible for an issued invoice.');
+  const prior = await t.get("SELECT number FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled' LIMIT 1", companyId, id);
+  if (prior) throw httpError(409, `Credit note ${prior.number} already exists for this invoice.`);
+}
+
 async function createInvoiceTx(t, company, data, opts = {}) {
   assertDocumentInput(data);
   const service = readServiceDates(data);
+  if (data.credit_for_invoice_id) await assertCreditable(t, company.id, data.credit_for_invoice_id);
   const type = data.invoice_type || 'invoice';
   const kind = type === 'credit' ? 'credit' : type === 'proforma' ? 'proforma' : 'invoice';
   const taxMode = await resolveTaxMode(t, company, { ...data, service_from: service.from, service_to: service.to });

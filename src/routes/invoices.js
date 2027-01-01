@@ -68,10 +68,13 @@ const releasedMessage = (inv) => (dep) => `Anrechnung der Anzahlung ${dep.number
 
 /**
  * Money received or paid back stays, whatever happens to the document: a document with payments is not cancelled. An invoice is
- * corrected by a credit note. The caller holds the lock on the invoice, so no payment can be booked in between.
+ * corrected by a credit note. And an invoice with a credit note is corrected already: cancelling it as well would take its amount out of
+ * the figures and bring its goods back twice. The caller holds the lock on the invoice, so neither can be booked in between.
  */
 async function assertCancellable(t, inv, status) {
   if (status !== 'cancelled' || inv.status === 'cancelled') return;
+  const credit = await t.get("SELECT number FROM invoices WHERE credit_for_invoice_id=? AND company_id=? AND status <> 'cancelled' LIMIT 1", inv.id, inv.company_id);
+  if (credit) throw httpError(409, `Credit note ${credit.number} already corrects this invoice. Delete or cancel it before you cancel the invoice.`);
   if (!(await t.get('SELECT 1 AS found FROM payments WHERE invoice_id=? AND company_id=? LIMIT 1', inv.id, inv.company_id))) return;
   // A credit note does not release deposits, only cancelling does
   if (await t.get('SELECT 1 AS found FROM invoices WHERE deposit_applied_to=? AND company_id=? LIMIT 1', inv.id, inv.company_id)) {

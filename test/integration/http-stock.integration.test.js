@@ -153,6 +153,26 @@ test('simultaneous requests give back exactly once', opts, async () => {
   }
 });
 
+test('an invoice with a credit note is not cancelled as well, also at the same moment', opts, async () => {
+  const p = await product();
+  const inv = await invoice([line(p, 5)], { status: 'sent' });
+  const credit = ok(await c.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  const refused = await status(inv, 'cancelled');
+  assert.equal(refused.status, 409);
+  assert.match(refused.data.error, /korrigiert diese Rechnung schon/);
+  assert.equal(await stock(p), 100);
+  ok(await c.del(`/api/invoices/${credit.id}`));
+  ok(await status(inv, 'cancelled'));
+  assert.equal(await stock(p), 100);
+
+  for (let i = 0; i < 5; i++) {
+    const both = await invoice([line(p, 5)], { status: 'sent' });
+    const answers = await Promise.all([c.post(`/api/invoices/${both.id}/credit`, {}), c.post(`/api/invoices/${both.id}/credit`, {}), status(both, 'cancelled')]);
+    assert.equal(answers.filter((r) => r.status < 300).length, 1, JSON.stringify(answers.map((r) => r.status)));
+    assert.equal(await stock(p), 100);
+  }
+});
+
 test('a deletion that is refused leaves the stock alone', opts, async () => {
   const p = await product();
   const inv = await invoice([line(p, 2)], { status: 'sent' });
@@ -174,21 +194,39 @@ test('removing the sample data gives back the stock', opts, async () => {
   assert.equal(await stock(p), 100);
 });
 
-test('a document cancelled by an earlier version: nothing is changed by itself, reactivating takes nothing out twice', opts, async () => {
+test('documents of an earlier version: nothing is changed by itself, a corrected stock settles them', opts, async () => {
+  const review = require('../../src/updateReview');
+  const find = async () => (await review.CHECKS.find((x) => x.id === 'stock_not_returned').find({ company, before: '' })).map((d) => [d.id, d.missing]);
   const p = await product();
-  const inv = await invoice([line(p, 4)], { status: 'sent' });
+  const q = await product();
+  const inv = await invoice([line(p, 4), line(q, 4)], { status: 'sent' });
   const sold = await invoice([line(p, 1)], { status: 'sent' });
-  // As version 0.15.0 left it: cancelled, the stock not given back
+  const draft = await invoice([line(p, 2.5)]);
+  // As version 0.15.0 left it: cancelled and deleted, the stock not given back
   await db.run("UPDATE invoices SET status='cancelled' WHERE id=?", inv.id);
+  ok(await c.del(`/api/invoices/${draft.id}`));
+  await db.run('UPDATE products SET stock_quantity = stock_quantity - 2.5 WHERE id=?', p.id);
   await db.exec('DROP TABLE stock_bookings');
   await require('../../src/migrations/0068_stock_bookings').up((sql) => db.exec(sql));
-  assert.equal(await stock(p), 95);
-  assert.deepEqual(await bookings(inv), [{ product_id: p.id, quantity: -4 }]);
+  assert.equal(await stock(p), 92.5);
+  const named = async () => (await find()).filter(([id]) => [p.id, q.id].includes(id));
+  assert.deepEqual(await named(), [[p.id, 6.5], [q.id, 4]]);
+
+  // Not corrected: cancelling again changes nothing, reactivating takes nothing out twice
   ok(await status(inv, 'cancelled'));
-  assert.equal(await stock(p), 95);
   ok(await status(inv, 'sent'));
-  assert.equal(await stock(p), 95);
+  assert.deepEqual([await stock(p), await stock(q)], [92.5, 96]);
+  await db.run("UPDATE invoices SET status='cancelled' WHERE id=?", inv.id);
+
+  // Saving the form with the same stock is no correction, a new figure is one
+  ok(await c.put(`/api/products/${p.id}`, { price: 11, stock_quantity: 92.5 }));
+  assert.equal((await named()).length, 2);
+  ok(await c.put(`/api/products/${p.id}`, { stock_quantity: 99 }));
+  ok(await c.post(`/api/products/${q.id}/stock`, { delta: 4 }));
+  assert.deepEqual(await named(), []);
+  ok(await status(inv, 'sent'));
+  assert.deepEqual([await stock(p), await stock(q)], [95, 96]);
   ok(await status(inv, 'cancelled'));
   ok(await status(sold, 'cancelled'));
-  assert.equal(await stock(p), 100);
+  assert.deepEqual([await stock(p), await stock(q)], [100, 100]);
 });

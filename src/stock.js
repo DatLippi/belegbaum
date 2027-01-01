@@ -7,6 +7,9 @@
  * `stock_bookings` holds per document and product what it has really moved. Deleting a draft and cancelling give back exactly that, whatever
  * has happened to the product or its tracking since then. Every function runs in the transaction of the caller, who holds the row lock on the
  * document (or has just created it), so nothing is given back twice.
+ *
+ * Up to version 0.15.0 nothing was given back. What is still missing since then are the bookings of cancelled documents and those without a
+ * document (deleted drafts), see migration 0068. They are settled as soon as somebody enters the stock (`settleOld()`).
  */
 
 const round3 = (n) => Math.round((n + Number.EPSILON) * 1000) / 1000;
@@ -53,11 +56,18 @@ async function giveBack(t, doc) {
   }
 }
 
-/** A cancelled document counts again. One that was cancelled before version 0.16.0 still has its bookings, then only the difference is moved. */
+/** A cancelled document counts again. If it still has bookings from before version 0.16.0, its goods never came back: only the difference is moved. */
 async function bookAgain(t, doc) {
   const rows = await t.all('SELECT product_id, quantity FROM stock_bookings WHERE invoice_id=? AND company_id=?', doc.id, doc.company_id);
   const items = await t.all('SELECT product_id, quantity FROM invoice_items WHERE invoice_id=?', doc.id);
   await move(t, doc.company_id, doc.id, new Map(rows.map((r) => [Number(r.product_id), Number(r.quantity)])), changes(doc.invoice_type, items));
 }
 
-module.exports = { bookItems, giveBack, bookAgain };
+/** The stock of the product has been counted or corrected: what earlier versions did not give back is contained in it. */
+const settleOld = (t, companyId, productId) => t.run(
+  `DELETE FROM stock_bookings b WHERE b.product_id=? AND b.company_id=? AND (b.invoice_id IS NULL
+     OR EXISTS (SELECT 1 FROM invoices i WHERE i.id=b.invoice_id AND i.status='cancelled'))`,
+  productId, companyId
+);
+
+module.exports = { bookItems, giveBack, bookAgain, settleOld };

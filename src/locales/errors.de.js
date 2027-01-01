@@ -121,6 +121,7 @@ const MESSAGES = {
   'The file contains no rows.': 'Die Datei enthält keine Zeilen.',
   'The period for the cash discount must be between 1 and {0} days.': 'Die Skontofrist muss zwischen 1 und {0} Tagen liegen.',
   'The cash discount must be a number of at least 0.': 'Das Skonto muss eine Zahl ab 0 sein.',
+  'Credit note {0} already corrects this invoice. Delete or cancel it before you cancel the invoice.': 'Die Gutschrift {0} korrigiert diese Rechnung schon. Lösch oder storniere sie, bevor du die Rechnung stornierst.',
   'Credit note {0} already covers this invoice. Cancel it before you enter a cash discount.': 'Die Gutschrift {0} deckt diese Rechnung schon ab. Storniere sie, bevor du ein Skonto einträgst.',
   'Please choose the invoice for the cash discount.': 'Bitte die Rechnung auswählen, für die das Skonto gilt.',
   'Payment and cash discount exceed the open amount of the invoice.': 'Zahlung und Skonto übersteigen zusammen den offenen Betrag der Rechnung.',

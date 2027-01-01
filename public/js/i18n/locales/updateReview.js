@@ -184,7 +184,7 @@ registerMessages('updateReview', {
     'check.fee_not_received.todo': 'Hat der Kunde die Mahnung nicht auf anderem Weg bekommen, schreib eine Gutschrift über die Gebühr.',
     'check.stock_not_returned.title': 'Lagerbestand nach gelöschten oder stornierten Rechnungen',
     'check.stock_not_returned.text': 'Eine Rechnung nimmt ihre Artikel schon als Entwurf aus dem Bestand. Beim Löschen und Stornieren kamen sie nicht zurück. Die Abweichung steht beim Produkt. Hast du den Bestand seitdem gezählt und neu eingetragen, stimmt er schon.',
-    'check.stock_not_returned.todo': 'Zähl die genannten Produkte nach und trag den richtigen Bestand unter „Produkte“ ein. Ab jetzt bucht Belegbaum beides von selbst zurück.',
+    'check.stock_not_returned.todo': 'Zähl die genannten Produkte nach und trag den richtigen Bestand unter „Produkte“ ein, dann verschwinden sie hier. Ab jetzt bucht Belegbaum beides von selbst zurück.',
   },
   en: {
     'title': 'Check after the update',
@@ -367,6 +367,6 @@ registerMessages('updateReview', {
     'check.fee_not_received.todo': 'If the client did not get the reminder in another way, write a credit note for the fee.',
     'check.stock_not_returned.title': 'Stock after deleted or cancelled invoices',
     'check.stock_not_returned.text': 'An invoice takes its items out of the stock already as a draft. Deleting or cancelling it did not put them back. The difference is shown next to the product. If you have counted and entered the stock since then, it is already right.',
-    'check.stock_not_returned.todo': 'Count the products listed here and enter the right stock under “Products”. From now on Belegbaum puts the items back by itself in both cases.',
+    'check.stock_not_returned.todo': 'Count the products listed here and enter the right stock under “Products”, then they disappear from this list. From now on Belegbaum puts the items back by itself in both cases.',
   },
 });

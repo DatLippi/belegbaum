@@ -97,7 +97,7 @@ const SCENARIOS = [
       const inv = await b.invoice([item(400)], { due_date: b.day(-10) });
       const credit = await b.credit(inv);
       if (b.before('0.12.0')) await b.dun(inv, 5);
-      return { dunned_despite_credit: [inv.number], credit_notes: [credit.number] };
+      return { dunned_despite_credit: [inv.number], credit_notes: [credit.number], fee_not_received: b.before('0.12.0') ? [inv.number] : null };
     },
   },
   {
