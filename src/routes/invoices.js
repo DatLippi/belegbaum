@@ -13,6 +13,7 @@ const { delivered } = require('../mailCauses');
 const { xrechnung, xrechnungIssues } = require('../exports');
 const { serviceDates } = require('../serviceDate');
 const { schemeConflict } = require('../taxMode');
+const { issuedDetails } = require('../invoiceDetails');
 const { discountOffer } = require('../cashDiscount');
 const archive = require('../archive');
 const { assertOriginalHere, assertStatusAllowed } = require('../legacyInvoices');
@@ -246,6 +247,7 @@ router.post('/bulk', async (req, res) => {
   const results = { action, requested: ids.length, succeeded: 0, failed: 0, items: [] };
   for (const id of ids) {
     let inv;
+    let issued = {};
     try {
       inv = await docs.getInvoice(req.company.id, id);
       if (!inv) throw new Error('not found');
@@ -256,6 +258,7 @@ router.post('/bulk', async (req, res) => {
         await docs.assertDepositStatusChange(req.company.id, inv, status);
         const released = await setStatus(req.company, id, status);
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
+        if (inv.status === 'draft' && !['draft', 'cancelled'].includes(status)) issued = issuedDetails(inv, req.company);
         await archive
           .archiveDocument(req.company, 'invoice', await docs.getInvoice(req.company.id, id), req.user.id)
           .catch((e) => console.error('GoBD archiving:', e.message));
@@ -278,6 +281,7 @@ router.post('/bulk', async (req, res) => {
         assertSchemeFits(req.company, inv);
         const r = await emailInvoice(req.company, inv, req.user, {});
         if (!r.ok) throw httpError(400, r.error);
+        if (inv.status === 'draft') issued = issuedDetails(inv, req.company);
       } else {
         if (inv.status !== 'draft') throw Object.assign(new Error('Issued invoices cannot be deleted – please cancel them (GoBD).'), { status: 409 });
         const released = await releaseDepositsFor(req.company, inv);
@@ -288,7 +292,7 @@ router.post('/bulk', async (req, res) => {
         await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
       }
       results.succeeded += 1;
-      results.items.push({ id, number: inv.number, ok: true });
+      results.items.push({ id, number: inv.number, ok: true, ...issued });
     } catch (e) {
       results.failed += 1;
       results.items.push({ id, number: inv && inv.number, error: itemError(e, { req }) });
@@ -322,7 +326,7 @@ router.post('/', async (req, res) => {
   await log(req.company.id, req.user.id, 'invoice', inv.id, 'created', `Rechnung ${inv.number} erstellt`);
   await archive.archiveDocument(req.company, 'invoice', inv, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
   webhooks.dispatch(req.company.id, 'invoice.created', inv).catch(() => {});
-  res.status(201).json({ data: inv });
+  res.status(201).json({ data: inv, ...(inv.status === 'sent' ? issuedDetails(inv, req.company) : {}) });
 });
 
 router.put('/:id', async (req, res) => {
@@ -410,7 +414,7 @@ router.post('/:id/status', async (req, res) => {
   await docs.recordDepositChange(req.company, req.user.id, released, releasedMessage(inv));
   const updated = await docs.getInvoice(req.company.id, inv.id);
   await archive.archiveDocument(req.company, 'invoice', updated, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));
-  res.json({ data: updated });
+  res.json({ data: updated, ...(inv.status === 'draft' && !['draft', 'cancelled'].includes(status) ? issuedDetails(updated, req.company) : {}) });
 });
 
 /** The mail as it would be sent, for checking and editing first; `template_id` picks another template. */
@@ -449,7 +453,7 @@ router.post('/:id/email', async (req, res) => {
   let message = r.error;
   if (r.status === 'sent') message = `Email sent to ${r.to}.`;
   if (r.status === 'partial') message = `Email sent, but the mail server rejected ${r.rejected.join(', ')}.`;
-  res.json({ ok: r.ok, status: r.status, error: r.error, cause: r.cause, rejected: r.rejected, message });
+  res.json({ ok: r.ok, status: r.status, error: r.error, cause: r.cause, rejected: r.rejected, message, ...(inv.status === 'draft' && r.ok ? issuedDetails(inv, req.company) : {}) });
 });
 
 /** Load an invoice for the XRechnung; credit notes with a reference to the original invoice (BG-3). */

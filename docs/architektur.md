@@ -82,7 +82,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Sicherheitsprüfung von Pull Requests | `scripts/security-review/`, `.github/workflows/security-review.yml` | Zwei kostenlose Modelle, die nicht von Anthropic stammen, lesen Änderung und betroffene Dateien; daraus entsteht ein Kommentar mit Hinweisen; die Regeln dafür kommen aus `AGENTS.md`. Der Workflow läuft von `main` aus und führt nichts aus der Änderung aus. Hinweise zu Code außerhalb der Änderung werden nur gezählt. Dateien ohne Antwort werden bis zu 25 Minuten lang nachgeholt. Blockiert nie (ADR-0014). |
 | Tutorial | `public/js/tutorial/` (`chapters.js`, `progress.js`, `guide.js`), `public/js/views/tutorial.js`, `GET /api/onboard/progress` | Haken folgen aus den Daten der Firma (ohne Beispieldaten, Kunden nur mit Anschrift, Belege nur mit beschriebener Position und Betrag, „gesendet“ nur nach echtem Mailversand); jeder Schritt nennt Modul und Stufe, ohne dieses Recht ist er gesperrt. Eigene Haken und zuletzt benutztes Kapitel liegen im Browser, je Benutzer und Firma. Die Regeln sind reine Funktionen in `progress.js`, geprüft in `test/tutorialProgress.test.js`. Pflege: [`tutorial.md`](tutorial.md#für-mitwirkende-tutorial-pflegen). |
 | Beträge je Steuersatz | `taxGroups()` in `src/utils.js`, `public/js/documentTotals.js` | Netto, Rabattanteil und Steuer je Satz, die Steuer je Satz gerundet (EN 16931, BR-CO-14 und BR-CO-17). `calculateTotals()`, E-Rechnung und Berichte nutzen dieselbe Funktion; das Formular rechnet mit `documentTotals()` nach, `test/documentTotals.test.js` hält beide gleich. Ob ein ganzes Jahr stimmt, prüft der [Musterbetrieb](musterbetrieb.md). |
-| Fehlende Angaben vor dem Ausstellen | `public/js/invoiceCheck.js`, `public/js/views/documents.js` | Reine Funktion nennt fehlende Angaben (Anschriften, Steuernummer, Leistungsdatum, Fälligkeit); die Oberfläche fragt nach, der Server lehnt nicht ab. Geprüft in `test/invoiceCheck.test.js`. |
+| Fehlende Angaben vor dem Ausstellen | `src/invoiceDetails.js`, `public/js/invoiceCheck.js`, `public/js/views/documents.js` | Dieselbe reine Funktion auf beiden Seiten nennt, was fehlt. Die Oberfläche fragt vor dem Ausstellen nach, die API nennt es in `missing_details`; abgelehnt wird nichts. `test/invoiceCheck.test.js` hält beide gleich. Übersicht: [Pflichtangaben auf der Rechnung](#pflichtangaben-auf-der-rechnung). |
 | Leistungsdatum | `src/serviceDate.js` | `invoices.service_from`/`service_to` (gleich = ein Tag, leer = keine Angabe) und die Regel `recurring_invoices.service_period`. `service_date_legacy` kennzeichnet Rechnungen, die vor dem Feld ausgestellt wurden; ihre E-Rechnung bleibt gleich. |
 | Kleinunternehmer | `src/taxMode.js`, `public/js/smallBusiness.js` | `companies.small_business` mit `small_business_from`/`_until`. Neue Belege ohne eigene Steuerart bekommen über `resolveTaxMode()` `tax_mode = 'small_business'`; es zählt das Leistungsende, sonst das Belegdatum. Vorhandene Belege behalten ihre Steuerart. `public/js/smallBusiness.js` entscheidet, wann die Einstellungen vor dem Speichern ohne „Gilt ab“ nachfragen (`test/smallBusinessUi.test.js`). `public/js/invoiceCheck.js` spiegelt den Zeitraum, `test/taxMode.test.js` hält beide gleich. |
 | Belege zu Ausgaben | `src/expenseReceipts.js`, `src/expenseDrafts.js`, `public/js/receipts.js` | Die Datei liegt über `archiveOriginal()` im WORM-Archiv, `expense_receipts` verweist auf die Archivversion; Entfernen setzt nur `removed_at`. Der Typ folgt dem Inhalt (PDF, JPEG, PNG, WebP), nie dem Dateinamen. Anhänge aus `/api/attachments` zählen als Beleg mit, liegen aber außerhalb des Archivs. Entwürfe aus dem Postfach stehen in eigenen Tabellen und kommen erst beim Übernehmen ins Archiv, weil jeder an das Postfach schreiben kann; höchstens 200 offene je Firma. |
@@ -101,6 +101,29 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Backup | `src/backup.js`, `src/maintenance.js` | `tar.gz` aus `pg_dump`, Anhängen und Manifest. Wiederherstellung ersetzt die ganze Instanz, im Wartungsmodus, mit Sicherheits-Backup vorab. |
 | Auslastung | `src/http.js` (`exclusive`) | Höchstens zwei Exporte und zwei Importe gleichzeitig; bcrypt gedrosselt. |
 | API-Vertrag | `src/openapi.js`, `test/openapi.test.js` | Jeder in `src/server.js` eingehängte Router muss in der Spezifikation stehen, sonst schlägt `npm test` fehl. |
+
+### Pflichtangaben auf der Rechnung
+
+Gelesen am 01.01.2027: [§ 14 Abs. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html),
+[§ 14a UStG](https://www.gesetze-im-internet.de/ustg_1980/__14a.html),
+[§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html). „Nennt“ heißt: Oberfläche und API nennen die Lücke beim
+Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
+
+| Angabe | Fundstelle | Was Belegbaum tut |
+|---|---|---|
+| Name und Anschrift beider Seiten | § 14 Abs. 4 Nr. 1 UStG | Name des Kunden ist Pflichtfeld; nennt fehlenden Firmennamen und fehlende Straße, PLZ oder Ort |
+| Steuernummer oder USt-IdNr. | Nr. 2 | nennt, wenn beide fehlen |
+| Ausstellungsdatum | Nr. 3 | immer gesetzt |
+| Fortlaufende Nummer | Nr. 4 | vergibt der Server, je Firma einmalig |
+| Menge und Bezeichnung der Leistung | Nr. 5 | die Oberfläche verlangt eine beschriebene Position, die API nicht |
+| Zeitpunkt der Leistung | Nr. 6 | nennt; nicht bei Kleinunternehmern (§ 34a UStDV) und Anzahlungen |
+| Entgelt je Steuersatz, vereinbarte Minderungen | Nr. 7 | PDF zeigt bei mehreren Sätzen Netto und Steuer je Satz, dazu Rabatt und Skonto |
+| Steuersatz und Betrag oder Hinweis auf die Befreiung | Nr. 8 | Hinweis je Steuerart auf dem PDF; nennt Positionen mit 0 %, wenn kein Text auf der Rechnung einen Grund erkennen lässt („steuerfrei“, „§ 4 …“) |
+| Aufbewahrungspflicht des Kunden bei Arbeiten an einem Grundstück | Nr. 9 | **prüft Belegbaum nicht**, der Satz gehört in die Hinweise (Anleitung, Kapitel zu Rechnungen) |
+| „Gutschrift“, wenn der Kunde abrechnet | Nr. 10 | nicht vorgesehen; Gutschriften in Belegbaum berichtigen eine eigene Rechnung und nennen sie |
+| USt-IdNr. beider Seiten | § 14a Abs. 1 und 3 UStG | nennt bei EU-Lieferungen und bei Reverse-Charge mit Kunden im EU-Ausland |
+| „Steuerschuldnerschaft des Leistungsempfängers“ | § 14a Abs. 1 und 5 UStG | steht bei Reverse-Charge auf dem PDF |
+| Hinweis auf die Befreiung für Kleinunternehmer | § 34a UStDV | steht auf dem PDF |
 
 ## Module
 

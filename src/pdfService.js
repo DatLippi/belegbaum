@@ -90,7 +90,9 @@ function toDocShape(record, kind) {
     due_date: record.due_date,
     service: !isQuote && record.service_from ? serviceDates(record) : null,
     valid_until: record.valid_until,
-    po_number: record.po_number,
+    // A credit note names the invoice it corrects; POST /:id/credit also stores that number as the purchase order number
+    source: !isQuote && record.credit_for ? { kind: 'invoice', number: record.credit_for.number, date: record.credit_for.invoice_date } : null,
+    po_number: record.credit_for && record.po_number === record.credit_for.number ? '' : record.po_number,
     tax_mode: record.tax_mode,
     currency: record.currency,
     notes: record.notes,

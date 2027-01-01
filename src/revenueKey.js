@@ -37,4 +37,4 @@ function revenueKey(invoice, rate) {
   return { key: 'datev_account_revenue_zero' };
 }
 
-module.exports = { euVatId, revenueKey };
+module.exports = { EU_COUNTRIES, euVatId, revenueKey };

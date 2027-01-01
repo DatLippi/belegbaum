@@ -9,6 +9,7 @@
  */
 
 const { CAUSES } = require('./mailCauses');
+const { DETAIL_CODES } = require('./invoiceDetails');
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const jsonBody = (schema, required = false) => ({
@@ -35,7 +36,13 @@ const pageParams = [
 ];
 
 /** Response envelope for a single object: `{ data: T }`. */
-const one = (schema) => ({ type: 'object', required: ['data'], properties: { data: schema } });
+const one = (schema, extra = {}) => ({ type: 'object', required: ['data'], properties: { data: schema, ...extra } });
+/** In the answer when an invoice is issued; nothing is refused because of it. */
+const MISSING_DETAILS = {
+  type: 'array',
+  items: { type: 'string', enum: DETAIL_CODES },
+  description: 'Only when the request issues an invoice (not a credit note or pro forma invoice): details that the invoice still lacks, mostly mandatory under § 14, § 14a UStG or § 34a UStDV; empty if it is complete. `invoice.due_date` is a recommendation. The invoice is issued anyway',
+};
 /** Response envelope for lists: `{ data: T[] }`; paginated lists also return `total`, `limit` and `offset`. */
 const list = (schema, extra = {}) => ({
   type: 'object',
@@ -848,7 +855,7 @@ const schemas = {
         description: 'Result per document; in case of errors the message is in `error`',
         items: {
           type: 'object',
-          properties: { id: { type: 'integer' }, number: { type: 'string', nullable: true }, ok: { type: 'boolean' }, error: { type: 'string' } },
+          properties: { id: { type: 'integer' }, number: { type: 'string', nullable: true }, ok: { type: 'boolean' }, error: { type: 'string' }, missing_details: MISSING_DETAILS },
         },
       },
     },
@@ -1317,6 +1324,7 @@ paths['/api/client-groups/{id}/prices/{priceId}'] = {
   delete: { tags: ['Client groups'], summary: 'Remove the group price', parameters: [p('id'), p('priceId')], responses: { 200: out('Deleted') } },
 };
 crud('/api/invoices', 'Invoices', { input: 'InvoiceInput', model: 'Invoice', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
+paths['/api/invoices'].post.responses[201] = out('Created', one(ref('Invoice'), { missing_details: MISSING_DETAILS }));
 crud('/api/quotes', 'Quotes', { input: 'QuoteInput', model: 'Quote', query: [...listParams, q('status', 'Status')], paged: true, sync: true });
 crud('/api/payments', 'Payments', { input: 'PaymentInput', model: 'Payment', paged: true });
 paths['/api/payments'].post.description =
@@ -1835,7 +1843,7 @@ paths['/api/invoices/{id}/status'] = {
     description: 'A document with payments cannot be cancelled (409): write a credit note for the invoice, or delete a payment recorded by mistake first.',
     parameters: [p('id')],
     requestBody: jsonBody({ type: 'object', properties: { status: { type: 'string' } } }, true),
-    responses: { 200: out('Status set', one(ref('Invoice'))), 400: ERR('Invalid status'), 409: ERR('Status not possible, for example cancelling a paid invoice'), 423: ERR('Period locked') },
+    responses: { 200: out('Status set', one(ref('Invoice'), { missing_details: MISSING_DETAILS })), 400: ERR('Invalid status'), 409: ERR('Status not possible, for example cancelling a paid invoice'), 423: ERR('Period locked') },
   },
 };
 paths['/api/invoices/{id}/email'] = {
@@ -1871,6 +1879,7 @@ paths['/api/invoices/{id}/email'] = {
           cause: ref('MailCause'),
           rejected: { type: 'array', items: { type: 'string' }, description: 'Addresses the mail server refused although it accepted others' },
           message: { type: 'string' },
+          missing_details: MISSING_DETAILS,
         },
       }),
       400: ERR('No email address'),

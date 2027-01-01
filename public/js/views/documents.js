@@ -426,7 +426,7 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
   /** Question with the missing details; `true` only for "Trotzdem …". */
   const askIncomplete = (/** @type {any} */ question, /** @type {string} */ okLabel) => new Promise((resolve) => {
     const has = (/** @type {string} */ scope) => missing.some((m) => m.startsWith(scope));
-    const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.tax') ? 'vat_number' : ''].filter(Boolean).join(',');
+    const need = [missing.includes('company.address') ? 'street,address' : '', missing.includes('company.name') ? 'name' : '', missing.some((m) => ['company.tax', 'company.vat_id'].includes(m)) ? 'vat_number' : ''].filter(Boolean).join(',');
     openModal({
       title: at('documents.incomplete.title'),
       bodyHtml: html`<p style="margin-top:0">${at('documents.incomplete.intro')}</p>
@@ -441,7 +441,7 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
         el.querySelectorAll('[data-close]').forEach((/** @type {any} */ a) => { a.onclick = close; });
         el.querySelector('[data-ok]').onclick = () => { resolve(true); close(); };
         const fix = el.querySelector('[data-fix-client]');
-        if (fix) fix.onclick = () => { close(); void editClient('address1'); };
+        if (fix) fix.onclick = () => { close(); void editClient(missing.includes('client.address') ? 'address1' : 'vat_number'); };
       },
     });
   });
@@ -1266,7 +1266,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     // Saved as "Offen", the invoice is issued: on this way too, say beforehand what is missing
     if (kind === 'invoice' && payload.status === 'sent' && (!existing || (existing.status === 'draft' && existing.invoice_type === 'invoice'))) {
       const client = clients.find((c) => c.id === payload.client_id);
-      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: calc(readItems()).tax_total, client }, ctx.company);
+      const gaps = missingInvoiceDetails({ due_date: $('#f-due', container).value, invoice_date: payload[meta.dateField], service_from: payload.service_from || payload.service_to, service_to: payload.service_to, is_deposit: existing?.is_deposit, tax_mode: taxMode(), tax_total: calc(readItems()).tax_total, items: calc(readItems()).items, notes: payload.notes, terms: payload.terms, footer: payload.footer, client }, ctx.company);
       const list = gaps.map((m) => at(`documents.incomplete.${m}`)).join('; ');
       if (gaps.length && !(await confirmDialog(html`${at('documents.incomplete.intro')} <strong>${list}</strong>`, { danger: false, okLabel: at('documents.incomplete.issue_anyway'), title: at('documents.incomplete.title') }))) return;
     }
