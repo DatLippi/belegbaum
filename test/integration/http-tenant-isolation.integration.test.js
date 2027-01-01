@@ -277,7 +277,7 @@ async function fill(text) {
   c.group = (await ok(http.post('/api/client-groups', { name: `${text} Gruppe`, discount: 5 }))).id;
   c.client = (await ok(http.post('/api/clients', { name: `${text} Kunde`, email: c.clientEmail, group_id: c.group, address1: text }))).id;
   await http.post(`/api/clients/${c.client}/portal`, { enabled: true, password: PASSWORD });
-  c.product = (await ok(http.post('/api/products', { name: `${text} Produkt`, description: text, price: 100 }))).id;
+  c.product = (await ok(http.post('/api/products', { name: `${text} Produkt`, description: text, price: 100, track_stock: true, stock_quantity: 500 }))).id;
   await http.post(`/api/clients/${c.client}/prices`, { product_id: c.product, price: 90 });
   c.clientPrice = (await db.get('SELECT id FROM client_product_prices WHERE client_id=?', c.client)).id;
   await http.post(`/api/client-groups/${c.group}/prices`, { product_id: c.product, price: 80 });
