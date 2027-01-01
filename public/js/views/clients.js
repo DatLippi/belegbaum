@@ -1,6 +1,7 @@
 import { withoutRateText } from '../currency.js';
 import { api } from '../api.js';
 import { $, $$, money, date, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
+import { checkForm, checkNumbers, fieldValue, numeric } from '../numberInput.js';
 import { loadCustomFields, customFieldsHtml, collectCustomFields, mountAttachments } from '../widgets.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
@@ -55,7 +56,7 @@ export async function openClientModal(client, onSaved) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         data.custom = collectCustomFields(body);
         try {
@@ -84,7 +85,7 @@ async function openGroupsModal(onChanged) {
       <tbody>${groups.length ? groups
         .map(
           (g) => html`<tr data-g="${g.id}"><td><input data-f="name" value="${g.name}"></td>
-            <td class="num"><input data-f="discount" type="number" step="0.01" min="0" max="100" value="${g.discount}" style="width:90px"></td>
+            <td class="num"><input data-f="discount" ${numeric(g.discount, { min: 0, max: 100 })} style="width:90px"></td>
             <td class="num">${g.client_count}</td>
             <td class="right"><button class="btn ghost sm" data-save-g="${g.id}">${icon('check', at('common.action.save'))}</button>
               <button class="btn ghost sm" data-prices-g="${g.id}" title="${at('clients.prices.title')}">${at('clients.prices.title')}</button>
@@ -92,7 +93,7 @@ async function openGroupsModal(onChanged) {
         ) : html`<tr><td colspan="4" class="muted">${at('clients.groups.empty')}</td></tr>`}</tbody></table>
       <form id="new-group" class="form-row mt-16">
         <div class="field"><label>${at('clients.groups.new')}</label><input name="name" placeholder="${at('clients.groups.new_ph')}" required></div>
-        <div class="field"><label>${at('clients.groups.discount')}</label><input name="discount" type="number" step="0.01" min="0" max="100" value="0"></div>
+        <div class="field"><label>${at('clients.groups.discount')}</label><input name="discount" ${numeric(0, { min: 0, max: 100 })}></div>
         <div class="field" style="align-self:end"><button class="btn primary" type="submit">${at('clients.action.create')}</button></div>
       </form>
       <div id="group-prices"></div>`,
@@ -119,8 +120,9 @@ async function openGroupsModal(onChanged) {
       $$('[data-save-g]', body).forEach((b) => {
         b.onclick = async () => {
           const row = body.querySelector(`tr[data-g="${b.dataset.saveG}"]`);
+          if (!checkNumbers(row)) return;
           try {
-            await api.put(`/client-groups/${b.dataset.saveG}`, { name: row.querySelector('[data-f=name]').value, discount: row.querySelector('[data-f=discount]').value });
+            await api.put(`/client-groups/${b.dataset.saveG}`, { name: row.querySelector('[data-f=name]').value, discount: fieldValue(row.querySelector('[data-f=discount]')) });
             toast(at('clients.groups.toast_saved'), 'success');
           } catch (err) {
             toast(err.message, 'error');
@@ -145,7 +147,7 @@ async function openGroupsModal(onChanged) {
               <tbody>${prices.length ? prices.map((p) => html`<tr><td>${p.name}</td><td class="num">${p.standard_price}</td><td class="num">${p.price}</td><td class="right"><button class="btn ghost sm" data-del-p="${p.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('clients.prices.empty')}</td></tr>`}</tbody></table>
               <form id="new-price" class="form-row mt-16">
                 <div class="field"><label>${at('clients.prices.product')}</label><select name="product_id" required>${products.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></div>
-                <div class="field"><label>${at('clients.prices.group_price')}</label><input name="price" type="number" step="0.01" required></div>
+                <div class="field"><label>${at('clients.prices.group_price')}</label><input name="price" ${numeric('')} required></div>
                 <div class="field" style="align-self:end"><button class="btn primary" type="submit">${at('clients.prices.set')}</button></div>
               </form>`;
             $('#new-price', slot).onsubmit = async (e) => {

@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
+import { checkNumbers, numeric, setNumber } from '../numberInput.js';
 import { at, getAdminLocale } from '../i18n/admin.js';
 import '../i18n/locales/time.js';
 import { isSmallBusiness } from '../invoiceCheck.js';
@@ -137,7 +138,7 @@ export async function renderTime(container, ctx) {
               .map((p) => html`<option value="${p.id}" data-rate="${p.hourly_rate}">${p.name}</option>`)}</select></div>
             <div class="field"><label>${at('common.field.description')}</label><input name="description"></div>
             <div class="form-row">
-              <div class="field"><label>${at('time.form.hourly_rate')}</label><input type="number" step="0.01" name="hourly_rate" value="0"></div>
+              <div class="field"><label>${at('time.form.hourly_rate')}</label><input ${numeric(0)} name="hourly_rate"></div>
               <div class="field"><label class="inline"><input type="checkbox" name="billable" style="width:auto" checked> ${at('time.form.billable')}</label></div>
             </div>
           </form>`,
@@ -146,10 +147,11 @@ export async function renderTime(container, ctx) {
           const proj = body.querySelector('[name=project_id]');
           proj.onchange = () => {
             const opt = proj.selectedOptions[0];
-            if (opt && opt.dataset.rate) body.querySelector('[name=hourly_rate]').value = opt.dataset.rate;
+            if (opt && opt.dataset.rate) setNumber(body.querySelector('[name=hourly_rate]'), opt.dataset.rate);
           };
           el.querySelector('[data-cancel]').onclick = close;
           el.querySelector('[data-save]').onclick = async () => {
+            if (!checkNumbers(body)) return;
             const data = formToObject(body.querySelector('form'));
             data.billable = body.querySelector('[name=billable]').checked;
             await api.post('/time', data);
@@ -168,7 +170,7 @@ export async function renderTime(container, ctx) {
             <div class="field"><label>${at('common.field.client')}</label><select name="client_id"><option value="">${at('time.invoice.auto')}</option>${clients
               .map((c) => html`<option value="${c.id}">${c.name}</option>`)}</select></div>
             <div class="form-row">
-              <div class="field"><label>${at('time.invoice.tax_rate')}</label><input type="number" step="0.01" name="tax_rate" value="19"></div>
+              <div class="field"><label>${at('time.invoice.tax_rate')}</label><input ${numeric(19, { decimals: 3 })} name="tax_rate"></div>
               <div class="field"><label>${at('time.invoice.date')}</label><input type="date" name="invoice_date" value="${todayIso()}"></div>
             </div>
             ${isSmallBusiness(window.__belegbaum.company) ? html`<p class="muted">${at('common.small_business.rate_hint')}</p>` : ''}
@@ -177,6 +179,7 @@ export async function renderTime(container, ctx) {
         onMount({ el, body, close }) {
           el.querySelector('[data-cancel]').onclick = close;
           el.querySelector('[data-save]').onclick = async () => {
+            if (!checkNumbers(body)) return;
             const data = formToObject(body.querySelector('form'));
             try {
               const res = await api.post('/time/invoice', { ...data, entry_ids: [...selected] });

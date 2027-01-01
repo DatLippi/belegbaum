@@ -6,6 +6,13 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Fixed
+
+- **Amounts with a comma or a thousands separator:** the fields for money, quantities, tax rates and exchange rates read a number according to the language
+  of the browser. In an English browser "450,50" became 45,050.00, and "1.234,56" became 1.23456 in German ones, too. Both notations now give the same amount in every
+  browser. For "1.234" Belegbaum asks which number is meant, and nothing is saved until that is clear. On iPhones the number pad has no minus sign; enter
+  negative items on another device.
+
 ## 0.16.0 – beta (2027-01-01)
 
 ### Before you update

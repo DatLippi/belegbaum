@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, date, legacyBadge, toast, openModal, confirmDialog, emptyState, html } from '../ui.js';
+import { checkNumbers, numberOf, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/dunning.js';
 
@@ -95,13 +96,13 @@ export async function renderDunning(container, ctx) {
         <hr class="mt-16">
         <p class="muted">${at('dunning.levels.interest_hint')}</p>
         <form id="interest-form" class="form-row">
-          <div class="field"><label>${at('dunning.levels.interest_rate')}</label><input type="number" step="0.01" min="0" max="100" name="dunning_interest_rate" value="${Number(ctx.company.dunning_interest_rate) || 0}"></div>
+          <div class="field"><label>${at('dunning.levels.interest_rate')}</label><input ${numeric(Number(ctx.company.dunning_interest_rate) || 0, { min: 0, max: 100 })} name="dunning_interest_rate"></div>
           <div class="field" style="align-self:end"><button class="btn primary" type="submit">${at('dunning.levels.interest_save')}</button></div>
         </form>
       </div>`;
       $('#interest-form', container).onsubmit = async (e) => {
         e.preventDefault();
-        const rate = Number(new FormData(e.target).get('dunning_interest_rate')) || 0;
+        const rate = numberOf(e.target.querySelector('[name=dunning_interest_rate]')) || 0;
         try {
           const res = await api.put('/settings/company', { dunning_interest_rate: rate });
           ctx.company.dunning_interest_rate = res.data.dunning_interest_rate;
@@ -119,17 +120,18 @@ export async function renderDunning(container, ctx) {
               (l) => html`<div class="form-row-3" data-lv>
               <div class="field"><label>${at('dunning.col.level')}</label><input type="number" data-f="level" value="${l.level}"></div>
               <div class="field"><label>${at('dunning.col.days_after_due')}</label><input type="number" data-f="days_after_due" value="${l.days_after_due}"></div>
-              <div class="field"><label>${at('dunning.col.fee')}</label><input type="number" step="0.01" data-f="fee" value="${l.fee}"></div>
+              <div class="field"><label>${at('dunning.col.fee')}</label><input ${numeric(l.fee)} data-f="fee"></div>
             </div>`
             )}</div>`,
           footerHtml: html`<button class="btn" data-cancel>${at('common.action.cancel')}</button><button class="btn primary" data-save>${at('common.action.save')}</button>`,
           onMount({ el, body: mbody, close }) {
             el.querySelector('[data-cancel]').onclick = close;
             el.querySelector('[data-save]').onclick = async () => {
+              if (!checkNumbers(mbody)) return;
               const arr = $$('[data-lv]', mbody).map((row) => ({
                 level: Number(row.querySelector('[data-f=level]').value),
                 days_after_due: Number(row.querySelector('[data-f=days_after_due]').value),
-                fee: Number(row.querySelector('[data-f=fee]').value),
+                fee: numberOf(row.querySelector('[data-f=fee]')) || 0,
               }));
               await api.put('/dunning/levels', { levels: arr });
               toast(at('dunning.levels.toast_saved'), 'success');

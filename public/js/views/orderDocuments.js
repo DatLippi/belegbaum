@@ -1,6 +1,7 @@
 // Order confirmations and delivery notes: list, detail page (a draft is edited right there) and the card on quote and invoice.
 import { api, downloadPdf } from '../api.js';
 import { $, $$, money, number, date, statusBadge, toast, confirmDialog, emptyState, debounce, qs, html, icon } from '../ui.js';
+import { checkForm, fieldValue, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/orders.js';
 
@@ -189,7 +190,7 @@ export async function renderOrderDocument(/** @type {any} */ container, /** @typ
     html`<div class="field"><label for="o-${name}">${label}</label><textarea id="o-${name}" name="${name}" maxlength="5000" placeholder="${placeholder}">${d[name] || ''}</textarea></div>`;
 
   const quantity = (/** @type {any} */ it) => editing && !priced
-    ? html`<input type="number" min="0" step="any" required data-quantity="${it.id}" value="${it.quantity}" aria-label="${at('orders.quantity_of', { item: it.description })}" style="width:110px;text-align:right">`
+    ? html`<input ${numeric(it.quantity, { decimals: 4, min: 0 })} required data-quantity="${it.id}" aria-label="${at('orders.quantity_of', { item: it.description })}" style="width:110px;text-align:right">`
     : amount(it.quantity);
   const itemsTable = html`<div class="table-wrap"><table class="${priced ? 'items-stack' : ''}">
     <thead><tr><th>#</th><th>${at('common.field.description')}</th><th class="num">${at('common.field.quantity')}</th>${priced ? html`<th class="num">${at('common.field.price')}</th><th class="num">${at('orders.col.vat')}</th><th class="num">${at('common.field.amount')}</th>` : ''}</tr></thead>
@@ -252,14 +253,14 @@ export async function renderOrderDocument(/** @type {any} */ container, /** @typ
   const form = /** @type {any} */ ($('#order-form', container));
   const values = () => ({
     ...Object.fromEntries(new FormData(form)),
-    ...(priced ? {} : { items: $$('[data-quantity]', form).map((/** @type {any} */ el) => ({ id: Number(el.dataset.quantity), quantity: el.value })) }),
+    ...(priced ? {} : { items: $$('[data-quantity]', form).map((/** @type {any} */ el) => ({ id: Number(el.dataset.quantity), quantity: fieldValue(el) })) }),
   });
   let saved = JSON.stringify(values());
   let version = d.updated_at;
   /** Save the draft if something was changed; `false` if that is not possible. */
   const save = async () => {
     if (!editing) return true;
-    if (!form.reportValidity()) return false;
+    if (!checkForm(form)) return false;
     const body = values();
     if (JSON.stringify(body) === saved) return true;
     const res = await attempt(() => api.put(`${meta.base}/${id}`, { ...body, expected_updated_at: version }));
@@ -295,7 +296,7 @@ export async function renderOrderDocument(/** @type {any} */ container, /** @typ
     await redraw();
   };
   on('#order-issue', async () => {
-    if (!form.reportValidity()) return;
+    if (!checkForm(form)) return;
     if (!(await confirmDialog(ot(kind, 'issue', { number: d.number }), { danger: false, okLabel: at('orders.issue') }))) return;
     if (await save()) await setStatus('issued', at('orders.toast.issued', { number: d.number }));
   });

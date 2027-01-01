@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, date, statusBadge, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon } from '../ui.js';
+import { checkNumbers, numberOf, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/recurring.js';
 import { isSmallBusiness } from '../invoiceCheck.js';
@@ -26,9 +27,9 @@ export function itemRows(items = []) {
       (it) => html`
     <div class="item-row item-row-short">
       <input class="item-desc" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('common.field.description')}" value="${it.description || ''}">
-      <label class="item-f"><span>${at('common.field.quantity')}</span><input type="number" step="0.01" data-f="quantity" value="${it.quantity ?? 1}"></label>
-      <label class="item-f"><span>${at('recurring.form.col_unit_price')}</span><input type="number" step="0.01" data-f="unit_price" value="${it.unit_price ?? 0}"></label>
-      <label class="item-f"><span>${at('recurring.form.col_vat')}</span><input type="number" step="0.01" data-f="tax_rate" value="${it.tax_rate ?? 19}"></label>
+      <label class="item-f"><span>${at('common.field.quantity')}</span><input ${numeric(it.quantity ?? 1, { decimals: 4 })} data-f="quantity"></label>
+      <label class="item-f"><span>${at('recurring.form.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0)} data-f="unit_price"></label>
+      <label class="item-f"><span>${at('recurring.form.col_vat')}</span><input ${numeric(it.tax_rate ?? 19, { decimals: 3 })} data-f="tax_rate"></label>
       <button type="button" class="btn ghost sm" data-del-row title="${at('common.action.remove')}" aria-label="${at('common.action.remove')}">✕</button>
     </div>`
   )}`;
@@ -82,6 +83,7 @@ function openRecurringModal(rec, { clients, snippets }, onSaved, kind = 'invoice
       };
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
+        if (!checkNumbers(body)) return;
         const data = formToObject(body.querySelector('form'));
         if (isQuote) {
           data.mark_sent = body.querySelector('[name=mark_sent]').checked;
@@ -94,9 +96,9 @@ function openRecurringModal(rec, { clients, snippets }, onSaved, kind = 'invoice
         data.remaining_cycles = Number(data.remaining_cycles);
         data.items = $$('.item-row', itemsRoot).map((row) => ({
           description: row.querySelector('[data-f=description]').value,
-          quantity: Number(row.querySelector('[data-f=quantity]').value) || 0,
-          unit_price: Number(row.querySelector('[data-f=unit_price]').value) || 0,
-          tax_rate: Number(row.querySelector('[data-f=tax_rate]').value) || 0,
+          quantity: numberOf(row.querySelector('[data-f=quantity]')) || 0,
+          unit_price: numberOf(row.querySelector('[data-f=unit_price]')) || 0,
+          tax_rate: numberOf(row.querySelector('[data-f=tax_rate]')) || 0,
         }));
         try {
           isEdit ? await api.put(`${base}/${rec.id}`, data) : await api.post(base, data);
@@ -177,8 +179,8 @@ export async function renderRecurring(container, ctx) {
           title: at('recurring.expenses.modal_title'),
           bodyHtml: html`<form>
             <div class="form-row"><div class="field"><label>${at('common.field.vendor')}</label><input name="vendor"></div><div class="field"><label>${at('common.field.category')}</label><select name="category"><option value="">–</option>${CATEGORIES.map((c) => html`<option value="${c}">${categoryLabel(c)}</option>`)}</select></div></div>
-            <div class="form-row-3"><div class="field"><label>${at('recurring.expenses.amount')}</label><input type="number" step="0.01" name="amount"></div>
-            <div class="field"><label>${at('recurring.expenses.tax_amount')}</label><input type="number" step="0.01" name="tax_amount" value="0"></div>
+            <div class="form-row-3"><div class="field"><label>${at('recurring.expenses.amount')}</label><input ${numeric('')} name="amount"></div>
+            <div class="field"><label>${at('recurring.expenses.tax_amount')}</label><input ${numeric(0)} name="tax_amount"></div>
             <div class="field"><label>${at('recurring.form.frequency')}</label><select name="frequency">${FREQS.map((v) => html`<option value="${v}" ${v === 'monthly' ? 'selected' : ''}>${freqLabel(v)}</option>`)}</select></div></div>
             ${showsVatCase(ctx.company) ? vatCaseFields() : ''}
             <div class="field"><label>${at('recurring.list.col.next_run')}</label><input type="date" name="next_run_date" value="${todayIso()}"></div>
@@ -188,6 +190,7 @@ export async function renderRecurring(container, ctx) {
             el.querySelector('[data-cancel]').onclick = close;
             bindVatCase(body.querySelector('form'));
             el.querySelector('[data-save]').onclick = async () => {
+              if (!checkNumbers(body)) return;
               await api.post('/recurring-expenses', formToObject(body.querySelector('form')));
               toast(at('recurring.toast.created'), 'success');
               close();

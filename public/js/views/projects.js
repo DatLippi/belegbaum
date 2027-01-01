@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, enableKanbanDnD, html, icon } from '../ui.js';
+import { checkNumbers, numeric } from '../numberInput.js';
 import { at, getAdminLocale } from '../i18n/admin.js';
 import '../i18n/locales/projects.js';
 
@@ -24,8 +25,8 @@ function projectModal(p, clients, onSaved) {
             .map((c) => html`<option value="${c.id}" ${String(c.id) === String(p?.client_id) ? 'selected' : ''}>${c.name}</option>`)}</select></div>
         </div>
         <div class="form-row-3">
-          <div class="field"><label>${at('projects.form.hourly_rate')}</label><input type="number" step="0.01" name="hourly_rate" value="${p?.hourly_rate ?? 0}"></div>
-          <div class="field"><label>${at('projects.form.budget')}</label><input type="number" step="0.01" name="budget" value="${p?.budget ?? 0}"></div>
+          <div class="field"><label>${at('projects.form.hourly_rate')}</label><input ${numeric(p?.hourly_rate ?? 0)} name="hourly_rate"></div>
+          <div class="field"><label>${at('projects.form.budget')}</label><input ${numeric(p?.budget ?? 0)} name="budget"></div>
           <div class="field"><label>${at('common.field.status')}</label><select name="status">${PROJECT_STATUSES
             .map((s) => html`<option value="${s}" ${p?.status === s ? 'selected' : ''}>${projectStatus(s)}</option>`)}</select></div>
         </div>
@@ -39,6 +40,7 @@ function projectModal(p, clients, onSaved) {
     onMount({ el, body, close }) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
+        if (!checkNumbers(body)) return;
         const data = formToObject(body.querySelector('form'));
         if (!data.name) return toast(at('projects.form.name_missing'), 'error');
         try {
@@ -144,7 +146,7 @@ function taskModal(task, project, onSaved, { members = [], projects = [] } = {})
         (m) => html`<option value="${m.id}" ${Number(task?.assigned_user_id) === m.id ? 'selected' : ''}>${memberName(m)}</option>`
       )}</select></div>
       <div class="form-row">
-        <div class="field"><label>${at('projects.form.hourly_rate')}</label><input type="number" step="0.01" name="hourly_rate" value="${task ? task.hourly_rate : project ? project.hourly_rate : 0}"></div>
+        <div class="field"><label>${at('projects.form.hourly_rate')}</label><input ${numeric(task ? task.hourly_rate : project ? project.hourly_rate : 0)} name="hourly_rate"></div>
         <div class="field"><label>${at('common.field.status')}</label><select name="status">${TASK_STATUSES
           .map((v) => html`<option value="${v}" ${(task?.status || 'open') === v ? 'selected' : ''}>${taskStatus(v)}</option>`)}</select></div>
       </div>
@@ -155,6 +157,7 @@ function taskModal(task, project, onSaved, { members = [], projects = [] } = {})
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
+        if (!checkNumbers(form)) return;
         const data = formToObject(form);
         if (!String(data.description || '').trim()) return toast(at('projects.task.description_missing'), 'error');
         const payload = {

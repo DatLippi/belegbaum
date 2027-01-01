@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, METHOD_LABEL, html, todayIso, icon } from '../ui.js';
+import { checkForm, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { bindDiscount, discountField } from '../cashDiscount.js';
 import { isForeign, skippedNote } from '../currency.js';
@@ -139,7 +140,7 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
       <form id="pay-create">
         <div class="form-row">
           <div class="field"><label>${at('payments.create.client')}</label><select name="client_id" id="pay-client">${clientOptions}</select></div>
-          <div class="field"><label>${at('payments.create.amount')}</label><input type="number" step="0.01" name="amount" required></div>
+          <div class="field"><label>${at('payments.create.amount')}</label><input ${numeric('')} name="amount" required></div>
         </div>
         <div class="form-row">
           <div class="field"><label>${at('common.field.date')}</label><input type="date" name="payment_date" value="${todayIso()}"></div>
@@ -174,7 +175,7 @@ export async function openPaymentCreate(clients, cur, onSaved, preset = {}) {
       el.querySelector('[data-cancel]').onclick = close;
       el.querySelector('[data-save]').onclick = async () => {
         const form = body.querySelector('form');
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         const data = formToObject(form);
         data.amount = Number(data.amount);
         data.client_id = Number(data.client_id);

@@ -1,5 +1,6 @@
 import { api, downloadPdf, downloadFile } from '../api.js';
 import { $, $$, toast, formToObject, date, money, openModal, confirmDialog, html, todayIso, icon, labelStackTables, debounce } from '../ui.js';
+import { checkNumbers, numberOf, numeric } from '../numberInput.js';
 import { at, getAdminLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from '../i18n/admin.js';
 import '../i18n/locales/settings.js';
 import { LOOKS, normalizeLook } from '../look.js';
@@ -226,7 +227,7 @@ async function renderCompany(body, ctx) {
       <form id="discount-form">
         <div class="field"><label class="inline"><input type="checkbox" name="cash_discount_enabled" style="width:auto" ${c.cash_discount_enabled ? 'checked' : ''}> ${at('settings.discount.enabled')}</label></div>
         <div class="form-row" id="discount-terms" ${c.cash_discount_enabled ? '' : 'hidden'}>
-          <div class="field"><label for="cd-percent">${at('settings.discount.percent')}</label><input type="number" step="0.01" min="0" max="50" id="cd-percent" name="cash_discount_percent" value="${c.cash_discount_percent ?? ''}"></div>
+          <div class="field"><label for="cd-percent">${at('settings.discount.percent')}</label><input ${numeric(c.cash_discount_percent ?? '', { min: 0, max: 50 })} id="cd-percent" name="cash_discount_percent"></div>
           <div class="field"><label for="cd-days">${at('settings.discount.days')}</label><input type="number" step="1" min="1" max="365" id="cd-days" name="cash_discount_days" value="${c.cash_discount_days ?? ''}"></div>
         </div>
         <p class="muted" style="max-width:75ch">${at('settings.discount.effect')} ${at('settings.discount.terms_hint')}</p>
@@ -316,7 +317,7 @@ async function renderCompany(body, ctx) {
       <p class="muted">${at('settings.rates.intro')}</p>
       <div id="rates-list"></div>
       <div class="inline mt-16"><input id="rate-cur" placeholder="USD" style="width:100px">
-      <input id="rate-val" type="number" step="0.0001" placeholder="${at('settings.rates.value_ph')}" style="width:130px">
+      <input id="rate-val" ${numeric('', { decimals: 6 })} placeholder="${at('settings.rates.value_ph')}" style="width:130px">
       <button class="btn" id="add-rate">${at('settings.rates.save')}</button></div>
     </div>`;
   markCompanyNeeds(body);
@@ -552,7 +553,8 @@ async function renderCompany(body, ctx) {
   await drawRates();
   $('#add-rate', body).onclick = async () => {
     const currency = $('#rate-cur', body).value.trim();
-    const rate = Number($('#rate-val', body).value);
+    if (!checkNumbers(body.querySelector('#rate-val').parentElement)) return;
+    const rate = numberOf($('#rate-val', body));
     if (!currency || !rate) return toast(at('settings.rates.toast.required'), 'error');
     await api.post('/exchange-rates', { currency, rate });
     $('#rate-cur', body).value = '';

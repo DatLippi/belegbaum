@@ -33,6 +33,7 @@ import {
 import { renderOrderDocuments, renderOrderDocument } from './views/orderDocuments.js';
 import './i18n/locales/app.js';
 import './i18n/locales/tutorial.js';
+import { wireNumberFields } from './numberInput.js';
 import { applyLook, storedLook, LOOKS, normalizeLook } from './look.js';
 
 const app = $('#app');
@@ -316,6 +317,7 @@ function keepInViewport(menu) {
  * a button `[data-menu-toggle]` opens the following `.dropdown-menu`; a click beside it, an entry, Esc or a
  * page change closes it. At most one menu is open at any time.
  */
+wireNumberFields(document);
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;
   const toggle = /** @type {HTMLElement | null} */ (target?.closest('[data-menu-toggle]'));

@@ -2,6 +2,7 @@
 // the reports leave out. Same rules as on the server (src/companyCurrency.js).
 import { api } from './api.js';
 import { money, date, html, icon, openModal, toast } from './ui.js';
+import { checkForm, numberOf, numeric } from './numberInput.js';
 import { at } from './i18n/admin.js';
 import './i18n/locales/currency.js';
 
@@ -56,7 +57,7 @@ export async function openRateModal(doc, companyCurrency, onSaved) {
     title: `${at('currency.rate')} · ${doc.number}`,
     bodyHtml: html`<form id="rate-form"><div class="field">
         <label for="rate-input">${at('currency.rate_label', { from: doc.currency, to: companyCurrency })}</label>
-        <input type="number" step="0.000001" min="0.000001" id="rate-input" value="${value}" required aria-describedby="rate-preview rate-hint">
+        <input ${numeric(value, { decimals: 6, min: 0.000001 })} id="rate-input" required aria-describedby="rate-preview rate-hint">
         <p class="mt-8 mb-0" id="rate-preview" role="status"></p>
         <p class="muted mt-8 mb-0" id="rate-hint">${stored ? `${at('currency.rate_stored', { date: date(stored.rate_date) })} ` : ''}${at('currency.rate_hint', { to: companyCurrency })} ${at('currency.rate_vat')}</p>
       </div></form>`,
@@ -66,7 +67,7 @@ export async function openRateModal(doc, companyCurrency, onSaved) {
       const input = /** @type {HTMLInputElement} */ (body.querySelector('#rate-input'));
       const save = /** @type {HTMLButtonElement} */ (el.querySelector('[data-save]'));
       const show = () => {
-        const rate = Number(input.value);
+        const rate = numberOf(input);
         body.querySelector('#rate-preview').textContent = rate > 0
           ? at('currency.preview', { amount: money(doc.total, doc.currency), converted: money(doc.total * rate, companyCurrency) })
           : '';
@@ -75,10 +76,10 @@ export async function openRateModal(doc, companyCurrency, onSaved) {
       show();
       el.querySelector('[data-cancel]').onclick = close;
       const submit = async () => {
-        if (!form.reportValidity()) return;
+        if (!checkForm(form)) return;
         save.disabled = true;
         try {
-          await api.put(`/invoices/${doc.id}/exchange-rate`, { exchange_rate: Number(input.value) });
+          await api.put(`/invoices/${doc.id}/exchange-rate`, { exchange_rate: numberOf(input) });
           toast(at('currency.rate_saved'), 'success');
           close();
           onSaved();
