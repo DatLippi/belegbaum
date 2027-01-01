@@ -306,6 +306,17 @@ test('the download does not keep others from their CSV files', opts, async () =>
   assert.deepEqual([zip.status, csv.status], [200, 200]);
 });
 
+test('a date in the page is a date or nothing', () => {
+  const { overviewPage } = require('../../src/companyExportPage');
+  const upload = (createdAt) => ({ file: 'belege/x.pdf', link: true, missing: false, created_at: createdAt });
+  const page = (createdAt) => [...overviewPage({
+    company: { name: 'A' }, docs: { invoices: [], expenses: [], quotes: [], orders: [] }, files: new Map(), einvoices: new Map(), embedded: new Map(),
+    versions: [], drafts: [], uploads: [upload(createdAt)], chain: null, missing: 0, locale: 'de', now: new Date(),
+  })].join('');
+  assert.match(page('2026-10-05T10:00:00Z'), /05\.10\.2026/);
+  assert.doesNotMatch(page('<b>-<i>-9'), /<b>|<i>/);
+});
+
 test('the page follows the language of the user', opts, async () => {
   await db.run("UPDATE users SET locale='en' WHERE email='export@test.de'");
   const { files } = await download(owner);

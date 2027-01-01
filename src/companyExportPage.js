@@ -73,7 +73,8 @@ function* overviewPage({ company, docs, files, einvoices, embedded, versions, dr
   const lang = locale === 'en' ? 'en' : 'de';
   const tx = TEXTS[lang];
   const date = (v) => {
-    const [y, m, d] = String(v || '').slice(0, 10).split('-');
+    // Only digits: the result goes into the page as it is
+    const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')) || [];
     if (!d) return '';
     return lang === 'en' ? `${d}/${m}/${y}` : `${d}.${m}.${y}`;
   };
