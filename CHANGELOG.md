@@ -4,6 +4,14 @@ Notable changes to Belegbaum. Every version has a tag and a
 [release on GitHub](https://github.com/DatLippi/belegbaum/releases); `main` may already contain more. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version 0.9.0 was never published as a release.
 
+## Unreleased
+
+### Added
+
+- **Firefox and the engine of Safari are checked with every change.** Ten journeys, from creating the account to the client who opens the invoice in the portal,
+  run automatically in Firefox and WebKit: on desktop and phone width, with the browser set to German and to English (`npm run test:browsers`). WebKit
+  on Linux is not Safari on an iPhone; what remains untested is in [`docs/betrieb.md`](docs/betrieb.md#kompatibilität) (German).
+
 ## 0.17.0 – beta (2027-01-02)
 
 ### Before you update

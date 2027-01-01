@@ -657,5 +657,11 @@ jeder Änderung ab.
 | Node.js | 22.2 oder neuer | `package.json` (`engines`) |
 | PostgreSQL | 14 oder neuer; CI und Compose nutzen 16 | `.github/workflows/ci.yml`, `docker-compose.yml` |
 | Docker-Image | `node:22-bookworm-slim`, `postgresql-client-16`/`-17`, Start ohne root | `Dockerfile`, `scripts/docker-start.sh` |
-| Browser | aktuelle Browser mit ES-Modulen | `public/js/` |
+| Browser | aktuelle Browser mit ES-Modulen; Firefox und WebKit werden bei jeder Änderung geprüft (siehe unten) | `public/js/`, `test/browser/journeys.test.js` |
 | E-Rechnungs-Validierung | Java 11 oder neuer, nur für `npm run validate:einvoice` | `scripts/validate-einvoice.sh` |
+
+**Firefox und Safari:** Zehn Wege laufen bei jeder Änderung automatisch in Firefox und in WebKit, der Technik hinter Safari: Konto anlegen, anmelden,
+Kunde anlegen, Rechnung schreiben und ausstellen, PDF laden, Zahlung erfassen, Ausgabe mit Beleg, Angebot in Rechnung umwandeln, Steuerbericht, Rechnung im
+Kundenportal. Jeder Weg läuft am Rechner und in Handybreite, mit deutsch und mit englisch eingestelltem Browser. Geprüft wird WebKit unter Linux, kein Safari
+auf einem echten iPhone oder Mac. Offen bleiben deshalb die Bildschirmtastatur, die Kamera selbst, die PDF-Anzeige des iPhones und Passkeys. In Firefox
+besteht die Handybreite nur aus schmalem Fenster und Tippen.

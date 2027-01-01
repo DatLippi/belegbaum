@@ -29,8 +29,8 @@ npm test                      # unit tests
 npm run test:integration      # with a local PostgreSQL: database and HTTP tests
 ```
 
-For changes to the interface, also run `npm run test:ui` against a running server with demo data; for e-invoices, run
-`npm run validate:einvoice` (Java 11+). Details are in [`AGENTS.md`](AGENTS.md#tests).
+For changes to the interface, also run `npm run test:ui` against a running server with demo data. `npm run test:browsers` goes through the
+ten most important journeys in Firefox and WebKit; the CI does so too. For e-invoices, run `npm run validate:einvoice` (Java 11+). Details are in [`AGENTS.md`](AGENTS.md#tests).
 
 ## Style
 

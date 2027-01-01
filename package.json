@@ -21,6 +21,7 @@
     "test": "node --test",
     "test:integration": "export BELEGBAUM_TEST_DB_SLOTS=${BELEGBAUM_TEST_DB_SLOTS:-4}; bash scripts/test-db.sh && BELEGBAUM_TEST_DB=1 node --test --test-concurrency=$BELEGBAUM_TEST_DB_SLOTS",
     "test:sequences": "export BELEGBAUM_TEST_DB_SLOTS=0; bash scripts/test-db.sh && BELEGBAUM_TEST_DB=1 BELEGBAUM_SEQUENCES=${BELEGBAUM_SEQUENCES:-1000} node --test test/integration/http-random-sequences.integration.test.js",
+    "test:browsers": "bash scripts/test-browsers.sh",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "check:language": "node scripts/language-check/index.mjs",
@@ -63,6 +64,7 @@
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "marked": "^18.4.4",
+    "playwright": "^1.66.1",
     "typescript": "^7.1.2"
   }
 }

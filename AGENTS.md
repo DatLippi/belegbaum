@@ -209,6 +209,7 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 | `npm run test:sequences` | random sequences of transactions, after each of them all reports have to agree (`BELEGBAUM_SEQUENCES`, default 1000, and `BELEGBAUM_SEED`); `test:integration` runs 25 of them | as above; about 2 seconds per sequence |
 | `npm run smoke` | API smoke test with security checks against a running server | `npm run db:migrate`, `npm run seed`, `npm start` |
 | `npm run test:ui` | interface routes in jsdom, XSS probe, double escaping | a running server with demo data |
+| `npm run test:browsers` | the ten most important journeys in Firefox and WebKit, on desktop and phone width, with the browser set to German and to English (`test/browser/journeys.test.js`) | as `test:integration`, plus once `npx playwright install --with-deps firefox webkit`; about 45 seconds per combination |
 | `npm run validate:einvoice` | XRechnung and ZUGFeRD against XSD, Schematron, PDF/A-3 | Java 11+, network (loads the Mustang validator) |
 
 - Test files without `startApp()` close the pool with `test.after(() => db.pool.end())`, otherwise the process hangs.
@@ -218,6 +219,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   e-invoices when relevant files have changed. `main` accepts changes only through a pull request whose jobs `test` and
   `einvoice` are green on the current state of `main`; a workflow with a path filter must not become a required check,
   because a skipped workflow stays pending forever.
+- The CI job `browsers` runs `test:browsers` in four parts (browser × width). Wait for it before merging, even though it is not a required check.
+  If it fails, the run keeps a picture of the page. A part runs alone with `BELEGBAUM_BROWSER=webkit BELEGBAUM_BROWSER_DEVICE=phone npm run test:browsers`.
+  Whoever changes one of the ten journeys (account, sign-in, client, invoice, PDF, payment, expense with receipt, quote to invoice, tax report,
+  portal) adapts the test. WebKit on Linux is the engine of Safari, not Safari on an iPhone: [`docs/betrieb.md`](docs/betrieb.md#kompatibilität).
 - `.github/workflows/install.yml` installs on an empty system with the commands from the README ("Quick start with
   Docker", first code block), with `deploy/belegbaum-host` and with the templates for Synology, Unraid and Coolify. It runs when
   files of the installation change and weekly.
@@ -281,6 +286,7 @@ node --test test/utils.test.js                    # one test file
 node --test --test-name-pattern="calculateTotals" # filter by test name
 npm run test:integration      # test database + 4 copies via scripts/test-db.sh, then all tests in parallel
 npm run smoke / npm run test:ui   # need a running server with demo data
+npm run test:browsers         # ten journeys in Firefox and WebKit, see "Tests"
 npm run perf:seed && npm run loadtest   # bulk data (database name ends in _perf) and load test, see docs/betrieb.md
 npm run validate:einvoice     # e-invoice samples against XSD, Schematron, PDF/A-3 (Java)
 npm run review:security       # security review of the branch by a second model (OPENROUTER_API_KEY; --all: confidential hints)

@@ -107,6 +107,69 @@ jobs:
         if: failure()
         run: cat /tmp/server.log || true
 
+  # The ten most important journeys in Firefox and WebKit, the engine of Safari, on desktop and phone width. In parallel to the test job,
+  # because each of the four takes a few minutes. WebKit on Linux is not Safari on an iPhone: what it leaves out is in docs/betrieb.md.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+        device: [desktop, phone]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: belegbaum
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BELEGBAUM_SECRET: ci-secret
+      BELEGBAUM_ADMIN_PSQL: psql -h 127.0.0.1 -U postgres -d postgres
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Ten journeys
+        env:
+          BELEGBAUM_BROWSER: ${{ matrix.browser }}
+          BELEGBAUM_BROWSER_DEVICE: ${{ matrix.device }}
+          BELEGBAUM_BROWSER_PICTURES: ${{ runner.temp }}/pictures
+        run: npm run test:browsers
+
+      - name: Keep the pictures of failures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.browser }}-${{ matrix.device }}
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 7
+
   # XRechnung/ZUGFeRD against XSD, EN16931 and XRechnung 3.0 Schematron and PDF/A-3 (Mustang validator, fixed checksum).
   # Runs in parallel to the test job and only if files changed that affect the generated e-invoices.
   einvoice:
