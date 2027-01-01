@@ -27,21 +27,22 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-/** Issues the invoice in a transaction that is still open when `remove` arrives at it. */
-async function issueWhile(id, remove) {
+/** Changes the invoice with `sql` in a transaction that is still open when `request` arrives at it. */
+async function whileChanging(sql, id, request) {
   let pending;
   await db.tx(async (t) => {
-    await t.run("UPDATE invoices SET status='sent' WHERE id=?", id);
-    pending = remove();
+    await t.run(sql, id);
+    pending = request();
     for (let i = 0; i < 100; i++) {
       const waiting = await db.get("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'");
       if (waiting.n) return;
       await new Promise((done) => setTimeout(done, 20));
     }
-    assert.fail('the deletion does not wait for the open transaction');
+    assert.fail('the request does not wait for the open transaction');
   });
   return pending;
 }
+const issueWhile = (id, remove) => whileChanging("UPDATE invoices SET status='sent' WHERE id=?", id, remove);
 
 const stateOf = async (id) => ({
   invoice: (await db.get('SELECT status FROM invoices WHERE id=?', id))?.status,
@@ -65,6 +66,19 @@ test('a draft that is being issued is not deleted', opts, async () => {
   const draft = await create();
   assert.equal((await http.del(`/api/invoices/${draft.id}`)).status, 200);
   assert.deepEqual(await stateOf(draft.id), { invoice: undefined, deletions: 1 });
+});
+
+test('a status change of an invoice that is being deleted answers 404, also in the bulk action', opts, async () => {
+  const client = (await http.post('/api/clients', { name: 'Kunde Beispiel' })).data.data;
+  const create = async () => (await http.post('/api/invoices', { client_id: client.id, items: [{ description: 'Beratung', quantity: 1, unit_price: 50, tax_rate: 19 }] })).data.data;
+  const remove = 'DELETE FROM invoices WHERE id=?';
+
+  const one = await create();
+  assert.equal((await whileChanging(remove, one.id, () => http.post(`/api/invoices/${one.id}/status`, { status: 'sent' }))).status, 404);
+  const two = await create();
+  const bulk = await whileChanging(remove, two.id, () => http.post('/api/invoices/bulk', { action: 'status', status: 'sent', ids: [two.id] }));
+  assert.equal(bulk.data.data.failed, 1);
+  assert.equal(bulk.data.data.items[0].error, 'Rechnung nicht gefunden');
 });
 
 test('a sample invoice that is being issued is kept', opts, async () => {
