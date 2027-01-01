@@ -8,6 +8,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- **Check after the update:** several versions since 0.9.0 corrected errors in calculations, so figures for past months and years can look different.
+  The dashboard now says so if documents of yours are affected, and a new page names them with links, what was wrong and what you can do, figures for
+  the tax office first. Nothing is converted, and you can mark every point as settled. If you are not affected, you see nothing. Some errors leave
+  no trace in the data; they are listed in [`docs/nach-dem-update.md`](docs/nach-dem-update.md) (German). API: `GET /api/reports/update-review`,
+  `PUT /api/reports/update-review/{check}`.
 - [`docs/musterbetrieb.md`](docs/musterbetrieb.md): an invented business with about 270 transactions in one year, calculated by hand with
   the official source of every rule. A test enters the year through the API and compares dashboard, reports, VAT figures, cash basis
   overview, cash book and DATEV export with it to the cent.

@@ -36,6 +36,30 @@ export const exceptions = [
     reason: 'addresses of German pages, file names and headings in docs/, the example address and a button of the app',
   },
   {
+    files: ['src/updateReview.js', 'src/openapi.js', 'public/js/views/updateReview.js', 'test/updateReview.test.js'],
+    kinds: ['string'],
+    words: ['nach', 'dem'],
+    reason: 'point to the German guide docs/nach-dem-update.md',
+  },
+  {
+    files: ['src/updateReview.js'],
+    kinds: ['string'],
+    words: ['mahngebühr', 'automatischer', 'bankabgleich', 'zahlung', 'über'],
+    reason: 'stored texts of earlier versions (fee line, note of a payment, log entry), by which the affected documents are recognised',
+  },
+  {
+    files: ['scripts/old-version-fixtures.js'],
+    kinds: ['string'],
+    words: ['kunde'],
+    reason: 'invented client in the data of the old versions',
+  },
+  {
+    files: ['test/integration/http-update-review.integration.test.js'],
+    kinds: ['identifier'],
+    words: ['fehler', 'migrationen'],
+    reason: 'field names in the result of the update procedure, which outside scripts read',
+  },
+  {
     files: ['scripts/readme_sprachen.py', 'scripts/readme_bereiche.py', 'scripts/readme-bereiche', '.github/workflows/readme-*.yml'],
     reason: 'comes from a template outside this repository and is replaced from there',
   },

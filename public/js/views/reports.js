@@ -4,6 +4,7 @@ import { at } from '../i18n/admin.js';
 import '../i18n/locales/reports.js';
 import { categoryLabel } from './expenses.js';
 import { skippedNote, skippedText } from '../currency.js';
+import { fillReviewLink } from './updateReview.js';
 
 const TABS = [
   ['profit-loss', 'reports.tabs.profit_loss'],
@@ -180,7 +181,9 @@ export async function renderReports(container, ctx) {
     <div class="pill-tabs mb-0" id="report-tabs">
       ${TABS.filter(([v]) => (v !== 'activity' || ctx.can('audit')) && (v !== 'cash-basis' || ctx.company.cash_basis_report) && (v !== 'vat-return' || ctx.company.vat_return_report)).map(([v, k]) => html`<button data-tab="${v}" class="${v === tab ? 'active' : ''}">${at(k)}</button>`)}
     </div>
-    <div id="report-body" class="mt-16"></div>`;
+    <div id="report-body" class="mt-16"></div>
+    <div id="review-link"></div>`;
+  fillReviewLink($('#review-link', container));
 
   const body = $('#report-body', container);
 

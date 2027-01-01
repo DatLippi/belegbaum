@@ -11,7 +11,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 const { smtpServer, waitFor } = require('../helpers/smtpServer');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
@@ -136,7 +136,8 @@ test('at most three mails per address and hour – the response stays the same',
   assert.equal(mailsTo('flut@test.de').length, 3);
 });
 
-test('two-factor sign-in remains after the reset', opts, async () => {
+test('two-factor sign-in remains after the reset', opts, async (t) => {
+  holdClock(t);
   await seedUser({ email: 'zweifaktor@test.de', companyName: 'Zwei GmbH' });
   const c = app.client();
   await c.login('zweifaktor@test.de');

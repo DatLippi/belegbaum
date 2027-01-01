@@ -6,7 +6,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -49,7 +49,8 @@ test('app sign-in returns a pair of tokens without a cookie; access by bearer', 
   assert.equal((await c.post('/api/clients', { name: 'Kunde aus der App' }, bearer(access))).status, 201);
 });
 
-test('wrong password and missing 2FA code as with the sign-in in the browser', opts, async () => {
+test('wrong password and missing 2FA code as with the sign-in in the browser', opts, async (t) => {
+  holdClock(t);
   const { user } = await seedUser({ email: 'app2fa@test.de' });
   const wrong = await app.client().post('/api/auth/app/login', { email: 'app2fa@test.de', password: 'falsch' });
   assert.equal(wrong.status, 401);

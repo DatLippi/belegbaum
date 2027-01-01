@@ -5,6 +5,7 @@ import '../i18n/locales/dashboard.js';
 import '../i18n/locales/tutorial.js';
 import { tutorialSummary } from './tutorial.js';
 import { skippedNote } from '../currency.js';
+import { fillReviewNote } from './updateReview.js';
 
 export async function renderDashboard(container, ctx) {
   container.innerHTML = html`<div class="empty"><span class="spinner"></span></div>`;
@@ -123,6 +124,7 @@ export async function renderDashboard(container, ctx) {
     </div>
 
     ${skippedNote(d.skipped)}
+    <div id="review-note"></div>
 
     <div class="dash-grid mt-16">
       <div class="dash-col dash-main">
@@ -158,4 +160,5 @@ export async function renderDashboard(container, ctx) {
         </div>
       </div>
     </div>`;
+  fillReviewNote(container.querySelector('#review-note'), ctx);
 }

@@ -8,7 +8,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -33,7 +33,8 @@ test.after(async () => {
   if (app) await app.close();
 });
 
-test('activating 2FA only with the password', opts, async () => {
+test('activating 2FA only with the password', opts, async (t) => {
+  holdClock(t);
   const setup = (await owner.post('/api/2fa/setup', {})).data.data;
   const totp = require('../../src/totp');
   assert.equal((await owner.post('/api/2fa/enable', { token: totp.totp(setup.secret) })).status, 400);

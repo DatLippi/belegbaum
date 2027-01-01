@@ -2495,6 +2495,75 @@ paths['/api/reports/vat-return'] = {
   },
 };
 
+paths['/api/reports/update-review'] = {
+  get: {
+    tags: ['Reports'],
+    summary: 'After an update: documents from earlier versions whose figures look different today or are still wrong',
+    description:
+      'Every point describes one corrected error and names the documents it touched, those with figures for the tax office first. Nothing is recalculated. Only documents from before the installation got the correction count; ' +
+      'a new installation returns no points. Points about modules without a read right are only counted in `hidden`. What cannot be recognised in the data: docs/nach-dem-update.md.',
+    responses: {
+      200: out('Points', one({
+        type: 'object',
+        properties: {
+          points: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', description: 'Name of the check, e.g. `vat_discount`' },
+                fixed: { type: 'string', description: 'Version with the correction' },
+                reports: { type: 'array', items: { type: 'string' }, description: 'Where the figures changed or are wrong' },
+                tax: { type: 'boolean', description: 'The figures may have gone to the tax office or a tax adviser' },
+                done_at: { type: 'string', nullable: true, description: 'When a user settled the point' },
+                count: { type: 'integer', description: 'Number of documents; 0 if the program cannot tell which ones are affected' },
+                documents: {
+                  type: 'array',
+                  description: 'At most 500',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      type: { type: 'string', enum: ['invoice', 'payment', 'expense', 'bank', 'cash', 'recurring', 'recurring_quote', 'recurring_expense', 'time', 'log'] },
+                      id: { type: 'integer' },
+                      number: { type: 'string', description: 'Number, or the name if the entry has none' },
+                      date: { type: 'string', format: 'date', nullable: true },
+                    },
+                    additionalProperties: true,
+                  },
+                },
+              },
+            },
+          },
+          open: { type: 'integer', description: 'Points that are not settled' },
+          hidden: { type: 'integer' },
+        },
+      })),
+    },
+  },
+};
+paths['/api/reports/update-review/summary'] = {
+  get: {
+    tags: ['Reports'],
+    summary: 'Number of points after an update, for a note',
+    description: 'Up to ten minutes old, apart from settled points.',
+    responses: { 200: out('Numbers', one({ type: 'object', properties: { total: { type: 'integer' }, open: { type: 'integer' } } })) },
+  },
+};
+paths['/api/reports/update-review/{check}'] = {
+  put: {
+    tags: ['Reports'],
+    summary: 'Settle a point or open it again',
+    description: 'Only the note changes, no figure and no document.',
+    parameters: [{ name: 'check', in: 'path', required: true, description: '`id` of the point', schema: { type: 'string' } }],
+    requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['done'], properties: { done: { type: 'boolean' } } } } } },
+    responses: {
+      200: out('Saved', one({ type: 'object', properties: { id: { type: 'string' }, done: { type: 'boolean' } } })),
+      400: ERR('`done` is missing'),
+      404: ERR('Point not found'),
+    },
+  },
+};
+
 /* --- Report builder (custom reports) --- */
 const ReportFilter = {
   type: 'object',

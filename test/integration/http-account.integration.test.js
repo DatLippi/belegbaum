@@ -8,7 +8,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, inviteMember, ADMIN_EMAIL, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, inviteMember, ADMIN_EMAIL, PASSWORD, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -152,7 +152,8 @@ test('1.6: start warning for admin addresses that are not registered', opts, asy
   }
 });
 
-test('1.9: 2FA cannot be switched off through /2fa/setup without a code', opts, async () => {
+test('1.9: 2FA cannot be switched off through /2fa/setup without a code', opts, async (t) => {
+  holdClock(t);
   await seedUser({ email: 'tfa-setup@test.de', companyName: 'TFA GmbH' });
   const c = await loggedIn('tfa-setup@test.de');
   // Codes in ascending time steps (−1, 0, +1): each is valid only once
@@ -267,7 +268,8 @@ test('3.2: common passwords and the own email address are refused everywhere', o
   assert.equal((await portal.post('/api/portal/password', { current: 'Kunde-2026!', new: 'iloveyou' })).status, 400);
 });
 
-test('3.9: a TOTP code counts only once – also with simultaneous sign-ins', opts, async () => {
+test('3.9: a TOTP code counts only once – also with simultaneous sign-ins', opts, async (t) => {
+  holdClock(t);
   await seedUser({ email: 'replay@test.de', companyName: 'Replay GmbH' });
   const c = await loggedIn('replay@test.de');
   const { secret } = await enable2fa(c, -1);

@@ -154,4 +154,11 @@ async function inviteMember(app, inviter, { email, role = 'member', permissions,
   return { invite, joined, member, id: joined.data && joined.data.data ? joined.data.data.user.id : null };
 }
 
-module.exports = { startApp, seedUser, inviteMember, HttpClient, ADMIN_EMAIL, METRICS_TOKEN, PASSWORD };
+/**
+ * Stops the clock for one test, in the test and in the server, which runs in the same process. One-time codes change every 30 seconds: without
+ * this, a change between two codes of a test puts one of them outside the tolerance or before a code that was already used.
+ * @param {import('node:test').TestContext} t
+ */
+const holdClock = (t) => t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+
+module.exports = { startApp, holdClock, seedUser, inviteMember, HttpClient, ADMIN_EMAIL, METRICS_TOKEN, PASSWORD };

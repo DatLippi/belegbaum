@@ -6,7 +6,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
 const opts = { skip: !enabled };
@@ -61,7 +61,8 @@ test('sign-in: wrong password 401, locked after 5 failed attempts (429 + Retry-A
   assert.equal((await c.post('/api/auth/login', { email: 'frei@test.de', password: PASSWORD })).status, 200);
 });
 
-test('two-factor: set up, afterwards sign-in only with a valid code', opts, async () => {
+test('two-factor: set up, afterwards sign-in only with a valid code', opts, async (t) => {
+  holdClock(t);
   const totp = require('../../src/totp');
   await seedUser({ email: '2fa@test.de' });
   const c = app.client();

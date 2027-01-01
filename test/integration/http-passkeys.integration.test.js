@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { startApp, seedUser, PASSWORD } = require('../helpers/httpApp');
+const { startApp, seedUser, PASSWORD, holdClock } = require('../helpers/httpApp');
 const { Authenticator } = require('../helpers/authenticator');
 
 const enabled = process.env.BELEGBAUM_TEST_DB === '1';
@@ -86,7 +86,8 @@ test('the sign-in options name no accounts or passkeys', opts, async () => {
   assert.equal(o.rpId, 'belegbaum.example.org');
 });
 
-test('adding needs the password and the 2FA code; wrong entries lock', opts, async () => {
+test('adding needs the password and the 2FA code; wrong entries lock', opts, async (t) => {
+  holdClock(t);
   const { user } = /** @type {any} */ (await seedUser({ email: 'pk2@test.de' }));
   const c = app.client();
   await c.login('pk2@test.de');

@@ -83,7 +83,7 @@ Rollen `owner`, `admin`, `member`, `accountant` und `viewer` sind Vorgaben. Je M
 | `/api/dunning` | `levels`, `preview`, `run`, `history`, `invoice/:id` |
 | `/api/projects`, `/api/tasks`, `/api/time` | CRUD, Kanban-Reihenfolge `tasks/reorder`, Timer `time/timer[/start|/stop]`, Abrechnung `time/invoice` |
 | `/api/vendors` | CRUD, Bestellungen `purchase-orders`, daraus Ausgabe `purchase-orders/:id/expense` |
-| `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `cash-basis`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved` |
+| `/api/reports` | `profit-loss`, `aged-receivables`, `tax-summary`, `cash-basis`, `sales-by-client`, `expenses-by-category`, `activity`; Report-Builder `builder/meta`, `builder/run[?format=csv]`, gespeicherte Auswertungen `saved`; nach einem Update betroffene Belege `update-review[/summary]`, abhaken mit `PUT update-review/:check` |
 | `/api/settings` | `company`, `pdf-designs`, `pdf-preview`, `profile`, `password` |
 | `/api/companies` | Firmen anlegen und wechseln, Team und Rechte `users`, Einladungen `invites` |
 | `/api/email` | Versandeinstellungen, Vorlagen (`is_default`: wird für diese Art automatisch verwendet), Protokoll `log`, `test` |
