@@ -24,8 +24,8 @@ const { httpError } = require('./errorHandler');
 const { translateError } = require('./errorMessages');
 const RESULT_STATES = ['succeeded', 'pending', 'failed', 'cancelled'];
 
-/** Public base URL for return and webhook addresses (set a fixed one in production). */
-function baseUrl(req) {
+/** The configured public address or ''; in production a missing or unusable one is an error. */
+function configuredBaseUrl() {
   const configured = String(process.env.BELEGBAUM_PUBLIC_URL || '').replace(/\/+$/, '');
   if (process.env.NODE_ENV === 'production') {
     if (!configured) throw httpError(503, 'BELEGBAUM_PUBLIC_URL is required for online payments in production.');
@@ -39,6 +39,12 @@ function baseUrl(req) {
       throw httpError(503, 'BELEGBAUM_PUBLIC_URL must be a valid HTTPS URL without credentials.');
     }
   }
+  return configured;
+}
+
+/** Public base URL for return and webhook addresses (set a fixed one in production). */
+function baseUrl(req) {
+  const configured = configuredBaseUrl();
   if (configured) return configured;
   // Without BELEGBAUM_PUBLIC_URL (only outside production): use the Host header only for local addresses –
   // otherwise a forged host could direct return/sign-in links to a foreign domain (for the same reason never use
@@ -297,6 +303,7 @@ async function confirmLegacyStripe(company, invoice, sessionId) {
 
 module.exports = {
   baseUrl,
+  configuredBaseUrl,
   availableMethods,
   pendingByInvoice,
   startCheckout,

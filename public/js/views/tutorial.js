@@ -203,6 +203,7 @@ export async function renderTutorial(container, ctx, query = {}) {
   /** Right per module and level (without rights information: everything); the server checks itself anyway. */
   const can = (mod, level) => (typeof ctx.can === 'function' ? ctx.can(mod, level) : true);
   let facts = await loadFacts();
+  if (!container.isConnected) return; // left while loading: nothing has been seen, so nothing counts as shown
   let manual = loadManual();
   // Done since the last visit: ticks flip visibly, the bar grows from the old state
   const seen = loadSeen();
@@ -222,6 +223,7 @@ export async function renderTutorial(container, ctx, query = {}) {
   // All steps of the track done: show the completion with the finished invoice once
   let finished = missionComplete(CHAPTERS, MISSION, facts, manual, can, missionStarted());
   let receipt = finished ? await latestIssued() : null;
+  if (!container.isConnected) return;
   if (finished) endMission();
 
   const draw = () => {
@@ -416,6 +418,7 @@ export async function renderTutorial(container, ctx, query = {}) {
         if (track && missionComplete(CHAPTERS, MISSION, facts, manual, can, true)) {
           finished = true;
           receipt = await latestIssued();
+          if (!container.isConnected) return; // the next visit shows the completion
           endMission();
         }
         draw();

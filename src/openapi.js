@@ -618,6 +618,19 @@ const schemas = {
       vat_number: { type: 'string', description: 'USt-IdNr.' },
       tax_number: { type: 'string', description: 'Tax number (on documents and in the XRechnung as BT-32)' },
       bank_details: { type: 'string', description: 'Bank details as free text; a valid IBAN (and BIC) in it is used in the XRechnung' },
+      online_payment: {
+        type: 'array', readOnly: true,
+        description: 'Ways to pay online in the client portal that are set up and active, without providers in test mode; only in `GET /api/auth/me` and `GET /api/settings/company`',
+        items: {
+          type: 'object',
+          properties: {
+            method: { type: 'string' },
+            min_amount: { type: 'number', nullable: true },
+            max_amount: { type: 'number', nullable: true },
+            currencies: { type: 'array', nullable: true, items: { type: 'string' }, description: '`null`: every currency' },
+          },
+        },
+      },
       girocode: {
         type: 'boolean',
         description: 'GiroCode (EPC QR code for a SEPA transfer) with the open amount on invoice PDFs, default true. Appears only on open invoices in euro and with a valid IBAN in `bank_details`; an account outside the EEA also needs a BIC there',

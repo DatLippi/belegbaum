@@ -230,6 +230,39 @@ test('sandbox only: Stripe live keys and PayPal live mode are rejected', opts, a
   }
 });
 
+test('the company names its ways to pay online, without credentials, and none when they are blocked', opts, async (t) => {
+  const names = ['BELEGBAUM_OFFLINE', 'NODE_ENV', 'BELEGBAUM_PUBLIC_URL'];
+  const before = names.map((n) => process.env[n]);
+  const restore = () => names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; });
+  t.after(restore);
+  const fake = async (/** @type {any} */ who) => {
+    const me = (await who.get('/api/auth/me')).data.company.online_payment;
+    assert.deepEqual((await who.get('/api/settings/company')).data.data.online_payment, me);
+    assert.ok(!me.some((/** @type {any} */ w) => w.method === 'bank_transfer'), 'a bank transfer needs the bank details');
+    return me.filter((/** @type {any} */ w) => w.method === 'fake');
+  };
+  await owner.put('/api/gateways/fakegw', { enabled: true, min_amount: 5, max_amount: 5000 });
+  const ways = await fake(owner);
+  assert.deepEqual(ways.map((/** @type {any} */ w) => ({ ...w, min_amount: Number(w.min_amount), max_amount: Number(w.max_amount) })), [{ method: 'fake', min_amount: 5, max_amount: 5000, currencies: null }]);
+  assert.deepEqual(await fake(viewer), ways, 'whoever issues invoices need not manage the company');
+  process.env.BELEGBAUM_OFFLINE = '1';
+  assert.deepEqual(await fake(owner), []);
+  restore();
+  const { onlineWays } = require('../../src/gatewayConfig');
+  const company = await require('../../src/db').get('SELECT * FROM companies WHERE name=?', 'Pay GmbH');
+  process.env.NODE_ENV = 'production';
+  delete process.env.BELEGBAUM_PUBLIC_URL;
+  assert.deepEqual(await onlineWays(company), [], 'in production every checkout needs the public address');
+  process.env.BELEGBAUM_PUBLIC_URL = 'https://rechnung.example.org';
+  assert.ok((await onlineWays(company)).some((/** @type {any} */ w) => w.method === 'fake'));
+  restore();
+  await owner.put('/api/gateways/fakegw', { test_mode: true });
+  assert.deepEqual(await fake(owner), [], 'test mode takes no money');
+  await owner.put('/api/gateways/fakegw', { enabled: false, test_mode: false });
+  assert.deepEqual(await fake(owner), []);
+  await owner.put('/api/gateways/fakegw', { enabled: true, min_amount: '', max_amount: '' });
+});
+
 test('gateway test and error cases', opts, async () => {
   const t = await owner.post('/api/gateways/fakegw/test');
   assert.equal(t.status, 200);

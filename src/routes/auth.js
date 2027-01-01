@@ -30,6 +30,7 @@ const { setCookie, clearCookie } = require('../sessionCookies');
 const { normalizeEmail, log } = require('../utils');
 const appSessions = require('../appSessions');
 const passkeys = require('../passkeys');
+const { onlineWays } = require('../gatewayConfig');
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
@@ -358,7 +359,7 @@ router.get('/me', (req, res, next) => (req.query.optional === '1' ? optionalAuth
   const instanceAdmin = !req.viaApiToken && (await isInstanceAdmin(req.user));
   res.json({
     user: { ...req.user, instance_admin: instanceAdmin },
-    company: req.can('admin', 'read') ? withoutSecrets(req.company) : require('../redact').companyForMember(req.company),
+    company: req.company && { ...(req.can('admin', 'read') ? withoutSecrets(req.company) : require('../redact').companyForMember(req.company)), online_payment: await onlineWays(req.company) },
     locale: req.user.locale || 'de',
     role: req.companyRole,
     permissions: req.permissions,
