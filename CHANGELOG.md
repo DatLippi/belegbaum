@@ -20,6 +20,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Changed
 
+- Several companies on one installation: an automatic test now calls every API endpoint with the IDs of another company and checks that the answer
+  shows nothing of it and that none of its data changes. It runs with every change to the code. It found no gap in the current endpoints.
 - Belegbaum needs Node.js 22.2 or newer (before: 22.0). The Docker image already has it.
 
 ### Fixed

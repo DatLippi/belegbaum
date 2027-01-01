@@ -65,6 +65,7 @@ const ALL_TABLES = [
   'attachments', 'custom_fields', 'api_tokens', 'webhooks', 'webhook_deliveries',
   'bank_transactions', 'signatures', 'exchange_rates', 'text_snippets', 'recurring_expenses', 'client_product_prices',
   'audit_chain', 'archive_documents', 'cash_entries', 'error_events', 'saved_reports',
+  'sync_tombstones',
 ].join(', ');
 
 async function init() {

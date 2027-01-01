@@ -116,6 +116,10 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
    `vendor_id`) is checked with `assertOwned(req.company.id, { … })` before writing; linked reads always with
    `AND company_id=?`. *Reason:* a `WHERE` protects only the main record — without the check, a foreign tenant is
    reachable; the HTTP tests found exactly this error.
+8a. `test/integration/http-tenant-isolation.integration.test.js` calls every endpoint with the IDs of another company. Describe a new one there: the
+   kind of each ID in its address (`IDS`), a valid request if it writes (`CASES`), and every new field that points to another record
+   (`REFERENCES`). `EXEMPT` is only for endpoints without a company, with the reason.
+   *Reason:* one forgotten check opens the data of all companies, and nobody notices it in daily use.
 9. Never deliver company secrets (`src/redact.js`, maintain `SECRET_FIELDS`); store credentials and TOTP secrets only
    encrypted (`sealText()`/`openText()`), and enter new columns in `SEALED_COLUMNS`. Never commit `.env`, `data/` or logs.
    *Reason:* `GET` responses and logs are the typical leak path; `data/` contains the attachments and backups of **all**
