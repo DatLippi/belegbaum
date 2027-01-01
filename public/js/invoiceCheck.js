@@ -99,8 +99,8 @@ const WAY = String.raw`(?:\bIBAN\b|paypal|lastschrift|abgebucht|eingezogen|\bSEP
 const PAYMENT_WAY = new RegExp(WAY, 'i');
 /** "Nicht in bar", "don't accept PayPal", "PayPal ist nicht möglich": only a "not" that belongs to the way to pay, unlike "kein Skonto bei PayPal". */
 const LINK = String.raw`(?:(?:mehr|in|per|mit|via|über|auf|by|with|pay|paid|payable|accept|take|any)\s+)*`;
-const REFUSED = new RegExp(String.raw`(?:\b(?:nicht|kein(?:e[nmrs]?)?|not?|never|cannot)|n['’]t)\s+${LINK}${WAY}(?:[a-zäöü]*-?\s+(?:oder|noch|or|nor)\s+${LINK}${WAY})*`
-  + String.raw`|${WAY}[a-zäöü]*\s+(?:(?:ist|sind|wird|werden|is|are|leider)\s+)*(?:nicht|not)\b`, 'gi');
+const REFUSED = new RegExp(String.raw`(?:\b(?:nicht|kein(?:e[nmrs]?)?|not?|never|cannot)|n['’]t)\s+${LINK}${WAY}(?:[^\s.,;]*\s+(?:oder|noch|or|nor)\s+${LINK}${WAY})*`
+  + String.raw`|${WAY}[^\s.,;]*\s+(?:(?:ist|sind|wird|werden|is|are|leider)\s+)*(?:nicht|not)\b`, 'gi');
 const DATE = /\b\d{1,2}\.\s?\d{1,2}\.(?:\d{4}|\d{2})?(?!\d)|\b\d{4}-\d{2}-\d{2}\b/g;
 /** "6 bar", but not "100 bar erhalten". */
 const PRESSURE = /\d\s*bar\b(?!\s+(?:erhalten|bezahlt|gezahlt|beglichen|kassiert))/gi;
