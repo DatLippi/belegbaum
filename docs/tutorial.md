@@ -6,7 +6,8 @@ denselben elf Kapiteln wie das Tutorial in der App (**Hilfe → Tutorial** oder 
 
 Das Tutorial in der App hakt jeden Schritt selbst ab, sobald er in deinen Daten steht, und „Zeig es mir“ öffnet die
 richtige Seite und hebt den passenden Knopf hervor. Solange du an einem gezeigten Schritt arbeitest, bleibt unten eine
-Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, × beendet die Führung. Beim nächsten Öffnen
+Leiste mit dem Schritt stehen; „Zurück zum Tutorial“ bringt dich zurück, × beendet die Führung. Auf dem Weg zur ersten Rechnung
+führt dieselbe Leiste mit „Weiter“ gleich zum nächsten Schritt. Beim nächsten Öffnen
 zeigt das Tutorial, was seit deinem letzten Besuch erledigt wurde. Neue Benutzer starten es im Willkommensfenster mit
 „Tutorial starten“. Diese Datei ist zum Nachlesen, Ausdrucken und Weitergeben.
 Fragen rund um E-Rechnung, Umstieg und Kontoauszug beantworten die [Anleitungen](anleitungen/README.md).
@@ -93,7 +94,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 1. **Firmendaten eintragen.** Einstellungen → Firma & Nummern: Firmenname, Straße, PLZ, Ort und USt-IdNr. oder
    Steuernummer, dann „Firma speichern“. Ohne diese Angaben entsteht keine gültige E-Rechnung; die Rechnungsansicht nennt
-   dann, was fehlt.
+   dann, was fehlt. Bist du Kleinunternehmer, setz den Haken dafür direkt unter dem Formular. Die Bankverbindung trägst du unter
+   Zahlungen & Bank ein; fehlt sie, erinnert dich Belegbaum vor dem Ausstellen.
 2. **Logo hochladen.** Im selben Formular ein PNG oder JPEG wählen. Es erscheint auf PDF, Kundenportal und Beleglink.
    Darunter wählst du das PDF-Design; „Vorschau“ zeigt es mit Beispieldaten.
 3. **Nummernkreise prüfen.** Präfix und nächste Nummer je Belegart, darunter die Vorlage (z. B. `{prefix}{YYYY}-{0000}`
@@ -103,7 +105,8 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    Soll sie jedes Jahr bei 1 beginnen, trag am 1. Januar als nächste Nummer 1 ein, bevor du die erste Rechnung schreibst.
    Das geht nur, wenn das Jahr in der Vorlage steht.
 4. **Mailversand einrichten.** Einstellungen → E-Mail / SMTP: Server, Port, Benutzer und Passwort deines Postfachs, dann
-   „Testmail senden“. Ohne SMTP geht nichts raus; das Mailprotokoll vermerkt den Versuch.
+   „Testmail senden“; das speichert die Angaben gleich mit. Ohne SMTP geht nichts raus: Statt des Mailfensters bietet Belegbaum dir
+   das PDF zum Herunterladen an, damit du es selbst verschicken kannst.
    Darunter liest „Absenderadresse prüfen“ die Einträge SPF, DKIM und DMARC deiner Domain. Fehlen sie, landen Rechnungen leicht im
    Spam. Belegbaum sagt, welcher Eintrag fehlt oder falsch ist und wer ihn ändern kann. DKIM lässt sich nur mit dem Selektor sicher
    prüfen; er steht in den DKIM-Einstellungen deines Mailanbieters.
@@ -138,10 +141,10 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
    UStG); das prüft Belegbaum nicht. Ab jetzt ist die Rechnung
    gültig: Sie steht im unveränderbaren Archiv und lässt sich nicht mehr löschen. Hat der Kunde sie schon, korrigierst
    du sie mit einer Gutschrift. Technisch lässt sie sich noch bearbeiten; jede Änderung bleibt als neue Version im Archiv.
-3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet (Einstellungen → Firma & Nummern → E-Rechnung),
+3. **PDF ansehen.** In der Rechnung „PDF“. Ist ZUGFeRD eingeschaltet, bei neuen Firmen ist das so (Einstellungen → Firma & Nummern → E-Rechnung),
    steckt die E-Rechnung maschinenlesbar im PDF.
 4. **Rechnung per E-Mail senden.** „E-Mail senden“ öffnet die Mail an den Kunden mit dem PDF im Anhang; fehlt die
-   Adresse, öffnet sich der Kunde zum Ergänzen. Vor dem Senden siehst du Betreff und Nachricht, kannst beides ändern und
+   Adresse, öffnet sich der Kunde zum Ergänzen und danach die Mail. Vor dem Senden siehst du Betreff und Nachricht, kannst beides ändern und
    eine andere Vorlage wählen. Vorlagen legst du unter Einstellungen → E-Mail / SMTP an; je Art wird eine davon automatisch
    verwendet, zum Beispiel beim Mahnlauf. Ohne eingerichteten Mailversand (Kapitel 1) geht nichts raus und ein Entwurf bleibt ein Entwurf; der Haken kommt erst
    mit einem echten Versand.
@@ -898,8 +901,8 @@ Belegbaum lesen kannst. Was darin liegt, steht unter [Alle Daten mitnehmen](#all
 ZUGFeRD (PDF), per E-Mail oder als Download. Verlangt ein Kunde die Zustellung über PEPPOL, brauchst du dafür einen
 eigenen Zugangsanbieter.
 
-**Warum enthält mein PDF keine E-Rechnung?** ZUGFeRD ist ausgeschaltet, bis du es unter Einstellungen → Firma & Nummern →
-E-Rechnung einschaltest.
+**Warum enthält mein PDF keine E-Rechnung?** Bei Firmen, die vor Januar 2027 angelegt wurden, ist ZUGFeRD aus, bis du es unter
+Einstellungen → Firma & Nummern → E-Rechnung einschaltest. Ist es an, fehlt eine Pflichtangabe; die Rechnungsansicht nennt sie.
 
 **Ein Schritt im Tutorial ist gesperrt.** Deine Rolle darf diese Aufgabe nicht ausführen. Der Eigentümer der Firma kann die
 Rechte unter Einstellungen → Team & Mandanten ändern.

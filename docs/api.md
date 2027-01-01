@@ -187,7 +187,7 @@ Belegbaum gibt E-Rechnungen auf zwei Wegen aus:
 | Format | Endpunkt | Voraussetzung |
 |---|---|---|
 | XRechnung 3.0 (UBL-XML) | `GET /api/invoices/:id/xrechnung` | keine; Gutschriften kommen als UBL-CreditNote |
-| ZUGFeRD/Factur-X (PDF/A-3b, Profil EN 16931) | `GET /api/invoices/:id/pdf` | ZUGFeRD für die Firma einschalten: `PUT /api/settings/company` mit `{"zugferd":true}` |
+| ZUGFeRD/Factur-X (PDF/A-3b, Profil EN 16931) | `GET /api/invoices/:id/pdf` | Bei neuen Firmen eingeschaltet, sonst `PUT /api/settings/company` mit `{"zugferd":true}` |
 
 - **Prüfen:** `GET /api/invoices/:id/xrechnung/check` liefert `{ data: { valid, issues } }`; jeder Eintrag in `issues`
   hat `level` (`error` oder `warning`), `field` und `message`. Mit `?format=zugferd` gilt die Prüfung für das

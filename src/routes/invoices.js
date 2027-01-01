@@ -415,7 +415,7 @@ router.get('/:id/email', async (req, res) => {
   assertOriginalHere(inv);
   const mail = await invoiceMail(req.company, inv, req.query.template_id ? String(req.query.template_id) : null);
   const own = await db.all(`SELECT id, name, subject FROM email_templates WHERE company_id=? AND kind='invoice' ORDER BY is_default DESC, id`, req.company.id);
-  res.json({ data: { to: (inv.client && inv.client.email) || '', ...mail, templates: own.map((t) => ({ id: t.id, name: t.name || t.subject })) } });
+  res.json({ data: { to: (inv.client && inv.client.email) || '', mail_server: !!req.company.smtp_host, ...mail, templates: own.map((t) => ({ id: t.id, name: t.name || t.subject })) } });
 });
 
 /** Send an invoice/credit note/pro forma by email (real SMTP sending if configured). */

@@ -41,7 +41,7 @@ router.post('/', async (req, res) => {
   if (own.n >= 50) return res.status(400).json({ error: 'At most 50 own companies per account' });
   const company = await db.tx(async (t) => {
     const info = await t.run(
-      `INSERT INTO companies (user_id, name, email, currency, invoice_terms, invoice_footer) VALUES (?,?,?,?,?,?)`,
+      `INSERT INTO companies (user_id, name, email, currency, invoice_terms, invoice_footer, zugferd) VALUES (?,?,?,?,?,?,true)`,
       req.user.id,
       b.name,
       b.email || req.user.email,

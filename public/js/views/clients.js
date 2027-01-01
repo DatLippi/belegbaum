@@ -39,14 +39,19 @@ const CLIENT_FORM = (c = {}, groups = []) => html`
     <div id="cf-slot"></div>
   </form>`;
 
-/** Client form (new or edit); also from the document editor if there is no client yet. */
-export async function openClientModal(client, onSaved) {
+/**
+ * Client form (new or edit); also from the document editor if there is no client yet.
+ * @param {any} client `null` for a new one
+ * @param {(saved: any) => void} onSaved
+ * @param {{ note?: string }} [options] `note`: why the form is open, above the fields
+ */
+export async function openClientModal(client, onSaved, { note = '' } = {}) {
   const isEdit = !!client;
   const [cf, groups] = await Promise.all([loadCustomFields('client'), api.get('/client-groups').then((r) => r.data)]);
   const m = openModal({
     title: isEdit ? at('clients.modal.edit') : at('clients.modal.new'),
     wide: true,
-    bodyHtml: CLIENT_FORM(client || {}, groups),
+    bodyHtml: html`${note ? html`<p class="need-note" role="status">${note}</p>` : ''}${CLIENT_FORM(client || {}, groups)}`,
     footerHtml: html`
       <button class="btn" data-cancel>${at('common.action.cancel')}</button>
       <button class="btn primary" data-save>${isEdit ? at('common.action.save') : at('clients.action.create')}</button>`,

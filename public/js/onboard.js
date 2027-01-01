@@ -363,10 +363,11 @@ const LIST_GRACE_MS = 900;
  * @returns {Promise<boolean>} whether the target was found
  */
 export async function spotlight({ route, target, field = false, title, text, backHash, fallback, then, quiet = false }) {
-  const factory = await ensureDriver();
-  if (!factory) return false;
+  // Open the page first: without the library there is no highlight, but the user is at least in the right place
   const wanted = '#' + route;
   if (location.hash !== wanted) location.hash = wanted;
+  const factory = await ensureDriver();
+  if (!factory) return false;
   const path = route.split('?')[0];
   let el = null;
   let drawnAt = 0;

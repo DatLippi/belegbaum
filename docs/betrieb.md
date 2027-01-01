@@ -236,8 +236,8 @@ Daten aus der Installation.
 
 ## E-Rechnung
 
-- **Ausstellen:** XRechnung (XML) gibt es immer, ZUGFeRD-PDFs nach dem Einschalten unter *Einstellungen → Firma →
-  E-Rechnung*. Vorher die Stammdaten ergänzen (Firma: E-Mail, Telefon, Anschrift, USt-IdNr. oder Steuernummer, IBAN;
+- **Ausstellen:** XRechnung (XML) gibt es immer, ZUGFeRD-PDFs bei neuen Firmen von Anfang an, bei älteren nach dem Einschalten unter
+  *Einstellungen → Firma → E-Rechnung*. Vorher die Stammdaten ergänzen (Firma: E-Mail, Telefon, Anschrift, USt-IdNr. oder Steuernummer, IBAN;
   Kunden: E-Mail, Anschrift, bei öffentlichen Auftraggebern die Leitweg-ID). Die Rechnungsansicht nennt fehlende
   Angaben, `GET /api/invoices/:id/xrechnung/check` ebenso.
 - **Empfangen:** per Upload unter *Ausgaben → E-Rechnung importieren* oder aus einem IMAP-Postfach je Firma
