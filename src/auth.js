@@ -444,6 +444,25 @@ async function isInstanceAdmin(user) {
   return !!first && first.id === user.id;
 }
 
+/**
+ * Addresses of the instance admins for mails about the operation (src/failureAlerts.js), with the language of their account. The same people as in
+ * `isInstanceAdmin`; an address from BELEGBAUM_ADMIN_EMAILS counts without an account too, because the operator entered it. An address that
+ * somebody typed in at registration and never confirmed gets nothing.
+ * @returns {Promise<{ email: string, locale: string }[]>}
+ */
+async function instanceAdminContacts() {
+  if (demoMode.enabled()) return [];
+  const emails = [...new Set(instanceAdminEmails())].filter((e) => /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(e));
+  if (instanceAdminEmails().length) {
+    const known = await db.all('SELECT email, locale FROM users WHERE email = ANY(?)', [emails]);
+    return emails.map((email) => ({ email, locale: known.find((u) => u.email === email)?.locale || 'de' }));
+  }
+  const first = await db.get('SELECT id, email, locale, email_verified_at FROM users ORDER BY id LIMIT 1');
+  if (!first || !(await isInstanceAdmin(first))) return [];
+  if (!first.email_verified_at && require('./accountVerify').verificationRequired()) return [];
+  return [{ email: first.email, locale: first.locale || 'de' }];
+}
+
 /** Middleware: account actions (password, email, 2FA, new API tokens) only with a real session, never via API token. */
 function denyApiToken(req, res, next) {
   if (req.viaApiToken) {
@@ -474,6 +493,7 @@ module.exports = {
   isInstanceAdmin,
   isAdminEmail,
   instanceAdminEmails,
+  instanceAdminContacts,
   registrationOpen,
   setupPending,
   awaitsFirstAccount,

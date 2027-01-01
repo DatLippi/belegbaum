@@ -137,6 +137,24 @@ app.get('/api/metrics', (req, res) => {
   }
   res.type('text/plain; version=0.0.4; charset=utf-8').send(monitoring.renderPrometheus());
 });
+// For monitoring from outside (docs/betrieb.md): 503 as soon as a fault is open. Separate from /api/health, by which containers are restarted:
+// a full disk is no reason for that. Same token as the metrics.
+app.get('/api/health/alerts', rateLimit({ windowMs: 60000, max: 60, prefix: 'alerts' }), async (req, res) => {
+  if (!process.env.BELEGBAUM_METRICS_TOKEN) {
+    return res.status(404).json({ error: 'Metrics are disabled (BELEGBAUM_METRICS_TOKEN not set).' });
+  }
+  if (!monitoring.checkMetricsToken(req.headers.authorization)) {
+    return res.status(401).json({ error: 'Invalid or missing metrics token.' });
+  }
+  try {
+    const { active, stale, last_check_at, checks } = await require('./failureAlerts').overview();
+    const faults = checks.filter((c) => c.status === 'fault').map((c) => c.kind);
+    const status = !active ? 'off' : faults.length ? 'fault' : stale ? 'stale' : 'ok';
+    res.status(status === 'ok' ? 200 : 503).json({ status, faults, last_check_at });
+  } catch (_) {
+    res.status(503).json({ status: 'unavailable', faults: [], last_check_at: null });
+  }
+});
 
 // --- Public API (with a stricter rate limit) ---
 const AUTH_MAX = Number(process.env.BELEGBAUM_RATELIMIT_AUTH_MAX || 30);

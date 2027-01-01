@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:ba21ade1b562 -->
+<!-- translated-from: README.md sha256:aece640e66f6 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -64,7 +64,7 @@ no ofrece garantías legales ni fiscales. La interfaz está en alemán e inglés
   sumas de comprobación y una página de resumen que se abre sin Belegbaum.
 - **Portal de clientes**, varias empresas por instancia, roles y permisos por módulo, 2FA opcional, inicio de sesión con passkeys.
 - **API REST** con especificación OpenAPI (`/docs`), tokens de API y webhooks.
-- **Operación**: copia de seguridad y restauración desde la interfaz, registro de errores, métricas de Prometheus.
+- **Operación**: copia de seguridad y restauración desde la interfaz, registro de errores, métricas de Prometheus y un correo al administrador cuando falla una copia de seguridad, se detiene una tarea en segundo plano o se llena el disco.
 
 ## Qué no es Belegbaum
 

@@ -20,6 +20,7 @@ klärt die steuerlichen Fragen mit der eigenen Steuerberatung (siehe [README](..
 | Zahlungsanbieter | `BELEGBAUM_SANDBOX_ONLY=1`, solange Stripe und PayPal nur getestet werden ([`zahlungen.md`](zahlungen.md)) |
 | Ausgehende Verbindungen | interne Ziele (etwa ein SMTP-Relay) nur per `BELEGBAUM_OUTBOUND_ALLOW`; zusätzlich eine Egress-Firewall |
 | Backups | automatisch (`BELEGBAUM_BACKUP_INTERVAL_H`) und zusätzlich verschlüsselt an einem anderen Ort; `pg_dump`/`pg_restore` passend zur Hauptversion des Datenbankservers |
+| Ausfälle | `BELEGBAUM_SMTP_HOST` setzen, damit Belegbaum Störungen per Mail meldet, und von außen `GET /api/health/alerts` abfragen ([Abschnitt](#ausfälle-melden)) |
 | Startwarnungen | Server-Log nach dem Start prüfen: Zeilen mit ⚠ nennen riskante Einstellungen samt Abhilfe |
 
 ## Start
@@ -167,6 +168,7 @@ Mit `BELEGBAUM_SMTP_HOST` hat die Instanz einen eigenen Mailserver des Betreiber
 | Team-Einladung | mit Mail-Bestätigung immer bei neuen Adressen; sonst, wenn der Mailversand der Firma sie nicht zugestellt hat: keiner eingerichtet, Fehler oder Offline-Betrieb |
 | Passwort vergessen | Link `#/password-reset/<token>` (60 Minuten, einmal) und danach ein Hinweis, dass das Passwort geändert wurde |
 | Feedback | bei `BELEGBAUM_FEEDBACK=internal` und `BELEGBAUM_FEEDBACK_MAIL` |
+| Störung, Erinnerung, Entwarnung | an die Instanz-Admins, siehe [Ausfälle melden](#ausfälle-melden) |
 
 `BELEGBAUM_OFFLINE=1` sperrt nur den Mailversand der Firmen, IMAP, Zahlungen, Push und Webhooks; Systemmails gehen
 weiter raus. Ohne `_HOST` stehen Systemmails nur im Log (Entwicklung), und „Passwort vergessen“ ist aus: Die Anmeldung
@@ -222,6 +224,7 @@ Daten aus der Installation.
 |---|---|---|
 | `GET /api/health` | öffentlich | Liveness |
 | `GET /api/ready` | öffentlich | Readiness mit Datenbankprüfung |
+| `GET /api/health/alerts` | Bearer `BELEGBAUM_METRICS_TOKEN` (ohne Token 404) | 200 ohne Störung, sonst 503 ([Ausfälle melden](#ausfälle-melden)) |
 | `GET /api/metrics` | Bearer `BELEGBAUM_METRICS_TOKEN` (ohne Token 404) | Prometheus-Metriken, auch im Wartungsmodus |
 | `GET /api/openapi.json`, `/docs` | in Produktion nur angemeldet (`BELEGBAUM_PUBLIC_API_DOCS`) | API-Spezifikation |
 | `GET /api/audit/verify?deep=1` | Modul `audit` | Integrität von Hash-Kette und Archiv |
@@ -233,6 +236,52 @@ Daten aus der Installation.
   `GET /api/monitoring/errors`; optional zusätzlich an Sentry (`SENTRY_DSN`).
 - Das GoBD-Archiv wächst nur: Jede Belegversion enthält ihr PDF, empfangene E-Rechnungen und Belege zu Ausgaben liegen als Original darin
   (Upload bis 15 MB). Speicher und Backups entsprechend bemessen.
+
+## Ausfälle melden
+
+Belegbaum prüft sich alle zehn Minuten selbst. Findet es eine Störung, bekommen die Instanz-Admins (`BELEGBAUM_ADMIN_EMAILS`, sonst das erste
+Konto) eine Mail über den [Mailserver der Instanz](#systemmails-der-instanz).
+
+| Störung | Wird gemeldet, wenn |
+|---|---|
+| Datensicherung | die letzte Sicherung gescheitert ist oder die neueste mehr als das Anderthalbfache von `BELEGBAUM_BACKUP_INTERVAL_H` alt ist (bei 24 Stunden also 36). Nach einem Start hat Belegbaum eine Stunde Zeit, sie nachzuholen |
+| Hintergrundjobs | drei Läufe in Folge ausgefallen sind, mindestens aber eine Stunde lang keiner fertig wurde |
+| Speicherplatz | der Datenträger mit Anhängen oder Sicherungen zu mehr als 80 % belegt ist (`BELEGBAUM_ALERT_DISK_PERCENT`), noch einmal ab 95 % |
+| Hash-Kette | die tägliche Prüfung von Kette und Belegarchiv einen Fehler findet. Sie liest nur und repariert nichts. Eine mit `--known-chain-fault` bestätigte Störung meldet sie nicht noch einmal |
+| Mailserver der Instanz | er zweimal in Folge nicht antwortet, die Anmeldung ablehnt oder Mails nicht annimmt. Geprüft wird stündlich |
+| Mailversand einer Firma | ihre letzten drei Mails am Mailserver gescheitert sind. Falsche Empfängeradressen zählen nicht. Vorbei ist die Störung erst, wenn wieder eine Mail hinausgeht |
+
+Scheitert eine Prüfung selbst dreimal in Folge, gilt auch das als Störung. Je Störung kommt eine Mail, nach einer Woche eine Erinnerung, danach alle 30 Tage eine, und am Ende eine Entwarnung. In den Mails stehen
+keine Namen von Firmen oder Kunden, keine Fehlertexte und keine Zugangsdaten; eine Firma erscheint nur mit ihrer Nummer. Den Stand aller Prüfungen
+zeigt *Einstellungen → System & Fehler*, offene Störungen stehen für Instanz-Admins auch auf dem Dashboard. `BELEGBAUM_ALERTS=0` schaltet
+die Prüfungen ab.
+
+**Was Belegbaum nicht selbst melden kann**
+
+- Steht der Prozess, der Server oder die Datenbank, kommt keine Mail.
+- Ist der Mailserver der Instanz gestört oder keiner eingerichtet, stehen Störungen nur in der Oberfläche, im Log (`"type":"failure-alert"`)
+  und in der Abfrage von außen. Sobald er wieder Mails annimmt, holt Belegbaum die offenen Meldungen nach.
+- Mails, die ein Mailserver annimmt und später zurückschickt, sieht Belegbaum nicht.
+- Liegt die Datenbank auf einem anderen Datenträger als Anhänge und Sicherungen, bleibt dessen Füllstand unbemerkt.
+- Die tägliche Prüfung vergleicht die archivierten PDF-Dateien nicht mit ihrer Prüfsumme. Das macht `npm run db:check`.
+- Ob sich eine Sicherung zurückspielen lässt und ob es eine Kopie an einem anderen Ort gibt, prüft Belegbaum nicht.
+- Ohne automatische Sicherungen (`BELEGBAUM_BACKUP_INTERVAL_H=0`) wird auch ihr Fehlen nicht gemeldet.
+- Mit `BELEGBAUM_SCHEDULER=0` prüft sich der Prozess nicht.
+
+**Überwachung von außen**
+
+Frag deshalb von einem anderen Rechner aus regelmäßig ab, ob alles in Ordnung ist. Setze dafür `BELEGBAUM_METRICS_TOKEN` (mindestens 16 Zeichen):
+
+```bash
+curl -fsS -H "Authorization: Bearer $BELEGBAUM_METRICS_TOKEN" https://belegbaum.example.org/api/health/alerts
+```
+
+Die Antwort ist nur dann 200, wenn die Prüfungen laufen und keine Störung offen ist. Sonst kommt 503 mit `status` (`fault`, `stale`: die Prüfungen
+stehen, `off`: abgeschaltet, `unavailable`: keine Datenbank) und den Störungen in `faults`. Keine Antwort heißt, dass der Server steht. Jedes
+Überwachungsprogramm, das eine Adresse mit eigenem Header abfragt, kann das. Während einer Wiederherstellung ist die Antwort ebenfalls 503.
+Für Prometheus gibt es `belegbaum_failure_alert{kind="…"}` unter `/api/metrics`.
+
+Nimm diese Abfrage nicht als Healthcheck des Containers: Eine volle Platte wird durch einen Neustart nicht leerer. Dafür ist `/api/health` da.
 
 ## E-Rechnung
 
@@ -332,7 +381,9 @@ Vorlage. `docker-compose.yml` reicht alle Einträge daraus weiter, außer denen,
 | `BELEGBAUM_RESTORE_MAX_BYTES` | 20 GiB | höchste Größe eines Restore-Uploads |
 | `BELEGBAUM_PG_DUMP` / `BELEGBAUM_PG_RESTORE` / `BELEGBAUM_PSQL` | `pg_dump` / `pg_restore` / `psql` | Pfade zu den Werkzeugen (Wiederherstellen: `pg_restore` erzeugt das SQL, `psql` führt es in einer Transaktion aus) |
 | `BELEGBAUM_EXPORT_CONCURRENCY` / `BELEGBAUM_IMPORT_CONCURRENCY` | `2` / `2` | gleichzeitige Exporte bzw. Importe; „Alle Daten mitnehmen“ zählt getrennt von den übrigen Exporten |
-| `BELEGBAUM_METRICS_TOKEN` | leer = aus | Bearer-Token für `/api/metrics` |
+| `BELEGBAUM_ALERTS` | an | `0` schaltet die Selbstüberwachung und ihre Mails ab ([Ausfälle melden](#ausfälle-melden)) |
+| `BELEGBAUM_ALERT_DISK_PERCENT` | `80` | belegter Speicherplatz in Prozent, ab dem gewarnt wird (50 bis 99) |
+| `BELEGBAUM_METRICS_TOKEN` | leer = aus | Bearer-Token für `/api/metrics` und `/api/health/alerts` |
 | `SENTRY_DSN` / `SENTRY_ENVIRONMENT` | leer = aus | optionale Weiterleitung an Sentry |
 
 **Nur für Tests und Werkzeuge**
@@ -352,7 +403,8 @@ Vorlage. `docker-compose.yml` reicht alle Einträge daraus weiter, außer denen,
 - Ein Backup ist ein `tar.gz` aus `pg_dump` (alle Firmen einschließlich GoBD-Archiv), den Anhängen und einem Manifest.
   Arten: `manual`, `auto`, `pre-restore` (vor einer Wiederherstellung) und `update` (vor den Migrationen eines Updates).
 - Automatisch mit `BELEGBAUM_BACKUP_INTERVAL_H` > 0, Aufbewahrung `BELEGBAUM_BACKUP_KEEP`; von Hand unter
-  *Einstellungen → Datensicherung*.
+  *Einstellungen → Datensicherung*. Fällig ist die nächste nach dem Alter der letzten automatischen, auch über Neustarts hinweg; nach einem
+  Fehlschlag versucht es Belegbaum eine Stunde später wieder.
 - Backups enthalten alle Firmen der Instanz und verschlüsselte Zugangsdaten. Sie gehören zusätzlich verschlüsselt an
   einen anderen Ort und brauchen beim Restore dasselbe `BELEGBAUM_SECRET`.
 - Die Wiederherstellung ersetzt die ganze Instanz. Sie verlangt eine TOTP-Bestätigung, legt vorher ein
@@ -510,7 +562,7 @@ Es gibt keine Release-Linien; Korrekturen erscheinen auf `main` ([`SECURITY.md`]
 ## Mehrere Instanzen
 
 Rate-Limits, Wartungsmodus und Metriken liegen im Speicher und gelten je Prozess. Der Scheduler läuft in jedem
-Prozess; bei mehreren Instanzen auf allen außer einer `BELEGBAUM_SCHEDULER=0` setzen. Login-Sperren liegen zusätzlich in
+Prozess, ebenso die Selbstüberwachung; bei mehreren Instanzen auf allen außer einer `BELEGBAUM_SCHEDULER=0` setzen. Login-Sperren liegen zusätzlich in
 der Datenbank und gelten instanzübergreifend.
 
 ## Vorführung ohne Anmeldung

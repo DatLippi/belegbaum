@@ -27,6 +27,9 @@ const CAUSES = {
   other: 'The mail could not be sent.',
 };
 
+/** Causes that lie with the mail server or its settings and therefore affect every mail, not only the one to this address. */
+const SERVER_CAUSES = ['sender_rejected', 'auth', 'tls', 'unreachable', 'unknown_host', 'blocked', 'server_later', 'other'];
+
 const delivered = (status) => status === 'sent' || status === 'partial';
 
 /** In words; unknown and older causes get the general sentence. */
@@ -57,4 +60,4 @@ function causeOf(err) {
 /** One address that is refused for good needs a correction, so it decides. @param {any[]} errors */
 const rejectionCause = (errors) => (errors.length && errors.every((e) => isTemporary(Number(e?.responseCode) || 0)) ? 'recipient_later' : 'recipient_rejected');
 
-module.exports = { CAUSES, delivered, causeText, causeOf, rejectionCause };
+module.exports = { CAUSES, SERVER_CAUSES, delivered, causeText, causeOf, rejectionCause };

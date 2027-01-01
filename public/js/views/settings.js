@@ -10,6 +10,7 @@ import { columnAssignment, importResultHtml, readCsvFile } from '../csvColumns.j
 import { addPasskey, passkeyCancelled, passkeysSupported, passkeysUsable } from '../passkeys.js';
 import { forgetInstance } from '../instance.js';
 import { startsApplyingToPast } from '../smallBusiness.js';
+import { loadFailureAlerts, failureAlertsList } from './failureAlerts.js';
 const LOOK_LABELS = { leitsystem: () => at('settings.account.look_leitsystem'), klassisch: () => at('settings.account.look_klassisch') };
 
 /** Date with time in the language of the interface (instant, e.g. time stamp or Date). */
@@ -74,7 +75,7 @@ export async function renderSettings(container, ctx) {
     else if (tab === 'import') await renderImport(body, ctx);
     else if (tab === 'export') await renderExport(body, ctx);
     else if (tab === 'backup') await renderBackup(body, ctx);
-    else if (tab === 'system') await renderSystem(body);
+    else if (tab === 'system') await renderSystem(body, ctx);
     sectionIndex(body);
   };
   await draw();
@@ -1989,8 +1990,8 @@ function uptimeLabel(seconds) {
   return d ? at('settings.system.uptime_dh', { d, h }) : h ? at('settings.system.uptime_hm', { h, m }) : at('settings.system.uptime_m', { m });
 }
 
-async function renderSystem(body, filter = '0') {
-  const [st, errs] = await Promise.all([api.get('/monitoring/status').then((r) => r.data), api.get(`/monitoring/errors?resolved=${filter}&limit=100`)]);
+async function renderSystem(body, ctx, filter = '0') {
+  const [alerts, st, errs] = await Promise.all([loadFailureAlerts(ctx), api.get('/monitoring/status').then((r) => r.data), api.get(`/monitoring/errors?resolved=${filter}&limit=100`)]);
   const last = st.backup.last;
   const backupAgeDays = last ? (Date.now() - new Date(last.created_at).getTime()) / 86400000 : Infinity;
   const onOff = (on, text) => html`<span class="badge ${on ? 'paid' : 'neutral'}">${on ? at('settings.state.active') : at('settings.state.off')}</span> <span class="muted">${text}</span>`;
@@ -2014,6 +2015,7 @@ async function renderSystem(body, filter = '0') {
         <div>${at('settings.system.maintenance')} ${st.maintenance.active ? html`<span class="badge overdue">${at('settings.state.active')}</span> <span class="muted">${st.maintenance.reason}</span>` : html`<span class="badge neutral">${at('settings.state.off')}</span>`}</div>
       </div>
     </div>
+    ${failureAlertsList(alerts)}
     <div class="card mt-16">
       <div class="card-pad section-title" style="margin-bottom:0">
         <h2>${at('settings.system.errors_title', { total: errs.total })}</h2>
@@ -2045,7 +2047,7 @@ async function renderSystem(body, filter = '0') {
       </table></div>
     </div>`;
 
-  const redraw = (f = filter) => renderSystem(body, f);
+  const redraw = (f = filter) => renderSystem(body, ctx, f);
   $('#err-filter', body).onchange = (e) => redraw(e.target.value);
   $('#err-clear', body).onclick = async () => {
     const r = await api.del('/monitoring/errors');

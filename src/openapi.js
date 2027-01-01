@@ -927,6 +927,18 @@ paths['/api/metrics'] = {
     responses: { 200: { description: 'Metrics', content: { 'text/plain': { schema: { type: 'string' } } } }, 401: ERR('Token missing or wrong'), 404: ERR('Disabled') },
   },
 };
+paths['/api/health/alerts'] = {
+  get: {
+    tags: ['Operation'],
+    summary: 'Open faults, for monitoring from outside',
+    description:
+      'Answers 200 only if the installation watches itself and no fault is open, otherwise 503. `status`: `ok`, `fault` (kinds in `faults`: `backup`, `jobs`, `disk`, ' +
+      '`chain`, `mail`, `company_mail`), `stale` (the checks have stopped), `off` (switched off, or background jobs off) or `unavailable` (no database). ' +
+      'Authentication with `Authorization: Bearer <BELEGBAUM_METRICS_TOKEN>`. During a restore it answers 503 like the rest of the API.',
+    security: [],
+    responses: { 200: out('No open fault: { status, faults, last_check_at }'), 401: ERR('Token missing or wrong'), 404: ERR('Disabled'), 503: { description: 'Open fault, or the state is unknown: { status, faults, last_check_at }' } },
+  },
+};
 
 /* --- Auth --- */
 paths['/api/auth/register'] = {
@@ -3852,6 +3864,16 @@ paths['/api/backups/{name}/restore'] = {
 };
 paths['/api/monitoring/status'] = {
   get: { tags: ['Operation'], summary: 'System status: version, database/pool, scheduler, last backup, open errors, Sentry', responses: { 200: out('OK'), 403: ADMIN_ONLY } },
+};
+paths['/api/monitoring/alerts'] = {
+  get: {
+    tags: ['Operation'],
+    summary: 'Failure alerts: state of every check',
+    description:
+      '`checks[].status`: `ok`, `fault`, `off` (not checked with these settings) or `pending` (not checked yet). `notified_at` is the last mail about an open fault, ' +
+      'null if none could be sent. `stale`: the checks have stopped.',
+    responses: { 200: out('{ data: { active, stale, last_check_at, mail_configured, checks } }'), 403: ADMIN_ONLY },
+  },
 };
 paths['/api/monitoring/errors'] = {
   get: {

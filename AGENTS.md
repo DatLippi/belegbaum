@@ -318,7 +318,8 @@ npm run db:update -- --known-chain-fault "<reason>"   # update despite a confirm
   (`sendEmailChange()`/`consumeEmailChange()` in `src/accountVerify.js`, `POST /api/auth/email/confirm`).
 - System mails of the instance (`sendSystemMail()`, `BELEGBAUM_SMTP_*`) bypass `netGuard` on purpose and keep working
   with `BELEGBAUM_OFFLINE=1` (`test/systemMail.test.js`): confirmation, invitations the company mail did not deliver,
-  forgot password (`src/passwordReset.js`, only with `BELEGBAUM_SMTP_HOST`), feedback. Forgot password answers the same
+  forgot password (`src/passwordReset.js`, only with `BELEGBAUM_SMTP_HOST`), feedback, failure alerts (`src/failureAlerts.js`: never names of
+  companies or clients, error texts or credentials in them). Forgot password answers the same
   for known and unknown addresses and stores reset tokens only as hashes (`user_tokens`, purpose `reset`).
 - Instance-wide features (backups, monitoring) sit behind `requireInstanceAdmin`
   (`BELEGBAUM_ADMIN_EMAILS`, else the first user); never reachable with API tokens. Admin match is strict on the

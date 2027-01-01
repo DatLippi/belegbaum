@@ -54,10 +54,10 @@ export const exceptions = [
     reason: 'invented client in the data of the old versions',
   },
   {
-    files: ['test/integration/http-update-review.integration.test.js'],
+    files: ['test/integration/http-update-review.integration.test.js', 'test/integration/http-failure-alerts.integration.test.js'],
     kinds: ['identifier'],
-    words: ['fehler', 'migrationen'],
-    reason: 'field names in the result of the update procedure, which outside scripts read',
+    words: ['befunde', 'fehler', 'kette', 'migrationen', 'schritt'],
+    reason: 'field names in the result and the log of the update procedure, which outside scripts read',
   },
   {
     files: ['scripts/readme_sprachen.py', 'scripts/readme_bereiche.py', 'scripts/readme-bereiche', '.github/workflows/readme-*.yml'],
@@ -114,7 +114,7 @@ export const exceptions = [
   // --- Texts for users that do not come from a translation file ---
   {
     files: [
-      'src/accountVerify.js', 'src/mailer.js', 'src/passkeys.js', 'src/passwordReset.js', 'src/push.js', 'src/teamInvites.js', 'src/routes/email.js',
+      'src/accountVerify.js', 'src/failureAlertTexts.js', 'src/mailer.js', 'src/passkeys.js', 'src/passwordReset.js', 'src/push.js', 'src/teamInvites.js', 'src/routes/email.js',
       'src/dunning.js', 'src/statements.js',
     ],
     kinds: ['string'],
