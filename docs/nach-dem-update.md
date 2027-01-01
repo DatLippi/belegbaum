@@ -4,6 +4,9 @@ Seit Version 0.9.0 sind einige Rechenfehler behoben worden. Nach einem Update k�
 anders aussehen. Belegbaum sucht in deinen Daten nach den Belegen, die davon betroffen sind, und nennt sie unter **Nach dem Update prüfen**.
 Der Hinweis darauf steht im Dashboard, solange noch Punkte offen sind. Später kommst du unter **Berichte** ganz unten wieder hin.
 
+Hast du Belegbaum schon vor 0.17.0 benutzt, prüf außerdem deine [eingetippten Beträge](#eingetippte-beträge-vor-0170). Ob sie falsch gespeichert
+sind, erkennt Belegbaum nicht.
+
 Siehst du keinen Hinweis, ist keiner deiner Belege von einem erkennbaren Fehler betroffen. Das gilt auch, wenn du erst mit einer neueren Version
 angefangen hast.
 
@@ -70,10 +73,45 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.
 
+## Eingetippte Beträge vor 0.17.0
+
+Bis Version 0.16.0 hing es von der Sprache des Browsers ab, wie Belegbaum eine eingetippte Zahl las. Die Sprache von Belegbaum selbst spielte
+keine Rolle. War die Zahl falsch gelesen, kam keine Meldung.
+
+| Eingetippt | Browser | Gespeichert |
+| --- | --- | --- |
+| `450,50` | auf Englisch eingestellt | 45.050,00 |
+| `12,5` | auf Englisch eingestellt | 125,00 |
+| `1.234,56` | auf Englisch oder Deutsch eingestellt | 1,23 |
+
+Nachgestellt haben wir das in Chromium; andere Browser können abweichen.
+Der dritte Fall trifft vor allem die Positionen von Rechnungen, Angeboten und wiederkehrenden Vorlagen. Beim Erfassen von Zahlungen, Ausgaben und
+Produkten hat der Browser eine solche Zahl abgelehnt. Nicht betroffen sind Beträge aus Importen und aus der Schnittstelle.
+
+**Belegbaum kann diese Beträge nicht erkennen.** Gespeichert ist nur die falsche Zahl, und 45.050 € kann auch ein echter Preis sein. Deshalb
+erscheint dazu kein Hinweis im Programm.
+
+So prüfst du sie:
+
+1. Hat jemand mit einem englischen Browser gearbeitet oder Tausenderpunkte getippt? Wenn nicht, bist du fertig.
+2. Sieh Rechnungen, Angebote, Ausgaben und Zahlungen nach Beträgen durch, die hundertmal (bei einer Nachkommastelle zehnmal) zu hoch sind oder nur
+   wenige Euro betragen. Vergleich Ausgaben mit dem Beleg und Zahlungen mit dem Kontoauszug.
+3. Prüf auch, woraus neue Belege entstehen: Produktpreise, Stundensätze, Kundenpreise, Mahngebühren und wiederkehrende Vorlagen. Dasselbe gilt für
+   Mengen, Steuersätze, Rabatte und Wechselkurse.
+
+So berichtigst du sie:
+
+- **Entwürfe, Angebote, Preise und Vorlagen** änderst du direkt.
+- **Ausgestellte Rechnungen** änderst du nicht. Storniere die Rechnung und schreib eine neue. Ist schon eine Zahlung darauf erfasst, schreib
+  eine Gutschrift.
+- **Zahlungen** löschst du und erfasst sie neu, **Ausgaben** änderst du. Ist der Zeitraum gesperrt oder die Voranmeldung schon abgegeben, klär die
+  Berichtigung mit deiner Steuerberatung.
+
 ## Was sich nicht erkennen lässt
 
 Bei diesen Fehlern fehlt in den Daten jede Spur, oder sie ist nicht eindeutig. Prüf sie selbst, wenn sie auf dich zutreffen können:
 
+- **Eingetippte Beträge vor 0.17.0.** Was zu tun ist, steht [oben](#eingetippte-beträge-vor-0170).
 - **Weitergegebene Dateien und Ausdrucke.** Belegbaum merkt sich nicht, welche DATEV-Datei, Voranmeldung oder EÜR du abgegeben hast. Es nennt
   Belege, deren Zahlen sich geändert haben. Den Vergleich mit dem Abgegebenen musst du machen.
 - **Kontoauszüge an Kunden (PDF) vor 0.12.0.** Gutschriften waren dort dazugezählt. Welche du verschickt hast, ist nicht gespeichert.
