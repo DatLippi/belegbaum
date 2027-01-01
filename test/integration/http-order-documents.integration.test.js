@@ -180,6 +180,7 @@ test('sources that cannot be delivered', opts, async () => {
   assert.equal((await note({ invoice_id: inv.id, quote_id: 1 })).status, 400);
   const credit = (await c.post(`/api/invoices/${inv.id}/credit`)).data.data;
   assert.equal((await note({ invoice_id: credit.id })).status, 409);
+  await c.del(`/api/invoices/${credit.id}`);
   await c.post(`/api/invoices/${inv.id}/status`, { status: 'cancelled' });
   assert.equal((await note({ invoice_id: inv.id })).status, 409);
   const discountOnly = await invoice({ items: [{ description: 'Nachlass', quantity: -1, unit_price: 5, tax_rate: 19 }] });

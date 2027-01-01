@@ -28,6 +28,7 @@ const LIMITS = {
   '0.13.1': '0064_recurring_anchor_day',
   '0.14.0': '0066_update_review',
   '0.15.0': '0067_mail_failures',
+  '0.16.0': '0068_stock_bookings',
 };
 
 /** Documents named per check; `count` is the full number. */
@@ -486,6 +487,19 @@ const CHECKS = [
          AND EXISTS (SELECT 1 FROM invoice_reminders r WHERE r.invoice_id=i.id AND r.status='simulated' AND r.fee > 0 AND r.sent_at < ?::timestamp)
        ORDER BY i.invoice_date, i.id`,
       company.id, before
+    ),
+  },
+  {
+    // What migration 0068 found and nobody has settled since (src/stock.js). An invoice with a credit note got its goods back that way
+    id: 'stock_not_returned', fixed: '0.16.0', modules: ['invoices', 'products'], reports: ['stock'],
+    find: ({ company }) => db.all(
+      `SELECT 'product' AS type, p.id, p.name AS number, NULL AS date, -SUM(b.quantity) AS missing FROM stock_bookings b
+         JOIN products p ON p.id=b.product_id AND p.company_id=b.company_id AND p.track_stock
+         LEFT JOIN invoices i ON i.id=b.invoice_id AND i.company_id=b.company_id
+       WHERE b.company_id=? AND (b.invoice_id IS NULL OR (i.status='cancelled' AND NOT EXISTS (
+         SELECT 1 FROM invoices cn WHERE cn.company_id=i.company_id AND cn.credit_for_invoice_id=i.id AND cn.status <> 'cancelled')))
+       GROUP BY p.id, p.name HAVING SUM(b.quantity) <> 0 ORDER BY p.name, p.id`,
+      company.id
     ),
   },
 ];

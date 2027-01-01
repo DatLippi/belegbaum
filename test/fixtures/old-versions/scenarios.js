@@ -97,7 +97,7 @@ const SCENARIOS = [
       const inv = await b.invoice([item(400)], { due_date: b.day(-10) });
       const credit = await b.credit(inv);
       if (b.before('0.12.0')) await b.dun(inv, 5);
-      return { dunned_despite_credit: [inv.number], credit_notes: [credit.number] };
+      return { dunned_despite_credit: [inv.number], credit_notes: [credit.number], fee_not_received: b.before('0.12.0') ? [inv.number] : null };
     },
   },
   {
@@ -388,6 +388,21 @@ const SCENARIOS = [
       await b.pay(credit, 119);
       await b.post('/reports/saved', { name: 'Zahlungen', definition: { entity: 'payments', metrics: [{ fn: 'sum', field: 'amount' }] } });
       return { credit_notes: [credit.number], builder_refunds: ['ZA-2'], payment_on_credit: ['ZA-2'] };
+    },
+  },
+  {
+    name: 'Stock not returned',
+    async run(b) {
+      const product = (name, extra = {}) => b.post('/products', { name, price: 10, tax_rate: 19, track_stock: true, stock_quantity: 100, ...extra });
+      const of = (p, quantity) => item(10, 19, { product_id: p.id, quantity });
+      const shelf = await product('Regal');
+      const lamp = await product('Lampe');
+      const sold = await product('Stuhl');
+      const untracked = await product('Montage', { track_stock: false });
+      await b.status(await b.invoice([of(shelf, 10), of(untracked, 1)]), 'cancelled');
+      await b.del(`/invoices/${(await b.invoice([of(shelf, 2.5), of(lamp, 3)], { status: 'draft' })).id}`);
+      await b.invoice([of(sold, 4)]);
+      return { stock_not_returned: ['Regal', 'Lampe'] };
     },
   },
 ];

@@ -90,7 +90,7 @@ for (const version of VERSIONS) {
     const fixture = await install(version);
     // The day on which the old program was used: due dates, the months of the dashboard and recurring templates depend on it
     t.mock.timers.enable({ apis: ['Date'], now: new Date(`${fixture.day}T12:00:00Z`) });
-    const columns = Object.fromEntries(['invoices', 'invoice_items', 'payments', 'expenses', 'bank_transactions', 'time_entries', 'recurring_invoices', 'archive_documents', 'audit_chain']
+    const columns = Object.fromEntries(['invoices', 'invoice_items', 'products', 'payments', 'expenses', 'bank_transactions', 'time_entries', 'recurring_invoices', 'archive_documents', 'audit_chain']
       .map((name) => [name, Object.keys(fixture.tables[name]?.[0] || { id: 0 })
         // Migration 0049 fills a new column of drafts, which moves their state for the synchronisation
         .filter((c) => c !== 'updated_at').map((c) => `"${c}"`).join(',')]));

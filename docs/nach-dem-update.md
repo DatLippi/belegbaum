@@ -66,6 +66,7 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 | `deposit_refund` | 0.14.0 | zurückgezahlter steuerfreier Abschlag in der Voranmeldung abgezogen | bezahlte Gutschriften zu steuerfreien Abschlägen ohne Schlussrechnung |
 | `builder_refunds` | 0.14.0 | eigene Auswertungen zählten Rückzahlungen dazu | ausgezahlte Gutschriften, wenn es gespeicherte Auswertungen über Zahlungen gibt |
 | `fee_not_received` | 0.15.0 | Mahngebühr für eine Mahnung, die ohne Mailserver nur simuliert war | Mahnung im Status „simuliert“ mit Gebühr |
+| `stock_not_returned` | 0.16.0 | Bestand nach gelöschten Entwürfen und stornierten Rechnungen nicht zurückgebucht | stornierte Belege mit Artikeln und gelöschte Entwürfe im Archiv; genannt werden die Produkte mit der Abweichung, bis du ihren Bestand änderst |
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.
 
@@ -85,6 +86,9 @@ Bei diesen Fehlern fehlt in den Daten jede Spur, oder sie ist nicht eindeutig. P
 - **Zahlungen ohne gewählte Rechnung, die in der falschen Währung gelandet sind.** Vor 0.14.0 konnte eine Zahlung in Euro 1:1 auf einer
   Rechnung in fremder Währung verbucht werden, oder auf einer Rechnung, die schon durch eine Gutschrift erledigt war. Später sieht sie aus wie jede
   andere.
+- **Selbst berichtigter Lagerbestand.** Ob du nach einem gelöschten Entwurf oder einem Storno gezählt und den Bestand neu eingetragen hast, ist nicht
+  gespeichert, ebenso wenig, seit wann ein Produkt einen Bestand hat. Der Punkt `stock_not_returned` nennt das Produkt dann trotzdem. Stornierst du
+  eine Rechnung aus der Zeit, bevor das Produkt einen Bestand hatte, prüf ihn danach: Ihre Menge wird dazugebucht.
 - **Einträge, die inzwischen gelöscht oder geändert sind.** Geprüft wird, was heute in den Daten steht.
 
 ## Für Mitwirkende

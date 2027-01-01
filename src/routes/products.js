@@ -5,6 +5,7 @@ const db = require('../db');
 const { parsePagination, fetchPage } = require('../pagination');
 const { priceContext, effectivePrice, assertPriceChangeAllowed } = require('../pricing');
 const { log } = require('../utils');
+const stock = require('../stock');
 const router = express.Router();
 const { updatedSince, serverTimeField } = require('../sync');
 const { versionClause, resolveStaleUpdate, assertVersion } = require('../concurrency');
@@ -72,13 +73,18 @@ router.put('/:id', async (req, res) => {
   if (cols.length) {
     // Conflict check (If-Match / expected_updated_at): update only if the state still matches (ADR-0011)
     const ver = versionClause(req);
-    const result = await db.run(
-      `UPDATE products SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
-      ...cols.map((f) => b[f]),
-      existing.id,
-      req.company.id,
-      ...ver.params
-    );
+    const result = await db.tx(async (t) => {
+      const r = await t.run(
+        `UPDATE products SET ${cols.map((c) => `${c}=?`).join(',')} WHERE id=? AND company_id=?${ver.sql}`,
+        ...cols.map((f) => b[f]),
+        existing.id,
+        req.company.id,
+        ...ver.params
+      );
+      // The form always sends the stock, only a new figure is a correction
+      if (r.changes && b.stock_quantity !== undefined && Number(b.stock_quantity) !== Number(existing.stock_quantity)) await stock.settleOld(t, req.company.id, existing.id);
+      return r;
+    });
     if (!result.changes) {
       await resolveStaleUpdate(() => db.get('SELECT * FROM products WHERE id=? AND company_id=?', existing.id, req.company.id), 'Product not found');
     }
@@ -102,7 +108,10 @@ router.post('/:id/stock', async (req, res) => {
   const p = await db.get('SELECT * FROM products WHERE id=? AND company_id=?', req.params.id, req.company.id);
   if (!p) return res.status(404).json({ error: 'Product not found' });
   const delta = Number((req.body || {}).delta) || 0;
-  await db.run('UPDATE products SET stock_quantity = stock_quantity + ?, track_stock=true WHERE id=?', delta, p.id);
+  await db.tx(async (t) => {
+    await t.run('UPDATE products SET stock_quantity = stock_quantity + ?, track_stock=true WHERE id=? AND company_id=?', delta, p.id, req.company.id);
+    if (delta) await stock.settleOld(t, req.company.id, p.id);
+  });
   res.json({ data: await db.get('SELECT * FROM products WHERE id=?', p.id) });
 });
 
