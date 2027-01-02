@@ -25,7 +25,8 @@ test.beforeEach(async () => {
   process.env.BELEGBAUM_BACKUP_DIR = path.join(uploads, 'backups');
   fs.rmSync(process.env.BELEGBAUM_BACKUP_DIR, { recursive: true, force: true });
   ({ verdict } = require('../../src/restoreDrill'));
-  company = await db.get("INSERT INTO companies (name) VALUES ('Example GmbH') RETURNING id");
+  const user = await db.get("INSERT INTO users (email, password_hash, name) VALUES ('owner@example.org', 'x', 'Owner') RETURNING id");
+  company = await db.get("INSERT INTO companies (user_id, name) VALUES (?, 'Example GmbH') RETURNING id", user.id);
   for (const text of ['Eintrag 1', 'Eintrag 2']) await require('../../src/utils').log(company.id, null, 'company', company.id, 'updated', text);
 });
 
