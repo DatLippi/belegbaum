@@ -397,6 +397,22 @@ test('of a deposit credited in part, only the rest is deducted, and its credit n
   assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' })).status, 200);
 });
 
+test('a credit note in another currency or tax mode than its deposit stops the deduction', opts, async () => {
+  for (const change of [{ currency: 'USD', exchange_rate: 0.9 }, { tax_mode: 'reverse_charge' }]) {
+    const { quote, dep } = await sentDeposit();
+    const credit = await creditFor(dep.id);
+    const put = await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: credit.items.map((it) => ({ ...it, unit_price: 100 })), ...change });
+    assert.equal(put.status, 200, JSON.stringify(put.data));
+    await send(credit.id);
+    const fin = await draftInvoice();
+    assert.equal(await offered(fin.id, dep.id), false);
+    for (const [r, status] of [[await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep.id] }), 400], [await c.post(`/api/quotes/${quote.id}/convert`), 409]]) {
+      assert.equal(r.status, status, JSON.stringify(r.data));
+      assert.ok(r.data.error.startsWith(`Die Gutschrift ${credit.number} hat eine andere`), r.data.error);
+    }
+  }
+});
+
 test('a cancelled credit note stays cancelled if the deposit has got another one', opts, async () => {
   const { dep } = await sentDeposit();
   const first = await creditFor(dep.id);

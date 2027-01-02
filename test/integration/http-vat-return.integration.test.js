@@ -133,3 +133,20 @@ test('another company sees nothing of it; without the right for expenses there i
   await db.run(`UPDATE company_users SET role='member', permissions=?::jsonb WHERE user_id=?`, JSON.stringify({ expenses: 'none' }), user.id);
   assert.equal((await b.get('/api/reports/vat-return')).status, 403);
 });
+
+test('an offset credit note for a deposit counts in the month of the final invoice, whatever its own date', opts, async () => {
+  const turnover = async () => figures(await report('2026-12'))[81];
+  assert.equal(await turnover(), undefined);
+  const post = async (url, body, status) => ok(await a.post(url, body), status);
+  const quote = await post('/api/quotes', { client_id: client, items: [line(1000)] }, 201);
+  const deposit = await post(`/api/quotes/${quote.id}/deposit`, { amount: 200 }, 201);
+  ok(await a.post(`/api/invoices/${deposit.id}/status`, { status: 'sent' }));
+  const credit = await post(`/api/invoices/${deposit.id}/credit`, {}, 201);
+  ok(await a.put(`/api/invoices/${credit.id}`, { client_id: client, items: [line(100)] }));
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  const final = ok(await a.post(`/api/quotes/${quote.id}/convert`));
+  ok(await a.put(`/api/invoices/${final.id}`, { client_id: client, items: [line(1000)], service_from: '2026-12-10', service_to: '2026-12-10' }));
+  ok(await a.post(`/api/invoices/${final.id}/status`, { status: 'sent' }));
+  // 900 from the final invoice, 200 from the deposit, less the credited 100
+  assert.deepEqual(await turnover(), [1000, 190]);
+});

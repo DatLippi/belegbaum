@@ -268,6 +268,8 @@ const MESSAGES = {
   'Credentials are missing for activation': 'Zum Aktivieren fehlen Zugangsdaten',
   'Credentials cannot be read (BELEGBAUM_SECRET changed?) – please enter them again.':
     'Zugangsdaten nicht lesbar (BELEGBAUM_SECRET geändert?) – bitte neu eintragen.',
+  'Credit note {0} has a different currency or tax mode than deposit {1}, so the rest of the deposit cannot be calculated.':
+    'Die Gutschrift {0} hat eine andere Währung oder Steuerart als die Anzahlung {1}. Deshalb lässt sich der Rest der Anzahlung nicht berechnen.',
   'Credit note {0} already exists for this invoice.': 'Zu dieser Rechnung gibt es bereits die Gutschrift {0}.',
   'Credit notes cannot be marked as paid': 'Gutschriften können nicht als bezahlt markiert werden',
   'Currency {0} instead of {1} – please check with the payment provider': 'Währung {0} statt {1} – bitte beim Zahlungsanbieter prüfen',

@@ -816,10 +816,19 @@ function discountCreditLines(company, invoice) {
   }));
 }
 
+/** A credit note can be changed on its own: in another currency or tax mode its amounts cannot be taken off the deposit. */
+function creditMismatch(deposit, credit) {
+  if (!credit) return null;
+  const same = (credit.currency || 'EUR') === (deposit.currency || 'EUR') && (credit.tax_mode || 'standard') === (deposit.tax_mode || 'standard');
+  return same ? null : `Credit note ${credit.number} has a different currency or tax mode than deposit ${deposit.number}, so the rest of the deposit cannot be calculated.`;
+}
+
 /** Why the credit note of a deposit prevents applying it: still a draft, so its amount is open, or nothing is left. Otherwise null. */
 async function depositCreditError(q, deposit, credit) {
   if (!credit) return null;
   if (credit.status === 'draft') return `Deposit ${deposit.number} has credit note ${credit.number}, which is still a draft. Issue or delete it first.`;
+  const mismatch = creditMismatch(deposit, credit);
+  if (mismatch) return mismatch;
   if (!(await depositRest(q, deposit, credit)).length) return `Deposit ${deposit.number} has been credited in full with credit note ${credit.number} and cannot be applied.`;
   return null;
 }
@@ -856,6 +865,9 @@ async function convertQuoteToInvoice(company, quoteId) {
     const credits = new Map();
     for (const d of sent) {
       const credit = await creditNoteFor(t, company.id, d.id);
+      // Leaving such a deposit out silently would bill its rest twice
+      const mismatch = credit && credit.status !== 'draft' && creditMismatch(d, credit);
+      if (mismatch) throw httpError(409, mismatch);
       if (await depositCreditError(t, d, credit)) continue;
       deposits.push(d);
       credits.set(d.id, credit);
@@ -1028,7 +1040,7 @@ async function deleteDraftInvoice(company, id, userId, message) {
 async function availableDeposits(companyId, inv) {
   if (!inv || inv.invoice_type !== 'invoice' || inv.is_deposit || inv.status !== 'draft') return [];
   const rows = await db.all(
-    `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total, d.discount, d.is_amount_discount,
+    `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total, d.discount, d.is_amount_discount, d.currency, d.tax_mode,
             d.deposit_quote_id, q.number AS deposit_quote_number
        FROM invoices d LEFT JOIN quotes q ON q.id = d.deposit_quote_id AND q.company_id = d.company_id
       WHERE d.company_id=? AND d.is_deposit AND d.deposit_applied_to IS NULL AND d.id <> ?
@@ -1041,9 +1053,10 @@ async function availableDeposits(companyId, inv) {
     inv.tax_mode || 'standard'
   );
   const available = [];
-  for (const { discount, is_amount_discount, ...d } of rows) {
+  for (const row of rows) {
+    const { discount: _discount, is_amount_discount: _isAmount, currency: _currency, tax_mode: _taxMode, ...d } = row;
     const credit = await creditNoteFor(db, companyId, d.id);
-    if (!(await depositCreditError(db, { ...d, discount, is_amount_discount }, credit))) available.push({ ...d, credit_note_number: credit && credit.number });
+    if (!(await depositCreditError(db, row, credit))) available.push({ ...d, credit_note_number: credit && credit.number });
   }
   return available;
 }

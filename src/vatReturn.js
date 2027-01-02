@@ -421,7 +421,7 @@ async function vatReturn(company, value) {
          OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?)
          OR (i.legacy_paid > 0 AND i.invoice_date <= ? AND i.legacy_since >= ?))
      ORDER BY i.invoice_date, i.id`,
-    company.id, from, to, addDays(from, -62), to, from, to, from, to, from, to, to, from
+    company.id, from, to, addDays(from, -62), to, addDays(from, -62), to, addDays(from, -62), to, from, to, to, from
   );
   const expenses = await db.all(
     `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, base_amount, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
