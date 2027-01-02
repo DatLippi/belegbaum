@@ -33,7 +33,7 @@ Grundsatz: Was vor der Übernahme geschah, steht im alten Programm. Was danach g
 |---|---|---|
 | Offene Posten, Kundensaldo, Kontoauszug, Portal, Mahnwesen | zählt | zählt |
 | Umsatzsteuer-Auswertung | zählt nicht | Skonto und Gutschrift zählen |
-| Voranmeldung, Soll | zählt nicht | Skonto und Gutschrift zählen, Zahlung nicht |
+| Voranmeldung, Soll | zählt nicht | Skonto und Gutschrift zählen, Zahlung nicht. War der Altbeleg bezahlt, zählt die Gutschrift erst mit der Rückzahlung |
 | Voranmeldung, Ist | zählt nicht | Zahlung zählt anteilig je Steuersatz |
 | EÜR | zählt nicht | Zahlung zählt im Jahr des Eingangs |
 | DATEV-Stapel | zählt nicht | Skonto, Mahngebühr und Gutschrift werden gebucht |
