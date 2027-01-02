@@ -7,6 +7,7 @@ import { tutorialSummary } from './tutorial.js';
 import { skippedNote } from '../currency.js';
 import { fillReviewNote } from './updateReview.js';
 import { loadMailFailures, mailFailuresCard, bindMailFailures } from './mailFailures.js';
+import { turnoverCard } from './turnover.js';
 import { loadFailureAlerts, failureAlertsCard } from './failureAlerts.js';
 
 export async function renderDashboard(container, ctx) {
@@ -121,6 +122,7 @@ export async function renderDashboard(container, ctx) {
   container.innerHTML = html`
     ${failureAlertsCard(alerts)}
     ${mailFailuresCard(failures, ctx)}
+    ${turnoverCard(d.turnover, can('admin', 'write'))}
     ${start}
     <div class="grid cols-4">
       <div class="card kpi accent"><div class="label">${at('dashboard.kpi.revenue_total')}</div><div class="value">${km(k.totalRevenue)}</div><div class="sub">${at('dashboard.kpi.revenue_month', { amount: km(k.revenueMonth) })}</div></div>

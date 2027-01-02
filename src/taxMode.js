@@ -11,7 +11,7 @@
  * - Federal Ministry of Finance, letter of 2025-03-18, III C 3 - S 7360/00027/044/105: note (UStAE 14.7a), change of the
  *   scheme (UStAE 19.7): a supply carried out before the change keeps the old treatment
  *
- * Belegbaum does not monitor the turnover limits (25,000 / 100,000 euros); the user sets the period.
+ * The user sets the period. `src/turnover.js` warns before the turnover limits (25,000 / 100,000 euros), but never changes the setting.
  */
 const { countryCode } = require('./exports');
 const { businessToday } = require('./utils');
@@ -75,4 +75,4 @@ function schemeConflict(company, doc) {
   return mode === 'intra_eu' || mode === 'export' ? 'mode_exempt' : '';
 }
 
-module.exports = { TAX_MODES, DOCUMENT_TAX_MODES, ZERO_TAX_MODES, isSmallBusiness, decisiveDate, defaultTaxMode, schemeConflict };
+module.exports = { TAX_MODES, DOCUMENT_TAX_MODES, ZERO_TAX_MODES, isAbroad, isSmallBusiness, decisiveDate, defaultTaxMode, schemeConflict };

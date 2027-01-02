@@ -40,7 +40,7 @@ const COMPANY_FIELDS = [
   'default_tax_mode', 'stripe_secret', 'stripe_publishable', 'stripe_webhook_secret', 'portal_welcome',
   'brand_color', 'pdf_design', 'lock_date', 'lock_note', 'reminder_before_enabled', 'reminder_before_days', 'dunning_enabled',
   'dunning_interest_rate',
-  'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until',
+  'track_email_opens', 'zugferd', 'lock_prices', 'small_business', 'small_business_from', 'small_business_until', 'small_business_watch', 'business_start',
   'cash_basis_report', 'vat_return_report', 'cash_book', 'asset_register', 'vat_on_receipts', 'vat_on_receipts_from', 'vat_on_receipts_until', 'cash_discount_enabled', 'cash_discount_percent', 'cash_discount_days', 'girocode',
 ];
 
@@ -70,7 +70,7 @@ router.put('/company', adminWrite, async (req, res) => {
     ...['datev_consultant_number', 'datev_client_number'].filter((f) => isSet(f) && !/^\d{1,9}$/.test(String(b[f]))),
     ...Object.keys(DATEV_ACCOUNTS).filter((f) => isSet(f) && !isDatevAccount(f, b[f])),
     ...(b.datev_chart !== undefined && !DATEV_CHARTS.includes(b.datev_chart) ? ['datev_chart'] : []),
-    ...['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].filter((f) => isSet(f) && !isIsoDate(b[f])),
+    ...['small_business_from', 'small_business_until', 'business_start', 'vat_on_receipts_from', 'vat_on_receipts_until'].filter((f) => isSet(f) && !isIsoDate(b[f])),
     ...(isSet('default_tax_mode') && !TAX_MODES.includes(b.default_tax_mode) ? ['default_tax_mode'] : []),
     ...(isSet('currency') && !/^[A-Za-z]{3}$/.test(String(b.currency)) ? ['currency'] : []),
   ];
@@ -112,10 +112,10 @@ router.put('/company', adminWrite, async (req, res) => {
       if (['invoice_next_number', 'quote_next_number', 'payment_next_number', 'payment_terms_days', 'reminder_before_days'].includes(f)) {
         return Number(b[f]) || 0;
       }
-      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'cash_book' || f === 'asset_register' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
+      if (f === 'reminder_before_enabled' || f === 'track_email_opens' || f === 'zugferd' || f === 'lock_prices' || f === 'dunning_enabled' || f === 'small_business' || f === 'small_business_watch' || f === 'cash_basis_report' || f === 'vat_return_report' || f === 'cash_book' || f === 'asset_register' || f === 'vat_on_receipts' || f === 'cash_discount_enabled' || f === 'girocode') {
         return isOn(b[f]);
       }
-      if (['small_business_from', 'small_business_until', 'vat_on_receipts_from', 'vat_on_receipts_until'].includes(f)) return b[f] || null;
+      if (['small_business_from', 'small_business_until', 'business_start', 'vat_on_receipts_from', 'vat_on_receipts_until'].includes(f)) return b[f] || null;
       if (f === 'dunning_interest_rate') return Math.min(100, Math.max(0, Number(b[f]) || 0));
       if (SECRET_FIELDS.includes(f)) return sealText(b[f]); // store only encrypted
       return b[f];

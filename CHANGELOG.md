@@ -16,6 +16,11 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Added
 
+- **Warning before the turnover limits of a small business.** While the exemption of § 19 UStG applies, the dashboard warns from 80% of €25,000 and €100,000 and
+  once you are above them, and says what applies from then on. It counts payments on the day they arrive, without VAT, dunning fees, sales from the asset
+  register and services taxable abroad. Enter under "In business since" when you started: in the first year, €25,000 applies at once. Belegbaum only knows payments entered
+  in it and changes no setting by itself. You can switch the warning off in the settings. Preview, not reviewed by a tax adviser:
+  [`docs/tutorial.md`](docs/tutorial.md#kleinunternehmer-im-einzelnen) (German).
 - **An instance that sends mail, with one command.** On a server of your own, `deploy/belegbaum-host setup … --online` or `new … --online` is now enough. Only this one
   instance gets access to the internet; its database and the other instances stay without. `belegbaum-host online <name>` and `offline <name>` switch an existing instance.
   Internal addresses stay blocked as targets, now including the public address of the server itself (new setting `BELEGBAUM_OUTBOUND_BLOCK`):

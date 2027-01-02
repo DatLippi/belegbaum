@@ -173,7 +173,13 @@ async function renderCompany(body, ctx) {
           <div class="field"><label for="small-from">${at('settings.small.from')}</label><input type="date" id="small-from" name="small_business_from" value="${c.small_business_from || ''}"></div>
           <div class="field"><label for="small-until">${at('settings.small.until')}</label><input type="date" id="small-until" name="small_business_until" value="${c.small_business_until || ''}"></div>
         </div>
-        <p class="muted" style="max-width:75ch">${at('settings.small.effect')} ${at('settings.small.limits')}</p>
+        <div id="small-watch" ${c.small_business ? '' : 'hidden'}>
+          <div class="field"><label class="inline"><input type="checkbox" name="small_business_watch" style="width:auto" ${c.small_business_watch ? 'checked' : ''}> ${at('settings.small.watch')}</label></div>
+          <div class="form-row"><div class="field"><label for="business-start">${at('settings.small.start')}</label><input type="date" id="business-start" name="business_start" value="${c.business_start || ''}" aria-describedby="business-start-hint">
+            <p class="muted mt-8 mb-0" id="business-start-hint">${at('settings.small.start_hint')}</p></div></div>
+          <p class="muted" style="max-width:75ch">${at('settings.small.limits')}</p>
+        </div>
+        <p class="muted" style="max-width:75ch">${at('settings.small.effect')}</p>
         <p class="muted">${at('settings.small.sources')} <a href="https://www.gesetze-im-internet.de/ustg_1980/__19.html" target="_blank" rel="noopener noreferrer">§ 19 UStG</a>, <a href="https://www.gesetze-im-internet.de/ustdv_1980/__34a.html" target="_blank" rel="noopener noreferrer">§ 34a UStDV</a>, <a href="https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.html" target="_blank" rel="noopener noreferrer">${at('settings.small.source_bmf')}</a></p>
         <button class="btn primary" type="submit">${at('common.action.save')}</button>
       </form>
@@ -390,7 +396,7 @@ async function renderCompany(body, ctx) {
     }
   };
   const smallSwitch = /** @type {HTMLInputElement} */ ($('#small-form [name=small_business]', body));
-  smallSwitch.onchange = () => { $('#small-period', body).hidden = !smallSwitch.checked; };
+  smallSwitch.onchange = () => { for (const id of ['#small-period', '#small-watch']) $(id, body).hidden = !smallSwitch.checked; };
   $('#small-form', body).onsubmit = async (e) => {
     e.preventDefault();
     // Without the switch, reports and DATEV treat the exempt time as taxable too: an end date is usually meant
@@ -406,7 +412,7 @@ async function renderCompany(body, ctx) {
       return;
     }
     try {
-      await api.put('/settings/company', { ...formToObject(e.target), small_business: smallSwitch.checked });
+      await api.put('/settings/company', { ...formToObject(e.target), small_business: smallSwitch.checked, small_business_watch: /** @type {HTMLInputElement} */ ($('#small-form [name=small_business_watch]', body)).checked });
       toast(at(smallSwitch.checked ? 'settings.small.toast.on' : 'settings.small.toast.off'), 'success');
       renderCompany(body, ctx);
     } catch (err) {

@@ -296,15 +296,17 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
   };
 }
 
-/** Loads the payments and expenses that matter for the year and builds the report. */
-async function cashBasis(company, year) {
-  const from = `${year}-01-01`;
-  const to = `${year}-12-31`;
+/**
+ * Payments dated `from` to `to` with their invoice and its items, in the order of the payment date. Includes the earlier payments on the same
+ * invoices, because a part payment is split by what was paid before it.
+ */
+async function loadPayments(companyId, from, to) {
   // Payment, invoice and items in one statement: an edit saved in between must not mix old and new amounts
   const rows = await db.all(
-    `SELECT p.id, p.number, p.payment_date, p.amount, p.cash_discount, c.name AS client_name,
+    `SELECT p.id, p.number, p.payment_date, p.amount, p.cash_discount, c.name AS client_name, c.country AS client_country, c.vat_number AS client_vat_number,
             i.id AS invoice_id, i.number AS invoice_number, i.invoice_type, i.status, i.exchange_rate, i.discount_total, i.total, i.currency, i.tax_mode,
             i.invoice_date, i.service_from, i.service_to, i.deposit_applied_to, i.credit_for_invoice_id, i.legacy_paid,
+            (SELECT o.deposit_applied_to FROM invoices o WHERE o.id=i.credit_for_invoice_id AND o.company_id=i.company_id) AS credited_deposit_applied_to,
             (SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                       'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
              FROM invoice_items ii WHERE ii.invoice_id=i.id) AS items
@@ -314,9 +316,9 @@ async function cashBasis(company, year) {
      WHERE p.company_id=? AND p.payment_date <= ?
        AND (p.payment_date >= ? OR p.invoice_id IN (SELECT invoice_id FROM payments WHERE company_id=? AND payment_date BETWEEN ? AND ?))
      ORDER BY p.payment_date, p.id`,
-    company.id, to, from, company.id, from, to
+    companyId, to, from, companyId, from, to
   );
-  const payments = rows.map((r) => ({
+  return rows.map((r) => ({
     id: r.id,
     number: r.number,
     date: String(r.payment_date).slice(0, 10),
@@ -326,6 +328,13 @@ async function cashBasis(company, year) {
     invoice: r.invoice_id ? { ...r, id: r.invoice_id, number: r.invoice_number } : null,
     items: r.items || [],
   }));
+}
+
+/** Loads the payments and expenses that matter for the year and builds the report. */
+async function cashBasis(company, year) {
+  const from = `${year}-01-01`;
+  const to = `${year}-12-31`;
+  const payments = await loadPayments(company.id, from, to);
   // Ten days into the next year: VAT payments that still belong to this one
   const expenses = await db.all(
     `SELECT id, vendor, category, amount, tax_amount, expense_date, payment_date, payment_open, currency, base_amount, document_number
@@ -343,4 +352,4 @@ async function cashBasis(company, year) {
   return { ...buildReport(company, year, { payments, expenses, assets, legacy: { count: legacy.count, total: Number(legacy.total) } }), asset_register: !!company.asset_register };
 }
 
-module.exports = { FORMS, assetEntries, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, paymentParts };
+module.exports = { FORMS, assetEntries, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, loadPayments, paymentParts, saysVat };

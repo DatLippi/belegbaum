@@ -78,6 +78,23 @@ const ifMatchParam = {
 /* ------------------------------------------------------------------ *
  * Schemas
  * ------------------------------------------------------------------ */
+/** One year of `turnover` on the dashboard (src/turnover.js). */
+const TURNOVER_YEAR = {
+  type: 'object',
+  properties: {
+    year: { type: 'integer' },
+    limit: { type: 'number', description: 'Limit that applies within this year: 100,000, or 25,000 in the year in which the business starts' },
+    total: { type: 'number' },
+    unassigned: { type: 'number', description: 'Part of `total` received without an issued invoice, counted in full' },
+    skipped: { type: 'integer', description: 'Payments left out because the exchange rate is missing' },
+    crossed: {
+      type: 'object',
+      nullable: true,
+      description: 'Payment that exceeded `limit`',
+      properties: { date: { type: 'string', format: 'date' }, number: { type: 'string' }, invoice_id: { type: 'integer', nullable: true } },
+    },
+  },
+};
 /** Documents that the reports leave out (src/companyCurrency.js). */
 const SKIPPED = {
   type: 'array',
@@ -645,6 +662,8 @@ const schemas = {
       },
       small_business_from: { type: 'string', format: 'date', nullable: true, description: 'First day of the exemption (empty = always); the date of supply decides' },
       small_business_until: { type: 'string', format: 'date', nullable: true, description: 'Last day of the exemption (empty = no end)' },
+      small_business_watch: { type: 'boolean', description: 'Warn on the dashboard before the turnover limits of § 19 UStG while the exemption applies, default true. Preview, not reviewed by a tax adviser' },
+      business_start: { type: 'string', format: 'date', nullable: true, description: 'Day on which the business started. In that year the limit of 25,000 euros applies at once' },
       vat_return_report: { type: 'boolean', description: 'Switches on `/api/reports/vat-return` (figures for the advance VAT return), default false. Preview, not reviewed by a tax adviser' },
       vat_on_receipts: { type: 'boolean', description: 'VAT is calculated on payments received (§ 20 UStG) instead of on supplies carried out, default false. Only for `/api/reports/vat-return`' },
       vat_on_receipts_from: { type: 'string', format: 'date', nullable: true, description: 'First day, null = always. Supplies before it keep the other method' },
@@ -851,6 +870,18 @@ const schemas = {
             method: { type: 'string' },
             client_name: { type: 'string' },
           },
+        },
+      },
+      turnover: {
+        type: 'object',
+        nullable: true,
+        description: 'Turnover of a small business against the limits of § 19 UStG, by payment date and without VAT, dunning fees, sold assets and services taxable abroad. `null` while the exemption does not apply, with `small_business_watch` off, with a company currency other than EUR and without the read rights for invoices and payments. Preview, not reviewed by a tax adviser',
+        properties: {
+          current: TURNOVER_YEAR,
+          previous: TURNOVER_YEAR,
+          switched_this_year: { type: 'boolean', description: 'The exemption was entered as starting in the current year' },
+          start_known: { type: 'boolean', description: '`business_start` is set' },
+          notes: { type: 'array', description: 'What to warn about, most urgent first', items: { type: 'string', enum: ['previous_crossed', 'previous_over', 'crossed', 'near', 'next_year', 'next_year_near'] } },
         },
       },
       hidden: { type: 'array', items: { type: 'string', enum: ['invoices', 'expenses', 'clients', 'payments', 'reports'] } },

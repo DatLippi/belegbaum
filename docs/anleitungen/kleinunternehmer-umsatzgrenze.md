@@ -62,12 +62,16 @@ Schreib aber nicht zu früh Umsatzsteuer auf deine Rechnungen. Was du zu viel au
 ## So geht es mit Belegbaum
 
 **Vorschau, nicht steuerlich geprüft.** [Belegbaum](../../README.de.md) ist ein kostenloses, quelloffenes Rechnungsprogramm,
-das auf deinem Rechner oder Server läuft. Es überwacht deine Umsatzgrenzen nicht und warnt dich nicht. Nachsehen musst du selbst:
+das auf deinem Rechner oder Server läuft. Es zählt mit, was eingegangen ist, und warnt dich auf dem Dashboard ab 80 % einer Grenze und
+wenn du darüber bist. So stellst du es ein:
 
-1. Öffne **Berichte → Gewinn & Verlust** und wähl das Jahr. Die Spalte „Umsatz“ zeigt, was in welchem Monat eingegangen ist.
-   Dafür müssen deine Zahlungen eingetragen sein.
-2. Zieh ab, was nicht zählt, zum Beispiel verkaufte Anlagen oder Mahngebühren. Der Bericht zählt alle Zahlungen mit, und zwar
-   brutto.
+1. Setz unter **Einstellungen → Firma & Nummern → Kleinunternehmer** den Haken „Ich bin Kleinunternehmer“. Die Warnung ist dann an.
+2. Hast du erst dieses oder letztes Jahr angefangen, trag den Tag unter „Selbstständig seit“ ein. Sonst rechnet Belegbaum für das
+   erste Jahr mit 100.000 € statt mit 25.000 €.
+3. Trag deine Zahlungen ein. Umsätze, die nicht in Belegbaum stehen, kennt es nicht: Rechne sie selbst dazu.
+
+Mahngebühren und Verkäufe aus dem Anlagenverzeichnis lässt Belegbaum weg. Steuerfreie Umsätze, die nach § 19 Abs. 2 UStG nicht
+zählen, erkennt es nicht und zählt sie mit.
 
 Endet die Befreiung zum Jahreswechsel:
 

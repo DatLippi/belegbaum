@@ -440,6 +440,14 @@ class Sequence {
     same(cents(dashboard.kpis.totalRevenue), sum(payments, (p) => p.value), 'dashboard, revenue');
     const built = await this.ok(a.post('/api/reports/builder/run', { definition: { entity: 'payments', metrics: [{ fn: 'sum', field: 'amount' }], filters: [] } }));
     same(cents(built[0].sum_amount || 0), sum(payments, (p) => p.value), 'report builder, payments');
+    // Turnover of a small business = money received less dunning fees. The fee is paid last, so it is what goes beyond the supplies
+    if (this.smallBusiness) {
+      const year = Number(this.today.slice(0, 4));
+      const counted = sum(payments.filter((p) => p.date.slice(0, 4) === String(year) && p.date <= this.today), (p) => p.value);
+      const { current } = dashboard.turnover;
+      const fees = documents.some((d) => this.feeOf(d));
+      assert.ok(current.year === year && (fees ? cents(current.total) <= counted : cents(current.total) === counted), `turnover ${current.total}, received ${counted / 100}`);
+    } else same(dashboard.turnover, null, 'turnover without the exemption');
     const outputTax = {};
     for (const year of YEARS) {
       const pl = await this.report(`profit-loss?year=${year}`);

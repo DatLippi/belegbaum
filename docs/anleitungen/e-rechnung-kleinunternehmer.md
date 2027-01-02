@@ -39,7 +39,7 @@ UStG)“, und der Kunde zahlt 160 €.
 3. Schick das PDF. Bei neuen Firmen steckt die E-Rechnung schon darin (ZUGFeRD), bei älteren schaltest du das auf der Seite
    aus Schritt 1 ein. Eine XRechnung lädst du unter **Weitere → XRechnung (XML)** herunter. Auch dort steht der Grund für die Steuerbefreiung.
 
-Belegbaum überwacht deine Umsatzgrenzen nicht. Ab wann du Umsatzsteuer berechnen musst, steht unter
+Belegbaum warnt dich auf dem Dashboard, bevor du eine Umsatzgrenze erreichst. Ab wann du Umsatzsteuer berechnen musst, steht unter
 [Umsatzgrenze für Kleinunternehmer](kleinunternehmer-umsatzgrenze.md). Was beim Wechsel, bei Anzahlungen und bei Kunden im Ausland gilt, steht im
 [Tutorial](../tutorial.md#kleinunternehmer-im-einzelnen).
 
