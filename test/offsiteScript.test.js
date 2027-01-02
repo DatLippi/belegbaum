@@ -170,6 +170,7 @@ test('a restore that was cut off is skipped by update and backup, and can be rep
   fs.writeFileSync(path.join(s.instance, 'RESTORE-INCOMPLETE'), '');
   assert.match(s.run(['offsite', 'backup']).out, /No instances yet/);
   assert.match(s.run(['update']).out, /one is skipped/);
+  for (const command of ['start', 'rollback']) assert.match(s.run([command, 'one'], { input: 'one\n' }).out, /was cut off\. Repeat it/, command);
   assert.match(s.run(['offsite', 'restore', 'one']).docker, /find \/restored -mindepth 1/);
 });
 

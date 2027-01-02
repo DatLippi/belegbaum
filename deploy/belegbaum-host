@@ -384,8 +384,13 @@ image_for() {
   fi
 }
 
+# The database of such an instance is incomplete; only repeating the restore helps
+refuse_incomplete() {
+  [ ! -f "$(instance_dir "$1")/$RESTORE_MARKER" ] || fail "The restore of $1 was cut off. Repeat it: belegbaum-host offsite restore $1"
+}
+
 cmd_start() {
-  local name="${1:-}"; check_name "$name"
+  local name="${1:-}"; check_name "$name"; refuse_incomplete "$name"
   local image; image="$(image_for "$name")"
   if [ "$image" != "$IMAGE" ]; then
     warn "The last update of $name was halted ($(instance_dir "$name")/$HALTED_MARKER); starting with the previous version."
@@ -532,7 +537,7 @@ cmd_update() {
 
 # Way back: restore the latest (or the given) backup from <name>/sicherungen/ and start with the previous image
 cmd_rollback() {
-  local name="${1:-}" file="${2:-}"; check_name "$name"
+  local name="${1:-}" file="${2:-}"; check_name "$name"; refuse_incomplete "$name"
   local dir; dir="$(instance_dir "$name")"
   [ -f "$dir/instanz.env" ] || fail "There is no instance \"$name\"."
   if [ -z "$file" ]; then
