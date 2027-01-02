@@ -24,6 +24,7 @@ repository contains no other third-party files (icons, images, XSD or Schematron
 | AFM metrics of the standard PDF fonts (Helvetica, Times, Courier, Symbol, ZapfDingbats) | Adobe Systems, part of `pdfkit` | Adobe Core 14 AFM licence (use, copying and redistribution allowed) | as above, only through `node_modules/` |
 | Mustang CLI 2.17.0 with XSD and Schematron rules (EN 16931, XRechnung/KoSIT) and veraPDF | Maven Central, <https://www.mustangproject.org> | Apache-2.0 (Mustang); the included rule sets are under their own licences | `scripts/validate-einvoice.sh` downloads it into the user's cache with a fixed checksum; not in the repository and not in the container image |
 | Container base image `node:22-bookworm-slim` and PostgreSQL client | Docker Hub / Debian / PostgreSQL | the respective licences of the Debian packages, Node.js (MIT), PostgreSQL (PostgreSQL License) | whoever passes the image on also passes these packages on |
+| restic 0.20.0, container image `restic/restic` | Docker Hub, <https://restic.net> | BSD 2-Clause | `deploy/belegbaum-host offsite` loads it with a fixed checksum on servers that set up a second place for the backup; not in the repository and not in the container image |
 
 ## npm dependencies
 

@@ -224,7 +224,8 @@ for contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
   Whoever changes one of the ten journeys (account, sign-in, client, invoice, PDF, payment, expense with receipt, quote to invoice, tax report,
   portal) adapts the test. WebKit on Linux is the engine of Safari, not Safari on an iPhone: [`docs/betrieb.md`](docs/betrieb.md#kompatibilität).
 - `.github/workflows/install.yml` installs on an empty system with the commands from the README ("Quick start with
-  Docker", first code block), with `deploy/belegbaum-host` and with the templates for Synology, Unraid and Coolify. It runs when
+  Docker", first code block), with `deploy/belegbaum-host` and with the templates for Synology, Unraid and Coolify, and plays the loss of a
+  server through to the restore from the second place (`deploy/offsite.sh`). It runs when
   files of the installation change and weekly.
   Wait for it before merging such a change; it is not a required check because of its path filter.
 - Two free models that do not come from Anthropic review every pull request for security defects

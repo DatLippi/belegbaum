@@ -116,7 +116,7 @@ test('without a fault there is no mail, and both other ways say so', opts, async
   assert.deepEqual(arrived(), []);
   const state = (await admin.get('/api/monitoring/alerts')).data.data;
   assert.equal(state.active, true);
-  assert.deepEqual(state.checks.map((c) => `${c.kind}:${c.status}`).sort(), ['backup:ok', 'chain:ok', 'company_mail:ok', 'disk:ok', 'jobs:ok', 'mail:ok']);
+  assert.deepEqual(state.checks.map((c) => `${c.kind}:${c.status}`).sort(), ['backup:ok', 'chain:ok', 'company_mail:ok', 'disk:ok', 'jobs:ok', 'mail:ok', 'offsite:off', 'offsite_test:off']);
   const res = await outside();
   assert.equal(res.status, 200);
   assert.equal(res.data.status, 'ok');
@@ -265,6 +265,37 @@ test('company mail: whoever breaks again is reported again, silence is no all-cl
   await fail(other);
   await run();
   assert.match(arrived()[0].subject, /neuer Stand/);
+});
+
+test('backup at the second place: failed, wrong key, too old, and the restore test on its own', opts, async () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const report = (backup, drill) => {
+    fs.mkdirSync(process.env.BELEGBAUM_BACKUP_DIR || '', { recursive: true });
+    fs.writeFileSync(path.join(process.env.BELEGBAUM_BACKUP_DIR || '', 'offsite-status.json'), JSON.stringify({ since: at(clock - DAY), backup, test: drill }));
+  };
+  const good = () => ({ ok_at: at(clock), failed_at: '', reason: '' });
+  report(good(), { ok_at: '', failed_at: '', reason: '' });
+  await run(0);
+  assert.deepEqual(arrived(), []);
+  assert.equal((await checkOf('offsite')).status, 'ok');
+  assert.equal((await checkOf('offsite_test')).status, 'pending', 'the first test may still come');
+
+  report({ ok_at: at(clock - HOUR), failed_at: at(clock), reason: 'key' }, { ok_at: at(clock - DAY), failed_at: at(clock), reason: 'failed' });
+  await run();
+  const mails = arrived();
+  assert.deepEqual(mails.map((m) => m.subject), ['Belegbaum: Sicherung am zweiten Ort fehlt', 'Belegbaum: Rückspielprobe nicht bestanden']);
+  assert.match(mails[0].text, /Der Schlüssel auf dem Server passt nicht/);
+  assert.match(mails[1].text, /ließ sich nicht fehlerfrei zurückspielen/);
+  assert.deepEqual((await outside()).data.faults.sort(), ['offsite', 'offsite_test']);
+
+  report(good(), good());
+  await run();
+  assert.deepEqual(arrived().map((m) => m.subject), ['Belegbaum: Entwarnung – Sicherung am zweiten Ort fehlt', 'Belegbaum: Entwarnung – Rückspielprobe nicht bestanden']);
+
+  report({ ok_at: at(clock - 3 * DAY), failed_at: '', reason: '' }, { ok_at: at(clock - 8 * DAY), failed_at: '', reason: '' });
+  for (let i = 0; i < 7; i++) await run();
+  assert.deepEqual(arrived().filter((m) => /zweiten Ort|probe/.test(m.subject)).map((m) => m.subject), ['Belegbaum: Sicherung am zweiten Ort fehlt']);
+  assert.equal((await checkOf('offsite')).reason, 'too_old');
 });
 
 test('a check that fails itself becomes a fault', opts, async () => {

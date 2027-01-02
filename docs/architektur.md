@@ -102,6 +102,7 @@ ausgehend: SMTP (nodemailer), Webhooks (HMAC), Stripe/PayPal, IMAP — über src
 | Fehlerprotokoll | `src/errorHandler.js`, `src/monitoring.js`, `src/sentry.js` | `error_events` gruppiert nach Fingerabdruck; `/api/metrics` im Prometheus-Format; Sentry optional, ohne Körper, Cookies und Mails. |
 | Ausfälle melden | `src/failureAlerts.js`, `src/failureAlertTexts.js`, `public/js/views/failureAlerts.js` | Eigener Takt neben dem Scheduler, damit auffällt, wenn dieser steht. Jede Prüfung in `CHECKS` liefert Störung, keine, nicht geprüft oder nichts Neues; `settle()` entscheidet über Mail, Erinnerung und Entwarnung. Der Stand liegt in `failure_alerts` und übersteht Neustarts. Die Störung `mail` endet erst, wenn die Entwarnung zugestellt ist. Neue Prüfung: `KINDS`, `CHECKS`, Texte für Mail und Oberfläche, Tabelle in [`betrieb.md`](betrieb.md#ausfälle-melden). |
 | Backup | `src/backup.js`, `src/maintenance.js` | `tar.gz` aus `pg_dump`, Anhängen und Manifest. Wiederherstellung ersetzt die ganze Instanz, im Wartungsmodus, mit Sicherheits-Backup vorab. |
+| Sicherung am zweiten Ort | `deploy/offsite.sh`, `src/restoreDrill.js`, `scripts/maintenance.js check-restored` | restic im Container, ein Snapshot je Instanz. Die Probe läuft in eigenem Volume, Netz und Datenbank-Container und hängt nichts von der Instanz ein. Das Ergebnis schreibt das Skript nach `data/backups/offsite-status.json`, `src/failureAlerts.js` liest es. Update und Auszug der Datenbank schließen sich über `.database.lock` aus. |
 | Auslastung | `src/http.js` (`exclusive`) | Höchstens zwei Exporte und zwei Importe gleichzeitig; bcrypt gedrosselt. |
 | API-Vertrag | `src/openapi.js`, `test/openapi.test.js` | Jeder in `src/server.js` eingehängte Router muss in der Spezifikation stehen, sonst schlägt `npm test` fehl. |
 
@@ -149,6 +150,7 @@ Ausstellen, die Rechnung geht trotzdem hinaus. Nicht steuerlich geprüft.
 | `importFields.js`, `csvTable.js`, `bankStatement.js` | Felder je Importart, Kopfzeile finden und Spalten zuordnen, Kontoauszug als CSV lesen |
 | `camt.js`, `bankDuplicates.js`, `bankMatching.js` | Kontoauszug im Format CAMT lesen, schon gespeicherte Umsätze erkennen, Rechnungen mit Begründung vorschlagen |
 | `backup.js`, `maintenance.js` | Backup und Wiederherstellung, Wartungsmodus |
+| `restoreDrill.js` | Urteil über eine zurückgespielte Sicherung, für `belegbaum-host offsite` |
 | `updateProcedure.js` | Update-Prozedur und Instandhaltungsprüfung von Datenbank und Nachweiskette (CLI: `scripts/maintenance.js`) |
 | `monitoring.js`, `sentry.js` | Fehlerprotokoll, Metriken, optionale Sentry-Weiterleitung |
 | `failureAlerts.js`, `failureAlertTexts.js` | Selbstüberwachung: Störungen an die Instanz-Admins melden |

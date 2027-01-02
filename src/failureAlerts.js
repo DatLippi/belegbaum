@@ -9,6 +9,8 @@
  *   chain     hash chain or document archive of a company does not verify (once a day, read-only)
  *   mail      the mail server of the instance does not work
  *   company_mail   the mail server of a company refuses one mail after the other
+ *   offsite        the encrypted backup at a second place failed or is too old (only if `belegbaum-host offsite` has set it up)
+ *   offsite_test   restoring that backup for a test failed, or has not been tried for too long
  *
  * One mail per fault, a reminder after a week and then every month, and an all-clear. The state is in `failure_alerts` and survives a restart.
  * The mails contain no data of clients, no names of companies, no error texts and no credentials.
@@ -37,7 +39,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** `mail` comes first: whether it works decides whether the others can be reported. */
-const KINDS = ['mail', 'backup', 'jobs', 'disk', 'chain', 'company_mail'];
+const KINDS = ['mail', 'backup', 'jobs', 'disk', 'chain', 'company_mail', 'offsite', 'offsite_test'];
 
 const TICK = 10 * MINUTE;
 const FIRST_TICK = 2 * MINUTE;
@@ -203,7 +205,35 @@ async function checkCompanyMail({ row }) {
   return companies.length ? { fault: 'refused', scope: companies, detail: { companies } } : { ok: true };
 }
 
-const CHECKS = { mail: checkMail, backup: checkBackup, jobs: checkJobs, disk: checkDisk, chain: checkChain, company_mail: checkCompanyMail };
+/** Written by `deploy/belegbaum-host offsite` after every backup and every test; the application itself cannot reach the second place. */
+const offsiteFile = () => path.join(require('./backup').backupDir(), 'offsite-status.json');
+
+/** Daily and weekly, with time for a server that was off or a slow line. */
+const OFFSITE_LIMIT = { backup: 2 * DAY, test: 9 * DAY };
+
+/** @param {'backup' | 'test'} part */
+async function checkOffsite(part, { now }) {
+  let status;
+  try {
+    status = JSON.parse(await fs.promises.readFile(offsiteFile(), 'utf8'));
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e).code === 'ENOENT') return { off: true };
+    throw e;
+  }
+  const time = (value) => Date.parse(value || '') || 0;
+  const last = status[part] || {};
+  const okAt = time(last.ok_at);
+  const detail = { last_ok_at: iso(okAt) };
+  if (time(last.failed_at) > okAt) return { fault: last.reason === 'key' ? 'key' : 'failed', detail };
+  if (now - (okAt || time(status.since)) > OFFSITE_LIMIT[part]) return now - state.since < GRACE ? null : { fault: 'too_old', detail };
+  return okAt ? { ok: true } : null;
+}
+
+const CHECKS = {
+  mail: checkMail, backup: checkBackup, jobs: checkJobs, disk: checkDisk, chain: checkChain, company_mail: checkCompanyMail,
+  offsite: (c) => checkOffsite('backup', c),
+  offsite_test: (c) => checkOffsite('test', c),
+};
 
 /* ------------------------------------------------------------------ *
  * State

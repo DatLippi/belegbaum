@@ -130,7 +130,7 @@ All settings are environment variables: [`.env.example`](.env.example) is the te
 [`docs/betrieb.md`](docs/betrieb.md#umgebungsvariablen). Do not change `BELEGBAUM_SECRET` later, it encrypts stored access data.
 Set `BELEGBAUM_REGISTRATION=closed` once all accounts exist.
 
-Backups run automatically in Compose (every 24 hours) or under *Settings → Backups*. Keep an encrypted copy in another place.
+Backups run automatically in Compose (every 24 hours) or under *Settings → Backups*. Keep an encrypted copy in another place: on your own server, `deploy/belegbaum-host offsite setup <place>` does that every night and tests the restore every week.
 
 ```bash
 git pull && docker compose pull belegbaum && docker compose up -d     # Docker Compose

@@ -57,7 +57,7 @@ geschlossen; der Code gilt nur, solange es noch kein Konto gibt. Vergessen? `dep
 | Offline-Betrieb | an | Belegbaum baut keine Verbindungen nach außen auf: kein Mailversand, kein Postfach-Abruf, keine Online-Zahlungen, keine Webhooks. Die Knöpfe dafür bleiben sichtbar und zeigen beim Klick ein Pop-up. Rechnungen, PDF, E-Rechnung, Exporte und Sicherungen arbeiten normal; Rechnungen verschickst du als PDF selbst. |
 | Feedback | intern | Der Eintrag „Feedback“ steht im Hilfe-Menü (Fragezeichen oben rechts). Meldungen bleiben in der Instanz; lesen mit `belegbaum-host feedback`. |
 | Netz | intern | Die Instanz erreicht nur ihre Datenbank und den HTTPS-Eingang. Selbst ein Fehler im Programm kann nichts ins Internet schicken. |
-| Sicherung | täglich | Belegbaum sichert seine Datenbank selbst täglich und behält 14 Stände. |
+| Sicherung | täglich | Belegbaum sichert seine Datenbank selbst täglich und behält 14 Stände, aber nur auf demselben Server. Den [zweiten Ort](#sicherung-an-einen-zweiten-ort) richtest du mit einem Befehl ein. |
 
 Alle Einstellungen einer Instanz stehen in `/srv/belegbaum/instanzen/<name>/instanz.env`. Die Datei enthält
 Passwörter und darf nicht weitergegeben werden. Nach einer Änderung: `deploy/belegbaum-host start <name>`.
@@ -209,8 +209,8 @@ Jede Instanz liegt vollständig in `/srv/belegbaum/instanzen/<name>/`:
 - `pgdata/` – die laufende Datenbank (zum Sichern die Dateien aus `data/backups/` und `sicherungen/` nehmen, nicht
   diesen Ordner).
 
-Kopiere `/srv/belegbaum` regelmäßig auf einen anderen Rechner oder Speicher, z. B. mit `borg` oder `restic`. Eine
-Sicherung auf demselben Server schützt nicht vor einem Ausfall des Servers.
+Das alles liegt auf demselben Server und hilft nicht, wenn er ausfällt. Dafür gibt es den
+[zweiten Ort](#sicherung-an-einen-zweiten-ort).
 
 Zurückspielen: in der Oberfläche unter „Einstellungen → Datensicherung“, oder für eine Datei aus `sicherungen/`:
 
@@ -222,14 +222,102 @@ deploy/belegbaum-host rollback <name> [/srv/belegbaum/instanzen/<name>/sicherung
 angehaltenen Update die von davor, sonst die jüngste) und startet die Instanz mit dem Programmstand vor dem letzten
 Update.
 
+### Sicherung an einen zweiten Ort
+
+```bash
+deploy/belegbaum-host offsite setup <ort>
+```
+
+Der Befehl richtet eine verschlüsselte Sicherung aller Instanzen ein, macht gleich die erste und spielt sie zur Probe zurück.
+Danach sichert der Server jede Nacht und probt jeden Sonntag das Zurückspielen. Die Arbeit macht [restic](https://restic.net)
+(BSD-Lizenz) in einem Container; installieren musst du nichts.
+
+| Ort | Beispiel | Was du brauchst |
+|---|---|---|
+| Server mit SSH, NAS, Storage Box | `sftp://sicherung@nas.example.org//belegbaum` | Der erste Aufruf zeigt eine Zeile für `~/.ssh/authorized_keys` des Benutzers dort und hält an. Trag sie ein und ruf denselben Befehl noch einmal auf. Anderer Port: `sftp://sicherung@nas.example.org:23//belegbaum` |
+| S3-Speicher | `s3:https://s3.example.org/mein-bucket` | Der Befehl fragt nach Zugangskennung und Geheimnis |
+| restic-REST-Server | `rest:https://sicherung.example.org/belegbaum` | Der Befehl fragt nach Benutzer und Passwort |
+| eingehängtes Laufwerk | `/mnt/sicherung` | Ein Netzlaufwerk oder eine eigene Platte. Eine Platte im selben Server übersteht keinen Brand und keinen Einbruch |
+
+Ein zweiter Ort in einem anderen Gebäude oder bei einem anderen Anbieter schützt am besten.
+
+**Der Schlüssel muss auch außerhalb des Servers liegen.** `offsite setup` zeigt ihn beim Einrichten an. Trag ihn sofort in
+einen Passwortmanager ein oder schreib ihn auf und leg ihn zu wichtigen Papieren. Ohne ihn kann niemand die Sicherung lesen, auch du
+nicht: Geht der Server mit dem einzigen Exemplar verloren, ist die Sicherung wertlos. Wer Schlüssel und Zugang zum zweiten Ort hat,
+kann alles lesen. Solange der Server läuft, zeigt `deploy/belegbaum-host offsite key` ihn wieder an.
+
+**Was gesichert wird:** je Instanz die Datenbank, die Anhänge und `instanz.env` mit allen Passwörtern, dazu `systemmail.env`. Die
+täglichen Sicherungen der Anwendung sind nicht dabei, weil sie dieselben Daten enthalten. Übertragen wird nur, was neu ist.
+Während der Sicherung liegt ein unkomprimierter Auszug der Datenbank auf dem Server; er braucht bis zum Doppelten ihrer Größe.
+
+**Was die Probe macht:** Sie holt die jüngste Sicherung vom zweiten Ort, spielt sie in eine Wegwerf-Datenbank ein und prüft dort
+Hash-Kette, Belegarchiv, Schreibschutz und ob die Dateien der Anhänge da sind. Danach löscht sie alles wieder. Die laufende Instanz fasst sie nicht an.
+Zusätzlich liest sie jede Woche ein zufälliges Zwanzigstel aller gespeicherten Daten nach, um Schäden in älteren Ständen zu finden.
+Nur nach einer bestandenen Probe werden alte Stände gelöscht: Es bleiben 14 Tage, 8 Wochen und 12 Monate. Ändern kannst du das mit
+`OFFSITE_KEEP` in `/srv/belegbaum/offsite/offsite.env`; `off` löscht nie etwas.
+
+**Wenn etwas nicht klappt**, meldet Belegbaum das den Instanz-Admins: Sicherung gescheitert oder älter als zwei Tage, Schlüssel
+passt nicht, Probe nicht bestanden oder älter als neun Tage. Mails kommen nur mit eingerichtetem Mailserver, sonst steht es auf dem
+Dashboard ([Ausfälle melden](betrieb.md#ausfälle-melden)). Auf dem Server zeigen es diese Befehle:
+
+```bash
+deploy/belegbaum-host offsite status          # letzte Ergebnisse
+deploy/belegbaum-host offsite backup          # jetzt sichern, nennt den Grund eines Fehlers
+deploy/belegbaum-host offsite test            # jetzt proben
+deploy/belegbaum-host offsite list [<name>]   # Stände am zweiten Ort
+deploy/belegbaum-host offsite forget <name>   # alle Stände einer Instanz am zweiten Ort löschen
+deploy/belegbaum-host offsite off             # Timer abschalten, Sicherungen und Schlüssel bleiben
+```
+
+Wer in den Server eindringt, kommt mit dessen Zugang auch an den zweiten Ort und kann dort löschen. Dagegen helfen Schnappschüsse
+beim Anbieter oder ein Ziel, das nur Anfügen erlaubt (REST-Server mit `--append-only`, dann `OFFSITE_KEEP=off`).
+
+### Ernstfall: neuer Server
+
+Der alte Server ist weg, du hast nur die Sicherung am zweiten Ort und den Schlüssel. Auf einem neuen Server:
+
+1. Docker, `git` und `openssl` [installieren](#was-du-brauchst) und den DNS-Eintrag der Adresse auf den neuen Server umstellen.
+2. Programm und HTTPS-Eingang einrichten:
+
+   ```bash
+   git clone https://github.com/datlippi/belegbaum.git /opt/belegbaum
+   cd /opt/belegbaum
+   deploy/belegbaum-host build
+   deploy/belegbaum-host proxy admin@example.org
+   ```
+
+3. Den zweiten Ort verbinden, mit derselben Angabe wie damals. Der Befehl erkennt die vorhandene Sicherung und fragt nach dem
+   Schlüssel; beim Eintippen bleibt er unsichtbar. Bei SFTP zeigt er vorher eine neue Zeile für `authorized_keys`, denn der neue Server hat einen eigenen SSH-Schlüssel.
+
+   Leg vorher keine neue Instanz mit dem alten Namen an, sonst steht die leere Instanz der Sicherung im Weg.
+
+   ```bash
+   deploy/belegbaum-host offsite setup sftp://sicherung@nas.example.org//belegbaum
+   ```
+
+4. Nachsehen, welche Instanzen dort liegen (Spalte `Host`), und jede zurückholen:
+
+   ```bash
+   deploy/belegbaum-host offsite list
+   deploy/belegbaum-host offsite restore rechnungen
+   ```
+
+`restore` legt die Instanz neu an, prüft Hash-Kette und Archiv und startet sie. Konten, Passwörter und Einstellungen sind die der
+Sicherung. Was nach der letzten Sicherung dazukam, fehlt; vergleiche deshalb die letzten Rechnungen mit deinen verschickten Mails.
+Ein älterer Stand: `--snapshot <ID>` aus der Liste. Eine andere Adresse: `--address neu.example.org`. Eine vorhandene Instanz
+überschreibt `restore` nie. Läuft der alte Server doch noch, halte die Instanz dort an, sonst verschicken beide wiederkehrende
+Rechnungen und Mahnungen.
+
+Probier diesen Weg einmal in Ruhe auf einem zweiten Rechner aus, bevor du ihn brauchst.
+
 ### Löschen
 
 ```bash
 deploy/belegbaum-host delete <name>
 ```
 
-Fragt nach dem Namen und löscht dann Instanz, Datenbank, Anhänge und Sicherungen. Das lässt sich nicht rückgängig
-machen.
+Fragt nach dem Namen und löscht dann Instanz, Datenbank, Anhänge und die Sicherungen auf dem Server. Das lässt sich nicht
+rückgängig machen. Am zweiten Ort bleiben die Sicherungen, bis du sie mit `offsite forget <name>` löschst.
 
 ## Fehlersuche
 
@@ -240,6 +328,8 @@ machen.
 | Ports 80/443 sind belegt | Ein anderer Webserver läuft. Entweder ihn als Eingang nutzen (Weiterleitung auf den Container `belegbaum-<name>:3000` im Netz `belegbaum-<name>-proxy`) oder `BELEGBAUM_HTTP_PORT`/`BELEGBAUM_HTTPS_PORT` setzen; Zertifikate von Let's Encrypt brauchen dann einen anderen Weg. |
 | Instanz startet nicht | `deploy/belegbaum-host logs <name>`; häufig fehlt ein Wert in `instanz.env`. Steht dort „Update procedure aborted“, hat der Start ausstehende Migrationen gefunden und die Prüfung nicht bestanden: `deploy/belegbaum-host check <name>`. |
 | `start` meldet „The last update of … was halted“ | Im Instanzordner liegt `UPDATE-ANGEHALTEN`; die Instanz läuft mit dem vorherigen Stand, bis ein `update` gelingt. |
+| `offsite` meldet „Not enough space“ | Der Auszug der Datenbank oder die Probe passt nicht auf die Platte. Platz schaffen, die Zahl steht in der Meldung. |
+| Probe meldet „The program image is older than this script“ | Nach `git pull` fehlt noch `deploy/belegbaum-host update`. |
 | Datenordner anderswo | `BELEGBAUM_HOME=/pfad deploy/belegbaum-host …` (bei jedem Aufruf setzen). |
 
 Mehr zu Einstellungen, Überwachung und Grenzen: [`betrieb.md`](betrieb.md).

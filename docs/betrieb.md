@@ -19,7 +19,7 @@ klärt die steuerlichen Fragen mit der eigenen Steuerberatung (siehe [README](..
 | Instanz-Admin | `BELEGBAUM_ADMIN_EMAILS` nur mit bereits registrierten Adressen |
 | Zahlungsanbieter | `BELEGBAUM_SANDBOX_ONLY=1`, solange Stripe und PayPal nur getestet werden ([`zahlungen.md`](zahlungen.md)) |
 | Ausgehende Verbindungen | interne Ziele (etwa ein SMTP-Relay) nur per `BELEGBAUM_OUTBOUND_ALLOW`; zusätzlich eine Egress-Firewall |
-| Backups | automatisch (`BELEGBAUM_BACKUP_INTERVAL_H`) und zusätzlich verschlüsselt an einem anderen Ort; `pg_dump`/`pg_restore` passend zur Hauptversion des Datenbankservers |
+| Backups | automatisch (`BELEGBAUM_BACKUP_INTERVAL_H`) und zusätzlich verschlüsselt an einem anderen Ort (mit `belegbaum-host`: [`offsite setup`](selbst-hosten.md#sicherung-an-einen-zweiten-ort)); `pg_dump`/`pg_restore` passend zur Hauptversion des Datenbankservers |
 | Ausfälle | `BELEGBAUM_SMTP_HOST` setzen, damit Belegbaum Störungen per Mail meldet, und von außen `GET /api/health/alerts` abfragen ([Abschnitt](#ausfälle-melden)) |
 | Startwarnungen | Server-Log nach dem Start prüfen: Zeilen mit ⚠ nennen riskante Einstellungen samt Abhilfe |
 
@@ -250,6 +250,8 @@ Konto) eine Mail über den [Mailserver der Instanz](#systemmails-der-instanz).
 | Hash-Kette | die tägliche Prüfung von Kette und Belegarchiv einen Fehler findet. Sie liest nur und repariert nichts. Eine mit `--known-chain-fault` bestätigte Störung meldet sie nicht noch einmal |
 | Mailserver der Instanz | er zweimal in Folge nicht antwortet, die Anmeldung ablehnt oder Mails nicht annimmt. Geprüft wird stündlich |
 | Mailversand einer Firma | ihre letzten drei Mails am Mailserver gescheitert sind. Falsche Empfängeradressen zählen nicht. Vorbei ist die Störung erst, wenn wieder eine Mail hinausgeht |
+| Sicherung am zweiten Ort | sie gescheitert ist, der Schlüssel nicht passt oder seit mehr als zwei Tagen keine angekommen ist. Nur wenn sie mit [`belegbaum-host offsite`](selbst-hosten.md#sicherung-an-einen-zweiten-ort) eingerichtet ist |
+| Rückspielprobe | sich die Sicherung am zweiten Ort nicht fehlerfrei zurückspielen ließ oder seit mehr als neun Tagen keine Probe gelungen ist |
 
 Scheitert eine Prüfung selbst dreimal in Folge, gilt auch das als Störung. Je Störung kommt eine Mail, nach einer Woche eine Erinnerung, danach alle 30 Tage eine, und am Ende eine Entwarnung. In den Mails stehen
 keine Namen von Firmen oder Kunden, keine Fehlertexte und keine Zugangsdaten; eine Firma erscheint nur mit ihrer Nummer. Den Stand aller Prüfungen
@@ -264,7 +266,8 @@ die Prüfungen ab.
 - Mails, die ein Mailserver annimmt und später zurückschickt, sieht Belegbaum nicht.
 - Liegt die Datenbank auf einem anderen Datenträger als Anhänge und Sicherungen, bleibt dessen Füllstand unbemerkt.
 - Die tägliche Prüfung vergleicht die archivierten PDF-Dateien nicht mit ihrer Prüfsumme. Das macht `npm run db:check`.
-- Ob sich eine Sicherung zurückspielen lässt und ob es eine Kopie an einem anderen Ort gibt, prüft Belegbaum nicht.
+- Ob sich eine Sicherung zurückspielen lässt und ob es eine Kopie an einem anderen Ort gibt, prüft nur `belegbaum-host offsite`. Ohne das meldet
+  Belegbaum auch nicht, dass der zweite Ort fehlt.
 - Ohne automatische Sicherungen (`BELEGBAUM_BACKUP_INTERVAL_H=0`) wird auch ihr Fehlen nicht gemeldet.
 - Mit `BELEGBAUM_SCHEDULER=0` prüft sich der Prozess nicht.
 
@@ -406,7 +409,8 @@ Vorlage. `docker-compose.yml` reicht alle Einträge daraus weiter, außer denen,
   *Einstellungen → Datensicherung*. Fällig ist die nächste nach dem Alter der letzten automatischen, auch über Neustarts hinweg; nach einem
   Fehlschlag versucht es Belegbaum eine Stunde später wieder.
 - Backups enthalten alle Firmen der Instanz und verschlüsselte Zugangsdaten. Sie gehören zusätzlich verschlüsselt an
-  einen anderen Ort und brauchen beim Restore dasselbe `BELEGBAUM_SECRET`.
+  einen anderen Ort und brauchen beim Restore dasselbe `BELEGBAUM_SECRET`. Auf einem Server mit `belegbaum-host` macht das
+  [`offsite setup`](selbst-hosten.md#sicherung-an-einen-zweiten-ort), samt wöchentlicher Rückspielprobe.
 - Die Wiederherstellung ersetzt die ganze Instanz. Sie verlangt eine TOTP-Bestätigung, legt vorher ein
   Sicherheits-Backup an, läuft im Wartungsmodus (API antwortet mit 503) und wird in der Kette jeder Firma und in
   `data/backups/restore-log.jsonl` protokolliert.
