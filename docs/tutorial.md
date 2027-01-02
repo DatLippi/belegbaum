@@ -435,9 +435,18 @@ DATEV. In einem DATEV-Programm wurde der Import noch nicht erprobt.
 - **Ausgaben:** Vorsteuer kannst du nicht abziehen. Umsatzsteuer-Bericht und DATEV-Export lassen sie für die Zeit der Regelung weg.
 - **CSV-Import:** Ein leerer Steuersatz heißt dann „ohne Umsatzsteuer“. Steht in der Datei ein Satz, behält der Beleg ihn, und
   der Import weist darauf hin.
-- **Umsatzgrenzen** (25.000 € im Vorjahr, 100.000 € im laufenden Jahr) überwacht Belegbaum nicht. Schon der Umsatz, mit dem du
-  die 100.000 € überschreitest, ist steuerpflichtig, ebenso ältere Rechnungen, die erst danach bezahlt werden. Diesen Fall
-  erkennt Belegbaum nicht.
+- **Umsatzgrenzen:** Belegbaum rechnet mit und warnt auf der Übersicht, sobald du 80 % einer Grenze erreicht hast und wenn du
+  darüber bist. Umstellen musst du selbst. Abschalten kannst du die Warnung in den Einstellungen bei „Kleinunternehmer“.
+  - *25.000 € im Vorjahr:* Liegst du darüber, berechnest du ab dem 1. Januar Umsatzsteuer.
+  - *100.000 € im laufenden Jahr:* Schon die Zahlung, mit der du darüber kommst, ist voll steuerpflichtig, ebenso ältere Rechnungen,
+    die erst danach bezahlt werden. Diese Rechnungen ändert Belegbaum nicht. Geh sie mit deiner Steuerberatung durch.
+  - *Im ersten Jahr* gelten die 25.000 € sofort. Trag dafür den Beginn unter „Selbstständig seit“ ein.
+- **Was für die Grenzen zählt:** Zahlungen am Tag des Eingangs, ohne Umsatzsteuer, auch Anzahlungen. Geld ohne ausgestellte
+  Rechnung zählt voll. Außen vor bleiben Mahngebühren, Verkäufe aus dem Anlagenverzeichnis (wenn es eingeschaltet ist) und
+  Reverse-Charge-Leistungen an Kunden im Ausland. Stehen auf der Verkaufsrechnung noch andere Posten, zählt sie ganz mit.
+- **Was Belegbaum nicht wissen kann:** Umsätze, die hier nicht eingetragen sind, zum Beispiel aus einem anderen Programm, aus einem
+  zweiten Gewerbe oder aus der Zeit vor dem Umstieg. Rechne sie dazu. Manche steuerfreien Umsätze (§ 19 Abs. 2 UStG) zählen nicht,
+  Belegbaum zählt sie aber mit und warnt dann zu früh. Führst du die Firma nicht in Euro, warnt es gar nicht.
 
 Durchgerechnet: 5 Illustrationen zu 80 € und ein Nutzungsrecht zu 100 € sind 500 €. Bei 10 % Rabatt zahlt der Kunde 450 €.
 Mit 30 % Anzahlung auf ein Angebot über 1.000 € sind es erst 300 €, dann 700 €.
@@ -445,7 +454,7 @@ Mit 30 % Anzahlung auf ein Angebot über 1.000 € sind es erst 300 €, dann 70
 Quellen: [§ 19 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html),
 [§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) und das
 [BMF-Schreiben vom 18.03.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.html)
-(Abschnitte 14.7a, 19.1 und 19.7 UStAE), gelesen am 28.12.2026.
+(Abschnitte 14.7a, 19.1, 19.2 und 19.7 UStAE), gelesen am 28.12.2026, zu den Umsatzgrenzen am 02.01.2027.
 
 ### EÜR-Übersicht im Einzelnen
 

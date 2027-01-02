@@ -42,6 +42,12 @@ export const exceptions = [
     reason: 'point to the German guide docs/nach-dem-update.md',
   },
   {
+    files: ['public/js/views/turnover.js'],
+    kinds: ['string'],
+    words: ['kleinunternehmer'],
+    reason: 'points to the German guide docs/anleitungen/kleinunternehmer-umsatzgrenze.md',
+  },
+  {
     files: ['src/updateReview.js'],
     kinds: ['string'],
     words: ['mahngebühr', 'automatischer', 'bankabgleich', 'zahlung', 'über'],
@@ -276,7 +282,7 @@ export const exceptions = [
   },
 
   {
-    files: ['src/taxMode.js', 'src/cashBasis.js', 'src/vatReturn.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
+    files: ['src/taxMode.js', 'src/turnover.js', 'src/cashBasis.js', 'src/vatReturn.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
     reason: 'web addresses of the official sources for § 19 UStG',
   },

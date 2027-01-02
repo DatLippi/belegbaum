@@ -1308,6 +1308,15 @@ body.has-instance-notice #toast-root { bottom: calc(var(--notice-height, 34px) +
 .mail-failure p { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .mail-failure > div:first-child { flex-basis: 100%; } }
 
+/* Turnover limits of a small business (views/turnover.js) */
+.turnover-card { margin-bottom: 16px; border-color: var(--tone); }
+.turnover-card.tone-danger { --tone: var(--danger); }
+.turnover-card.tone-warning { --tone: var(--warning-fill); }
+.turnover-card h2 { display: flex; align-items: center; gap: 8px; }
+.turnover-card p { margin: 0; max-width: 75ch; overflow-wrap: anywhere; }
+.turnover-card p + p { margin-top: 6px; }
+.turnover-note { padding-block: 12px; border-top: 1px solid var(--line); }
+
 /* Check of the sender address (settings, email) */
 .sender-check { display: grid; gap: 0; margin: 16px 0 0; }
 .sender-check > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 16px; padding-block: 12px; border-top: 1px solid var(--line); }

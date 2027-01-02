@@ -5,6 +5,7 @@ const db = require('../db');
 const { round, businessToday, lastMonths } = require('../utils');
 const { invMoney, NOT_PROFORMA, NOT_LEGACY, ISSUED, OPEN_ITEMS, receiptsByMonth } = require('../invoiceAmounts');
 const { EXPENSE_AMOUNT, withoutRate } = require('../companyCurrency');
+const { turnoverWatch } = require('../turnover');
 const recurring = require('../recurring');
 const recurringExpenses = require('../routes/recurringExpenses');
 const router = express.Router();
@@ -47,7 +48,7 @@ router.get('/', async (req, res) => {
   // Independent queries in parallel. Invoices: status overview and drafts from one grouped query; open and overdue
   // amounts from the open items; revenue is the money received, by payment date.
   // Money received on a pro forma invoice is revenue received, its total is not a claim.
-  const [byStatus, openSums, expRows, clientRow, revRows, recentRows, topClients, recentPayments, skipped] = await Promise.all([
+  const [byStatus, openSums, expRows, clientRow, revRows, recentRows, topClients, recentPayments, skipped, turnover] = await Promise.all([
     !canInv ? none() : db.all(
       `SELECT i.status, COUNT(*) AS count,
               COALESCE(SUM(${invMoney('total')}) FILTER (WHERE ${NOT_PROFORMA}),0) AS total
@@ -97,6 +98,7 @@ router.get('/', async (req, res) => {
       ...(canInv ? { invoices: { where: `((i.status NOT IN ('draft','cancelled') AND (${NOT_PROFORMA} OR i.amount_paid <> 0)) OR (i.status='cancelled' AND i.amount_paid <> i.legacy_paid))` } } : {}),
       ...(canExp ? { expenses: { where: 'e.expense_date >= ?', params: [windowStart] } } : {}),
     }),
+    !canRev ? none() : turnoverWatch(req.company, today),
   ]);
 
   const expMap = Object.fromEntries((expRows || []).map((r) => [r.m, r.v]));
@@ -142,6 +144,7 @@ router.get('/', async (req, res) => {
       topClients,
       recentPayments,
       skipped,
+      turnover,
       hidden,
     },
   });
