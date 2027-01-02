@@ -342,6 +342,7 @@ Vorlage. `docker-compose.yml` reicht alle Einträge daraus weiter, außer denen,
 | `BELEGBAUM_GATEWAYS` | leer (alle) | angebotene Zahlungsanbieter, kommagetrennt (`stripe`, `paypal`, `bank_transfer`); nicht genannte fehlen in Einstellungen, Kundenportal und Webhooks. `belegbaum-host new --beta` setzt `bank_transfer` |
 | `BELEGBAUM_UPLOAD_DIR` | `data/uploads` | Ablage der Anhänge |
 | `BELEGBAUM_OUTBOUND_ALLOW` | leer | erlaubte interne Ziele für Webhooks, SMTP und IMAP: Hostnamen, IPs, IPv4-Netze, kommagetrennt |
+| `BELEGBAUM_OUTBOUND_BLOCK` | leer | weitere IP-Adressen und Netze, die als intern gelten, kommagetrennt: vor allem die öffentliche Adresse des eigenen Servers, über die sonst Dienste erreichbar wären, die nur eine Firewall davor verbirgt. `deploy/belegbaum-host` trägt sie bei Instanzen mit Internetzugang selbst ein |
 | `BELEGBAUM_OUTBOUND_ALLOW_PRIVATE` | `0` | `1` schaltet die SSRF-Prüfung ganz ab (nur für Instanzen mit einer einzigen Firma) |
 | `BELEGBAUM_OFFLINE` | `0` | `1` sperrt alle ausgehenden Verbindungen: Mailversand (Rechnungen bleiben Entwürfe, Mahnungen bleiben fällig), die DNS-Abfragen von „Absenderadresse prüfen“, IMAP, Stripe/PayPal, Push, Webhooks, Sentry |
 | `BELEGBAUM_NOTICE` | leer | Hinweiszeile unten in der Oberfläche (höchstens 200 Zeichen), z. B. für einen Testbetrieb |

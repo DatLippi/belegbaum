@@ -3,7 +3,8 @@
 #
 # Every instance has its own application, its own database and its own data folder. Caddy fetches the certificates and
 # forwards every address to its instance. The instances are only connected to internal Docker networks and do not reach
-# the internet; offline mode is switched on as well (BELEGBAUM_OFFLINE=1), unless `new` is called with `--online`.
+# the internet; offline mode is switched on as well (BELEGBAUM_OFFLINE=1). `new --online` and `online <name>` set
+# BELEGBAUM_OFFLINE=0 and connect this one instance to a network with internet access (instance.online.compose.yml).
 #
 # A new instance starts empty. Whoever sets it up opens the address and creates the first account with the setup code
 # that `new` prints; that account manages the instance. After that, registration is closed.
@@ -57,7 +58,8 @@ Single steps:
       --notice "text"                 your own line at the bottom of the interface
       --blocked-text "text"           your own text in the pop-up of blocked functions
       --feedback-mail <address>       also send feedback by mail to these addresses (needs systemmail.env)
-      --online                        allow outgoing connections (mail, payments)
+      --online                        allow outgoing connections (mail, mailboxes, payments, webhooks)
+  online|offline <name>               allow or block outgoing connections of an existing instance (restarts it if it runs)
   setup-code <name>                   show the setup code again
 
 Feedback:
@@ -110,6 +112,34 @@ instance_dir() { echo "$BELEGBAUM_HOME/instanzen/$1"; }
 # Value of a setting from instanz.env (the last line counts)
 env_value() { sed -n "s/^$2=//p" "$1" | tail -n1; }
 
+# Only the exact value opens the network; anything unclear stays without internet access
+is_online() { [ "$(env_value "$1" BELEGBAUM_OFFLINE)" = 0 ]; }
+
+# Addresses of this server, comma-separated. From a container, its public address leads past a firewall in front of the
+# server, so users must not be able to enter it as a target (src/netGuard.js)
+server_addresses() {
+  local list
+  if command -v ip >/dev/null; then
+    list="$(ip -o addr show scope global | awk '{ sub(/\/.*/, "", $4); print $4 }')"
+  else
+    list="$(hostname -I | tr ' ' '\n')"
+  fi
+  [ -n "$list" ] || return 1
+  # Further addresses from instanz.env stay in force; Compose would remove quotes, this script has to do it itself
+  list="$list
+$(env_value "$1" BELEGBAUM_OUTBOUND_BLOCK | tr -d "\"' " | tr ',' '\n')"
+  printf '%s\n' "$list" | sed '/^$/d' | sort -u | paste -sd, -
+}
+
+# Why an instance with the given image must not join the network with internet access (empty: it may). A program from before
+# BELEGBAUM_OUTBOUND_BLOCK does not protect the public address of the server.
+online_obstacle() {
+  local env="$1" image="$2"
+  docker run --rm --network none --entrypoint grep "$image" -q BELEGBAUM_OUTBOUND_BLOCK src/netGuard.js >/dev/null 2>&1 ||
+    { echo "the program version $image is too old for it, run: belegbaum-host update"; return; }
+  server_addresses "$env" >/dev/null || echo "the addresses of this server could not be determined (ip, hostname -I)"
+}
+
 instance_compose() {
   local name="$1"; shift
   local dir; dir="$(instance_dir "$name")"
@@ -123,7 +153,30 @@ instance_compose() {
     docker network inspect "$mail_network" >/dev/null 2>&1 || docker network create --internal "$mail_network" >/dev/null
     files+=(-f "$DEPLOY/instance.mail.compose.yml")
   fi
-  BELEGBAUM_MAIL_NETWORK="$mail_network" docker compose --env-file "$dir/instanz.env" "${files[@]}" "$@"
+  # Internet access only where the application itself starts (or is removed), not for its database and one-off containers
+  local blocked="" obstacle=""
+  if is_online "$dir/instanz.env"; then
+    case "$1 ${*: -1}" in
+      'up db') ;;
+      up\ *)
+        obstacle="$(online_obstacle "$dir/instanz.env" "$BELEGBAUM_IMAGE")"
+        if [ -n "$obstacle" ]; then
+          warn "$name starts without internet access: $obstacle"
+        else
+          blocked="$(server_addresses "$dir/instanz.env")"
+          files+=(-f "$DEPLOY/instance.online.compose.yml")
+        fi ;;
+      down\ *) files+=(-f "$DEPLOY/instance.online.compose.yml") ;;
+    esac
+  fi
+  BELEGBAUM_OUTBOUND_BLOCK="$blocked" BELEGBAUM_MAIL_NETWORK="$mail_network" docker compose --env-file "$dir/instanz.env" "${files[@]}" "$@"
+}
+
+# Sets a value in a settings file, in place of all earlier lines with this name. Owner and rights stay as they are
+set_env_value() {
+  local file="$1" name="$2" value="$3"
+  (umask 077; { grep -v "^$name=" "$file" || true; printf '%s=%s\n' "$name" "$value"; } >"$file.new") &&
+    chown --reference="$file" "$file.new" && chmod --reference="$file" "$file.new" && mv "$file.new" "$file"
 }
 
 # SQL that sets up the role. Password via stdin instead of an argument: it does not show up in the process list then
@@ -342,11 +395,10 @@ cmd_list() {
   printf '%-20s %-40s %-9s %s\n' NAME ADDRESS OFFLINE STATE
   for dir in "$base"/*/; do
     local name; name="$(basename "$dir")"
-    local address offline state
+    local address state
     address="$(env_value "$dir/instanz.env" BELEGBAUM_PUBLIC_URL)"
-    offline="$(env_value "$dir/instanz.env" BELEGBAUM_OFFLINE)"
     state="$(docker inspect -f '{{.State.Status}}{{if .State.Health}} ({{.State.Health.Status}}){{end}}' "belegbaum-$name" 2>/dev/null || echo missing)"
-    printf '%-20s %-40s %-9s %s\n' "$name" "$address" "$([ "$offline" = 1 ] && echo yes || echo no)" "$state"
+    printf '%-20s %-40s %-9s %s\n' "$name" "$address" "$(is_online "$dir/instanz.env" && echo no || echo yes)" "$state"
   done
 }
 
@@ -397,6 +449,32 @@ cmd_start() {
   fi
   BELEGBAUM_IMAGE="$image" instance_compose "$name" up -d --wait
   connect_proxy "$name"
+}
+
+# Allow or block outgoing connections of an existing instance. instanz.env keeps the choice, so `start`, `update` and the
+# backup at the second place keep it too
+cmd_connections() {
+  local offline="$1" name="${2:-}" env obstacle running; check_name "$name"; refuse_incomplete "$name"
+  env="$(instance_dir "$name")/instanz.env"
+  [ -f "$env" ] || fail "There is no instance \"$name\" (see: belegbaum-host list)."
+  lock_databases
+  if [ "$offline" = 0 ]; then
+    obstacle="$(online_obstacle "$env" "$(image_for "$name")")"
+    [ -z "$obstacle" ] || fail "$name stays offline: $obstacle"
+  else
+    # Cut it off first: nothing that goes wrong afterwards may leave it connected
+    docker network disconnect -f "belegbaum-$name-online" "belegbaum-$name" >/dev/null 2>&1 || true
+    docker network rm "belegbaum-$name-online" >/dev/null 2>&1 || true
+  fi
+  set_env_value "$env" BELEGBAUM_OFFLINE "$offline"
+  running="$(docker inspect -f '{{.State.Running}}' "belegbaum-$name" 2>/dev/null || true)"
+  # Whoever stopped it had a reason, for example a halted update or a move to another server
+  if [ "$running" = true ]; then cmd_start "$name"; else info "$name is stopped and stays so; this applies from the next start."; fi
+  if [ "$offline" = 0 ]; then
+    info "$name may connect to the internet: mail, mailboxes, payments, webhooks. Internal addresses stay blocked."
+  else
+    info "$name makes no outgoing connections."
+  fi
 }
 
 # Maintenance command in a one-off container with the current image – even if the instance is still running with an
@@ -633,6 +711,8 @@ case "$command" in
   setup-code) cmd_setup_code "$@" ;;
   feedback) cmd_feedback "$@" ;;
   list) cmd_list ;;
+  online) cmd_connections 0 "$@" ;;
+  offline) cmd_connections 1 "$@" ;;
   start) cmd_start "$@" ;;
   stop) check_name "${1:-}"; instance_compose "$1" stop ;;
   logs) check_name "${1:-}"; instance_compose "$1" logs --tail 200 -f app ;;

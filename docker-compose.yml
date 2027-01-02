@@ -90,6 +90,7 @@ services:
       - BELEGBAUM_TIMEZONE=${BELEGBAUM_TIMEZONE:-}
       # Webhooks/SMTP only to public targets; allow internal targets (e.g. an SMTP relay) here
       - BELEGBAUM_OUTBOUND_ALLOW=${BELEGBAUM_OUTBOUND_ALLOW:-}
+      - BELEGBAUM_OUTBOUND_BLOCK=${BELEGBAUM_OUTBOUND_BLOCK:-}
       - BELEGBAUM_OUTBOUND_ALLOW_PRIVATE=${BELEGBAUM_OUTBOUND_ALLOW_PRIVATE:-0}
       # HTTP layer: CSP (empty = enforced, report-only, off), CSRF emergency exit (off), API spec public (1/0),
       # limit for public document links per IP and minute (empty = 120)

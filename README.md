@@ -104,6 +104,8 @@ account in the browser with the setup code shown.
 deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
 
+The instance makes no outgoing connections. To send invoices by email from Belegbaum, add `--online`.
+
 Requirements, several instances and troubleshooting: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
 
 Synology, Unraid or Coolify: there are [templates with a guide in German](docs/nas-coolify.md). They are tested with
