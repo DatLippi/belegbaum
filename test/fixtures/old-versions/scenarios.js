@@ -405,6 +405,23 @@ const SCENARIOS = [
       return { stock_not_returned: ['Regal', 'Lampe'] };
     },
   },
+  {
+    name: 'Deposit for a sold asset paid back',
+    since: '0.12.0',
+    async run(b) {
+      await b.put('/settings/company', { cash_basis_report: true, asset_register: true });
+      const dep = await b.deposit([item(1000)], 200);
+      await b.pay(dep, 238);
+      // An applied deposit can no longer be credited, so the credit note comes first
+      const credit = await b.credit(dep);
+      await b.pay(credit, 238);
+      const final = await b.invoice([item(1000)], { status: 'draft', client_id: dep.client_id });
+      await b.post(`/invoices/${final.id}/apply-deposits`, { deposit_ids: [dep.id] });
+      await b.status(final, 'sent');
+      await b.post('/assets', { name: 'Kamera', kind: 'office', method: 'linear', acquired_on: '2025-01-15', cost: 1200, useful_life: 3, disposed_on: b.today, disposal_kind: 'sold', disposal_invoice_id: final.id });
+      return { asset_deposit_refund: [credit.number] };
+    },
+  },
 ];
 
 module.exports = { SCENARIOS };

@@ -260,6 +260,19 @@ test('EÜR: sale on an invoice goes to the line for sold assets, its VAT does no
   assert.deepEqual(report({ assets: [{ ...sold, disposal_invoice_id: null }] }).notices.sold_without_invoice, ['Gerät']);
 });
 
+test('EÜR: a refunded deposit for a sold asset leaves the line for sold assets again', () => {
+  const doc = (id, extra) => ({ id, number: `RE-${id}`, invoice_type: 'invoice', status: 'sent', exchange_rate: 1, currency: 'EUR', tax_mode: 'standard', invoice_date: '2026-06-01', discount_total: 0, ...extra });
+  const payment = (invoice, net) => ({ id: nextId++, number: 'ZA', date: '2026-06-10', amount: net * 1.19, name: 'K', invoice, items: [{ line_total: net, tax_rate: 19 }] });
+  const sold = asset({ acquired_on: '2025-01-01', disposed_on: '2026-06-01', disposal_kind: 'sold', disposal_invoice_id: 77 });
+  // Deposit of 200 received and paid back, 300 received on the final invoice: proceeds 300, VAT 57
+  const payments = [
+    payment(doc(76, { deposit_applied_to: 77 }), 200),
+    payment(doc(78, { invoice_type: 'credit', credit_for_invoice_id: 76, credited_deposit_applied_to: 77 }), 200),
+    payment(doc(77), 300),
+  ];
+  assert.deepEqual(amounts(report({ payments, assets: [sold] }).income), { 140: 57, 102: 300 });
+});
+
 test('EÜR: money on a cancelled invoice for a sold asset stays money without an issued invoice', () => {
   const invoice = { id: 77, number: 'RE-77', invoice_type: 'invoice', status: 'cancelled', exchange_rate: 1, currency: 'EUR', tax_mode: 'standard', invoice_date: '2026-06-01', discount_total: 0 };
   const payment = { id: nextId++, number: 'ZA', date: '2026-06-10', amount: 595, name: 'K', invoice, items: [{ line_total: 500, tax_rate: 19 }] };

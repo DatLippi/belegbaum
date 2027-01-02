@@ -37,6 +37,12 @@ Notable changes to Belegbaum. Every version has a tag and a
   ([`kleinunternehmer-umsatzgrenze.md`](docs/anleitungen/kleinunternehmer-umsatzgrenze.md)) and what to do about an unpaid invoice, with sample texts
   ([`unbezahlte-rechnung.md`](docs/anleitungen/unbezahlte-rechnung.md)).
 
+### Fixed
+
+- **Cash basis report: a refunded deposit for a sold asset stood in the wrong line.** It was deducted from the regular income instead of the proceeds of the sale
+  (line 19 of the form); the total income was right. "Check after the update" names the credit notes concerned. Linking such a sale to an asset also respects
+  the locked year of the refund.
+
 ## 0.17.0 – beta (2027-01-02)
 
 ### Before you update

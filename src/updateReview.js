@@ -29,6 +29,7 @@ const LIMITS = {
   '0.14.0': '0066_update_review',
   '0.15.0': '0067_mail_failures',
   '0.16.0': '0068_stock_bookings',
+  '0.18.0': '0070_turnover_watch',
 };
 
 /** Documents named per check; `count` is the full number. */
@@ -501,6 +502,20 @@ const CHECKS = [
        GROUP BY p.id, p.name HAVING SUM(b.quantity) <> 0 ORDER BY p.name, p.id`,
       company.id
     ),
+  },
+  {
+    // Without the asset register the report knows no sales of assets. The chain says whether the sale was linked before the correction;
+    // a sale linked later was never in the wrong line
+    id: 'asset_deposit_refund', fixed: '0.18.0', modules: ['invoices', 'payments'], reports: ['cash_basis'], tax: true, setting: 'cash_basis_report',
+    find: async ({ company, before }) => (company.asset_register ? db.all(
+      `SELECT ${INVOICE} FROM invoices i WHERE i.company_id=? AND ${ISSUED} AND i.invoice_type='credit' AND ${PAID} AND EXISTS (
+         SELECT 1 FROM invoices d JOIN assets a ON a.company_id=d.company_id AND a.disposal_invoice_id=d.deposit_applied_to
+         JOIN audit_chain l ON l.company_id=a.company_id AND l.entity='asset' AND l.entity_id=a.id AND l.created_at < ?::timestamp
+           AND l.message ~ ('disposal_invoice_id(=|: [^ ]+ → )' || a.disposal_invoice_id || '(,|$)')
+         WHERE d.company_id=i.company_id AND d.id=i.credit_for_invoice_id)
+       ORDER BY i.invoice_date, i.id`,
+      company.id, before, before
+    ) : []),
   },
 ];
 

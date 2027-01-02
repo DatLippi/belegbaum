@@ -185,6 +185,9 @@ registerMessages('updateReview', {
     'check.stock_not_returned.title': 'Lagerbestand nach gelöschten oder stornierten Rechnungen',
     'check.stock_not_returned.text': 'Eine Rechnung nimmt ihre Artikel schon als Entwurf aus dem Bestand. Beim Löschen und Stornieren kamen sie nicht zurück. Die Abweichung steht beim Produkt. Hast du den Bestand seitdem gezählt und neu eingetragen, stimmt er schon.',
     'check.stock_not_returned.todo': 'Zähl die genannten Produkte nach und trag den richtigen Bestand unter „Produkte“ ein, dann verschwinden sie hier. Ab jetzt bucht Belegbaum beides von selbst zurück.',
+    'check.asset_deposit_refund.title': 'Die EÜR hat erstattete Anzahlungen für verkaufte Anlagen in der falschen Zeile abgezogen',
+    'check.asset_deposit_refund.text': 'Hast du die Anzahlung für eine verkaufte Anlage zurückgezahlt, wurde sie bei den normalen Einnahmen abgezogen statt beim Erlös aus dem Verkauf. Die Summe der Einnahmen war richtig.',
+    'check.asset_deposit_refund.todo': 'Ruf die EÜR für das Jahr der Rückzahlung neu ab. Hast du sie schon verwendet, vergleich die Zeile für verkaufte Anlagen und die Zeile für deine normalen Einnahmen.',
   },
   en: {
     'title': 'Check after the update',
@@ -368,5 +371,8 @@ registerMessages('updateReview', {
     'check.stock_not_returned.title': 'Stock after deleted or cancelled invoices',
     'check.stock_not_returned.text': 'An invoice takes its items out of the stock already as a draft. Deleting or cancelling it did not put them back. The difference is shown next to the product. If you have counted and entered the stock since then, it is already right.',
     'check.stock_not_returned.todo': 'Count the products listed here and enter the right stock under “Products”, then they disappear from this list. From now on Belegbaum puts the items back by itself in both cases.',
+    'check.asset_deposit_refund.title': 'The cash basis report deducted refunded deposits for sold assets in the wrong line',
+    'check.asset_deposit_refund.text': 'If you paid back the deposit for a sold asset, it was deducted from your regular income instead of the proceeds of the sale. The total income was right.',
+    'check.asset_deposit_refund.todo': 'Open the cash basis report for the year of the refund again. If you have already used it, compare the line for sold assets and the line for your regular income.',
   },
 });
