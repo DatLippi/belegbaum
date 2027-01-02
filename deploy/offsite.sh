@@ -456,7 +456,8 @@ EOF
   if [ "$code" = "$RESTIC_WRONG_KEY" ]; then
     echo "There already is an encrypted backup at this place. To use it, this server needs its key."
     OFFSITE_KEY="$OFFSITE/key.new"
-    read -r -p "Key: " given || true
+    read -r -s -p "Key (not shown while you type): " given || true
+    echo
     printf '%s\n' "${given//[[:space:]]/}" >"$OFFSITE_KEY"
     code=0
     log="$(run_restic -- cat config 2>&1 >/dev/null)" || code=$?

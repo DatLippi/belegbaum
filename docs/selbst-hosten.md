@@ -287,7 +287,7 @@ Der alte Server ist weg, du hast nur die Sicherung am zweiten Ort und den Schlü
    ```
 
 3. Den zweiten Ort verbinden, mit derselben Angabe wie damals. Der Befehl erkennt die vorhandene Sicherung und fragt nach dem
-   Schlüssel. Bei SFTP zeigt er vorher eine neue Zeile für `authorized_keys`, denn der neue Server hat einen eigenen SSH-Schlüssel.
+   Schlüssel; beim Eintippen bleibt er unsichtbar. Bei SFTP zeigt er vorher eine neue Zeile für `authorized_keys`, denn der neue Server hat einen eigenen SSH-Schlüssel.
 
    Leg vorher keine neue Instanz mit dem alten Namen an, sonst steht die leere Instanz der Sicherung im Weg.
 
