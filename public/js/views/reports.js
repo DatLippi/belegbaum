@@ -1,5 +1,5 @@
 import { api, downloadFile } from '../api.js';
-import { $, $$, money, number, date, toast, monthLabel, statusBadge, legacyBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
+import { $, $$, money, unitPrice, number, date, toast, monthLabel, statusBadge, legacyBadge, html, openModal, confirmDialog, todayIso, icon } from '../ui.js';
 import { checkNumbers, numeric } from '../numberInput.js';
 import { readField } from '../numberText.js';
 import { at } from '../i18n/admin.js';
@@ -333,6 +333,7 @@ const opt = (value, label, sel) => html`<option value="${value}" ${sel ? 'select
 function formatCell(col, v, cur) {
   if (v === null || v === undefined || v === '') return '–';
   if (col.type === 'number') {
+    if (col.key === 'unit_price') return unitPrice(v, cur);
     if (col.unit === 'money') return money(v, cur);
     if (col.unit === 'hours') return `${number(v, 2)} h`;
     return number(v, col.unit === 'count' || col.unit === 'minutes' ? 0 : 2);

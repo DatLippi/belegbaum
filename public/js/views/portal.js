@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, html, raw, money, number, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon, labelStackTables, wireDrawer } from '../ui.js';
+import { $, $$, html, raw, money, unitPrice, number, date, dateRange, statusBadge, toast, formToObject, quoteAcceptable, icon, labelStackTables, wireDrawer } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 import { totalRows, withoutVat } from './public.js';
 
@@ -596,7 +596,7 @@ export async function renderPortal(container, query = {}, path = '/portal') {
   const openQuote = async (id) => {
     const q = (await api.get(`/portal/quotes/${id}`)).data;
     const noVat = withoutVat(q);
-    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td class="stack-title">${it.description}</td><td class="num">${number(it.quantity, 2)}</td><td class="num">${money(it.unit_price, q.currency)}</td>${noVat ? '' : html`<td class="num">${it.tax_rate}%</td>`}<td class="num">${money(it.line_total, q.currency)}</td></tr>`);
+    const items = q.items.map((it, i) => html`<tr><td>${i + 1}</td><td class="stack-title">${it.description}</td><td class="num">${number(it.quantity, 2)}</td><td class="num">${unitPrice(it.unit_price, q.currency)}</td>${noVat ? '' : html`<td class="num">${it.tax_rate}%</td>`}<td class="num">${money(it.line_total, q.currency)}</td></tr>`);
     const { openModal } = await import('../ui.js');
     openModal({
       title: `${t('quote')} ${q.number}`,

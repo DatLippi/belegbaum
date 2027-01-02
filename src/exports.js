@@ -174,6 +174,8 @@ function xmlEscape(v) {
     .replace(/'/g, '&apos;');
 }
 const amt = (n) => (Number(n) || 0).toFixed(2);
+/** Unit price (BT-146): unlike amounts it may have more than two decimals, and quantity × price has to give the amount of the line. */
+const priceAmt = (n) => (Number(n) || 0).toFixed(6).replace(/0{1,4}$/, '');
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -411,7 +413,7 @@ function xrechnung(invoice, company, client, items) {
           <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
         </cac:ClassifiedTaxCategory>
       </cac:Item>
-      <cac:Price><cbc:PriceAmount currencyID="${currency}">${amt(Math.abs(Number(it.unit_price) || 0))}</cbc:PriceAmount></cac:Price>
+      <cac:Price><cbc:PriceAmount currencyID="${currency}">${priceAmt(Math.abs(Number(it.unit_price) || 0))}</cbc:PriceAmount></cac:Price>
     </cac:${root}Line>`;
     })
     .join('');
@@ -529,6 +531,7 @@ function xrechnung(invoice, company, client, items) {
 }
 
 module.exports = {
+  priceAmt,
   toCsv, csvEscape, datevText, invoiceList, expenseList, paymentList, clientList, productList, xrechnung, xrechnungTotals,
   xrechnungIssues, countryCode, validIban, bankAccount, taxCategory, TAX_EXEMPTION, deDate,
 };

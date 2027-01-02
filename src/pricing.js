@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { round } = require('./utils');
+const { roundTo, roundPrice, billedPrice } = require('./utils');
 
 /**
  * Price rules per client: client price → group price → list price less group discount → list price.
@@ -24,12 +24,15 @@ async function priceContext(q, companyId, clientId) {
   return ctx;
 }
 
+/** Decimals of a price, at least the two of an amount in cents. */
+const decimalsOf = (price) => Math.max(2, (/\.(\d+)$/.exec(String(price)) || ['', ''])[1].length);
+
 /** @returns {{ price: number, source: 'client' | 'group' | 'standard' }} */
 function effectivePrice(ctx, product) {
   const id = Number(product.id);
   if (ctx.clientPrices.has(id)) return { price: /** @type {number} */ (ctx.clientPrices.get(id)), source: 'client' };
   if (ctx.groupPrices.has(id)) return { price: /** @type {number} */ (ctx.groupPrices.get(id)), source: 'group' };
-  if (ctx.discount > 0) return { price: round(Number(product.price) * (1 - ctx.discount / 100)), source: 'group' };
+  if (ctx.discount > 0) return { price: roundTo(Number(product.price) * (1 - ctx.discount / 100), decimalsOf(Number(product.price)) > 2 ? 6 : 2), source: 'group' };
   return { price: Number(product.price), source: 'standard' };
 }
 
@@ -75,9 +78,9 @@ async function assertLockedPrices(q, companyId, clientId, items) {
     const p = products.get(Number(it.product_id));
     if (!p) continue;
     const expected = effectivePrice(ctx, p).price;
-    if (!missing(it.unit_price) && Math.abs(Number(it.unit_price) - expected) > 0.005) {
+    if (!missing(it.unit_price) && Math.abs(Number(it.unit_price) - expected) > 0.5 / 10 ** decimalsOf(expected)) {
       throw Object.assign(
-        new Error(`Prices are locked: “${p.name}” costs ${expected.toFixed(2)} for this client (given ${Number(it.unit_price).toFixed(2)}). Only owners and administrators may deviate.`),
+        new Error(`Prices are locked: “${p.name}” costs ${expected.toFixed(decimalsOf(expected))} for this client (given ${roundPrice(it.unit_price).toFixed(decimalsOf(roundPrice(it.unit_price)))}). Only owners and administrators may deviate.`),
         { status: 400 }
       );
     }
@@ -88,6 +91,19 @@ async function assertLockedPrices(q, companyId, clientId, items) {
 }
 
 const LOCKABLE = { invoices: 'invoices', quotes: 'quotes', recurring_invoices: 'recurring_invoices', recurring_quotes: 'recurring_quotes' };
+/**
+ * Items of a stored document that come back with their billed price (`billedPrice()`) are checked with the stored one: the editor shows
+ * 0.125 where an earlier version stored 0.13 for the item and for the product.
+ */
+function withStoredPrices(items, stored) {
+  const left = stored.filter((old) => old.line_total != null && billedPrice(old) !== Number(old.unit_price));
+  const same = (a, b) => Number(a || 0) === Number(b || 0);
+  return items.map((it) => {
+    const i = left.findIndex((old) => it && same(old.product_id, it.product_id) && same(old.quantity, it.quantity) && same(old.discount, it.discount) && same(billedPrice(old), it.unit_price));
+    return i < 0 ? it : { ...it, unit_price: left.splice(i, 1)[0].unit_price };
+  });
+}
+
 /** Item table and foreign key per lockable table (stored items when the client changes). */
 const ITEMS_OF = {
   invoices: ['invoice_items', 'invoice_id'],
@@ -115,13 +131,13 @@ async function enforceLockedPrices(req, { items, clientId, table, id, body = nul
       { status: 400 }
     );
   }
-  if (!Array.isArray(items)) {
+  const owner = ITEMS_OF[table] && id ? await db.get(`SELECT id FROM ${LOCKABLE[table]} WHERE id=? AND company_id=?`, id, req.company.id) : null;
+  const stored = owner ? await db.all(`SELECT * FROM ${ITEMS_OF[table][0]} WHERE ${ITEMS_OF[table][1]}=? ORDER BY sort_order, id`, owner.id) : [];
+  if (Array.isArray(items)) items = withStoredPrices(items, stored);
+  else {
     // Change of client without items: the stored prices must be right for the new client too
-    if (!clientId || !ITEMS_OF[table] || !id) return;
-    const owner = await db.get(`SELECT id FROM ${LOCKABLE[table]} WHERE id=? AND company_id=?`, id, req.company.id);
-    if (!owner) return;
-    const [itemTable, fk] = ITEMS_OF[table];
-    items = await db.all(`SELECT product_id, unit_price, discount FROM ${itemTable} WHERE ${fk}=?`, owner.id);
+    if (!clientId || !owner) return;
+    items = stored;
   }
   let client = clientId;
   if (!client && LOCKABLE[table] && id) {

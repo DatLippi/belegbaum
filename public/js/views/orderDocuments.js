@@ -1,6 +1,6 @@
 // Order confirmations and delivery notes: list, detail page (a draft is edited right there) and the card on quote and invoice.
 import { api, downloadPdf } from '../api.js';
-import { $, $$, money, number, date, statusBadge, toast, confirmDialog, emptyState, debounce, qs, html, icon } from '../ui.js';
+import { $, $$, money, unitPrice, number, date, statusBadge, toast, confirmDialog, emptyState, debounce, qs, html, icon } from '../ui.js';
 import { checkForm, fieldValue, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/orders.js';
@@ -196,7 +196,7 @@ export async function renderOrderDocument(/** @type {any} */ container, /** @typ
     <thead><tr><th>#</th><th>${at('common.field.description')}</th><th class="num">${at('common.field.quantity')}</th>${priced ? html`<th class="num">${at('common.field.price')}</th><th class="num">${at('orders.col.vat')}</th><th class="num">${at('common.field.amount')}</th>` : ''}</tr></thead>
     <tbody>${d.items.map((/** @type {any} */ it, /** @type {number} */ i) => html`<tr>
       <td>${i + 1}</td><td style="white-space:normal">${it.description}</td><td class="num" data-label="${at('common.field.quantity')}">${quantity(it)}</td>
-      ${priced ? html`<td class="num" data-label="${at('common.field.price')}">${money(it.unit_price, d.currency)}</td><td class="num" data-label="${at('orders.col.vat')}">${it.tax_rate}%</td><td class="num">${money(it.line_total, d.currency)}</td>` : ''}
+      ${priced ? html`<td class="num" data-label="${at('common.field.price')}">${unitPrice(it.unit_price, d.currency)}</td><td class="num" data-label="${at('orders.col.vat')}">${it.tax_rate}%</td><td class="num">${money(it.line_total, d.currency)}</td>` : ''}
     </tr>`)}</tbody>
   </table></div>`;
 

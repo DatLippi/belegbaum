@@ -1,7 +1,7 @@
 import { currencyOptions, isForeign, openRateModal, rateMissing, rateNote, rateText, storedRate } from '../currency.js';
 import { api, downloadPdf } from '../api.js';
 import { mountAttachments } from '../widgets.js';
-import { $, $$, money, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
+import { $, $$, money, unitPrice, number, date, dateRange, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, METHOD_LABEL, STATUS_LABEL, qs, html, todayIso, icon } from '../ui.js';
 import { checkForm, checkNumbers, fieldValue, numberOf, numeric, setNumber } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { loadInstance } from '../instance.js';
@@ -9,7 +9,7 @@ import { demoButton } from '../onboard.js';
 import { stepDone } from './tutorial.js';
 import { openClientModal } from './clients.js';
 import { missingInvoiceDetails, missingPaymentDetails, dueDateFor } from '../invoiceCheck.js';
-import { documentTotals } from '../documentTotals.js';
+import { billedPrice, documentTotals } from '../documentTotals.js';
 import { loadSnippets, snippetLabel, bindSnippets } from '../snippets.js';
 import { bindDiscount, discountField, discountPreview, excludesDiscount, offerText } from '../cashDiscount.js';
 import { orderActions, bindOrderActions, orderCard, orderListLink } from './orderDocuments.js';
@@ -258,7 +258,7 @@ export async function renderDocumentDetail(container, ctx, kind, id, { mail = fa
       <td>${i + 1}</td>
       <td>${it.description}</td>
       <td class="num" data-label="${at('common.field.quantity')}">${number(it.quantity, 2)}</td>
-      <td class="num" data-label="${at('common.field.price')}">${money(it.unit_price, cur)}</td>
+      <td class="num" data-label="${at('common.field.price')}">${unitPrice(it.unit_price, cur)}</td>
       <td class="num" data-label="${at('documents.col.vat')}">${it.tax_rate}%</td>
       <td class="num">${money(it.line_total, cur)}</td>
     </tr>`
@@ -888,7 +888,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
   const depositLines = existing ? existing.items.filter((it) => it.deposit_invoice_id) : [];
   const editable = existing ? existing.items.filter((it) => !it.deposit_invoice_id) : [];
   const items = editable.length
-    ? editable.map((it) => ({ ...it }))
+    ? editable.map((it) => ({ ...it, unit_price: billedPrice(it) }))
     : [{ description: '', quantity: 1, unit_price: 0, tax_rate: 19, discount: 0 }];
 
   // The switch of the company; terms already on an invoice stay visible after switching it off
@@ -1147,6 +1147,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
       description: row.querySelector('[data-f=description]').value,
       quantity: numberOf(row.querySelector('[data-f=quantity]')) || 0,
       unit_price: numberOf(row.querySelector('[data-f=unit_price]')) || 0,
+      price_as_given: true,
       tax_rate: (entered && taxInput(row).readOnly ? Number(row.dataset.rate) : numberOf(taxInput(row))) || 0,
       discount: numberOf(row.querySelector('[data-f=discount]')) || 0,
       // Dunning fee: stays without the document discount until the line is renamed
@@ -1186,7 +1187,7 @@ export async function renderDocumentEditor(container, ctx, kind, id, query) {
     row.innerHTML = String(html`
       <input class="item-desc" list="products-list" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('documents.editor.item_ph')}" value="${it.description || ''}">
       <label class="item-f"><span>${at('common.field.quantity')}</span><input ${numeric(it.quantity ?? 1, { decimals: 4 })} data-f="quantity"></label>
-      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0)} data-f="unit_price"></label>
+      <label class="item-f"><span>${at('documents.editor.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0, { decimals: 6 })} data-f="unit_price"></label>
       <label class="item-f"><span>${at('documents.editor.col_vat')}</span><input ${numeric(it.tax_rate ?? 19, { decimals: 3 })} data-f="tax_rate"></label>
       <label class="item-f"><span>${at('documents.editor.col_discount')}</span><input ${numeric(it.discount ?? 0, { decimals: 3 })} data-f="discount"></label>
       <div class="line-total">–</div>

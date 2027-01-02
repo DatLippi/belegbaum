@@ -13,7 +13,7 @@
  * A new correction that changes figures of the past needs a check here, a case in `test/fixtures/old-versions` and a line in the document.
  */
 const db = require('./db');
-const { round, calculateTotals, isDiscountExempt, BUSINESS_TZ } = require('./utils');
+const { round, calculateTotals, lineTotal, isDiscountExempt, BUSINESS_TZ } = require('./utils');
 const { ISSUED, NOT_LEGACY, NOT_PROFORMA } = require('./invoiceAmounts');
 const { INVOICE_NO_RATE, EXPENSE_NO_RATE } = require('./companyCurrency');
 const { misbooked } = require('./cashBook');
@@ -30,6 +30,7 @@ const LIMITS = {
   '0.15.0': '0067_mail_failures',
   '0.16.0': '0068_stock_bookings',
   '0.18.0': '0070_turnover_watch',
+  '0.19.0': '0071_unit_price_decimals',
 };
 
 /** Documents named per check; `count` is the full number. */
@@ -142,6 +143,35 @@ async function roundedOnce({ company, before }) {
     const total = Math.abs(now.total - Number(r.total));
     return (total > 0.005 && total < 0.05) || now.tax_breakdown.some((g) => Math.abs(g.tax - round(old.get(g.rate))) > 0.005);
   }).map(({ type, id, number, date }) => ({ type, id, number, date }));
+}
+
+/* --- 0.19.0: unit prices with more than two decimals --- */
+
+/** The item `s` was copied to `ii` and calculated again with the rounded price, so the same item has another amount there. */
+const RECALCULATED = `ii.description=s.description AND ii.quantity=s.quantity AND ii.unit_price=s.unit_price AND ii.discount=s.discount
+  AND ii.deposit_invoice_id IS NULL AND ii.line_total <> s.line_total`;
+
+/**
+ * Issued invoices whose unit price does not give the amount of the line, and credit notes and invoices, drafts too, that differ for this
+ * reason from the invoice or quote they were made from.
+ */
+async function roundedPrice({ company, before }) {
+  const rows = await db.all(
+    `SELECT ${INVOICE}, x.copied, x.items FROM invoices i
+     CROSS JOIN LATERAL (SELECT
+       EXISTS (SELECT 1 FROM invoice_items ii JOIN invoice_items s ON ${RECALCULATED}
+         JOIN invoices o ON o.id=s.invoice_id AND o.company_id=i.company_id WHERE ii.invoice_id=i.id AND o.id=i.credit_for_invoice_id)
+       OR EXISTS (SELECT 1 FROM invoice_items ii JOIN quote_items s ON ${RECALCULATED}
+         JOIN quotes q ON q.id=s.quote_id AND q.company_id=i.company_id WHERE ii.invoice_id=i.id AND q.converted_invoice_id=i.id) AS copied,
+       (SELECT json_agg(json_build_object('quantity', ii.quantity, 'unit_price', ii.unit_price, 'discount', ii.discount, 'line_total', ii.line_total))
+         FROM invoice_items ii WHERE ii.invoice_id=i.id AND ${ISSUED}
+           AND ii.line_total <> ROUND(ii.quantity * ii.unit_price * (1 - ii.discount / 100), 2)) AS items) x
+     WHERE i.company_id=? AND i.created_at < ?::timestamp AND i.status <> 'cancelled' AND ${NOT_LEGACY} AND (x.copied OR x.items IS NOT NULL)
+     ORDER BY i.invoice_date, i.id`,
+    company.id, before
+  );
+  // Half a cent is rounded differently in the database: only what the program itself calculates differently counts
+  return rows.filter((r) => r.copied || r.items.some((it) => lineTotal(it) !== Number(it.line_total))).map(({ type, id, number, date }) => ({ type, id, number, date }));
 }
 
 /* --- The checks --- */
@@ -538,6 +568,10 @@ const CHECKS = [
        ORDER BY i.invoice_date, i.id`,
       company.id, before, before
     ) : []),
+  },
+  {
+    id: 'unit_price', fixed: '0.19.0', modules: ['invoices'], reports: ['invoice', 'vat', 'vat_return'], tax: true,
+    find: roundedPrice,
   },
 ];
 

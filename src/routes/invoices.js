@@ -5,7 +5,7 @@ const { contentDisposition } = require('../http');
 const db = require('../db');
 const docs = require('../documents');
 const { listForSource } = require('../orderDocuments');
-const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, openAmount, businessToday, isIsoDate } = require('../utils');
+const { log, deriveInvoiceStatus, assertPeriodOpen, nextNumber, openAmount, businessToday, isIsoDate, withBilledPrices } = require('../utils');
 const { parsePagination, fetchPage } = require('../pagination');
 const { generateInvoicePdf } = require('../pdfService');
 const { BUILTIN, getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate } = require('../mailer');
@@ -523,7 +523,7 @@ router.post('/:id/credit', async (req, res) => {
     discount: inv.discount,
     is_amount_discount: inv.is_amount_discount,
     credit_for_invoice_id: inv.id,
-    items: inv.items.map((it) => ({
+    items: withBilledPrices(inv.items.map((it) => ({
       product_id: it.product_id,
       description: it.description,
       quantity: it.quantity,
@@ -533,7 +533,8 @@ router.post('/:id/credit', async (req, res) => {
       // Deduction lines of a final invoice are kept as such (discount base as in the original)
       deposit_invoice_id: it.deposit_invoice_id || null,
       discount_exempt: it.discount_exempt,
-    })).concat(docs.discountCreditLines(req.company, inv)),
+      line_total: it.line_total,
+    }))).concat(docs.discountCreditLines(req.company, inv)),
   }, { keepDepositLines: true });
   await log(req.company.id, req.user.id, 'invoice', credit.id, 'created', `Gutschrift ${credit.number} zu ${inv.number}`);
   await archive.archiveDocument(req.company, 'invoice', credit, req.user.id).catch((e) => console.error('GoBD archiving:', e.message));

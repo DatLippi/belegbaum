@@ -1,5 +1,5 @@
 // UI helpers: formatting, badges, toasts, modals.
-import { at, fmtDate, fmtMoney, fmtNumber } from './i18n/admin.js';
+import { at, fmtDate, fmtMoney, fmtNumber, fmtUnitPrice } from './i18n/admin.js';
 import './i18n/locales/common.js';
 import { fieldValue } from './numberText.js';
 
@@ -77,6 +77,11 @@ export function icon(name, label) {
 // Formatting follows the user's language (i18n/admin.js); unchanged in German.
 export function money(n, currency = 'EUR') {
   return fmtMoney(n, currency);
+}
+
+/** For unit prices: with two decimals, 1,000 × 0.125 would not give the amount next to it. */
+export function unitPrice(n, currency = 'EUR') {
+  return fmtUnitPrice(n, currency);
 }
 
 export function number(n, digits = 2) {

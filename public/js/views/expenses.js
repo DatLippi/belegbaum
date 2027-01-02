@@ -1,5 +1,5 @@
 import { api, downloadFile } from '../api.js';
-import { $, $$, money, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon, METHOD_LABEL } from '../ui.js';
+import { $, $$, money, unitPrice, date, toast, openModal, confirmDialog, formToObject, emptyState, html, todayIso, icon, METHOD_LABEL } from '../ui.js';
 import { checkForm, checkNumbers, numberOf, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
@@ -255,7 +255,7 @@ function einvoiceDetails(inv) {
     </table>
     ${inv.lines.length ? html`<div class="table-wrap mt-16"><table>
       <thead><tr><th>${at('expenses.details.col.position')}</th><th class="num">${at('common.field.quantity')}</th><th class="num">${at('expenses.details.col.unit_price')}</th><th class="num">${at('expenses.details.col.vat')}</th><th class="num">${at('expenses.details.col.net')}</th></tr></thead>
-      <tbody>${inv.lines.slice(0, 50).map((l) => html`<tr><td>${l.description}</td><td class="num">${l.quantity}</td><td class="num">${money(l.unit_price, c)}</td><td class="num">${l.tax_category} ${l.tax_rate} %</td><td class="num">${money(l.net_amount, c)}</td></tr>`)}</tbody>
+      <tbody>${inv.lines.slice(0, 50).map((l) => html`<tr><td>${l.description}</td><td class="num">${l.quantity}</td><td class="num">${unitPrice(l.unit_price, c)}</td><td class="num">${l.tax_category} ${l.tax_rate} %</td><td class="num">${money(l.net_amount, c)}</td></tr>`)}</tbody>
     </table></div>` : ''}
     ${inv.warnings.length ? html`<ul id="einvoice-warnings" class="mt-16">${inv.warnings.map((w) => html`<li style="color:var(--warning)">${w}</li>`)}</ul>` : ''}`;
 }

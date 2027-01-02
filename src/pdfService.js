@@ -2,7 +2,7 @@
 
 const { buildPdfBuffer, isHexColor, isDesign, DEFAULT_DESIGN } = require('./pdf');
 const { assertOriginalHere } = require('./legacyInvoices');
-const { calculateTotals, openAmount } = require('./utils');
+const { calculateTotals, openAmount, withBilledPrices } = require('./utils');
 const { discountOffer } = require('./cashDiscount');
 const { serviceDates } = require('./serviceDate');
 const { girocode } = require('./girocode');
@@ -113,7 +113,7 @@ function toDocShape(record, kind) {
           : openAmount(record),
     items: record.items || [],
     // Tax per rate (only for the breakdown in the totals block when there are several rates)
-    tax_breakdown: calculateTotals(record.items || [], record.discount, record.is_amount_discount).tax_breakdown,
+    tax_breakdown: calculateTotals(withBilledPrices(record.items), record.discount, record.is_amount_discount).tax_breakdown,
   };
 }
 

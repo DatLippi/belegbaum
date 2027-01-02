@@ -143,6 +143,7 @@ function createContext(pdf, doc, { company, client, items, logo, accent: accentO
     quantity: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 4 }),
     percent: (n) => (Number(n) || 0).toLocaleString(numLocale, { maximumFractionDigits: 3 }), // stored with three decimals
     num: (n) => (Number(n) || 0).toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    unitPrice: (n) => (Number(n) || 0).toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 6 }),
     dfmt: (d) => {
       if (!d) return '';
       const [y, m, day] = String(d).slice(0, 10).split('-');
@@ -422,7 +423,7 @@ function drawItems(ctx) {
         fitLine(pdf, String(i + 1), cols.pos, y, cols.desc - cols.pos - 4, 'left');
         fitLine(pdf, ctx.quantity(it.quantity), cols.qty, y, qtyWidth);
         if (!noPrices) {
-          fitLine(pdf, num(it.unit_price), cols.price, y, 60);
+          fitLine(pdf, ctx.unitPrice(it.unit_price), cols.price, y, 60);
           if (!noVat) fitLine(pdf, `${ctx.percent(it.tax_rate)}%`, cols.tax, y, 40);
           fitLine(pdf, num(it.line_total), cols.total, y, 58);
         }

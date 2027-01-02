@@ -1,6 +1,6 @@
 import { withoutRateText } from '../currency.js';
 import { api } from '../api.js';
-import { $, $$, money, date, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
+import { $, $$, money, unitPrice, date, statusBadge, legacyBadge, toast, openModal, confirmDialog, formToObject, emptyState, debounce, qs, html, icon } from '../ui.js';
 import { checkForm, checkNumbers, fieldValue, numeric } from '../numberInput.js';
 import { loadCustomFields, customFieldsHtml, collectCustomFields, mountAttachments } from '../widgets.js';
 import { at } from '../i18n/admin.js';
@@ -81,6 +81,7 @@ export async function openClientModal(client, onSaved, { note = '' } = {}) {
 
 /** Manage client groups: create, change the discount, maintain group prices, delete. */
 async function openGroupsModal(onChanged) {
+  const currency = window.__belegbaum.company?.currency || 'EUR';
   const [groups, products] = await Promise.all([api.get('/client-groups').then((r) => r.data), api.get('/products?limit=500').then((r) => r.data)]);
   openModal({
     title: at('clients.groups.title'),
@@ -149,10 +150,10 @@ async function openGroupsModal(onChanged) {
             const slot = $('#group-prices', body);
             slot.innerHTML = html`<h3 class="mt-16">${at('clients.prices.title')}</h3>
               <table><thead><tr><th>${at('clients.prices.product')}</th><th class="num">${at('clients.prices.list_price')}</th><th class="num">${at('clients.prices.group_price')}</th><th></th></tr></thead>
-              <tbody>${prices.length ? prices.map((p) => html`<tr><td>${p.name}</td><td class="num">${p.standard_price}</td><td class="num">${p.price}</td><td class="right"><button class="btn ghost sm" data-del-p="${p.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('clients.prices.empty')}</td></tr>`}</tbody></table>
+              <tbody>${prices.length ? prices.map((p) => html`<tr><td>${p.name}</td><td class="num">${unitPrice(p.standard_price, currency)}</td><td class="num">${unitPrice(p.price, currency)}</td><td class="right"><button class="btn ghost sm" data-del-p="${p.id}">${icon('trash', at('common.action.delete'))}</button></td></tr>`) : html`<tr><td colspan="4" class="muted">${at('clients.prices.empty')}</td></tr>`}</tbody></table>
               <form id="new-price" class="form-row mt-16">
                 <div class="field"><label>${at('clients.prices.product')}</label><select name="product_id" required>${products.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></div>
-                <div class="field"><label>${at('clients.prices.group_price')}</label><input name="price" ${numeric('')} required></div>
+                <div class="field"><label>${at('clients.prices.group_price')}</label><input name="price" ${numeric('', { decimals: 6 })} required></div>
                 <div class="field" style="align-self:end"><button class="btn primary" type="submit">${at('clients.prices.set')}</button></div>
               </form>`;
             $('#new-price', slot).onsubmit = async (e) => {

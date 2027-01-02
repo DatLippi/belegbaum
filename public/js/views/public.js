@@ -1,5 +1,5 @@
 import { api, downloadPdf } from '../api.js';
-import { html, raw, money, number, date, dateRange, statusBadge, toast, quoteAcceptable, icon } from '../ui.js';
+import { html, raw, money, unitPrice, number, date, dateRange, statusBadge, toast, quoteAcceptable, icon } from '../ui.js';
 import { t, setLocale } from '../i18n.js';
 
 /** Address lines, empty lines are dropped (`html` escapes the values). */
@@ -38,7 +38,7 @@ export async function renderPublicDocument(container, kind, token) {
     (it, i) => html`<tr>
       <td>${i + 1}</td><td>${it.description}</td>
       <td class="num">${number(it.quantity, 2)}</td>
-      <td class="num">${money(it.unit_price, cur)}</td>
+      <td class="num">${unitPrice(it.unit_price, cur)}</td>
       ${noVat ? '' : html`<td class="num">${it.tax_rate}%</td>`}
       <td class="num">${money(it.line_total, cur)}</td></tr>`
   );

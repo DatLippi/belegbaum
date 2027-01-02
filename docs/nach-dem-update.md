@@ -73,6 +73,7 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 | `deposit_credited` | 0.18.0 | Anzahlung trotz Gutschrift ganz von der Schlussrechnung abgezogen | abgezogener Betrag ist höher als die Anzahlung ohne den gutgeschriebenen Teil; genannt wird die Schlussrechnung, auch als Entwurf |
 | `interest_on_fee` | 0.18.0 | Verzugszinsen auch auf die Mahngebühr berechnet | Mahnung mit Zinsen nach einer früheren Mahnung mit Gebühr |
 | `asset_deposit_refund` | 0.18.0 | erstattete Anzahlung für eine verkaufte Anlage in der EÜR bei den normalen Einnahmen abgezogen | bezahlte Gutschriften zu Anzahlungen, deren Schlussrechnung im Anlagenverzeichnis als Verkauf steht |
+| `unit_price` | 0.19.0 | Einzelpreis mit mehr als zwei Nachkommastellen gerundet gespeichert; Gutschriften und Rechnungen aus Angeboten rechneten damit neu | Menge × Einzelpreis ergibt nicht den Betrag der Zeile, oder dieselbe Zeile hat im Folgebeleg einen anderen Betrag |
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.
 
@@ -130,6 +131,8 @@ Bei diesen Fehlern fehlt in den Daten jede Spur, oder sie ist nicht eindeutig. P
 - **Selbst berichtigter Lagerbestand.** Ob du nach einem gelöschten Entwurf oder einem Storno gezählt und den Bestand neu eingetragen hast, ist nicht
   gespeichert, ebenso wenig, seit wann ein Produkt einen Bestand hat. Der Punkt `stock_not_returned` nennt das Produkt dann trotzdem. Stornierst du
   eine Rechnung aus der Zeit, bevor das Produkt einen Bestand hatte, prüf ihn danach: Ihre Menge wird dazugebucht.
+- **Gerundete Preise in Vorlagen und Produkten.** Vor 0.19.0 wurden auch Preise in Produkten, Kundenpreisen und wiederkehrenden Vorlagen auf zwei
+  Nachkommastellen gerundet. Der genaue Preis ist nicht mehr da. Hattest du einen wie 0,125 über die Schnittstelle oder eine Datei angelegt, trag ihn neu ein.
 - **Einträge, die inzwischen gelöscht oder geändert sind.** Geprüft wird, was heute in den Daten steht.
 
 ## Für Mitwirkende
