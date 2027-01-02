@@ -6,6 +6,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+## 0.18.0 – beta (2027-01-02)
+
 ### Before you update
 
 - On a server of your own, an instance with `BELEGBAUM_OFFLINE=0` in its `instanz.env` (created with `--online`) gets access to the internet with this update. Before, the
@@ -13,6 +15,7 @@ Notable changes to Belegbaum. Every version has a tag and a
 - If you added a network to `deploy/instance.compose.yml` by hand for that, undo it before `git pull` (`git checkout deploy/instance.compose.yml`); otherwise
   every instance on the server keeps its access to the internet.
 - If such an instance uses a mail server on the same machine, allow it with `BELEGBAUM_OUTBOUND_ALLOW=<its name>` in `instanz.env`: the server's own public address now counts as internal there.
+- Migration 0070 adds the settings for the turnover warning. It changes no existing data.
 
 ### Added
 
