@@ -44,6 +44,14 @@ Notable changes to Belegbaum. Every version has a tag and a
   with a message and is left out when a quote is converted. Once a deposit has been applied, its credit note can no longer be changed, cancelled or reactivated.
   The advance VAT return counts a credit note for a deposit at the latest with the final invoice, even if it was offset instead of paid out.
   "Check after the update" names the final invoices concerned.
+- **Default interest was also charged on the dunning fee.** From the second reminder on, it was calculated on the open amount including the fee, which made it
+  a few cents too high (€7.62 instead of €7.57 in one case). Now it is charged only on what is open of the invoice itself. A part payment counts towards the invoice
+  first and the fee last, in favour of the client. "Check after the update" names the invoices concerned.
+- **The first dunning notice charged a fee without saying so.** The built-in texts now name every fee that is added, in German and English, and none if the fee is 0 or the
+  invoice lies in a locked period. Your own templates stay as they are; put the new placeholder `{{reminder.fee_text}}` into them for the same sentence. `{{reminder.fee}}`
+  now shows 0.00 where no fee is added.
+- **After a credit note for a deposit, a new deposit was refused.** The credited part now counts as open again for the quote, once the credit note has been issued. A
+  dunning fee on a deposit no longer takes up part of the quote. If the amount has been used for another deposit, the credit note can no longer be cancelled or lowered.
 - **Cash basis report: a refunded deposit for a sold asset stood in the wrong line.** It was deducted from the regular income instead of the proceeds of the sale
   (line 19 of the form); the total income was right. "Check after the update" names the credit notes concerned. Linking such a sale to an asset also respects
   the locked year of the refund.

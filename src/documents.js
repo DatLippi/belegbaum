@@ -214,6 +214,12 @@ async function assertCreditChange(t, companyId, credit, status = null) {
   const inForce = (s) => !['draft', 'cancelled'].includes(s);
   if (status && inForce(status) === inForce(credit.status)) return;
   if (!status && !inForce(credit.status)) return;
+  // The quote first, in the same order as `convertQuoteToInvoice()`: `assertDepositsFitQuote()` needs it afterwards
+  await t.get(
+    'SELECT q.id FROM quotes q JOIN invoices d ON d.deposit_quote_id=q.id AND d.company_id=q.company_id WHERE d.id=? AND d.company_id=? FOR UPDATE OF q',
+    credit.credit_for_invoice_id,
+    companyId
+  );
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', credit.credit_for_invoice_id, companyId);
   if (!inv || !inv.is_deposit) return;
   await assertDepositNotApplied(companyId, inv, t);
@@ -391,6 +397,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       company.id
     );
     await saveItems(t, 'invoice_items', 'invoice_id', id, calc.items);
+    if (existing.invoice_type === 'credit' && netOf(calc) < netOf(existing)) await assertDepositsFitQuote(t, company.id, existing);
     // A cancelled invoice holds no stock
     if (existing.status !== 'cancelled') await stock.bookItems(t, existing, calc.items, oldItems);
     // Derive the status again from payments/due date (e.g. keep paid/partial)
@@ -579,14 +586,13 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     }
     // With deposit invoices: client, currency and tax mode stay, and the quote total (net) must not fall below
     // the deposits already invoiced (otherwise a negative final invoice)
-    const deposits = (await listQuoteDeposits(company.id, id, t)).filter((d) => d.status !== 'cancelled');
-    if (deposits.length) {
+    const deposits = await quoteDeposits(t, company.id, id);
+    if (deposits.count) {
       const changed = (a, b) => b !== undefined && b !== null && b !== '' && String(a) !== String(b);
       if (changed(existing.client_id, data.client_id) || changed(existing.currency, data.currency) || changed(existing.tax_mode, data.tax_mode)) {
         throw badInput('The quote has deposit invoices – client, currency and tax mode can no longer be changed.');
       }
-      const depositNet = deposits.reduce((sum, d) => sum + (Number(d.subtotal) - Number(d.discount_total)), 0);
-      if (round(calc.subtotal - calc.discount_total) < round(depositNet) - 0.005) {
+      if (round(calc.subtotal - calc.discount_total) < deposits.net - 0.005) {
         throw badInput('The quote total must not fall below the deposits already invoiced.');
       }
     }
@@ -655,6 +661,41 @@ async function listQuoteDeposits(companyId, quoteId, q = db) {
 }
 
 /**
+ * How much of a quote its deposits take up: their number without cancelled ones, and their net amount without dunning fees and without
+ * what an issued credit note has given back. A credit note in draft frees nothing yet, nor does one whose amounts cannot be compared
+ * (`creditMismatch()`).
+ */
+async function quoteDeposits(q, companyId, quoteId) {
+  const rows = await q.all("SELECT * FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit AND status <> 'cancelled' ORDER BY id", companyId, quoteId);
+  let net = 0;
+  for (const d of rows) {
+    const credit = await creditNoteFor(q, companyId, d.id);
+    const counts = credit && credit.status !== 'draft' && !creditMismatch(d, credit);
+    net += (await depositRest(q, d, counts ? credit : null)).reduce((s, g) => s + g.net, 0);
+  }
+  return { count: rows.length, net: round(net) };
+}
+
+/** Net amount of a quote that is still available for deposits. */
+const depositRemaining = async (companyId, quote, q = db) => round(Math.max(0, netOf(quote) - (await quoteDeposits(q, companyId, quote.id)).net));
+
+/**
+ * After a credit note for a deposit was cancelled or lowered, or a cancelled deposit reactivated: the deposits must still fit into the
+ * quote, because the amount may have been used for another deposit in the meantime. Otherwise the final invoice would be negative.
+ * @param {any} t transaction in which the document has been changed
+ * @param {number} companyId
+ * @param {any} doc the deposit or its credit note
+ */
+async function assertDepositsFitQuote(t, companyId, doc) {
+  const deposit = doc.credit_for_invoice_id ? await t.get('SELECT * FROM invoices WHERE id=? AND company_id=?', doc.credit_for_invoice_id, companyId) : doc;
+  if (!deposit || !deposit.is_deposit || !deposit.deposit_quote_id) return;
+  const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=? FOR UPDATE', deposit.deposit_quote_id, companyId);
+  if (!quote || quote.converted_invoice_id) return;
+  if ((await quoteDeposits(t, companyId, quote.id)).net <= netOf(quote) + 0.005) return;
+  throw httpError(409, `The deposits for quote ${quote.number} would then exceed its net amount. Cancel or credit another deposit first.`);
+}
+
+/**
  * Creates a deposit invoice for a quote: `{ percent }` or `{ amount }` (net).
  * With several tax rates there is one proportional item per rate. The quote stays unchanged.
  */
@@ -680,9 +721,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
     const quoteNet = round(calc.subtotal - calc.discount_total);
     if (quoteNet <= 0) throw httpError(400, 'The quote has no positive net amount.');
 
-    const existing = (await listQuoteDeposits(company.id, quote.id, t)).filter((d) => d.status !== 'cancelled');
-    const already = round(existing.reduce((sum, d) => sum + netOf(d), 0));
-    const remaining = round(quoteNet - already);
+    const remaining = round(quoteNet - (await quoteDeposits(t, company.id, quote.id)).net);
     const net = hasPercent ? round((quoteNet * value) / 100) : round(value);
     if (net <= 0) throw httpError(400, 'The deposit amount is too small.');
     if (net > remaining + 0.005) {
@@ -1153,6 +1192,8 @@ module.exports = {
   releaseDeposits,
   deleteDraftInvoice,
   listQuoteDeposits,
+  depositRemaining,
+  assertDepositsFitQuote,
   availableDeposits,
   assertDepositNotApplied,
   assertCreditChange,

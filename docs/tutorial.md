@@ -189,7 +189,8 @@ und – nur bei Entwürfen – Löschen.
    wählst du „Weitere“ → „Als angenommen markieren“.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
    „Weitere“ legst du stattdessen eine Anzahlungsrechnung an. Verschickte Anzahlungen zieht die Schlussrechnung ab. Hast du
-   einen Teil gutgeschrieben, zieht sie nur den Rest ab.
+   einen Teil gutgeschrieben, zieht sie nur den Rest ab. Für den gutgeschriebenen Teil kannst du eine neue Anzahlung stellen, sobald
+   die Gutschrift verschickt ist.
 4. **Auftrag bestätigen.** Im Angebot „Weitere“ → „Auftragsbestätigung erstellen“. Ist das Angebot noch offen, fragt
    Belegbaum nach und markiert es zuerst als angenommen. Positionen und Preise kommen aus dem Angebot; Liefertermin und
    Texte ergänzt du im Entwurf. Dann „Ausstellen“ und das PDF an den Kunden schicken.
@@ -239,7 +240,9 @@ Darf dein Kunde bei schneller Zahlung etwas abziehen? Das regelt der [Abschnitt 
    Betrag und nächster Stufe. Vorher prüfen, ob nicht schon gezahlt wurde (Bankabgleich).
    Eine ausgestellte Gutschrift zieht Belegbaum ab: Gemahnt wird nur der Rest, bei voller Gutschrift gar nichts.
 2. **Mahnstufen festlegen.** Reiter „Mahnstufen“: nach wie vielen Tagen erinnert oder gemahnt wird, Gebühr, Text und
-   Verzugszinsen. Die Gebühr kommt in voller Höhe auf die Rechnung; ein Rabatt auf die ganze Rechnung mindert sie nicht.
+   Verzugszinsen. Die Gebühr kommt in voller Höhe auf die Rechnung; ein Rabatt auf die ganze Rechnung mindert sie nicht. Die
+   mitgelieferten Texte nennen sie. Liegt die Rechnung in einem gesperrten Zeitraum, fällt keine Gebühr an. Zinsen berechnet
+   Belegbaum nur auf die offene Rechnung, nicht auf die Gebühr. Eine Teilzahlung zählt zuerst für die Rechnung, dann für die Gebühr.
 3. **Mahnlauf starten.** „Mahnlauf starten“ nennt die Anzahl, verschickt nach deinem Ja alle fälligen Mahnungen auf
    einmal und vermerkt sie in der Historie. Ist in den Einstellungen der automatische Mahnlauf an, läuft er täglich von selbst.
 

@@ -282,6 +282,11 @@ export const exceptions = [
   },
 
   {
+    files: ['src/dunning.js'],
+    words: ['im'],
+    reason: 'web address of the official source for § 367 BGB',
+  },
+  {
     files: ['src/taxMode.js', 'src/turnover.js', 'src/cashBasis.js', 'src/vatReturn.js', 'public/js/views/settings.js', 'public/js/views/reports.js'],
     words: ['im', 'ustg', 'schreiben', 'umsatzsteuer', 'kleinunternehmer'],
     reason: 'web addresses of the official sources for § 19 UStG',

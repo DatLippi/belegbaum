@@ -149,6 +149,66 @@ test('a dunning fee added after a full credit note is not demanded', opts, async
   assert.deepEqual(await due('preview'), { [partly.id]: 605 });
 });
 
+test('default interest is charged on the open principal only, in preview and mail alike', opts, async () => {
+  const { addFee } = require('../../src/dunning');
+  await db.run('UPDATE companies SET dunning_interest_rate=11.02 WHERE id=?', companyId);
+  try {
+    const pay = async (inv, amount) => ok(await a.post('/api/payments', { client_id: clientId, invoice_id: inv.id, amount }), 201);
+    const dunned = async () => {
+      const inv = await invoice(1000, -30);
+      await addFee(inv.id, 5);
+      return inv;
+    };
+    // 11.02 % for 30 days. On 1,005.00 it would be 9.10
+    const plain = await dunned();
+    // Paid before the fee: 1,000 - 400 = 600
+    const before = await invoice(1000, -30);
+    await pay(before, 400);
+    await addFee(before.id, 5);
+    // Paid after the fee: 200 count towards the invoice, 800 are left. On 805.00 it would be 7.29
+    const after = await dunned();
+    await pay(after, 200);
+    // The whole invoice is paid, only the fee is open
+    const feeOnly = await dunned();
+    await pay(feeOnly, 1000);
+    // Part of the fee is paid too
+    const partOfFee = await dunned();
+    await pay(partOfFee, 1002);
+    // Two fees
+    const twice = await dunned();
+    await addFee(twice.id, 10);
+    // 400 credited, the fee stays
+    const credited = await dunned();
+    await credit(credited, { net: 400 });
+    // 400 and the fee credited
+    const feeCredited = await dunned();
+    const note = ok(await a.post(`/api/invoices/${feeCredited.id}/credit`, {}), 201);
+    assert.equal(note.total, 1005);
+    ok(await a.put(`/api/invoices/${note.id}`, { items: note.items.map((it) => (it.discount_exempt ? it : { ...it, unit_price: 400 })) }), 200);
+    ok(await a.post(`/api/invoices/${note.id}/status`, { status: 'sent' }), 200);
+
+    const expected = {
+      [plain.id]: [1005, 9.06], [before.id]: [605, 5.43], [after.id]: [805, 7.25], [feeOnly.id]: [5, 0], [partOfFee.id]: [3, 0],
+      [twice.id]: [1015, 9.06], [credited.id]: [605, 5.43], [feeCredited.id]: [600, 5.43],
+    };
+    const preview = ok(await a.get('/api/dunning/preview'), 200);
+    assert.deepEqual(Object.fromEntries(preview.map((x) => [x.invoice.id, [x.invoice.balance, x.interest]])), expected);
+
+    const run = ok(await a.post('/api/dunning/run', {}), 200);
+    // Without a mail server the run stops after a few failures
+    for (const r of run.items) assert.equal(r.interest, expected[r.invoice_id][1]);
+    const rest = preview.filter((x) => !run.items.some((r) => r.invoice_id === x.invoice.id));
+    for (const x of rest) ok(await a.post(`/api/dunning/invoice/${x.invoice.id}`, {}), 200);
+    for (const [id, [, interest]] of Object.entries(expected)) {
+      const { text } = sent.find((m) => String(m.invoice) === id);
+      const named = /Verzugszinsen von ([\d,]+) EUR/.exec(text);
+      assert.equal(named ? Number(named[1].replace(',', '.')) : 0, interest, text);
+    }
+  } finally {
+    await db.run('UPDATE companies SET dunning_interest_rate=9 WHERE id=?', companyId);
+  }
+});
+
 test('foreign currency: deducted in the currency of the invoice, also with the rate of older credit notes', opts, async () => {
   const usd = await invoice(100, -20, { currency: 'USD', exchange_rate: 0.5 });
   const note = await credit(usd, { net: 40 });

@@ -397,6 +397,69 @@ test('of a deposit credited in part, only the rest is deducted, and its credit n
   assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' })).status, 200);
 });
 
+/** What the quote page shows as open for deposits; one cent more must be refused, exactly this must be accepted. */
+async function remaining(quote, expected) {
+  assert.equal((await c.get(`/api/quotes/${quote.id}`)).data.data.deposit_remaining, expected);
+  const over = await c.post(`/api/quotes/${quote.id}/deposit`, { amount: expected + 0.01 });
+  assert.equal(over.status, 400, JSON.stringify(over.data));
+}
+
+test('a deposit credited in full frees its amount for a new one, once the credit note is issued', opts, async () => {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 1000, tax_rate: 19 }]);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 1000 })).data.data;
+  await send(dep.id);
+  await remaining(quote, 0);
+  const credit = await creditFor(dep.id);
+  await remaining(quote, 0);
+  await send(credit.id);
+  await remaining(quote, 1000);
+
+  // Used again: the first credit note can no longer be taken back, otherwise 2,000 of 1,000 would be billed
+  const second = await c.post(`/api/quotes/${quote.id}/deposit`, { percent: 100 });
+  assert.equal(second.status, 201, JSON.stringify(second.data));
+  await remaining(quote, 0);
+  const back = await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' });
+  assert.equal(back.status, 409, JSON.stringify(back.data));
+  assert.ok(back.data.error.includes(quote.number), back.data.error);
+  const lower = await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: credit.items.map((it) => ({ ...it, unit_price: 500 })) });
+  assert.equal(lower.status, 409, JSON.stringify(lower.data));
+  assert.equal((await detail(credit.id)).subtotal, 1000);
+
+  // Without the second deposit it can
+  const id = second.data.data.id;
+  assert.equal((await c.post(`/api/invoices/${id}/status`, { status: 'cancelled' })).status, 200);
+  assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' })).status, 200);
+  await remaining(quote, 0);
+  assert.equal((await c.post(`/api/invoices/${id}/status`, { status: 'sent' })).status, 409, 'a cancelled deposit does not come back either');
+});
+
+test('of a deposit credited in part, only that part is open for a new one; the final invoice adds up', opts, async () => {
+  // 1,200 net: 600 as a deposit (500 at 19 %, 100 at 7 %), of which 250 at 19 % are credited. 1,200 - 350 = 850
+  const quote = await newQuote(MIXED);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 600 })).data.data;
+  await send(dep.id);
+  const credit = await creditFor(dep.id);
+  const items = credit.items.filter((it) => it.tax_rate === 19).map((it) => ({ ...it, unit_price: 250 }));
+  assert.equal((await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items })).data.data.subtotal, 250);
+  await remaining(quote, 600);
+  await send(credit.id);
+  await remaining(quote, 850);
+
+  // A dunning fee on the deposit takes up nothing of the quote
+  await require('../../src/dunning').addFee(dep.id, 5);
+  await remaining(quote, 850);
+  // The quote may shrink to what is billed, no further
+  const shrink = (net) => c.put(`/api/quotes/${quote.id}`, { client_id: client.id, items: [{ description: 'Montage', quantity: 1, unit_price: net, tax_rate: 19 }] });
+  assert.equal((await shrink(349)).status, 400);
+
+  const second = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 850 })).data.data;
+  await send(second.id);
+  await remaining(quote, 0);
+  const conv = await c.post(`/api/quotes/${quote.id}/convert`);
+  assert.equal(conv.status, 200, JSON.stringify(conv.data));
+  assert.equal(conv.data.data.subtotal, 0, 'everything has been billed with the deposits');
+});
+
 test('a credit note in another currency or tax mode than its deposit stops the deduction', opts, async () => {
   for (const change of [{ currency: 'USD', exchange_rate: 0.9 }, { tax_mode: 'reverse_charge' }]) {
     const { quote, dep } = await sentDeposit();

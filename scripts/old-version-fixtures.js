@@ -134,6 +134,12 @@ class Business {
     await this.post(`/dunning/invoice/${inv.id}`, {});
   }
 
+  /** A second level after `dun()`, without a fee of its own. */
+  async dunAgain(inv) {
+    await this.put('/dunning/levels', { levels: [{ level: 1, days_after_due: 1, fee: 5 }, { level: 2, days_after_due: 20, fee: 0 }] });
+    await this.post(`/dunning/invoice/${inv.id}`, {});
+  }
+
   importCsv(kind, csv) { return this.post(`/import/${kind}`, { csv }); }
 
   async reports() {

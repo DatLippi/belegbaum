@@ -110,8 +110,12 @@ listet überfällige Rechnungen auf und verschickt Mahnungen per E-Mail. Dafür 
 
 ### Worauf du achten musst
 
-- **Die Gebühr der 1. Mahnung steht nicht im Standardtext.** Belegbaum schlägt die 5 € trotzdem auf die Rechnung auf. Setz sie auf
-  0 oder nenn sie in einer eigenen Vorlage mit dem Platzhalter `{{reminder.fee}}`.
+- **Eigene Vorlagen müssen die Gebühr selbst nennen.** Belegbaum schlägt sie auf die Rechnung auf, sobald die Mahnung zugestellt ist.
+  Die mitgelieferten Texte sagen das dazu. In deine eigene Vorlage gehört dafür der Platzhalter `{{reminder.fee_text}}`. Er setzt den
+  ganzen Satz ein und bleibt leer, wenn keine Gebühr anfällt.
+- **Zinsen gibt es nur auf die Rechnung, nicht auf die Gebühr.** Zahlt der Kunde einen Teil, zählt das Geld zuerst für die Rechnung und
+  zuletzt für die Gebühr. Nach [§ 367 BGB](https://www.gesetze-im-internet.de/bgb/__367.html) dürftest du es zuerst auf die Kosten
+  anrechnen. Belegbaum rechnet hier zugunsten des Kunden.
 - **Zinsen zählen ab der Fälligkeit, nicht ab dem Verzug.** Der Zinssatz ist ab Werk 0. Trag nur einen ein, wenn du mit deinen
   Kunden ein festes Zahlungsdatum vereinbart hast. Sonst wird der Betrag zu hoch.
 - **Gebühren und Zinssatz gelten für alle Kunden.** Belegbaum unterscheidet nicht zwischen Firmen und Verbrauchern, wechselt den

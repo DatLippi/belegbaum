@@ -516,6 +516,16 @@ const CHECKS = [
         AND deducted.sum > d.subtotal - d.discount_total - (cn.subtotal - cn.discount_total) - fee.sum + 0.005)`),
   },
   {
+    // The fee of an earlier reminder was part of the amount on which the next one charged interest
+    id: 'interest_on_fee', fixed: '0.18.0', modules: ['invoices'], reports: ['dunning'],
+    find: ({ company, before }) => db.all(
+      `SELECT ${INVOICE} FROM invoices i WHERE i.company_id=? AND EXISTS (SELECT 1 FROM invoice_reminders r JOIN invoice_reminders f ON f.invoice_id=r.invoice_id AND f.id < r.id AND f.fee > 0
+         WHERE r.invoice_id=i.id AND r.level > 0 AND r.interest > 0 AND r.status NOT IN ('failed','duplicate') AND r.sent_at < ?::timestamp)
+       ORDER BY i.invoice_date, i.id`,
+      company.id, before
+    ),
+  },
+  {
     // Without the asset register the report knows no sales of assets. The chain says whether the sale was linked before the correction;
     // a sale linked later was never in the wrong line
     id: 'asset_deposit_refund', fixed: '0.18.0', modules: ['invoices', 'payments'], reports: ['cash_basis'], tax: true, setting: 'cash_basis_report',

@@ -32,21 +32,21 @@ const DEFAULT_TEMPLATES = {
     subject: 'Zahlungserinnerung zu Rechnung {{invoice.number}}',
     body:
       'Guten Tag {{client.name}},\n\n' +
-      'sicher haben Sie die Rechnung {{invoice.number}} über {{invoice.balance}} nur übersehen. Wir bitten um Ausgleich bis zum {{new_due_date}}.\n\n' +
+      'sicher haben Sie die Rechnung {{invoice.number}} über {{invoice.balance}} nur übersehen.{{reminder.fee_text}} Wir bitten um Ausgleich bis zum {{new_due_date}}.\n\n' +
       'Mit freundlichen Grüßen\n{{company.name}}',
   },
   reminder2: {
     subject: '1. Mahnung zu Rechnung {{invoice.number}}',
     body:
       'Guten Tag {{client.name}},\n\n' +
-      'trotz Zahlungserinnerung ist die Rechnung {{invoice.number}} über {{invoice.balance}} noch offen.{{reminder.interest_text}} Wir bitten um Zahlung bis zum {{new_due_date}}.\n\n' +
+      'trotz Zahlungserinnerung ist die Rechnung {{invoice.number}} über {{invoice.balance}} noch offen.{{reminder.fee_text}}{{reminder.interest_text}} Wir bitten um Zahlung bis zum {{new_due_date}}.\n\n' +
       'Mit freundlichen Grüßen\n{{company.name}}',
   },
   reminder3: {
     subject: '2. Mahnung zu Rechnung {{invoice.number}}',
     body:
       'Guten Tag {{client.name}},\n\n' +
-      'die Rechnung {{invoice.number}} über {{invoice.balance}} ist weiterhin offen. Es fällt eine Mahngebühr von {{reminder.fee}} an.{{reminder.interest_text}} Bitte zahlen Sie bis zum {{new_due_date}}.\n\n' +
+      'die Rechnung {{invoice.number}} über {{invoice.balance}} ist weiterhin offen.{{reminder.fee_text}}{{reminder.interest_text}} Bitte zahlen Sie bis zum {{new_due_date}}.\n\n' +
       'Mit freundlichen Grüßen\n{{company.name}}',
   },
   reminder_before: {
@@ -98,21 +98,21 @@ const DEFAULT_TEMPLATES_EN = {
     subject: 'Payment reminder for invoice {{invoice.number}}',
     body:
       'Hello {{client.name}},\n\n' +
-      'invoice {{invoice.number}} for {{invoice.balance}} may simply have slipped through. Please settle it by {{new_due_date}}.\n\n' +
+      'invoice {{invoice.number}} for {{invoice.balance}} may simply have slipped through.{{reminder.fee_text}} Please settle it by {{new_due_date}}.\n\n' +
       'Kind regards\n{{company.name}}',
   },
   reminder2: {
     subject: 'First dunning notice for invoice {{invoice.number}}',
     body:
       'Hello {{client.name}},\n\n' +
-      'despite our payment reminder, invoice {{invoice.number}} for {{invoice.balance}} is still unpaid.{{reminder.interest_text}} Please pay by {{new_due_date}}.\n\n' +
+      'despite our payment reminder, invoice {{invoice.number}} for {{invoice.balance}} is still unpaid.{{reminder.fee_text}}{{reminder.interest_text}} Please pay by {{new_due_date}}.\n\n' +
       'Kind regards\n{{company.name}}',
   },
   reminder3: {
     subject: 'Second dunning notice for invoice {{invoice.number}}',
     body:
       'Hello {{client.name}},\n\n' +
-      'invoice {{invoice.number}} for {{invoice.balance}} is still unpaid. A dunning fee of {{reminder.fee}} applies.{{reminder.interest_text}} Please pay by {{new_due_date}}.\n\n' +
+      'invoice {{invoice.number}} for {{invoice.balance}} is still unpaid.{{reminder.fee_text}}{{reminder.interest_text}} Please pay by {{new_due_date}}.\n\n' +
       'Kind regards\n{{company.name}}',
   },
   reminder_before: {
