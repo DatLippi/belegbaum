@@ -45,6 +45,11 @@ const refused = (res, status, pattern) => {
 };
 const input = (extra = {}) => ({ name: 'Notebook', kind: 'office', method: 'linear', acquired_on: '2025-01-15', cost: 1200, useful_life: 3, ...extra });
 const expense = async (body) => ok(await a.post('/api/expenses', { amount: 1428, tax_amount: 228, category: 'Bürobedarf', expense_date: '2025-01-15', payment_date: '2025-01-15', ...body }), 201);
+const creditOf = async (id) => {
+  const credit = ok(await a.post(`/api/invoices/${id}/credit`, {}), 201);
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  return credit;
+};
 const report = async (year) => ok(await a.get(`/api/reports/cash-basis?year=${year}`));
 const amounts = (rows) => Object.fromEntries(rows.map((r) => [r.code, r.amount]));
 
@@ -166,7 +171,15 @@ test('sale: credit note and deposit follow the invoice, a draft is refused', opt
   const income = amounts((await report(2026)).income);
   assert.equal(income[102], 1000);
   assert.equal(income[112], before[112]);
-  await db.run('UPDATE invoices SET deposit_applied_to=NULL, credit_for_invoice_id=? WHERE id=?', inv.id, other.id);
+  // The deposit was credited and paid back
+  await db.run('UPDATE invoices SET deposit_applied_to=NULL WHERE id=?', other.id);
+  await pay((await creditOf(other.id)).id, 595);
+  await db.run('UPDATE invoices SET deposit_applied_to=? WHERE id=?', inv.id, other.id);
+  const refunded = amounts((await report(2026)).income);
+  assert.deepEqual([refunded[102], refunded[112]], [500, before[112]]);
+  const credited = ok(await a.post('/api/invoices', { client_id: client, status: 'sent', invoice_date: '2026-04-01', items }), 201);
+  await pay(credited.id, 595);
+  await db.run('UPDATE invoices SET credit_for_invoice_id=? WHERE id=?', inv.id, credited.id);
   assert.equal(amounts((await report(2026)).income)[102], 1000);
   ok(await a.del(`/api/assets/${asset.id}`));
 });
@@ -235,6 +248,14 @@ test('conflict check and log: the earlier values stay readable in the chain', op
 test('period lock: a locked year keeps its figures, later years and names stay open', opts, async () => {
   const e = await expense({});
   const old = ok(await a.post('/api/assets', input({ expense_id: e.id })), 201);
+  // Only the refund of the deposit lies in the locked year
+  const items = [{ description: 'Kamera gebraucht', quantity: 1, unit_price: 500, tax_rate: 19 }];
+  const invoice = async () => ok(await a.post('/api/invoices', { client_id: client, status: 'sent', invoice_date: '2026-01-20', items }), 201);
+  const [deposit, final] = [await invoice(), await invoice()];
+  const credit = await creditOf(deposit.id);
+  ok(await a.post('/api/payments', { client_id: client, invoice_id: credit.id, amount: 595, payment_date: '2025-12-20' }), 201);
+  await db.run('UPDATE invoices SET deposit_applied_to=? WHERE id=?', final.id, deposit.id);
+  const camera = ok(await a.post('/api/assets', input({ name: 'Kamera', acquired_on: '2026-01-10' })), 201);
   ok(await a.put('/api/settings/company', { lock_date: '2025-12-31' }));
   const before = await report(2025);
   refused(await a.put(`/api/assets/${old.id}`, { useful_life: 4 }), 423);
@@ -244,6 +265,7 @@ test('period lock: a locked year keeps its figures, later years and names stay o
   refused(await a.del(`/api/assets/${old.id}`), 423);
   refused(await a.post('/api/assets', input({ name: 'Nachgetragen' })), 423);
   refused(await a.post('/api/assets', input({ name: 'Damals gegangen', disposed_on: '2025-06-01', disposal_kind: 'scrapped' })), 423);
+  refused(await a.put(`/api/assets/${camera.id}`, { disposed_on: '2026-02-01', disposal_kind: 'sold', disposal_invoice_id: final.id }), 423);
   // What only concerns open years
   ok(await a.put(`/api/assets/${old.id}`, { name: 'Notebook Büro', notes: 'Seriennummer 1' }));
   ok(await a.put(`/api/assets/${old.id}`, { disposed_on: '2026-02-01', disposal_kind: 'scrapped' }));

@@ -23,7 +23,7 @@
  * so the warning comes rather too early than too late.
  */
 const db = require('./db');
-const { paymentParts, saysVat, loadPayments } = require('./cashBasis');
+const { belongsToSale, paymentParts, saysVat, loadPayments } = require('./cashBasis');
 const { FEE } = require('./taxReport');
 const { isSmallBusiness, decisiveDate, isAbroad } = require('./taxMode');
 const { atRate, isForeign, rateMissing } = require('./companyCurrency');
@@ -48,8 +48,7 @@ function countedAmount(company, payment, before, sales = new Set()) {
   const { invoice, items } = payment;
   const paid = Number(payment.amount);
   if (!invoice) return { amount: round(paid), unassigned: true };
-  // A deposit for the sale and a credit note for either belong to it
-  if ([invoice.id, invoice.deposit_applied_to, invoice.credit_for_invoice_id, invoice.credited_deposit_applied_to].some((id) => id && sales.has(id))) return { amount: 0 };
+  if (belongsToSale(invoice, sales)) return { amount: 0 };
   const after = { paid: round(before.paid + paid), discount: round(before.discount + Number(payment.cash_discount || 0)) };
   if (!saysVat(invoice)) {
     const factor = (invoice.invoice_type === 'credit' ? -1 : 1) * Number(invoice.exchange_rate);

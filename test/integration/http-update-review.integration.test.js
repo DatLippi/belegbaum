@@ -200,6 +200,27 @@ test('a bank transaction that was set to "ignore" is settled, whichever of the t
   assert.deepEqual([await named('bank_date'), await named('bank_amount')], [[], []]);
 });
 
+test('a sale linked to its asset only after the update was never in the wrong line', opts, async (t) => {
+  const fixture = await install('0.12.0');
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(`${fixture.day}T12:00:00Z`) });
+  await db.migrate({ logger: { log: () => {} } });
+  const { id } = fixture.companies.find((x) => x.name === 'Deposit for a sold asset paid back');
+  const company = await db.get('SELECT * FROM companies WHERE id=?', id);
+  const named = async () => (await review.updateReview(company, () => true)).points.some((p) => p.id === 'asset_deposit_refund');
+  assert.equal(await named(), true);
+  const assets = require('../../src/assets');
+  const [asset] = await assets.load(id);
+  const sale = { disposed_on: asset.disposed_on, disposal_kind: 'sold', disposal_invoice_id: asset.disposal_invoice_id };
+  await assets.update(id, null, asset.id, { disposed_on: null });
+  assert.equal(await named(), false, 'no longer sold');
+  await assets.update(id, null, asset.id, sale);
+  assert.equal(await named(), true, 'linked before the update as well');
+  await assets.remove(id, null, asset.id);
+  const later = await assets.create(id, null, { name: 'Kamera', kind: 'office', method: 'linear', acquired_on: '2025-01-15', cost: 1200, useful_life: 3 });
+  await assets.update(id, null, later.id, sale);
+  assert.equal(await named(), false);
+});
+
 test('a new installation and a new company see nothing, whatever they record', opts, async () => {
   await require('../helpers/testDb').reset();
   await seedUser({ email: 'neu@test.de', companyName: 'Neu GmbH' });

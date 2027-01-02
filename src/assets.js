@@ -267,10 +267,11 @@ async function effect(t, companyId, asset) {
   const expense = asset.expense_id && await t.get('SELECT * FROM expenses WHERE id=? AND company_id=?', asset.expense_id, companyId);
   if (expense && paidOn(expense)) add(yearOf(paidOn(expense)), ['expense', expense.id, asset.cost]);
   if (asset.disposal_invoice_id) {
-    // Also its deposits and credit notes, as in src/cashBasis.js
+    // Also its deposits and the credit notes for either, as belongsToSale() in src/cashBasis.js
     const paid = await t.all(
       `SELECT DISTINCT to_char(p.payment_date, 'YYYY') AS y FROM payments p JOIN invoices i ON i.id=p.invoice_id AND i.company_id=p.company_id
-       WHERE p.company_id=? AND ? IN (i.id, i.deposit_applied_to, i.credit_for_invoice_id) ORDER BY 1`,
+       LEFT JOIN invoices o ON o.id=i.credit_for_invoice_id AND o.company_id=i.company_id
+       WHERE p.company_id=? AND ? IN (i.id, i.deposit_applied_to, i.credit_for_invoice_id, o.deposit_applied_to) ORDER BY 1`,
       companyId, asset.disposal_invoice_id
     );
     for (const p of paid) add(Number(p.y), ['invoice', asset.disposal_invoice_id]);

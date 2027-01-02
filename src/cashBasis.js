@@ -132,6 +132,10 @@ function incomeEntries(company, payment, before = { paid: 0, discount: 0 }) {
   }).filter((e) => e.amount);
 }
 
+/** Whether an invoice belongs to the sale of an asset: the invoice of the sale, a deposit for it, or a credit note for either. `sales`: IDs of the invoices of sales. */
+const belongsToSale = (invoice, sales) =>
+  [invoice.id, invoice.deposit_applied_to, invoice.credit_for_invoice_id, invoice.credited_deposit_applied_to].some((id) => id && sales.has(id));
+
 /** A sale of assets: everything except the VAT belongs in the line for sold assets. */
 function saleEntries(entries) {
   if (entries.some((e) => e.code === 'unassigned')) return entries;
@@ -220,8 +224,7 @@ function buildReport(company, year, { payments, expenses, assets = [], legacy = 
       skipped.push({ type: 'payment', id: p.id, number: doc.number, reason: 'currency' });
       continue;
     }
-    // A deposit or credit note belongs to the sale as well
-    const sold = p.invoice && [id, p.invoice.deposit_applied_to, p.invoice.credit_for_invoice_id].some((x) => x && sales.has(x));
+    const sold = p.invoice && belongsToSale(p.invoice, sales);
     const received = incomeEntries(company, { ...p, amount: Number(p.amount) }, before);
     for (const e of sold ? saleEntries(received) : received) entries.push({ ...doc, ...e });
   }
@@ -352,4 +355,4 @@ async function cashBasis(company, year) {
   return { ...buildReport(company, year, { payments, expenses, assets, legacy: { count: legacy.count, total: Number(legacy.total) } }), asset_register: !!company.asset_register };
 }
 
-module.exports = { FORMS, assetEntries, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, loadPayments, paymentParts, saysVat };
+module.exports = { FORMS, assetEntries, belongsToSale, CATEGORY_CODE, INCOME_CODES, EXPENSE_CODES, buildReport, cashBasis, expenseEntries, expenseYear, incomeEntries, loadPayments, paymentParts, saysVat };
