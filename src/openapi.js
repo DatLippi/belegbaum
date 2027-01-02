@@ -371,7 +371,7 @@ const schemas = {
           deposit_quote_number: { type: 'string', nullable: true, readOnly: true },
           deposit_applied_to: { type: 'integer', nullable: true, readOnly: true, description: 'Final invoice to which the deposit was applied' },
           deposit_applied_to_number: { type: 'string', nullable: true, readOnly: true },
-          credit_note_number: { type: 'string', nullable: true, readOnly: true, description: 'Only GET /api/invoices/{id} for deposits: credit note for it (drafts too); such a deposit cannot be applied' },
+          credit_note_number: { type: 'string', nullable: true, readOnly: true, description: 'Only GET /api/invoices/{id} for deposits: credit note for it (drafts too)' },
           applied_deposits: {
             type: 'array',
             readOnly: true,
@@ -404,7 +404,7 @@ const schemas = {
       total: { type: 'number' },
       deposit_applied_to: { type: 'integer', nullable: true },
       deposit_applied_to_number: { type: 'string', nullable: true },
-      credit_note_number: { type: 'string', nullable: true, description: 'Only in the quote: credit note for the deposit (drafts too); such a deposit cannot be applied' },
+      credit_note_number: { type: 'string', nullable: true, description: 'Only in the quote and in `available_deposits`: credit note for the deposit (drafts too). Applying the deposit deducts only the rest' },
     },
   },
   QuoteInput: {
@@ -2031,7 +2031,7 @@ paths['/api/invoices/{id}/apply-deposits'] = {
     summary: 'Apply deposit invoices to a draft final invoice',
     description:
       'Appends one deduction line per deposit and tax rate (quantity −1, positive unit price, EN16931 BR-27) and sets ' +
-      '`deposit_applied_to`. Only sent deposits of the same client that are neither cancelled nor already applied and have no credit note.',
+      '`deposit_applied_to`. Only sent deposits of the same client that are neither cancelled nor already applied. What a credit note has given back is not deducted; a deposit credited in full, or with a credit note in draft, is refused.',
     parameters: [p('id')],
     requestBody: jsonBody(
       { type: 'object', required: ['deposit_ids'], properties: { deposit_ids: { type: 'array', items: { type: 'integer' } } } },
@@ -2118,8 +2118,8 @@ paths['/api/quotes/{id}/convert'] = {
     tags: ['Quotes'],
     summary: 'Convert into an invoice',
     description:
-      'Deposit invoices of the quote that were sent, not yet applied and have no credit note are applied as deduction lines. ' +
-      'The response also has `deposits_applied`, `deposits_skipped` (drafts, and deposits with `credit_note_number`) and, where applicable, `notice`.',
+      'Deposit invoices of the quote that were sent and not yet applied are applied as deduction lines, less what was credited. ' +
+      'The response also has `deposits_applied`, `deposits_skipped` (drafts, and deposits credited in full or with a credit note in draft: `credit_note_number`) and, where applicable, `notice`.',
     parameters: [p('id')],
     responses: {
       200: out('Invoice created', {

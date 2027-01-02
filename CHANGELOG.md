@@ -39,9 +39,10 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ### Fixed
 
-- **A deposit with a credit note was still deducted from the final invoice.** The client got the money back twice, and the final invoice asked for too little, VAT
-  included. Such deposits are no longer offered, are refused with a message and are left out when a quote is converted. A credit note for a deposit that has
-  been applied cannot be issued or reactivated either. "Check after the update" names the final invoices concerned.
+- **A credited deposit was still deducted in full from the final invoice.** The client got the money back twice, and the final invoice asked for too little, VAT
+  included. Now only the part that was not credited is deducted. A deposit credited in full, or with a credit note still in draft, is no longer offered, is refused
+  with a message and is left out when a quote is converted. Once a deposit has been applied, its credit note can no longer be changed, cancelled or reactivated.
+  "Check after the update" names the final invoices concerned.
 - **Cash basis report: a refunded deposit for a sold asset stood in the wrong line.** It was deducted from the regular income instead of the proceeds of the sale
   (line 19 of the form); the total income was right. "Check after the update" names the credit notes concerned. Linking such a sale to an asset also respects
   the locked year of the refund.

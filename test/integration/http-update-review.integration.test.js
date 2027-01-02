@@ -239,6 +239,12 @@ test('a credited deposit on a final invoice: named as a draft too, settled once 
     await credit(status);
     assert.equal(await named(), false, `credit note ${status}`);
   }
+  // Credited in part: right as soon as only the rest is deducted
+  await credit('sent');
+  await db.run("UPDATE invoices SET subtotal=50 WHERE company_id=? AND invoice_type='credit'", id);
+  assert.equal(await named(), true);
+  await db.run('UPDATE invoice_items SET line_total=-150 WHERE deposit_invoice_id IN (SELECT id FROM invoices WHERE company_id=?)', id);
+  assert.equal(await named(), false);
 });
 
 test('a new installation and a new company see nothing, whatever they record', opts, async () => {

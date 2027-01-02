@@ -38,8 +38,8 @@ function skippedNotice(credited, drafts) {
     ? `Deposit invoices still in draft were not applied: ${numbers(drafts)}. After sending them, apply them in the final invoice with “Apply deposits”.`
     : '';
   if (!credited.length) return draftNotice || undefined;
-  if (!draftNotice) return `Deposits with a credit note were not applied: ${numbers(credited)}. If a credit note covers only a part, deduct the rest in a line of its own.`;
-  return `Deposits with a credit note were not applied: ${numbers(credited)}. If a credit note covers only a part, deduct the rest in a line of its own. ${draftNotice}`;
+  if (!draftNotice) return `Deposits that were credited in full, or whose credit note is still a draft, were not applied: ${numbers(credited)}.`;
+  return `Deposits that were credited in full, or whose credit note is still a draft, were not applied: ${numbers(credited)}. ${draftNotice}`;
 }
 
 /** After a conversion: log/archive applied deposits and return a note about those left out. */

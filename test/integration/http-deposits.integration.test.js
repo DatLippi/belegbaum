@@ -284,7 +284,7 @@ const creditFor = async (id) => {
 const detail = async (id) => (await c.get(`/api/invoices/${id}`)).data.data;
 const offered = async (finalId, depId) => (await detail(finalId)).available_deposits.some((d) => d.id === depId);
 
-test('a deposit with a credit note is neither offered nor applied, until the credit note is gone', opts, async () => {
+test('a deposit credited in full, or with a credit note in draft, is neither offered nor applied, until the credit note is gone', opts, async () => {
   const { quote, dep } = await sentDeposit();
   const fin = await draftInvoice();
   assert.equal(await offered(fin.id, dep.id), true);
@@ -315,7 +315,7 @@ test('a deposit with a credit note is neither offered nor applied, until the cre
   assert.equal((await c.get(`/api/quotes/${quote.id}`)).data.data.deposits[0].credit_note_number, credit.number);
 });
 
-test('converting a quote leaves out deposits with a credit note and says so', opts, async () => {
+test('converting a quote leaves out deposits credited in full and says so', opts, async () => {
   const { quote, dep } = await sentDeposit();
   const second = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 })).data.data;
   await send(second.id);
@@ -326,7 +326,7 @@ test('converting a quote leaves out deposits with a credit note and says so', op
   assert.equal(conv.data.data.subtotal, 700);
   assert.deepEqual(conv.data.deposits_applied.map((d) => d.id), [second.id]);
   assert.deepEqual(conv.data.deposits_skipped.map((d) => [d.id, d.credit_note_number]), [[dep.id, credit.number]]);
-  assert.ok(conv.data.notice.startsWith('Anzahlungen mit Gutschrift') && conv.data.notice.includes(dep.number), conv.data.notice);
+  assert.ok(conv.data.notice.startsWith('Anzahlungen, die ganz gutgeschrieben sind') && conv.data.notice.includes(dep.number), conv.data.notice);
   assert.equal((await detail(dep.id)).deposit_applied_to, null);
 });
 
@@ -336,7 +336,7 @@ test('converting a quote with a credited deposit and one in draft names both', o
   const draft = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 })).data.data;
   const conv = await c.post(`/api/quotes/${quote.id}/convert`);
   assert.equal(conv.data.data.total, 1190);
-  assert.match(conv.data.notice, new RegExp(`^Anzahlungen mit Gutschrift.*${dep.number}.*Anzahlungsrechnungen im Entwurf.*${draft.number}`));
+  assert.match(conv.data.notice, new RegExp(`^Anzahlungen, die ganz gutgeschrieben sind.*${dep.number}.*Anzahlungsrechnungen im Entwurf.*${draft.number}`));
 });
 
 test('a credit note cannot come into force for a deposit that has been applied', opts, async () => {
@@ -363,6 +363,38 @@ test('a credit note cannot come into force for a deposit that has been applied',
   assert.equal((await c.post(`/api/invoices/${credit.id}/email`, {})).status, 409);
   assert.equal((await detail(credit.id)).status, 'draft');
   assert.equal((await c.del(`/api/invoices/${credit.id}`)).status, 200);
+});
+
+test('of a deposit credited in part, only the rest is deducted, and its credit note is fixed from then on', opts, async () => {
+  const items = [{ description: 'Montage', quantity: 1, unit_price: 1000, tax_rate: 19 }, { description: 'Fachbuch', quantity: 10, unit_price: 100, tax_rate: 7 }];
+  const quote = await newQuote(items, { discount: 10 });
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 400 })).data.data;
+  await send(dep.id);
+  const credit = await creditFor(dep.id);
+  // Only the part at 19 % and half of the other one
+  const changed = credit.items.map((it) => (it.tax_rate === 7 ? { ...it, quantity: 0.5 } : it));
+  const credited = (await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: changed })).data.data;
+  assert.equal(credited.subtotal, 300);
+  await send(credit.id);
+
+  const other = await draftInvoice();
+  assert.equal((await detail(other.id)).available_deposits.find((d) => d.id === dep.id).credit_note_number, credit.number);
+  const conv = await c.post(`/api/quotes/${quote.id}/convert`);
+  assert.equal(conv.status, 200, JSON.stringify(conv.data));
+  assert.equal(conv.data.notice, undefined);
+  const fin = conv.data.data;
+  const deductions = fin.items.filter((it) => it.deposit_invoice_id);
+  assert.deepEqual(deductions.map((it) => [it.quantity, it.unit_price, it.tax_rate]), [[-1, 100, 7]]);
+  assert.ok(deductions[0].description.includes(`nach Gutschrift ${credit.number}`), deductions[0].description);
+  near(fin.total, quote.total - dep.total + credited.total);
+
+  const fixed = (r) => assert.equal(r.status, 409, JSON.stringify(r.data));
+  fixed(await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' }));
+  fixed(await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: credit.items }));
+  assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'viewed' })).status, 200);
+  // Without the final invoice both are free again
+  assert.equal((await c.del(`/api/invoices/${fin.id}`)).status, 200);
+  assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' })).status, 200);
 });
 
 test('a cancelled credit note stays cancelled if the invoice has got another one', opts, async () => {

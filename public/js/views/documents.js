@@ -621,10 +621,9 @@ function depositInfoHtml(d, cur) {
     parts.push(
       d.deposit_applied_to
         ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${d.deposit_applied_to}">${d.deposit_applied_to_number || '#' + d.deposit_applied_to}</a> – ${at('documents.deposit.locked')}`
-        : d.credit_note_number
-          ? at('documents.deposit.credited', { number: d.credit_note_number })
-          : at('documents.deposit.not_applied')
+        : at('documents.deposit.not_applied')
     );
+    if (d.credit_note_number) parts.push(at('documents.deposit.credited', { number: d.credit_note_number }));
   }
   if ((d.applied_deposits || []).length) {
     parts.push(
@@ -715,7 +714,7 @@ function openApplyDepositsModal(inv, cur, onDone) {
               <input type="checkbox" name="dep" value="${x.id}" checked>
               <span><strong>${x.number}</strong> ${x.deposit_quote_number
                 ? at('documents.apply.row_quote', { date: date(x.invoice_date), quote: x.deposit_quote_number, net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })
-                : at('documents.apply.row', { date: date(x.invoice_date), net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })}</span>
+                : at('documents.apply.row', { date: date(x.invoice_date), net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })}${x.credit_note_number ? html`<br><span class="muted">${at('documents.apply.credited', { number: x.credit_note_number })}</span>` : ''}</span>
             </label>`
           )}
         <p class="muted">${at('documents.apply.hint')}</p>
