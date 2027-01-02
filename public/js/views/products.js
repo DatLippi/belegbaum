@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, $$, money, toast, openModal, confirmDialog, formToObject, emptyState, debounce, html, icon } from '../ui.js';
+import { $, $$, unitPrice, toast, openModal, confirmDialog, formToObject, emptyState, debounce, html, icon } from '../ui.js';
 import { checkForm, numeric } from '../numberInput.js';
 import { at } from '../i18n/admin.js';
 import { demoButton } from '../onboard.js';
@@ -11,7 +11,7 @@ const PRODUCT_FORM = (p = {}) => html`
     <div class="field"><label>${at('products.form.name')}</label><input name="name" value="${p.name}" required></div>
     <div class="field"><label>${at('common.field.description')}</label><textarea name="description">${p.description}</textarea></div>
     <div class="form-row-3">
-      <div class="field"><label>${at('products.form.price')}</label><input ${numeric(p.price ?? 0)} name="price"></div>
+      <div class="field"><label>${at('products.form.price')}</label><input ${numeric(p.price ?? 0, { decimals: 6 })} name="price"></div>
       <div class="field"><label>${at('products.form.unit')}</label><input name="unit" value="${p.unit || 'Stk.'}"></div>
       <div class="field"><label>${at('products.form.tax_rate')}</label><input ${numeric(p.tax_rate ?? 19, { decimals: 3 })} name="tax_rate"></div>
     </div>
@@ -71,7 +71,7 @@ export async function renderProducts(container, ctx) {
               <td><strong>${p.name}</strong></td>
               <td class="muted">${(p.description || '').slice(0, 70)}</td>
               <td>${p.unit}</td>
-              <td class="num">${money(p.price, cur)}</td>
+              <td class="num">${unitPrice(p.price, cur)}</td>
               <td class="num">${p.tax_rate}%</td>
               <td class="num">${p.track_stock ? p.stock_quantity : '–'}</td>
               <td class="right">

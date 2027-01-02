@@ -194,6 +194,9 @@ registerMessages('updateReview', {
     'check.asset_deposit_refund.title': 'Die EÜR hat erstattete Anzahlungen für verkaufte Anlagen in der falschen Zeile abgezogen',
     'check.asset_deposit_refund.text': 'Hast du die Anzahlung für eine verkaufte Anlage zurückgezahlt, wurde sie bei den normalen Einnahmen abgezogen statt beim Erlös aus dem Verkauf. Die Summe der Einnahmen war richtig.',
     'check.asset_deposit_refund.todo': 'Ruf die EÜR für das Jahr der Rückzahlung neu ab. Hast du sie schon verwendet, vergleich die Zeile für verkaufte Anlagen und die Zeile für deine normalen Einnahmen.',
+    'check.unit_price.title': 'Einzelpreise mit mehr als zwei Nachkommastellen wurden gerundet gespeichert',
+    'check.unit_price.text': 'Aus 1.000 Stück zu 0,125 wurden 125,00, gespeichert ist aber der Preis 0,13. Auf der Rechnung passt der Einzelpreis deshalb nicht zum Betrag. Gutschriften und Rechnungen aus Angeboten haben mit dem gerundeten Preis neu gerechnet und kamen auf 130,00.',
+    'check.unit_price.todo': 'Vergleich Gutschriften mit ihrer Rechnung und Rechnungen mit ihrem Angebot. Weicht der Betrag ab, storniere den Beleg und erstell ihn neu, einen Entwurf löschst du. Ist er schon bezahlt oder in einer Voranmeldung, sprich vorher mit deiner Steuerberatung. Passt nur der Einzelpreis nicht, stimmt der Rechnungsbetrag.',
   },
   en: {
     'title': 'Check after the update',
@@ -386,5 +389,8 @@ registerMessages('updateReview', {
     'check.asset_deposit_refund.title': 'The cash basis report deducted refunded deposits for sold assets in the wrong line',
     'check.asset_deposit_refund.text': 'If you paid back the deposit for a sold asset, it was deducted from your regular income instead of the proceeds of the sale. The total income was right.',
     'check.asset_deposit_refund.todo': 'Open the cash basis report for the year of the refund again. If you have already used it, compare the line for sold assets and the line for your regular income.',
+    'check.unit_price.title': 'Unit prices with more than two decimals were stored rounded',
+    'check.unit_price.text': '1,000 items at 0.125 came to 125.00, but the stored price is 0.13. On the invoice, the unit price therefore does not match the amount. Credit notes and invoices made from quotes calculated again with the rounded price and came to 130.00.',
+    'check.unit_price.todo': 'Compare credit notes with their invoice and invoices with their quote. If the amount differs, cancel the document and create it again; if it is a draft, delete it. If it has been paid or is part of an advance VAT return, talk to your tax adviser first. If only the unit price does not match, the invoice total is right.',
   },
 });

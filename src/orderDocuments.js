@@ -12,7 +12,7 @@ const db = require('./db');
 const archive = require('./archive');
 const { httpError } = require('./errorHandler');
 const { clientWithoutSecrets } = require('./redact');
-const { assertPeriodOpen, businessToday, isDiscountExempt, isIsoDate, log, nextNumber } = require('./utils');
+const { assertPeriodOpen, businessToday, isDiscountExempt, isIsoDate, log, nextNumber, withBilledPrices } = require('./utils');
 
 /** @typedef {'order_confirmation' | 'delivery_note'} Kind */
 
@@ -161,7 +161,7 @@ async function createOrderDocument(company, kind, body, userId) {
       );
       if (prior) throw httpError(409, `Order confirmation ${prior.number} already exists for this quote.`);
     }
-    const items = confirmation ? sourceItems : await openItems(t, company.id, sourceItems, { quote, invoice });
+    const items = confirmation ? withBilledPrices(sourceItems) : await openItems(t, company.id, sourceItems, { quote, invoice });
     const priced = (field, fallback = null) => (confirmation ? source[field] ?? fallback : null);
     const info = await t.run(
       `INSERT INTO order_documents (company_id, kind, client_id, quote_id, invoice_id, source_kind, source_number, source_date,

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const db = require('../src/db');
-const { calculateTotals, round } = require('../src/utils');
+const { calculateTotals, billedPrice, lineTotal, round } = require('../src/utils');
 const { xrechnungTotals } = require('../src/exports');
 
 test.after(() => db.pool.end());
@@ -51,5 +51,26 @@ test('form, stored invoice and e-invoice agree for any items', async () => {
     assert.deepEqual([sum('tax'), sum('net')], [stored.tax_total, round(stored.subtotal - stored.discount_total)], label);
     const einvoice = xrechnungTotals(stored, stored.items);
     assert.deepEqual([einvoice.taxTotal, einvoice.payable], [stored.tax_total, stored.total], label);
+  }
+});
+
+test('amounts are calculated with what the columns store', async () => {
+  const { documentTotals } = await load();
+  const items = [{ quantity: 1.00004, unit_price: 0.1234567, tax_rate: 19.0004, discount: 0.00049 }, { quantity: 1000, unit_price: 0.125, tax_rate: 19 }, { quantity: 1 / 3, unit_price: 1000, tax_rate: 19 }];
+  for (const t of [calculateTotals(items, 33.333), documentTotals(items, 33.333)]) {
+    assert.deepEqual(t.items.map((it) => [it.quantity, it.unit_price, it.line_total]), [[1, 0.123457, 0.12], [1000, 0.125, 125], [0.3333, 1000, 333.3]]);
+    assert.equal(t.discount_total, round(458.42 * 0.3333));
+  }
+});
+
+test('the billed price of an older item gives its amount again, in the form as on the server', async () => {
+  const form = await load();
+  const old = (quantity, price, discount = 0) => ({ quantity, unit_price: round(price), discount, line_total: round(quantity * price * (1 - discount / 100)) });
+  /** @type {[any, number][]} */
+  const cases = [[old(1000, 0.125), 0.125], [old(1000, 0.125, 10), 0.125], [old(-40, 0.0375), 0.0375], [old(1000, 8.403361), 8.40336], [old(3, 19.99), 19.99], [old(0, 5), 5], [old(2, 5, 100), 5]];
+  for (const [item, price] of cases) {
+    assert.equal(billedPrice(item), price, JSON.stringify(item));
+    assert.equal(form.billedPrice(item), price, JSON.stringify(item));
+    assert.equal(lineTotal({ ...item, unit_price: price }), item.line_total);
   }
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, taxGroups, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
+const { calculateTotals, taxGroups, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday, lineTotal, billedPrice, asBilled, withBilledPrices } = require('./utils');
 const archive = require('./archive');
 const cashBook = require('./cashBook');
 const stock = require('./stock');
@@ -151,6 +151,25 @@ const stripDepositLines = (items) =>
 const keepExemption = (items, oldItems) => {
   const exempt = new Set(oldItems.filter((it) => it.discount_exempt).map((it) => it.description));
   return items.map((it) => ({ ...it, discount_exempt: it.discount_exempt ?? exempt.has(it.description) }));
+};
+
+/**
+ * An item that comes back unchanged keeps its billed amount, also where the stored price does not give it (`billedPrice()`). Otherwise
+ * correcting a note would change the total of an older document. With `price_as_given` the stored price counts as typed in: the editor
+ * shows the billed price, so somebody who enters the stored one there means it.
+ */
+const keepBilledPrices = (items, oldItems) => {
+  const key = (it, price = it.unit_price) => [it.quantity, price, it.discount].map((n) => Number(n) || 0).join('|');
+  const find = (it) => {
+    // Without a price the product decides (`fillProductDefaults()`)
+    if (it.unit_price === undefined || it.unit_price === null || it.unit_price === '') return -1;
+    return left.findIndex((old) => key(old, billedPrice(old)) === key(it) || (it.price_as_given !== true && key(old) === key(it)));
+  };
+  const left = oldItems.filter((old) => old.line_total !== lineTotal(old));
+  return items.map((it) => {
+    const i = find(it);
+    return i < 0 ? it : asBilled(it, left.splice(i, 1)[0]);
+  });
 };
 
 /** Quote items do not store `discount_exempt`; a value from the body would only change the total. */
@@ -339,6 +358,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     }
     // Deposit deductions are kept and are maintained only on the server (not from the body)
     const deductions = oldItems.filter(isDepositDeduction);
+    const editable = oldItems.filter((it) => !isDepositDeduction(it));
     if (
       deductions.length &&
       ((data.client_id && Number(data.client_id) !== Number(existing.client_id)) || (data.currency && data.currency !== existing.currency))
@@ -349,7 +369,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     if (deductions.length && taxMode !== (existing.tax_mode || 'standard')) {
       throw httpError(400, 'The tax mode of a final invoice with applied deposits cannot be changed.');
     }
-    const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(stripDepositLines(data.items), oldItems))).concat(deductions);
+    const items = (await fillProductDefaults(t, company.id, data.client_id || existing.client_id, keepExemption(keepBilledPrices(stripDepositLines(data.items), editable), oldItems))).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, taxMode), data.discount, data.is_amount_discount);
     keepIssuedTotal(calc, existing, oldItems);
     assertCoversPayments(existing, calc.total);
@@ -460,7 +480,7 @@ function assertCoversPayments(existing, total) {
  */
 function keepIssuedTotal(calc, existing, oldItems) {
   if (existing.status === 'draft' || Math.abs(round(calc.total - existing.total)) > 0.01) return;
-  const old = calculateTotals(oldItems, existing.discount, existing.is_amount_discount);
+  const old = calculateTotals(withBilledPrices(oldItems), existing.discount, existing.is_amount_discount);
   const amounts = (c) => JSON.stringify([c.subtotal, c.discount_total, c.tax_breakdown]);
   if (amounts(calc) === amounts(old)) Object.assign(calc, { tax_total: existing.tax_total, total: existing.total });
 }
@@ -578,7 +598,8 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     if (expectedVersion && String(existing.updated_at) !== expectedVersion) throw staleVersion();
     const clientId = data.client_id || existing.client_id;
     const taxMode = data.tax_mode || (await storedTaxMode(t, company, existing, clientId));
-    const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, withoutExemption(data.items)), taxMode);
+    const sent = keepBilledPrices(withoutExemption(data.items), await loadItems(t, 'quote_items', 'quote_id', id));
+    const items = applyTaxMode(await fillProductDefaults(t, company.id, clientId, sent), taxMode);
     const calc = calculateTotals(items, data.discount, data.is_amount_discount);
     assertPeriodOpen(company, existing.quote_date);
     // Accepted or converted quotes are the basis of a contract → can no longer be changed
@@ -746,7 +767,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
     if (quote.status === 'converted' || quote.converted_invoice_id) {
       throw httpError(400, 'The quote has already been converted into an invoice.');
     }
-    const items = await loadItems(t, 'quote_items', 'quote_id', quote.id);
+    const items = withBilledPrices(await loadItems(t, 'quote_items', 'quote_id', quote.id));
     const calc = calculateTotals(items, quote.discount, quote.is_amount_discount);
     const quoteNet = round(calc.subtotal - calc.discount_total);
     if (quoteNet <= 0) throw httpError(400, 'The quote has no positive net amount.');
@@ -802,7 +823,7 @@ async function createDepositInvoice(company, quoteId, body = {}) {
 
 /**
  * Net amounts per tax rate of a deposit or of its credit note, without a dunning fee: it is no advance payment for the supply. From the
- * stored line totals, as billed: the stored unit price has two decimals only and can give another amount.
+ * stored line totals, as billed: the unit price of an older document can give another amount (`billedPrice()`).
  */
 async function supplyPerRate(q, doc) {
   const supplies = (await loadItems(q, 'invoice_items', 'invoice_id', doc.id)).filter((it) => !isDunningFee(it));
@@ -862,7 +883,7 @@ async function assertDiscountFitsCredit(t, invoice, added) {
 function discountCreditLines(company, invoice) {
   if (!(Number(invoice.cash_discount_taken) > 0)) return [];
   const groups = new Map();
-  const items = withoutFees(invoice.items);
+  const items = withBilledPrices(withoutFees(invoice.items));
   addInvoice(groups, { ...invoice, exchange_rate: 1 }, items);
   const split = splitAmount(groups, 1, invoice.cash_discount_taken).filter((p) => p.net);
   const target = round(invoice.total - invoice.cash_discount_taken - feeTotal(invoice.items));
@@ -967,16 +988,15 @@ async function convertQuoteToInvoice(company, quoteId) {
         footer: q.footer,
         discount: q.discount,
         is_amount_discount: q.is_amount_discount,
-        items: q.items
-          .map((it) => ({
-            product_id: it.product_id,
-            description: it.description,
-            quantity: it.quantity,
-            unit_price: it.unit_price,
-            tax_rate: it.tax_rate,
-            discount: it.discount,
-          }))
-          .concat(deductions),
+        items: withBilledPrices(q.items.map((it) => ({
+          product_id: it.product_id,
+          description: it.description,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+          tax_rate: it.tax_rate,
+          discount: it.discount,
+          line_total: it.line_total,
+        }))).concat(deductions),
       },
       { keepDepositLines: true }
     );
@@ -1017,7 +1037,7 @@ async function applyDeposits(company, invoiceId, depositIds) {
       if (err) throw httpError(400, err);
       deductions.push(...(await depositDeductionLines(t, company, d, credit)));
     }
-    const items = (await loadItems(t, 'invoice_items', 'invoice_id', final.id)).concat(deductions);
+    const items = withBilledPrices(await loadItems(t, 'invoice_items', 'invoice_id', final.id)).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, final.tax_mode), final.discount, final.is_amount_discount);
     await t.run(
       `UPDATE invoices SET subtotal=?, discount_total=?, tax_total=?, total=?, balance=?, updated_at=now() WHERE id=? AND company_id=?`,

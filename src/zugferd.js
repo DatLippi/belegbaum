@@ -8,7 +8,7 @@
  * tax categories from `taxCategory()`, IBAN/BIC from `bankAccount()`. The CI checks it with the
  * Mustang validator (XSD, EN16931 Schematron for CII, PDF/A-3 via veraPDF) – `npm run validate:einvoice`.
  */
-const { xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory, TAX_EXEMPTION } = require('./exports');
+const { priceAmt, xrechnungTotals, xrechnungIssues, countryCode, bankAccount, taxCategory, TAX_EXEMPTION } = require('./exports');
 const { serviceDates } = require('./serviceDate');
 const { einvoiceTerms } = require('./cashDiscount');
 
@@ -92,7 +92,7 @@ function facturxXml(invoice, company, client, items) {
     <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument><ram:LineID>${idx + 1}</ram:LineID></ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct><ram:Name>${xmlEscape(it.description || '–')}</ram:Name></ram:SpecifiedTradeProduct>
-      <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${amt(Math.abs(price))}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
+      <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${priceAmt(Math.abs(price))}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">${qty.toFixed(4)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>${c.id}</ram:CategoryCode><ram:RateApplicablePercent>${amt(c.rate)}</ram:RateApplicablePercent></ram:ApplicableTradeTax>${

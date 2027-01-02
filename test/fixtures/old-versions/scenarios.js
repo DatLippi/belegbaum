@@ -356,6 +356,21 @@ const SCENARIOS = [
     },
   },
   {
+    name: 'Unit price with three decimals',
+    async run(b) {
+      const client_id = (await b.client('Schrauben Muster')).id;
+      const parts = [item(0.125, 19, { description: 'Schrauben', quantity: 1000 })];
+      const inv = await b.invoice(parts, { client_id });
+      const credit = await b.credit(inv);
+      const quote = await b.post('/quotes', { client_id, items: parts });
+      const converted = await b.post(`/quotes/${quote.id}/convert`, {});
+      // Only a half cent, which database and program round differently: nothing to report
+      await b.invoice([item(0.35, 19, { quantity: 1.5 }), item(1.01, 19, { quantity: 0.5 })], { client_id });
+      // The converted invoice is still a draft
+      return { unit_price: [inv.number, credit.number, converted.number], credit_notes: [credit.number], not_sales: [converted.number] };
+    },
+  },
+  {
     name: 'Return with discount',
     async run(b) {
       const inv = await b.invoice([item(500, 19), item(100, 7, { quantity: -1 })], { discount: 10 });

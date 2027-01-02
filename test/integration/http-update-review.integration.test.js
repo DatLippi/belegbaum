@@ -44,7 +44,7 @@ const data = async (c, url) => {
 async function contents(columns) {
   const out = {};
   for (const [table, list] of Object.entries(columns)) {
-    out[table] = (await db.all(`SELECT row_to_json(x)::text AS row FROM (SELECT ${list} FROM ${table} ORDER BY id) x`)).map((r) => r.row);
+    out[table] = (await db.all(`SELECT row_to_json(x)::text AS row FROM (SELECT ${list} FROM ${table} ORDER BY id) x`)).map((r) => JSON.stringify(JSON.parse(r.row))); // 0.13 and 0.130000 are the same price
   }
   return out;
 }

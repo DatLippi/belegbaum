@@ -6,6 +6,22 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Before you update
+
+- Migration 0071 stores unit prices and product prices with up to six decimals. Existing prices keep their value.
+
+### Added
+
+- **Unit prices with up to six decimals**, for example 1,000 screws at €0.125: in products, client group prices, quotes, invoices and recurring
+  templates, and on the PDF, in the e-invoice, in the portal and over the API. Prices in whole cents look as before.
+
+### Fixed
+
+- **A unit price with more than two decimals gave different amounts.** It was stored with two decimals, while the amount was calculated with all of them: an
+  invoice showed 1,000 × 0.13 = 125.00, and a credit note for it, or an invoice made from such a quote, came to 130.00. Amounts are now always calculated with the
+  price that is stored. Credit notes, converted quotes and corrections of older documents keep the billed amount. "Check after the update" names the
+  documents concerned. API clients can send `price_as_given` with an item to have a rounded price taken literally. More than four decimals in a quantity and three in a discount or tax rate are now also rounded before the calculation, not after it.
+
 ## 0.18.0 – beta (2027-01-02)
 
 ### Before you update

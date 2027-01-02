@@ -259,7 +259,7 @@ const schemas = {
       id: { type: 'integer', readOnly: true },
       name: { type: 'string' },
       description: { type: 'string' },
-      price: { type: 'number', example: 100 },
+      price: { type: 'number', example: 100, description: 'Up to six decimals' },
       unit: { type: 'string', example: 'Stk.' },
       tax_rate: { type: 'number', example: 19 },
       track_stock: { type: 'boolean' },
@@ -272,11 +272,15 @@ const schemas = {
     properties: {
       product_id: { type: 'integer', nullable: true },
       description: { type: 'string', description: 'If missing and product_id is set: “name – description” of the product' },
-      quantity: { type: 'number', example: 1 },
+      quantity: { type: 'number', example: 1, description: 'Up to four decimals; more are rounded before the amounts are calculated' },
       unit_price: {
         type: 'number',
         example: 100,
-        description: 'If missing and product_id is set, the server fills in the price for the client: client price → group price → list price less the group discount',
+        description: 'Up to six decimals; more are rounded before the amounts are calculated. If missing and product_id is set, the server fills in the price for the client: client price → group price → list price less the group discount',
+      },
+      price_as_given: {
+        type: 'boolean',
+        description: 'Only for updates. Up to version 0.18.0 a price with more than two decimals was stored rounded, for example 1,000 × 0.13 with the amount 125.00. If such an item comes back unchanged, it keeps its amount and gets the price 0.125. With true, unit_price counts as it is',
       },
       tax_rate: { type: 'number', example: 19, description: 'If missing and product_id is set: tax rate of the product' },
       discount: { type: 'number', description: 'Discount in percent', example: 0 },

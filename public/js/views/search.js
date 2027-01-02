@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { $, money, date, emptyState, html, legacyBadge } from '../ui.js';
+import { $, money, unitPrice, date, emptyState, html, legacyBadge } from '../ui.js';
 import { at } from '../i18n/admin.js';
 import '../i18n/locales/search.js';
 import { categoryLabel } from './expenses.js';
@@ -84,7 +84,7 @@ export async function renderSearch(container, ctx, query = {}) {
     block(at('search.group.products'), () => `#/products`, [
       { label: at('search.col.product'), value: (r) => html`<strong>${r.name}</strong>` },
       { label: at('search.col.unit'), value: (r) => r.unit || '' },
-      { label: at('common.field.price'), num: true, value: (r) => money(r.price, cur) },
+      { label: at('common.field.price'), num: true, value: (r) => unitPrice(r.price, cur) },
     ], results.products),
   ].filter(Boolean);
 

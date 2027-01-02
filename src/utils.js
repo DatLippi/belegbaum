@@ -107,6 +107,42 @@ function taxGroups(items, discountTotal = 0) {
   return list;
 }
 
+/** Decimals of an item as the columns store them. Calculating with more would give amounts that the stored item does not. */
+const ITEM_DECIMALS = { quantity: 4, unit_price: 6, tax_rate: 3, discount: 3 };
+const roundTo = (n, decimals) => Math.round((Number(n) || 0) * 10 ** decimals) / 10 ** decimals + 0; // + 0 turns -0 into 0
+const roundPrice = (n) => roundTo(n, ITEM_DECIMALS.unit_price);
+
+/** Net amount of an item after its own discount. */
+function lineTotal({ quantity, unit_price, discount }) {
+  const gross = quantity * unit_price;
+  return round(gross - gross * ((Number(discount) || 0) / 100));
+}
+
+/**
+ * Unit price of a stored item that gives its billed amount. Up to version 0.18.0 a price was stored with two decimals, but the amount
+ * was calculated with all of them: 1,000 × 0.125 was stored as 0.13 with the amount 125.00. Whoever calculates with a stored item again
+ * (credit note, invoice from a quote) uses this price, otherwise it becomes 130.00.
+ */
+function billedPrice(item) {
+  const price = Number(item.unit_price) || 0;
+  const billed = Number(item.line_total) || 0;
+  const factor = (Number(item.quantity) || 0) * (1 - (Number(item.discount) || 0) / 100);
+  if (!factor || item.line_total == null || lineTotal(item) === billed) return price;
+  for (let decimals = 2; decimals < ITEM_DECIMALS.unit_price; decimals++) {
+    const candidate = roundTo(billed / factor, decimals);
+    if (lineTotal({ ...item, unit_price: candidate }) === billed) return candidate;
+  }
+  return roundPrice(billed / factor);
+}
+/**
+ * Amount of a stored item that `calculateTotals()` takes over. From large quantities on, no price with six decimals may give the amount:
+ * 30,000 × 1/3 is 10,000.00, 30,000 × 0.333333 is 9,999.99. A symbol, so that no request can set it.
+ */
+const BILLED_TOTAL = Symbol('billed total');
+const asBilled = (item, stored = item) => ({ ...item, unit_price: billedPrice(stored), ...(stored.line_total == null ? {} : { [BILLED_TOTAL]: Number(stored.line_total) }) });
+/** Stored items for another calculation, each with the price and the amount that were billed. */
+const withBilledPrices = (items) => (items || []).map((it) => asBilled(it));
+
 /**
  * Calculates the totals of an invoice/quote item list. Mirrored in `public/js/documentTotals.js`.
  *
@@ -122,13 +158,10 @@ function taxGroups(items, discountTotal = 0) {
  */
 function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   const normItems = (items || []).map((it) => {
-    const quantity = Number(it.quantity) || 0;
-    const unit_price = Number(it.unit_price) || 0;
-    const tax_rate = Number(it.tax_rate) || 0;
-    const itemDiscount = Number(it.discount) || 0;
-    const gross = quantity * unit_price;
-    const net = round(gross - gross * (itemDiscount / 100));
-    return { ...it, quantity, unit_price, tax_rate, discount: itemDiscount, line_total: net };
+    const item = { ...it };
+    for (const [field, decimals] of Object.entries(ITEM_DECIMALS)) item[field] = roundTo(it[field], decimals);
+    item.line_total = it[BILLED_TOTAL] ?? lineTotal(item);
+    return item;
   });
 
   const subtotal = round(normItems.reduce((s, it) => s + it.line_total, 0));
@@ -139,7 +172,7 @@ function calculateTotals(items, discount = 0, isAmountDiscount = false) {
   if (base > 0) {
     discountTotal = isAmountDiscount
       ? round(Math.max(0, Math.min(Number(discount) || 0, base)))
-      : round(base * ((Number(discount) || 0) / 100));
+      : round(base * (round(discount) / 100)); // stored with two decimals
   }
 
   const tax_breakdown = taxGroups(normItems, discountTotal)
@@ -387,6 +420,12 @@ function isIsoDate(s) {
 module.exports = {
   isIsoDate,
   round,
+  roundTo,
+  roundPrice,
+  lineTotal,
+  billedPrice,
+  asBilled,
+  withBilledPrices,
   openAmount,
   normalizeEmail,
   emptyToNull,

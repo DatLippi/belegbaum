@@ -63,6 +63,8 @@ const cases = {
       { description: 'Fachbuch', quantity: 2, unit_price: 100, tax_rate: 7, line_total: 180 },
     ],
   },
+  // Unit price with more than two decimals (BT-146)
+  'preis-mit-drei-nachkommastellen': { invoice: { ...base, number: 'RE-1032', total: 148.75 }, items: [line('Schrauben', 1000, 0.125, 19)] },
   // Rounded per rate the VAT is 1.90 + 0.70 = 2.60; rounded once over both rates it would be 2.61
   'steuer-je-satz-gerundet': { invoice: { ...base, number: 'RE-1030', total: 22.68 }, items: [line('Reinigung', 1, 10.02, 19), line('Broschüre', 1, 10.06, 7)] },
   // The return has another tax rate: its share of the discount is a charge (BG-21)

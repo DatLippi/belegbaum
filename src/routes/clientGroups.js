@@ -2,7 +2,7 @@
 
 const express = require('express');
 const db = require('../db');
-const { round, log } = require('../utils');
+const { round, roundPrice, log } = require('../utils');
 const { assertOwned } = require('../ownership');
 const { requireModule } = require('../permissions');
 const { assertPriceChangeAllowed } = require('../pricing');
@@ -82,7 +82,7 @@ router.post('/:id/prices', async (req, res) => {
     req.company.id,
     g.id,
     b.product_id,
-    round(b.price)
+    roundPrice(b.price)
   );
   res.status(201).json({ ok: true });
 });

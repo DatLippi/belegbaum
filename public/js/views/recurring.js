@@ -28,7 +28,7 @@ export function itemRows(items = []) {
     <div class="item-row item-row-short">
       <input class="item-desc" data-f="description" aria-label="${at('common.field.description')}" placeholder="${at('common.field.description')}" value="${it.description || ''}">
       <label class="item-f"><span>${at('common.field.quantity')}</span><input ${numeric(it.quantity ?? 1, { decimals: 4 })} data-f="quantity"></label>
-      <label class="item-f"><span>${at('recurring.form.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0)} data-f="unit_price"></label>
+      <label class="item-f"><span>${at('recurring.form.col_unit_price')}</span><input ${numeric(it.unit_price ?? 0, { decimals: 6 })} data-f="unit_price"></label>
       <label class="item-f"><span>${at('recurring.form.col_vat')}</span><input ${numeric(it.tax_rate ?? 19, { decimals: 3 })} data-f="tax_rate"></label>
       <button type="button" class="btn ghost sm" data-del-row title="${at('common.action.remove')}" aria-label="${at('common.action.remove')}">✕</button>
     </div>`

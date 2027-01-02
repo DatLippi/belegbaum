@@ -190,6 +190,11 @@ export function fmtMoney(n, currency = 'EUR') {
   return fmtNumber(n, 2) + ' ' + currency;
 }
 
+/** Unit price like an amount, but with up to six decimals: `0,125 EUR`. */
+export function fmtUnitPrice(n, currency = 'EUR') {
+  return `${(Number(n) || 0).toLocaleString(tag(), { minimumFractionDigits: 2, maximumFractionDigits: 6 })} ${currency}`;
+}
+
 /** Date `YYYY-MM-DD[…]` → local short format (de: `29.09.2026`, en: `29/09/2026`); empty → `–`. */
 export function fmtDate(iso) {
   if (!iso) return '–';
