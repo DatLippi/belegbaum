@@ -276,6 +276,8 @@ const MESSAGES = {
   'Deposit {0} belongs to a different client.': 'Die Anzahlung {0} gehört zu einem anderen Kunden.',
   'Deposit {0} has a different currency.': 'Die Anzahlung {0} hat eine andere Währung.',
   'Deposit {0} has a different tax mode.': 'Die Anzahlung {0} hat eine andere Steuerart.',
+  'Deposit {0} has credit note {1} and cannot be applied. If the credit note was a mistake, delete or cancel it first.':
+    'Zur Anzahlung {0} gibt es die Gutschrift {1}, deshalb lässt sie sich nicht anrechnen. War die Gutschrift ein Versehen, lösch oder storniere sie zuerst.',
   'Deposit {0} has already been applied.': 'Die Anzahlung {0} wurde bereits angerechnet.',
   'Deposit {0} is cancelled.': 'Die Anzahlung {0} ist storniert.',
   'Deposit {0} is still a draft and cannot be applied.': 'Die Anzahlung {0} ist noch ein Entwurf und kann nicht angerechnet werden.',
@@ -283,7 +285,10 @@ const MESSAGES = {
   'Deposit invoice {0} is applied in final invoice {1} and can no longer be changed, cancelled or deleted.':
     'Die Anzahlungsrechnung {0} ist in der Schlussrechnung {1} angerechnet und kann nicht mehr geändert, storniert oder gelöscht werden.',
   'Deposit invoice not found.': 'Anzahlungsrechnung nicht gefunden.',
-  'Deposit invoices still in draft were not applied: {0}. ': 'Anzahlungsrechnungen im Entwurf wurden nicht angerechnet: {0}. ',
+  'Deposits with a credit note were not applied: {0}. If a credit note covers only a part, deduct the rest in a line of its own.':
+    'Anzahlungen mit Gutschrift wurden nicht angerechnet: {0}. Deckt eine Gutschrift nur einen Teil ab, zieh den Rest in einer eigenen Position ab.',
+  'Deposits with a credit note were not applied: {0}. If a credit note covers only a part, deduct the rest in a line of its own. {1}':
+    'Anzahlungen mit Gutschrift wurden nicht angerechnet: {0}. Deckt eine Gutschrift nur einen Teil ab, zieh den Rest in einer eigenen Position ab. {1t}',
   'Deposit invoices still in draft were not applied: {0}. After sending them, apply them in the final invoice with “Apply deposits”.':
     'Anzahlungsrechnungen im Entwurf wurden nicht angerechnet: {0}. Nach dem Versand über „Anzahlungen anrechnen“ in der Schlussrechnung nachholen.',
   'Deposits can only be applied to a draft invoice.': 'Anzahlungen können nur in einem Rechnungsentwurf angerechnet werden.',

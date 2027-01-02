@@ -267,6 +267,128 @@ test('cancelling the final invoice frees the deposits; reactivating is blocked',
   assert.equal((await c.get(`/api/invoices/${dep.id}`)).data.data.deposit_applied_to, null);
 });
 
+/** A sent deposit over 200 net (238 gross) for a quote of 1,000 net. */
+async function sentDeposit() {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 1000, tax_rate: 19 }]);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 200 })).data.data;
+  await send(dep.id);
+  return { quote, dep };
+}
+const draftInvoice = async () =>
+  (await c.post('/api/invoices', { client_id: client.id, items: [{ description: 'Leistung', quantity: 1, unit_price: 1000, tax_rate: 19 }] })).data.data;
+const creditFor = async (id) => {
+  const r = await c.post(`/api/invoices/${id}/credit`);
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  return r.data.data;
+};
+const detail = async (id) => (await c.get(`/api/invoices/${id}`)).data.data;
+const offered = async (finalId, depId) => (await detail(finalId)).available_deposits.some((d) => d.id === depId);
+
+test('a deposit with a credit note is neither offered nor applied, until the credit note is gone', opts, async () => {
+  const { quote, dep } = await sentDeposit();
+  const fin = await draftInvoice();
+  assert.equal(await offered(fin.id, dep.id), true);
+
+  // A draft counts like everywhere else: issued later, it would credit what the final invoice has deducted
+  const draft = await creditFor(dep.id);
+  const apply = () => c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep.id] });
+  const refused = async (credit) => {
+    assert.equal(await offered(fin.id, dep.id), false);
+    const r = await apply();
+    assert.equal(r.status, 400, JSON.stringify(r.data));
+    assert.ok(r.data.error.includes(dep.number) && r.data.error.includes(`Gutschrift ${credit.number}`), r.data.error);
+    assert.equal((await detail(fin.id)).total, 1190);
+  };
+  await refused(draft);
+  assert.equal((await c.del(`/api/invoices/${draft.id}`)).status, 200);
+  assert.equal(await offered(fin.id, dep.id), true);
+
+  // Credited and paid back, as in the case that was reported
+  assert.equal((await c.post('/api/payments', { client_id: client.id, invoice_id: dep.id, amount: 238 })).status, 201);
+  const credit = await creditFor(dep.id);
+  await send(credit.id);
+  await refused(credit);
+  const paid = await c.post('/api/payments', { client_id: client.id, invoice_id: credit.id, amount: 238 });
+  assert.equal(paid.status, 201);
+  await refused(credit);
+  assert.equal((await detail(dep.id)).credit_note_number, credit.number);
+  assert.equal((await c.get(`/api/quotes/${quote.id}`)).data.data.deposits[0].credit_note_number, credit.number);
+});
+
+test('converting a quote leaves out deposits with a credit note and says so', opts, async () => {
+  const { quote, dep } = await sentDeposit();
+  const second = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 })).data.data;
+  await send(second.id);
+  const credit = await creditFor(dep.id);
+  await send(credit.id);
+  const conv = await c.post(`/api/quotes/${quote.id}/convert`);
+  assert.equal(conv.status, 200, JSON.stringify(conv.data));
+  assert.equal(conv.data.data.subtotal, 700);
+  assert.deepEqual(conv.data.deposits_applied.map((d) => d.id), [second.id]);
+  assert.deepEqual(conv.data.deposits_skipped.map((d) => [d.id, d.credit_note_number]), [[dep.id, credit.number]]);
+  assert.ok(conv.data.notice.startsWith('Anzahlungen mit Gutschrift') && conv.data.notice.includes(dep.number), conv.data.notice);
+  assert.equal((await detail(dep.id)).deposit_applied_to, null);
+});
+
+test('converting a quote with a credited deposit and one in draft names both', opts, async () => {
+  const { quote, dep } = await sentDeposit();
+  await creditFor(dep.id);
+  const draft = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 300 })).data.data;
+  const conv = await c.post(`/api/quotes/${quote.id}/convert`);
+  assert.equal(conv.data.data.total, 1190);
+  assert.match(conv.data.notice, new RegExp(`^Anzahlungen mit Gutschrift.*${dep.number}.*Anzahlungsrechnungen im Entwurf.*${draft.number}`));
+});
+
+test('a credit note cannot come into force for a deposit that has been applied', opts, async () => {
+  const { dep } = await sentDeposit();
+  const credit = await creditFor(dep.id);
+  await send(credit.id);
+  const status = (id, s) => c.post(`/api/invoices/${id}/status`, { status: s });
+  assert.equal((await status(credit.id, 'cancelled')).status, 200);
+  const fin = await draftInvoice();
+  const applied = await c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep.id] });
+  assert.equal(applied.status, 200, JSON.stringify(applied.data));
+  assert.equal(applied.data.data.total, 952);
+
+  const back = await status(credit.id, 'sent');
+  assert.equal(back.status, 409, JSON.stringify(back.data));
+  assert.ok(back.data.error.includes(fin.number), back.data.error);
+  const bulk = (await c.post('/api/invoices/bulk', { action: 'status', status: 'sent', ids: [credit.id] })).data.data;
+  assert.equal(bulk.failed, 1);
+
+  // Earlier versions let a draft credit note and the application exist side by side
+  const db = require('../../src/db');
+  await db.run("UPDATE invoices SET status='draft' WHERE id=?", credit.id);
+  assert.equal((await status(credit.id, 'sent')).status, 409);
+  assert.equal((await c.post(`/api/invoices/${credit.id}/email`, {})).status, 409);
+  assert.equal((await detail(credit.id)).status, 'draft');
+  assert.equal((await c.del(`/api/invoices/${credit.id}`)).status, 200);
+});
+
+test('a cancelled credit note stays cancelled if the invoice has got another one', opts, async () => {
+  const { dep } = await sentDeposit();
+  const first = await creditFor(dep.id);
+  await send(first.id);
+  assert.equal((await c.post(`/api/invoices/${first.id}/status`, { status: 'cancelled' })).status, 200);
+  const second = await creditFor(dep.id);
+  const back = await c.post(`/api/invoices/${first.id}/status`, { status: 'sent' });
+  assert.equal(back.status, 409, JSON.stringify(back.data));
+  assert.ok(back.data.error.includes(second.number));
+});
+
+test('credit note and application at the same moment: only one of them succeeds', opts, async () => {
+  for (let i = 0; i < 6; i++) {
+    const { quote, dep } = await sentDeposit();
+    const fin = await draftInvoice();
+    const other = i % 2
+      ? () => c.post(`/api/quotes/${quote.id}/convert`)
+      : () => c.post(`/api/invoices/${fin.id}/apply-deposits`, { deposit_ids: [dep.id] });
+    const [credit] = await Promise.all([c.post(`/api/invoices/${dep.id}/credit`), other()]);
+    const applied = !!(await detail(dep.id)).deposit_applied_to;
+    assert.equal(credit.status, applied ? 409 : 201, `${i}: ${JSON.stringify(credit.data)}`);
+  }
+});
+
 test('period lock ⇒ 423, quote of another company ⇒ 404, viewer ⇒ 403', opts, async () => {
   const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 100, tax_rate: 19 }]);
   // Lock until today as the server sees it (business date), load only after startApp()

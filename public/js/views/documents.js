@@ -621,7 +621,9 @@ function depositInfoHtml(d, cur) {
     parts.push(
       d.deposit_applied_to
         ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${d.deposit_applied_to}">${d.deposit_applied_to_number || '#' + d.deposit_applied_to}</a> – ${at('documents.deposit.locked')}`
-        : at('documents.deposit.not_applied')
+        : d.credit_note_number
+          ? at('documents.deposit.credited', { number: d.credit_note_number })
+          : at('documents.deposit.not_applied')
     );
   }
   if ((d.applied_deposits || []).length) {
@@ -644,7 +646,7 @@ function depositRows(list, cur) {
         <td>${statusBadge(x.status)}</td>
         <td class="num">${money(x.subtotal - (x.discount_total || 0), cur)}</td>
         <td class="num">${money(x.total, cur)}</td>
-        <td>${x.deposit_applied_to ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${x.deposit_applied_to}">${x.deposit_applied_to_number || ''}</a>` : '–'}</td>
+        <td>${x.deposit_applied_to ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${x.deposit_applied_to}">${x.deposit_applied_to_number || ''}</a>` : x.credit_note_number ? at('documents.deposit.credited', { number: x.credit_note_number }) : '–'}</td>
       </tr>`
     );
 }

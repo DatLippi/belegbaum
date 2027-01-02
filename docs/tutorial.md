@@ -188,7 +188,8 @@ und – nur bei Entwürfen – Löschen.
    das Angebot auf „Angenommen“. Sagt er am Telefon zu,
    wählst du „Weitere“ → „Als angenommen markieren“.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
-   „Weitere“ legst du stattdessen eine Anzahlungsrechnung an.
+   „Weitere“ legst du stattdessen eine Anzahlungsrechnung an. Verschickte Anzahlungen zieht die Schlussrechnung ab, außer es gibt zu ihnen
+   eine Gutschrift.
 4. **Auftrag bestätigen.** Im Angebot „Weitere“ → „Auftragsbestätigung erstellen“. Ist das Angebot noch offen, fragt
    Belegbaum nach und markiert es zuerst als angenommen. Positionen und Preise kommen aus dem Angebot; Liefertermin und
    Texte ergänzt du im Entwurf. Dann „Ausstellen“ und das PDF an den Kunden schicken.

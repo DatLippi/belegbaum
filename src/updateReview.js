@@ -504,6 +504,12 @@ const CHECKS = [
     ),
   },
   {
+    // Until then a deposit could be applied although it had a credit note, but not the other way round. Drafts too: sent as they are, they ask for too little
+    id: 'deposit_credited', fixed: '0.18.0', modules: ['invoices'], reports: ['invoice', 'vat'], tax: true,
+    find: invoices(`i.status <> 'cancelled' AND EXISTS (SELECT 1 FROM invoices d JOIN invoices cn ON cn.company_id=d.company_id AND cn.credit_for_invoice_id=d.id
+      AND cn.invoice_type='credit' AND cn.status NOT IN ('draft','cancelled') WHERE d.company_id=i.company_id AND d.deposit_applied_to=i.id)`),
+  },
+  {
     // Without the asset register the report knows no sales of assets. The chain says whether the sale was linked before the correction;
     // a sale linked later was never in the wrong line
     id: 'asset_deposit_refund', fixed: '0.18.0', modules: ['invoices', 'payments'], reports: ['cash_basis'], tax: true, setting: 'cash_basis_report',

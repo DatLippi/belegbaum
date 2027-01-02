@@ -221,6 +221,26 @@ test('a sale linked to its asset only after the update was never in the wrong li
   assert.equal(await named(), false);
 });
 
+test('a credited deposit on a final invoice: named as a draft too, settled once one of the two documents is cancelled', opts, async () => {
+  const fixture = await install('0.12.0');
+  await db.migrate({ logger: { log: () => {} } });
+  const { id } = fixture.companies.find((x) => x.name === 'Deposit for a sold asset paid back');
+  const company = await db.get('SELECT * FROM companies WHERE id=?', id);
+  const named = async () => (await review.updateReview(company, () => true)).points.some((p) => p.id === 'deposit_credited');
+  const final = (status) => db.run('UPDATE invoices SET status=? WHERE company_id=? AND id=(SELECT deposit_applied_to FROM invoices WHERE company_id=? AND is_deposit)', status, id, id);
+  const credit = (status) => db.run("UPDATE invoices SET status=? WHERE company_id=? AND invoice_type='credit'", status, id);
+  assert.equal(await named(), true);
+  await final('draft');
+  assert.equal(await named(), true);
+  await final('cancelled');
+  assert.equal(await named(), false);
+  await final('sent');
+  for (const status of ['draft', 'cancelled']) {
+    await credit(status);
+    assert.equal(await named(), false, `credit note ${status}`);
+  }
+});
+
 test('a new installation and a new company see nothing, whatever they record', opts, async () => {
   await require('../helpers/testDb').reset();
   await seedUser({ email: 'neu@test.de', companyName: 'Neu GmbH' });
