@@ -32,7 +32,7 @@ export const exceptions = [
   {
     files: ['website/**', 'test/website.test.js'],
     kinds: ['string'],
-    words: ['datenschutz', 'erkunden', 'für', 'kleinunternehmer', 'mit', 'mitwirkende', 'ohne', 'rechnung', 'rechnungen', 'rechnungsprogramm', 'schnellstart', 'selbst', 'später', 'wechseln'],
+    words: ['datenschutz', 'erkunden', 'für', 'kleinunternehmer', 'mit', 'mitwirkende', 'ohne', 'rechnung', 'rechnungen', 'rechnungsprogramm', 'schnellstart', 'selbst', 'später', 'vergleich', 'wechseln'],
     reason: 'addresses of German pages, file names and headings in docs/, the example address and a button of the app',
   },
   {

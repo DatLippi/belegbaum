@@ -95,6 +95,7 @@ export default {
       ['anleitungen/kleinunternehmer-umsatzgrenze/', 'Umsatzgrenze für Kleinunternehmer', 'When a small business under § 19 UStG has to start charging VAT.'],
       ['anleitungen/unbezahlte-rechnung/', 'Kunde zahlt Rechnung nicht', 'Sample texts for reminders, plus default interest and the €40 flat fee.'],
       ['anleitungen/rechnungsprogramm-wechseln/', 'Rechnungsprogramm wechseln', 'What to save before you cancel your old invoicing program, and how open invoices keep their number.'],
+      ['anleitungen/rechnungsprogramme-vergleich/', 'Rechnungsprogramme im Vergleich', 'Belegbaum next to Lexware Office, sevdesk, Papierkram and FastBill, including what Belegbaum lacks.'],
       ['anleitungen/camt-053-oeffnen/', 'CAMT.053 öffnen', 'What a bank statement in XML contains, and how to match payments to invoices.'],
       ['handbuch/', 'Handbuch', 'The manual: eleven chapters with pictures, from company details to closing the month.'],
     ],
