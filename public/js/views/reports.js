@@ -246,7 +246,7 @@ export async function renderReports(container, ctx) {
         const d = (await api.get(`/reports/tax-summary?from=${from}&to=${to}`)).data;
         if (!isCurrent()) return;
         const numbers = (x) => x.numbers.join(', ') + (x.count > x.numbers.length ? ' …' : '');
-        const other = ['issued', 'supplied'].filter((k) => d.other_period[k].count)
+        const other = ['issued', 'supplied', 'credited', 'refunded'].filter((k) => d.other_period[k].count)
           .map((k) => at(`reports.tax.other.${k}`, { count: d.other_period[k].count, list: numbers(d.other_period[k]) }));
         if (d.legacy.count) other.push(at('reports.tax.legacy', { count: d.legacy.count, list: numbers(d.legacy) }));
         body.innerHTML = html`

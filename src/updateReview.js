@@ -18,6 +18,7 @@ const { ISSUED, NOT_LEGACY, NOT_PROFORMA } = require('./invoiceAmounts');
 const { INVOICE_NO_RATE, EXPENSE_NO_RATE } = require('./companyCurrency');
 const { misbooked } = require('./cashBook');
 const { revenueKey } = require('./revenueKey');
+const { creditsDeductedEarly } = require('./vatReturn');
 
 /** First migration that only the version with the correction (or a later one) has. */
 const LIMITS = {
@@ -572,6 +573,11 @@ const CHECKS = [
   {
     id: 'unit_price', fixed: '0.19.0', modules: ['invoices'], reports: ['invoice', 'vat', 'vat_return'], tax: true,
     find: roundedPrice,
+  },
+  {
+    // Deducted with the credit note, although the client had paid and the money was paid back later or not at all
+    id: 'credit_refund', fixed: '0.19.0', modules: ['invoices', 'payments'], reports: ['vat_return'], tax: true, setting: 'vat_return_report',
+    find: ({ company, before }) => creditsDeductedEarly(company, before),
   },
 ];
 

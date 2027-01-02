@@ -24,7 +24,7 @@ const db = require('./db');
 const { FEE, cashDiscounts, convertedGroups, documentGroups, legacyInvoices } = require('./taxReport');
 const { datevText } = require('./exports');
 const { euVatId, revenueKey } = require('./revenueKey');
-const { invoicesTaxedElsewhere } = require('./vatReturn');
+const { creditsTaxedElsewhere, invoicesTaxedElsewhere } = require('./vatReturn');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { SELF_ASSESSED } = require('./vatCase');
@@ -349,6 +349,9 @@ async function checkBatch(company, query = {}) {
   // The batch contains only the invoice date, but the VAT may belong to the month of the supply
   for (const { id, number } of await invoicesTaxedElsewhere(company, period.from, period.to, { monthly: true })) {
     if (!missing.has(id)) review.push({ type: 'invoice', id, number, reason: 'service_month' });
+  }
+  for (const { id, number } of await creditsTaxedElsewhere(company, period.from, period.to, { monthly: true })) {
+    if (!missing.has(id)) review.push({ type: 'invoice', id, number, reason: 'refund_month' });
   }
   const consultant = Number(company.datev_consultant_number);
   const client = Number(company.datev_client_number);

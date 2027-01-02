@@ -74,6 +74,7 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 | `interest_on_fee` | 0.18.0 | Verzugszinsen auch auf die Mahngebühr berechnet | Mahnung mit Zinsen nach einer früheren Mahnung mit Gebühr |
 | `asset_deposit_refund` | 0.18.0 | erstattete Anzahlung für eine verkaufte Anlage in der EÜR bei den normalen Einnahmen abgezogen | bezahlte Gutschriften zu Anzahlungen, deren Schlussrechnung im Anlagenverzeichnis als Verkauf steht |
 | `unit_price` | 0.19.0 | Einzelpreis mit mehr als zwei Nachkommastellen gerundet gespeichert; Gutschriften und Rechnungen aus Angeboten rechneten damit neu | Menge × Einzelpreis ergibt nicht den Betrag der Zeile, oder dieselbe Zeile hat im Folgebeleg einen anderen Betrag |
+| `credit_refund` | 0.19.0 | Gutschrift auf eine bezahlte Rechnung minderte die Voranmeldung (Soll-Versteuerung) schon vor der Rückzahlung | Gutschriften, deren Rückzahlung in einen anderen Monat fällt oder noch fehlt |
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.
 

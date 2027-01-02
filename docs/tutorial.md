@@ -385,6 +385,8 @@ selbst. Ohne Hinweis bist du nicht betroffen. Die ganze Liste, auch mit dem, was
   Feld „Leistungsdatum“, will es aber nur nach Absprache mit der Steuerberatung
   ([Formatbeschreibung](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch), Felder 115
   und 116, gelesen am 29.12.2026). Belegbaum lässt es deshalb leer.
+- **Gutschrift auf eine bezahlte Rechnung:** In der Datei steht sie mit ihrem eigenen Datum. Die Umsatzsteuer sinkt bei Soll-Versteuerung aber erst mit der
+  Rückzahlung. Liegt die in einem anderen Monat oder fehlt sie noch, nennt Belegbaum die Gutschrift nach dem Laden.
 - **Reverse Charge:** Das Konto richtet sich nach USt-IdNr. und Land des Kunden (Inland, EU, Drittland). Ohne beides gilt der
   Kunde als deutsch.
 - **Umsatzsteuer-Fall der Ausgabe:** Ausgaben, bei denen du die Steuer selbst schuldest (§ 13b, Waren aus der EU), bucht Belegbaum
@@ -547,9 +549,18 @@ Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen
   Voranmeldung schon abgegeben, musst du sie berichtigen (§ 153 AO). Die Periodensperre richtet sich weiter nach dem Rechnungsdatum.
 - **EU-Kunden:** Lieferungen (41) zählen mit dem Rechnungsdatum, spätestens im Monat nach der Lieferung, Leistungen (21) mit dem
   Leistungsdatum. Das gilt auch bei Ist-Versteuerung.
-- **Gutschriften und Skonto** mindern die Umsatzsteuer in dem Zeitraum, in dem sie anfallen. Der frühere Zeitraum bleibt, wie er war. Bei
-  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast,
-  bei Anzahlungen mit Soll-Versteuerung spätestens mit der Schlussrechnung.
+- **Skonto** mindert die Umsatzsteuer an dem Tag, an dem der Kunde mit Abzug bezahlt. Der frühere Zeitraum bleibt, wie er war.
+- **Gutschrift, Rechnung noch offen:** Bei Soll-Versteuerung mindert sie die Umsatzsteuer mit ihrem eigenen Datum, auch wenn die Rechnung aus einem
+  früheren Zeitraum ist.
+- **Gutschrift, Rechnung schon bezahlt:** Die Umsatzsteuer sinkt erst an dem Tag, an dem du das Geld zurückzahlst
+  ([Umsatzsteuer-Anwendungserlass](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=61),
+  Abschnitt 17.1 Abs. 2 Satz 3, gelesen am 02.01.2027). Erfass die Rückzahlung als Zahlung zur Gutschrift, sonst zählt sie nicht. War die Rechnung nur
+  zum Teil bezahlt, zählt der offene Teil mit der Gutschrift und der Rest mit der Rückzahlung. Bei Altbelegen gilt das auch für Geld, das vor der
+  Übernahme kam.
+- **Gutschrift mit einer anderen Rechnung verrechnet:** Das gilt als Zahlung an dem Tag, an dem ihr verrechnet. Erfass den Betrag an diesem Tag zweimal: als
+  Zahlung zur Gutschrift und als Zahlung zur anderen Rechnung.
+- **Gutschrift bei Ist-Versteuerung und bei Anzahlungen:** Sie zählt erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast, bei Anzahlungen mit
+  Soll-Versteuerung spätestens mit der Schlussrechnung.
 - **Vorsteuer:** Es zählt das Datum der Ausgabe, auch wenn du noch nicht bezahlt hast.
 - **Umsatzsteuer-Fall der Ausgabe:** Bei Leistungen aus dem Ausland, etwa Hosting oder Software, steht oft keine Umsatzsteuer auf der
   Rechnung. Du schuldest sie dann selbst und ziehst sie meist im selben Zug als Vorsteuer ab. Wähl den passenden Fall, dann trägt

@@ -10,7 +10,7 @@ const builder = require('../reportBuilder');
 const { legacyInvoices, vatSummary } = require('../taxReport');
 const { cashBasis } = require('../cashBasis');
 const { EXPENSE_AMOUNT, EXPENSE_NO_RATE, EXPENSE_TAX, INVOICE_NO_RATE, withoutRate } = require('../companyCurrency');
-const { invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
+const { creditsTaxedElsewhere, invoicesTaxedElsewhere, vatMethod, vatReturn, UNCLEAR } = require('../vatReturn');
 const { assertCan } = require('../permissions');
 const review = require('../updateReview');
 const router = express.Router();
@@ -275,11 +275,12 @@ router.get('/tax-summary', async (req, res) => {
   const totals = rows.reduce((a, r) => ({ net: round(a.net + r.net), tax: round(a.tax + r.tax) }), { net: 0, tax: 0 });
   // The report goes by invoice date; name the invoices whose VAT belongs to another period
   const elsewhere = await invoicesTaxedElsewhere(req.company, from, to);
-  const side = (issued) => {
-    const numbers = elsewhere.filter((i) => i.issued === issued).map((i) => i.number);
+  const credits = await creditsTaxedElsewhere(req.company, from, to);
+  const side = (issued, list = elsewhere) => {
+    const numbers = list.filter((i) => i.issued === issued).map((i) => i.number);
     return { count: numbers.length, numbers: numbers.slice(0, 10) };
   };
-  const other_period = { issued: side(true), supplied: side(false) };
+  const other_period = { issued: side(true), supplied: side(false), credited: side(true, credits), refunded: side(false, credits) };
   const legacy = await legacyInvoices(cid, from, to);
   const skipped = await withoutRate(cid, {
     invoices: { where: `${ISSUED} AND ${NOT_LEGACY} AND i.invoice_date BETWEEN ? AND ?`, params: [from, to] },
