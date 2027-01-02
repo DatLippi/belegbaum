@@ -27,7 +27,8 @@ const settings = (body) => a.put('/api/settings/company', body);
 const turnover = async () => (await ok(a.get('/api/dashboard'))).turnover;
 async function paid(amount, date, extra = {}) {
   const inv = await ok(a.post('/api/invoices', { client_id: clientId, status: 'sent', invoice_date: date, items: [{ description: 'X', quantity: 1, unit_price: amount, tax_rate: 0 }], ...extra }));
-  return ok(a.post('/api/payments', { client_id: clientId, invoice_id: inv.id, amount, payment_date: date }));
+  await ok(a.post('/api/payments', { client_id: clientId, invoice_id: inv.id, amount, payment_date: date }));
+  return inv.id;
 }
 
 test.before(async () => {
@@ -84,9 +85,10 @@ test('first year: 25,000 applies at once and names the payment', opts, async () 
   await at('2027-03-01T12:00:00Z');
   await paid(25000, '2027-02-01');
   assert.deepEqual((await turnover()).notes, ['near']);
-  const payment = await paid(10, '2027-02-02');
+  const last = await paid(10, '2027-02-02');
   const r = await turnover();
-  assert.deepEqual([r.notes, r.current.crossed.number, r.current.crossed.date], [['crossed'], payment.number, '2027-02-02']);
+  assert.deepEqual([r.notes, r.current.crossed.invoice_id, r.current.crossed.date], [['crossed'], last, '2027-02-02']);
+  assert.match(r.current.crossed.number, /\d/);
 });
 
 test('a sold asset does not count, unless its invoice contains other items', opts, async () => {

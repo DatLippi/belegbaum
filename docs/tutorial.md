@@ -435,7 +435,7 @@ DATEV. In einem DATEV-Programm wurde der Import noch nicht erprobt.
 - **Ausgaben:** Vorsteuer kannst du nicht abziehen. Umsatzsteuer-Bericht und DATEV-Export lassen sie für die Zeit der Regelung weg.
 - **CSV-Import:** Ein leerer Steuersatz heißt dann „ohne Umsatzsteuer“. Steht in der Datei ein Satz, behält der Beleg ihn, und
   der Import weist darauf hin.
-- **Umsatzgrenzen:** Belegbaum rechnet mit und warnt auf der Übersicht, sobald du 80 % einer Grenze erreicht hast und wenn du
+- **Umsatzgrenzen:** Belegbaum rechnet mit und warnt auf dem Dashboard, sobald du 80 % einer Grenze erreicht hast und wenn du
   darüber bist. Umstellen musst du selbst. Abschalten kannst du die Warnung in den Einstellungen bei „Kleinunternehmer“.
   - *25.000 € im Vorjahr:* Liegst du darüber, berechnest du ab dem 1. Januar Umsatzsteuer.
   - *100.000 € im laufenden Jahr:* Schon die Zahlung, mit der du darüber kommst, ist voll steuerpflichtig, ebenso ältere Rechnungen,

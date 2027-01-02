@@ -24,7 +24,7 @@ registerMessages('turnover', {
     'next_year_near.title': 'Bis {limit} bleiben dir {left}',
     'next_year_near.text': '{year} sind bisher {amount} eingegangen. Liegst du am Jahresende über {limit}, berechnest du ab dem 1. Januar {next} Umsatzsteuer.',
     'next_year_near.advice': 'Es zählt, wann das Geld eingeht, nicht das Rechnungsdatum.',
-    'first_year': 'Hast du dich erst {year} selbstständig gemacht? Dann galten die {limit} schon in diesem Jahr, und die Steuerbefreiung endete mit der Zahlung, die darüber ging. Trag den Beginn in den Einstellungen ein.',
+    'first_year': 'Hast du dich erst {year} selbstständig gemacht? Dann galten die {limit} schon für {year}, und die Steuerbefreiung endete mit der Zahlung, die darüber ging. Trag den Beginn in den Einstellungen ein.',
     'first_year_near': 'Hast du dich erst {year} selbstständig gemacht? Dann endet die Steuerbefreiung sofort, sobald du über {limit} kommst. Trag den Beginn in den Einstellungen ein.',
     'unassigned': '{amount} davon kamen ohne ausgestellte Rechnung und zählen voll mit.',
     'skipped': '{count} Zahlungen in fremder Währung fehlen, weil der Wechselkurs fehlt.',

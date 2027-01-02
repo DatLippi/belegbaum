@@ -62,7 +62,7 @@ Schreib aber nicht zu früh Umsatzsteuer auf deine Rechnungen. Was du zu viel au
 ## So geht es mit Belegbaum
 
 **Vorschau, nicht steuerlich geprüft.** [Belegbaum](../../README.de.md) ist ein kostenloses, quelloffenes Rechnungsprogramm,
-das auf deinem Rechner oder Server läuft. Es zählt mit, was eingegangen ist, und warnt dich auf der Übersicht ab 80 % einer Grenze und
+das auf deinem Rechner oder Server läuft. Es zählt mit, was eingegangen ist, und warnt dich auf dem Dashboard ab 80 % einer Grenze und
 wenn du darüber bist. So stellst du es ein:
 
 1. Setz unter **Einstellungen → Firma & Nummern → Kleinunternehmer** den Haken „Ich bin Kleinunternehmer“. Die Warnung ist dann an.
