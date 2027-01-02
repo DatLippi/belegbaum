@@ -156,3 +156,41 @@ test('reminder of a German company: German interest rate and date', opts, async 
   const [y, m, d] = addDays(dunning.businessToday(), 10).split('-');
   assert.match(mail.text, new RegExp(`Zahlung bis zum ${d}\\.${m}\\.${y}\\.`));
 });
+
+test('the built-in texts name a dunning fee exactly when the reminder adds one', opts, async () => {
+  const dunning = require('../../src/dunning');
+  const cases = [
+    [de, companyDe, / Es fällt eine Mahngebühr von 5,00 EUR an\./, /Mahngebühr/],
+    [en, companyEn, / A dunning fee of 5\.00 EUR applies\./, /dunning fee/],
+  ];
+  for (const [client, owner, sentence, word] of cases) {
+    const company = await db.get('SELECT * FROM companies WHERE id=?', owner.id);
+    for (const level of [1, 2, 3]) {
+      const remind = async (fee, change = {}) => {
+        const inv = await invoiceFor(client);
+        const invoice = await db.get('SELECT * FROM invoices WHERE id=?', inv.id);
+        const res = await dunning.sendReminder({ ...company, ...change }, invoice, { level, fee });
+        const { total } = await db.get('SELECT total FROM invoices WHERE id=?', inv.id);
+        return { fee: res.fee, added: Math.round((total - invoice.total) * 100) / 100, text: lastMail().text };
+      };
+      const charged = await remind(5);
+      assert.deepEqual([charged.fee, charged.added], [5, 5]);
+      assert.match(charged.text, sentence);
+      for (const free of [await remind(0), await remind(5, { lock_date: '2026-01-31' })]) {
+        assert.deepEqual([free.fee, free.added], [0, 0]);
+        assert.doesNotMatch(free.text, word);
+        assert.doesNotMatch(free.text, /{{|\. {2}/);
+      }
+    }
+  }
+});
+
+test('a template of the company stays as it is', opts, async () => {
+  const dunning = require('../../src/dunning');
+  await db.run("INSERT INTO email_templates (company_id, kind, name, subject, body, is_default) VALUES (?, 'reminder2', 'Eigene', 'Mahnung', 'Gebühr: {{reminder.fee}}', true)", companyDe.id);
+  const inv = await invoiceFor(de);
+  const company = await db.get('SELECT * FROM companies WHERE id=?', companyDe.id);
+  const invoice = await db.get('SELECT * FROM invoices WHERE id=?', inv.id);
+  await dunning.sendReminder(company, invoice, { level: 2, fee: 5 });
+  assert.equal(lastMail().text, 'Gebühr: 5,00 EUR');
+});

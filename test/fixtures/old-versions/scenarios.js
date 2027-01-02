@@ -101,6 +101,18 @@ const SCENARIOS = [
     },
   },
   {
+    name: 'Interest on a dunning fee',
+    async run(b) {
+      await b.put('/settings/company', { dunning_interest_rate: 9 });
+      const inv = await b.invoice([item(1000)], { due_date: b.day(-30) });
+      const once = await b.invoice([item(1000)], { due_date: b.day(-30) });
+      await b.dun(once, 5);
+      await b.dun(inv, 5);
+      await b.dunAgain(inv);
+      return { interest_on_fee: [inv.number], fee_not_received: [inv.number, once.number] };
+    },
+  },
+  {
     name: 'Draft and pro forma',
     async run(b) {
       const draft = await b.invoice([item(50)], { status: 'draft' });

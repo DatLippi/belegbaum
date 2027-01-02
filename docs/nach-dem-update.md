@@ -71,6 +71,7 @@ Spalte steht der Name des Punkts in der Schnittstelle (`GET /api/reports/update-
 | `fee_not_received` | 0.15.0 | Mahngebühr für eine Mahnung, die ohne Mailserver nur simuliert war | Mahnung im Status „simuliert“ mit Gebühr |
 | `stock_not_returned` | 0.16.0 | Bestand nach gelöschten Entwürfen und stornierten Rechnungen nicht zurückgebucht | stornierte Belege mit Artikeln und gelöschte Entwürfe im Archiv; genannt werden die Produkte mit der Abweichung, bis du ihren Bestand änderst |
 | `deposit_credited` | 0.18.0 | Anzahlung trotz Gutschrift ganz von der Schlussrechnung abgezogen | abgezogener Betrag ist höher als die Anzahlung ohne den gutgeschriebenen Teil; genannt wird die Schlussrechnung, auch als Entwurf |
+| `interest_on_fee` | 0.18.0 | Verzugszinsen auch auf die Mahngebühr berechnet | Mahnung mit Zinsen nach einer früheren Mahnung mit Gebühr |
 | `asset_deposit_refund` | 0.18.0 | erstattete Anzahlung für eine verkaufte Anlage in der EÜR bei den normalen Einnahmen abgezogen | bezahlte Gutschriften zu Anzahlungen, deren Schlussrechnung im Anlagenverzeichnis als Verkauf steht |
 
 Punkte zu Kassenbuch, EÜR und Voranmeldung erscheinen nur, wenn die Funktion eingeschaltet ist.

@@ -446,7 +446,7 @@ const schemas = {
           public_token: { type: 'string', readOnly: true },
           converted_invoice_id: { type: 'integer', readOnly: true },
           deposits: { type: 'array', readOnly: true, description: 'Only GET /api/quotes/{id}: deposit invoices for the quote', items: ref('DepositSummary') },
-          deposit_remaining: { type: 'number', readOnly: true, description: 'Only GET /api/quotes/{id}: net amount still available for deposits' },
+          deposit_remaining: { type: 'number', readOnly: true, description: 'Only GET /api/quotes/{id}: net amount still available for deposits; what an issued credit note has given back is available again' },
           order_documents: { type: 'array', readOnly: true, description: 'Only GET /api/quotes/{id}: order confirmations and delivery notes of the order, as far as the rights allow', items: ref('OrderDocumentSummary') },
           client: ref('Client'),
           items: { type: 'array', items: ref('DocumentItem') },
@@ -2141,7 +2141,7 @@ paths['/api/quotes/{id}/deposit'] = {
     tags: ['Quotes'],
     summary: 'Create a deposit or progress invoice for the quote',
     description:
-      'Exactly one of `percent` (0–100) or `amount` (net). The total of all deposits that are not cancelled must not ' +
+      'Exactly one of `percent` (0–100) or `amount` (net). The total of all deposits that are not cancelled, less what issued credit notes have given back, must not ' +
       'exceed the net amount of the quote. With several tax rates there is one proportional line item per rate. ' +
       'The quote stays unchanged.',
     parameters: [p('id')],
@@ -2805,7 +2805,7 @@ paths['/api/mail-failures/{id}/settle'] = {
     responses: { 200: out('OK', ref('Ok')), 404: ERR('Entry not found') },
   },
 };
-paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', description: 'Issued, overdue invoices. `invoice.balance` is what the client still owes, i.e. less the open amount of issued credit notes.', responses: { 200: out('OK') } } };
+paths['/api/dunning/preview'] = { get: { tags: ['Automation'], summary: 'Determine due dunning letters', description: 'Issued, overdue invoices. `invoice.balance` is what the client still owes, i.e. less the open amount of issued credit notes. `interest` is calculated on that without dunning fees; part payments count towards the invoice first and the fee last. `level.fee` is the fee this reminder adds: 0 if the invoice lies in a locked period.', responses: { 200: out('OK') } } };
 paths['/api/dunning/run'] = { post: { tags: ['Automation'], summary: 'Start a dunning run', description: 'Result: `count` reminders were tried, `failed` of them did not go out. A level counts as sent, and its fee is charged, only if the mail server accepted the mail.', responses: { 200: out('Result') } } };
 paths['/api/dunning/preview-reminders'] = {
   get: { tags: ['Automation'], summary: 'Determine reminders before the due date', description: 'Issued invoices only; `invoice.balance` is less the open amount of issued credit notes.', responses: { 200: out('OK') } },

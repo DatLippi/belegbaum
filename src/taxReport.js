@@ -43,6 +43,8 @@ const FEE = -1;
  * discount too, but negative.
  */
 const isDunningFee = (it) => it.discount_exempt === true && !isDepositDeduction(it) && !Number(it.tax_rate) && Number(it.line_total) > 0;
+/** The same rule as an SQL condition on `invoice_items ii`. */
+const DUNNING_FEE_ITEM = '(ii.discount_exempt AND ii.deposit_invoice_id IS NULL AND COALESCE(ii.tax_rate, 0)=0 AND ii.line_total > 0)';
 
 /**
  * Net amount and tax per rate of the whole document. Dunning fees stand apart under `FEE`. `fees` and `owed` (the rest of the stored
@@ -206,4 +208,4 @@ async function vatSummary(companyId, from, to) {
   return { rows: toRows(groups), cash_discount: sum };
 }
 
-module.exports = { FEE, addInvoice, convertedGroups, documentGroups, isDunningFee, splitAmount, splitPaid, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };
+module.exports = { FEE, DUNNING_FEE_ITEM, addInvoice, convertedGroups, documentGroups, isDunningFee, splitAmount, splitPaid, toRows, vatByRate, cashDiscounts, legacyInvoices, vatSummary };

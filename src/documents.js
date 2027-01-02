@@ -1,7 +1,7 @@
 'use strict';
 
 const db = require('./db');
-const { calculateTotals, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
+const { calculateTotals, taxGroups, nextNumber, token, round, openAmount, emptyToNull, assertPeriodOpen, isDepositDeduction, log, businessToday } = require('./utils');
 const archive = require('./archive');
 const cashBook = require('./cashBook');
 const stock = require('./stock');
@@ -205,15 +205,23 @@ async function assertCreditable(t, companyId, id) {
   await assertDepositNotApplied(companyId, inv, t);
 }
 
+/** An issued credit note counts; a draft or a cancelled one does not. */
+const inForce = (status) => !['draft', 'cancelled'].includes(status);
+
 /**
  * Before the amount of a credit note changes, or a status change puts it into force or out of it: the final invoice has deducted what was
  * left of the deposit, so nothing may change afterwards. A deposit has one credit note at most, also when a cancelled one is reactivated.
  */
 async function assertCreditChange(t, companyId, credit, status = null) {
   if (credit.invoice_type !== 'credit' || !credit.credit_for_invoice_id) return;
-  const inForce = (s) => !['draft', 'cancelled'].includes(s);
   if (status && inForce(status) === inForce(credit.status)) return;
   if (!status && !inForce(credit.status)) return;
+  // The quote first, in the same order as `convertQuoteToInvoice()`: `assertDepositsFitQuote()` needs it afterwards
+  await t.get(
+    'SELECT q.id FROM quotes q JOIN invoices d ON d.deposit_quote_id=q.id AND d.company_id=q.company_id WHERE d.id=? AND d.company_id=? FOR UPDATE OF q',
+    credit.credit_for_invoice_id,
+    companyId
+  );
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', credit.credit_for_invoice_id, companyId);
   if (!inv || !inv.is_deposit) return;
   await assertDepositNotApplied(companyId, inv, t);
@@ -391,6 +399,9 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
       company.id
     );
     await saveItems(t, 'invoice_items', 'invoice_id', id, calc.items);
+    // In another currency or tax mode the credit note frees nothing any more (`creditMismatch()`)
+    const freesLess = netOf(calc) < netOf(existing) || currencyChanged || taxMode !== (existing.tax_mode || 'standard');
+    if (existing.invoice_type === 'credit' && inForce(existing.status) && freesLess) await assertDepositsFitQuote(t, company.id, existing);
     // A cancelled invoice holds no stock
     if (existing.status !== 'cancelled') await stock.bookItems(t, existing, calc.items, oldItems);
     // Derive the status again from payments/due date (e.g. keep paid/partial)
@@ -579,14 +590,13 @@ async function updateQuote(company, id, data, { expectedVersion = null } = {}) {
     }
     // With deposit invoices: client, currency and tax mode stay, and the quote total (net) must not fall below
     // the deposits already invoiced (otherwise a negative final invoice)
-    const deposits = (await listQuoteDeposits(company.id, id, t)).filter((d) => d.status !== 'cancelled');
-    if (deposits.length) {
+    const deposits = await quoteDeposits(t, company.id, id);
+    if (deposits.count) {
       const changed = (a, b) => b !== undefined && b !== null && b !== '' && String(a) !== String(b);
       if (changed(existing.client_id, data.client_id) || changed(existing.currency, data.currency) || changed(existing.tax_mode, data.tax_mode)) {
         throw badInput('The quote has deposit invoices – client, currency and tax mode can no longer be changed.');
       }
-      const depositNet = deposits.reduce((sum, d) => sum + (Number(d.subtotal) - Number(d.discount_total)), 0);
-      if (round(calc.subtotal - calc.discount_total) < round(depositNet) - 0.005) {
+      if (round(calc.subtotal - calc.discount_total) < deposits.net - 0.005) {
         throw badInput('The quote total must not fall below the deposits already invoiced.');
       }
     }
@@ -655,8 +665,69 @@ async function listQuoteDeposits(companyId, quoteId, q = db) {
 }
 
 /**
+ * How much of a quote its deposits take up: their number without cancelled ones, and their net amount (`net`, and `perRate` by tax rate)
+ * without dunning fees and without what an issued credit note has given back. A credit note in draft frees nothing yet, nor does one whose amounts cannot be compared
+ * (`creditMismatch()`).
+ */
+async function quoteDeposits(q, companyId, quoteId) {
+  const rows = await q.all("SELECT * FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit AND status <> 'cancelled' ORDER BY id", companyId, quoteId);
+  const perRate = new Map();
+  for (const d of rows) {
+    const credit = await creditNoteFor(q, companyId, d.id);
+    const counts = credit && credit.status !== 'draft' && !creditMismatch(d, credit);
+    for (const g of await depositRest(q, d, counts ? credit : null)) perRate.set(g.rate, round((perRate.get(g.rate) || 0) + g.net));
+  }
+  return { count: rows.length, net: round([...perRate.values()].reduce((s, n) => s + n, 0)), perRate };
+}
+
+/** Net amount of a quote that is still available for deposits. */
+const depositRemaining = async (companyId, quote, q = db) => round(Math.max(0, netOf(quote) - (await quoteDeposits(q, companyId, quote.id)).net));
+
+/**
+ * After a credit note for a deposit was cancelled or lowered, or a cancelled deposit reactivated: the deposits must still fit into the
+ * quote, because the amount may have been used for another deposit in the meantime. Otherwise the final invoice would be negative.
+ * @param {any} t transaction in which the document has been changed
+ * @param {number} companyId
+ * @param {any} doc the deposit or its credit note
+ */
+async function assertDepositsFitQuote(t, companyId, doc) {
+  const deposit = doc.credit_for_invoice_id ? await t.get('SELECT * FROM invoices WHERE id=? AND company_id=?', doc.credit_for_invoice_id, companyId) : doc;
+  if (!deposit || !deposit.is_deposit || !deposit.deposit_quote_id) return;
+  const quote = await t.get('SELECT * FROM quotes WHERE id=? AND company_id=? FOR UPDATE', deposit.deposit_quote_id, companyId);
+  if (!quote || quote.converted_invoice_id) return;
+  if ((await quoteDeposits(t, companyId, quote.id)).net <= netOf(quote) + 0.005) return;
+  throw httpError(409, `The deposits for quote ${quote.number} would then exceed its net amount. Cancel or credit another deposit first.`);
+}
+
+/**
+ * Splits a deposit over the tax rates of the quote in proportion to what is still open of each. A credit note can give back one rate only;
+ * in the proportions of the whole quote, the other rate would then be billed beyond its amount and the final invoice could be negative.
+ * The rounding remainder goes to the last rate.
+ * @param {number} net
+ * @param {{ rate: number, net: number }[]} groups amounts of the quote per rate
+ * @param {Map<number, number>} used amounts per rate taken up by other deposits
+ */
+function splitDeposit(net, groups, used) {
+  const open = groups
+    .map((g) => ({ rate: g.rate, net: round(g.net - (used.get(g.rate) || 0)), sign: Math.sign(g.net) }))
+    .filter((g) => Math.sign(g.net) === g.sign && g.net !== 0);
+  const sum = round(open.reduce((s, g) => s + g.net, 0));
+  // An edited deposit can have used up a rate in a way that leaves no proportions: then those of the quote
+  const weights = sum >= net - 0.005 ? open : groups.filter((g) => g.net !== 0);
+  const total = weights.reduce((s, g) => s + g.net, 0);
+  let rest = net;
+  return weights
+    .map((g, i) => {
+      const share = i === weights.length - 1 ? round(rest) : round((net * g.net) / total);
+      rest = round(rest - share);
+      return { rate: g.rate, net: share };
+    })
+    .filter((g) => g.net !== 0);
+}
+
+/**
  * Creates a deposit invoice for a quote: `{ percent }` or `{ amount }` (net).
- * With several tax rates there is one proportional item per rate. The quote stays unchanged.
+ * With several tax rates there is one item per rate (`splitDeposit()`). The quote stays unchanged.
  */
 async function createDepositInvoice(company, quoteId, body = {}) {
   const hasPercent = body.percent !== undefined && body.percent !== null && body.percent !== '';
@@ -680,9 +751,8 @@ async function createDepositInvoice(company, quoteId, body = {}) {
     const quoteNet = round(calc.subtotal - calc.discount_total);
     if (quoteNet <= 0) throw httpError(400, 'The quote has no positive net amount.');
 
-    const existing = (await listQuoteDeposits(company.id, quote.id, t)).filter((d) => d.status !== 'cancelled');
-    const already = round(existing.reduce((sum, d) => sum + netOf(d), 0));
-    const remaining = round(quoteNet - already);
+    const used = await quoteDeposits(t, company.id, quote.id);
+    const remaining = round(quoteNet - used.net);
     const net = hasPercent ? round((quoteNet * value) / 100) : round(value);
     if (net <= 0) throw httpError(400, 'The deposit amount is too small.');
     if (net > remaining + 0.005) {
@@ -692,23 +762,17 @@ async function createDepositInvoice(company, quoteId, body = {}) {
       );
     }
 
-    // Shares per tax rate; the rounding remainder goes to the last rate
-    const groups = calc.tax_breakdown.filter((g) => g.net !== 0);
+    const groups = splitDeposit(net, calc.tax_breakdown, used.perRate);
     const tr = translator(company.locale);
     const percent = hasPercent ? value : round((net / quoteNet) * 10000) / 100;
     const label = tr('deposit_line', { percent: fmtNum(company, percent), quote: quote.number });
-    let rest = net;
-    const lines = groups.map((g, i) => {
-      const share = i === groups.length - 1 ? round(rest) : round((net * g.net) / quoteNet);
-      rest = round(rest - share);
-      return {
-        description: groups.length > 1 ? label + tr('deposit_rate_suffix', { rate: fmtNum(company, g.rate, 3) }) : label,
-        quantity: 1,
-        unit_price: share,
-        tax_rate: g.rate,
-        discount: 0,
-      };
-    });
+    const lines = groups.map((g) => ({
+      description: groups.length > 1 ? label + tr('deposit_rate_suffix', { rate: fmtNum(company, g.rate, 3) }) : label,
+      quantity: 1,
+      unit_price: g.net,
+      tax_rate: g.rate,
+      discount: 0,
+    }));
 
     const earlier = await t.get(
       "SELECT tax_mode FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit AND status <> 'cancelled' ORDER BY id LIMIT 1",
@@ -736,10 +800,15 @@ async function createDepositInvoice(company, quoteId, body = {}) {
   });
 }
 
-/** Net amounts per tax rate of a deposit or of its credit note, without a dunning fee: it is no advance payment for the supply. */
+/**
+ * Net amounts per tax rate of a deposit or of its credit note, without a dunning fee: it is no advance payment for the supply. From the
+ * stored line totals, as billed: the stored unit price has two decimals only and can give another amount.
+ */
 async function supplyPerRate(q, doc) {
   const supplies = (await loadItems(q, 'invoice_items', 'invoice_id', doc.id)).filter((it) => !isDunningFee(it));
-  return calculateTotals(supplies, doc.discount, doc.is_amount_discount).tax_breakdown;
+  return taxGroups(supplies, Number(doc.discount_total) || 0)
+    .sort((a, b) => b.rate - a.rate)
+    .map((g) => ({ rate: g.rate, net: g.taxable }));
 }
 
 /** What is left of a deposit after its credit note, per tax rate; empty if nothing is. */
@@ -1153,9 +1222,12 @@ module.exports = {
   releaseDeposits,
   deleteDraftInvoice,
   listQuoteDeposits,
+  depositRemaining,
+  assertDepositsFitQuote,
   availableDeposits,
   assertDepositNotApplied,
   assertCreditChange,
+  inForce,
   creditNoteFor,
   assertDepositStatusChange,
   recordDepositChange,

@@ -3,6 +3,7 @@
 const db = require('./db');
 const { round, openAmount, businessToday, addDays, periodLocked } = require('./utils');
 const { feeTotal } = require('./cashDiscount');
+const { DUNNING_FEE_ITEM } = require('./taxReport');
 const { getTemplate, render, buildContext, sendMail, fmtMoney, fmtDate, mailLocale } = require('./mailer');
 const { recalcInvoicePayment, getInvoice } = require('./documents');
 const { log } = require('./utils');
@@ -33,15 +34,48 @@ function daysOverdue(invoice, now = new Date()) {
 }
 
 /**
- * Default interest on the open principal: balance × rate (% p.a.) × days / 365.
- * Dunning fees are not part of the interest base.
+ * Default interest: principal × rate (% p.a.) × days / 365. Callers pass `openPrincipal()`, not the open amount: dunning fees bear no
+ * interest here.
  */
-function computeInterest(balance, ratePercent, days) {
+function computeInterest(principal, ratePercent, days) {
   const rate = Number(ratePercent) || 0;
   const d = Number(days) || 0;
-  if (rate <= 0 || d <= 0 || !(Number(balance) > 0)) return 0;
-  return round((Number(balance) * rate * d) / 100 / 365);
+  if (rate <= 0 || d <= 0 || !(Number(principal) > 0)) return 0;
+  return round((Number(principal) * rate * d) / 100 / 365);
 }
+
+/**
+ * What the client still owes for the supply itself, without dunning fees. `invoice.balance` is the open amount less credit notes, as
+ * `owedInvoices()` returns it.
+ *
+ * Part payments and credit notes cover the principal first and a dunning fee last, as in the tax reports (`splitPaid()`). § 367 (1) BGB (read
+ * 2027-01-02, https://www.gesetze-im-internet.de/bgb/__367.html) would count a payment towards costs first, then interest, then the
+ * principal. Belegbaum deliberately does not, in favour of the client: that order only holds for costs the client really owes, which a
+ * flat fee often is not, and not for what was paid before the fee; the program knows neither this nor what the client specified with the
+ * payment (§ 367 (2)). The principal is therefore never too high, and the interest is at most too low by that on the fee.
+ *
+ * A fee that a credit note has taken back is no longer open. Only credit notes that reduce `balance` count (see `PAYABLE`).
+ */
+async function openPrincipal(invoice) {
+  const { fees } = await db.get(
+    `SELECT COALESCE(SUM(CASE WHEN d.id=i.id THEN ii.line_total ELSE -ii.line_total END), 0) AS fees
+       FROM invoices i
+       JOIN invoices d ON d.company_id=i.company_id AND (d.id=i.id OR (d.credit_for_invoice_id=i.id AND d.invoice_type='credit'
+         AND d.status NOT IN ('draft','cancelled','paid') AND d.balance > 0 AND d.currency=i.currency))
+       JOIN invoice_items ii ON ii.invoice_id=d.id AND ${DUNNING_FEE_ITEM}
+      WHERE i.id=? AND i.company_id=?`,
+    invoice.id,
+    invoice.company_id
+  );
+  return round(Math.max(0, Number(invoice.balance) - Math.max(0, Number(fees))));
+}
+
+/** Interest for a reminder sent now. Preview and mail both take it from here, so they name the same amount. */
+const interestFor = async (company, invoice) =>
+  Number(company.dunning_interest_rate) > 0 ? computeInterest(await openPrincipal(invoice), company.dunning_interest_rate, daysOverdue(invoice)) : 0;
+
+/** The fee a delivered reminder of this level adds to the invoice: none in a locked period, because it changes the invoice amount (GoBD). */
+const feeFor = (company, invoice, level) => (Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0);
 
 /** Days until the due date (positive = in the future). */
 function daysUntil(dateStr, now = new Date()) {
@@ -101,8 +135,7 @@ async function preview(company) {
   for (const inv of invoices) {
     const level = await nextLevelFor(inv, levels);
     if (level) {
-      const days = daysOverdue(inv);
-      result.push({ invoice: inv, level, days_overdue: days, interest: computeInterest(inv.balance, company.dunning_interest_rate, days) });
+      result.push({ invoice: inv, level: { ...level, fee: feeFor(company, inv, level) }, days_overdue: daysOverdue(inv), interest: await interestFor(company, inv) });
     }
   }
   return result;
@@ -130,7 +163,7 @@ async function dueReminder(company, invoiceId) {
   const invoice = await owedInvoice(company.id, invoiceId);
   if (!invoice) return null;
   const level = await nextLevelFor(invoice, await getLevels(company.id));
-  if (level) return { invoice, level };
+  if (level) return { invoice, level: { ...level, fee: feeFor(company, invoice, level) } };
   return (await previewBeforeDue(company)).some((x) => x.invoice.id === invoice.id) ? { invoice, level: { level: 0, fee: 0 } } : null;
 }
 
@@ -269,7 +302,11 @@ async function sendReminder(company, invoice, level) {
   const cur = invoice.currency || company.currency;
   const loc = company.locale;
   const en = mailLocale(loc) === 'en';
-  const interest = computeInterest(invoice.balance, company.dunning_interest_rate, daysOverdue(invoice));
+  const interest = await interestFor(company, invoice);
+  const levelFee = feeFor(company, invoice, level);
+  const feeMoney = fmtMoney(levelFee, cur, loc);
+  // Sentence for the default templates: empty if this reminder adds no fee
+  const feeText = en ? ` A dunning fee of ${feeMoney} applies.` : ` Es fällt eine Mahngebühr von ${feeMoney} an.`;
   const rateText = (Number(company.dunning_interest_rate) || 0).toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 });
   const interestMoney = fmtMoney(interest, cur, loc);
   // Sentence for the default templates: empty as long as there is no default interest
@@ -280,7 +317,8 @@ async function sendReminder(company, invoice, level) {
     kind: 'invoice',
     new_due_date: addDays(businessToday(), 10),
     reminder: {
-      fee: fmtMoney(level.fee, cur, loc),
+      fee: feeMoney,
+      fee_text: levelFee > 0 ? feeText : '',
       interest: interestMoney,
       interest_rate: rateText,
       interest_text: interest > 0 ? interestText : '',
@@ -292,9 +330,9 @@ async function sendReminder(company, invoice, level) {
   const claim = await claimLevel(company, invoice, level.level, interest, to);
   if (!claim) return { invoice_id: invoice.id, level: level.level, status: 'skipped', fee: 0, interest };
   const mail = await sendMail(company, { to, subject, text: body, entity: 'invoice', entityId: invoice.id, kind: 'reminder', level: level.level });
-  // Fee only for a delivered reminder and only in an open period (it changes the invoice amount, GoBD)
+  // Fee only for a delivered reminder
   const arrived = delivered(mail.status);
-  const fee = arrived && Number(level.fee) > 0 && !periodLocked(company, invoice.invoice_date) ? Number(level.fee) : 0;
+  const fee = arrived ? levelFee : 0;
   if (fee > 0) await addFee(invoice.id, fee, company.locale);
   await db.run('UPDATE invoice_reminders SET status=?, fee=? WHERE id=?', reminderStatus(mail), fee, claim.id);
   await log(company.id, null, 'invoice', invoice.id, 'reminded', `Mahnstufe ${level.level} für ${invoice.number} ${arrived ? 'versendet' : 'nicht versendet'} (${mail.status})`);
@@ -319,4 +357,4 @@ async function run(company, { dryRun = false, automatic = false, ...budget } = {
   return { dry_run: false, ...runResult(list, results) };
 }
 
-module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, owedInvoice, dueReminder, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, daysOverdue, daysUntil, businessToday, nextLevelFor };
+module.exports = { MAX_FAILED_IN_ROW, sendBudgeted, DEFAULT_LEVELS, getLevels, owedInvoice, dueReminder, preview, previewBeforeDue, run, runBeforeDue, sendReminder, sendPreDueReminder, addFee, computeInterest, openPrincipal, daysOverdue, daysUntil, businessToday, nextLevelFor };

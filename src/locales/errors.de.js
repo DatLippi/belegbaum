@@ -684,6 +684,8 @@ const MESSAGES = {
   'The current password is incorrect.': 'Das aktuelle Passwort ist falsch.',
   'The deposit ({0}) exceeds the open quote amount less existing deposits ({1}).':
     'Die Anzahlung ({0}) übersteigt den offenen Angebotsbetrag abzüglich bestehender Anzahlungen ({1}).',
+  'The deposits for quote {0} would then exceed its net amount. Cancel or credit another deposit first.':
+    'Die Anzahlungen zum Angebot {0} wären dann höher als sein Nettobetrag. Storniere vorher eine andere Anzahlung oder schreib eine Gutschrift dafür.',
   'The deposit amount is too small.': 'Der Anzahlungsbetrag ist zu klein.',
   'The deposit value must be greater than 0.': 'Der Anzahlungswert muss größer als 0 sein.',
   'The entry has already been invoiced and can no longer be changed.': 'Der Eintrag ist bereits abgerechnet und kann nicht mehr geändert werden.',

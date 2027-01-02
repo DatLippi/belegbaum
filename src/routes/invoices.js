@@ -99,6 +99,8 @@ const setStatus = (company, id, status) => db.tx(async (t) => {
     `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=? AND company_id=?`,
     status, status, id, company.id
   );
+  const creditEnds = inv.invoice_type === 'credit' && docs.inForce(inv.status) && !docs.inForce(status);
+  if (creditEnds || (inv.is_deposit && inv.status === 'cancelled')) await docs.assertDepositsFitQuote(t, company.id, inv);
   if (status === 'cancelled' && inv.status !== 'cancelled') await stock.giveBack(t, inv);
   if (status !== 'cancelled' && inv.status === 'cancelled') await stock.bookAgain(t, inv);
   return status === 'cancelled' && inv.status !== 'cancelled' ? docs.releaseDeposits(company.id, inv.id, t) : [];
