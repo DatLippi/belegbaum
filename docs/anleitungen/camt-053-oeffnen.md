@@ -79,7 +79,8 @@ Liest du denselben Zeitraum noch einmal ein, lässt Belegbaum bekannte Umsätze 
 - **Nur gebuchte Umsätze in der Währung deiner Firma.** Vorgemerkte und fremde Währungen lässt Belegbaum aus und sagt es dir.
 
 Belegbaum ist noch eine Beta. Den Import testen wir mit nachgebauten Dateien, nicht mit Auszügen jeder Bank. Vergleich
-deshalb beim ersten Mal die Summen besonders genau. Mehr Einzelheiten, auch zu CSV, stehen im
+deshalb beim ersten Mal die Summen besonders genau. Bleibt eine Rechnung offen, hilft
+[Kunde zahlt Rechnung nicht](unbezahlte-rechnung.md). Mehr Einzelheiten, auch zu CSV, stehen im
 [Tutorial](../tutorial.md#kontoauszüge-im-einzelnen).
 
 ## Quellen
