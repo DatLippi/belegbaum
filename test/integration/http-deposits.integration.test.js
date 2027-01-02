@@ -460,6 +460,59 @@ test('of a deposit credited in part, only that part is open for a new one; the f
   assert.equal(conv.data.data.subtotal, 0, 'everything has been billed with the deposits');
 });
 
+test('a new deposit after a credit note for one tax rate bills no rate beyond its amount', opts, async () => {
+  // 1,000 at 19 % and 200 at 7 %. Billed 500 and 100, the 100 credited: 500 and 200 are open
+  const quote = await newQuote(MIXED);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 600 })).data.data;
+  await send(dep.id);
+  const credit = await creditFor(dep.id);
+  const items = credit.items.filter((it) => it.tax_rate === 7);
+  assert.equal((await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items })).data.data.subtotal, 100);
+  await send(credit.id);
+  await remaining(quote, 700);
+
+  // 350 of the 700: 250 and 100. Then the other half
+  for (let i = 0; i < 2; i++) {
+    const next = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 350 })).data.data;
+    assert.deepEqual(next.items.map((it) => [it.tax_rate, it.line_total]), [[19, 250], [7, 100]]);
+    await send(next.id);
+  }
+  const conv = (await c.post(`/api/quotes/${quote.id}/convert`)).data.data;
+  assert.deepEqual([conv.subtotal, conv.tax_total, conv.total], [0, 0, 0]);
+});
+
+test('a credit note that no longer frees its amount is refused, a draft can always be changed', opts, async () => {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 1000, tax_rate: 19 }]);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 1000 })).data.data;
+  await send(dep.id);
+  const credit = await creditFor(dep.id);
+  await send(credit.id);
+  const second = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 1000 })).data.data;
+  for (const change of [{ currency: 'USD', exchange_rate: 0.9 }, { tax_mode: 'reverse_charge' }]) {
+    const res = await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: credit.items, ...change });
+    assert.equal(res.status, 409, JSON.stringify(res.data));
+  }
+  assert.equal((await c.put(`/api/invoices/${credit.id}`, { client_id: client.id, items: credit.items, notes: 'x' })).status, 200);
+
+  // The second deposit is raised beyond the quote. Its credit note in draft frees nothing, so changing it makes nothing worse
+  assert.equal((await c.put(`/api/invoices/${second.id}`, { client_id: client.id, items: [{ ...second.items[0], unit_price: 1200 }] })).status, 200);
+  await send(second.id);
+  const draft = await creditFor(second.id);
+  const lower = await c.put(`/api/invoices/${draft.id}`, { client_id: client.id, items: draft.items.map((it) => ({ ...it, unit_price: 100 })) });
+  assert.equal(lower.status, 200, JSON.stringify(lower.data));
+  assert.equal((await c.post(`/api/invoices/${draft.id}/status`, { status: 'cancelled' })).status, 200);
+});
+
+test('a deposit counts with its billed amount, even if its unit price had more than two decimals', opts, async () => {
+  const quote = await newQuote([{ description: 'Leistung', quantity: 1, unit_price: 1000, tax_rate: 19 }]);
+  const dep = (await c.post(`/api/quotes/${quote.id}/deposit`, { amount: 100 })).data.data;
+  const edited = await c.put(`/api/invoices/${dep.id}`, { client_id: client.id, items: [{ description: 'Teile', quantity: 1000, unit_price: 0.125, tax_rate: 19 }] });
+  assert.equal(edited.data.data.subtotal, 125);
+  await remaining(quote, 875);
+  await send(dep.id);
+  assert.equal((await c.post(`/api/quotes/${quote.id}/convert`)).data.data.subtotal, 875);
+});
+
 test('a credit note in another currency or tax mode than its deposit stops the deduction', opts, async () => {
   for (const change of [{ currency: 'USD', exchange_rate: 0.9 }, { tax_mode: 'reverse_charge' }]) {
     const { quote, dep } = await sentDeposit();

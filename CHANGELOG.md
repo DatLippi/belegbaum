@@ -54,6 +54,8 @@ Notable changes to Belegbaum. Every version has a tag and a
   now shows 0.00 where no fee is added.
 - **After a credit note for a deposit, a new deposit was refused.** The credited part now counts as open again for the quote, once the credit note has been issued. A
   dunning fee on a deposit no longer takes up part of the quote. If the amount has been used for another deposit, the credit note can no longer be cancelled or lowered.
+  A new deposit is split over the tax rates by what is still open of each.
+- **A deposit whose unit price had more than two decimals was deducted with another amount than billed.** €130 instead of €125 for 1,000 units at €0.125, for example.
 - **Cash basis report: a refunded deposit for a sold asset stood in the wrong line.** It was deducted from the regular income instead of the proceeds of the sale
   (line 19 of the form); the total income was right. "Check after the update" names the credit notes concerned. Linking such a sale to an asset also respects
   the locked year of the refund.
