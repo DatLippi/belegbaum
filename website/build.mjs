@@ -38,6 +38,8 @@ const DOCS = {
   'docs/anleitungen/e-rechnung-ohne-abo.md': 'anleitungen/e-rechnung-ohne-abo/',
   'docs/anleitungen/xrechnung-oeffnen.md': 'anleitungen/xrechnung-oeffnen/',
   'docs/anleitungen/e-rechnung-kleinunternehmer.md': 'anleitungen/e-rechnung-kleinunternehmer/',
+  'docs/anleitungen/kleinunternehmer-umsatzgrenze.md': 'anleitungen/kleinunternehmer-umsatzgrenze/',
+  'docs/anleitungen/unbezahlte-rechnung.md': 'anleitungen/unbezahlte-rechnung/',
   'docs/anleitungen/rechnungsprogramm-wechseln.md': 'anleitungen/rechnungsprogramm-wechseln/',
   'docs/anleitungen/camt-053-oeffnen.md': 'anleitungen/camt-053-oeffnen/',
   'docs/tutorial.md': 'handbuch/',

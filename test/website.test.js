@@ -56,6 +56,8 @@ test('draft: every link leads somewhere, nothing comes from other servers, searc
     assert.match(html, /<meta name="robots" content="noindex">/, file);
     assert.equal(html.match(/<h1[ >]/g)?.length, 1, `${file}: one main heading`);
     assert.doesNotMatch(html, /undefined|\[object Object\]/, file);
+    // A wrapped line that starts with a date ("1. Januar") would silently become a numbered list.
+    assert.doesNotMatch(html, /<li>(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/, `${file}: date turned into a list`);
   }
   assert.match(fs.readFileSync(path.join(out, 'robots.txt'), 'utf8'), /Disallow: \/\n/);
   assert.doesNotMatch(fs.readFileSync(path.join(out, 'handbuch/index.html'), 'utf8'), /Für Mitwirkende/);
