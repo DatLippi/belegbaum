@@ -505,7 +505,7 @@ const CHECKS = [
   },
   {
     // Until then the whole deposit was deducted, whatever its credit note had given back. Drafts too: sent as they are, they ask for too little
-    id: 'deposit_credited', fixed: '0.18.0', modules: ['invoices'], reports: ['invoice', 'vat'], tax: true,
+    id: 'deposit_credited', fixed: '0.18.0', modules: ['invoices'], reports: ['invoice', 'vat', 'vat_return'], tax: true,
     find: invoices(`i.status <> 'cancelled' AND EXISTS (
       SELECT 1 FROM invoices d JOIN invoices cn ON cn.company_id=d.company_id AND cn.credit_for_invoice_id=d.id
         AND cn.invoice_type='credit' AND cn.status NOT IN ('draft','cancelled')

@@ -207,16 +207,18 @@ async function assertCreditable(t, companyId, id) {
 
 /**
  * Before the amount of a credit note changes, or a status change puts it into force or out of it: the final invoice has deducted what was
- * left of the deposit, so nothing may change afterwards. Reactivating it also needs an invoice without another credit note.
+ * left of the deposit, so nothing may change afterwards. A deposit has one credit note at most, also when a cancelled one is reactivated.
  */
 async function assertCreditChange(t, companyId, credit, status = null) {
   if (credit.invoice_type !== 'credit' || !credit.credit_for_invoice_id) return;
   const inForce = (s) => !['draft', 'cancelled'].includes(s);
   if (status && inForce(status) === inForce(credit.status)) return;
   if (!status && !inForce(credit.status)) return;
-  if (status && credit.status === 'cancelled') return assertCreditable(t, companyId, credit.credit_for_invoice_id);
   const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', credit.credit_for_invoice_id, companyId);
+  if (!inv || !inv.is_deposit) return;
   await assertDepositNotApplied(companyId, inv, t);
+  const other = credit.status === 'cancelled' && (await creditNoteFor(t, companyId, inv.id));
+  if (other) throw httpError(409, `Credit note ${other.number} already exists for this invoice.`);
 }
 
 async function createInvoiceTx(t, company, data, opts = {}) {

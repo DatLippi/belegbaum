@@ -544,7 +544,8 @@ Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen
 - **EU-Kunden:** Lieferungen (41) zählen mit dem Rechnungsdatum, spätestens im Monat nach der Lieferung, Leistungen (21) mit dem
   Leistungsdatum. Das gilt auch bei Ist-Versteuerung.
 - **Gutschriften und Skonto** mindern die Umsatzsteuer in dem Zeitraum, in dem sie anfallen. Der frühere Zeitraum bleibt, wie er war. Bei
-  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast.
+  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast,
+  bei Anzahlungen mit Soll-Versteuerung spätestens mit der Schlussrechnung.
 - **Vorsteuer:** Es zählt das Datum der Ausgabe, auch wenn du noch nicht bezahlt hast.
 - **Umsatzsteuer-Fall der Ausgabe:** Bei Leistungen aus dem Ausland, etwa Hosting oder Software, steht oft keine Umsatzsteuer auf der
   Rechnung. Du schuldest sie dann selbst und ziehst sie meist im selben Zug als Vorsteuer ab. Wähl den passenden Fall, dann trägt

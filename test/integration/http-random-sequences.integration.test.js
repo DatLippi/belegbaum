@@ -517,15 +517,16 @@ class Sequence {
       same(r.input, summary.get(month).input, `VAT return and VAT report, input tax ${month}`);
     }
     // - The VAT on a deposit is due with its payment (sentence 4), until the final invoice declares the whole supply. Money back for it counts
-    //   when it is paid out (§ 17 (2) no. 2 UStG). Whatever is unpaid is missing in the return.
+    //   when it is paid out (§ 17 (2) no. 2 UStG), at the latest with the final invoice. Until then, whatever is unpaid is missing in the return.
     // - Without VAT (small business) a deposit is not declared before the supply (instructions USt 1 E, line 35): it is missing as a whole,
     //   and so is the credit note for it.
     const live = (id) => { const d = byId.get(id); return !!d && !['draft', 'cancelled'].includes(d.status); };
-    const waiting = documents.filter((d) => live(d.id) && ((d.is_deposit && !live(d.deposit_applied_to)) || (d.invoice_type === 'credit' && (byId.get(d.credit_for_invoice_id) || {}).is_deposit)));
+    const depositOf = (d) => (d.is_deposit ? d : d.invoice_type === 'credit' ? byId.get(d.credit_for_invoice_id) : null);
+    const supplied = (d) => { const deposit = depositOf(d); return !deposit || !deposit.is_deposit || live(deposit.deposit_applied_to); };
+    const waiting = documents.filter((d) => live(d.id) && (!supplied(d)));
     if (waiting.length) {
       const gross = (list) => sum(list, ([, net, tax]) => net + tax);
-      const supplied = (d) => live((d.is_deposit ? d : byId.get(d.credit_for_invoice_id)).deposit_applied_to);
-      const missing = (d) => (this.smallBusiness && !supplied(d) ? cents(d.total) - this.feeOf(d) : this.unpaidSupply(d));
+      const missing = (d) => (this.smallBusiness ? cents(d.total) - this.feeOf(d) : this.unpaidSupply(d));
       same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => missing(d) * sign(d)), 'VAT return and VAT report with deposits, all months');
     } else same(plain(total.returned), withoutFees(total.report, null), 'VAT return and VAT report, all months');
 

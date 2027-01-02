@@ -397,7 +397,7 @@ test('of a deposit credited in part, only the rest is deducted, and its credit n
   assert.equal((await c.post(`/api/invoices/${credit.id}/status`, { status: 'cancelled' })).status, 200);
 });
 
-test('a cancelled credit note stays cancelled if the invoice has got another one', opts, async () => {
+test('a cancelled credit note stays cancelled if the deposit has got another one', opts, async () => {
   const { dep } = await sentDeposit();
   const first = await creditFor(dep.id);
   await send(first.id);
