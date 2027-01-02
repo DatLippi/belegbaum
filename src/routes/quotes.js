@@ -31,18 +31,26 @@ function assertQuoteStatusChange(q, status) {
   }
 }
 
-/** After a conversion: log/archive applied deposits and return a note about drafts. */
+/** Which deposits the final invoice did not deduct, and what to do about them. */
+function skippedNotice(credited, drafts) {
+  const numbers = (list) => list.map((d) => d.number).join(', ');
+  const draftNotice = drafts.length
+    ? `Deposit invoices still in draft were not applied: ${numbers(drafts)}. After sending them, apply them in the final invoice with “Apply deposits”.`
+    : '';
+  if (!credited.length) return draftNotice || undefined;
+  if (!draftNotice) return `Deposits that were credited in full, or whose credit note is still a draft, were not applied: ${numbers(credited)}.`;
+  return `Deposits that were credited in full, or whose credit note is still a draft, were not applied: ${numbers(credited)}. ${draftNotice}`;
+}
+
+/** After a conversion: log/archive applied deposits and return a note about those left out. */
 async function afterConvert(req, quoteId, inv) {
   const applied = inv.applied_deposits || [];
   await docs.recordDepositChange(req.company, req.user.id, applied.map((d) => d.id), (dep) => `Anzahlung ${dep.number} in Schlussrechnung ${inv.number} angerechnet`);
-  const skipped = (await docs.listQuoteDeposits(req.company.id, quoteId)).filter((d) => d.status === 'draft' && !d.deposit_applied_to);
+  const skipped = (await docs.listQuoteDeposits(req.company.id, quoteId)).filter((d) => !d.deposit_applied_to && (d.status === 'draft' || (d.credit_note_number && d.status !== 'cancelled')));
   return {
     deposits_applied: applied.map((d) => ({ id: d.id, number: d.number })),
-    deposits_skipped: skipped.map((d) => ({ id: d.id, number: d.number, status: d.status })),
-    notice: skipped.length
-      ? `Deposit invoices still in draft were not applied: ${skipped.map((d) => d.number).join(', ')}. ` +
-        'After sending them, apply them in the final invoice with “Apply deposits”.'
-      : undefined,
+    deposits_skipped: skipped.map((d) => ({ id: d.id, number: d.number, status: d.status, credit_note_number: d.credit_note_number })),
+    notice: skippedNotice(skipped.filter((d) => d.credit_note_number), skipped.filter((d) => !d.credit_note_number)),
   };
 }
 

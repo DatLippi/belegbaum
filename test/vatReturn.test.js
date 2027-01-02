@@ -166,6 +166,25 @@ test('deposit: with the payment; what was never paid follows with the final invo
   assert.deepEqual(of(supplies, '2026-03', deposit([], final), closing), { 81: [1000, 190] });
 });
 
+test('deposit credited in part: with the final invoice, what was not paid out of the credit note counts too', () => {
+  const final = { invoice_date: '2026-03-31', service_from: '2026-03-15', service_to: '2026-03-15' };
+  // 1,000 net, deposit 200, credited 100: the final invoice deducts the rest of 100
+  const deposit = (payments, applied = final) => invoice(at19(200), { is_deposit: true, invoice_date: '2026-01-10', payments, final: applied });
+  const credit = (payments, applied = final) => invoice(at19(100), { invoice_type: 'credit', invoice_date: '2026-01-20', payments, credit_for: { invoice_date: '2026-01-10', is_deposit: true, final: applied } });
+  const closing = invoice([...at19(1000), { quantity: -1, unit_price: 100, tax_rate: 19, deposit_invoice_id: 1 }], final);
+  // Offset: the client only paid the remaining 119 of the deposit
+  const offset = [deposit([['2026-02-01', 119]]), credit([]), closing];
+  assert.deepEqual(['2026-01', '2026-02', '2026-03', '2026-04'].map((m) => of(supplies, m, ...offset)), [{}, { 81: [100, 19] }, { 81: [900, 171] }, {}]);
+  // Paid in full and the credit note paid out, before or after the supply
+  const before = [deposit([['2026-01-15', 238]]), credit([['2026-02-02', 119]]), closing];
+  assert.deepEqual(['2026-01', '2026-02', '2026-03'].map((m) => of(supplies, m, ...before)), [{ 81: [200, 38] }, { 81: [-100, -19] }, { 81: [900, 171] }]);
+  const after = [deposit([['2026-01-15', 238]]), credit([['2026-04-02', 119]]), closing];
+  assert.deepEqual(['2026-01', '2026-03', '2026-04'].map((m) => of(supplies, m, ...after)), [{ 81: [200, 38] }, { 81: [800, 152] }, {}]);
+  // On receipts only the money counts; without a final invoice too
+  assert.deepEqual(['2026-02', '2026-03'].map((m) => of(receipts, m, ...offset)), [{ 81: [100, 19] }, {}]);
+  assert.deepEqual(['2026-02', '2026-03'].map((m) => of(supplies, m, deposit([['2026-02-01', 119]], null), credit([], null))), [{ 81: [100, 19] }, {}]);
+});
+
 test('credit note: with its date on supplies, with the payout on receipts; for a deposit always with the payout', () => {
   const credit = (extra) => invoice(at19(1000), { invoice_type: 'credit', invoice_date: '2026-04-15', service_from: '2026-02-10', service_to: '2026-02-10', credit_for: { invoice_date: '2026-02-12', is_deposit: false }, ...extra });
   const paidOut = [['2026-05-03', 1190]];

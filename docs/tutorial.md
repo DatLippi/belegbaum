@@ -188,7 +188,8 @@ und – nur bei Entwürfen – Löschen.
    das Angebot auf „Angenommen“. Sagt er am Telefon zu,
    wählst du „Weitere“ → „Als angenommen markieren“.
 3. **In Rechnung umwandeln.** Im Angebot „In Rechnung umwandeln“ erzeugt eine Rechnung mit denselben Positionen. Unter
-   „Weitere“ legst du stattdessen eine Anzahlungsrechnung an.
+   „Weitere“ legst du stattdessen eine Anzahlungsrechnung an. Verschickte Anzahlungen zieht die Schlussrechnung ab. Hast du
+   einen Teil gutgeschrieben, zieht sie nur den Rest ab.
 4. **Auftrag bestätigen.** Im Angebot „Weitere“ → „Auftragsbestätigung erstellen“. Ist das Angebot noch offen, fragt
    Belegbaum nach und markiert es zuerst als angenommen. Positionen und Preise kommen aus dem Angebot; Liefertermin und
    Texte ergänzt du im Entwurf. Dann „Ausstellen“ und das PDF an den Kunden schicken.
@@ -543,7 +544,8 @@ Der Bericht nennt für einen Monat oder ein Quartal die Kennzahlen des amtlichen
 - **EU-Kunden:** Lieferungen (41) zählen mit dem Rechnungsdatum, spätestens im Monat nach der Lieferung, Leistungen (21) mit dem
   Leistungsdatum. Das gilt auch bei Ist-Versteuerung.
 - **Gutschriften und Skonto** mindern die Umsatzsteuer in dem Zeitraum, in dem sie anfallen. Der frühere Zeitraum bleibt, wie er war. Bei
-  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast.
+  Ist-Versteuerung und bei Anzahlungen zählt eine Gutschrift erst, wenn du das Geld zurückgezahlt und die Zahlung erfasst hast,
+  bei Anzahlungen mit Soll-Versteuerung spätestens mit der Schlussrechnung.
 - **Vorsteuer:** Es zählt das Datum der Ausgabe, auch wenn du noch nicht bezahlt hast.
 - **Umsatzsteuer-Fall der Ausgabe:** Bei Leistungen aus dem Ausland, etwa Hosting oder Software, steht oft keine Umsatzsteuer auf der
   Rechnung. Du schuldest sie dann selbst und ziehst sie meist im selben Zug als Vorsteuer ab. Wähl den passenden Fall, dann trägt

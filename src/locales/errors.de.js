@@ -268,6 +268,8 @@ const MESSAGES = {
   'Credentials are missing for activation': 'Zum Aktivieren fehlen Zugangsdaten',
   'Credentials cannot be read (BELEGBAUM_SECRET changed?) – please enter them again.':
     'Zugangsdaten nicht lesbar (BELEGBAUM_SECRET geändert?) – bitte neu eintragen.',
+  'Credit note {0} has a different currency or tax mode than deposit {1}, so the rest of the deposit cannot be calculated.':
+    'Die Gutschrift {0} hat eine andere Währung oder Steuerart als die Anzahlung {1}. Deshalb lässt sich der Rest der Anzahlung nicht berechnen.',
   'Credit note {0} already exists for this invoice.': 'Zu dieser Rechnung gibt es bereits die Gutschrift {0}.',
   'Credit notes cannot be marked as paid': 'Gutschriften können nicht als bezahlt markiert werden',
   'Currency {0} instead of {1} – please check with the payment provider': 'Währung {0} statt {1} – bitte beim Zahlungsanbieter prüfen',
@@ -276,6 +278,10 @@ const MESSAGES = {
   'Deposit {0} belongs to a different client.': 'Die Anzahlung {0} gehört zu einem anderen Kunden.',
   'Deposit {0} has a different currency.': 'Die Anzahlung {0} hat eine andere Währung.',
   'Deposit {0} has a different tax mode.': 'Die Anzahlung {0} hat eine andere Steuerart.',
+  'Deposit {0} has credit note {1}, which is still a draft. Issue or delete it first.':
+    'Die Gutschrift {1} zur Anzahlung {0} ist noch ein Entwurf. Stell sie zuerst aus oder lösch sie.',
+  'Deposit {0} has been credited in full with credit note {1} and cannot be applied.':
+    'Die Anzahlung {0} ist mit der Gutschrift {1} ganz gutgeschrieben und lässt sich nicht anrechnen.',
   'Deposit {0} has already been applied.': 'Die Anzahlung {0} wurde bereits angerechnet.',
   'Deposit {0} is cancelled.': 'Die Anzahlung {0} ist storniert.',
   'Deposit {0} is still a draft and cannot be applied.': 'Die Anzahlung {0} ist noch ein Entwurf und kann nicht angerechnet werden.',
@@ -283,7 +289,10 @@ const MESSAGES = {
   'Deposit invoice {0} is applied in final invoice {1} and can no longer be changed, cancelled or deleted.':
     'Die Anzahlungsrechnung {0} ist in der Schlussrechnung {1} angerechnet und kann nicht mehr geändert, storniert oder gelöscht werden.',
   'Deposit invoice not found.': 'Anzahlungsrechnung nicht gefunden.',
-  'Deposit invoices still in draft were not applied: {0}. ': 'Anzahlungsrechnungen im Entwurf wurden nicht angerechnet: {0}. ',
+  'Deposits that were credited in full, or whose credit note is still a draft, were not applied: {0}.':
+    'Anzahlungen, die ganz gutgeschrieben sind oder deren Gutschrift noch ein Entwurf ist, wurden nicht angerechnet: {0}.',
+  'Deposits that were credited in full, or whose credit note is still a draft, were not applied: {0}. {1}':
+    'Anzahlungen, die ganz gutgeschrieben sind oder deren Gutschrift noch ein Entwurf ist, wurden nicht angerechnet: {0}. {1t}',
   'Deposit invoices still in draft were not applied: {0}. After sending them, apply them in the final invoice with “Apply deposits”.':
     'Anzahlungsrechnungen im Entwurf wurden nicht angerechnet: {0}. Nach dem Versand über „Anzahlungen anrechnen“ in der Schlussrechnung nachholen.',
   'Deposits can only be applied to a draft invoice.': 'Anzahlungen können nur in einem Rechnungsentwurf angerechnet werden.',

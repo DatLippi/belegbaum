@@ -94,6 +94,7 @@ const setStatus = (company, id, status) => db.tx(async (t) => {
   if (!inv) throw httpError(404, 'Invoice not found');
   await assertStatusAllowed(t, inv, status);
   await assertCancellable(t, inv, status);
+  await docs.assertCreditChange(t, company.id, inv, status);
   await t.run(
     `UPDATE invoices SET status=?, sent_at=CASE WHEN ?='sent' THEN COALESCE(sent_at, now()) ELSE sent_at END, updated_at=now() WHERE id=? AND company_id=?`,
     status, status, id, company.id
@@ -122,7 +123,10 @@ async function emailInvoice(company, inv, user, opts = {}) {
   const to = opts.to || client.email;
   if (!to) return { ok: false, status: 400, error: 'No email address is stored for this client.' };
   // Sending issues a draft → like every change only in an open period (GoBD)
-  if (inv.status === 'draft') assertPeriodOpen(company, inv.invoice_date);
+  if (inv.status === 'draft') {
+    assertPeriodOpen(company, inv.invoice_date);
+    await docs.assertCreditChange(db, company.id, inv, 'sent');
+  }
   const mailText = await invoiceMail(company, inv, opts.template_id);
   const subject = opts.subject || mailText.subject;
   const body = opts.body || mailText.body;
@@ -307,6 +311,10 @@ router.get('/:id', async (req, res) => {
     inv.payments = await db.all('SELECT * FROM payments WHERE invoice_id=? AND company_id=? ORDER BY payment_date, id', inv.id, req.company.id);
   }
   inv.available_deposits = await docs.availableDeposits(req.company.id, inv);
+  if (inv.is_deposit) {
+    const credit = await docs.creditNoteFor(db, req.company.id, inv.id);
+    inv.credit_note_number = credit && credit.number;
+  }
   inv.order_documents = await listForSource(req.company.id, { invoiceId: inv.id }, req.can('quotes', 'read') ? ['order_confirmation', 'delivery_note'] : ['delivery_note']);
   res.json({ data: inv });
 });

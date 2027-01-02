@@ -191,12 +191,34 @@ function assertDocumentInput(data) {
   }
 }
 
-/** Under the lock of the invoice: nobody can cancel or credit it at the same moment. */
+/** The credit note for an invoice, or null. A draft counts: it can be issued at any time. */
+async function creditNoteFor(q, companyId, id) {
+  return (await q.get("SELECT * FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled' ORDER BY id LIMIT 1", companyId, id)) || null;
+}
+
+/** Under the lock of the invoice: nobody can cancel, credit or apply it (deposit) at the same moment. */
 async function assertCreditable(t, companyId, id) {
-  const inv = await t.get('SELECT status FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, companyId);
+  const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, companyId);
   if (!inv || ['draft', 'cancelled'].includes(inv.status)) throw badInput('A credit note is only possible for an issued invoice.');
-  const prior = await t.get("SELECT number FROM invoices WHERE company_id=? AND credit_for_invoice_id=? AND status <> 'cancelled' LIMIT 1", companyId, id);
+  const prior = await creditNoteFor(t, companyId, id);
   if (prior) throw httpError(409, `Credit note ${prior.number} already exists for this invoice.`);
+  await assertDepositNotApplied(companyId, inv, t);
+}
+
+/**
+ * Before the amount of a credit note changes, or a status change puts it into force or out of it: the final invoice has deducted what was
+ * left of the deposit, so nothing may change afterwards. A deposit has one credit note at most, also when a cancelled one is reactivated.
+ */
+async function assertCreditChange(t, companyId, credit, status = null) {
+  if (credit.invoice_type !== 'credit' || !credit.credit_for_invoice_id) return;
+  const inForce = (s) => !['draft', 'cancelled'].includes(s);
+  if (status && inForce(status) === inForce(credit.status)) return;
+  if (!status && !inForce(credit.status)) return;
+  const inv = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', credit.credit_for_invoice_id, companyId);
+  if (!inv || !inv.is_deposit) return;
+  await assertDepositNotApplied(companyId, inv, t);
+  const other = credit.status === 'cancelled' && (await creditNoteFor(t, companyId, inv.id));
+  if (other) throw httpError(409, `Credit note ${other.number} already exists for this invoice.`);
 }
 
 async function createInvoiceTx(t, company, data, opts = {}) {
@@ -291,6 +313,7 @@ async function updateInvoice(company, id, data, { expectedVersion = null, userId
     assertPeriodOpen(company, existing.invoice_date);
     assertPeriodOpen(company, data.invoice_date);
     await assertDepositNotApplied(company.id, existing, t);
+    await assertCreditChange(t, company.id, existing);
     const service = readServiceDates(data, existing);
     const terms = readTerms(company, data, { invoice: existing, existing: true });
     // The number of an issued invoice is fixed (GoBD: without gaps, unique)
@@ -622,7 +645,8 @@ function fmtDocDate(company, d) {
 async function listQuoteDeposits(companyId, quoteId, q = db) {
   return q.all(
     `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total,
-            d.amount_paid, d.deposit_applied_to, f.number AS deposit_applied_to_number
+            d.amount_paid, d.deposit_applied_to, f.number AS deposit_applied_to_number,
+            (SELECT MIN(cn.number) FROM invoices cn WHERE cn.company_id=d.company_id AND cn.credit_for_invoice_id=d.id AND cn.status <> 'cancelled') AS credit_note_number
        FROM invoices d LEFT JOIN invoices f ON f.id = d.deposit_applied_to AND f.company_id = d.company_id
       WHERE d.company_id=? AND d.deposit_quote_id=? AND d.is_deposit ORDER BY d.invoice_date, d.id`,
     companyId,
@@ -712,17 +736,29 @@ async function createDepositInvoice(company, quoteId, body = {}) {
   });
 }
 
+/** Net amounts per tax rate of a deposit or of its credit note, without a dunning fee: it is no advance payment for the supply. */
+async function supplyPerRate(q, doc) {
+  const supplies = (await loadItems(q, 'invoice_items', 'invoice_id', doc.id)).filter((it) => !isDunningFee(it));
+  return calculateTotals(supplies, doc.discount, doc.is_amount_discount).tax_breakdown;
+}
+
+/** What is left of a deposit after its credit note, per tax rate; empty if nothing is. */
+async function depositRest(q, deposit, credit) {
+  const rest = new Map((await supplyPerRate(q, deposit)).map((g) => [g.rate, g.net]));
+  if (credit) for (const g of await supplyPerRate(q, credit)) rest.set(g.rate, round((rest.get(g.rate) || 0) - g.net));
+  const groups = [...rest].map(([rate, net]) => ({ rate, net })).filter((g) => g.net !== 0);
+  return credit && round(groups.reduce((s, g) => s + g.net, 0)) <= 0 ? [] : groups;
+}
+
 /**
- * Deduction lines (negative quantity, positive price – EN16931 BR-27) for a deposit invoice. A dunning fee on the deposit is
- * no advance payment for the supply: deducting it would give it back to the client.
+ * Deduction lines (negative quantity, positive price – EN16931 BR-27) for a deposit invoice, less what its credit note has given back
+ * already. Deducting a dunning fee would give it back to the client as well.
  */
-async function depositDeductionLines(t, company, deposit) {
-  const items = await loadItems(t, 'invoice_items', 'invoice_id', deposit.id);
-  const supplies = items.filter((it) => !isDunningFee(it));
-  const calc = calculateTotals(supplies, deposit.discount, deposit.is_amount_discount);
-  const groups = calc.tax_breakdown.filter((g) => g.net !== 0);
+async function depositDeductionLines(t, company, deposit, credit) {
+  const groups = await depositRest(t, deposit, credit);
   const tr = translator(company.locale);
-  const label = tr('deposit_deduction', { number: deposit.number, date: fmtDocDate(company, deposit.invoice_date) });
+  const label = tr('deposit_deduction', { number: deposit.number, date: fmtDocDate(company, deposit.invoice_date) }) +
+    (credit ? tr('deposit_credit_suffix', { number: credit.number }) : '');
   return groups.map((g) => ({
     description: groups.length > 1 ? label + tr('deposit_rate_suffix', { rate: fmtNum(company, g.rate, 3) }) : label,
     quantity: g.net > 0 ? -1 : 1,
@@ -780,6 +816,23 @@ function discountCreditLines(company, invoice) {
   }));
 }
 
+/** A credit note can be changed on its own: in another currency or tax mode its amounts cannot be taken off the deposit. */
+function creditMismatch(deposit, credit) {
+  if (!credit) return null;
+  const same = (credit.currency || 'EUR') === (deposit.currency || 'EUR') && (credit.tax_mode || 'standard') === (deposit.tax_mode || 'standard');
+  return same ? null : `Credit note ${credit.number} has a different currency or tax mode than deposit ${deposit.number}, so the rest of the deposit cannot be calculated.`;
+}
+
+/** Why the credit note of a deposit prevents applying it: still a draft, so its amount is open, or nothing is left. Otherwise null. */
+async function depositCreditError(q, deposit, credit) {
+  if (!credit) return null;
+  if (credit.status === 'draft') return `Deposit ${deposit.number} has credit note ${credit.number}, which is still a draft. Issue or delete it first.`;
+  const mismatch = creditMismatch(deposit, credit);
+  if (mismatch) return mismatch;
+  if (!(await depositRest(q, deposit, credit)).length) return `Deposit ${deposit.number} has been credited in full with credit note ${credit.number} and cannot be applied.`;
+  return null;
+}
+
 /** Checks whether a (locked) deposit invoice may be applied; returns the error message or null. */
 function depositApplyError(deposit, final) {
   if (!deposit.is_deposit) return `${deposit.number} is not a deposit invoice.`;
@@ -792,7 +845,7 @@ function depositApplyError(deposit, final) {
   return null;
 }
 
-/** Convert a quote into an invoice; open, sent deposits of the quote are applied. */
+/** Convert a quote into an invoice; open, sent deposits of the quote are applied, less what was credited. */
 async function convertQuoteToInvoice(company, quoteId) {
   const invoiceDate = businessToday();
   assertPeriodOpen(company, invoiceDate);
@@ -801,12 +854,24 @@ async function convertQuoteToInvoice(company, quoteId) {
     if (!quote) return null;
     if (quote.converted_invoice_id) throw httpError(400, 'Quote has already been converted');
     const q = await getQuote(company.id, quoteId, t);
-    const deposits = await t.all(
+    const sent = await t.all(
       `SELECT * FROM invoices WHERE company_id=? AND deposit_quote_id=? AND is_deposit
          AND deposit_applied_to IS NULL AND status NOT IN ('draft','cancelled') ORDER BY invoice_date, id FOR UPDATE`,
       company.id,
       quoteId
     );
+    // Read after the lock: an older snapshot would miss a credit note written in between
+    const deposits = [];
+    const credits = new Map();
+    for (const d of sent) {
+      const credit = await creditNoteFor(t, company.id, d.id);
+      // Leaving such a deposit out silently would bill its rest twice
+      const mismatch = credit && credit.status !== 'draft' && creditMismatch(d, credit);
+      if (mismatch) throw httpError(409, mismatch);
+      if (await depositCreditError(t, d, credit)) continue;
+      deposits.push(d);
+      credits.set(d.id, credit);
+    }
     const currency = q.currency || company.currency || 'EUR';
     // An old quote without a tax mode follows its deposits
     const taxMode = q.tax_mode || (deposits[0] && deposits[0].tax_mode) || (await storedTaxMode(t, company, q));
@@ -816,7 +881,7 @@ async function convertQuoteToInvoice(company, quoteId) {
     const draftInvoice = { client_id: q.client_id, currency, tax_mode: taxMode };
     const applicable = deposits.filter((d) => !depositApplyError(d, draftInvoice));
     const deductions = [];
-    for (const d of applicable) deductions.push(...(await depositDeductionLines(t, company, d)));
+    for (const d of applicable) deductions.push(...(await depositDeductionLines(t, company, d, credits.get(d.id))));
     const inv = await createInvoiceTx(
       t,
       company,
@@ -877,9 +942,11 @@ async function applyDeposits(company, invoiceId, depositIds) {
     for (const id of ids) {
       const d = await t.get('SELECT * FROM invoices WHERE id=? AND company_id=? FOR UPDATE', id, company.id);
       if (!d) throw httpError(400, 'Deposit invoice not found.');
-      const err = depositApplyError(d, final);
+      // Read after the lock: an older snapshot would miss a credit note written in between
+      const credit = await creditNoteFor(t, company.id, d.id);
+      const err = depositApplyError(d, final) || (await depositCreditError(t, d, credit));
       if (err) throw httpError(400, err);
-      deductions.push(...(await depositDeductionLines(t, company, d)));
+      deductions.push(...(await depositDeductionLines(t, company, d, credit)));
     }
     const items = (await loadItems(t, 'invoice_items', 'invoice_id', final.id)).concat(deductions);
     const calc = calculateTotals(applyTaxMode(items, final.tax_mode), final.discount, final.is_amount_discount);
@@ -969,11 +1036,11 @@ async function deleteDraftInvoice(company, id, userId, message) {
   });
 }
 
-/** Deposits that can be applied to a draft final invoice (same client, currency and tax mode). */
+/** Deposits that can be applied to a draft final invoice (same client, currency and tax mode, not credited in full). */
 async function availableDeposits(companyId, inv) {
   if (!inv || inv.invoice_type !== 'invoice' || inv.is_deposit || inv.status !== 'draft') return [];
-  return db.all(
-    `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total,
+  const rows = await db.all(
+    `SELECT d.id, d.number, d.invoice_date, d.status, d.subtotal, d.discount_total, d.tax_total, d.total, d.discount, d.is_amount_discount, d.currency, d.tax_mode,
             d.deposit_quote_id, q.number AS deposit_quote_number
        FROM invoices d LEFT JOIN quotes q ON q.id = d.deposit_quote_id AND q.company_id = d.company_id
       WHERE d.company_id=? AND d.is_deposit AND d.deposit_applied_to IS NULL AND d.id <> ?
@@ -985,6 +1052,13 @@ async function availableDeposits(companyId, inv) {
     inv.currency || 'EUR',
     inv.tax_mode || 'standard'
   );
+  const available = [];
+  for (const row of rows) {
+    const { discount: _discount, is_amount_discount: _isAmount, currency: _currency, tax_mode: _taxMode, ...d } = row;
+    const credit = await creditNoteFor(db, companyId, d.id);
+    if (!(await depositCreditError(db, row, credit))) available.push({ ...d, credit_note_number: credit && credit.number });
+  }
+  return available;
 }
 
 /** Statuses from which the client can accept a quote (drafts: "copy link" works there too). */
@@ -1081,6 +1155,8 @@ module.exports = {
   listQuoteDeposits,
   availableDeposits,
   assertDepositNotApplied,
+  assertCreditChange,
+  creditNoteFor,
   assertDepositStatusChange,
   recordDepositChange,
   discountCreditLines,

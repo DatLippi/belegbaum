@@ -623,6 +623,7 @@ function depositInfoHtml(d, cur) {
         ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${d.deposit_applied_to}">${d.deposit_applied_to_number || '#' + d.deposit_applied_to}</a> – ${at('documents.deposit.locked')}`
         : at('documents.deposit.not_applied')
     );
+    if (d.credit_note_number) parts.push(at('documents.deposit.credited', { number: d.credit_note_number }));
   }
   if ((d.applied_deposits || []).length) {
     parts.push(
@@ -644,7 +645,7 @@ function depositRows(list, cur) {
         <td>${statusBadge(x.status)}</td>
         <td class="num">${money(x.subtotal - (x.discount_total || 0), cur)}</td>
         <td class="num">${money(x.total, cur)}</td>
-        <td>${x.deposit_applied_to ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${x.deposit_applied_to}">${x.deposit_applied_to_number || ''}</a>` : '–'}</td>
+        <td>${x.deposit_applied_to ? html`${at('documents.deposit.applied_in')} <a href="#/invoices/${x.deposit_applied_to}">${x.deposit_applied_to_number || ''}</a>` : x.credit_note_number ? at('documents.deposit.credited', { number: x.credit_note_number }) : '–'}</td>
       </tr>`
     );
 }
@@ -713,7 +714,7 @@ function openApplyDepositsModal(inv, cur, onDone) {
               <input type="checkbox" name="dep" value="${x.id}" checked>
               <span><strong>${x.number}</strong> ${x.deposit_quote_number
                 ? at('documents.apply.row_quote', { date: date(x.invoice_date), quote: x.deposit_quote_number, net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })
-                : at('documents.apply.row', { date: date(x.invoice_date), net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })}</span>
+                : at('documents.apply.row', { date: date(x.invoice_date), net: money(x.subtotal - (x.discount_total || 0), cur), gross: money(x.total, cur) })}${x.credit_note_number ? html`<br><span class="muted">${at('documents.apply.credited', { number: x.credit_note_number })}</span>` : ''}</span>
             </label>`
           )}
         <p class="muted">${at('documents.apply.hint')}</p>

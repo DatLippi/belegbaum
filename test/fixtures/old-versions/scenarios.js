@@ -419,7 +419,7 @@ const SCENARIOS = [
       await b.post(`/invoices/${final.id}/apply-deposits`, { deposit_ids: [dep.id] });
       await b.status(final, 'sent');
       await b.post('/assets', { name: 'Kamera', kind: 'office', method: 'linear', acquired_on: '2025-01-15', cost: 1200, useful_life: 3, disposed_on: b.today, disposal_kind: 'sold', disposal_invoice_id: final.id });
-      return { asset_deposit_refund: [credit.number] };
+      return { asset_deposit_refund: [credit.number], deposit_credited: [final.number] };
     },
   },
 ];

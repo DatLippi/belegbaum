@@ -189,8 +189,11 @@ function invoiceEntries(company, invoice) {
   const original = credit && invoice.credit_for ? invoice.credit_for : null;
   const issued = day(invoice.invoice_date);
   const supply = supplyDay(invoice);
+  // Money back for a deposit: the supply is that of the final invoice, as for the deposit itself
+  const refund = !!(original && original.is_deposit);
+  const refunded = refund ? supplyDay(original) : '';
   // A method that ended or began in between: a supply is taxed under the method of its own day, never twice (§ 20 sentence 3)
-  const methodDay = (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
+  const methodDay = refunded || (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
   const doc = documentGroups(invoice, items);
   const { groups, factor } = doc;
   const paid = paymentShares(doc, payments, invoice.legacy_paid);
@@ -206,11 +209,11 @@ function invoiceEntries(company, invoice) {
     const code = known.code || (invoice.tax_mode === 'intra_eu' ? '41' : '21');
     const add = (date, net, tax) => { if (round(net) || round(tax)) entries.push({ ...field, date, rate: Number(rate), net: round(net), tax: round(tax) }); };
     const advances = ADVANCE_COUNTS.includes(code);
-    // Money back for a deposit counts when it is paid out: until then the VAT on the deposit stays owed
-    const refund = !!(original && original.is_deposit);
+    // Money back for a deposit counts when it is paid out: until then the VAT on the deposit stays owed. With the final invoice the whole
+    // deposit is declared, so what was not paid out (offset against an unpaid part) counts then too.
     // Without VAT the deposit itself was not declared before the final invoice, so neither is money back for it
-    const declared = refund ? supplyDay(original) : supply;
-    const received = (onReceipts(company, methodDay) && !BY_SUPPLY.includes(code)) || refund;
+    const declared = refund ? refunded : supply;
+    const received = (onReceipts(company, methodDay) && !BY_SUPPLY.includes(code)) || (refund && !refunded);
     if (received) {
       for (const p of paid) {
         const share = p.shares.get(rate);
@@ -218,10 +221,10 @@ function invoiceEntries(company, invoice) {
       }
       continue;
     }
-    const due = credit ? later(issued, supply) : supplyDue(code, supply, issued);
+    const due = refund ? supplyDue(code, refunded, issued) : credit ? later(issued, supply) : supplyDue(code, supply, issued);
     const rest = { net: total.net, tax: total.tax };
     if (invoice.is_legacy) rest.net = rest.tax = 0;
-    else if (advances && !credit) {
+    else if (advances && (!credit || refund)) {
       for (const p of paid) {
         const share = p.shares.get(rate);
         if (!share || (due && p.date >= due)) continue;
@@ -414,10 +417,11 @@ async function vatReturn(company, value) {
        AND (i.invoice_date BETWEEN ? AND ?
          OR COALESCE(i.service_to, i.service_from, i.invoice_date) BETWEEN ? AND ?
          OR COALESCE(f.service_to, f.service_from, f.invoice_date) BETWEEN ? AND ?
+         OR COALESCE(fo.service_to, fo.service_from, fo.invoice_date) BETWEEN ? AND ?
          OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?)
          OR (i.legacy_paid > 0 AND i.invoice_date <= ? AND i.legacy_since >= ?))
      ORDER BY i.invoice_date, i.id`,
-    company.id, from, to, addDays(from, -62), to, from, to, from, to, to, from
+    company.id, from, to, addDays(from, -62), to, addDays(from, -62), to, addDays(from, -62), to, from, to, to, from
   );
   const expenses = await db.all(
     `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, base_amount, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
