@@ -36,6 +36,8 @@ Notable changes to Belegbaum. Every version has a tag and a
 - **Two more guides in German:** when a small business has to start charging VAT
   ([`kleinunternehmer-umsatzgrenze.md`](docs/anleitungen/kleinunternehmer-umsatzgrenze.md)) and what to do about an unpaid invoice, with sample texts
   ([`unbezahlte-rechnung.md`](docs/anleitungen/unbezahlte-rechnung.md)).
+- **A comparison with other invoicing programs, in German:** prices and functions of Lexware Office, sevdesk, Papierkram and FastBill next to Belegbaum, each
+  with its source and date, and what Belegbaum lacks: [`rechnungsprogramme-vergleich.md`](docs/anleitungen/rechnungsprogramme-vergleich.md).
 
 ### Fixed
 

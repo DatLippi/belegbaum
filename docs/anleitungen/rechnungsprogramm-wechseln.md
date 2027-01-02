@@ -4,6 +4,9 @@ Kündige erst, wenn du drei Dinge auf deinem eigenen Rechner hast: alle Rechnung
 eine Liste der Rechnungen, auf der steht, was noch offen ist. Mit den beiden Listen ziehst du um. Die Dateien musst
 du aufbewahren, auch wenn du sie im neuen Programm nicht brauchst.
 
+Du weißt noch nicht, wohin? Der [Vergleich von fünf Rechnungsprogrammen](rechnungsprogramme-vergleich.md) zeigt Preise, Funktionen und was
+Belegbaum fehlt.
+
 ## Vor der Kündigung sichern
 
 | Was | Format | Wofür |

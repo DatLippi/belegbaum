@@ -41,6 +41,7 @@ const DOCS = {
   'docs/anleitungen/kleinunternehmer-umsatzgrenze.md': 'anleitungen/kleinunternehmer-umsatzgrenze/',
   'docs/anleitungen/unbezahlte-rechnung.md': 'anleitungen/unbezahlte-rechnung/',
   'docs/anleitungen/rechnungsprogramm-wechseln.md': 'anleitungen/rechnungsprogramm-wechseln/',
+  'docs/anleitungen/rechnungsprogramme-vergleich.md': 'anleitungen/rechnungsprogramme-vergleich/',
   'docs/anleitungen/camt-053-oeffnen.md': 'anleitungen/camt-053-oeffnen/',
   'docs/tutorial.md': 'handbuch/',
   'docs/selbst-hosten.md': 'selbst-hosten/',
