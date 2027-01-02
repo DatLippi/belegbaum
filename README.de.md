@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:c0d1cec0588a -->
+<!-- translated-from: README.md sha256:741bfd72c586 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -106,6 +106,8 @@ legst du danach im Browser mit dem angezeigten Einrichtungscode an.
 ```bash
 deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
+
+Die Instanz baut keine Verbindungen nach außen auf. Willst du Rechnungen aus Belegbaum per Mail verschicken, häng `--online` an.
 
 Voraussetzungen, mehrere Instanzen und Fehlersuche: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
 

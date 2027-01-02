@@ -2,7 +2,7 @@ name: Installation
 
 # Installs Belegbaum on an empty system exactly as described and uses it: first account, invoice, PDF, backup, restart.
 # `compose` runs the commands from the README, `host` the setup for a server of one's own, `offsite` its encrypted backup at a
-# second place up to the restore on an empty server, `templates` the files for Synology, Unraid and Coolify with plain Docker
+# second place up to the restore on an empty server, `online` sending mail with one command while everything internal stays blocked, `templates` the files for Synology, Unraid and Coolify with plain Docker
 # (the devices and their interfaces are not covered).
 # Not a required check: with a path filter it would stay pending on other pull requests (AGENTS.md, "Tests").
 on:
@@ -18,6 +18,8 @@ on:
       - scripts/docker-*.sh
       - scripts/db-app-role.sql
       - scripts/install-check.mjs
+      - scripts/fake-mail-server.mjs
+      - src/netGuard.js
       - scripts/maintenance.js
       - src/restoreDrill.js
       - scripts/unraid-run.mjs
@@ -113,6 +115,114 @@ jobs:
         run: |
           sudo docker logs --tail 100 belegbaum-invoices || true
           sudo docker logs --tail 50 belegbaum-proxy || true
+
+  # A mail server with a public address, in a network namespace of the runner: reachable only for whoever gets out of Docker.
+  # 192.88.99.0/24 is public but has no user any more (RFC 7526). The runner holds 192.88.99.1 as the server's own public address.
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ONLINE: invoices.localhost
+      OFFLINE: closed.localhost
+      MAIL: 192.88.99.2
+      SERVER: 192.88.99.1
+      NODE_TLS_REJECT_UNAUTHORIZED: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Mail server outside
+        run: |
+          echo "127.0.0.1 $ONLINE $OFFLINE" | sudo tee -a /etc/hosts
+          sudo ip netns add outside
+          sudo ip link add veth-server type veth peer name veth-mail netns outside
+          sudo ip addr add "$SERVER/24" dev veth-server
+          sudo ip link set veth-server up
+          sudo ip -n outside addr add "$MAIL/24" dev veth-mail
+          sudo ip -n outside link set veth-mail up
+          touch "$RUNNER_TEMP/mails.txt"
+          sudo ip netns exec outside "$(which node)" scripts/fake-mail-server.mjs "$MAIL" 25 "$RUNNER_TEMP/mails.txt" > "$RUNNER_TEMP/mail-server.log" 2>&1 &
+          timeout 20 sh -c 'until nc -z -w 1 "$MAIL" 25; do sleep 1; done'
+          cat > "$RUNNER_TEMP/functions.sh" <<'EOF'
+          mails() { grep -c '^Subject:' "$RUNNER_TEMP/mails.txt" || true; }
+          check() { node scripts/install-check.mjs "$1" "https://$2" "$(cat "$RUNNER_TEMP/$2.json")" "${@:3}"; }
+          # Bare connection from a container, past the checks of the application
+          connects() {
+            docker exec "$1" node -e '
+              const s = require("net").connect({ host: process.argv[1], port: Number(process.argv[2]), timeout: 5000 });
+              s.on("connect", () => process.exit(0)).on("timeout", () => process.exit(1)).on("error", () => process.exit(1));' "$2" "$3"
+          }
+          refused() { if "$@"; then echo "Connected, but must not: $*"; exit 1; fi; }
+          address() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$1"; }
+          EOF
+
+      - name: One command sets up an instance that may send mail
+        run: |
+          sudo deploy/belegbaum-host setup "$ONLINE" admin@example.org --online
+          sudo deploy/belegbaum-host new closed "$OFFLINE"
+          for address in "$ONLINE" "$OFFLINE"; do
+            code=$(sudo deploy/belegbaum-host setup-code "${address%%.*}" | sed -n 's/^ *Setup code: //p')
+            node scripts/install-check.mjs first "https://$address" "$code" > "$RUNNER_TEMP/$address.json"
+          done
+
+      - name: The invoice arrives at the mail server
+        run: |
+          . "$RUNNER_TEMP/functions.sh"
+          check mail "$ONLINE" "$MAIL"
+          [ "$(mails)" = 1 ]
+          grep -q 'Content-Type: application/pdf' "$RUNNER_TEMP/mails.txt"
+          # Mail servers are entered by name
+          docker exec belegbaum-invoices node -e 'require("dns").promises.lookup("github.com").then((a) => console.log(a.address))'
+
+      - name: Without --online nothing gets out, and a database never does
+        run: |
+          . "$RUNNER_TEMP/functions.sh"
+          check offline "$OFFLINE"
+          connects belegbaum-invoices "$MAIL" 25
+          refused connects belegbaum-closed "$MAIL" 25
+          for db in belegbaum-invoices-db-1 belegbaum-closed-db-1; do
+            docker exec "$db" nc -z -w 5 app 3000
+            refused docker exec "$db" nc -z -w 5 "$MAIL" 25
+          done
+          [ "$(mails)" = 1 ]
+
+      - name: Internal addresses stay blocked
+        run: |
+          . "$RUNNER_TEMP/functions.sh"
+          gateway=$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' belegbaum-invoices-online)
+          own=$(ip -4 -o addr show scope global | awk '{ sub(/\/.*/, "", $4); print $4 }')
+          echo "$own" | grep -qx "$SERVER"
+          # Loopback, cloud metadata, own database and proxy by name, the other instance with its database, the server
+          check blocked "$ONLINE" 127.0.0.1 localhost 169.254.169.254 db belegbaum-proxy "$gateway" \
+            $(address belegbaum-closed) $(address belegbaum-closed-db-1) $own
+          # Docker keeps the instances apart as well
+          for ip in $(address belegbaum-closed); do refused connects belegbaum-invoices "$ip" 3000; done
+          for ip in $(address belegbaum-closed-db-1); do refused connects belegbaum-invoices "$ip" 5432; done
+
+      - name: An existing instance can be switched, and an update keeps the choice
+        run: |
+          . "$RUNNER_TEMP/functions.sh"
+          sudo deploy/belegbaum-host offline invoices
+          check offline "$ONLINE"
+          refused connects belegbaum-invoices "$MAIL" 25
+          refused docker network inspect belegbaum-invoices-online
+          sudo deploy/belegbaum-host online closed
+          check mail "$OFFLINE" "$MAIL"
+          [ "$(mails)" = 2 ]
+          sudo deploy/belegbaum-host update
+          check mail "$OFFLINE" "$MAIL"
+          [ "$(mails)" = 3 ]
+          check blocked "$OFFLINE" "$SERVER" 169.254.169.254
+          check offline "$ONLINE"
+          refused connects belegbaum-invoices "$MAIL" 25
+          sudo deploy/belegbaum-host list
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/mail-server.log" || true
+          sudo docker ps -a || true
+          sudo docker logs --tail 100 belegbaum-invoices || true
+          sudo docker logs --tail 100 belegbaum-closed || true
 
   # The second place is an SFTP account on the runner itself, reached from the containers like any other server
   offsite:

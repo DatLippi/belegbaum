@@ -8,6 +8,9 @@
  *
  * In offline mode (`BELEGBAUM_OFFLINE=1`, see offline.js) `resolvePublic` and `lookup` reject every target.
  *
+ * `BELEGBAUM_OUTBOUND_BLOCK=198.51.100.7,…` adds IP addresses or networks to the internal ones: the public address of the server itself,
+ * through which services would be reachable that a firewall in front of the server hides. deploy/belegbaum-host sets it.
+ *
  * Exceptions for self-hosted installations with targets that are internal on purpose:
  *  - `BELEGBAUM_OUTBOUND_ALLOW=mail.intern,10.0.0.5,192.168.10.0/24` – host names (exact, without a port),
  *    IP addresses or IPv4 networks, comma-separated.
@@ -29,6 +32,7 @@ const BLOCKED_V4 = [
   ['100.64.0.0', 10], // carrier-grade NAT
   ['127.0.0.0', 8], // Loopback
   ['169.254.0.0', 16], // link-local (including cloud metadata 169.254.169.254)
+  ['168.63.129.16', 32], // platform service of Azure, formally public
   ['172.16.0.0', 12], // private (RFC 1918)
   ['192.0.0.0', 24], // IETF protocol assignments
   ['192.0.2.0', 24], // documentation
@@ -106,11 +110,33 @@ function allowList(env = process.env) {
   return { hosts, ips };
 }
 
+/** Additional internal addresses and networks from BELEGBAUM_OUTBOUND_BLOCK; `invalid` names entries without effect. */
+function blockList(env = process.env) {
+  const ips = new net.BlockList();
+  const invalid = [];
+  for (const entry of String(env.BELEGBAUM_OUTBOUND_BLOCK || '').split(',').map((e) => e.trim()).filter(Boolean)) {
+    const [, addr = '', bits] = /^([^/]+)(?:\/(\d{1,3}))?$/.exec(entry) || [];
+    const max = { 4: 32, 6: 128 }[net.isIP(addr)] || 0;
+    if (!max || Number(bits || 0) > max) invalid.push(entry);
+    else ips.addSubnet(addr, bits === undefined ? max : Number(bits), familyOf(addr));
+  }
+  return { ips, invalid };
+}
+
+/** Is `address` one of the additional internal addresses? */
+function isBlockedHere(address, env = process.env) {
+  const addr = String(address || '').replace(/^\[|\]$/g, '');
+  if (!net.isIP(addr)) return false;
+  const { ips } = blockList(env);
+  const v4 = embeddedV4(addr);
+  return ips.check(addr, familyOf(addr)) || (!!v4 && ips.check(v4, 'ipv4'));
+}
+
 const guardDisabled = (env = process.env) => env.BELEGBAUM_OUTBOUND_ALLOW_PRIVATE === '1';
 
 /** May a connection be made to `address` (resolved IP) for the configured host `host`? */
 function isAllowed(host, address, env = process.env) {
-  if (guardDisabled(env) || !isPrivateAddress(address)) return true;
+  if (guardDisabled(env) || !(isPrivateAddress(address) || isBlockedHere(address, env))) return true;
   const allow = allowList(env);
   if (allow.hosts.has(normHost(host))) return true;
   const addr = String(address).replace(/^\[|\]$/g, '');
@@ -195,4 +221,4 @@ function checkUrl(value, env = process.env) {
   return null;
 }
 
-module.exports = { isPrivateAddress, isAllowed, resolvePublic, dnsQueries, lookup, checkUrl, allowList };
+module.exports = { isPrivateAddress, isAllowed, resolvePublic, dnsQueries, lookup, checkUrl, allowList, blockList };

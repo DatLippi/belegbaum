@@ -1,4 +1,4 @@
-<!-- translated-from: README.md sha256:c0d1cec0588a -->
+<!-- translated-from: README.md sha256:741bfd72c586 -->
 # Belegbaum
 
 <!-- languages:start -->
@@ -108,6 +108,8 @@ cuenta en el navegador con el código de configuración que se muestra.
 ```bash
 deploy/belegbaum-host setup rechnungen.example.org admin@example.org
 ```
+
+La instancia no abre conexiones hacia el exterior. Para enviar facturas por correo desde Belegbaum, añade `--online`.
 
 Requisitos, varias instancias y resolución de problemas: [`docs/selbst-hosten.md`](docs/selbst-hosten.md).
 

@@ -490,11 +490,6 @@ EOF
 
 # --- Way back onto a new server ---
 
-set_env_value() {
-  local file="$1" name="$2" value="$3"
-  { grep -v "^$name=" "$file" || true; printf '%s=%s\n' "$name" "$value"; } >"$file.new" && mv "$file.new" "$file"
-}
-
 offsite_fetch() {
   local name="$1" snapshot="$2" address="$3" dir dump
   dir="$(instance_dir "$name")"

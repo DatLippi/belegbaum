@@ -27,15 +27,24 @@ function server(t) {
   fs.writeFileSync(
     path.join(bin, 'docker'),
     `#!/bin/sh
-printf '%s\\n' "$* [image=$BELEGBAUM_IMAGE mail=$BELEGBAUM_MAIL_NETWORK]" >> "${log}"
+printf '%s\\n' "$* [image=$BELEGBAUM_IMAGE mail=$BELEGBAUM_MAIL_NETWORK block=$BELEGBAUM_OUTBOUND_BLOCK]" >> "${log}"
 case "$1" in
   ps) echo belegbaum-proxy ;;
-  inspect) echo running ;;
+  inspect) case "$*" in *State.Running*) [ -n "$STOPPED" ] && echo false || echo true ;; *) echo running ;; esac ;;
   # Reads its input like psql: otherwise the script is sometimes still writing when the pipe closes, and fails
   compose) case "$*" in *' psql '*) cat >/dev/null ;; esac ;;
-  run) case "$*" in *envAliases.js*) [ -z "$OLD_IMAGE" ]; exit ;; esac ;;
+  run) case "$*" in *envAliases.js*|*BELEGBAUM_OUTBOUND_BLOCK*) [ -z "$OLD_IMAGE" ]; exit ;; esac ;;
 esac
 exit 0
+`,
+    { mode: 0o755 }
+  );
+  fs.writeFileSync(
+    path.join(bin, 'ip'),
+    `#!/bin/sh
+[ -z "$NO_ADDRESS" ] || exit 0
+echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\\       valid_lft forever'
+echo '2: eth0    inet6 2001:db8::10/64 scope global \\       valid_lft forever'
 `,
     { mode: 0o755 }
   );
@@ -150,7 +159,94 @@ test('belegbaum-host: an instanz.env with BELEGBAUM_MAILNETZ joins the mail netw
     const s = withInstance(t);
     fs.appendFileSync(path.join(s.instance('one'), 'instanz.env'), `${name}=post\n`);
     const { docker } = s.run(['start', 'one']);
-    assert.match(docker, /instance\.compose\.yml -f \S+instance\.mail\.compose\.yml up -d --wait \[image=belegbaum:lokal mail=post\]/, name);
+    assert.match(docker, /instance\.compose\.yml -f \S+instance\.mail\.compose\.yml up -d --wait \[image=belegbaum:lokal mail=post /, name);
+  }
+});
+
+test('belegbaum-host: only an online instance joins a network with internet access, and every command keeps that', (t) => {
+  const s = withInstance(t);
+  const online = /instance\.online\.compose\.yml/;
+  const settings = (name) => fs.readFileSync(path.join(s.instance(name), 'instanz.env'), 'utf8');
+  const created = s.run(['new', 'two', 'two.example.org', '--online']);
+  assert.equal(created.status, 0, created.out);
+  assert.match(created.docker, online);
+  assert.match(s.run(['start', 'two']).docker, online);
+  assert.doesNotMatch(s.run(['start', 'one']).docker, online);
+  const compose = s.run(['update']).docker.split('\n').filter((l) => l.startsWith('compose ') && l.includes('instanz.env'));
+  assert.ok(compose.some((l) => online.test(l)));
+  // The database and the one-off containers of the update stay without it
+  for (const l of compose) assert.equal(online.test(l), l.includes('/two/') && / up -d --wait \[/.test(l), l);
+  assert.match(s.run(['list']).out, /^one .* yes +running\ntwo .* no +running$/m);
+  assert.match(settings('two'), /^BELEGBAUM_OFFLINE=0$/m);
+});
+
+test('belegbaum-host: online and offline switch an existing instance and change nothing else', (t) => {
+  const s = withInstance(t);
+  const file = path.join(s.instance('one'), 'instanz.env');
+  const lines = () => fs.readFileSync(file, 'utf8').split('\n').sort();
+  const before = lines();
+  const on = s.run(['online', 'one']);
+  assert.equal(on.status, 0, on.out);
+  assert.match(on.docker, /instance\.online\.compose\.yml up -d --wait/);
+  assert.deepEqual(lines(), before.map((l) => (l === 'BELEGBAUM_OFFLINE=1' ? 'BELEGBAUM_OFFLINE=0' : l)).sort());
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600, 'the passwords stay private');
+  const off = s.run(['offline', 'one']);
+  assert.equal(off.status, 0, off.out);
+  assert.doesNotMatch(off.docker, /instance\.online/);
+  const cut = off.docker.indexOf('network disconnect -f belegbaum-one-online belegbaum-one ');
+  assert.ok(cut >= 0 && cut < off.docker.indexOf(' up -d'), 'cut off before the restart');
+  assert.match(off.docker, /^network rm belegbaum-one-online /m);
+  assert.deepEqual(lines(), before);
+  assert.equal(s.run(['online', 'missing']).status, 1);
+});
+
+test('belegbaum-host: without a clear BELEGBAUM_OFFLINE=0 an instance stays without internet access', (t) => {
+  const s = withInstance(t);
+  const file = path.join(s.instance('one'), 'instanz.env');
+  const rest = fs.readFileSync(file, 'utf8').replace(/^BELEGBAUM_OFFLINE=.*\n/m, '');
+  for (const line of ['', 'BELEGBAUM_OFFLINE=\n', 'BELEGBAUM_OFFLINE=0\nBELEGBAUM_OFFLINE=1\n']) {
+    fs.writeFileSync(file, rest + line);
+    assert.doesNotMatch(s.run(['start', 'one']).docker, /instance\.online/, JSON.stringify(line));
+  }
+});
+
+test('belegbaum-host: an online instance learns the addresses of the server', (t) => {
+  const s = withInstance(t);
+  assert.match(s.run(['online', 'one']).docker, /up -d --wait \[.* block=192\.0\.2\.10,2001:db8::10\]/);
+  assert.match(s.run(['offline', 'one']).docker, /up -d --wait \[.* block=\]/);
+  fs.appendFileSync(path.join(s.instance('one'), 'instanz.env'), 'BELEGBAUM_OUTBOUND_BLOCK=192.0.2.99\n');
+  assert.match(s.run(['online', 'one']).docker, / block=192\.0\.2\.10,192\.0\.2\.99,2001:db8::10\]/, 'further addresses are kept');
+  const file = path.join(s.instance('one'), 'instanz.env');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/192\.0\.2\.99$/m, '"192.0.2.99"'));
+  assert.match(s.run(['start', 'one']).docker, / block=192\.0\.2\.10,192\.0\.2\.99,2001:db8::10\]/, 'quotes do not hide an address');
+});
+
+test('belegbaum-host: without the addresses or with an older program, nothing joins the network, but the instance still runs', (t) => {
+  for (const [env, reason] of /** @type {[Record<string, string>, RegExp][]} */ ([[{ NO_ADDRESS: '1' }, /addresses of this server/], [{ OLD_IMAGE: '1' }, /too old/]])) {
+    const s = withInstance(t);
+    const file = path.join(s.instance('one'), 'instanz.env');
+    const refused = s.run(['online', 'one'], { env });
+    assert.equal(refused.status, 1);
+    assert.match(refused.out, reason);
+    assert.match(fs.readFileSync(file, 'utf8'), /^BELEGBAUM_OFFLINE=1$/m, 'nothing changed');
+    assert.equal(s.run(['online', 'one']).status, 0);
+    const started = s.run(['start', 'one'], { env });
+    assert.equal(started.status, 0, started.out);
+    assert.match(started.out, reason);
+    assert.match(started.docker, /up -d --wait/);
+    assert.doesNotMatch(started.docker, /instance\.online/);
+    assert.equal(s.run(['stop', 'one'], { env }).status, 0);
+  }
+});
+
+test('belegbaum-host: switching a stopped instance does not start it', (t) => {
+  const s = withInstance(t);
+  for (const [command, value] of [['online', '0'], ['offline', '1']]) {
+    const r = s.run([command, 'one'], { env: { STOPPED: '1' } });
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /stays so/);
+    assert.doesNotMatch(r.docker, / up /);
+    assert.match(fs.readFileSync(path.join(s.instance('one'), 'instanz.env'), 'utf8'), new RegExp(`^BELEGBAUM_OFFLINE=${value}$`, 'm'));
   }
 });
 

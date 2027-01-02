@@ -6,8 +6,20 @@ Notable changes to Belegbaum. Every version has a tag and a
 
 ## Unreleased
 
+### Before you update
+
+- On a server of your own, an instance with `BELEGBAUM_OFFLINE=0` in its `instanz.env` (created with `--online`) gets access to the internet with this update. Before, the
+  setting alone had no effect, and reminders that failed until now may go out. To keep it closed, run `deploy/belegbaum-host offline <name>` after `git pull` and before `update`.
+- If you added a network to `deploy/instance.compose.yml` by hand for that, undo it before `git pull` (`git checkout deploy/instance.compose.yml`); otherwise
+  every instance on the server keeps its access to the internet.
+- If such an instance uses a mail server on the same machine, allow it with `BELEGBAUM_OUTBOUND_ALLOW=<its name>` in `instanz.env`: the server's own public address now counts as internal there.
+
 ### Added
 
+- **An instance that sends mail, with one command.** On a server of your own, `deploy/belegbaum-host setup … --online` or `new … --online` is now enough. Only this one
+  instance gets access to the internet; its database and the other instances stay without. `belegbaum-host online <name>` and `offline <name>` switch an existing instance.
+  Internal addresses stay blocked as targets, now including the public address of the server itself (new setting `BELEGBAUM_OUTBOUND_BLOCK`):
+  [`docs/selbst-hosten.md`](docs/selbst-hosten.md#rechnungen-per-mail-verschicken) (German).
 - **Encrypted backup at a second place, tested every week.** On a server of your own, `deploy/belegbaum-host offsite setup <place>` backs up database, attachments and
   settings of every instance each night, to any server with SSH, S3 storage, a restic REST server or a mounted drive. Every Sunday it restores the latest backup into a
   throwaway database and checks the hash chain and the archive there. If a backup or a test fails or is overdue, or the key does not fit, the instance admins are told.

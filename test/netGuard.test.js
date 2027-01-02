@@ -6,7 +6,7 @@ const netGuard = require('../src/netGuard');
 
 test('netGuard: internal and reserved addresses are recognised (IPv4, IPv6, IPv4-mapped)', () => {
   for (const ip of [
-    '127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1',
+    '127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '168.63.129.16', '100.64.0.1',
     '0.0.0.0', '224.0.0.1', '255.255.255.255', '198.18.0.1', '::', '::1', '[::1]', 'fe80::1', 'fd00::1', 'fc00::1',
     '::ffff:127.0.0.1', '::ffff:10.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', 'ff02::1', 'kein-ip',
   ]) {
@@ -27,6 +27,19 @@ test('netGuard: allowlist for host names, IPs and networks; off switch', () => {
   assert.equal(netGuard.isAllowed('anders', '10.0.0.5', {}), false);
   assert.equal(netGuard.isAllowed('anders', '8.8.8.8', {}), true, 'public address');
   assert.equal(netGuard.isAllowed('anders', '10.0.0.5', { BELEGBAUM_OUTBOUND_ALLOW_PRIVATE: '1' }), true);
+});
+
+test('netGuard: BELEGBAUM_OUTBOUND_BLOCK makes the public address of the server internal', async (t) => {
+  const env = { BELEGBAUM_OUTBOUND_BLOCK: '8.8.4.4, 2606:4700::7,,9.9.9.0/24,typo,1.1.1.1/40' };
+  for (const ip of ['8.8.4.4', '::ffff:8.8.4.4', '::8.8.4.4', '[::808:404]', '[2606:4700::7]', '9.9.9.200']) assert.equal(netGuard.isAllowed('mail.example.org', ip, env), false, ip);
+  assert.deepEqual(netGuard.blockList(env).invalid, ['typo', '1.1.1.1/40']);
+  for (const ip of ['8.8.8.8', '2606:4700::8', '1.1.1.1']) assert.equal(netGuard.isAllowed('mail.example.org', ip, env), true, ip);
+  assert.equal(netGuard.isAllowed('mail.example.org', '10.0.0.1', env), false, 'internal addresses stay blocked');
+  assert.equal(netGuard.isAllowed('mail.example.org', '8.8.4.4', { ...env, BELEGBAUM_OUTBOUND_ALLOW: 'mail.example.org' }), true, 'allowed on purpose');
+  assert.ok(netGuard.checkUrl('https://8.8.4.4/hook', env));
+  process.env.BELEGBAUM_OUTBOUND_BLOCK = env.BELEGBAUM_OUTBOUND_BLOCK;
+  t.after(() => delete process.env.BELEGBAUM_OUTBOUND_BLOCK);
+  await assert.rejects(netGuard.resolvePublic('8.8.4.4'), { status: 400 });
 });
 
 test('netGuard.checkUrl: only public http(s) targets without credentials (without DNS)', () => {

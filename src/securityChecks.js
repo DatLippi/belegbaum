@@ -163,6 +163,8 @@ async function startupWarnings() {
         'delivered – change the target or allow it on purpose with BELEGBAUM_OUTBOUND_ALLOW.'
     );
   }
+  const { invalid } = netGuard.blockList();
+  if (invalid.length) warnings.push(`BELEGBAUM_OUTBOUND_BLOCK: ${invalid.join(', ')} is not an IP address or network and blocks nothing.`);
   const smtp = await db.all("SELECT id, smtp_host FROM companies WHERE smtp_host <> '' ORDER BY id");
   const blocked = [];
   await Promise.all(

@@ -6,10 +6,14 @@
  * Usage: node scripts/install-check.mjs first <url> [setup-code]   on an empty instance; prints the sign-in as JSON
  *        node scripts/install-check.mjs again <url> <json>         after a restart: the data is still there
  *        node scripts/install-check.mjs restored <url> <json>      on a new server: as `again`, without the app's own backups
+ *        node scripts/install-check.mjs mail <url> <json> <server>        sends the invoice over this mail server (port 25)
+ *        node scripts/install-check.mjs blocked <url> <json> <host>…      each of these mail servers is refused as internal
+ *        node scripts/install-check.mjs offline <url> <json>              sending is refused because the instance is offline
  */
-const [mode, base, extra = ''] = process.argv.slice(2);
-if (!['first', 'again', 'restored'].includes(mode) || !base) {
-  console.error('Usage: install-check.mjs first <url> [setup-code] | again|restored <url> <json>');
+const [mode, base, extra = '', ...hosts] = process.argv.slice(2);
+const MAIL_MODES = ['mail', 'blocked', 'offline'];
+if (!['first', 'again', 'restored', ...MAIL_MODES].includes(mode) || !base || (['mail', 'blocked'].includes(mode) && !hosts.length)) {
+  console.error('Usage: install-check.mjs first <url> [setup-code] | again|restored|offline <url> <json> | mail|blocked <url> <json> <host>…');
   process.exit(2);
 }
 const api = `${base.replace(/\/+$/, '')}/api`;
@@ -49,6 +53,27 @@ async function pdfAndChain(invoiceId) {
   done('hash chain and archive');
 }
 
+/** Sends the invoice over the given mail server and returns the answer. */
+async function sendInvoice(invoice, server, status = 200) {
+  await call('PUT', '/email/settings', { body: { mail_from: 'owner@example.org', smtp_host: server, smtp_port: 25 } });
+  return call('POST', `/invoices/${invoice}/email`, { body: { to: 'client@example.org' }, status });
+}
+
+async function checkMail({ email, password, invoice }) {
+  token = (await call('POST', '/auth/login', { body: { email, password } })).token;
+  if (mode === 'offline') {
+    const answer = await sendInvoice(invoice, 'mail.example.org', 503);
+    if (!answer.offline) throw new Error(`Refused, but not because of offline mode: ${JSON.stringify(answer)}`);
+    return done('no mail from an offline instance');
+  }
+  for (const host of hosts) {
+    const { status, cause, error } = await sendInvoice(invoice, host);
+    const expected = mode === 'mail' ? status === 'sent' : status === 'failed' && cause === 'blocked';
+    if (!expected) throw new Error(`Mail server ${host}: ${status} ${cause} ${error}`);
+    done(mode === 'mail' ? `invoice sent over ${host}` : `${host} is refused`);
+  }
+}
+
 await ready();
 done('server and database');
 if (mode === 'first') {
@@ -77,6 +102,8 @@ if (mode === 'first') {
   if (!(await call('GET', '/backups')).data.length) throw new Error('The backup is not in the list');
   done('backup by the instance admin');
   console.log(JSON.stringify({ email, password, invoice: invoice.id, attachment: attachment.id }));
+} else if (MAIL_MODES.includes(mode)) {
+  await checkMail(JSON.parse(extra));
 } else {
   const { email, password, invoice, attachment } = JSON.parse(extra);
   token = (await call('POST', '/auth/login', { body: { email, password } })).token;

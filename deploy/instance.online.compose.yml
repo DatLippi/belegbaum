@@ -1,0 +1,14 @@
+# Addition to instance.compose.yml if instanz.env says BELEGBAUM_OFFLINE=0 (`belegbaum-host new --online`, `online <name>`):
+# the application also joins a network of its own with access to the internet, for mail, mailboxes, payments and webhooks.
+# No other instance is in this network, and the database stays without access. Which targets users may enter is decided by
+# src/netGuard.js; BELEGBAUM_OUTBOUND_BLOCK adds the addresses of this server, public ones included.
+services:
+  app:
+    environment:
+      BELEGBAUM_OUTBOUND_BLOCK: ${BELEGBAUM_OUTBOUND_BLOCK:-}
+    networks:
+      - online
+
+networks:
+  online:
+    name: belegbaum-${INSTANZ}-online

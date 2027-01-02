@@ -54,9 +54,9 @@ geschlossen; der Code gilt nur, solange es noch kein Konto gibt. Vergessen? `dep
 | Einstellung | Wert | Bedeutung |
 |---|---|---|
 | Registrierung | geschlossen | Nur die Ersteinrichtung mit Einrichtungscode; weitere Personen lädst du in der Oberfläche als Mitarbeitende ein. Der Link „Registrieren“ bleibt sichtbar und erklärt per Pop-up, dass es hier nicht geht. |
-| Offline-Betrieb | an | Belegbaum baut keine Verbindungen nach außen auf: kein Mailversand, kein Postfach-Abruf, keine Online-Zahlungen, keine Webhooks. Die Knöpfe dafür bleiben sichtbar und zeigen beim Klick ein Pop-up. Rechnungen, PDF, E-Rechnung, Exporte und Sicherungen arbeiten normal; Rechnungen verschickst du als PDF selbst. |
+| Offline-Betrieb | an (mit `--online`: [aus](#rechnungen-per-mail-verschicken)) | Belegbaum baut keine Verbindungen nach außen auf: kein Mailversand, kein Postfach-Abruf, keine Online-Zahlungen, keine Webhooks. Die Knöpfe dafür bleiben sichtbar und zeigen beim Klick ein Pop-up. Rechnungen, PDF, E-Rechnung, Exporte und Sicherungen arbeiten normal; Rechnungen verschickst du als PDF selbst. |
 | Feedback | intern | Der Eintrag „Feedback“ steht im Hilfe-Menü (Fragezeichen oben rechts). Meldungen bleiben in der Instanz; lesen mit `belegbaum-host feedback`. |
-| Netz | intern | Die Instanz erreicht nur ihre Datenbank und den HTTPS-Eingang. Selbst ein Fehler im Programm kann nichts ins Internet schicken. |
+| Netz | intern | Die Instanz erreicht nur ihre Datenbank und den HTTPS-Eingang. Selbst ein Fehler im Programm kann nichts ins Internet schicken. Mit `--online` kommt ein eigenes Netz mit Internetzugang dazu. |
 | Sicherung | täglich | Belegbaum sichert seine Datenbank selbst täglich und behält 14 Stände, aber nur auf demselben Server. Den [zweiten Ort](#sicherung-an-einen-zweiten-ort) richtest du mit einem Befehl ein. |
 
 Alle Einstellungen einer Instanz stehen in `/srv/belegbaum/instanzen/<name>/instanz.env`. Die Datei enthält
@@ -88,9 +88,36 @@ Für jede Adresse braucht es einen DNS-Eintrag auf den Server. Bei vielen Instan
 Der Name einer Instanz besteht aus Kleinbuchstaben, Ziffern und Bindestrichen. Bei `setup` ist es der erste Teil
 der Adresse (`rechnungen`).
 
-`--online` beim Anlegen lässt ausgehende Verbindungen zu (Mailversand über einen eigenen SMTP-Server, Postfach-Abruf
-für E-Rechnungen, Online-Zahlungen). Die Instanz hängt dann zusätzlich an einem Netz mit Internetzugang; dafür in
-`deploy/instance.compose.yml` beim Dienst `app` ein Netz ohne `internal` ergänzen.
+## Rechnungen per Mail verschicken
+
+Neue Instanzen sind offline. Mit `--online` darf eine Instanz Verbindungen nach außen aufbauen: Mails verschicken, das Postfach für
+E-Rechnungen abrufen, Online-Zahlungen annehmen und Webhooks zustellen. Die Option gilt für `setup` und `new`:
+
+```bash
+deploy/belegbaum-host setup rechnungen.example.org admin@example.org --online
+```
+
+Danach trägst du in Belegbaum unter „Einstellungen → E-Mail / SMTP“ die Zugangsdaten deines Mailanbieters ein. Eine bestehende
+Instanz schaltest du jederzeit um. Läuft sie, startet sie dabei neu:
+
+```bash
+deploy/belegbaum-host online <name>     # Verbindungen nach außen erlauben
+deploy/belegbaum-host offline <name>    # wieder sperren
+```
+
+Die Wahl steht als `BELEGBAUM_OFFLINE` in `instanz.env` und gilt auch nach `start`, `update` und dem Zurückspielen vom zweiten Ort.
+`belegbaum-host list` zeigt sie an.
+
+Nur die Anwendung dieser einen Instanz bekommt Zugang zum Internet, und zwar über ein eigenes Netz. Ihre Datenbank und die anderen
+Instanzen bleiben ohne. Ziele, die jemand in Belegbaum einträgt (Mailserver, Postfach, Webhook), dürfen nicht auf interne Adressen
+zeigen: nicht auf andere Instanzen, nicht ins lokale Netz, nicht auf die Metadaten-Adresse des Cloud-Anbieters und nicht auf den
+Server selbst. Diese Sperre sitzt im Programm, nicht in einer Firewall. Die Adressen des Servers liest `belegbaum-host` bei jedem
+Start der Instanz; ändert sich die IP, ruf `belegbaum-host start <name>` auf. Hängt die öffentliche Adresse nicht am Server selbst,
+sondern an einem Router oder am Netz des Anbieters (zum Beispiel bei AWS), findet der Befehl sie nicht. Trag sie dann in `instanz.env`
+ein: `BELEGBAUM_OUTBOUND_BLOCK=<adresse>`.
+
+Läuft dein Mailserver auf demselben Server oder im lokalen Netz, gib ihn in `instanz.env` frei und starte die Instanz neu:
+`BELEGBAUM_OUTBOUND_ALLOW=mail.example.org`.
 
 ## Alltag
 
@@ -102,6 +129,7 @@ deploy/belegbaum-host check [<name>]    # Datenbank und Nachweiskette prüfen, �
 deploy/belegbaum-host feedback [<name>] # Rückmeldungen aus dem Feedback-Knopf
 deploy/belegbaum-host stop <name>       # anhalten
 deploy/belegbaum-host start <name>      # starten
+deploy/belegbaum-host online <name>     # Verbindungen nach außen erlauben, „offline“ sperrt sie wieder
 ```
 
 ### Feedback
