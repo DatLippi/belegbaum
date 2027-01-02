@@ -129,6 +129,7 @@ Die Einstellungen sind links in Gruppen geordnet (Firma, Geld, Post & E-Rechnung
 
 Beträge kannst du mit Komma oder Punkt schreiben, auch mit Tausenderpunkten: `450,50`, `450.50` und `1.234,56` versteht Belegbaum in
 jedem Browser gleich. Bei `1.234` fragt es nach, ob du 1234 meinst, und speichert erst, wenn das klar ist.
+Einzelpreise dürfen bis zu sechs Nachkommastellen haben, etwa `0,125` für Schrauben. So steht der Preis auch auf PDF und E-Rechnung.
 
 1. **Rechnung als Entwurf anlegen.** Verkauf → Rechnungen → „Neue Rechnung“. Kunde wählen, mit „Position“ Zeilen
    hinzufügen; Summe, Rabatt und Steuer rechnet Belegbaum mit. Gespeichert ist es zuerst ein **Entwurf**, den du frei
