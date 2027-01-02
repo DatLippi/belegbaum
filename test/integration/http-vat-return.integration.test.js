@@ -150,3 +150,57 @@ test('an offset credit note for a deposit counts in the month of the final invoi
   // 900 from the final invoice, 200 from the deposit, less the credited 100
   assert.deepEqual(await turnover(), [1000, 190]);
 });
+
+test('credit note for a paid invoice: with the refund, and money that arrives after the credit note is taxed until then', opts, async () => {
+  const turnover = async (period) => figures(await report(period))[81] || null;
+  const credit = async (inv, date) => {
+    const doc = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+    ok(await a.put(`/api/invoices/${doc.id}`, { invoice_date: date, items: doc.items }));
+    return ok(await a.post(`/api/invoices/${doc.id}/status`, { status: 'sent' }));
+  };
+  const months = ['2027-04', '2027-06', '2027-07', '2027-08'];
+  const all = async () => Promise.all(months.map(turnover));
+  const paid = await issue({ invoice_date: '2027-04-14', items: [line(250)] });
+  await pay(paid, 297.5, '2027-04-28');
+  const first = await credit(paid, '2027-06-11');
+  assert.deepEqual(await all(), [[250, 47.5], null, null, null]);
+  assert.deepEqual((await report('2027-06')).notices.credits_not_paid_out, [first.number]);
+  await pay(first, 297.5, '2027-07-16');
+  assert.deepEqual(await all(), [[250, 47.5], null, [-250, -47.5], null]);
+  assert.deepEqual((await report('2027-06')).notices.credits_not_paid_out, []);
+  // Unpaid, credited in June, paid all the same in August: only the payment on the invoice lies in August
+  const late = await issue({ invoice_date: '2027-04-14', items: [line(100)] });
+  await credit(late, '2027-06-12');
+  await pay(late, 119, '2027-08-02');
+  assert.deepEqual(await all(), [[350, 66.5], [-100, -19], [-250, -47.5], [100, 19]]);
+});
+
+test('two credit notes for one invoice: a refund of the first moves the second, also in a month in which only the first has a document', opts, async () => {
+  const inv = await issue({ invoice_date: '2027-09-01' });
+  await pay(inv, 595, '2027-09-05');
+  const half = async () => {
+    const doc = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+    ok(await a.put(`/api/invoices/${doc.id}`, { invoice_date: '2027-10-01', items: [line(500)] }));
+    return ok(await a.post(`/api/invoices/${doc.id}/status`, { status: 'sent' }));
+  };
+  const first = await half();
+  ok(await a.post(`/api/invoices/${first.id}/status`, { status: 'cancelled' }));
+  await half();
+  ok(await a.post(`/api/invoices/${first.id}/status`, { status: 'sent' }));
+  const turnover = async (period) => figures(await report(period))[81] || null;
+  assert.deepEqual([await turnover('2027-10'), await turnover('2027-11')], [[-500, -95], null]);
+  await pay(first, 595, '2027-11-08');
+  assert.deepEqual([await turnover('2027-10'), await turnover('2027-11')], [[-500, -95], [-500, -95]]);
+});
+
+test('the check after an update does not blame a credit note for money that came after the update', opts, async () => {
+  const { creditsDeductedEarly } = require('../../src/vatReturn');
+  const inv = await issue({ invoice_date: '2026-10-05', items: [line(10)] });
+  const credit = ok(await a.post(`/api/invoices/${inv.id}/credit`, {}), 201);
+  ok(await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' }));
+  const company = await db.get('SELECT * FROM companies WHERE id=?', companyId);
+  const named = async (before) => (await creditsDeductedEarly(company, before)).some((d) => d.id === credit.id);
+  const { now } = await db.get('SELECT now()::timestamp::text AS now');
+  await pay(inv, 11.9, '2026-10-20');
+  assert.deepEqual([await named(now), await named('2100-01-01 00:00:00')], [false, true]);
+});

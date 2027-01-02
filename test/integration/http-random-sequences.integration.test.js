@@ -376,6 +376,45 @@ class Sequence {
 
   /* --- The comparison --- */
 
+  /**
+   * Credit notes for invoices (not for deposits): per month, in the company currency, what the VAT report deducts less what the return may
+   * deduct. By the end of a day the return may deduct what was paid back, plus the rest as far as the invoice is unpaid.
+   */
+  creditShifts(documents, payments) {
+    const live = documents.filter((d) => d.invoice_type === 'credit' && !['draft', 'cancelled'].includes(d.status));
+    const until = (d, date) => {
+      const list = payments.filter((p) => p.invoice === d.id && p.date <= date);
+      const discount = sum(list, (p) => cents(p.discount));
+      const price = cents(d.total) - this.feeOf(d) - discount;
+      return { price, discount, money: Math.min(price, sum(list, (p) => cents(p.amount))) };
+    };
+    const allowed = (invoice, credit, date) => {
+      const i = until(invoice, date);
+      let unpaid = i.price - i.money;
+      for (const c of live.filter((d) => d.credit_for_invoice_id === invoice.id).sort((x, y) => x.invoice_date.localeCompare(y.invoice_date) || x.id - y.id)) {
+        if (c.invoice_date.slice(0, 10) > date) continue;
+        const back = until(c, date);
+        const covered = Math.min(back.price - back.money, unpaid);
+        if (c.id === credit.id) return back.money + covered;
+        unpaid -= covered;
+      }
+      return 0;
+    };
+    const pairs = live.map((c) => ({ credit: c, invoice: documents.find((d) => d.id === c.credit_for_invoice_id) })).filter((x) => x.invoice && !x.invoice.is_deposit);
+    return pairs.map(({ credit, invoice }) => {
+      const months = new Map();
+      let before = 0;
+      for (const month of MONTHS) {
+        const now = convert(allowed(invoice, credit, lastDay(month)), credit.exchange_rate);
+        const own = credit.invoice_date.slice(0, 7) === month ? convert(cents(credit.total) - this.feeOf(credit), credit.exchange_rate) : 0;
+        const discounts = sum(payments.filter((p) => p.invoice === credit.id && p.date.slice(0, 7) === month), (p) => convert(cents(p.discount), credit.exchange_rate));
+        months.set(month, own - discounts - (now - before));
+        before = now;
+      }
+      return { months };
+    });
+  }
+
   report(url) {
     return this.ok(this.a.get(`/api/reports/${url}`));
   }
@@ -497,11 +536,16 @@ class Sequence {
     // - A dunning fee is damages and no supply (UStAE 1.3): the VAT report shows it at 0 %, the return leaves it out
     // - The day of the supply or an earlier payment decides (§ 13 (1) no. 1 a UStG), in the VAT report the date of the invoice. So the
     //   months only agree without both (`sameMonth`), otherwise the sum of all months
+    // - What a client had paid reduces the VAT only when it is paid back (UStAE 17.1 (2) sentence 3). `later()` is what the VAT report deducts for
+    //   credit notes in a month (or in all) beyond the return
+    const shifted = this.creditShifts(documents, payments);
+    const later = (month) => sum(shifted, (c) => (month ? c.months.get(month) : sum([...c.months.values()], (x) => x)));
     const fees = (month) => sum(documents.filter((d) => !['draft', 'cancelled'].includes(d.status) && d.invoice_type !== 'proforma' && (!month || inMonth(month)(d))),
       (d) => {
         const fee = this.feeOf(d);
         return own(d, cents(d.total)) - own(d, cents(d.total) - fee);
       });
+    const gross = (list) => sum(list, ([, net, tax]) => net + tax);
     const total = { report: new Map(), returned: new Map() };
     const add = (to, rates) => { for (const [rate, g] of rates) { const t = to.get(rate) || { net: 0, tax: 0 }; to.set(rate, { net: t.net + g.net, tax: t.tax + g.tax }); } };
     const withoutFees = (rates, month) => [19, 7, 0].map((rate) => {
@@ -513,7 +557,9 @@ class Sequence {
       const r = await this.returned(month);
       add(total.report, summary.get(month).rates);
       add(total.returned, r.rates);
-      if (this.sameMonth) same(plain(r.rates), withoutFees(summary.get(month).rates, month), `VAT return and VAT report ${month}`);
+      if (this.sameMonth && shifted.some((c) => c.months.get(month))) {
+        same(gross(plain(r.rates)), gross(withoutFees(summary.get(month).rates, month)) + later(month), `VAT return and VAT report with refunds ${month}`);
+      } else if (this.sameMonth) same(plain(r.rates), withoutFees(summary.get(month).rates, month), `VAT return and VAT report ${month}`);
       same(r.input, summary.get(month).input, `VAT return and VAT report, input tax ${month}`);
     }
     // - The VAT on a deposit is due with its payment (sentence 4), until the final invoice declares the whole supply. Money back for it counts
@@ -524,10 +570,9 @@ class Sequence {
     const depositOf = (d) => (d.is_deposit ? d : d.invoice_type === 'credit' ? byId.get(d.credit_for_invoice_id) : null);
     const supplied = (d) => { const deposit = depositOf(d); return !deposit || !deposit.is_deposit || live(deposit.deposit_applied_to); };
     const waiting = documents.filter((d) => live(d.id) && (!supplied(d)));
-    if (waiting.length) {
-      const gross = (list) => sum(list, ([, net, tax]) => net + tax);
+    if (waiting.length || shifted.some((c) => sum([...c.months.values()], (x) => x))) {
       const missing = (d) => (this.smallBusiness ? cents(d.total) - this.feeOf(d) : this.unpaidSupply(d));
-      same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => missing(d) * sign(d)), 'VAT return and VAT report with deposits, all months');
+      same(gross(plain(total.returned)), gross(withoutFees(total.report, null)) - sum(waiting, (d) => missing(d) * sign(d)) + later(null), 'VAT return and VAT report with deposits, all months');
     } else same(plain(total.returned), withoutFees(total.report, null), 'VAT return and VAT report, all months');
 
     // Advance VAT return on receipts (§ 20 UStG) = VAT received in the cash basis accounting

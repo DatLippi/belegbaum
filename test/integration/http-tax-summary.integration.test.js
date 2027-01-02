@@ -186,11 +186,40 @@ test('invoices for supplies in another period are named in the report and in the
   const [january, february, both] = [await summary('2024-01-01', '2024-01-31'), await summary('2024-02-01', '2024-02-29'), await summary('2024-01-01', '2024-02-29')];
   const none = { count: 0, numbers: [] };
   const one = { count: 1, numbers: [inv.number] };
+  const noCredits = { credited: none, refunded: none };
   assert.deepEqual([rowsOf(january), rowsOf(february)], [[], [[19, 1100, 209]]]);
-  assert.deepEqual([january.other_period, february.other_period, both.other_period], [{ issued: none, supplied: one }, { issued: one, supplied: none }, { issued: none, supplied: none }]);
+  assert.deepEqual([january.other_period, february.other_period, both.other_period], [{ issued: none, supplied: one, ...noCredits }, { issued: one, supplied: none, ...noCredits }, { issued: none, supplied: none, ...noCredits }]);
   const review = async () => (await a.get('/api/exports/datev/check?from=2024-02-01&to=2024-02-29')).data.data.review;
   assert.deepEqual(await review(), [{ type: 'invoice', id: inv.id, number: inv.number, reason: 'service_month' }]);
   await a.put('/api/settings/company', { vat_on_receipts: true });
   assert.deepEqual(await review(), [], 'on receipts the payment counts');
+  await a.put('/api/settings/company', { vat_on_receipts: false });
+});
+
+test('a credit note for a paid invoice is named where its refund falls in another period; the amounts stay by its own date', opts, async () => {
+  const pay = async (doc, amount, payment_date) => assert.equal((await a.post('/api/payments', { client_id: client, invoice_id: doc.id, amount, payment_date })).status, 201);
+  const creditOf = async (invoice, date) => {
+    const credit = (await a.post(`/api/invoices/${invoice.id}/credit`, {})).data.data;
+    assert.equal((await a.put(`/api/invoices/${credit.id}`, { invoice_date: date, items: credit.items })).status, 200);
+    assert.equal((await a.post(`/api/invoices/${credit.id}/status`, { status: 'sent' })).status, 200);
+    return credit;
+  };
+  const paid = await post({ invoice_date: '2023-04-14', items: [line(250, 19)] });
+  await pay(paid, 297.5, '2023-04-28');
+  const unpaid = await post({ invoice_date: '2023-04-14', items: [line(100, 19)] });
+  const credit = await creditOf(paid, '2023-06-11');
+  await creditOf(unpaid, '2023-06-12');
+  const none = { count: 0, numbers: [] };
+  const one = { count: 1, numbers: [credit.number] };
+  const june = () => summary('2023-06-01', '2023-06-30');
+  const review = async (month) => (await a.get(`/api/exports/datev/check?from=2023-${month}-01&to=2023-${month}-30`)).data.data.review;
+  assert.deepEqual((await june()).other_period, { issued: none, supplied: none, credited: one, refunded: none }, 'not paid back yet');
+  await pay(credit, 297.5, '2023-07-16');
+  const [now, july, both] = [await june(), await summary('2023-07-01', '2023-07-31'), await summary('2023-06-01', '2023-07-31')];
+  assert.deepEqual([rowsOf(now), rowsOf(july)], [[[19, -350, -66.5]], []]);
+  assert.deepEqual([now, july, both].map((r) => [r.other_period.credited, r.other_period.refunded]), [[one, none], [none, one], [none, none]]);
+  assert.deepEqual([await review('06'), await review('07')], [[{ type: 'invoice', id: credit.id, number: credit.number, reason: 'refund_month' }], []]);
+  await a.put('/api/settings/company', { vat_on_receipts: true });
+  assert.deepEqual([(await june()).other_period.credited, await review('06')], [none, []], 'on receipts the payment counts');
   await a.put('/api/settings/company', { vat_on_receipts: false });
 });

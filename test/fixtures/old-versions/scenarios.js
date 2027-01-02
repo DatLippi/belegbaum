@@ -449,6 +449,24 @@ const SCENARIOS = [
       return { asset_deposit_refund: [credit.number], deposit_credited: [final.number] };
     },
   },
+  {
+    name: 'Credit note before the refund',
+    since: '0.12.0',
+    async run(b) {
+      await b.put('/settings/company', { vat_return_report: true });
+      const date = { invoice_date: b.day(-60), service_from: b.day(-60), service_to: b.day(-60) };
+      const paid = await b.invoice([item(250)], date);
+      await b.pay(paid, 297.5, { payment_date: b.day(-50) });
+      const kept = await b.credit(paid);
+      // Paid back on the day of the credit note, and never paid: both counted in the right month
+      const settled = await b.invoice([item(100)], date);
+      await b.pay(settled, 119, { payment_date: b.day(-50) });
+      await b.pay(await b.credit(settled), 119);
+      await b.credit(await b.invoice([item(80)], date));
+      // The payments were entered in a later month than the one they belong to
+      return { credit_refund: [kept.number], receipt_month: ['ZA-1', 'ZA-2'] };
+    },
+  },
 ];
 
 module.exports = { SCENARIOS };

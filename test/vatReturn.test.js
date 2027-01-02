@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../src/db');
 const { calculateTotals } = require('../src/utils');
-const { CODES, FORMS, buildReturn, returnPeriod, taxedElsewhere, vatMethod } = require('../src/vatReturn');
+const { CODES, FORMS, buildReturn, movedTo, returnPeriod, taxedElsewhere, vatMethod, waitingCredit } = require('../src/vatReturn');
 const { readVatCase } = require('../src/vatCase');
 const { accountsOf, expenseBookings } = require('../src/datev');
 
@@ -33,6 +33,12 @@ function invoice(items, { discount = 0, payments = [], ...extra } = {}) {
 }
 const at19 = (net) => [{ unit_price: net, tax_rate: 19 }];
 const at0 = (net) => [{ unit_price: net, tax_rate: 0 }];
+/**
+ * The invoice that a credit note corrects, like vatReturn() loads it.
+ * @param {number} net
+ * @param {Record<string, any>} [options]
+ */
+const open = (net, { payments = [], ...extra } = {}) => ({ ...invoice(at19(net), { payments }), is_deposit: false, is_legacy: false, legacy_paid: 0, fees: 0, credits: [], ...extra });
 const cost = (amount, tax_amount, extra = {}) => ({ id: nextId++, category: 'Material', amount, tax_amount, expense_date: '2026-03-05', currency: 'EUR', vat_case: '', ...extra });
 const report = (company, period, invoices, expenses = [], payments = []) => buildReturn(company, returnPeriod(period), { invoices, expenses, payments });
 /** Field code → [base, tax] */
@@ -75,7 +81,7 @@ test('turn of the year: an invoice from January for December is named in January
 
 test('earlier periods: nothing without a date of supply, for a credit note or for a supply still to come; an advance payment counts', () => {
   const dates = { service_from: '2026-02-10', service_to: '2026-02-10' };
-  const credit = invoice(at19(100), { ...dates, invoice_type: 'credit', credit_for: { invoice_date: '2026-02-12', is_deposit: false } });
+  const credit = invoice(at19(100), { ...dates, invoice_type: 'credit', credit_for: open(100, { invoice_date: '2026-02-12' }) });
   const none = [invoice(at19(100)), credit, invoice(at19(100), { service_from: '2026-04-10' })];
   assert.deepEqual(report(supplies, '2026-03', none).notices.earlier_periods, []);
   const usd = invoice(at19(100), { ...dates, currency: 'USD' });
@@ -185,8 +191,8 @@ test('deposit credited in part: with the final invoice, what was not paid out of
   assert.deepEqual(['2026-02', '2026-03'].map((m) => of(supplies, m, deposit([['2026-02-01', 119]], null), credit([], null))), [{ 81: [100, 19] }, {}]);
 });
 
-test('credit note: with its date on supplies, with the payout on receipts; for a deposit always with the payout', () => {
-  const credit = (extra) => invoice(at19(1000), { invoice_type: 'credit', invoice_date: '2026-04-15', service_from: '2026-02-10', service_to: '2026-02-10', credit_for: { invoice_date: '2026-02-12', is_deposit: false }, ...extra });
+test('credit note for an unpaid invoice: with its date on supplies, with the payout on receipts; for a deposit always with the payout', () => {
+  const credit = (extra) => invoice(at19(1000), { invoice_type: 'credit', invoice_date: '2026-04-15', service_from: '2026-02-10', service_to: '2026-02-10', credit_for: open(1000, { invoice_date: '2026-02-12' }), ...extra });
   const paidOut = [['2026-05-03', 1190]];
   assert.deepEqual(of(supplies, '2026-04', credit()), { 81: [-1000, -190] });
   assert.deepEqual(of(supplies, '2026-02', credit()), {});
@@ -197,6 +203,115 @@ test('credit note: with its date on supplies, with the payout on receipts; for a
   const deposit = { credit_for: { invoice_date: '2026-02-12', is_deposit: true }, service_from: null, service_to: null };
   assert.deepEqual(of(supplies, '2026-04', credit(deposit)), {});
   assert.deepEqual(of(supplies, '2026-05', credit({ ...deposit, payments: paidOut })), { 81: [-1000, -190] });
+});
+
+/** Turnover at 19 % that a credit note takes back per month, and whether it is named as waiting. */
+const reduced = (company, credit, ...months) => months.map((m) => (of(company, m, credit)[81] || [0, 0]));
+const waits = (credit) => report(supplies, credit.invoice_date.slice(0, 7), [credit]).notices.credits_not_paid_out.length === 1;
+const creditFor = (original, net, payments = [], extra = {}) => invoice(at19(net), { invoice_type: 'credit', invoice_date: '2026-06-11', service_from: '2026-04-14', credit_for: original, payments, ...extra });
+const paidInApril = (net, gross, extra = {}) => open(net, { invoice_date: '2026-04-14', payments: [['2026-04-28', gross]], ...extra });
+
+test('credit note for a paid invoice: counts when the money is paid back, not before (UStAE 17.1 (2) sentence 3)', () => {
+  const paid = paidInApril(250, 297.5);
+  const credit = creditFor(paid, 250, [['2026-07-16', 297.5]]);
+  assert.deepEqual(reduced(supplies, credit, '2026-04', '2026-06', '2026-07'), [[0, 0], [0, 0], [-250, -47.5]]);
+  assert.equal(waits(credit), false);
+  const notYet = creditFor(paid, 250);
+  assert.deepEqual([reduced(supplies, notYet, '2026-06', '2026-Q3'), waits(notYet)], [[[0, 0], [0, 0]], true]);
+  // Paid back in two parts: 119.00 = 100 + 19, then 178.50 = 150 + 28.50
+  const parts = creditFor(paid, 250, [['2026-07-16', 119], ['2026-08-03', 178.5]]);
+  assert.deepEqual(reduced(supplies, parts, '2026-07', '2026-08'), [[-100, -19], [-150, -28.5]]);
+  // Recorded before the credit note was written: with the credit note
+  assert.deepEqual(reduced(supplies, creditFor(paid, 250, [['2026-05-20', 297.5]]), '2026-05', '2026-06'), [[0, 0], [-250, -47.5]]);
+  assert.deepEqual(reduced(receipts, credit, '2026-06', '2026-07'), [[0, 0], [-250, -47.5]]);
+});
+
+test('credit note for a partly paid invoice: the unpaid part counts with it, the rest with the refund', () => {
+  const half = () => paidInApril(1000, 595);
+  const all = creditFor(half(), 1000, [['2026-07-16', 595]]);
+  assert.deepEqual(reduced(supplies, all, '2026-06', '2026-07'), [[-500, -95], [-500, -95]]);
+  assert.equal(waits(creditFor(half(), 1000)), true);
+  // A credit note of 200 fits into the 500 that are still open: no refund needed
+  const part = creditFor(half(), 200);
+  assert.deepEqual([reduced(supplies, part, '2026-06'), waits(part)], [[[-200, -38]], false]);
+  // 700 credited: 500 were open, 200 wait
+  assert.deepEqual(reduced(supplies, creditFor(half(), 700, [['2026-07-16', 238]]), '2026-06', '2026-07'), [[-500, -95], [-200, -38]]);
+});
+
+test('credit note, then the client pays all the same: the money is taxed until it is paid back', () => {
+  const late = open(1000, { invoice_date: '2026-04-14', payments: [['2026-07-01', 1190]] });
+  assert.deepEqual(reduced(supplies, creditFor(late, 1000), '2026-06', '2026-07'), [[-1000, -190], [1000, 190]]);
+  assert.deepEqual(reduced(supplies, creditFor(late, 1000, [['2026-08-05', 1190]]), '2026-06', '2026-07', '2026-08'), [[-1000, -190], [1000, 190], [-1000, -190]]);
+  // Offset: both documents settled on the same day, nothing moves
+  assert.deepEqual(reduced(supplies, creditFor(late, 1000, [['2026-07-01', 1190]]), '2026-06', '2026-07'), [[-1000, -190], [0, 0]]);
+  // Only what was left after the credit note is paid
+  const rest = open(1000, { invoice_date: '2026-04-14', payments: [['2026-07-01', 952]] });
+  assert.deepEqual(reduced(supplies, creditFor(rest, 200), '2026-06', '2026-07'), [[-200, -38], [0, 0]]);
+});
+
+test('credit note and cash discount, dunning fee, legacy invoice, second credit note', () => {
+  // 2 % discount taken: 1,166.20 paid for 1,190, the credit note is about 980 + 186.20
+  const discounted = paidInApril(1000, 1166.2);
+  discounted.payments[0].cash_discount = 23.8;
+  assert.deepEqual(reduced(supplies, creditFor(discounted, 980, [['2026-07-16', 1166.2]]), '2026-06', '2026-07'), [[0, 0], [-980, -186.2]]);
+  // 119 paid, only the fee of 5 is open: nothing of the supply is unpaid
+  const fee = paidInApril(100, 119, { total: 124, fees: 5 });
+  const withFee = invoice([...at19(100), { unit_price: 5, tax_rate: 0, discount_exempt: true }], { invoice_type: 'credit', invoice_date: '2026-06-11', credit_for: fee, payments: [['2026-07-16', 119]] });
+  assert.deepEqual(reduced(supplies, withFee, '2026-06', '2026-07'), [[0, 0], [-100, -19]]);
+  // Paid in the other program, whose total is 4 cents lower
+  const legacy = open(1000, { invoice_date: '2025-12-10', is_legacy: true, total: 1189.96, legacy_paid: 595 });
+  assert.deepEqual(reduced(supplies, creditFor(legacy, 1000, [['2026-07-16', 595]], { service_from: null }), '2026-06', '2026-07'), [[-499, -94.81], [-500, -95]]);
+  // Two credit notes share the unpaid half: the earlier one comes first
+  const first = { id: 1, invoice_date: '2026-05-02', total: 476, currency: 'EUR', exchange_rate: 1, payments: [] };
+  assert.deepEqual(reduced(supplies, creditFor(paidInApril(1000, 595, { credits: [first] }), 300, [['2026-07-16', 238]]), '2026-06', '2026-07'), [[-100, -19], [-200, -38]]);
+});
+
+test('credit note with several rates: the parts add up to the document', () => {
+  const items = [...at19(33.33), { unit_price: 10.06, tax_rate: 7 }];
+  const original = { ...open(0), ...invoice(items, { payments: [['2026-04-28', 20]] }), invoice_date: '2026-04-14' };
+  const credit = invoice(items, { invoice_type: 'credit', invoice_date: '2026-06-11', credit_for: original, payments: [['2026-07-16', 7.77], ['2026-08-16', 12.23]] });
+  const all = ['2026-06', '2026-07', '2026-08'].flatMap((m) => report(supplies, m, [credit]).entries);
+  const total = (rate, key) => Math.round(all.filter((e) => e.rate === rate).reduce((s, e) => s + e[key], 0) * 100);
+  assert.equal(all.length, 6);
+  assert.deepEqual([total(19, 'net'), total(19, 'tax'), total(7, 'net'), total(7, 'tax')], [-3333, -633, -1006, -70]);
+});
+
+test('credit note before the supply: an advance payment counts when it is paid back', () => {
+  const original = open(1000, { invoice_date: '2026-04-14', service_from: '2026-09-10', payments: [['2026-04-28', 595]] });
+  const credit = creditFor(original, 1000, [['2026-07-16', 595]], { service_from: '2026-09-10' });
+  assert.deepEqual(reduced(supplies, credit, '2026-06', '2026-07', '2026-09'), [[0, 0], [-500, -95], [-500, -95]]);
+});
+
+test('credit note: EU service, exchange rate, unknown invoice, change of the method', () => {
+  const eu = { tax_mode: 'reverse_charge', client_vat_number: 'ATU12345678' };
+  const service = { ...open(0), ...invoice(at0(500), eu), invoice_date: '2026-04-14', payments: [{ payment_date: '2026-04-28', amount: 500 }] };
+  const credit = invoice(at0(500), { ...eu, invoice_type: 'credit', invoice_date: '2026-06-11', service_from: '2026-04-14', credit_for: service, payments: [['2026-07-16', 500]] });
+  for (const company of [supplies, receipts]) assert.deepEqual([of(company, '2026-06', credit), of(company, '2026-07', credit)], [{}, { 21: [-500, null] }]);
+  const usd = { currency: 'USD', exchange_rate: 0.5 };
+  assert.deepEqual(reduced(supplies, creditFor(paidInApril(1000, 595, usd), 1000, [['2026-07-16', 595]], usd), '2026-06', '2026-07'), [[-250, -47.5], [-250, -47.5]]);
+  const unknown = creditFor(null, 100);
+  assert.deepEqual([reduced(supplies, unknown, '2026-06'), waits(unknown)], [[[-100, -19]], false]);
+  // Supplied on receipts, credited after the change: money counts, as for the invoice
+  const changed = { ...receipts, vat_on_receipts_until: '2026-05-31' };
+  assert.deepEqual(reduced(changed, creditFor(paidInApril(1000, 595), 1000, [['2026-07-16', 595]]), '2026-06', '2026-07'), [[0, 0], [-500, -95]]);
+});
+
+test('credit note: named as moved only when money moves it, per month and after summing up', () => {
+  const months = (company, credit) => movedTo(company, credit, (d) => d.slice(0, 7));
+  const refunded = creditFor(paidInApril(250, 297.5), 250, [['2026-07-16', 297.5]]);
+  assert.deepEqual([months(supplies, refunded), months(receipts, refunded)], [['2026-07'], []]);
+  // Nothing paid, the supply is still to come: it moves, but not because of a refund
+  const ahead = creditFor(open(100, { invoice_date: '2026-04-14' }), 100, [], { service_from: '2026-09-10' });
+  assert.deepEqual([months(supplies, ahead), waitingCredit(supplies, ahead)], [[], 0]);
+  // Paid by mistake after the credit note and paid back in the same month, then in another one
+  const mistake = (back) => creditFor(open(100, { invoice_date: '2026-04-14', payments: [['2026-08-01', 119]] }), 100, [[back, 119]]);
+  assert.deepEqual([months(supplies, mistake('2026-08-20')), months(supplies, mistake('2026-09-02'))], [[], ['2026-08', '2026-09']]);
+  // EU services go by supply under both methods, so their refund is missing on receipts too
+  const eu = { tax_mode: 'reverse_charge', client_vat_number: 'ATU12345678' };
+  const service = { ...open(0), ...invoice(at0(500), eu), invoice_date: '2026-04-14', payments: [{ payment_date: '2026-04-28', amount: 200 }] };
+  const credit = invoice(at0(500), { ...eu, invoice_type: 'credit', invoice_date: '2026-06-11', service_from: '2026-04-14', credit_for: service });
+  const june = report(receipts, '2026-06', [credit]);
+  assert.deepEqual([figures(june), june.notices.credits_not_paid_out, waitingCredit(receipts, credit)], [{ 21: [-300, null] }, [credit.number], 200]);
 });
 
 test('deposit without VAT: money back for it is not declared either, until a final invoice declares the supply', () => {

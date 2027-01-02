@@ -233,7 +233,8 @@ Umsatzsteuer-Voranmeldung (Vorschau, nicht steuerlich geprüft): `vat_return_rep
 `GET /api/reports/vat-return?period=2026-11` oder `period=2026-Q4`; `format=csv` liefert die einzelnen Belege. Ausgeschaltet
 antwortet der Endpunkt mit 409. `vat_on_receipts` stellt auf Ist-Versteuerung um, bei Bedarf mit `vat_on_receipts_from` und
 `vat_on_receipts_until`. `notices.earlier_periods` nennt Rechnungen des Zeitraums, die einen früheren Monat ändern, mit `locked` für
-die Periodensperre. `tax-summary` bleibt beim Rechnungsdatum und nennt Abweichungen in `other_period`. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
+die Periodensperre. `tax-summary` bleibt beim Rechnungsdatum und nennt Abweichungen in `other_period`, auch Gutschriften auf bezahlte Rechnungen
+(`credited`, `refunded`): Bei Soll-Versteuerung mindern sie die Umsatzsteuer erst mit der Rückzahlung. Ausgaben und wiederkehrende Ausgaben haben `vat_case` (`eu_service`, `reverse_charge`, `eu_goods`,
 `import_vat` oder leer) und `vat_case_rate` (19 oder 7). Bei den ersten drei muss `tax_amount` 0 sein.
 
 Anlagenverzeichnis (Vorschau, nicht steuerlich geprüft): `asset_register: true` in den Firmeneinstellungen, dann

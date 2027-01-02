@@ -197,6 +197,9 @@ registerMessages('updateReview', {
     'check.unit_price.title': 'Einzelpreise mit mehr als zwei Nachkommastellen wurden gerundet gespeichert',
     'check.unit_price.text': 'Aus 1.000 Stück zu 0,125 wurden 125,00, gespeichert ist aber der Preis 0,13. Auf der Rechnung passt der Einzelpreis deshalb nicht zum Betrag. Gutschriften und Rechnungen aus Angeboten haben mit dem gerundeten Preis neu gerechnet und kamen auf 130,00.',
     'check.unit_price.todo': 'Vergleich Gutschriften mit ihrer Rechnung und Rechnungen mit ihrem Angebot. Weicht der Betrag ab, storniere den Beleg und erstell ihn neu, einen Entwurf löschst du. Ist er schon bezahlt oder in einer Voranmeldung, sprich vorher mit deiner Steuerberatung. Passt nur der Einzelpreis nicht, stimmt der Rechnungsbetrag.',
+    'check.credit_refund.title': 'Gutschriften auf bezahlte Rechnungen haben die Voranmeldung zu früh gemindert',
+    'check.credit_refund.text': 'Bei Soll-Versteuerung zählte eine Gutschrift in ihrem eigenen Monat, auch wenn der Kunde schon bezahlt hatte. Was er bezahlt hat, mindert die Steuer aber erst in dem Monat, in dem du es zurückzahlst.',
+    'check.credit_refund.todo': 'Erfass fehlende Rückzahlungen als Zahlung zur Gutschrift. Ruf dann die Zahlen für den Monat der Gutschrift und den Monat der Rückzahlung neu ab. Hast du die Voranmeldungen schon abgegeben, klär mit deiner Steuerberatung, ob du sie berichtigen musst.',
   },
   en: {
     'title': 'Check after the update',
@@ -392,5 +395,8 @@ registerMessages('updateReview', {
     'check.unit_price.title': 'Unit prices with more than two decimals were stored rounded',
     'check.unit_price.text': '1,000 items at 0.125 came to 125.00, but the stored price is 0.13. On the invoice, the unit price therefore does not match the amount. Credit notes and invoices made from quotes calculated again with the rounded price and came to 130.00.',
     'check.unit_price.todo': 'Compare credit notes with their invoice and invoices with their quote. If the amount differs, cancel the document and create it again; if it is a draft, delete it. If it has been paid or is part of an advance VAT return, talk to your tax adviser first. If only the unit price does not match, the invoice total is right.',
+    'check.credit_refund.title': 'Credit notes for paid invoices reduced the advance VAT return too early',
+    'check.credit_refund.text': 'With VAT calculated on supplies, a credit note counted in its own month, even if the client had already paid. What the client paid, however, reduces the VAT only in the month in which you pay it back.',
+    'check.credit_refund.todo': 'Record missing refunds as a payment on the credit note. Then open the figures for the month of the credit note and the month of the refund again. If you have already filed these returns, ask your tax adviser whether you have to correct them.',
   },
 });

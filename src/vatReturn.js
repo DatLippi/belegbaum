@@ -17,6 +17,7 @@
  *   not entered; the whole amount follows with the supply
  * - § 17 (1) sentence 8, (2) no. 2 UStG: reductions count in the period in which they occur; a deposit without a supply is
  *   corrected when it is paid back https://www.gesetze-im-internet.de/ustg_1980/__17.html
+ * - UStAE 17.1 (2) sentence 3: money that was already paid reduces the VAT only when it is paid back, see src/creditReduction.js
  * - § 13b (1), (2), (5) UStG: the recipient owes the VAT https://www.gesetze-im-internet.de/ustg_1980/__13b.html
  * - § 15 (1) UStG: input tax with supply and invoice, whenever the invoice is paid. From 2028 that changes for suppliers who
  *   calculate on receipts, so FORMS must not get a year 2028 without a new rule here
@@ -33,13 +34,14 @@
  * the document. The form wants tax bases in whole euros without cents and calculates 19 % and 7 % from them.
  */
 const db = require('./db');
-const { FEE, convertedGroups, documentGroups, splitAmount, splitPaid } = require('./taxReport');
+const { DUNNING_FEE_ITEM, FEE, convertedGroups, documentGroups, splitAmount, splitPaid } = require('./taxReport');
 const { revenueKey } = require('./revenueKey');
 const { isSmallBusiness } = require('./taxMode');
 const { VAT_PAYMENT } = require('./expensePayment');
 const { addDays, periodLocked, round } = require('./utils');
 const { converted, rateMissing } = require('./companyCurrency');
 const { RECEIPT } = require('./invoiceAmounts');
+const { creditReduction } = require('./creditReduction');
 
 const BMF = 'https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/';
 
@@ -142,6 +144,16 @@ function supplyDay(invoice) {
   return doc ? day(doc.service_to || doc.service_from || doc.invoice_date) : '';
 }
 
+/**
+ * Day that decides how the VAT of a document is calculated. A method that ended or began in between: a supply is taxed under the method of its
+ * own day, never twice (§ 20 sentence 3). A credit note follows its invoice.
+ */
+function methodDate(invoice) {
+  const original = (invoice.invoice_type === 'credit' && invoice.credit_for) || null;
+  return (original && original.is_deposit && supplyDay(original)) || (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date)))
+    || supplyDay(invoice) || day(invoice.invoice_date);
+}
+
 /** Field code for a tax rate of an invoice, or the `reason` why there is none. */
 function fieldCode(company, invoice, rate) {
   if (rate > 0) return { code: rate === 19 ? '81' : rate === 7 ? '86' : '35' };
@@ -171,6 +183,48 @@ function paymentShares(doc, payments, paidBefore = 0) {
   });
 }
 
+/**
+ * Share of every rate in each change of a credit note's reduction (`creditReduction()`). Once all of it counts, the shares add up to the
+ * amounts of the document itself.
+ */
+function reductionShares(doc, totals, steps) {
+  const noDiscount = new Map([...doc.groups].filter(([rate]) => rate !== FEE));
+  const upTo = ({ amount, discount }) => {
+    if (round(doc.owed - discount - amount) > 0) return new Map(amount ? splitPaid(doc, amount, discount).map((s) => [s.rate || 0, s]) : []);
+    const taken = new Map(discount ? splitAmount(noDiscount, doc.factor, discount).map((s) => [s.rate || 0, s]) : []);
+    return new Map([...totals].map(([rate, t]) => [Number(rate), { net: t.net - (taken.get(Number(rate))?.net || 0), tax: t.tax - (taken.get(Number(rate))?.tax || 0) }]));
+  };
+  let before = new Map();
+  return steps.map((step) => {
+    const after = upTo(step);
+    const zero = { net: 0, tax: 0 };
+    const shares = new Map([...totals.keys()].map(Number).map((rate) => {
+      const [a, b] = [after.get(rate) || zero, before.get(rate) || zero];
+      return [rate, { net: round(a.net - b.net), tax: round(a.tax - b.tax) }];
+    }));
+    before = after;
+    return { date: step.date, shares };
+  });
+}
+
+/** The invoice whose money a credit note gives back, if it is known and not a deposit (that has rules of its own). */
+const creditedInvoice = (invoice) => (invoice.invoice_type === 'credit' && invoice.credit_for && !invoice.credit_for.is_deposit ? invoice.credit_for : null);
+
+/** First day on which a credit note can reduce the VAT: its own date, for a supply still to come that of the supply. */
+const creditDue = (credit) => later(day(credit.invoice_date), supplyDay(credit));
+
+/** Does all VAT of a credit note go by payment? EU supplies do not, whatever the method (§ 18b UStG). */
+const byPaymentOnly = (company, credit) => onReceipts(company, methodDate(credit))
+  && !credit.items.some((it) => BY_SUPPLY.includes(fieldCode(company, credit, Number(it.tax_rate)).code || ''));
+
+/** Part of a credit note (gross) that only counts once it is paid back; 0 when everything goes by payment anyway. */
+function waitingCredit(company, invoice) {
+  const original = creditedInvoice(invoice);
+  if (!original || byPaymentOnly(company, invoice) || rateMissing(company.currency, invoice.currency, invoice.exchange_rate)) return 0;
+  const { fees } = documentGroups(invoice, invoice.items);
+  return creditReduction({ ...invoice, fees }, original, { due: creditDue(invoice), advances: true }).waiting;
+}
+
 /** Day on which a supply is declared: an EU delivery with its invoice, at the latest at the end of the following month. */
 function supplyDue(code, supply, issued) {
   if (code !== '41' || !supply || issued <= supply) return supply;
@@ -180,28 +234,29 @@ function supplyDue(code, supply, issued) {
 /**
  * All entries of one invoice or credit note, each with the day that decides about the period.
  * @param {any} company
- * @param {any} invoice  with `items`, `payments` (by date), for a deposit `final`, for a credit note `credit_for`
+ * @param {any} invoice  with `items`, `payments` (by date), for a deposit `final`, for a credit note `credit_for` (see INVOICES)
  * @returns {{ code?: string, reason?: string, date: string, rate: number, net: number, tax: number }[]}
  */
 function invoiceEntries(company, invoice) {
   const { items = [], payments = [] } = invoice;
   const credit = invoice.invoice_type === 'credit';
-  const original = credit && invoice.credit_for ? invoice.credit_for : null;
+  const original = (credit && invoice.credit_for) || null;
   const issued = day(invoice.invoice_date);
   const supply = supplyDay(invoice);
   // Money back for a deposit: the supply is that of the final invoice, as for the deposit itself
   const refund = !!(original && original.is_deposit);
   const refunded = refund ? supplyDay(original) : '';
-  // A method that ended or began in between: a supply is taxed under the method of its own day, never twice (§ 20 sentence 3)
-  const methodDay = refunded || (original && (day(invoice.service_to || invoice.service_from) || day(original.invoice_date))) || supply || issued;
+  const methodDay = methodDate(invoice);
   const doc = documentGroups(invoice, items);
   const { groups, factor } = doc;
   const paid = paymentShares(doc, payments, invoice.legacy_paid);
   const noDiscount = new Map([...groups].filter(([rate]) => rate !== FEE));
   const unusable = rateMissing(company.currency, invoice.currency, invoice.exchange_rate) ? { reason: 'currency' } : null;
 
+  const totals = convertedGroups(invoice, items);
+  const corrected = creditedInvoice(invoice);
   const entries = [];
-  for (const [rate, total] of convertedGroups(invoice, items)) {
+  for (const [rate, total] of totals) {
     if (rate === FEE) continue;
     const known = fieldCode(company, invoice, Number(rate));
     const field = unusable || known;
@@ -221,7 +276,12 @@ function invoiceEntries(company, invoice) {
       }
       continue;
     }
-    const due = refund ? supplyDue(code, refunded, issued) : credit ? later(issued, supply) : supplyDue(code, supply, issued);
+    if (corrected && !field.reason) {
+      const { steps } = creditReduction({ ...invoice, fees: doc.fees }, corrected, { due: creditDue(invoice), advances });
+      for (const { date, shares } of reductionShares(doc, totals, steps)) add(date, shares.get(Number(rate)).net, shares.get(Number(rate)).tax);
+      continue;
+    }
+    const due = refund ? supplyDue(code, refunded, issued) : credit ? creditDue(invoice) : supplyDue(code, supply, issued);
     const rest = { net: total.net, tax: total.tax };
     if (invoice.is_legacy) rest.net = rest.tax = 0;
     else if (advances && (!credit || refund)) {
@@ -304,7 +364,10 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
     const doc = { type: invoice.invoice_type === 'credit' ? 'credit' : 'invoice', id: invoice.id, number: invoice.number, name: invoice.client_name || '' };
     const own = invoiceEntries(company, invoice);
     if (declaredElsewhere(company, invoice, period)) legacy.push(doc.number);
-    if (doc.type === 'credit' && !own.length && !invoice.payments.length && within(day(invoice.invoice_date))) unpaidCredits.push(doc.number);
+    if (doc.type === 'credit' && within(day(invoice.invoice_date)) && !own.some((e) => e.reason)) {
+      const waiting = !own.length && !invoice.payments.length;
+      if (waiting || waitingCredit(company, invoice) > 0) unpaidCredits.push(doc.number);
+    }
     // Whoever writes the invoice looks at its month, not at the earlier one that changes
     if (within(day(invoice.invoice_date))) {
       for (const month of new Set(own.filter((e) => !e.reason && e.date < from).map((e) => e.date.slice(0, 7)))) {
@@ -386,18 +449,39 @@ function buildReturn(company, period, { invoices, expenses, payments = [] }) {
   };
 }
 
-/** Invoices `i` with items and payments, for a deposit its final invoice, for a credit note the invoice it corrects. */
+/** Payments on the document `alias`, by date. */
+const paymentsOf = (alias) => `COALESCE((SELECT json_agg(json_build_object('payment_date', p.payment_date, 'amount', p.amount, 'cash_discount', p.cash_discount, 'created_at', p.created_at::text)
+                   ORDER BY p.payment_date, p.id)
+          FROM payments p WHERE p.invoice_id=${alias}.id AND p.company_id=i.company_id), '[]'::json)`;
+/** Dunning fees in the document `alias`. */
+const feesOf = (alias) => `COALESCE((SELECT SUM(ii.line_total) FROM invoice_items ii WHERE ii.invoice_id=${alias}.id AND ${DUNNING_FEE_ITEM}), 0)`;
+
+/**
+ * Did anything happen in a period to the invoice `o` of the credit note `i` or to one of its credit notes? Each of them can move the day on which
+ * another one counts. Four parameters: the period twice.
+ */
+const CREDIT_MOVED = `(i.invoice_type='credit' AND EXISTS (SELECT 1 FROM invoices d WHERE d.company_id=i.company_id AND (d.id=o.id OR d.credit_for_invoice_id=o.id)
+           AND (d.invoice_date BETWEEN ? AND ? OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=d.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?))))`;
+
+/**
+ * Invoices `i` with items and payments, for a deposit its final invoice, for a credit note the invoice it corrects, with the payments on that
+ * and its other issued credit notes.
+ */
 const INVOICES = `SELECT i.id, i.number, i.invoice_type, i.is_deposit, i.invoice_date, i.service_from, i.service_to, i.exchange_rate, i.discount_total, i.total,
          i.currency, i.tax_mode, i.is_legacy, i.legacy_paid, i.legacy_since, c.name AS client_name, c.vat_number AS client_vat_number, c.country AS client_country,
          CASE WHEN f.id IS NOT NULL THEN json_build_object('invoice_date', f.invoice_date, 'service_from', f.service_from, 'service_to', f.service_to) END AS final,
-         CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit, 'final',
+         CASE WHEN o.id IS NOT NULL THEN json_build_object('invoice_date', o.invoice_date, 'is_deposit', o.is_deposit, 'id', o.id, 'currency', o.currency,
+                   'exchange_rate', o.exchange_rate, 'total', o.total, 'fees', ${feesOf('o')}, 'is_legacy', o.is_legacy, 'legacy_paid', o.legacy_paid,
+                   'payments', ${paymentsOf('o')}, 'credits', COALESCE((
+                     SELECT json_agg(json_build_object('id', x.id, 'invoice_date', x.invoice_date, 'currency', x.currency, 'exchange_rate', x.exchange_rate,
+                       'total', x.total, 'fees', ${feesOf('x')}, 'payments', ${paymentsOf('x')}) ORDER BY x.id)
+                     FROM invoices x WHERE x.company_id=i.company_id AND x.credit_for_invoice_id=o.id AND x.id<>i.id AND x.invoice_type='credit'
+                       AND x.status NOT IN ('draft','cancelled')), '[]'::json), 'final',
                    CASE WHEN fo.id IS NOT NULL THEN json_build_object('invoice_date', fo.invoice_date, 'service_from', fo.service_from, 'service_to', fo.service_to) END) END AS credit_for,
          COALESCE((SELECT json_agg(json_build_object('line_total', ii.line_total, 'tax_rate', ii.tax_rate,
                    'deposit_invoice_id', ii.deposit_invoice_id, 'discount_exempt', ii.discount_exempt) ORDER BY ii.sort_order, ii.id)
           FROM invoice_items ii WHERE ii.invoice_id=i.id), '[]'::json) AS items,
-         COALESCE((SELECT json_agg(json_build_object('payment_date', p.payment_date, 'amount', p.amount, 'cash_discount', p.cash_discount)
-                   ORDER BY p.payment_date, p.id)
-          FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id), '[]'::json) AS payments
+         ${paymentsOf('i')} AS payments
   FROM invoices i
   LEFT JOIN clients c ON c.id=i.client_id AND c.company_id=i.company_id
   LEFT JOIN invoices f ON f.id=i.deposit_applied_to AND f.company_id=i.company_id AND f.status NOT IN ('draft','cancelled')
@@ -419,9 +503,10 @@ async function vatReturn(company, value) {
          OR COALESCE(f.service_to, f.service_from, f.invoice_date) BETWEEN ? AND ?
          OR COALESCE(fo.service_to, fo.service_from, fo.invoice_date) BETWEEN ? AND ?
          OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id AND p.company_id=i.company_id AND p.payment_date BETWEEN ? AND ?)
+         OR ${CREDIT_MOVED}
          OR (i.legacy_paid > 0 AND i.invoice_date <= ? AND i.legacy_since >= ?))
      ORDER BY i.invoice_date, i.id`,
-    company.id, from, to, addDays(from, -62), to, addDays(from, -62), to, addDays(from, -62), to, from, to, to, from
+    company.id, from, to, addDays(from, -62), to, addDays(from, -62), to, addDays(from, -62), to, from, to, from, to, from, to, to, from
   );
   const expenses = await db.all(
     `SELECT id, vendor, category, amount, tax_amount, expense_date, currency, base_amount, document_number, vat_case, vat_case_rate, einvoice->'lines' AS einvoice_lines, einvoice->'taxes' AS einvoice_taxes
@@ -451,7 +536,7 @@ function taxedElsewhere(company, invoice, within) {
 
 /**
  * Invoices whose date and VAT lie in different periods because of the date of supply, for reports that go by invoice date.
- * Without credit notes (their own date counts) and deposits (the payment counts).
+ * Without credit notes (`creditsTaxedElsewhere()`) and deposits (the payment counts).
  * `monthly`: invoices of the period with VAT in another month. Otherwise `issued` tells on which side of the period they are:
  * true = issued in it, taxed outside; false = the other way round.
  */
@@ -474,4 +559,60 @@ async function invoicesTaxedElsewhere(company, from, to, { monthly = false } = {
   }).map(({ invoice, issued }) => ({ id: invoice.id, number: invoice.number, issued }));
 }
 
-module.exports = { CODES, FORMS, UNCLEAR, buildReturn, expenseEntries, invoiceEntries, invoicesTaxedElsewhere, returnPeriod, taxedElsewhere, vatMethod, vatReturn };
+/**
+ * In which periods does money move the VAT of a credit note away from the day on which it would count for an unpaid invoice (`creditDue()`)?
+ * `bucket` gives the period of a day. Movements that cancel out within a period are none. Payments on receipts are left out: there all
+ * VAT goes by payment.
+ */
+function movedTo(company, credit, bucket) {
+  const sums = new Map();
+  for (const e of byPaymentOnly(company, credit) ? [] : invoiceEntries(company, credit)) {
+    if (e.reason || (onReceipts(company, methodDate(credit)) && !BY_SUPPLY.includes(e.code || ''))) continue;
+    const key = bucket(e.date);
+    const rates = sums.get(key) || new Map();
+    sums.set(key, rates.set(e.rate, round((rates.get(e.rate) || 0) + e.net + e.tax)));
+  }
+  const home = bucket(creditDue(credit));
+  return [...sums].filter(([key, rates]) => key !== home && [...rates.values()].some((v) => v !== 0)).map(([key]) => key);
+}
+
+const month = (date) => date.slice(0, 7);
+
+/**
+ * Credit notes whose VAT does not count with their own date, because the client had paid or paid later (`creditReduction()`), for the same
+ * reports. `issued`: dated in the period, while a part of them counts outside it (`monthly`: in another month) or still waits for the refund.
+ * Otherwise a payment in the period counts there and the date lies outside it.
+ */
+async function creditsTaxedElsewhere(company, from, to, { monthly = false } = {}) {
+  const rows = await db.all(
+    `${INVOICES}
+     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND i.invoice_type='credit' AND i.tax_mode IS DISTINCT FROM 'small_business'
+       AND o.id IS NOT NULL AND o.is_deposit IS NOT TRUE AND (i.invoice_date BETWEEN ? AND ?${monthly ? '' : ` OR ${CREDIT_MOVED}`})
+     ORDER BY i.invoice_date DESC, i.id DESC`,
+    company.id, from, to, ...(monthly ? [] : [from, to, from, to])
+  );
+  const inPeriod = (date) => date >= from && date <= to;
+  return rows.map((credit) => ({ credit, issued: inPeriod(day(credit.invoice_date)) })).filter(({ credit, issued }) => {
+    const moved = movedTo(company, credit, monthly ? month : inPeriod);
+    return issued ? moved.length > 0 || waitingCredit(company, credit) > 0 : moved.includes(true);
+  }).map(({ credit, issued }) => ({ id: credit.id, number: credit.number, issued }));
+}
+
+/**
+ * Credit notes from before `before` that earlier versions deducted in the month of the credit note, although the invoice had been paid. For
+ * the check after an update (src/updateReview.js). What the client paid after the update was not there when the figures were used.
+ */
+async function creditsDeductedEarly(company, before) {
+  const rows = await db.all(
+    `${INVOICES}
+     WHERE i.company_id=? AND i.status NOT IN ('draft','cancelled') AND i.invoice_type='credit' AND o.id IS NOT NULL AND o.is_deposit IS NOT TRUE AND i.created_at < ?::timestamp
+     ORDER BY i.invoice_date, i.id`,
+    company.id, before
+  );
+  return rows.filter((r) => {
+    const credit = { ...r, credit_for: { ...r.credit_for, payments: r.credit_for.payments.filter((p) => p.created_at < String(before)) } };
+    return waitingCredit(company, credit) > 0 || movedTo(company, credit, month).length > 0;
+  }).map((r) => ({ type: 'invoice', id: r.id, number: r.number, date: r.invoice_date }));
+}
+
+module.exports = { CODES, FORMS, UNCLEAR, buildReturn, creditsDeductedEarly, creditsTaxedElsewhere, expenseEntries, invoiceEntries, invoicesTaxedElsewhere, movedTo, returnPeriod, taxedElsewhere, vatMethod, vatReturn, waitingCredit };

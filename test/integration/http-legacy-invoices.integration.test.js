@@ -273,12 +273,17 @@ test('payments after the take-over count: 1166.20 with 23.80 cash discount, and 
   assert.equal(lines[0][0], '23,80');
 });
 
-test('a credit note after the take-over reduces revenue and VAT in its own period', opts, async () => {
+test('a credit note after the take-over reduces revenue in its own period, the VAT when the money paid before is paid back', opts, async () => {
   const note = ok(await a.post(`/api/invoices/${legacy['ALT-3'].id}/credit`, {}), 201);
   assert.equal(note.is_legacy, false);
   ok(await a.put(`/api/invoices/${note.id}`, { invoice_date: '2026-06-05', items: note.items }));
   ok(await a.post(`/api/invoices/${note.id}/status`, { status: 'sent' }));
-  assert.deepEqual(await vat('2026-06'), { 81: [-100, -19], legacy: [] });
+  // ALT-3 had been paid in full in the other program (UStAE 17.1 (2) sentence 3)
+  assert.deepEqual(await vat('2026-06'), { legacy: [] });
+  assert.deepEqual((await report('vat-return?period=2026-06')).notices.credits_not_paid_out, [note.number]);
+  const refund = ok(await a.post('/api/payments', { client_id: client, invoice_id: note.id, amount: 119, payment_date: '2026-07-16' }), 201);
+  assert.deepEqual([await vat('2026-06'), (await vat('2026-07'))[81]], [{ legacy: [] }, [-100, -19]]);
+  ok(await a.del(`/api/payments/${refund.payment_id}`));
   assert.deepEqual((await report('sales-by-client?from=2026-01-01&to=2026-12-31')).rows.map((r) => r.total), [-119]);
   assert.deepEqual((await batch('2026-06-01', '2026-06-30')).map((l) => [l[0], l[1], l[4]]), [['119,00', 'H', note.number]]);
   assert.equal((await a.get(`/api/invoices/${note.id}/pdf`, { raw: true })).status, 200, 'the credit note is a document of Belegbaum');
