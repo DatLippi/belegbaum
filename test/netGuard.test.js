@@ -31,7 +31,7 @@ test('netGuard: allowlist for host names, IPs and networks; off switch', () => {
 
 test('netGuard: BELEGBAUM_OUTBOUND_BLOCK makes the public address of the server internal', async (t) => {
   const env = { BELEGBAUM_OUTBOUND_BLOCK: '8.8.4.4, 2606:4700::7,,9.9.9.0/24,typo,1.1.1.1/40' };
-  for (const ip of ['8.8.4.4', '::ffff:8.8.4.4', '[2606:4700::7]', '9.9.9.200']) assert.equal(netGuard.isAllowed('mail.example.org', ip, env), false, ip);
+  for (const ip of ['8.8.4.4', '::ffff:8.8.4.4', '::8.8.4.4', '[::808:404]', '[2606:4700::7]', '9.9.9.200']) assert.equal(netGuard.isAllowed('mail.example.org', ip, env), false, ip);
   assert.deepEqual(netGuard.blockList(env).invalid, ['typo', '1.1.1.1/40']);
   for (const ip of ['8.8.8.8', '2606:4700::8', '1.1.1.1']) assert.equal(netGuard.isAllowed('mail.example.org', ip, env), true, ip);
   assert.equal(netGuard.isAllowed('mail.example.org', '10.0.0.1', env), false, 'internal addresses stay blocked');

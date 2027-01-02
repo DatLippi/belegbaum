@@ -126,7 +126,10 @@ function blockList(env = process.env) {
 /** Is `address` one of the additional internal addresses? */
 function isBlockedHere(address, env = process.env) {
   const addr = String(address || '').replace(/^\[|\]$/g, '');
-  return net.isIP(addr) > 0 && blockList(env).ips.check(addr, familyOf(addr));
+  if (!net.isIP(addr)) return false;
+  const { ips } = blockList(env);
+  const v4 = embeddedV4(addr);
+  return ips.check(addr, familyOf(addr)) || (!!v4 && ips.check(v4, 'ipv4'));
 }
 
 const guardDisabled = (env = process.env) => env.BELEGBAUM_OUTBOUND_ALLOW_PRIVATE === '1';
